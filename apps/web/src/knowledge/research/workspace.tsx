@@ -46,8 +46,9 @@ import type { Addition } from './working-addition';
 import { ProjectReview, publicationStatus } from './project-review';
 import { projectReviewLabels } from './project-review-labels';
 import { ProjectShelf, ProjectStatus } from './project-shelf';
+import { AccountSync } from '../../account-sync';
 import { useResearchProject } from './project-save';
-import { projectLabels } from './project-labels';
+import { projectLabels, syncedLabels } from './project-labels';
 import { WorkingCopy } from './working-copy';
 import { workingLabels } from './working-labels';
 import type { WorkingComparison } from './working-file';
@@ -183,6 +184,7 @@ function Workbench({
   const [selection, setSelection] = useState<string[] | null>(null);
   const comparisonData = { claim, conclusion, sources };
   const project = useResearchProject(session, comparisonData, busy);
+  const projectPrivacy = project.enabled ? syncedLabels[locale].private : projectLabels[locale].device;
   const canAnnotate = writable || !!project.active;
   const keepSources = usePublicSelectionDeparture(sources, project.saved ? sources : initial);
   const visit = useRef(0);
@@ -604,6 +606,9 @@ function Workbench({
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="research" />
+          {project.adapter && (
+            <AccountSync key={project.adapter.owner} adapter={project.adapter} onApplied={project.applied} />
+          )}
           {!busy && (
             <ProjectShelf
               save={project}
@@ -662,7 +667,7 @@ function Workbench({
           <span className="flex flex-wrap items-baseline justify-between gap-1">
             {m.research_claim()}
             <span id="research-private" aria-hidden="true" className="text-sm font-normal text-muted-foreground">
-              {project.active ? projectLabels[locale].device : m.research_private()}
+              {project.active ? projectPrivacy : m.research_private()}
             </span>
           </span>
           <Input
@@ -820,9 +825,7 @@ function Workbench({
       )}
       {canAnnotate && (!!sources.length || !!conclusion) && (
         <section className="space-y-2 border-t border-border pt-5">
-          {review && (
-            <h2 className="font-semibold">{project.active ? projectLabels[locale].device : m.research_private()}</h2>
-          )}
+          {review && <h2 className="font-semibold">{project.active ? projectPrivacy : m.research_private()}</h2>}
           {review ? (
             <p dir="auto" className="whitespace-pre-wrap">
               {conclusion}

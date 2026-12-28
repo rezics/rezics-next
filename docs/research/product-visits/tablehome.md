@@ -47,3 +47,21 @@ whole table. A transfer to an account creates a separate private table
 on confirmation. It reopens the most recently saved view. If a survey
 requires everyone to see each other’s edits, separate copies are a poor
 fit. That workflow needs shared ownership and explicit conflict resolution.
+
+## Return after losing the connection
+
+In an open account table I recorded a 05:10 ferry while offline. The page
+showed unsaved changes. When the connection returned, the edit saved and I
+could find it again through **My tables**. For a second table I entered
+February while another visit recorded March. I cancelled **Open latest
+version** to keep February on screen. Confirming on the next attempt opened
+March. To keep both findings, save a separate copy before confirming.
+
+I also tried **Keep on this device** offline. I reopened the 14 records,
+reconnected, chose **Save to account** and named the new table. Deleting
+that account table by name and ID left the 05:10 finding in the device copy.
+
+I used the Web editor at desktop and phone widths with synthetic account
+records, a lost save reply and a competing edit. Opening an account
+table requires service. Before a trip without coverage, keep a device copy
+or private file.

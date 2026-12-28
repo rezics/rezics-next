@@ -302,8 +302,9 @@ After changing a source or passage, choose **Check versions and review**. Select
 choose **Copy source link** to keep the whole comparison. If you leave with changes outside that
 link, choose **Stay** to return to them. Copying part of the list leaves the rest on this page.
 Private writing still needs its own save, even after copying every source.
-Keep a [project on this device](#keep-projects-on-this-device) to return tomorrow, or carry a
-[private working file](#resume-an-unfinished-comparison) to another browser.
+Keep a [named project](#keep-projects-on-this-device) to return tomorrow.
+To change browsers, [sync your projects](#return-on-another-device) or carry a
+[private working file](#resume-an-unfinished-comparison).
 
 In **Public citation list**, choose what to take away without changing the comparison. An explicit
 selection follows the exact addresses through edits. A different passage requires its own selection.
@@ -414,18 +415,17 @@ can write a claim, assess sources and record reasons and a conclusion inside a
 local project. Notebook, report and private working file permissions still apply.
 [Compare two estimates and start a second investigation](../../../../docs/research/product-visits/researchprojects.md).
 
-Use a trusted browser profile. Anyone using it while signed out can see the guest
-shelf. Each signed-in account has its own local shelf. Signing in leaves the guest
-projects there. These copies stay in this browser, are unencrypted and disappear
-when you clear site data. An unknown session cannot open either shelf.
+Use a trusted browser profile. Anyone using it while signed out can see guest
+projects. Signing in opens a separate local shelf for that account. An unknown
+session cannot open either shelf. Local copies are unencrypted. Clearing site
+data deletes them and forgets this browser’s sync choice.
 
 1. Naming a project starts automatic saving. Wait for **Saved on this device**
    before leaving. The active project keeps your question, ordered exact links,
    assessments, reasons and conclusion. Undo history and inactive versions last
    only for this visit. **Save a copy** starts an independent line of work.
-2. **Close project** returns to an unnamed comparison. To return later, open
-   **Projects on this device**. Find the name among recent edits or search a
-   longer list. **Open and check sources** reads the exact publications again
+2. **Close project** returns to an unnamed comparison. Find the name among recent
+   edits or search a longer list. **Open and check sources** reads the exact publications again
    without credentials. Cancel a switch to keep unsaved edits. Reopening never
    selects public citations. Read each **Previous assessment** and judge the
    source again. An unavailable reading keeps its position and your reasoning
@@ -434,16 +434,34 @@ when you clear site data. An unknown session cannot open either shelf.
    that source. If another tab changed the project, keep your edits under a new
    name with **Save a copy**, or reopen the latest version and explicitly discard
    your edits. If browser storage fails, keep the page open and try again.
-4. **Rename** changes the active project's name. **Delete project** requires
-   confirmation and removes that local copy permanently. Publications and
-   other projects remain intact.
+4. **Rename** keeps the project’s identity. Confirm **Delete project** to
+   remove the writing. Publications and other projects remain intact.
+
+### Return on another device
+
+Sign in to the same account in each trusted browser. Under **Research projects**,
+choose **Sync with account** and review the choice before **Enable sync**. This
+combines the account’s named projects here and on the service. Later edits
+and deletions follow automatically. Guest projects and unnamed comparisons
+stay out. Wait for **Synced** before changing devices. In **My projects**, check
+the short IDs if you chose the same name for two projects on different devices.
+
+If you lose the connection, finish your edits and check for **Saved on this
+device**. Return to Research online to resume sync. A rename can accompany a
+change to the writing. If both versions changed the writing, expand **Review
+changes** to compare excerpts. Keep one version. To preserve both, choose
+**Save a copy** on the device with the other version open before replacing it.
+Incoming changes never replace an open comparison. Reopen the project to load
+the selected version. If it was deleted, **Save a copy** starts a separate one.
+**Stop on this device** keeps the local shelf.
 
 The [local store](research/project-store.ts) reads one directory of up to 32 names
 of at most 64 characters per viewer. Each entry includes a stable ID, version, time
-and source count. Only opening an entry loads its separate validated working file
-(up to 80 KiB or an empty project) and requests up to four exact readings. Fetched
-text, publication titles, session data and public choices are excluded. The
-[editor](research/project-save.ts) keeps one write in flight, coalesces subsequent
+and source count. Sync validates a complete snapshot of the account's named
+working files (up to 80 KiB each or an empty project). Opening a project
+requests up to four exact readings. Sync excludes fetched text, publication
+titles, session data and public choices.
+The [editor](research/project-save.ts) keeps one write in flight, coalesces subsequent
 edits and compares versions inside the same IndexedDB transaction as the write.
 Closing the visit retires pending work. An unnamed comparison never autosaves.
 

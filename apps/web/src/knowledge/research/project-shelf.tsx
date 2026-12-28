@@ -1,12 +1,13 @@
 import { FolderOpen, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { knowledgeControl } from '../workspace';
-import { projectLabels } from './project-labels';
+import { projectLabels, syncedLabels } from './project-labels';
 import { projectFailure, type ProjectSave } from './project-save';
 import { projectData, projectLimit, projectNameLimit, type Project, type ProjectHead } from './project-store';
 import { checkWorkingSource } from './working-addition';
@@ -25,6 +26,7 @@ export function ProjectShelf(props: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const applied = useRef(false);
   const { save } = props;
+  const sync = save.enabled ? syncedLabels[getLocale()] : null;
   if (!save.store) return null;
   return (
     <>
@@ -42,13 +44,13 @@ export function ProjectShelf(props: Props) {
         }}
       >
         <FolderOpen aria-hidden />
-        {copy.projects}
+        {sync?.projects ?? copy.projects}
       </Button>
       <ResponsiveDialog
         open={open}
         onOpenChange={setOpen}
-        title={copy.projects}
-        description={save.visitor ? copy.visitor : copy.member}
+        title={sync?.projects ?? copy.projects}
+        description={save.visitor ? copy.visitor : (sync?.member ?? copy.member)}
         className="sm:max-w-xl"
         closeLabel={m.editor_workbench_close()}
         finalFocus={() => (applied.current ? false : (trigger.current ?? false))}
@@ -96,6 +98,7 @@ type Action = { kind: 'open' | 'remove'; item: ProjectHead } | { kind: 'create' 
 function Shelf({ save, comparison, undoable, enter }: Props) {
   const locale = getLocale();
   const copy = projectLabels[locale];
+  const sync = save.enabled ? syncedLabels[locale] : null;
   const store = save.store!;
   const active = save.active;
   const populated = !!(comparison.sources.length || comparison.claim || comparison.conclusion);
@@ -106,6 +109,7 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
   const [error, setError] = useState<ReturnType<typeof projectFailure> | 'unverified'>();
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const listed = useRef(save.generation);
   const controller = useRef<AbortController | null>(null);
   const form = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -128,6 +132,13 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
     );
     return () => current.abort();
   }, [store, reload]);
+
+  // Do not abort a confirmed action or replace its subject during an incoming batch.
+  useLayoutEffect(() => {
+    if (busy || action || listed.current === save.generation) return;
+    listed.current = save.generation;
+    setReload((n) => n + 1);
+  }, [busy, action, save.generation]);
 
   useLayoutEffect(() => {
     if (action) {
@@ -169,6 +180,16 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
         const result = await store.open(next.item, locale, signal);
         if (signal.aborted) return;
         const sources = await Promise.all(result.comparison.sources.map(checkWorkingSource));
+        if (signal.aborted) return;
+        // The project may have been removed or revised while checking its public links.
+        const latest = await store.list(signal);
+        if (!latest.some((entry) => entry.id === next.item.id && entry.version === next.item.version)) {
+          if (!signal.aborted) {
+            setError('conflict');
+            setEntries(latest);
+          }
+          return;
+        }
         if (!signal.aborted) enter(result.project, { ...result.comparison, sources });
       } else {
         const snapshot = next.kind === 'create' ? blank : comparison;
@@ -194,12 +215,21 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
     !['keep', 'rename'].includes(action.kind) &&
     (action.kind !== 'remove' || action.item.id === active?.head.id);
   const keep = active ? copy.duplicate : copy.keep;
+  const peers = identityPeers(
+    entries ?? [],
+    (item) => item.id,
+    (item) => [item.name],
+  );
+  const suffix = (item: ProjectHead) => {
+    const matches = peers.get(item.id);
+    return matches ? <bdi className="font-mono text-xs"> · {shortenIdentifier(item.id, matches)}</bdi> : null;
+  };
   const visible = entries?.filter((item) =>
     item.name.toLocaleLowerCase(locale).includes(filter.trim().toLocaleLowerCase(locale)),
   );
   return (
     <div className="space-y-4 text-sm [overflow-wrap:anywhere]">
-      <p>{copy.local}</p>
+      <p>{sync?.scope ?? copy.local}</p>
       {error && <p role="alert">{copy[error]}</p>}
       {busy && (
         <p role="status">
@@ -226,6 +256,7 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
               <>
                 {' '}
                 · <bdi>{action.item.name}</bdi>
+                {suffix(action.item)}
               </>
             )}
           </h3>
@@ -255,7 +286,7 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
               )}
             </p>
           )}
-          {action.kind === 'remove' && <p>{copy.confirm}</p>}
+          {action.kind === 'remove' && <p>{sync?.confirm ?? copy.confirm}</p>}
           {discarding && <p>{copy.discard}</p>}
           <div className="flex flex-wrap gap-2">
             <Button
@@ -264,7 +295,7 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
               onClick={() => {
                 setAction(undefined);
                 setError(undefined);
-                if (error === 'conflict') setReload(reload + 1);
+                if (error === 'conflict' || error === 'removed') setReload(reload + 1);
               }}
               disabled={busy}
             >
@@ -301,6 +332,7 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
           {active && (
             <div className="flex flex-wrap items-center gap-x-2">
               <bdi className="font-semibold">{active.head.name}</bdi>
+              {suffix(active.head)}
               {save.saved && (
                 <Button
                   variant="ghost"
@@ -357,7 +389,10 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
                     }}
                   >
                     <span className="grid min-w-0 gap-1">
-                      <bdi>{item.name}</bdi>
+                      <span>
+                        <bdi>{item.name}</bdi>
+                        {suffix(item)}
+                      </span>
                       <span className="font-normal text-muted-foreground">
                         {m.research_sources()} {item.count} ·{' '}
                         {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
@@ -376,6 +411,7 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
                     <Trash2 aria-hidden />
                     <span className="sr-only">
                       {copy.remove} · {item.name}
+                      {suffix(item)}
                     </span>
                   </Button>
                 </li>
