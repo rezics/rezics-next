@@ -473,11 +473,14 @@ export const journeys: Journey[] = [
   },
   {
     topic: 'library',
-    title: 'Import a Goodreads shelf',
+    title: 'Import a StoryGraph or Goodreads shelf',
+    capacity: 'Review the ISBN matches together. Dated readings, ratings, private text and labels each need consent.',
     terms: ['CSV', 'transfer', 'edition', 'matching', '导入', '迁移', '匹配', '匯入', '導入', '遷移', '配對'],
-    task: 'Match a paperback by edition, keep the book already on your shelf and find the row that still needs a decision.',
+    task: 'Use the 1,000-book sample. Inspect the exceptions, import dated readings, resume after interruption and open the reported year. Compare two Goodreads paperbacks.',
     steps: [
-      { label: 'Preview the CSV', story: 'library-imports-goodreads-import--catalogue-editions' },
+      { label: 'Match the StoryGraph sample', story: 'library-imports-book-transfer--story-graph' },
+      { label: 'Resume the same selection', story: 'library-imports-book-transfer--interrupted' },
+      { label: 'Preview Goodreads by page', story: 'library-imports-goodreads-import--catalogue-editions' },
       { label: 'Compare two paperbacks', story: 'library-imports-goodreads-import--matching-editions' },
       { label: 'Find the unmatched book', story: 'library-imports-goodreads-import--preview-and-confirm' },
     ],
