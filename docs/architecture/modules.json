@@ -2116,7 +2116,9 @@
         "services/kernel/src/http/job.ts",
         "services/kernel/src/http/public-representation.ts",
         "services/kernel/src/request/post-history-phase.ts",
-        "services/kernel/src/events/effect-workflow-id.ts"
+        "services/kernel/src/events/effect-workflow-id.ts",
+        "services/kernel/src/database/bounded-read-window.ts",
+        "services/kernel/src/tokens/record-window.ts"
       ],
       "allowedDependencies": [
         "kernel-inference-provider",
@@ -2535,7 +2537,6 @@
         "apps/web/src/library/collections/reader/saved-query-results-windows/index.ts",
         "apps/web/src/library/personal-list-import/address.ts",
         "apps/web/src/library/personal-list-import/formats.ts",
-        "apps/web/src/library/showcase-import-return/navigation.ts",
         "apps/web/src/library/activity/progress/progress-start-draft-navigation.ts",
         "apps/web/src/library/activity/progress/progress-index-windows/index.ts",
         "apps/web/src/library/subject-slot-return-context.ts",
@@ -2615,7 +2616,12 @@
         "apps/web/src/library/fic/discovery/entry.ts",
         "apps/web/src/library/fic/community/href.tsx",
         "apps/web/src/library/fic/community/moderation.tsx",
-        "apps/web/src/library/reading-text-preview.tsx"
+        "apps/web/src/library/reading-text-preview.tsx",
+        "apps/web/src/library/save-link-identity.tsx",
+        "apps/web/src/library/save-link.ts",
+        "apps/web/src/library/read-query.ts",
+        "apps/web/src/library/read-result.ts",
+        "apps/web/src/library/subject-summary.ts"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
@@ -2646,7 +2652,16 @@
         "apps/web/src/library/reading-shelf/view.tsx",
         "apps/web/src/library/record-entries.tsx",
         "apps/web/src/library/saved-records.tsx",
-        "apps/web/src/library/subject-slot-form-action.ts"
+        "apps/web/src/library/subject-slot-form-action.ts",
+        "apps/web/src/library/personal-anilist-import/page.tsx",
+        "apps/web/src/library/personal-bangumi-import/page.tsx",
+        "apps/web/src/library/personal-list-import/admitted-sources.tsx",
+        "apps/web/src/library/personal-list-import/page.tsx",
+        "apps/web/src/library/personal-list-import/return.tsx",
+        "apps/web/src/library/personal-mal-import/page.tsx",
+        "apps/web/src/library/save-link-facts.ts",
+        "apps/web/src/library/save-link-target.ts",
+        "apps/web/src/library/showcase-import-return/address.ts"
       ],
       "allowedDependencies": [
         "browser-reader-lifetime",
@@ -2933,6 +2948,8 @@
         "apps/web/src/features/pages/views.ts",
         "apps/web/src/features/pages/profile-relation-windows.ts",
         "apps/web/src/features/pages/list-view.ts",
+        "apps/web/src/features/pages/subject-identity-frame.ts",
+        "apps/web/src/features/pages/work-description.ts",
         "apps/web/src/features/pages/documents.ts",
         "apps/web/src/features/pages/edition-work.ts",
         "apps/web/src/features/pages/publication-statements.ts",

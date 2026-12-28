@@ -1,14 +1,8 @@
 import { shelfHref, type ShelfLayout, type ShelfSize } from '../shelf/shelf-params';
 import { subjectHref } from '../../subject/subject-href';
 import { withSubjectVisitReturn } from '../../features/pages/subject-visit-navigation';
+import { importLibraryReturnHref } from './address';
 import type { ImportLibraryRow } from './presentation';
-
-export const importLibraryAnchor = 'vndb-current-library';
-
-/** Public navigation contains only a return landmark; the private native cursor never crosses this boundary. */
-export function importLibraryReturnHref(locale: string): string {
-  return `/${encodeURIComponent(locale)}/library/import-vndb#${importLibraryAnchor}`;
-}
 
 export function importLibraryWorkHref(row: ImportLibraryRow, locale: string): string | undefined {
   if (!row.subject) return;

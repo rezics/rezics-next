@@ -3,7 +3,7 @@ import { memberHref, memberLabel, memberTarget } from '../collection-resource';
 import type { FilterDocument } from '@rezics/filter';
 import { collectionRenderPolicy, type CollectionPageResult, type CollectionReadProvenance } from './collection-load';
 import type { CollectionPublicContext } from './collection-public-document';
-import { LIBRARY_PAGE_LIMIT } from '../../reads';
+import { LIBRARY_PAGE_LIMIT } from '../../read-query';
 import { validatePublicOrigin } from '../../../shell/origin';
 export type ExportPopulation = readonly Readonly<{ id: string; target: CollectionTarget; note: string | null }>[];
 export type CollectionExportCapture = Readonly<{

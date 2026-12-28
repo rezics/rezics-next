@@ -10,7 +10,12 @@ import {
   principalCommandIdentity,
   runCommand,
 } from '../command/command.ts';
-import { discardConnection, withBoundedReadOnlyTransaction, withConnection } from '../database/pool.ts';
+import {
+  beginTransaction,
+  discardConnection,
+  withBoundedReadOnlyTransaction,
+  withConnection,
+} from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { requestDigest } from '../command/request.ts';
@@ -83,7 +88,7 @@ async function atPartition<T>(
 
   return withConnection(pool, async (connection) => {
     const client = deadlineClient(connection, Date.now() + 30_000);
-    await client.query('BEGIN');
+    await beginTransaction(connection, client, 'BEGIN');
     try {
       const result = await run(client);
       await client.query('COMMIT');

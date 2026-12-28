@@ -1,7 +1,7 @@
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { coverSubject } from '../subject-row';
-import type { LibrarySubject } from '../reads';
+import type { LibrarySubject } from '../subject-summary';
 
 export function shelfCover(subject: LibrarySubject | null) {
   return {

@@ -78,7 +78,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { collectionRequestVariant, collectionResultMatches, loadEditableCollectionPage } =
   await import('../src/library/collections/reader/collection-load');
-const { subjectOf } = await import('../src/library/reads');
+const { subjectOf } = await import('../src/library/subject-summary');
 const pageModule = await import('../src/library/collections/reader/collection-page');
 const dynamicModule = await import('../src/library/collections/reader/dynamic-collection-page');
 type PageProps = ComponentProps<typeof pageModule.CollectionPage>;

@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import { accessClock } from '../access/access-clock.ts';
+import { accessClock } from './access-port.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import type { Access } from '../request/access.ts';

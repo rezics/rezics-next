@@ -34,7 +34,7 @@ operate either catalogue, issue a loan or use scanner hardware.
 ## Why an empty page has a next button
 
 The [public query](../../../services/kernel/src/library/personal-routes.ts#L157-L163)
-defaults to 20 rows and accepts 1–100. [Web requests 100](../../../apps/web/src/library/reads.ts#L155-L161)
+defaults to 20 rows and accepts 1–100. [Web requests 100](../../../apps/web/src/library/read-query.ts)
 in FULL view. The [Copy reader](../../../services/kernel/src/library/application/copies.ts#L414-L550)
 walks the owner's exact location in creation order with Copy ID as the tie breaker.
 It inspects up to 100 rows, then applies physical and owned predicates. At maximum

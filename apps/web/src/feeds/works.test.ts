@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { comparisonProperties } from '../features/catalogue/work-release-cards';
-import { StaleCursorError } from '../library/reads';
+import { StaleCursorError } from '../library/read-result';
 import type { FeedDefinition, FeedSource } from './model';
 import { readFeedPage } from './read';
 import { address } from './reading';

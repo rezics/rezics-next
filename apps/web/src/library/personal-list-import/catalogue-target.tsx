@@ -9,7 +9,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { PreviewScope } from '../../threads/subject-boards/preview-scope';
 import { useCataloguePreview } from '../catalogue-preview';
 import { SubjectCover, rowRatio } from '../subject-row';
-import type { LibrarySubject } from '../reads';
+import type { LibrarySubject } from '../subject-summary';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 

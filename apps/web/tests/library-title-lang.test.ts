@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { pageText } from '../src/features/pages/shared';
-import { libraryLabel, subjectOf } from '../src/library/reads';
+import { libraryLabel, subjectOf } from '../src/library/subject-summary';
 import { LibraryTitle } from '../src/library/title';
 
 test("library pages keep the label's language from the kernel response and no longer reduce it to a plain string", () => {

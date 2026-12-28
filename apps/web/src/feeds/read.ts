@@ -3,7 +3,9 @@ import type { KernelClient } from '@rezics/client';
 import { realmHomePath } from '../community/realm-destination';
 import { accountOf } from '../features/pages/account-profile-reading';
 import { followListQuery, getFollowList, type FollowListKind } from '../library/follow-transport';
-import { libraryListQuery, readLibraryResult, StaleCursorError, type LibraryLabel } from '../library/reads';
+import { libraryListQuery } from '../library/read-query';
+import { readLibraryResult, StaleCursorError } from '../library/read-result';
+import type { LibraryLabel } from '../library/subject-summary';
 import { m } from '../paraglide/messages.js';
 import { accountHref, subjectHref } from '../subject/subject-href';
 import {

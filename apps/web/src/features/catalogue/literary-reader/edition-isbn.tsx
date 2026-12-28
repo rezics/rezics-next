@@ -14,7 +14,7 @@ import { pageText } from '../../pages/shared';
 import { subjectPageRealm } from '../../pages/subject-page-summary';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { subjectBody } from '../../pages/subject-read';
-import { editionDescriptionLabel } from '../../pages/work-shelf';
+import { editionDescriptionLabel } from '../../pages/work-description';
 import { citationFields } from './edition-citation';
 import type { EditionPick } from './edition-filter-visit';
 import type { EditionIdentityScope } from './edition-identity';

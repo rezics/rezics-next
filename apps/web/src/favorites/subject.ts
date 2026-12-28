@@ -1,7 +1,7 @@
 import { readPageAuthors } from '../identity/read';
 import { kernelClient, requestLocale } from '../kernel/client';
 import { getLocale } from '../paraglide/runtime.js';
-import { subjectOf, type LibrarySubject } from '../library/reads';
+import { subjectOf, type LibrarySubject } from '../library/subject-summary';
 import type { FavoriteTarget } from './contract';
 
 // Both lists are bounded at 20, within the 32-item preview read. Only disclose exact matches from

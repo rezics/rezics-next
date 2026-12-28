@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { deadlineClient, within } from './access-port.ts';
-import { discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
+import { beginTransaction, discardConnection, withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { AccessClient } from '../request/access.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
@@ -165,7 +165,7 @@ export async function repairConversationActivityPage(
       // One snapshot can establish that the census, board and opening sources are all idle.
       // A selected or historical page rechecks work under the original transaction and locks.
       if (!(await readPendingHomes(client, [partitionNo], 'explicit')).length) return idle;
-      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL REPEATABLE READ');
       try {
         const partition = await readPartition(client, partitionNo);
         if (!partition || partition.writeState === 'moved')

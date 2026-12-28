@@ -1,10 +1,10 @@
-import { ImportReturn } from '../../library/personal-list-import/presentation';
+import { ImportReturn } from '../../library/personal-list-import/return';
 import { AdmittedImportSources } from '../../library/personal-list-import/admitted-sources';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { hasKernelOrigin, kernelClient, preparePrivatePage } from '../../kernel/client';
 import { prepareExposure, useOperation } from '../../kernel/exposure';
-import { PersonalMalImportPage } from '../../library/personal-mal-import';
+import { PersonalMalImportPage } from '../../library/personal-mal-import/page';
 import { nativeMalImport } from '../../library/personal-mal-import/native';
 import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';

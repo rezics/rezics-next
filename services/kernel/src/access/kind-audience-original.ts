@@ -20,7 +20,7 @@ import { authoritativeTimeValue, commandTime, type AuthoritativeTime } from '../
 import { currentOperationalResources, hasOperationalAdmission } from '../command/operational.ts';
 import { tryAccessApplication } from './adapters/bind.ts';
 import { deadlineClient } from './deadline.ts';
-import { withConnection, discardConnection } from '../database/pool.ts';
+import { beginTransaction, withConnection, discardConnection } from '../database/pool.ts';
 import { requireAccessDeadline } from './unavailable.ts';
 import { AccessWorkUnavailableError, EMPTY_ACCESS_WORK, type AccessWork, type AccessWorkAccounting } from './work.ts';
 import { routeOf } from '../route/route.ts';
@@ -322,7 +322,7 @@ export function createKindAudienceOriginal(
           assertOriginal(input, identity);
           result.value = await withConnection(input.context.pool, async (client) => {
             const native = deadlineClient(client, input.context.deadline);
-            await native.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+            await beginTransaction(client, native, 'BEGIN ISOLATION LEVEL SERIALIZABLE');
             try {
               await native.query("SET LOCAL lock_timeout = '200ms'");
               await native.query(

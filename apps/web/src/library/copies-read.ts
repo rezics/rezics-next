@@ -30,15 +30,9 @@ import {
   validCopiesLocation,
   type CopiesLocationFilter,
 } from './copies-query';
-import {
-  type LibraryLabel,
-  LibraryReadForbiddenError,
-  libraryListQuery,
-  readLibraryResult,
-  StaleCursorError,
-  subjectOf as presentSubject,
-  type LibrarySubject,
-} from './reads';
+import { type LibraryLabel, subjectOf as presentSubject, type LibrarySubject } from './subject-summary';
+import { LibraryReadForbiddenError, readLibraryResult, StaleCursorError } from './read-result';
+import { libraryListQuery } from './read-query';
 
 export type CopyPurchase = NativeCopy['purchase'];
 export type CopyStatusWrite = string;

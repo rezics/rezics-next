@@ -29,7 +29,8 @@ import { CollectionNoteReader } from '../reader/collection-note-reader';
 import { SubjectCover } from '../../subject-row';
 import { collectionMemberRatio } from '../collection-presentation';
 import type { CollectionListPresentations } from '../collection-presentation';
-import type { CollectionMember, LibrarySubject } from '../../reads';
+import type { CollectionMember } from '../../reads';
+import type { LibrarySubject } from '../../subject-summary';
 export { applyCollectionMemberEditPlan, buildCollectionMemberEditPlan } from './collection-member-edit-plan';
 export type { CollectionMemberEditOperation } from './collection-member-edit-plan';
 

@@ -2,7 +2,7 @@ import { expect } from 'bun:test';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { expect as browserExpect } from 'playwright/test';
 import type { Page } from 'playwright';
-import { LIBRARY_PAGE_LIMIT } from '../../src/library/reads.ts';
+import { LIBRARY_PAGE_LIMIT } from '../../src/library/read-query.ts';
 import {
   startNativeCuratedCollectionsFixture,
   type NativeCuratedCollectionsFixture,

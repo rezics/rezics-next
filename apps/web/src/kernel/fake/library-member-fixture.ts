@@ -3,7 +3,7 @@ import activeDefinitions from '../recorded/definitions-active.json';
 import { recordedProgressPresentation } from './library-progress-labels';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
-import { LIBRARY_PAGE_LIMIT } from '../../library/reads';
+import { LIBRARY_PAGE_LIMIT } from '../../library/read-query';
 import shelfPage from '../recorded/subject-page.json';
 import entriesRecording from '../recorded/library-entries.json';
 import sessionsRecording from '../recorded/library-progress-sessions.json';

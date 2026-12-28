@@ -1,6 +1,6 @@
 import { Cover } from '@rezics/ui/cover';
 import { ChevronRightIcon } from 'lucide-react';
-import type { SubjectFrameData } from '../features/pages/subject-frame-model';
+import type { SubjectFrameData } from '../features/pages/subject-identity-frame';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject } from '../media/summary';
 import { m } from '../paraglide/messages.js';

@@ -7,7 +7,8 @@ import { locales } from '../../paraglide/runtime.js';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { dynamicCollectionTitle } from './reader/dynamic-collection';
-import { libraryFullQuery, readLibraryResult } from '../reads';
+import { libraryFullQuery } from '../read-query';
+import { readLibraryResult } from '../read-result';
 
 const input = v.object({
   id: v.pipe(v.string(), v.uuid()),

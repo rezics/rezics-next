@@ -2,7 +2,7 @@ import { parseText } from '../../../../packages/search-text/src/index.ts';
 import { usesQueryTextOperators } from './query-text-operators';
 import { parseFilter } from '@rezics/filter';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
-import { LIBRARY_PAGE_LIMIT } from '../library/reads';
+import { LIBRARY_PAGE_LIMIT } from '../library/read-query';
 import { problemCode } from './refinement/request';
 import { searchFilterWithScope } from './advanced-scope';
 import type { DiscoveryRequest } from './discovery';

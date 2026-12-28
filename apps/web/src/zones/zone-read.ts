@@ -71,7 +71,7 @@ export type ZonePageRouteOutcome = ZoneWindow &
           page: SubjectPageData;
           overview: SubjectPageData;
           view: View;
-          frame?: import('../features/pages/subject-frame-model').SubjectFrameData;
+          frame?: import('../features/pages/subject-identity-frame').SubjectFrameData;
           tabs?: readonly import('../features/pages/views').ViewTab[];
           type?: { label?: string; ratio?: import('@rezics/ui/cover').CoverRatio };
           relations?: Record<string, import('../subject/relations').RelationDefinition>;

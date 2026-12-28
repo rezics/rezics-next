@@ -46,7 +46,7 @@ import { subjectProgressEntryLocationState, subjectSlotReturnTo } from './subjec
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { useSession } from '../session';
 import type { SubjectReference } from './subject-ref';
-import type { SubjectFrameData } from '../features/pages/subject-frame-model';
+import type { SubjectFrameData } from '../features/pages/subject-identity-frame';
 import {
   mutateSubjectLabelAction,
   mutateSubjectLibrarySlot,

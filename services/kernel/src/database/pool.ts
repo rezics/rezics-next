@@ -299,6 +299,42 @@ async function checkedOutConnection<T>(
   }
 }
 
+/** The deadline wrapper can reject a BEGIN that PostgreSQL has already accepted.
+ * Discard the checkout on an uncertain result without queuing another query. */
+export async function beginTransaction(
+  connection: PoolClient,
+  client: Pick<PoolClient, 'query'>,
+  statement:
+    | 'BEGIN'
+    | 'BEGIN ISOLATION LEVEL READ COMMITTED'
+    | 'BEGIN ISOLATION LEVEL REPEATABLE READ'
+    | 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'
+    | 'BEGIN ISOLATION LEVEL SERIALIZABLE',
+): Promise<void> {
+  // An expired client can refuse dispatch synchronously before any SQL reaches the connection.
+  const pending = client.query(statement);
+  try {
+    await pending;
+  } catch (error) {
+    discardConnection(connection, error instanceof Error ? error : new Error('Transaction BEGIN failed'));
+    throw error;
+  }
+}
+
+/** Once a transaction is open, even a synchronous refusal to dispatch ROLLBACK
+ * leaves the session unsafe. The caller decides which failure to propagate. */
+export async function rollbackTransaction(
+  connection: PoolClient,
+  client: Pick<PoolClient, 'query'> = connection,
+): Promise<void> {
+  try {
+    await client.query('ROLLBACK');
+  } catch (error) {
+    discardConnection(connection, error instanceof Error ? error : new Error('Transaction ROLLBACK failed'));
+    throw error;
+  }
+}
+
 export function discardConnection(client: PoolClient, error: Error): void {
   if (!discardBoundedReadLease(client, error)) brokenClients.set(client, error);
 }

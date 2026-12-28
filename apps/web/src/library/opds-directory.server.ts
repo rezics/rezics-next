@@ -15,7 +15,7 @@ import { prepareSession, viewerCredential } from '../session/request';
 import { validatePublicOrigin } from '../shell/origin';
 import { subjectHref } from '../subject/subject-href';
 import { PERSONAL_SHELF_PAGE_LIMIT } from './shelf/entries-read';
-import { libraryListQuery } from './reads';
+import { libraryListQuery } from './read-query';
 import { shelfCursor } from './shelf/shelf-params';
 
 const mediaType = 'application/opds+json';

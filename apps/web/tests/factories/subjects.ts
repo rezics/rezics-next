@@ -1,5 +1,5 @@
 import type { SubjectRead } from '@rezics/client';
-import type { LibrarySubject } from '../../src/library/reads';
+import type { LibrarySubject } from '../../src/library/subject-summary';
 
 type Summary = NonNullable<SubjectRead['summary']>;
 

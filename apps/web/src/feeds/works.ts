@@ -6,7 +6,7 @@ import { gameTypes } from '../features/catalogue/game-profile';
 import { selectedStatements } from '../features/catalogue/release-fidelity/model';
 import { admitWorkReleaseCards, editionProperty } from '../features/catalogue/work-release-cards';
 import { pageText, spoilerLevel } from '../features/pages/shared';
-import { StaleCursorError } from '../library/reads';
+import { StaleCursorError } from '../library/read-result';
 import { subjectHref } from '../subject/subject-href';
 import type { BookPosition, FeedDefinition, FeedEntry, FeedSource } from './model';
 import { authorPublications, chapterUpdates } from './works-hosted';

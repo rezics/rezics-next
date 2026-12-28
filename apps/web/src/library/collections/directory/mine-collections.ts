@@ -4,8 +4,10 @@ import { collectionPresentationOf, type CollectionPresentationData } from '../co
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../../session/request';
-import { LIBRARY_PAGE_LIMIT, subjectOf, libraryListQuery, readLibraryResult, StaleCursorError } from '../../reads';
-import type { LibraryAccount, CollectionVisibility, LibrarySubject } from '../../reads';
+import { LIBRARY_PAGE_LIMIT, libraryListQuery } from '../../read-query';
+import { subjectOf, type LibrarySubject } from '../../subject-summary';
+import { readLibraryResult, StaleCursorError } from '../../read-result';
+import type { LibraryAccount, CollectionVisibility } from '../../reads';
 import { isPlatformClosedError } from '../../../session/reading-policy';
 import { COLLECTION_PREVIEW_PAGE_LIMIT, type CollectionPreview } from './collection-preview';
 

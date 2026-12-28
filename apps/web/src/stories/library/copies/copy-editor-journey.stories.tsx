@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { subjectOf } from '../../../library/reads';
+import { subjectOf } from '../../../library/subject-summary';
 import { CopyForm } from '../../../library/copies-page';
 import type { CopyItem } from '../../../library/copies-read';
 import recording from '../../../kernel/recorded/library-copies.json';

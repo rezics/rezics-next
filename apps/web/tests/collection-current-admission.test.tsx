@@ -67,7 +67,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { browserObservation } = await import('../src/reader/lifetime/index');
-const { subjectOf } = await import('../src/library/reads');
+const { subjectOf } = await import('../src/library/subject-summary');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const oldLocale = getLocale();

@@ -1,14 +1,10 @@
 import { IdentifierDetail } from '../../resource-identifier';
-import { ShellPathLink } from '../../shell/path-link';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useContext, type ReactNode } from 'react';
 import { TransferSteps } from '../transfer-steps';
 import { ImportSourceContext } from './sources';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
-import { importLibraryReturnHref } from '../showcase-import-return/navigation';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 /** Presentation only: providers retain their own admission, review and command custody. */
 export function ImportJourney({
@@ -141,20 +137,5 @@ export function ImportEmpty({ results = false }: { results?: boolean }) {
     <p role="status" className="py-3 text-muted-foreground">
       {results ? m.library_import_no_results() : m.library_import_empty()}
     </p>
-  );
-}
-
-export function ImportReturn({ currentLibrary = false }: { currentLibrary?: boolean }) {
-  return (
-    <ShellPathLink
-      className={buttonVariants({
-        variant: 'link',
-        className: 'ui-control shrink',
-      })}
-      path={currentLibrary ? undefined : '/library'}
-      href={currentLibrary ? importLibraryReturnHref(getLocale()) : `/${getLocale()}/library`}
-    >
-      {m.library_anilist_return_library()}
-    </ShellPathLink>
   );
 }
