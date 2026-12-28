@@ -228,7 +228,9 @@ check publication and access. See the
 
 [Choices](literary-reader/edition-selection.ts) belong to this visit. They carry no assertion
 of equivalence. Editing retains the group. Clearing discards it. Keep them out of the public
-URL, Details export and Library. The existing history return keeps only coordinates and
+URL and Details export. Once both sides resolve, **Reading plan** can save the active pair
+as two [chapter placements](../../library/collections/README.md#chapter-plans) in the order
+shown. Other candidates and the comparison itself stay here. The existing history return keeps only coordinates and
 display choices for the exact session, route, ordered pair and releases. Browser Back rereads
 the pair. The [selection view](literary-reader/edition-reference.tsx) requires a current
 holder, placement statement and Chapter for every destination. Never replace a lost entry

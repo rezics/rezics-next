@@ -1,4 +1,4 @@
-import type { CollectionMembership, ResourceSummary } from '@rezics/operations/resource';
+import type { CollectionMembership, CollectionReading, ResourceSummary } from '@rezics/operations/resource';
 import type { KernelClient } from '@rezics/client';
 import type { CoverSummary } from '@rezics/ui/cover';
 import { notFound } from '@tanstack/react-router';
@@ -43,6 +43,8 @@ type NativeMemberPage = Extract<NativeMembers, { members: unknown[] }>;
 export type CollectionViewerFacts = NonNullable<NativeMemberPage['viewerFacts']>;
 
 export type CollectionMember = {
+  destination?: NonNullable<CollectionMembership['destination']>;
+  readingChoice?: NonNullable<CollectionMembership['readingChoice']>;
   facts?: Extract<Extract<NativeMembers, { members: unknown[] }>['members'][number], { id: string }>['facts'];
   id: string;
   /** A live non-catalogue resource. Subject rows use their full native projection. */
@@ -55,6 +57,7 @@ export type CollectionMember = {
 };
 
 export type CollectionPageData = {
+  reading?: CollectionReading;
   id: string;
   title: string;
   description: string | null;
@@ -104,6 +107,8 @@ export function collectionMemberOf(member: RawMember): CollectionMember {
     note,
     subject,
     ...(subject && subjectId ? { subjectId } : {}),
+    ...(subject && member.destination ? { destination: member.destination } : {}),
+    ...(subject && member.readingChoice ? { readingChoice: member.readingChoice } : {}),
     ...(subject && member.facts !== undefined ? { facts: member.facts } : {}),
     ...(resource &&
     resource.family !== 'subject' &&

@@ -24,6 +24,7 @@ export type DynamicCollectionRead = {
   curator?: { handle: string | null; displayName: string | null } | null;
 };
 export type CuratedCollectionRead = {
+  reading?: import('@rezics/operations/resource').CollectionReading;
   id: string;
   membershipKind: 'curated';
   title: string;

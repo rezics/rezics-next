@@ -29,6 +29,7 @@ import {
 } from '../../library/public-collection-discovery/window-navigation';
 
 type CollectionRouteSearch = PublicCollectionDirectoryAddress & {
+  view?: 'plan';
   invalidCursor?: true;
   invalidSelection?: true;
 };
@@ -37,13 +38,13 @@ function validateCollectionSearch(search: Record<string, unknown>): CollectionRo
   const parsed = parsePublicCollectionDirectoryAddress(search);
   if (parsed.state === 'invalid')
     return parsed.field === 'cursor' ? { invalidCursor: true } : { invalidSelection: true };
-  return parsed.address;
+  return search.view === 'plan' && Object.keys(search).length === 1 ? { view: 'plan' } : parsed.address;
 }
 
 export const Route = createFileRoute('/collections/')({
   staticData: { publicCache: true },
   validateSearch: validateCollectionSearch,
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search: { view: _view, ...address } }) => address,
   loader: ({ deps, context }) => {
     if (deps.invalidCursor || deps.invalidSelection) return undefined;
     const locale = getLocale();
@@ -155,7 +156,13 @@ export const Route = createFileRoute('/collections/')({
         locale={locale}
         selection={selection}
         onSelect={(next) => router.history.push(publicCollectionDirectoryHref(locale, next))}
-        start={<ListsStart headingRef={heading} introductory={!address.cursor && !Object.keys(selection).length} />}
+        start={
+          <ListsStart
+            plan={address.view === 'plan'}
+            headingRef={heading}
+            introductory={!address.cursor && !Object.keys(selection).length}
+          />
+        }
         {...(address.cursor ? { cursor: address.cursor } : {})}
         continuation={invalidCursor || address.cursor !== undefined}
         retrying={query.isFetching}

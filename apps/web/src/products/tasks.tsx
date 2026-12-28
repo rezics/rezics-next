@@ -2,6 +2,9 @@ import { cn } from '@rezics/ui/utils';
 import { useRouter } from '@tanstack/react-router';
 import {
   ArrowRight,
+  Milestone,
+  BookHeart,
+  ListChecks,
   BookMarked,
   BookOpen,
   BookOpenCheck,
@@ -23,6 +26,8 @@ import {
   MailOpen,
   ListOrdered,
 } from 'lucide-react';
+import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
+import { planCopy } from '../library/reading-plan';
 import { tableFileActions } from '../knowledge/table/file-actions';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -97,6 +102,19 @@ function tasks(locale: Locale) {
       task('/library', m.library_heading({}, o), Library),
       task('/library/copies', m.library_copy_heading({}, o), BookCopy, { next: m.library_scan_check({}, o) }),
       task('/library/loans', m.library_loans_heading({}, o), CalendarClock),
+      task(productPaths.compare, storyTaskNames[locale].find, BookHeart, {
+        search: { story: 'find' },
+        terms: 'endings romance criteria shortlist preferences spoilers',
+      }),
+      task(productPaths.compare, storyTaskNames[locale].routes, Milestone, {
+        search: { story: 'routes' },
+        terms: 'walkthrough visual novel choices prerequisites branches game',
+      }),
+      task(productPaths.lists, planCopy[locale].plan, ListChecks, {
+        search: { view: 'plan' },
+        via: productName('lists', locale),
+        terms: 'reading order after anime manga catch-up chapters guide editions character trail JSON',
+      }),
       task('/collections/mine', m.collection_lists_mine({}, o), ListOrdered),
     ],
     community: [

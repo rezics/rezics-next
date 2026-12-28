@@ -1,3 +1,4 @@
+import { OpenPlan } from './plan/import';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Link2, Plus } from 'lucide-react';
@@ -81,12 +82,14 @@ export function NewListLink({ returnTo }: { returnTo?: string | undefined }) {
 }
 
 export function ListsStart({
+  plan = false,
   mine = false,
   firstList = false,
   returnTo,
   headingRef,
   introductory = false,
 }: {
+  plan?: boolean;
   mine?: boolean;
   firstList?: boolean;
   returnTo?: string | undefined;
@@ -122,6 +125,7 @@ export function ListsStart({
           <OpenReadingLink />
         </div>
       )}
+      <OpenPlan start={plan} />
       <SavedReadings />
     </header>
   );

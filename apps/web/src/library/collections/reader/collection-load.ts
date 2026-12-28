@@ -28,6 +28,7 @@ import {
   StaleCursorError,
   subjectOf,
   type CollectionPageData,
+  type CollectionMember,
   type CollectionViewerFacts,
   type LibraryAccount,
 } from '../../reads';
@@ -250,6 +251,7 @@ export async function loadDynamicMembers(
 export type EditableCollectionPage = Omit<CollectionPageData, 'memberCount'> &
   CollectionPresentationData & {
     provenance?: CollectionReadProvenance;
+    currentStep?: CollectionMember;
     coverMediaId?: string | null;
     presentationTypes?: CollectionTypeOption[] | null;
     presentationLabel?: string;
@@ -647,6 +649,33 @@ export async function loadEditableCollectionPage(
           ? visibleMembers.length
           : null;
   const viewerFacts = members.viewerFacts ?? privateViewerFacts;
+  const reading = owner && curatedCollection.visibility === 'private' ? curatedCollection.reading : undefined;
+  const memberId = reading?.currentMemberId;
+  let currentStep: CollectionMember | undefined;
+  // An off-page bookmark costs one owner point read, regardless of the length of the guide.
+  if (authorization && memberId && memberState === 'ready' && !visibleMembers.some((row) => row.id === memberId)) {
+    try {
+      const point = await client
+        .collections({ collectionId: input.id })
+        .members({ memberId })
+        .get({
+          query: { ownerManagement: true },
+          ...headers,
+          fetch: { cache: 'no-store', redirect: 'manual' },
+        });
+      if (
+        point.status === 200 &&
+        !point.error &&
+        point.data?.collection?.id === input.id &&
+        point.data.collection.revision === curatedCollection.revision &&
+        point.data.member.id === memberId
+      )
+        currentStep = collectionMemberOf(point.data.member);
+    } catch (error) {
+      if (isPlatformClosedError(error)) throw error;
+      // Keep the rest of the guide usable without guessing a replacement position.
+    }
+  }
   return {
     provenance,
     ...collectionPresentationOf(collectionEnvelope.collection),
@@ -662,6 +691,8 @@ export async function loadEditableCollectionPage(
     updatedAt: curatedCollection.updatedAt,
     curator: accountOf(curatedCollection.curator),
     visibility: owner ? curatedCollection.visibility : null,
+    ...(reading ? { reading } : {}),
+    ...(currentStep ? { currentStep } : {}),
     ...(typeof copiedFrom.id === 'string' &&
     collectionCopyId.test(copiedFrom.id) &&
     typeof copiedFrom.title === 'string'

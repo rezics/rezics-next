@@ -6,7 +6,8 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { EpisodeComparison } from './episode-comparison';
 import { ChapterPicker } from './chapter-picker';
 import { ArrowUp, ArrowUpRight, Copy, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { SaveReadingPlan, planCopy } from '../../../library/reading-plan';
 import { useChapterViewer } from '../../../books/reader/catalogue-contents';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
@@ -290,7 +291,26 @@ function Planner({
               </div>
             )}
           </div>
-          <p className="text-muted-foreground">{m.manga_after_local({}, o)}</p>
+          {picks.some((item, index) =>
+            picks.some(
+              (other, i) => i < index && item.row.id === other.row.id && other.row.statement !== item.row.statement,
+            ),
+          ) && <p className="font-medium">{planCopy[locale].same}</p>}
+          <SaveReadingPlan
+            context={scope.context}
+            viewer={viewer}
+            locale={locale}
+            title={(work?.label || picks[0]!.book.label) + ' · ' + planCopy[locale].plan}
+            stops={picks.map((item) => ({
+              chapterId: item.row.id,
+              holderId: item.book.id,
+              statementId: item.row.statement,
+              label: name(item),
+              ...(item.origin?.chapterId === item.row.id
+                ? { origin: { id: item.origin.id, statement: item.origin.statement } }
+                : {}),
+            }))}
+          />
           {text && <CopyPlan key={text} text={text} locale={locale} />}
         </section>
       )}
@@ -330,10 +350,23 @@ function ContinuationVisit({ subject, label, related, rows, scope, link: Link }:
 
 export function MangaContinuation(props: Props) {
   const [visited, setVisited] = useState(false);
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const open = () => {
+      if (!disclosure.current || window.location.hash !== '#after-the-anime') return;
+      disclosure.current.open = true;
+      disclosure.current.scrollIntoView({ block: 'start' });
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, []);
   return (
     <details
       data-slot="manga-continuation"
-      className="min-w-0"
+      ref={disclosure}
+      id="after-the-anime"
+      className="min-w-0 scroll-mt-28"
       onToggle={(event) => {
         if (event.currentTarget.open) setVisited(true);
       }}

@@ -1,3 +1,4 @@
+import { parseChapterPoint } from './chapter-point';
 import { chapterPlacementMatch } from '@rezics/composition/chapter-discovery';
 import { QueryClientContext, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { InputGroup, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
@@ -18,6 +19,7 @@ import { bookWorkReturn, hostedBookHref, parseCanonicalChapterHref } from './add
 import { chapterRecordFragment } from './book-link';
 import { chapterReading, placementOrdinals, type ChapterPlacement, type ChapterSeek } from './catalogue-chapters';
 import { printedChapterPosition } from './chapter-number';
+import { useChapterPlan } from './choose-chapters';
 import { ChapterSearch, type ChapterSearchEntry } from './chapter-search';
 import {
   ChapterContentsList,
@@ -43,24 +45,6 @@ type Book = { id: string; label: string };
 function coordinate(row: ChapterPlacement, subject = row.id) {
   const position = printedChapterPosition(row.position) ?? '~';
   return { subject, statement: row.statement, position };
-}
-
-function parseFocus(value?: string): ChapterSeek | undefined {
-  const [statement, subject, position, holder, token, ...rest] = value?.split(':') ?? [];
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-  if (
-    !statement ||
-    !uuid.test(statement) ||
-    !subject ||
-    !uuid.test(subject) ||
-    !position ||
-    !/^(?:-?[0-9]+(?:[.][0-9]+)?|~)$/.test(position) ||
-    ((holder !== undefined || token !== undefined) &&
-      (!holder || !uuid.test(holder) || !token || !/^[0-9a-f-]{36}$/.test(token))) ||
-    rest.length
-  )
-    return;
-  return { statement, subject, position };
 }
 
 function subjectAddress(book: Book, scope: Scope, view: 'contents' | 'overview', point?: ChapterSeek) {
@@ -264,9 +248,16 @@ export function CatalogueContents({
 }) {
   const list = useId();
   const { locale } = scope;
+  const plan = useChapterPlan({
+    ...useChapterViewer(),
+    id: scope.id,
+    context: scope.context,
+    locale: locale as Locale,
+    label,
+  });
   const o = { locale: locale as Locale };
   // Keep the focused jump field mounted while an explicit first-page request loads.
-  const [request, setRequest] = useState<ChapterSeek | 'first' | undefined>(() => parseFocus(focus));
+  const [request, setRequest] = useState<ChapterSeek | 'first' | undefined>(() => parseChapterPoint(focus));
   const target = request === 'first' ? undefined : request;
   const { forward, previous, found, pending } = useChapterRange(scope, target);
   const [earlier, setEarlier] = useState(0);
@@ -333,7 +324,7 @@ export function CatalogueContents({
         className="min-w-0"
       >
         {online && <h4 className="px-2 text-sm font-medium">{m.book_catalogue_records({}, o)}</h4>}
-        <ChapterSearch entry={discovery} jump={jumpControl}>
+        <ChapterSearch entry={discovery} jump={jumpControl} actions={(rows.length > 0 || plan.active) && plan.toggle}>
           {missing &&
             (target.statement ? (
               <MissingChapterEntry locale={o.locale} />
@@ -366,14 +357,17 @@ export function CatalogueContents({
                 key={row.statement}
                 occurrenceId={row.statement}
                 chapter={
-                  <a
-                    ref={row.statement === anchor ? selected : undefined}
-                    aria-current={row.statement === anchor ? 'location' : undefined}
-                    href={chapterAddress(row, { id: scope.id, label }, scope)}
-                    className={chapterRowLink}
-                  >
-                    <PlacementLabel row={row} locale={o.locale} ordinal={ordinals.get(row.statement)} />
-                  </a>
+                  <div className="flex min-w-0 items-center">
+                    {plan.choice(row, ordinals.get(row.statement))}
+                    <a
+                      ref={row.statement === anchor ? selected : undefined}
+                      aria-current={row.statement === anchor ? 'location' : undefined}
+                      href={chapterAddress(row, { id: scope.id, label }, scope)}
+                      className={chapterRowLink + ' flex-1'}
+                    >
+                      <PlacementLabel row={row} locale={o.locale} ordinal={ordinals.get(row.statement)} />
+                    </a>
+                  </div>
                 }
               />
             ))}
@@ -396,6 +390,7 @@ export function CatalogueContents({
             }
             onLess={later || earlier ? reset : undefined}
           />
+          {plan.review}
         </ChapterSearch>
       </section>
       {online && <h4 className="px-2 pt-4 text-sm font-medium">{m.book_catalogue_read({}, o)}</h4>}
@@ -479,7 +474,7 @@ function ParentContents({
   const [selected, setSelected] = useState<string>();
   const from = chapterFocus(origin);
   const source = origin && from ? new URL(origin, 'https://rezics.invalid') : undefined;
-  const incoming = parseFocus(from);
+  const incoming = parseChapterPoint(from);
   const searchedHolder = incoming && from?.split(':')[3];
   const holder = searchedHolder ?? source?.pathname.split('/')[3];
   const seek =

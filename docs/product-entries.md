@@ -167,7 +167,7 @@ and recover eligible plain text. The unencrypted file cannot confirm a save.
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
 | [Books](book-discovery.md) | Choose a Work and [filter its editions](../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions) by language and publisher. Apply the filters to the next page, check the translator and try **Read** | An empty page can have more results. Each printing needs its own reading check |
-| [Edition comparison](products/knowledge/analytics.md#compare-two-entries) | In **Chapters**, [select up to four entries per edition](../apps/web/src/features/catalogue/README.md#following-a-split-chapter). Switch between two chapters numbered 3. Compare records or check for readable text | The selection lasts for this visit. Numbers alone cannot identify a passage. Reading requires access |
+| [Edition comparison](products/knowledge/analytics.md#compare-two-entries) | In **Chapters**, [select up to four entries per edition](../apps/web/src/features/catalogue/README.md#following-a-split-chapter). Switch between two chapters numbered 3. Compare records or check for readable text | Save the active pair in a [reading plan](products/personal/collections.md#pick-up-a-story-in-your-edition). Numbers alone cannot identify a passage. Reading requires access |
 | [Citations](products/knowledge/cite.md#choose-the-printing-and-passage) | Choose a printing and page from [Zotero CSL-JSON](products/knowledge/cite.md#bring-books-back-from-zotero) or [RIS](products/knowledge/cite.md#check-a-library-ris-export). Copy a [Chicago print book note](products/knowledge/cite.md#paste-a-chicago-book-note) or [Pandoc citation](products/knowledge/cite.md#write-with-pandoc-and-biblatex) | One ISBN can match several printings. Keep chapter credits in the citation manager. Recheck pasted notes after reordering |
 | [Personal shelves](library/loans.md#taking-due-dates-to-a-personal-calendar) | [Check an ISBN](library/copies.md#check-a-book-by-isbn), then [check the shelf](library/copies.md#check-a-shelf) by binding and Copy ID. Export up to 100 loan dates | Shelf marks last for one page in the open view. Finding a lent copy calls for a loan review. Update calendar events yourself |
 | [Continue reading](../apps/web/src/books/reader/progress.md#reread-without-moving-a-saved-passage) | [Find a repeated phrase](../apps/web/src/books/reader/reading.md#find-in-chapter) and choose **Back to reading**. Try a newer release or [catch up on skipped chapters](../apps/web/src/library/continue/chapter-queue.md) without moving your saved passage | Find covers visible chapter text. Closing the search leaves you at the match. Read marks stay in this browser for each exact text |
@@ -218,6 +218,16 @@ on the same account. The file includes saved links and up to five proposed links
 Replacing a notebook link leaves old copies of the address intact.
 
 ### Follow the evidence across media
+
+The same story can lead into several existing products. Start [Reading plan](products/personal/collections.md#pick-up-a-story-in-your-edition)
+at `/collections?view=plan`, choose chapters in Contents or return from the episode picker.
+Use a character trail to find an appearance or a pair, or choose a stopping point for a recap.
+Lists remembers the chosen placements. A private copy can show a changed guide without overwriting it.
+
+[Find a story for me and Routes and endings](../apps/web/src/features/catalogue/subject-comparison/endings/README.md)
+start at `/catalogue/compare?story=find` and `/catalogue/compare?story=routes`. Compare evaluates
+the reader’s selected titles and cited guides. Keep each ending’s evidence together. Choose titles
+for an unplaced Rank board independently of the private rule. A guide checklist never moves a game save.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |

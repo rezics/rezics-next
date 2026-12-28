@@ -16,6 +16,36 @@ Open a work and use **Back to collection** or browser Back. If the curator moved
 **Find this entry in the Collection** again. If a link no longer opens, check with the curator or
 return to public Collections.
 
+## Pick up a story in your edition
+
+Start in **Products → Reading plan**. Search by title or paste the work’s REZICS link.
+For a manga series, **After the anime** can lead from an episode to its cited chapters.
+Open **Contents** to choose chapters yourself. When the work offers several ways to read,
+open **Chapter records**. **Public collections** finds guides that include the selected work.
+
+1. Use **Choose chapters** and check the entries in reading order. Move an entry up or remove it
+   before saving. You can also start from a character trail or save the active pair when comparing
+   editions. The same chapter can appear more than once.
+2. **Download plan** keeps a file of chapter locations. Anyone with the file can see which records
+   you chose. Return to **Reading plan** and open the JSON file. Sign in and choose **Review plan**
+   to verify the editions. Remove unavailable entries or reopen the file when the source returns.
+3. **Save as private list** starts at the first entry. **Open saved list** shows your copy.
+   Use **My lists** to find it later. Chapter numbers appear first. **Show chapter titles**
+   reveals names on this page. A curator’s own notes may still give away the plot.
+4. Open the edition link at the marked entry. Its contents open in another tab. Return to the
+   list to choose **Done**, **Skip** or **Start here** on a particular occurrence. Completing
+   the current step clears its marker. Choose where to resume yourself. Other copies of the
+   chapter and your reading history keep their own positions.
+5. Under **Details**, use **Compare editions** to check a different placement of that same
+   chapter. Confirm the change after checking the destination. **View fact** opens the exact
+   catalogue statement. For a Global entry you can check the work’s changes, find related
+   atlases or open **Sources**. A citable fact there can start a [private note](knowledge.md).
+   Publishing a list or note is a separate decision.
+
+For example, an episode might use parts of chapters 10 and 13. If the bilingual volume prints
+chapter 13 as chapter 7, keep that volume’s entry. Check chapter 10 before continuing if you want
+the earlier material. A source credit alone cannot tell you how far the episode got.
+
 ## Make a reading list
 
 1. Sign in and open **My lists**. Choose **New list**, enter a title and select who can see it.

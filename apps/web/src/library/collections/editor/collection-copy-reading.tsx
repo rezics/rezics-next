@@ -1,4 +1,5 @@
-import { sameResource, type CollectionTarget } from '@rezics/operations/resource';
+import { ChapterDestination } from '../plan/destination';
+import { sameResource, type CollectionTarget, type PresentedReadingDestination } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import type { memberLabel } from '../collection-resource';
@@ -16,6 +17,7 @@ export type CopyReading = {
   target: CollectionTarget;
   position: number;
   sourceNote: string | null;
+  destination?: PresentedReadingDestination;
 };
 export type ReadingDraft = CopyReading & { note: string };
 
@@ -31,6 +33,7 @@ export function CopyReadingContext({
   const labels = collectionPrivateCopyLabels(getLocale());
   return (
     <>
+      <ChapterDestination subjectId={row.target.id} destination={row.destination} />
       {draft && (draft.position !== row.position || draft.sourceNote !== row.sourceNote) && (
         <div className="flex flex-wrap gap-x-3 font-medium">
           {draft.position !== row.position && (

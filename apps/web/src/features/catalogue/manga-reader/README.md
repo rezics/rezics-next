@@ -76,8 +76,14 @@ canonical title and rechecks access. Its Contents link returns to that placement
 
 Closing the disclosure preserves the draft for that visit. Leaving or replacing the reading clears it.
 Copying produces plain text with the reader's optional screen selection and note, uncertainty,
-direct link and ordered detours. A failed copy leaves selectable text. No plan is saved to Library or
-published. Editing, reading progress and access keep their existing owners.
+direct link and ordered detours. A failed copy leaves selectable text.
+
+[Reading plan](../../../library/collections/README.md#chapter-plans) offers a separate private
+save or a file. Read the chosen catch-up entries in order before the direct continuation.
+The optional viewing note and revealed titles stay out of both. Preserve the cited episode
+only on an occurrence of its actual Chapter. A neighbouring Chapter can be a deliberate
+choice without any evidence of adaptation. When a reader chooses two editions of the same
+Chapter, keep both placements. The episode checklist and reading history remain independent.
 
 ### Why offer both routes?
 
