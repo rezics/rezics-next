@@ -106,6 +106,21 @@ with the file can read them. Use **Open .txt template** to reuse that file
 or write your own UTF-8 text file with one field such as `Weather:` or
 `Wind: ___` per line. Keep it under 16 KiB with at most 32 fields.
 
+### Repeat a checklist
+
+Choose **Templates** → **Use open memo**, or use **Tasks** in the picker
+to find a saved checklist, including one that's already complete. Templates
+shows just the task labels when a memo contains tasks. Check each phrase
+for private details. Text after a colon or question and extra lines stay
+behind, but a name or result on the first line may still be part of a label.
+
+Select a parent first. If two children both say “Call Robin”, use their
+numbers to choose either or both. Clearing the parent clears its children.
+Choose tags separately. Set the observation time and choose **Open in editor**.
+All selected tasks start unchecked. Edit them and **Save** to create today's
+memo. If the source changed, review it again. The text file option is for
+blank fields only.
+
 ## Write a weekly note
 
 Choose the last day in **Journal**, then **Review week**. This includes that
