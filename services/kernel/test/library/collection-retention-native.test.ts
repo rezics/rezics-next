@@ -27,7 +27,7 @@ import erasureProbe from '../../src/library/erasure-probe.sql';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { libraryWorkModule } from '../../src/library/work-module.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 
 let f: NativeProfileFixture;

@@ -33,10 +33,13 @@ when the response supplied it. A timeout or matching current fields still does n
 or commitment.
 
 The [verification port](ports/verification.ts) supplies status, request,
-withdrawal, eligibility, title and suggestion operations. Keep the draft,
-identity, recovery and term selection in the [verification core](verification-core.ts).
-[Transport](adapters/verification.ts) handles native faults. The
-[React adapter](adapters/verification-view.tsx) binds the chooser to the card’s
+withdrawal, eligibility, title and suggestion operations. The
+[application](application/verification.ts) owns recovery and term selection.
+The [native reader and commands](verification-core.ts) validate the response
+against the [contract](contract/verification.ts). The [adapter](adapters/verification.ts)
+supplies the exact status read to Staff. Only Settings provides the Content fault reader. Applicant
+and reviewer views share [evidence presentation](verification-evidence.tsx).
+The [React adapter](adapters/verification-view.tsx) binds the chooser to the card’s
 search operation. Use the supplied `SettingsAmbient` clock, identity and timer
 for recovery. A suggestion retry belongs to this Settings visit.
 

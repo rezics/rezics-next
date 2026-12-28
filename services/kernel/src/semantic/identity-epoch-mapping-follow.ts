@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { CommandTransaction } from '../command/command.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { instrumentNativeCollectionWork, type NativeCollectionWork } from '../library/collection-native-work.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -8,6 +9,7 @@ import type {
   IdentityJobRef,
   IdentityNativeReceipt,
 } from './identity-adapters/identity-epoch-contract.ts';
+import { pendingLibraryMappingSQL } from './identity-pending-library-mapping-statements.ts';
 import original from './identity-epoch-mapping-follow-original.sql';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 
@@ -123,4 +125,28 @@ export async function readIdentityMappingFollowPageAt(
       transactionId: row.native_transaction_id,
     },
   };
+}
+
+/** Lock the original and its fence in the receiving command. The local cursor and
+ * foreign handoff each compare the returned evidence with their own saved receipt.
+ */
+export async function lockIdentityMappingForFollow(
+  tx: CommandTransaction,
+  job: IdentityJobRef,
+  input: Readonly<{ route: number; original: string; scopeDigest: string }>,
+) {
+  const { rows } = await tx.query<{
+    terminal: string;
+    ownerEpoch: number;
+    position: string;
+    transactionId: string;
+    unit: number;
+  }>(pendingLibraryMappingSQL.affected + '\nFOR SHARE OF m,f', [
+    input.route,
+    input.original,
+    job.jobId,
+    job.epoch.toString(),
+    input.scopeDigest,
+  ]);
+  return rows.length === 1 ? rows[0] : undefined;
 }

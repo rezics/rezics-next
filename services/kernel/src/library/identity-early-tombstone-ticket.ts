@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
 import { classifyUnavailability } from '../access/unavailable.ts';
-import { currentCommand, noEffect, registerCommandCallback } from '../command/command.ts';
+import { noEffect, registerCommandCallback } from '../command/command.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
@@ -9,14 +9,18 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type {
-  IdentityFrontier,
-  IdentityJobRef,
-  IdentityNativeReceipt,
+import {
+  identityEpochWake,
+  type IdentityFrontier,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED, IDENTITY_SCOPE_RETIREMENT } from '../semantic/events.ts';
-import { identityScopeAddress } from '../semantic/identity-scope-closure.ts';
-import withdrawBeforeDispatch from '../semantic/identity-scope-withdraw-before-dispatch.sql';
+import {
+  identityScopeAddress,
+  libraryScopeWithdrawalCost,
+  withdrawLibraryScopeBeforeDispatch,
+  type LibraryScopeWithdrawalReceipt,
+} from '../semantic/identity-scope-closure.ts';
 import {
   identitySourceConsumerLibraryWork,
   isPrepaidIdentitySourceConsumerMaintenance,
@@ -87,7 +91,6 @@ function costs() {
         [lock, [1, 128]],
         [copy.sql, [4, 256]],
         [source.sql, [17, 3072]],
-        [withdrawBeforeDispatch.sql, [11, 128]],
         [readWithdrawal.sql, [5, 256]],
         [readAdoption.sql, [3, 256]],
         [insertAdoption.sql, [12, 256]],
@@ -98,7 +101,7 @@ function costs() {
 }
 
 export function libraryEarlyTombstoneFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const cost = costs().get(sql);
+  const cost = costs().get(sql) ?? libraryScopeWithdrawalCost(sql);
   if (!cost) return undefined;
   const [points, output] = cost;
   return {
@@ -190,26 +193,27 @@ export async function retainLibraryEarlyTombstoneTicket(
     const custody = await local<{
       copyTransactionId: string;
       prior: Stored | undefined;
+      receipt: LibraryScopeWithdrawalReceipt | null;
       receiptKey: string[] | null;
     } | null>(async (tx) => {
       if (!(await tx.query(lock, key)).rowCount) return noEffect(null);
       const [admitted] = (await tx.query<{ transaction_id: string }>(copy.sql, copyKey)).rows;
       if (!admitted) return noEffect(null);
       const [prior] = (await tx.query<Stored>(find.sql, ticketKey)).rows;
-      const receiptKey =
+      const receipt: LibraryScopeWithdrawalReceipt | null =
         prior?.proven && prior.transaction_id
           ? [
-              ...ticketKey.map(String),
               prior.transaction_id,
               admitted.transaction_id,
               digestLibraryIdentityValue([prior.proof, original, directoryDisposition]),
             ]
           : null;
+      const receiptKey = receipt && [...ticketKey.map(String), ...receipt];
       if (receiptKey && (await tx.query(readAdoption.sql, receiptKey)).rowCount) return noEffect(null);
-      return noEffect({ copyTransactionId: admitted.transaction_id, prior, receiptKey });
+      return noEffect({ copyTransactionId: admitted.transaction_id, prior, receipt, receiptKey });
     });
     if (!custody) return false;
-    const { copyTransactionId, prior, receiptKey } = custody;
+    const { copyTransactionId, prior, receipt, receiptKey } = custody;
     const sourceKey = identityScopeAddress({
       source: { kind: 'library', identity: sourceIdentity },
       scopeId: scope,
@@ -269,37 +273,17 @@ export async function retainLibraryEarlyTombstoneTicket(
           preparation.native.position.toString(),
         ]);
         const observed = rows.length === 1 ? rows[0]! : null;
-        if (!prior || !receiptKey || !observed) return noEffect(observed);
+        if (!prior || !receipt || !observed) return noEffect(observed);
         // Observe the identical fence under the Source lock after the job-home receipt commits.
         if (!equalLibraryIdentityValue(prior.proof.source, observed)) return noEffect(null);
-        const withdrawn = await tx.query(withdrawBeforeDispatch.sql, [
-          preparation.native.partition,
+        const retirement = await withdrawLibraryScopeBeforeDispatch(tx, input, {
           sourceKey,
-          registration,
-          captureId,
-          job.jobId,
-          job.epoch.toString(),
-          sourceIdentity.route,
-          sourceIdentity.collectionId,
           planKey,
           original,
-          directoryDisposition.partition,
-          generation,
-          currentCommand(tx).transactionId,
-          sequence,
-          ...receiptKey.slice(-3),
-        ]);
-        if (withdrawn.rowCount !== 1) return noEffect(null);
-        recordIdentityEpochNativeCommit(tx, 'identity-scope-cancellation');
-        return {
-          value: 'withdrawn',
-          events: [
-            {
-              type: IDENTITY_SCOPE_RETIREMENT,
-              data: { sourceKey, scope, registration, captureId, phase: 'retiring' },
-            },
-          ],
-        };
+          receipt,
+        });
+        if (!retirement) return noEffect(null);
+        return { value: 'withdrawn', events: [retirement] };
       },
       (sql, values) => libraryEarlyTombstoneFootprint(sql, values) ?? librarySourceWithdrawalFootprint(sql, values),
     );
@@ -331,9 +315,7 @@ export async function retainLibraryEarlyTombstoneTicket(
         });
         return {
           value: true,
-          events: [
-            { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
-          ],
+          events: [identityEpochWake(job, home)],
         };
       });
     }
@@ -368,9 +350,7 @@ export async function retainLibraryEarlyTombstoneTicket(
       });
       return {
         value: true,
-        events: [
-          { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
-        ],
+        events: [identityEpochWake(job, home)],
       };
     });
   } catch (error) {

@@ -25,7 +25,7 @@ import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 

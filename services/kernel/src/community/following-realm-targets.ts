@@ -7,7 +7,8 @@ import { withConnection } from '../database/pool.ts';
 import type { FollowingRealmProjection } from '../library/following-realm-contract.ts';
 import { routeOf } from '../route/route.ts';
 import { realmReadBanAccounts } from './eligibility-access-work.ts';
-import { realmViewerActionResource } from './realm-read.ts';
+import { readRealm, realmViewerActionResource } from './realm-read.ts';
+import { readRealmCategoryById } from './realm-category-identity.ts';
 import { readActiveRealmAddressClaims } from './realm-address.ts';
 import followingTargets from './following-realm-targets-page.sql';
 
@@ -20,6 +21,28 @@ export type FollowingRealmTargetDependencies = Readonly<{
   bindings: ViewerActionBindings;
   clock: () => Date;
 }>;
+
+// Resolve Access only after finding the category and keep both reads on the caller's deadline.
+export async function readFollowableRealmCategory(
+  pool: Pool,
+  access: () => Access,
+  actor: Actor,
+  id: string,
+  deadline: number,
+) {
+  const category = await readRealmCategoryById(pool, id, deadline);
+  if (!category) return null;
+  const realm = await readRealm({ pool, access: access() }, actor, category.realmId, { deadline });
+  return realm && realm.contextId !== null
+    ? {
+        id: category.id,
+        realmId: realm.realmId,
+        category: category.key,
+        revision: realm.headRevisionId,
+        label: realm.title,
+      }
+    : null;
+}
 
 type Snapshot = Readonly<{
   realm_id: string;

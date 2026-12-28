@@ -119,7 +119,7 @@ unique IDs, distinct reads and total cost.
 
 A Zone starter is inert presentation data. For an example see the
 [Book starter](../definitions/presentation/book/zone.json) and its
-[Web consumer](../../apps/web/src/zones/candidates/book.ts).
+[Web consumer](../../apps/web/src/kernel/fake/zone-candidates/book.ts).
 The files live under `packages/definitions/presentation/<vertical>/zone.json`.
 
 ```json

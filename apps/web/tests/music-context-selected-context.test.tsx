@@ -55,7 +55,7 @@ mock.module('../src/features/pages/graph-browser/actions', () => ({
 mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({}) }));
 mock.module('../src/shell/feature-slots', () => ({ useFeatureSlots: () => ({}) }));
 
-const { musicLocationExample } = await import('../src/features/catalogue/music-location-reader/examples');
+const { musicLocationExample } = await import('../src/stories/subjects/music/music-location-examples');
 const fixture = musicLocationExample('admitted-place');
 fixture.release.types['schema:Place']!.properties.push('schema:location');
 release = fixture.release;

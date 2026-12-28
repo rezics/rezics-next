@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { literaryAddress, literaryDestination } from '../src/features/catalogue/literary-reader/navigation';
-import { literaryIds } from '../src/features/catalogue/literary-reader/examples';
+import { literaryIds } from '../src/stories/support/literary-reader-examples';
 import { literaryVisitLocation } from '../src/features/catalogue/literary-visit/navigation';
 import { profileRelationWindows } from '../src/features/pages/views';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';

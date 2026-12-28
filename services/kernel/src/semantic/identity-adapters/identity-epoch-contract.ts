@@ -52,7 +52,7 @@ import {
   type IdentityTransformSource,
 } from '../identity-core/index.ts';
 import { IdentityEpochStoreError } from '../contract/identity-errors.ts';
-import { IDENTITY_EPOCH_HOME_AVAILABLE } from '../events.ts';
+import { IDENTITY_EPOCH_ADMITTED, IDENTITY_EPOCH_HOME_AVAILABLE } from '../events.ts';
 
 export { serializeIdentityValue };
 
@@ -181,6 +181,15 @@ export function identityEpochRemainderTerminal(
       'Resulting identity group exceeds 4096 complete originals',
     );
   return result.terminal;
+}
+
+export function identityEpochAdmitted(data: { jobId: string; epoch: string; partition: number }) {
+  return { type: IDENTITY_EPOCH_ADMITTED, data };
+}
+
+/** A recipient can wake the coordinator from a different partition than the job home. */
+export function identityEpochWake(job: IdentityJobRef, partition = identityJobPartition(job)) {
+  return identityEpochAdmitted({ jobId: job.jobId, epoch: job.epoch.toString(), partition });
 }
 
 export function identityHomeAvailable(partition: number, after = '00000000-0000-0000-0000-000000000000') {

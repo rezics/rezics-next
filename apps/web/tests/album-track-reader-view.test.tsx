@@ -9,7 +9,7 @@ import {
   exampleAddress,
   exampleArtist,
   exampleRecording,
-} from '../src/features/catalogue/album-track-reader/examples';
+} from '../src/stories/subjects/music/album-track-examples';
 import type { AlbumTrackTransport } from '../src/features/catalogue/album-track-reader/model';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);

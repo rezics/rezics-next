@@ -73,13 +73,7 @@ export function createComposer(
           return (selectedRuntime ??= composeSelectedRuntime(options.pool, options.client));
         },
         getAuthorization() {
-          return (authorization ??= ports.authorization.create({
-            pool: options.pool,
-            client: options.client,
-            env,
-            clock,
-            ...(options.receiptKeys === undefined ? {} : { receiptKeys: options.receiptKeys }),
-          }));
+          return (authorization ??= options.createAuthorization());
         },
         getKindConsentParticipant(deadline) {
           const config = ports.kindConsent.readConfig(env);

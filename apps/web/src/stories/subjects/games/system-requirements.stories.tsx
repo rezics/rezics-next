@@ -1,10 +1,7 @@
 import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import {
-  gameRequirementsExample,
-  requirementExampleCopy,
-} from '../../../features/catalogue/game-requirements/examples';
+import { gameRequirementsExample, requirementExampleCopy } from './system-requirements-examples';
 import { readGameRequirementsWindow } from '../../../features/catalogue/game-requirements/read';
 import {
   GameReleaseRequirements,

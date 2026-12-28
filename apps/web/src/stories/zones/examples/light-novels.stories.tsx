@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { dreamLine, fieldGuide, novelZoneId, summer } from '../../../kernel/fixtures/zone-catalogue';
 import { seriesBooks, seriesZoneId } from '../../../kernel/fixtures/zone-examples';
-import { series } from '../../../zones/examples/rainfall-station';
+import { series } from '../../../kernel/fixtures/configured-zones/rainfall-station';
 import { PageStory } from '../../page';
 
 const meta = {

@@ -6,7 +6,7 @@ import * as start from '../.storybook/react-start';
 import {
   gameRequirementsExample,
   requirementExampleCopy as copy,
-} from '../src/features/catalogue/game-requirements/examples';
+} from '../src/stories/subjects/games/system-requirements-examples';
 import {
   gameRequirementsScope,
   readGameRequirementsWindow,

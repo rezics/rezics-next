@@ -13,7 +13,7 @@ import { COLLECTION_ORDER_WORKFLOW, type CollectionOrderLocator } from '../../sr
 import { libraryWorkModule } from '../../src/library/work-module.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { createCollectionBatchFixture, entryKey } from './support/collection-batch-fixture.ts';
 import { COMMAND_HISTORY_KINDS } from '../../src/history/contract/record-vocabulary.ts';
 

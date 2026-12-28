@@ -13,7 +13,7 @@ import { receiveZonePage } from '../src/zones/receive';
 import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit } from '../src/zones/visit';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { ZoneComposedPage } = await import('../src/zones/page');
+const { ZoneComposedPage } = await import('../src/zones/zone-shell');
 const { default: SavedPreview } = await import('../src/features/zones/editor/preview');
 const { bookPageContext } = await import('../src/zones/book-page');
 const { bookFilterShareHref } = await import('../src/zones/book-filter-share');

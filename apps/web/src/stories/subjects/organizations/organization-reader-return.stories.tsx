@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { OrganizationOverview } from '../../../features/catalogue/organization-reader/overview';
 import { peopleProfileFixture } from '../../../kernel/fake/catalogue-people-profile';
-import { personReaderExample } from '../../../features/catalogue/person-reader/examples';
+import { personReaderExample } from '../../support/person-reader-examples';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';

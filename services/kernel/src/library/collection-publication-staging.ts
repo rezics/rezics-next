@@ -20,7 +20,7 @@ import {
 import { SearchUnavailableError, type OpenSearch } from '../search/opensearch.ts';
 import { zeroScopeWork } from '../search/scope-execution.ts';
 import { createSearchScopeSource, type PreparedSearchScope, type ScopeBasis } from '../search/scope-source.ts';
-import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
+import type { IdentityScopeObservation } from '../semantic/identity-scope-closure.ts';
 import { createIdentityScopedObservations } from '../semantic/identity-scoped-observations.ts';
 import {
   admitCollectionPublicationStep,

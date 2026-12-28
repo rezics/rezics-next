@@ -6,7 +6,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { createIdentityScopedObservations } from '../semantic/identity-scoped-observations.ts';
-import type { IdentityScopedObservations, IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
+import type { IdentityScopedObservations, IdentityScopeObservation } from '../semantic/index.ts';
 import { createNativeLibrarySourceCustody, type NativeLibrarySourceCustody } from './native-source-custody.ts';
 import {
   createCollectionSource,

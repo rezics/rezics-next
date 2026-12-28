@@ -14,7 +14,8 @@ import { effectWorkflowId, relayEffects } from '../../src/events/effects.ts';
 import type { Envelope } from '../../src/events/log.ts';
 import { contentWorkWorkflowId } from '../../src/content/work-contract.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
-import { composeWork, type WorkModule } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
+import type { WorkModule } from '../../src/work/registry.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import type { ContentCredential, ContentSystem } from './support/system.ts';
 

@@ -4,7 +4,7 @@ import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
 import { zoneImageAccess } from '../zones/adapters/presentation-media.ts';
 import { contentHttpDeclaration, prepareContentHttpValidators, type ContentHttpRoutes } from '../content/http.ts';
 import { createModerationDirectoryReaders } from './moderation-directory-composition.ts';
-import { createOperationCatalogue } from '@rezics/operations';
+import { createOperationCatalogue, LIBRARY_OPERATION_DECLARATIONS } from '@rezics/operations';
 import { mountedOperations } from './operation-adapter.ts';
 import { declaredActions } from './request.ts';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/money.ts';
@@ -27,9 +27,7 @@ import {
   type ViewerActionBindings,
 } from '../access/viewer-actions.ts';
 import { createCommunityDeclaration, type CommunityDeclaration } from '../community/declaration.ts';
-import { readFollowingRealmTargets } from '../community/following-realm-targets.ts';
-import { readRealmCategoryById } from '../community/realm-category-identity.ts';
-import { readRealm } from '../community/realm-read.ts';
+import { readFollowableRealmCategory, readFollowingRealmTargets } from '../community/following-realm-targets.ts';
 import { accessRoutes } from '../access/routes.ts';
 import { erasureStatusRoutes } from '../access/erasure-status-route.ts';
 import { exposureRoutes } from '../access/gates/routes.ts';
@@ -74,7 +72,6 @@ import { feedRoutes } from '../content/feed-routes.ts';
 import { personalLabelRoutes } from '../library/label-routes.ts';
 import { pinRoutes } from '../library/pin-routes.ts';
 import { progressRoutes } from '../library/progress-routes.ts';
-import { LIBRARY_OPERATION_DECLARATIONS } from '../library/operation-declarations.ts';
 import { readingInsightsRoutes } from '../library/reading-insights-routes.ts';
 import { yearlyCompletionGoalRoutes } from '../library/yearly-goal-routes.ts';
 import { diaryRoutes } from '../library/diary-routes.ts';
@@ -251,7 +248,7 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   /** Trusted owner for the original funded frame around each complete private loan HTTP operation. */
   loanHttpWork?: import('../library/loan-operation-bounds.ts').LoanHttpWorkOwner;
 
-  discovery?: import('../search/discovery-service.ts').DiscoverySearch;
+  discovery?: import('../search/index.ts').DiscoverySearch;
   discoveryKinds?: import('../search/discovery-kind-directory.ts').DiscoveryKindDirectoryRead;
   feedDiscovery?: import('../search/index.ts').DiscoveryFeedSearch;
   /** Trusted verifier binding; runtime secret/env composition belongs to the service. */
@@ -790,25 +787,15 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
     followTargets: [
-      createRealmCategoryFollowTargetAdapter(async (actor, id, deadline) => {
-        const category = await readRealmCategoryById(dependencies.pool, id, deadline);
-        if (!category) return null;
-        const realm = await readRealm(
-          { pool: dependencies.pool, access: resolveAccess({ actions: actionCatalogue(app), realmRoleReader }) },
+      createRealmCategoryFollowTargetAdapter((actor, id, deadline) =>
+        readFollowableRealmCategory(
+          dependencies.pool,
+          () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
           actor,
-          category.realmId,
-          { deadline },
-        );
-        return realm && realm.contextId !== null
-          ? {
-              id: category.id,
-              realmId: realm.realmId,
-              category: category.key,
-              revision: realm.headRevisionId,
-              label: realm.title,
-            }
-          : null;
-      }),
+          id,
+          deadline,
+        ),
+      ),
       zoneTarget,
     ],
     followingRealmTargets: (actor, ids, deadline) => {

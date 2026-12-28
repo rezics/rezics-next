@@ -4,7 +4,7 @@ import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test';
 import { CandidateReview, type CandidateTransport } from '../../../subject/candidate-review';
 import { CandidateReaderBoundary } from '../../../subject/candidate-lifetime';
 import { Button } from '@rezics/ui/shadcn/button';
-import { CandidateStory } from '../../../subject/candidate-story';
+import { CandidateStory } from './candidate-story';
 import { candidateFixture } from '../../../kernel/fake/subject-candidates';
 import { contextFixture } from '../../../kernel/fake/context-curation';
 import { getLocale } from '../../../paraglide/runtime';

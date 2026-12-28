@@ -1,6 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import type { Identity } from '../management/data';
-import { routedId } from '../resource-access/data';
+import { routedId, type AccountIdentity } from '../reference';
 import { LIFECYCLE_WAIT_MS, readWithin } from './request';
 
 type LifecycleReview = NonNullable<
@@ -15,7 +14,7 @@ export type Failure = 'denied' | 'signed-out' | 'missing' | 'unavailable' | 'pen
 export type Page =
   | {
       status: 'ready';
-      account: Identity;
+      account: AccountIdentity;
       offered: Action[];
       currentState: 'unavailable' | LifecycleReview['current']['state'];
       native?: LifecycleReview['current'];

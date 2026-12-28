@@ -6,7 +6,7 @@ test('each durable accounts tick admits one local batch, yields backlog and fenc
     import assert from 'node:assert/strict';
     import pg from 'pg';
     import { createWorkClient } from './src/work/client.ts';
-    import { composeWork } from './src/work/registry.ts';
+    import { composeWork } from './src/composition/work.ts';
     import { accountsWorkModule } from './src/access/write-rate-expiry.ts';
     const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
     const client=await createWorkClient(process.env.DATABASE_URL,pool);

@@ -198,7 +198,7 @@ test('accounts registers once before shared launch, schedules one admitted route
     import pg from 'pg';
     import { DBOS } from '@dbos-inc/dbos-sdk';
     import { createWorkClient } from './src/work/client.ts';
-    import { composeWork } from './src/work/registry.ts';
+    import { composeWork } from './src/composition/work.ts';
     import { createDiscoveryProducerEntry } from './src/composition/discovery.ts';
     import { createKernelRuntimeDefaults } from './src/composition/runtime-defaults.ts';
     import { createKernelWorkModules } from './src/composition/work-modules.ts';

@@ -1,6 +1,5 @@
 import type { CollectionPrivacyEditor } from './collection-privacy-recovery';
-import type { VerificationInput } from './verification-core';
-import type { VerificationRecoveryState } from './verification-recovery';
+import type { VerificationInput, VerificationRecoveryState } from './contract/verification';
 import type { SettingsSessionObservation } from './ports/shell';
 
 type Session = SettingsSessionObservation;

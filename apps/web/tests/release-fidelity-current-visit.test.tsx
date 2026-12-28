@@ -26,7 +26,7 @@ import {
   releaseVisitExample as fixture,
   visitRelease as source,
   visitContext as selectedContext,
-} from '../src/features/catalogue/release-fidelity/examples';
+} from '../src/stories/subjects/releases/release-fidelity-examples';
 const o = { locale: 'en' as never };
 
 async function eventually(assertion: () => void) {

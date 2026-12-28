@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
-import { visualNovelZoneIds } from '../../../zones/candidates/visual-novel';
+import { visualNovelZoneIds } from '../../../kernel/fake/zone-candidates/visual-novel';
 
 const meta = {
   title: 'Zones/Source Previews/Visual Novels',

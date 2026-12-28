@@ -8,12 +8,6 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { readAccount, readOperations, readPending, readReviewer, performOperation, validOperation } from './transport';
 import { withVerificationDeadline } from './deadline';
 
-export {
-  requestVerificationAction,
-  withdrawVerificationAction,
-  readVerificationState,
-} from '../settings/verification-actions';
-
 async function viewer() {
   setResponseHeader('cache-control', 'private, no-store');
   const request = getRequest();

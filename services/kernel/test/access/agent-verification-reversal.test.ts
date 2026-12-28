@@ -37,7 +37,7 @@ import { runCommand, noEffect } from '../../src/command/command.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/command-evidence.ts';
 import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { KERNEL_WORK_MODULES } from '../support/default-work-modules.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { startIdentityWorkProcess } from '../support/identity-work-process.ts';
@@ -420,7 +420,7 @@ test('a crash after semantic reversal and before pointer removal converges throu
   const program = `
     import { Pool } from 'pg';
     import { createWorkClient } from './src/work/client.ts';
-    import { composeWork } from './src/work/registry.ts';
+    import { composeWork } from './src/composition/work.ts';
     import { registerAgentVerificationWork } from './src/access/agent-verification-work.ts';
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
     const decision = JSON.parse(process.env.REVERSAL);
@@ -1098,7 +1098,7 @@ test('Actual original account identity SDK enqueue and all retained workflow-ste
     const program = `
       import { createPool } from './src/database/pool.ts';
       import { createWorkClient } from './src/work/client.ts';
-      import { composeWork } from './src/work/registry.ts';
+      import { composeWork } from './src/composition/work.ts';
       import { registerAgentVerificationWork } from './src/access/agent-verification-work.ts';
       const pool = createPool(process.env.DATABASE_URL);
       const client = await createWorkClient(process.env.DATABASE_URL, pool);

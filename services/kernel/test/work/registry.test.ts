@@ -41,7 +41,7 @@ test('a module receives the environment supplied to work composition', async () 
   const program = `
     import assert from 'node:assert/strict';
     import pg from 'pg';
-    import { composeWork } from './src/work/registry.ts';
+    import { composeWork } from './src/composition/work.ts';
     import { createWorkClient } from './src/work/client.ts';
 
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -80,10 +80,9 @@ test('worker authorization is lazy, shared across modules and does not add a DBO
     import assert from 'node:assert/strict';
     import { DBOS } from '@dbos-inc/dbos-sdk';
     import pg from 'pg';
-    import { composeWork } from './src/work/registry.ts';
+    import { composeWork, composeWorkApplication } from './src/composition/work.ts';
     import { WORK_QUEUES } from './src/work/queues.ts';
     import { createWorkClient } from './src/work/client.ts';
-    import { composeWorkApplication } from './src/composition/work.ts';
     import { composeCommunityApplication } from './src/composition/community.ts';
     import { composeRatingDependencies } from './src/composition/rating.ts';
     import { composeAccessApplication } from './src/composition/access.ts';

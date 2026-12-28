@@ -18,7 +18,7 @@ import { bindExecutionContract } from '../../../src/command/execution-contract.t
 import { historyExecutionPort } from '../../../src/history/application/index.ts';
 import { workExecutionPort } from '../../../src/work/selected-runtime.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { libraryWorkModule, LABEL_RETENTION_SCHEDULE } from '../../../src/library/work-module.ts';
 import { observeRetentionQueries } from '../entry-retention-worker-runtime.ts';
 

@@ -233,7 +233,7 @@ bound Zone. Keep private rows, updates and positions out of public recommendatio
 Curators change [sections](zone-sections.md#discovery-sources) in saved configuration.
 Charts must follow current facts across the whole eligible population, even for two rows.
 
-The [candidate Zone](../apps/web/src/zones/candidates/book.ts) simulates reader responses,
+The [candidate Zone](../apps/web/src/kernel/fake/zone-candidates/book.ts) simulates reader responses,
 including denial and preparation. The [Storybook home](https://storybook.rezics.com/?path=/story/zones-books--home)
 uses [sample routes and in-memory editing](../apps/web/src/zones/previews/books.tsx). Its lists,
 metrics, chapters, reviews and settings are fixtures. Only the [23 fictional works](../apps/web/src/zones/previews/books-fixtures.ts)

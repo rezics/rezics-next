@@ -1,11 +1,9 @@
 import type { KernelClient } from '@rezics/client';
 import { withVerificationDeadline } from './deadline';
 import { isPlatformClosedError } from '../kernel/platform-closed';
-import type { AgentVerificationRequest } from '../settings/verification-core';
+import type { AgentVerificationRequest, VerificationInput } from '../settings/contract/verification';
 
-// The applicant form remains with Settings. These are the existing generated-client transports.
-export { readVerification, requestVerification, withdrawVerification } from '../settings/verification-core';
-export type { AgentVerificationRequest, VerificationInput } from '../settings/verification-core';
+export type { AgentVerificationRequest, VerificationInput };
 
 export type ReadState<T> = { state: 'ready'; value: T } | { state: 'denied' | 'preparing' | 'unavailable' | 'invalid' };
 export type Identity = { id: string; name: string; handle: string | null };

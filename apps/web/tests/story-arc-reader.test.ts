@@ -6,7 +6,7 @@ import {
   workId,
   otherWorkId,
   characterId,
-} from '../src/features/catalogue/story-arc-reader/examples';
+} from '../src/stories/subjects/story-arcs/story-arc-reader-examples';
 import { arcStreams } from '../src/features/catalogue/story-arc-reader/model';
 
 test('directed arc memberships retain native order, distinct slots, qualifiers and sources without target hydration', async () => {

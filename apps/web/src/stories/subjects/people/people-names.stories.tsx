@@ -5,7 +5,7 @@ import { SubjectSourcesPage } from '../../../features/catalogue/subject-sources-
 import { characterRelationshipsFixture } from '../../../kernel/fake/character-relationships';
 import { PeopleNamesView } from '../../../features/catalogue/people-names/view';
 import { peopleNames, type NamesAdvice } from '../../../features/catalogue/people-names/model';
-import { personReaderExample } from '../../../features/catalogue/person-reader/examples';
+import { personReaderExample } from '../../support/person-reader-examples';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';

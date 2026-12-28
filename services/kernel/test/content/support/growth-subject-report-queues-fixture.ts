@@ -17,7 +17,7 @@ import { readBatch, type Envelope } from '../../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { openGrowthDatabase, seed, type Population } from '../../support/growth.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import { createNativeContentSystem } from './native-system.ts';

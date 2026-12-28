@@ -7,7 +7,7 @@ import {
   videoGameZonePageResponse,
   videoGameZoneSubjectResponse,
   type VideoGameReadState,
-} from '../../zones/candidates/game';
+} from './zone-candidates/game';
 
 type StoryState = VideoGameReadState | 'platform-closed' | 'semantic-not-ready' | 'concealed-private' | 'missing';
 

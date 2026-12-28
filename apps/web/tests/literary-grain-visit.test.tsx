@@ -2,7 +2,7 @@ import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { literaryGrainExample, literaryGrainRow } from '../src/features/catalogue/literary-reader/examples';
+import { literaryGrainExample, literaryGrainRow } from '../src/stories/support/literary-reader-examples';
 import type { Reader } from '../src/subject/reader';
 import { literaryFocusId } from '../src/features/catalogue/literary-visit/navigation';
 

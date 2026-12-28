@@ -1,9 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { boundViewer } from '../../accounts/profile-editor/request';
+import { readBoundViewer } from '../../accounts/profile-editor/request';
 import { accountSelector, routedId } from '../../accounts/identity-lookup';
-import { reviewWithin } from '../../accounts/resource-access/request';
 import { kernelClient } from '../../kernel/client';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../../moderation/private-reader-origin';
 import type { SessionEnv } from '../../session/client';
@@ -32,10 +31,7 @@ export const readStaffAccount = createServerFn({ method: 'GET' })
     const request = getRequest();
     const nativeOrigin = (env as { KERNEL_ORIGIN?: string }).KERNEL_ORIGIN;
     if (!nativeOrigin) return null;
-    const authorization = await reviewWithin(
-      () => boundViewer(request, env as Partial<SessionEnv>, data.viewerId),
-      request.signal,
-    );
+    const authorization = await readBoundViewer(request, env as Partial<SessionEnv>, data.viewerId);
     const origin = await preparedPrivateReaderOrigin(request, authorization);
     if (!authorization || !origin) return null;
     const validUntil = Date.now() + 30_000;

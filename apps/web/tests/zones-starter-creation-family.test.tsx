@@ -55,7 +55,8 @@ const { sessionQuery } = await import('../src/session/query');
 const { CreateZone } = await import('../src/features/zones/manage/create');
 const { copyStarter, starterChoices } = await import('../src/features/zones/manage/starters');
 const { createOwnedZone } = await import('../src/features/zones/manage/request');
-const { fixtureZone, fixtureZoneId, zonesFixture } = await import('../src/features/zones/manage/fixtures');
+const { fixtureZone, fixtureZoneId, zonesFixture } =
+  await import('../src/stories/zones/owner-workspace/zone-management-fixtures');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });

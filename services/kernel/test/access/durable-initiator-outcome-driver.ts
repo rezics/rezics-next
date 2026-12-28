@@ -16,7 +16,7 @@ import { R2Storage } from '../../src/content/r2-storage.ts';
 import { effectsRelay } from '../../src/events/effects.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { authoritativeTimeValue, mintReadTime, runCommand } from '../../src/command/command.ts';
 import authoritativeTimeRead from '../../src/command/time.sql';
 import { accessCommandAttempt, commandAccessContext } from '../../src/access/command-admission.ts';

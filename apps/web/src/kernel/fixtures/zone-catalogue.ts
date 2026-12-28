@@ -1,4 +1,4 @@
-import { copy, series } from '../../zones/examples/rainfall-station';
+import { copy, series } from './configured-zones/rainfall-station';
 import {
   dualStoreGame,
   games,

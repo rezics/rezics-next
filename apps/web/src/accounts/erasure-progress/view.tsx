@@ -14,7 +14,7 @@ import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, locales } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
-import { routedId } from '../resource-access/data';
+import { routedId } from '../reference';
 import type { Page } from './data';
 
 /** Only an existing local erasure route can be a sign-in return; selection never supplies authority. */

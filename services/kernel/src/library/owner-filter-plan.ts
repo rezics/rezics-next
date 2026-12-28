@@ -17,7 +17,7 @@ import type { Access, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { RelationFacetMatch } from '../search/source.ts';
 import { createIdentityScopedObservations } from '../semantic/identity-scoped-observations.ts';
-import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
+import type { IdentityScopeObservation } from '../semantic/identity-scope-closure.ts';
 import type { LeafEvidence } from '../semantic/scope-leaf-evidence.ts';
 import { decodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';

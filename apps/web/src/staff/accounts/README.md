@@ -9,14 +9,21 @@ An exact-ID visit keeps the selected account on the page and the search field re
 reader and target. An explicit return from account access or deletion progress uses the immutable ID.
 The Public profile heading and its links lead to ordinary visitor views.
 
+Use the [account reference](../../accounts/reference.ts) for an ID check.
+[Identity lookup](../../accounts/identity-lookup.ts) resolves a selector under the current viewer.
+The [picker](../../accounts/account-picker.tsx) and the activity filters use the same bounded lookup
+for a public choice. A selection supplies no grant or staff permission.
+
 The cookie-bound private read resolves one public identity. An ID can still select a pending or deleted
 account for the exact lifecycle reader. In parallel, check lifecycle, erasure and verification with their
 existing native readers. If an ID has a public handle, read its ordinary profile and match both the ID
 and current handle before linking to it. Posts and discussion use the profile's posts choice. Reviews,
 collections and Realms use their own public choices. Each named destination checks its own visibility.
 
-Only the lifecycle review supplies current sign-in state. A public attribution can remain available during
-suspension. Erasure progress needs its own positive read. Verification status requires exact admission.
+Only the lifecycle review supplies [current sign-in state](../../accounts/lifecycle-controls/status.ts).
+The [identity display](../../accounts/intervention-identity.tsx) uses just the returned fields.
+A public attribution can remain available during suspension. Erasure progress needs its own positive read.
+The [verification link](../../account-verification/links.ts) requires exact admission.
 A temporary failure names the affected checks beside Refresh. Denied and missing private reads offer
 no link or retry advice. Other admitted destinations remain usable. Reviewers open the account verification
 queue separately from Staff navigation. The activity log and staff permissions links

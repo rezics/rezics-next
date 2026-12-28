@@ -23,7 +23,7 @@ import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import type { Access } from '../../../src/request/access.ts';
 import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { openGrowthDatabase, seed, type GrowthDatabase } from '../../support/growth.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';

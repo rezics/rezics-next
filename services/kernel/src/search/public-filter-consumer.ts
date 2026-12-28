@@ -1159,6 +1159,26 @@ function rankedBookWorkParts(
   return parts.length === 2 ? [parts[0]!, parts[1]!] : undefined;
 }
 
+// A property dependency alone can come from overflow or a facet. Only a
+// submitted statement predicate on a Subject hit page qualifies for scheduling.
+function hasStatementHitFilter(plan: PublicCanonicalCaptureInput, keys: readonly PublicFilterDependencyKey[]) {
+  if (
+    'representation' in plan ||
+    'purpose' in plan ||
+    'scope' in plan ||
+    plan.typeFacet ||
+    plan.facetPopulation !== undefined ||
+    plan.pageSize === undefined ||
+    !plan.filterDocument
+  )
+    return false;
+  for (const node of walkFilter(plan.filterDocument)) {
+    if ('statement' in node && keys.some((key) => key.kind === 'property' && key.property === node.statement.property))
+      return true;
+  }
+  return false;
+}
+
 function isTextBookCapture(plan: PublicCanonicalCaptureInput, sort?: 'relevance'): boolean {
   return (
     !('representation' in plan) &&
@@ -6804,7 +6824,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         previous = encodeNative(state);
       }
       const subjectPublication = publication !== undefined && !('representation' in retained.definition.capture);
-      const typeFacet =
+      const adoptedSubject =
         !publication &&
         !config.discoveryTarget &&
         work.adopted &&
@@ -6813,7 +6833,6 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         work.bootstrap.coveragePublication === undefined &&
         q.snapshot.kind === 'prepared' &&
         q.snapshot.build === work.bootstrap.id &&
-        isPreparedTypeFacet(retained.definition, q) &&
         retained.execution.id === work.execution &&
         retained.execution.facetPopulation === undefined &&
         retained.definition.meaning.digest === q.consumer.meaningDigest &&
@@ -6822,6 +6841,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         isDeepStrictEqual(retained.covered, work.bootstrap.covered) &&
         isDeepStrictEqual(retained.queried, q) &&
         isDeepStrictEqual(q.consumer, work.bootstrap.consumer);
+      const typeFacet = adoptedSubject && isPreparedTypeFacet(retained.definition, q);
+      const statementHit =
+        adoptedSubject &&
+        joinedNative &&
+        retained.definition.readDefinition === q.consumer.readDefinition &&
+        hasStatementHitFilter(retained.definition.capture, retained.definition.dependencyKeys);
       const statementFacet =
         !publication &&
         q.snapshot.kind === 'prepared' &&
@@ -6872,10 +6897,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         );
       };
       // Beyond adoption, progress follows a saved repair page or a verified settlement advance.
-      const progress = () => ({
+      const progress = (statementAdvanced = false) => ({
         status: 'progress' as const,
         job,
-        ...(work.facetPopulation !== undefined && { preparedAdvanced: true as const }),
+        ...((work.facetPopulation !== undefined || statementAdvanced) && { preparedAdvanced: true as const }),
         cost: m.cost,
       });
       let advanced = 0;
@@ -7122,7 +7147,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         };
         encoded = await saveRepair(work, encoded, state, previous, m, emptyPage);
         if (!subjectPublication && !complete && config.discoveryPreparation !== 'repair')
-          return typeFacet ? { ...progress(), typeFacetPage: true as const } : progress();
+          return typeFacet ? { ...progress(), typeFacetPage: true as const } : progress(statementHit);
         previous = encodeNative(state);
         advanced++;
       }
@@ -7189,7 +7214,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         );
         if (guarded.status !== 'settled') return guarded.advanced ? progress() : m.unavailable('source_pending');
       } else if (advanced > 0) {
-        return progress();
+        return progress(statementHit);
       }
       // Reserve the final population read and original lease release before funding the receiver.
       const allowance = spent();
@@ -7215,7 +7240,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             : undefined,
         ),
       );
-      if (settled.status !== 'joined') return settled.advanced ? progress() : m.unavailable('source_pending');
+      if (settled.status !== 'joined')
+        return settled.advanced
+          ? progress(statementHit && settled.cost.frontierWrites > 0)
+          : m.unavailable('source_pending');
       if (joinedNative && (!receiver || !('settlement' in settled) || settled.settlement !== receiver))
         return m.unavailable('observation_lost');
       if (!isDeepStrictEqual(settled.covered, work.bootstrap.covered) || settled.execution?.id !== work.execution)

@@ -12,7 +12,7 @@ import {
 } from '@tanstack/react-router';
 import * as start from '../.storybook/react-start';
 import { m } from '../src/paraglide/messages.js';
-import { musicLocationExample } from '../src/features/catalogue/music-location-reader/examples';
+import { musicLocationExample } from '../src/stories/subjects/music/music-location-examples';
 import type {
   MusicLocationAddress,
   MusicLocationRead,

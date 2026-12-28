@@ -7,13 +7,13 @@ import {
   staticZoneGuideFake as staticGuide,
   staticZoneHomeFake as staticHome,
   staticZoneOwnerFake as staticOwnerHome,
-} from '../../../zones/static-fakes';
+} from '../../../kernel/fixtures/static-zones';
 import {
   BOOK_CANDIDATE_SUBJECT_IDS,
   BOOK_CANDIDATE_ZONE_IDS,
   readBookCandidatePage,
-} from '../../../zones/candidates/book';
-import { videoGameSubjectResponse, videoGameWorks } from '../../../zones/candidates/game';
+} from '../../../kernel/fake/zone-candidates/book';
+import { videoGameSubjectResponse, videoGameWorks } from '../../../kernel/fake/zone-candidates/game';
 import { selectListPage, type CompositionDocument } from '@rezics/composition';
 import type { ZonePageRequest } from '../../../zones/appearance';
 import { parseZoneVisit } from '../../../zones/visit';

@@ -18,7 +18,7 @@ import { normalizeCommandKey } from '../../../src/command/key.ts';
 import { principalCommandIdentity } from '../../../src/command/command.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { seedReportGrowth, type ReportGrowthRow } from './report-growth.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import { createReactionRelayBase, type ReactionTarget } from '../reaction-relay-convergence-fixture.ts';

@@ -114,6 +114,11 @@ an invitation for that viewer. Store only the explicitly saved reference and dis
 name in that account’s browser storage. Recheck the native grant when choosing an author.
 General Settings visits and authors with no saved invitation need no recipient lookup.
 
+The [reference format](../accounts/publishing/contract.ts), [saved invitations](../accounts/publishing/saved.ts)
+and [pairing fragment](../accounts/publishing/pairing.ts) work without a profile lookup.
+Use the [browser adapter](../accounts/publishing/browser.ts) for site links and requests.
+The [grant summary](../accounts/publishing/summary.tsx) renders only the supplied review.
+
 The owner's list includes past grants. Show each status beside the recipient and label the
 original permissions and expiry on ended grants. Revoking one grant leaves every other grant
 independent, including grants to the same recipient. Keep the acknowledged grant and its scope

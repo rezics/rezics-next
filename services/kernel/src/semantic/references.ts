@@ -3,9 +3,25 @@ import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { SubjectRedirectError } from './contract/subject-errors.ts';
 import { withReadTransaction } from './read.ts';
+import readClaim from './bulk-read-claim.sql';
 import readReference from './read-subject-reference.sql';
 import readVisibility from './read-visibility.sql';
 import type { SubjectComponent } from './subject.ts';
+
+/** Resolve one routed import identifier. The caller still observes the claimed
+ * original for the reader before offering it as a Library target.
+ */
+export async function readImportedSubjectClaim(
+  client: Pick<PoolClient, 'query'>,
+  input: Readonly<{ route: number; source: string; externalId: string }>,
+) {
+  const claim = await readClaim.run(client, {
+    route: input.route,
+    source: input.source,
+    external_id: input.externalId,
+  });
+  return claim ? { subjectId: claim.subject_id } : null;
+}
 
 /** Authorize the source identity in its snapshot; callers reanchor redirects independently. */
 export async function readSubjectReference(

@@ -1,7 +1,7 @@
 import { ResourceIdentifier, SupportReference } from '../resource-identifier';
 import { ChevronRight } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
-import { ApplicationEvidence } from '../account-verification/evidence';
+import { ApplicationEvidence } from './verification-evidence';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';

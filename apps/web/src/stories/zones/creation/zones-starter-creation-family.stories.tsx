@@ -5,7 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CreateZone } from '../../../features/zones/manage/create';
 import { OwnerLifetime } from '../../../features/zones/editor/owner-lifetime';
-import { fixtureZoneId, zonesFixture, type Scenario } from '../../../features/zones/manage/fixtures';
+import { fixtureZoneId, zonesFixture, type Scenario } from '../owner-workspace/zone-management-fixtures';
 import { zonesNavigation } from '../../../features/zones/manage/navigation';
 import { starterChoices } from '../../../features/zones/manage/starters';
 import { pickText } from '@rezics/composition';

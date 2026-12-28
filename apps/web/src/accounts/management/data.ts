@@ -1,13 +1,9 @@
 import type { KernelClient } from '@rezics/client';
 import type { ManagedAuthNavigation } from './auth-navigation';
+import type { AccountIdentity as Identity } from '../reference';
 import { readWithin } from './read-deadline';
 
-export type Identity = {
-  id: string;
-  kind: 'actor' | 'organization';
-  handle: string | null;
-  displayName: string | null;
-};
+export type { Identity };
 export type DirectoryNavigation = { state: 'admitted' | 'unavailable' | 'concealed' };
 export type Responsibility = {
   reservationId: string;

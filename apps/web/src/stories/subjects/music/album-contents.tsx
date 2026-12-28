@@ -1,10 +1,6 @@
 import { useMemo } from 'react';
 import { AlbumTrackReader } from '../../../features/catalogue/album-track-reader/view';
-import {
-  albumTrackExample,
-  exampleAddress,
-  type AlbumTrackExample,
-} from '../../../features/catalogue/album-track-reader/examples';
+import { albumTrackExample, exampleAddress, type AlbumTrackExample } from './album-track-examples';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';

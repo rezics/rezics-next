@@ -478,7 +478,7 @@ test('the standalone literary reader uses canonical addresses and supplied desti
 });
 
 test('compact Game and Anime details keep their native facts, natural dates and detailed destinations', async () => {
-  const { gameExample } = await import('../src/features/catalogue/game-reader/examples');
+  const { gameExample } = await import('../src/kernel/fixtures/game-reader');
   const game = gameExample();
   const ready = await game.read(game.address);
   const gameClient = new QueryClient();

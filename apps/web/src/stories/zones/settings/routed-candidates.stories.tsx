@@ -4,14 +4,14 @@ import characterStarter from '../../../../../../packages/definitions/presentatio
 import recipeStarter from '@rezics/definitions/presentation/recipe/zone.json';
 import seriesStarter from '@rezics/definitions/presentation/series/zone.json';
 import visualNovelStarter from '../../../../../../packages/definitions/presentation/visual-novel/zone.json';
-import { animeCandidateIds } from '../../../zones/candidates/anime';
-import { BOOK_CANDIDATE_SAVED_SCOPES, BOOK_CANDIDATE_ZONE_IDS } from '../../../zones/candidates/book';
-import { characterCandidateZoneIds } from '../../../zones/candidates/character';
-import { videoGameCandidate, videoGameZoneIds } from '../../../zones/candidates/game';
-import { mangaCandidateConfiguration, mangaCandidateIds } from '../../../zones/candidates/manga';
-import { RECIPE_ZONE_IDS } from '../../../zones/candidates/recipe';
-import { SERIES_CANDIDATE_IDS } from '../../../zones/candidates/series';
-import { visualNovelZoneIds } from '../../../zones/candidates/visual-novel';
+import { animeCandidateIds } from '../../../kernel/fake/zone-candidates/anime';
+import { BOOK_CANDIDATE_SAVED_SCOPES, BOOK_CANDIDATE_ZONE_IDS } from '../../../kernel/fake/zone-candidates/book';
+import { characterCandidateZoneIds } from '../../../kernel/fake/zone-candidates/character';
+import { videoGameCandidate, videoGameZoneIds } from '../../../kernel/fake/zone-candidates/game';
+import { mangaCandidateConfiguration, mangaCandidateIds } from '../../../kernel/fake/zone-candidates/manga';
+import { RECIPE_ZONE_IDS } from '../../../kernel/fake/zone-candidates/recipe';
+import { SERIES_CANDIDATE_IDS } from '../../../kernel/fake/zone-candidates/series';
+import { visualNovelZoneIds } from '../../../kernel/fake/zone-candidates/visual-novel';
 import { savedReaderJourney, settingsStory } from './routed-settings';
 
 const meta = {

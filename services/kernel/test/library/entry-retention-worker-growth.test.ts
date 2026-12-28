@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { PoolClient } from 'pg';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { ENTRY_RETENTION_SCHEDULE } from '../../src/library/entry-due-work.ts';
 import { libraryWorkModule } from '../../src/library/work-module.ts';

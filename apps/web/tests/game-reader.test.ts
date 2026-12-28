@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { gameExample, gameId, editionId } from '../src/features/catalogue/game-reader/examples';
+import { gameExample, gameId, editionId } from '../src/kernel/fixtures/game-reader';
 import { gameReaderEntry, readGameReader } from '../src/features/catalogue/game-reader/model';
 import { musicReleaseDate } from '../src/features/catalogue/music-release-reader/model';
 

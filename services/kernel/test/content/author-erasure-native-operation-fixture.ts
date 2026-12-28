@@ -19,7 +19,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 import { workerTestEnv } from '../support/worker-env.ts';

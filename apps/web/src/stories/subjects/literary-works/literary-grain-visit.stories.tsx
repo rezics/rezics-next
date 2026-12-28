@@ -2,11 +2,7 @@ import { useEffect, useRef, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LiteraryReaderEntry } from '../../../features/catalogue/literary-reader/entry';
-import {
-  literaryGrainExample,
-  literaryGrainRow,
-  literaryIds,
-} from '../../../features/catalogue/literary-reader/examples';
+import { literaryGrainExample, literaryGrainRow, literaryIds } from '../../support/literary-reader-examples';
 import { getLocale } from '../../../paraglide/runtime';
 import { LiteraryVisit } from '../../support/literary-overview-story';
 

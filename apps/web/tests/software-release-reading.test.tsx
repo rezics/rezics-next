@@ -10,7 +10,7 @@ import {
   prepareSoftwareShowcase,
   softwareShowcasePage,
 } from '../src/kernel/fake/software-showcase';
-import { softwareReleaseExample } from '../src/features/catalogue/software-releases/example';
+import { softwareReleaseExample } from '../src/stories/subjects/software/software-release-example';
 import {
   currentSoftwareRelease,
   projectSoftwareReleaseHistory,

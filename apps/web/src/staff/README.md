@@ -51,6 +51,9 @@ one activity entry, one availability group and pending verifications are indepen
 queue is still reachable. Hide denied entries and empty groups. A complete, empty observation has its own state.
 An incomplete check offers retry, retaining still-valid links for the same reader.
 
+Use the [Staff address](address.ts) for a return destination and
+[workspace duty](workspace.tsx) for current navigation advice. The
+[review deadline](../settings/managed-read-deadline.ts) bounds each Staff read through body decoding.
 A changed reader retires all prior links, search input and private results. Moderation uses the native
 exclusive horizon. Other links expire within 30 seconds. Refresh shortly before expiry while the workspace
 is visible and check the clock on return and activation. Never replay a command during a refresh. A mounted

@@ -5,7 +5,7 @@ import { editorialContextFixture } from '../../../kernel/fake/editorial-context'
 import { getLocale } from '../../../paraglide/runtime';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { EditorialContextStory } from '../../../features/catalogue/editorial-context-story';
+import { EditorialContextStory } from './editorial-context-story';
 import { m } from '../../../paraglide/messages.js';
 
 const meta = {

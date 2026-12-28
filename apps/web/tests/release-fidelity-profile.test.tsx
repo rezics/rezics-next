@@ -10,7 +10,11 @@ import {
   visitBound,
 } from '../src/features/catalogue/release-fidelity/model';
 import { ReleaseFidelityEntry } from '../src/features/catalogue/release-fidelity/entry';
-import { releaseVisitExample, visitRelease, visitTarget } from '../src/features/catalogue/release-fidelity/examples';
+import {
+  releaseVisitExample,
+  visitRelease,
+  visitTarget,
+} from '../src/stories/subjects/releases/release-fidelity-examples';
 import { releaseRowCompanion } from '../src/features/catalogue/release-fidelity/reading/state';
 import { catalogueEntries } from '../src/features/catalogue/catalogue-entry';
 import {

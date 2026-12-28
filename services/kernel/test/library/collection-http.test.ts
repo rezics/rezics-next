@@ -14,7 +14,7 @@ import { syncSubjectListing } from '../../src/library/listing.ts';
 import { libraryWorkModule } from '../../src/library/work-module.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { decodeCursor, encodeCursor } from '../../src/tokens/cursor.ts';

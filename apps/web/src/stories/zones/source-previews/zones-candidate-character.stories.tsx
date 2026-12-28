@@ -7,7 +7,7 @@ import {
   characterCandidateCopy,
   characterCandidateLabels,
   characterCandidateZoneIds,
-} from '../../../zones/candidates/character';
+} from '../../../kernel/fake/zone-candidates/character';
 import { PageStory, pageReady } from '../../page';
 
 const meta = {

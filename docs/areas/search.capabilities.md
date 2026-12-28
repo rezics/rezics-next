@@ -31,6 +31,8 @@ the site. Use a guest, an owner with one saved item and a different account.
    Reopen anonymously and check that the previous reader’s state is absent. A sign-in return
    must recover the intended item under the newly authorized reader.
 
+[Same-title Books and private save](../../services/kernel/test/library/discovery-to-library.test.ts) ·
+[Edition to Work and Continue](../../apps/web/tests/native/hosted-book-resume.host.test.ts) ·
 [Served Book journey](../../apps/web/tests/native/book-catalogue-journey.host.test.ts) ·
 [Default public runtime](../../services/kernel/test/search/default-public-runtime.test.ts) ·
 [Result rows](../../apps/web/tests/search-results.test.ts) · [Public scope](../scope.md#public-systems)

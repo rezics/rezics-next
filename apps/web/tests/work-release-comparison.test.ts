@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { workReleaseComparisonExample } from '../src/features/catalogue/game-reader/comparison-example';
+import { workReleaseComparisonExample } from '../src/stories/subjects/games/work-release-comparison-example';
 import { gameDatePresentation } from '../src/features/catalogue/game-reader/date';
 
 test('comparison keeps exact membership evidence, current work advice and release-specific facts', async () => {

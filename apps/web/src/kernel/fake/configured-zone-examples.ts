@@ -9,11 +9,11 @@ import {
   type ZoneConfiguration,
 } from '@rezics/composition';
 import type { ZonePageRequest, ZonePublic } from '../../zones/appearance';
-import { lightNovelZoneConfiguration } from '../../zones/examples/light-novels';
-import { catalogueIndexZoneConfiguration } from '../../zones/examples/catalogue-index';
-import { seriesSpecialZoneConfiguration } from '../../zones/examples/series-special';
-import { topicEncyclopediaConfiguration } from '../../zones/examples/topic-encyclopedia';
-import { series } from '../../zones/examples/rainfall-station';
+import { lightNovelZoneConfiguration } from '../fixtures/configured-zones/light-novels';
+import { catalogueIndexZoneConfiguration } from '../fixtures/configured-zones/catalogue-index';
+import { seriesSpecialZoneConfiguration } from '../fixtures/configured-zones/series-special';
+import { topicEncyclopediaConfiguration } from '../fixtures/configured-zones/topic-encyclopedia';
+import { series } from '../fixtures/configured-zones/rainfall-station';
 import { platformSearch } from './platform-search';
 import type { FakeRoute } from '../fake-modules';
 import {

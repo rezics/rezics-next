@@ -8,7 +8,7 @@ import { advanceMaintenanceSegment } from '../../src/library/maintenance-route-s
 import { libraryWorkModule } from '../../src/library/work-module.ts';
 import { newId, PARTITIONS, ROUTES } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { workExecutionPort } from '../../src/work/selected-runtime.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
 import { workerTestEnv } from '../support/worker-env.ts';

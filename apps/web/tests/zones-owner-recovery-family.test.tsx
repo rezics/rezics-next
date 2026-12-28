@@ -5,7 +5,7 @@ import { UI_LOCALES } from '@rezics/composition';
 import { ZoneFeedback } from '../src/features/zones/manage/feedback';
 import { ZonesOwnerWorkspace } from '../src/features/zones/manage/workspace';
 import { CreateZone } from '../src/features/zones/manage/create';
-import { zonesFixture } from '../src/features/zones/manage/fixtures';
+import { zonesFixture } from '../src/stories/zones/owner-workspace/zone-management-fixtures';
 import type { Failure } from '../src/features/zones/manage/model';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';

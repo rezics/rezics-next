@@ -13,7 +13,7 @@ import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { Access } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { languageRanges } from '../semantic/language.ts';
+import { languageRanges } from '@rezics/definitions';
 import { readLabelListFacts } from './collection-list-facts.ts';
 import { listFacts } from './shelf-schemas.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';

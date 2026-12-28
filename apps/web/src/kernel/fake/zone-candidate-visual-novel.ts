@@ -1,6 +1,6 @@
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
-import { visualNovelPageResponse, visualNovelReadCases } from '../../zones/candidates/visual-novel';
+import { visualNovelPageResponse, visualNovelReadCases } from './zone-candidates/visual-novel';
 
 type RouteRequest = { target?: { route?: unknown } };
 

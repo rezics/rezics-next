@@ -301,9 +301,10 @@ export type SubmissionPage = Static<ShopSchemas['submissionPage']>;
 export type ShopInput = Static<typeof fileRequest>;
 export type ShopQuote = Static<ShopSchemas['quoteSchema']>;
 export type ShopRequest = { accountId: string; deadline: number };
-export interface AssetShopPort {
+/** Workspace reads licenses on its own transaction and never needs checkout commands. */
+export interface AssetLicenseReader<Transaction> {
   licenseChoices?(
-    tx: import('pg').PoolClient,
+    tx: Transaction,
     buyerId: string,
     selection: { before?: string; orderId?: string },
   ): Promise<{
@@ -311,10 +312,13 @@ export interface AssetShopPort {
     next: string | null;
   }>;
   settledLicense?(
-    tx: import('pg').PoolClient,
+    tx: Transaction,
     buyerId: string,
     orderId: string,
   ): Promise<ShopPage['orders'][number]['offer'] | null>;
+}
+
+export interface AssetShopPort {
   page(request: ShopRequest, seller: boolean, before?: string): Promise<ShopPage>;
   subscriptions(request: ShopRequest, before?: string): Promise<SubscriptionPage>;
   benefit(request: ShopRequest, input: BenefitRequest): Promise<Static<typeof chunkSchema>>;

@@ -1,4 +1,4 @@
-import { chooseLabel } from '../semantic/language.ts';
+import { chooseLabel } from '@rezics/definitions';
 import { sortName } from '../semantic/title-sort-key.ts';
 
 export const SHELF_TITLE_KEY_POLICY = 'semantic-sort-name-v2';

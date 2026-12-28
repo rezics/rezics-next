@@ -13,7 +13,8 @@ const registerContent = createContentWorkModule({
 import { effectsRelay, type Effect } from '../../../src/events/effects.ts';
 import { startRelays } from '../../../src/events/relays.ts';
 import { newId } from '../../../src/route/route.ts';
-import { composeWork, type WorkModule } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
+import type { WorkModule } from '../../../src/work/registry.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { observeSql } from './sql-observer.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';

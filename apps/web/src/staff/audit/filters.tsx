@@ -4,10 +4,8 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { AccountChoiceLabel, type AccountChoice } from '../../accounts/account-picker';
-import { findAccountChoice } from '../../accounts/account-choice';
+import { AccountChoiceLabel, lookupAccountChoice, type AccountChoice } from '../../accounts/account-picker';
 import { accountSelector, routedId } from '../../accounts/identity-lookup';
-import { reviewWithin } from '../../accounts/resource-access/request';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { parseAuditQuery } from './data';
@@ -61,10 +59,7 @@ export function AuditFilters({
         const value = draft[name].trim().toLowerCase();
         if (!value || routedId(value) || (name === 'targetId' && !/^@/.test(value))) return value;
         if (!accountSelector(value)) throw new Error('Invalid handle');
-        const account = await reviewWithin(
-          (signal) => findAccountChoice({ data: { viewer, input: value }, signal }),
-          signal,
-        );
+        const account = await lookupAccountChoice(viewer, value, signal);
         if (!account || !routedId(account.id)) throw new Error('Unknown account');
         return account;
       };
