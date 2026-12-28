@@ -77,9 +77,15 @@ function verify(page: SubjectPageData, id: string, isbn: string, scope: Scope) {
   });
   if (!fields.values('schema:isbn', 'external-id').some((v) => typeof v === 'string' && normalizeBookIsbn(v) === isbn))
     return;
+  // Counts are sparse by disclosure policy. Uniqueness comes from the released single-valued
+  // property and one unambiguous statement, never from treating an omitted count as a total.
+  const count = subject.relationCounts?.[workProperty];
   const [link] = fields.statements(workProperty, 'wikibase-item');
   if (
-    subject.relationCounts?.[workProperty] !== 1 ||
+    catalogue.definitions.properties[workProperty]?.multivalued !== false ||
+    subject.resolution?.[workProperty] !== undefined ||
+    subject.resolution?.['schema:isbn'] !== undefined ||
+    (count !== undefined && count !== 1) ||
     subject.statements[workProperty]?.length !== 1 ||
     !link?.id ||
     link.value.type !== 'value' ||

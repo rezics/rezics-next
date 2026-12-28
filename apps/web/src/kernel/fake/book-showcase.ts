@@ -616,7 +616,7 @@ export function bookShowcasePage(
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
     compareIsbn?: boolean;
-    isbnCheck?: 'changed' | 'other' | 'multiple';
+    isbnCheck?: 'changed' | 'other' | 'multiple' | 'sparse';
     readingEditions?: 'edition-reading' | 'edition-coverage' | 'edition-find';
     sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
@@ -678,6 +678,7 @@ export function bookShowcasePage(
           description: { value: listing.description, language: 'en' },
         };
       }
+      if (options.isbnCheck === 'sparse') body.subject.relationCounts = {};
       if (options.isbnCheck === 'changed') body.subject.release = 'f'.repeat(64);
       if (options.isbnCheck === 'other' || options.isbnCheck === 'multiple') {
         const property = 'schema:exampleOfWork';
@@ -910,6 +911,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       compareIsbn: visit.scenario === 'isbn-comparison' || visit.scenario === 'edition-isbn',
       ...(visit.scenario === 'edition-isbn' && {
         readingEditions: 'edition-find' as const,
+        ...(target.subject === bookEditions[12]!.id && { isbnCheck: 'sparse' as const }),
         ...(target.subject === bookEditions[4]!.id && { isbnCheck: 'other' as const }),
         ...(target.subject === bookEditions[6]!.id && { isbnCheck: 'multiple' as const }),
         ...(target.subject === bookEditions[5]!.id && visit.isbnReads > 1 && { isbnCheck: 'changed' as const }),
