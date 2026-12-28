@@ -159,14 +159,20 @@ tab. Pick the right text when available. Switch back to the first tab to
 return to the same assignment and your question.
 
 In **My progress and question**, jot down where you stopped or what you want
-to ask. Check **Finished this reading** when ready. Choose **Save in this browser**
-before you leave. Anyone using this browser can see saved readings, even after
-you sign out. Your question stays out of the club schedule and calendar files.
+to ask. Check **Finished this reading** when ready. Save before you leave.
+Your question stays out of the club schedule and calendar files.
 
-Return to **Saved readings** in Lists or in the guide’s **Reading dates**.
-Check the current reading before the meeting. If it moved, open it and save
-again to keep the new date. If the host removed it, you can still read your
-question or forget the saved reading. You can keep up to 12 across all guides.
+- Signed in, choose **Save to my readings**. Return through **Lists → My saved readings**.
+  [Club readings](../../library/collections.md#sync-selected-club-readings) syncs by default
+  when available. You can pause sync and keep working on this device.
+- As a guest, choose **Save in this browser**. Anyone using this browser can see
+  **Saved readings**, even after you sign out. To bring one into your account later,
+  choose **Review for my account**. Check the current assignment and choose
+  **Include my question** only for your own words. The shared copy stays here.
+
+Each shelf holds up to 12 readings across guides. Check the assignment before the
+meeting. If the date moved, open it and save again to keep the new date. If the host
+removed it, you can still read your question or forget the saved reading.
 
 ### Take a question to another browser
 
@@ -183,7 +189,7 @@ forgetting a saved reading to make room. Downloading leaves your saves intact.
 In the other browser, choose **Open a preparation file** in Lists or the
 guide’s **Reading dates**. Choose the file and **Check current reading**.
 Compare the old and current dates. Select **Include my question** again to
-save the text on this browser. If an answer already exists for that assignment,
+save the text to the selected shelf. If an answer already exists for that assignment,
 you can append a new question that fits. An earlier completion does not count
 for a different chapter. If the entry is unavailable, you can still read the
 file. To send dates to the group, use the calendar download.

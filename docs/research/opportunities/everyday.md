@@ -115,7 +115,9 @@ offers another reader. For permitted materials, put up to 32 clips in a
 [Connect set](../../products/applications/connect.md#read-a-set-in-order). Back up just that
 set and [restore it in another profile](../../products/applications/connect.md#move-saved-clips).
 Verify two captures with the same address, a highlight and their order. The course position
-stays behind. Anyone with the backup can read its contents. Drop this option for distribution
+stays behind. [Account sync](../../accounts/device-sync.md#use-the-same-account-in-browser-and-connect)
+can carry a clip and its position, while device sets still need the file.
+Anyone with the backup can read its contents. Drop this option for distribution
 to students if rights, private annotations or cross-device progress make it unsuitable.
 
 ### Reopen one downloaded chapter on a commute

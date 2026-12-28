@@ -17,8 +17,8 @@ Visit **Products → Shortcuts** to put up to six links in the grid menu next
 to a workspace name. Try **My tasks**, **New private note** and **Account
 bookmarks**. Move them into the order you use them and choose **Save**.
 Guest shortcuts stay in this browser on this site. Each account has its own menu.
-When available, enable [account sync for shortcuts](../../../apps/web/src/products/README.md#choose-shortcuts)
-on each device to share that account's order.
+When available, [account sync for shortcuts](../../../apps/web/src/products/README.md#choose-shortcuts)
+starts automatically. Check the status or pause it beside **Shortcuts** on this device.
 
 In **Products**, type a task in the search field with **This page** selected,
 then press Enter. Try **Journal** to write about today or
@@ -111,6 +111,7 @@ a correction in the [Wiki](../knowledge/wiki.md).
 ## Continue on another device
 
 Public entries and public chapters are readable signed out. [Sign in](../platform/accounts.md)
-to return to your Library and drafts. [Desktop](desktop.md) and [Mobile](mobile.md)
+to return to your Library and drafts. Check [what follows your account](../../accounts/device-sync.md#choose-what-to-carry)
+before changing devices. [Desktop](desktop.md) and [Mobile](mobile.md)
 open the same website in development apps. [REZICS Browser](browser.md) is a
 separate browser for working across many sites. Any supported browser can open REZICS.

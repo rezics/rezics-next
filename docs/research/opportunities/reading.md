@@ -121,9 +121,12 @@ a public link exposes a private meeting.
 reader reaches a point. In REZICS [prepare for a meeting](../../products/personal/collections.md#prepare-for-a-meeting)
 from Reading dates. Save the question here, revisit the assignment and reveal the prompt
 when ready. A [public calendar copy](../../library/collections.md#a-calendar-for-selected-readings)
-leaves out the private preparation. Another user of the same browser can see the saved question.
+leaves out the private preparation. [Account readings](../../library/collections.md#sync-selected-club-readings)
+sync by default when admitted. A guest save is visible to anyone using that browser.
+Signing in leaves those guest questions in place.
 
-Try moving a meeting after two readers have prepared. Can both recover their question
+Try copying one of two guest questions to its author's account. Stop if the other question
+comes along. Move a meeting after two readers have prepared. Can both recover their question
 and detect the move? Offer this to clubs comfortable with voluntary reveal. Hard progress
 locks require a different access model. A date cannot enforce one.
 

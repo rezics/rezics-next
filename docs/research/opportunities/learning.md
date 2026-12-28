@@ -225,8 +225,9 @@ Rule out this use when the buyer needs automatic propagation to Word or PDF.
 
 Sign in at [Library → Continue](../../../apps/web/src/routes/library/continue.tsx)
 (`/library/continue?section=bookmarks`). [Create study cards](../../../apps/web/src/library/continue/study.md#choose-an-answer)
-from account bookmarks in readable hosted chapters. The browser stores up to 256 questions
-and checks access again on reveal. [Anki](https://apps.ankiweb.net/) has a free desktop version.
+from account bookmarks in readable hosted chapters. The deck holds up to 256 questions
+and [syncs by default](../../../apps/web/src/library/continue/study.md#sync-the-study-deck)
+when available. Revealing the answer checks access again. [Anki](https://apps.ankiweb.net/) has a free desktop version.
 
 ### Rehearse an entrance from a cue
 

@@ -103,7 +103,8 @@ and one corrected question. Compare replacements, including the schedule and mis
 before selecting them. Replacing a card clears its local log. The file contains no
 published passage or review log. Check current access before practising.
 
-Try the transfer again after another grade. Would a learner prefer
-[optional deck sync](../../../apps/web/src/library/continue/study.md#sync-the-study-deck)?
-Keep Anki for a class pack or an Anki file. A personal device transfer has no clear
-separate buyer if synchronization solves the return.
+[Account sync](../../../apps/web/src/library/continue/study.md#sync-the-study-deck) starts
+by default when available. Use a file for a selective transfer with sync paused, or
+as a backup before resolving a whole-deck conflict. Try again after another grade.
+Keep Anki for a class pack or an Anki file. There is no obvious separate buyer if
+ordinary sync solves the return.
