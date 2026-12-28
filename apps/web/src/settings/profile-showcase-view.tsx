@@ -103,19 +103,29 @@ export function availableLink(row: Row) {
 }
 
 export function LinkCheck({
+  id,
   row,
   retry,
   edit,
+  addressShown,
 }: {
+  id?: string | undefined;
   row: Row;
   retry: () => void;
   edit?: ((path: string) => void) | undefined;
+  addressShown?: boolean;
 }) {
   if (!row) return null;
   if (row !== 'invalid' && row.target.kind === 'series')
     return <SeriesCheck id={row.target.id} result={row.result} retry={retry} edit={edit} />;
+  if (addressShown && row !== 'invalid' && row.target.kind === 'note' && row.result?.state === 'public')
+    return (
+      <div role="status">
+        <bdi>{row.result.title}</bdi>
+      </div>
+    );
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm wrap-anywhere" role="status">
+    <div id={id} className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm wrap-anywhere" role="status">
       {row === 'invalid' ? (
         m.profile_showcase_exact()
       ) : !row.result ? (
