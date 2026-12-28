@@ -37,16 +37,18 @@ function suppliedMasks(doc: Node, label: string) {
   );
 }
 
-/** Moving a block deletes its inline decorations before inserting the block again.
- * Native history replays the same replacements, without command-specific metadata. */
+/** A complete nonempty text block needs two boundaries and at least one inline unit. */
+function insertsBlocks(tr: Transaction) {
+  return tr.steps.some(
+    (step) => step instanceof ReplaceStep && step.slice.content.firstChild?.isBlock && step.slice.size >= 3,
+  );
+}
+
+/**
+ * Moving a block deletes its inline decorations before inserting the block again.
+ * Native history replays the same replacements, without command-specific metadata.
+ */
 function restoreBlocks(tr: Transaction, previous: DecorationSet, mapped: DecorationSet, label: string) {
-  // A complete nonempty text block needs at least two boundaries and one inline unit.
-  if (
-    !tr.steps.some(
-      (step) => step instanceof ReplaceStep && step.slice.content.firstChild?.isBlock && step.slice.size >= 3,
-    )
-  )
-    return mapped;
   const span = tr.changedRange();
   if (!span) return mapped;
   const { from, to } = span;
@@ -67,8 +69,8 @@ function restoreBlocks(tr: Transaction, previous: DecorationSet, mapped: Decorat
   });
   if (!inserted.length) return mapped;
 
-  // The unchanged suffix has the same length on both sides. Collect its preceding masks
-  // once, rather than searching the decoration tree separately for each paragraph.
+  // The unchanged suffix has the same length on both sides. Collect old masks once
+  // to avoid searching the decoration tree separately for each paragraph.
   const oldEnd = to + tr.before.content.size - tr.doc.content.size;
   const hidden = previous.find(from, oldEnd).sort((a, b) => a.from - b.from);
   let index = 0;
@@ -121,20 +123,24 @@ export function editorSpoilers(reset: PluginKey, presentation: () => { label: st
             init: (_, state) => suppliedMasks(state.doc, presentation().label),
             apply(transaction, previous) {
               if (transaction.getMeta(reset)) return suppliedMasks(transaction.doc, presentation().label);
-              const current = previous.map(transaction.mapping, transaction.doc);
+              let current = previous.map(transaction.mapping, transaction.doc);
               const position = transaction.getMeta(masks);
               if (typeof position === 'number') return current.remove(current.find(position, position));
               if (!transaction.selectionSet && !transaction.docChanged) return current;
-              if (current === DecorationSet.empty && !transaction.docChanged) return current;
-              const { from, to, empty } = transaction.selection;
-              const visible = current.remove(
-                current
-                  .find(from, to)
-                  .filter((range) =>
-                    empty ? from > range.from && from <= range.to : from < range.to && to > range.from,
-                  ),
-              );
-              return restoreBlocks(transaction, previous, visible, presentation().label);
+              if (current !== DecorationSet.empty) {
+                const { from, to, empty } = transaction.selection;
+                current = current.remove(
+                  current
+                    .find(from, to)
+                    .filter((range) =>
+                      empty ? from > range.from && from <= range.to : from < range.to && to > range.from,
+                    ),
+                );
+              }
+              // A restored history selection is not a request to reveal a newly inserted passage.
+              return insertsBlocks(transaction)
+                ? restoreBlocks(transaction, previous, current, presentation().label)
+                : current;
             },
           },
           props: {

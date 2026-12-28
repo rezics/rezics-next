@@ -54,7 +54,10 @@ shows the same passage on its own. Focus the phrase and press Enter or Space to 
 
 In an editable draft, moving the caret into a supplied spoiler also reveals it. New marks stay readable
 while you write. The editor keeps the spoiler mark in the document and the temporary blur in the view.
-Revealing text leaves the draft and undo history unchanged.
+Revealing text leaves the draft and undo history unchanged. Moving a section or block, including
+Undo and Redo, keeps each reveal with the unchanged paragraph that owns it. A duplicated paragraph
+starts concealed even if the original was revealed. The same applies when a replacement cannot
+be matched to a unique, identical block by ID.
 
 `DocumentSpoiler` uses `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur`. Only the localized reveal
 button appears while concealed. Activation mounts the passage and moves focus there. Adjacent spoiler-marked
