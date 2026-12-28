@@ -4,7 +4,8 @@ import { isAtlasSource, type AtlasSheet, type AtlasSource, type AtlasEvent } fro
 import { getLocale } from '../paraglide/runtime.js';
 import { browserPublicOrigin } from '../shell/origin';
 import { mapBlocks, sourcePath, type AtlasDrawing, type AtlasPost } from './source-model';
-import { useAtlasRemote, type AtlasResponse, type AtlasReaderIdentity } from './api';
+import type { AtlasReaderIdentity } from './session-snapshot';
+import { useAtlasRemote, type AtlasResponse } from './api';
 
 export function sourceHref(drawing: AtlasDrawing, path: readonly AtlasSheet[], marker?: string, event?: AtlasEvent) {
   return new URL(sourcePath(drawing, path, marker, getLocale(), event), browserPublicOrigin()).href;

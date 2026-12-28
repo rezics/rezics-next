@@ -5,7 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ChallengeComparison, position } from './challenge-comparison';
 import { challengeFormat, copyNumbers, occurrence, standings } from './challenge-model';
-import { boardNames } from './model';
+import { boardNames } from './editor-input';
 import { SavedBoardChoices, type SnapshotChoice } from './rank-files';
 import { RankLibrary } from './rank-sync';
 import { libraryCopy } from './rank-library-copy';

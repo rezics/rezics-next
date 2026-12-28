@@ -11,8 +11,9 @@ import { websiteSignInHref } from '../session/return-target';
 import { PageHeading } from '../shell/page-heading';
 import { CopyDiscussionLink } from '../threads/copy-discussion-link';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
-import { atlasHref, atlasListHref, useAtlasCommand, useAtlasDetail, useAtlasSession } from './api';
-import { atlasCopyHref } from './address';
+import { useAtlasSession } from './reader-session';
+import { useAtlasCommand, useAtlasDetail } from './api';
+import { atlasCopyHref, atlasHref, atlasListHref } from './address';
 import { atlasActions, publicCopy, atlasHome, releaseCommand, type ReleaseAction } from './gallery-model';
 import {
   AtlasFailure,

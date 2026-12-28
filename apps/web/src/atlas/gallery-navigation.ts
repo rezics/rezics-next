@@ -2,7 +2,8 @@ import type { AtlasCard, AtlasQuery } from '@rezics/document/atlas';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
-import { currentAtlasSession, useAtlasSession } from './api';
+import { useAtlasSession } from './reader-session';
+import { currentAtlasSession } from './session-snapshot';
 
 // The return belongs to a specific push from a particular gallery, never to a copied atlas link.
 type Return = {

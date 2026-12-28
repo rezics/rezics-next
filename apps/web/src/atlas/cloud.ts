@@ -1,7 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { isExploration, type Exploration } from '@rezics/document/atlas';
 import { useMemo } from 'react';
-import { currentAtlasSession, useAtlasSession, type AtlasReaderIdentity } from './api';
+import { useAtlasSession } from './reader-session';
+import { currentAtlasSession, type AtlasReaderIdentity } from './session-snapshot';
 
 type Snapshot = { version: string; exploration: Exploration; writable: boolean };
 type Mutation = { expectedVersion: string; exploration: Exploration | null; key: string };

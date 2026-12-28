@@ -3,8 +3,8 @@ import type { latestHostedChapter } from './hosted-chapter-releases.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedDependencies,
@@ -181,5 +181,3 @@ export async function listHostedCataloguesForSubject(
     : null;
   return { value: { subjectId, items, nextCursor }, anchors };
 }
-
-export { HOSTED_PAGE_LIMIT as HOSTED_SUBJECT_PAGE_LIMIT } from './hosted-chapters-limits.ts';

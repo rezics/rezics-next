@@ -1,6 +1,6 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
-import { WorkSections, workSectionTarget } from '../catalogue/work-sections';
+import { WorkSections, workSectionTarget, workSelectClass } from '../catalogue/work-sections';
 import { Button } from '@rezics/ui/shadcn/button';
 import { IdentifierDetail } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
@@ -29,11 +29,8 @@ import {
   type ConceptHierarchyAddress,
   type ConceptVisitDescriptor,
 } from './source-concept-reading/navigation';
-import {
-  ConceptTaggedWorks,
-  type ConceptWorksRoutePatch,
-  type ConceptWorksRouteState,
-} from '../catalogue/concept-works/view';
+import type { ConceptWorksRoutePatch, ConceptWorksRouteState } from '../catalogue/concept-works/contract';
+import { ConceptTaggedWorks } from '../catalogue/concept-works/view';
 
 export type { ConceptTransport } from './source-concept-reading/visit';
 
@@ -735,6 +732,8 @@ function ConceptVisitView({
           >
             {(presentation) => (
               <ConceptTaggedWorks
+                workSectionTarget={workSectionTarget}
+                workSelectClass={workSelectClass}
                 read={presentation}
                 locale={locale}
                 route={{ ...(worksRoute ?? {}), role, returnTo }}

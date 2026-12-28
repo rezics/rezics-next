@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { downloadLocalBlob } from '../shell/local-download';
-import { currentAtlasSession } from './api';
+import { currentAtlasSession } from './session-snapshot';
 import { action, Confirm, fieldLabel, runName, summary } from './progress-fields';
 import { explorationExport, reconcile, sameExploration, type Conflict, type Side } from './progress-model';
 import type { ProgressSession } from './progress-session';

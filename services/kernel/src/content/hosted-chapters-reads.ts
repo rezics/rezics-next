@@ -40,8 +40,8 @@ import {
   type HostedBodyLanguageQuery,
 } from './hosted-chapter-languages.ts';
 import { hostedCursorBinding, readHostedCursor, writeHostedCursor } from './hosted-chapters-cursor.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_PAGE_LIMIT,
   InvalidHostedStructureError,
   InvalidHostedCursorError,
   type HostedChapterTarget,

@@ -23,6 +23,14 @@ export type UploadStage = 'reservation' | 'transfer' | 'processing';
 export type UploadStageUpdate = (stage: UploadStage, mediaId?: string) => void;
 export type UploadResponseWait = (status: number, retryAfterHeader: string | undefined, responseTime: number) => void;
 
+/** Thread and manuscript editors present the same attachment progress and recovery choices. */
+export type AttachmentRecovery = 'exact' | 'known-media' | 'replace' | 'unavailable';
+export type AttachmentObservation = Readonly<{
+  stage: UploadStage | 'insertion' | 'failed';
+  recovery?: AttachmentRecovery;
+  refusal?: UploadRefusal;
+}>;
+
 export type FutureThreadMediaTarget = Readonly<PublicationScope & { subjectId?: string; idempotencyKey: string }>;
 
 export type UploadReservationBody = Readonly<

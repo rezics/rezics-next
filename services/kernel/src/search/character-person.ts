@@ -3,16 +3,16 @@ import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';
 import { MAX_RELATION_FACET_PROBES, subjectPartition, type IndexedSubject, type SubjectSource } from './source.ts';
 import { publicAliases } from './document-names.ts';
 import { chooseTexts } from './disclosure/admission.ts';
+import type { CurrentRelationRelease } from './current-filter-plan.ts';
 import {
   matchStableInverseWindow,
   withCurrentRelationRelease,
-  type CurrentRelationRelease,
   type InverseRelationFacetProbe,
 } from './disclosure/check.ts';
+export type { CurrentRelationRelease };
 export {
   matchInverseRelationFacets,
   withCurrentRelationRelease,
-  type CurrentRelationRelease,
   type InverseRelationFacetProbe,
 } from './disclosure/check.ts';
 import type { CharacterPersonDiscoveryContexts, DiscoveryContextSubject } from './discovery.ts';

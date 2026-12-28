@@ -7,7 +7,8 @@ import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../authoring-departure';
 import { DraftComparison } from './compare';
 import { BoardLayout } from './layout';
-import { boardNames, reuseBoard } from './model';
+import { boardNames } from './editor-input';
+import { reuseBoard } from './model';
 import { Preview } from './preview';
 import { usePreviews } from './preview-scope';
 

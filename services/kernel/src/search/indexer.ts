@@ -16,7 +16,7 @@ import type { BookBirthAdmission } from './discovery-book-dispatch.ts';
 import { settleRelayInputs } from '../events/relay-transport.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation } from './document.ts';
-import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
+import { SEARCH_IDENTITY_WRITER_CHUNK } from './contract/indexing.ts';
 import type { SearchWriterGuard } from './writer-guard.ts';
 import type { SubjectBirthObservation } from './subject-birth-custody.ts';
 import type { OpenSearch } from './opensearch.ts';

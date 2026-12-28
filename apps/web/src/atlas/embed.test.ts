@@ -4,7 +4,7 @@ import { atlasPath, parseAtlasLink, type AtlasDetail, type AtlasReference } from
 import { revisionDocumentImageIds } from '../threads/exact-revision-media';
 import { prepareWriting } from '../threads/local-writing-draft';
 import { admitWriting, exportWriting } from '../threads/portable-writing';
-import { atlasInput, readAtlasInput, readInput } from '../threads/subject-boards/model';
+import { atlasInput, readAtlasInput, readInput } from '../threads/subject-boards/editor-input';
 import { atlasBlock } from './atlas-block';
 import { makeReference, matchesRelease, openView, releaseQuery, toggleLayer } from './embed-model';
 

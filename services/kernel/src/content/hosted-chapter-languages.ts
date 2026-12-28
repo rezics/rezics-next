@@ -18,8 +18,8 @@ import {
   sealHostedLanguageNamespace,
   publishHostedLanguageNamespace,
 } from './hosted-chapter-language-namespace.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_PAGE_LIMIT,
   InvalidHostedStructureError,
   type HostedChapterTarget,
   type HostedDependencies,
