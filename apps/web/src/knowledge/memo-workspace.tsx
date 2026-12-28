@@ -28,6 +28,7 @@ import { MemoTagBatch } from './memo-tag-batch';
 import { MemoTemplates, TemplatePicker } from './memo-templates';
 import { MemoWeekReview } from './memo-week-review';
 import { PausedDraft, usePausedMemo, type PausedMemo } from './memo-pause';
+import { MemoDraftCopy } from './memo-draft-copy';
 import { MemoComposer } from './memo-composer';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -594,6 +595,9 @@ export function MemoWorkspace({
     );
   }
   const actions = head && !blocked && !dirty;
+  const offerCopy = blocked || progress.state === 'unavailable' || progress.state === 'rejected';
+  const openCopy = dirty && writable && !changing;
+  const pausedCopy = paused && operations.can(paused.head ? 'revise' : 'create') ? paused : undefined;
   const readOnly =
     !writable ||
     lifecycle ||
@@ -948,6 +952,32 @@ export function MemoWorkspace({
               <Button className={knowledgeControl} onClick={() => void read(progress.review)}>
                 {m.knowledge_private_reread()}
               </Button>
+            </div>
+          )}
+          {offerCopy && (openCopy || pausedCopy) && (
+            <div
+              key={editor}
+              role="group"
+              aria-label={m.notes_visitor_keep()}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <span className="text-sm font-medium">{m.notes_visitor_keep()}</span>
+              {openCopy && (
+                <MemoDraftCopy
+                  side="open"
+                  body={draft}
+                  organization={organization}
+                  current={() => operations.current() && !pending.current && body.current === draft}
+                />
+              )}
+              {pausedCopy && (
+                <MemoDraftCopy
+                  side="paused"
+                  body={pausedCopy.body}
+                  organization={pausedCopy.organization}
+                  current={operations.current}
+                />
+              )}
             </div>
           )}
           {progress.state === 'conflict' && (

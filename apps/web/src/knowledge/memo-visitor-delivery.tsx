@@ -25,7 +25,12 @@ export function CopyDelivery({
   current,
   confirm,
   json,
-}: ReviewActions & { result: VisitorMemoCopy; json: boolean }) {
+}: {
+  current: () => boolean;
+  confirm?: () => void;
+  result: VisitorMemoCopy;
+  json: boolean;
+}) {
   const { text } = result;
   const file = result.state === 'ready' ? result : null;
   const [delivery, setDelivery] = useState<Delivery>();
@@ -49,6 +54,7 @@ export function CopyDelivery({
   }, [delivery]);
 
   function select() {
+    if (!current()) return;
     selection.current?.focus();
     selection.current?.select();
     selection.current?.scrollIntoView({ block: 'nearest' });
@@ -122,8 +128,13 @@ export function CopyDelivery({
           className="h-44 max-h-64 [field-sizing:fixed] text-base"
           dir="auto"
           value={text}
-          onCopy={({ currentTarget }) => {
-            if (!current() || delivery === 'copying') return;
+          onCopy={(event) => {
+            if (!current()) {
+              event.preventDefault();
+              return;
+            }
+            if (delivery === 'copying') return;
+            const { currentTarget } = event;
             const complete =
               currentTarget.selectionStart === 0 && currentTarget.selectionEnd === currentTarget.value.length;
             setDelivery(complete ? 'copied' : 'partial');
@@ -136,7 +147,7 @@ export function CopyDelivery({
             {m.notes_visitor_select()}
           </Button>
         )}
-        {(delivery === 'requested' || delivery === 'copied') && (
+        {confirm && (delivery === 'requested' || delivery === 'copied') && (
           <Button type="button" className={knowledgeControl} variant="outline" ref={confirmation} onClick={confirm}>
             {m.notes_visitor_confirm()}
           </Button>

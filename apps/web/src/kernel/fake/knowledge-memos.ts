@@ -119,13 +119,14 @@ type Scenario =
   | 'archive'
   | 'recent'
   | 'lost'
+  | 'offline'
   | 'conflict'
   | 'list-failed';
 function setup(mode: Scenario) {
   const items =
     mode === 'find' || mode === 'tags'
       ? fieldNotes()
-      : mode === 'lost'
+      : mode === 'lost' || mode === 'offline'
         ? []
         : examples.map((text, index) =>
             entry(
@@ -298,8 +299,9 @@ function setup(mode: Scenario) {
     refuse: mode === 'pause',
     interruptedLookup: mode === 'pause' ? items[3]?.memoId : undefined,
     expired: mode === 'pause' ? items[2]?.memoId : undefined,
-    lost: mode === 'lost',
-    failedRead: mode === 'lost' || mode === 'week' || mode === 'forms',
+    lost: mode === 'lost' || mode === 'offline',
+    retryOffline: mode === 'offline',
+    failedRead: mode === 'offline' || mode === 'lost' || mode === 'week' || mode === 'forms',
     newRevision: mode === 'week' ? items[0]?.memoId : undefined,
     conflict: mode === 'conflict',
     removed: mode === 'removed',
@@ -484,6 +486,10 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   }
   const content = JSON.stringify([request.url, request.method, input]);
   const prior = visit.commands.get(key);
+  if (prior && visit.retryOffline && prior.content === content) {
+    visit.retryOffline = false;
+    return unavailable;
+  }
   if (prior)
     return prior.content === content
       ? { status: 200, ...prior.value, headers }
