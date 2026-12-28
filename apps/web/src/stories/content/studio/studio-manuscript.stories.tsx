@@ -488,6 +488,14 @@ export const SerialDesk: Story = {
   render: () => <ManuscriptPage scenario="desk" />,
 };
 
+const arrangeChapters = prepareManuscript('arrange');
+export const ArrangeChapters: Story = {
+  name: 'Place saved chapters together in one of two parts with the same name',
+  render: () => (
+    <PageStory path={bookPath + '&points=publish#manuscript'} {...manuscriptPreview} prepareFixture={arrangeChapters} />
+  ),
+};
+
 export const InterruptedOverview: Story = {
   name: 'Recover the manuscript list before identifying missing chapters',
   render: () => (

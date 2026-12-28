@@ -197,40 +197,45 @@ export class ReleaseComparison {
     signal.throwIfAborted();
   }
 
-  /** Fetch only the versions requested by the author. The saved head can change
-   * without moving either outline, so verify it independently of the owner pointers. */
-  async inspectSave(saved: ManuscriptItem, signal: AbortSignal, row?: ComparisonRow) {
-    const target = chapter(row?.draft)?.target;
-    if (
-      !this.complete ||
-      this.documents.rows.get(saved.documentId) !== saved ||
-      (row && (!target || !sameHostedSource(target, saved)))
-    )
+  private readSave(saved: ManuscriptItem, signal: AbortSignal, revisionId?: string): Promise<ManuscriptView> {
+    if (!this.complete || this.documents.rows.get(saved.documentId) !== saved || !this.visit.isCurrent())
       throw new Changed();
-    await this.verify(signal);
-    const read = (revisionId?: string): Promise<ManuscriptView> =>
-      admitted(
-        (s) =>
-          manuscriptNative.readDocument(
-            {
-              catalogueId: saved.catalogueId,
-              documentId: saved.documentId,
-              expectedViewer: this.visit.viewer,
-              locale: this.locale,
-              ...(revisionId && { revisionId }),
-            },
-            s,
-          ),
-        signal,
-      );
-    const source = target && (await read(target.revisionId));
-    const head = await read();
+    return admitted(
+      (s) =>
+        manuscriptNative.readDocument(
+          {
+            catalogueId: saved.catalogueId,
+            documentId: saved.documentId,
+            expectedViewer: this.visit.viewer,
+            locale: this.locale,
+            ...(revisionId && { revisionId }),
+          },
+          s,
+        ),
+      signal,
+    );
+  }
+
+  /** A private chapter can change without moving either outline. */
+  async currentSave(saved: ManuscriptItem, signal: AbortSignal) {
+    const head = await this.readSave(saved, signal);
     if (
-      (source && (!target || !sameHostedTarget(source, target) || source.authorId !== this.visit.viewer.accountId)) ||
       !sameHostedTarget(head, saved) ||
       head.headRevisionId !== saved.revisionId ||
-      head.authorId !== this.visit.viewer.accountId
+      head.authorId !== this.visit.viewer.accountId ||
+      head.title !== saved.title
     )
+      throw new Changed();
+    return head;
+  }
+
+  async inspectSave(saved: ManuscriptItem, signal: AbortSignal, row?: ComparisonRow) {
+    const target = chapter(row?.draft)?.target;
+    if (row && (!target || !sameHostedSource(target, saved))) throw new Changed();
+    await this.verify(signal);
+    const source = target && (await this.readSave(saved, signal, target.revisionId));
+    const head = await this.currentSave(saved, signal);
+    if (source && (!target || !sameHostedTarget(source, target) || source.authorId !== this.visit.viewer.accountId))
       throw new Changed();
     await this.verify(signal);
     return { source, head };

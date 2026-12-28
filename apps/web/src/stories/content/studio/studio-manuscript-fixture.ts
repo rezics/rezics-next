@@ -19,6 +19,7 @@ import {
   hostedPublish,
   hostedPublicationPointRequest,
   hostedRootAppend,
+  hostedRevise,
   sameHostedTarget,
   type HostedOutlineWindowPage,
   type HostedOwnerBook,
@@ -110,6 +111,7 @@ type Scenario =
   | 'endings'
   | 'serial'
   | 'serial-desk'
+  | 'arrange'
   | 'release-audit'
   | 'release-partial'
   | 'release'
@@ -153,7 +155,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const desk = scenario === 'serial-desk';
   const comparing = scenario === 'release-audit' || partial || desk;
   const serial = scenario === 'serial' || comparing;
-  const released = scenario === 'release' || serial || renamed;
+  const arranging = scenario === 'arrange';
+  const released = scenario === 'release' || serial || renamed || arranging;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72 + offset);
@@ -683,7 +686,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     });
   }
 
-  if (scenario === 'many' || scenario === 'returning-author') {
+  if (scenario === 'many' || scenario === 'returning-author' || arranging) {
     for (let day = 1; day <= 22; day++) {
       await save(id(300 + day), {
         title: `Night ${day} · ${day % 2 ? 'Departure' : 'Return'}`,
@@ -707,7 +710,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
   }
 
-  if (scenario === 'returning-author') {
+  if (scenario === 'returning-author' || arranging) {
     for (const [index, text] of [
       'Mara waited for the last bus up the hill. Behind her, someone was taking down the timetable.',
       [
@@ -805,7 +808,39 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     });
     return Response.json({ catalogueId, revisionId: publicationId });
   }
-  if (serial) {
+  if (arranging) {
+    const chapter = {
+      kind: 'chapter',
+      availability: 'available',
+      position: 0,
+      title: 'A ticket for two',
+      target: target(versions.get(id(73))![0]!),
+      selectedLanguage: 'en',
+    } as const;
+    const part = {
+      kind: 'part',
+      availability: 'available',
+      title: 'The island',
+      parentId: null,
+      target: null,
+    } as const;
+    items.splice(
+      0,
+      items.length,
+      { ...part, position: 0, occurrenceId: id(90) },
+      { ...chapter, parentId: id(90), occurrenceId: id(74) },
+      { ...part, position: 1, occurrenceId: id(91) },
+      { ...chapter, parentId: id(91), occurrenceId: id(75) },
+    );
+    freeze([...items]);
+    await save(id(73), {
+      title: chapter.title,
+      body: fromPlainText('The ticket now has a second date.', 'blocks'),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [],
+    });
+    headRevisionId = id(++sequence);
+  } else if (serial) {
     const write = async (number: number, title: string, text: string) => {
       const documentId = id(1000 + number);
       await save(documentId, {
@@ -961,6 +996,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   let lostReceipt: { key: string; revisionId: string } | undefined;
   const prepare = manuscriptPreparations(items, inspectRelease, () => id(++sequence));
   let firstOwnerRead = true;
+  let arrangementReceipt: { key: string; bytes: string; revisionId: string } | undefined;
 
   function page(views: ManuscriptView[], nextCursor: string | null = null) {
     return Response.json({
@@ -1142,7 +1178,11 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         },
       });
     }
-    if ((serial || manyPlaced) && method === 'GET' && (pathname === documents || pathname === catalogue + '/outline')) {
+    if (
+      (serial || manyPlaced || arranging) &&
+      method === 'GET' &&
+      (pathname === documents || pathname === catalogue + '/outline')
+    ) {
       const start = Number(searchParams.get('cursor'));
       if (!Number.isSafeInteger(start) || start < 0 || start % 20) return missing();
       const end = start + 20;
@@ -1342,6 +1382,41 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       )
         return stale();
       return freeze([...current.items, next]);
+    }
+    if (arranging && method === 'POST' && pathname === catalogue + ':revise') {
+      const key = headers.get('idempotency-key');
+      const bytes = await request.text();
+      if (!key) return missing();
+      if (arrangementReceipt?.key === key)
+        return arrangementReceipt.bytes === bytes
+          ? Response.json({ catalogueId, revisionId: arrangementReceipt.revisionId })
+          : stale();
+      const { expectedRevisionId, placements } = v.parse(hostedRevise, JSON.parse(bytes));
+      if (headRevisionId !== expectedRevisionId) return stale();
+      const existing = new Map(items.map((item) => [item.occurrenceId, item]));
+      const next: typeof items = [];
+      for (const entry of placements) {
+        if (entry.kind === 'part') {
+          next.push({ ...entry, availability: 'available', target: null });
+          continue;
+        }
+        const old = existing.get(entry.occurrenceId);
+        const pin = entry.target;
+        if (!('documentId' in pin) || !versions.get(pin.documentId)?.some((view) => sameHostedTarget(view, pin)))
+          return stale();
+        next.push({
+          ...entry,
+          availability: 'available',
+          ...(old?.availability === 'available' && old.kind === 'chapter' && old.selectedLanguage
+            ? { selectedLanguage: old.selectedLanguage }
+            : {}),
+        });
+      }
+      items.splice(0, items.length, ...next);
+      headRevisionId = id(++sequence);
+      rememberStructure();
+      arrangementReceipt = { key, bytes, revisionId: headRevisionId };
+      return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (method === 'POST' && pathname === `${catalogue}:updateDraftPoint`) {
       const { expectedRevisionId, occurrenceId, title, target } = v.parse(hostedDraftPointUpdate, await request.json());

@@ -52,6 +52,27 @@ lists after other edits. For a first release or a change to the published order,
 [Book publishing](publishing.md#publish-the-first-chapters-or-replace-the-table-of-contents).
 See [one chapter in two places](../../research/product-visits/serialdesk.md) for a worked example.
 
+### Add several saved chapters
+
+In **Manuscript overview**, finish reading the lists and choose **Add saved chapters**.
+The picker shows **Other saved drafts**. Check for translations and use **Preview** to
+distinguish drafts with the same title. Choose **Include** on each draft, even across
+pages or searches. You can choose up to 20 distinct drafts at once, within the space
+left in the 512-position outline editor. This needs a fully visible draft outline.
+
+1. Choose **Arrange chapters**. Pick a part or the top level under **Location**. Use
+   **Place before** to choose an existing item, or leave the group at the end.
+2. Move chapters up or down. Changing an **Outline title** leaves the saved draft’s
+   title alone. **Change selection** lets you pick more drafts.
+3. Choose **Review chapter order**. Check the new positions, versions and visible
+   excerpts. [Three chapters before position 4](../../research/product-visits/arrangechapters.md)
+   take positions 4–6 and move the original item to 7.
+4. Choose **Add to private outline** to save the group together. **Back to manuscript**
+   reads the lists again. Publishing is a separate decision.
+
+If a draft or the outline changes, refresh and review the versions again. If confirmation
+is interrupted, retry the same operation while the review is open.
+
 ## Pick up where you left off
 
 In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**,

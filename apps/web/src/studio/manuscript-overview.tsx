@@ -1,22 +1,28 @@
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { ShellPathLink } from '../shell/path-link';
+import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { manuscriptBookLink, manuscriptDraftLink } from './book-toc';
 import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
 import { hostedBookDocument } from './hosted-contract';
 import { ReaderChapter } from './hosted-release-reader-link-action';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
+import { availablePlaces, openArrangement, type Arrangement, type ArrangementEditor } from './manuscript-arrangement';
+import { arrangementCopy } from './manuscript-arrangement-copy';
+import { ArrangeChapters } from './manuscript-arrangement-view';
 import type { ManuscriptItem } from './manuscript-contract';
 import { ManuscriptComparison } from './manuscript-editor-comparison';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { overviewCopy } from './manuscript-overview-copy';
 import { chapter, type ComparisonRow, type ReleaseComparison } from './release-comparison';
 import { comparisonCopy } from './release-comparison-copy';
+import { workbenchCopy } from './workbench-copy';
 
 type Entry = { row?: ComparisonRow; saved: ManuscriptItem | undefined };
 type Position = { filter: 'all' | 'other' | 'different' | 'ready' | 'unknown'; query: string; page: number };
@@ -117,7 +123,11 @@ export function ManuscriptOverview({
     'unknown',
   ];
   const q = query.trim().toLocaleLowerCase(locale);
-  const found = list.filter((entry) => includes(entry, filter) && matches(entry, q, locale));
+  const found = list.filter(
+    (entry) =>
+      includes(entry, filter) &&
+      (filter === 'other' ? entry.saved?.title.toLocaleLowerCase(locale).includes(q) : matches(entry, q, locale)),
+  );
   const results = useRef<HTMLParagraphElement>(null);
   const start = page * pageSize;
   const reader = visit.readerLink.snapshot();
@@ -125,6 +135,51 @@ export function ManuscriptOverview({
   const busy = status === 'busy';
   const blocked = status === 'denied' || status === 'changed';
   const [inspection, inspect] = useState<{ id: string } & Awaited<ReturnType<ReleaseComparison['inspectSave']>>>();
+  const add = arrangementCopy(locale);
+  const [choice, pick] = useState<Arrangement>();
+  const [organizer, organize] = useState<ArrangementEditor>();
+  const capacity = useMemo(() => (complete ? availablePlaces(audit) : 0), [audit, complete]);
+  const other = list.some((entry) => !entry.row);
+  const choosing = Boolean(choice && !organizer && !blocked);
+  useAuthoringDeparture(
+    choosing && !!choice?.chapters.length,
+    false,
+    'pick-' + state.owner.catalogueId,
+    undefined,
+    undefined,
+    undefined,
+    workbenchCopy[locale].departure,
+    (location) => JSON.stringify([location.pathname, location.search]),
+  );
+  function returnToList(clear: boolean) {
+    organize(undefined);
+    inspect(undefined);
+    if (clear) pick(undefined);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+  if (choice && organizer && !blocked)
+    return (
+      <ArrangeChapters
+        audit={audit}
+        organizer={organizer}
+        choice={choice}
+        change={pick}
+        choose={() => returnToList(false)}
+        cancel={() => returnToList(true)}
+      />
+    );
+  function arrange() {
+    inspect(undefined);
+    void run(async (signal) => {
+      const editor = await openArrangement(audit, signal);
+      if (!signal.aborted && visit.isCurrent()) organize(editor);
+    });
+  }
+  const advance = choice && (
+    <Button type="button" className={control} disabled={busy || !choice.chapters.length} onClick={arrange}>
+      {add.arrange} · {count(choice.chapters.length)} / {count(capacity)}
+    </Button>
+  );
   function change(next: Partial<Position>) {
     inspect(undefined);
     setPosition({ ...position, page: 0, ...next });
@@ -134,52 +189,73 @@ export function ManuscriptOverview({
     <section className="studio-stack" aria-label={desk.title}>
       <div className="studio-section-heading">
         <h2 tabIndex={-1} ref={heading} id="manuscript">
-          {desk.title}
+          {choosing ? add.add : desk.title}
         </h2>
         <Button
           type="button"
           className={control}
           variant="outline"
           disabled={busy}
-          onClick={() => void visit.refresh()}
+          onClick={() => (choosing ? returnToList(true) : void visit.refresh())}
         >
-          {m.studio_point_refresh({}, options)}
+          {choosing ? m.action_cancel({}, options) : m.studio_point_refresh({}, options)}
         </Button>
       </div>
       {blocked ? (
         <p role="alert">{status === 'changed' ? copy.stale : m.studio_draft_point_ended({}, options)}</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <ShellPathLink className={link} {...manuscriptBookLink(book + '&chapter=new')}>
-              {manuscriptCopy[locale].newChapter}
-            </ShellPathLink>
-            <ShellPathLink className={link} {...manuscriptBookLink(book + '&points=1')}>
-              {m.studio_draft_point_entry({}, options)}
-            </ShellPathLink>
-            <ShellPathLink className={link} {...manuscriptBookLink(book + '&prepare=1')}>
-              {m.studio_book_prepare_release({}, options)}
-            </ShellPathLink>
-            {complete && state.publication && (
-              <Button className={control} type="button" variant="outline" disabled={busy} onClick={compare}>
-                {copy.compare}
-              </Button>
-            )}
-          </div>
-          {!state.publication && <p>{desk.noRelease}</p>}
-          <p className="studio-help flex flex-wrap gap-x-4 tabular-nums">
-            <span>
-              {desk.outline} · {count(audit.draft.rows.size)}
-            </span>
-            {state.publication && (
+          {choosing ? (
+            <p>{add.choose}</p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              {other && capacity > 0 && (
+                <Button
+                  type="button"
+                  className={control}
+                  disabled={busy}
+                  onClick={() => {
+                    pick({ chapters: [], parent: null, before: null });
+                    change({ filter: 'other', query: filter === 'other' ? query : '' });
+                    requestAnimationFrame(() => heading.current?.focus());
+                  }}
+                >
+                  {add.add}
+                </Button>
+              )}
+              <ShellPathLink className={link} {...manuscriptBookLink(book + '&chapter=new')}>
+                {manuscriptCopy[locale].newChapter}
+              </ShellPathLink>
+              <ShellPathLink className={link} {...manuscriptBookLink(book + '&points=1')}>
+                {m.studio_draft_point_entry({}, options)}
+              </ShellPathLink>
+              <ShellPathLink className={link} {...manuscriptBookLink(book + '&prepare=1')}>
+                {m.studio_book_prepare_release({}, options)}
+              </ShellPathLink>
+              {complete && state.publication && (
+                <Button className={control} type="button" variant="outline" disabled={busy} onClick={compare}>
+                  {copy.compare}
+                </Button>
+              )}
+            </div>
+          )}
+          {other && !capacity && <p className="studio-help">{add.unavailable}</p>}
+          {!state.publication && !choosing && <p>{desk.noRelease}</p>}
+          {!choosing && (
+            <p className="studio-help flex flex-wrap gap-x-4 tabular-nums">
               <span>
-                {copy.release} · {count(audit.release.rows.size)}
+                {desk.outline} · {count(audit.draft.rows.size)}
               </span>
-            )}
-            <span>
-              {copy.documents} · {count(audit.documents.rows.size)}
-            </span>
-          </p>
+              {state.publication && (
+                <span>
+                  {copy.release} · {count(audit.release.rows.size)}
+                </span>
+              )}
+              <span>
+                {copy.documents} · {count(audit.documents.rows.size)}
+              </span>
+            </p>
+          )}
           {busy && <p role="status">{m.studio_draft_point_loading({}, options)}</p>}
           {status === 'failed' && (
             <p role="alert">{complete ? copy.unknown : copy[audit.reading] + ' · ' + copy.unknown}</p>
@@ -193,31 +269,35 @@ export function ManuscriptOverview({
             </>
           ) : (
             <>
-              {(audit.draft.rows.size > 0 || state.publication) && (
+              {!choosing && (audit.draft.rows.size > 0 || state.publication) && (
                 <p className="studio-help">
                   {desk.scope} {state.publication && !reader ? copy.readerUnavailable : null}
                 </p>
               )}
               <div className="grid gap-2 sm:grid-cols-2">
-                <select
-                  aria-label={desk.title}
-                  className={field}
-                  value={filter}
-                  disabled={busy}
-                  onChange={(e) => change({ filter: e.target.value as Position['filter'] })}
-                >
-                  {filters.map((key) => (
-                    <option key={key} value={key}>
-                      {key === 'unknown' ? copy.unknown : desk[key]} (
-                      {count(list.filter((entry) => includes(entry, key)).length)})
-                    </option>
-                  ))}
-                </select>
+                {choosing ? (
+                  advance
+                ) : (
+                  <select
+                    aria-label={desk.title}
+                    className={field}
+                    value={filter}
+                    disabled={busy}
+                    onChange={(e) => change({ filter: e.target.value as Position['filter'] })}
+                  >
+                    {filters.map((key) => (
+                      <option key={key} value={key}>
+                        {key === 'unknown' ? copy.unknown : desk[key]} (
+                        {count(list.filter((entry) => includes(entry, key)).length)})
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   type="search"
                   className={field}
-                  placeholder={desk.find}
-                  aria-label={desk.find}
+                  placeholder={choosing ? add.find : desk.find}
+                  aria-label={choosing ? add.find : desk.find}
                   value={query}
                   disabled={busy}
                   onChange={(e) => change({ query: e.target.value })}
@@ -232,11 +312,9 @@ export function ManuscriptOverview({
                     count(found.length)
                   : m.search_no_results({}, options)}
               </p>
-              {found.slice(start, start + pageSize).some((entry) => !entry.row) && (
-                <p className="studio-help">{desk.otherHelp}</p>
-              )}
+              {found[start] && !found[start].row && <p className="studio-help">{desk.otherHelp}</p>}
               <ol className="divide-y">
-                {found.slice(start, start + pageSize).map(({ row, saved }) => {
+                {found.slice(start, start + pageSize).map(({ row, saved }, offset) => {
                   const draft = row?.draft,
                     release = row?.release;
                   const left = chapter(draft),
@@ -257,8 +335,12 @@ export function ManuscriptOverview({
                   const key = row?.id ?? 'other-' + saved!.documentId;
                   const inspecting = inspection?.id === key ? inspection : undefined;
                   const different = row?.differences.includes('privateEdit');
+                  const chosen = choice?.chapters.some((item) => item.saved.documentId === saved?.documentId);
                   return (
                     <li className="grid min-w-0 gap-2 py-4 wrap-anywhere sm:grid-cols-[1fr_auto]" key={key}>
+                      {!row && offset > 0 && found[start + offset - 1]?.row && (
+                        <p className="studio-help sm:col-span-2">{desk.otherHelp}</p>
+                      )}
                       <div className="min-w-0">
                         <h3 className="font-semibold">
                           {draft && '#' + count(draft.number) + ' '}
@@ -270,15 +352,17 @@ export function ManuscriptOverview({
                             {right && right.title !== name ? <bdi>{right.title}</bdi> : null}
                           </p>
                         )}
-                        <p>
-                          {row
-                            ? row.differences.length
-                              ? row.differences.map((d) => copy[d]).join(' · ')
-                              : state.publication
-                                ? desk.match
-                                : desk.outline
-                            : desk.other}
-                        </p>
+                        {!choosing && (
+                          <p>
+                            {row
+                              ? row.differences.length
+                                ? row.differences.map((d) => copy[d]).join(' · ')
+                                : state.publication
+                                  ? desk.match
+                                  : desk.outline
+                              : desk.other}
+                          </p>
+                        )}
                         {row?.peer && <p className="studio-help">{copy.reuse.replace('{n}', count(row.peer))}</p>}
                         {saved && (
                           <div className="studio-help flex flex-wrap items-baseline gap-x-2">
@@ -324,7 +408,28 @@ export function ManuscriptOverview({
                         </NativeDisclosure>
                       </div>
                       <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1 sm:max-w-xs sm:flex-col sm:items-end">
-                        {saved && (
+                        {saved && choice && !row && (
+                          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
+                            <Checkbox
+                              checked={!!chosen}
+                              disabled={busy || (!chosen && choice.chapters.length >= capacity)}
+                              onCheckedChange={(checked) => {
+                                if (checked === true && !chosen && choice.chapters.length < capacity)
+                                  pick({ ...choice, chapters: [...choice.chapters, { saved, title: saved.title }] });
+                                else if (!checked)
+                                  pick({
+                                    ...choice,
+                                    chapters: choice.chapters.filter(
+                                      (item) => item.saved.documentId !== saved.documentId,
+                                    ),
+                                  });
+                              }}
+                            />
+                            {add.include}
+                            {suffix}
+                          </label>
+                        )}
+                        {saved && !choosing && (
                           <ShellPathLink
                             className={link}
                             {...manuscriptDraftLink(
@@ -419,6 +524,7 @@ export function ManuscriptOverview({
                   );
                 })}
               </ol>
+              {choosing && <div className="studio-action-row">{advance}</div>}
               {found.length > pageSize && (
                 <div className="studio-action-row">
                   <Button
