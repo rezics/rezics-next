@@ -1,0 +1,204 @@
+import type { FicPoint } from '@rezics/operations/fic';
+import { NativeCheckbox } from '@rezics/ui/native-checkbox';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useEffect, useState } from 'react';
+import { type Locale, getLocale } from '../../paraglide/runtime.js';
+import { lookupSubjectPreviews } from '../../subject/preview-lookup';
+import { ProgressPicker, type ProgressPickerSubject } from '../activity/progress/progress-picker';
+import { ficCopy } from './copy';
+
+export function formatFicPoint(point: FicPoint, locale: Locale) {
+  const number = point.chapter.toLocaleString(locale);
+  const unit = ficCopy[locale][point.unit];
+  const position = /^zh|^ja/.test(locale)
+    ? '第' + number + unit
+    : locale === 'ko'
+      ? number + unit
+      : unit + ' ' + number;
+  return point.version + ' · ' + position;
+}
+
+export function FicChoice<Value extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  options: readonly { value: Value; label: string }[];
+  value: Value;
+  onChange: (value: Value) => void;
+  disabled?: boolean | undefined;
+}) {
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span className="text-sm font-medium">{label}</span>
+      <Select<string, false>
+        value={value}
+        disabled={!!disabled}
+        onValueChange={(next) => {
+          const option = options.find((item) => item.value === next);
+          if (option) onChange(option.value);
+        }}
+      >
+        <SelectTrigger className="ui-control w-full min-w-0" aria-label={label}>
+          <SelectValue>{options.find((item) => item.value === value)?.label}</SelectValue>
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/** Saved identities never change when previews redirect or disappear. Only a reader changes a pointer. */
+export function FicSubjects({
+  label,
+  ids,
+  multiple,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  ids: readonly string[];
+  multiple?: boolean;
+  onChange: (ids: string[]) => void;
+  disabled?: boolean | undefined;
+}) {
+  const [known, setKnown] = useState<ProgressPickerSubject[]>([]);
+  const selection = ids.join(',');
+  useEffect(() => {
+    if (!selection) return;
+    const controller = new AbortController();
+    const keys = selection.split(',');
+    void lookupSubjectPreviews(keys, controller.signal)
+      .then((previews) => {
+        if (controller.signal.aborted) return;
+        setKnown((before) =>
+          keys.flatMap((id) => {
+            const item = previews.get(id);
+            if (!item) return before.filter((choice) => choice.id === id);
+            return [{ id, title: item.title, types: item.types, typeLabel: item.typeLabel ?? '', cover: item.cover }];
+          }),
+        );
+      })
+      .catch(() => {
+        /* The user can still unlink or replace an unavailable choice. */
+      });
+    return () => controller.abort();
+  }, [selection]);
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span className="font-medium">{label}</span>
+      <ProgressPicker
+        label={label}
+        value={ids.map(
+          (id) =>
+            known.find((x) => x.id === id) ?? {
+              id,
+              title: shortenIdentifier(id, ids),
+              typeLabel: '',
+              types: [],
+              cover: null,
+            },
+        )}
+        onValueChange={(next) => {
+          const selected = multiple ? next.slice(0, 16) : next.slice(-1);
+          setKnown(selected);
+          onChange(selected.map((item) => item.id));
+        }}
+        disabled={!!disabled}
+      />
+    </div>
+  );
+}
+
+export function FicPointFields({
+  label,
+  value,
+  onChange,
+  disabled,
+  initial,
+}: {
+  label: string;
+  value: FicPoint | undefined;
+  onChange: (point: FicPoint | undefined) => void;
+  disabled?: boolean | undefined;
+  initial?: FicPoint | undefined;
+}) {
+  const text = ficCopy[getLocale()];
+  return (
+    <fieldset className="min-w-0 space-y-2 text-sm" disabled={disabled}>
+      <label className="ui-control inline-flex cursor-pointer items-center gap-2 font-medium">
+        <NativeCheckbox
+          checked={!!value}
+          onChange={(event) =>
+            onChange(
+              event.target.checked
+                ? initial
+                  ? { ...initial, chapter: 0 }
+                  : { version: '', unit: 'chapter', chapter: 0 }
+                : undefined,
+            )
+          }
+        />
+        {label}
+      </label>
+      {value && (
+        <div className="space-y-3 border-s-2 ps-4">
+          <label className="grid gap-1 font-medium">
+            {text.version}
+            <Input
+              required
+              autoComplete="off"
+              maxLength={160}
+              value={value.version}
+              onChange={(event) => onChange({ ...value, version: event.target.value })}
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <FicChoice
+              label={text.unit}
+              disabled={disabled}
+              value={value.unit}
+              options={(['chapter', 'episode', 'volume', 'route'] as const).map((unit) => ({
+                value: unit,
+                label: text[unit],
+              }))}
+              onChange={(unit) => onChange({ ...value, unit })}
+            />
+            <label className="grid gap-1 font-medium">
+              {text.point}
+              <Input
+                type="number"
+                inputMode="numeric"
+                required
+                min={0}
+                max={1000000}
+                value={Number.isFinite(value.chapter) ? value.chapter : ''}
+                onChange={(event) => onChange({ ...value, chapter: event.target.valueAsNumber })}
+              />
+            </label>
+          </div>
+          <FicSubjects
+            label={text.edition}
+            disabled={disabled}
+            ids={value.subjectId ? [value.subjectId] : []}
+            onChange={([subjectId]) => {
+              const { subjectId: _old, ...point } = value;
+              onChange(subjectId ? { ...point, subjectId } : point);
+            }}
+          />
+        </div>
+      )}
+    </fieldset>
+  );
+}

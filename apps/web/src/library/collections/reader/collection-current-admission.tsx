@@ -12,7 +12,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { sessionQuery, useSession } from '../../../session';
 
 export type CollectionOperation =
-  | Extract<GatedOperation, `collection.${string}` | `collection_member.${string}`>
+  | Extract<GatedOperation, `collection.${string}` | `collection_member.${string}` | `fic.${string}`>
   | 'collection_member.restore'
   | 'collection_member.batch_remove'
   | 'collection_member.transfer'
@@ -203,6 +203,7 @@ export function useCollectionCurrentAdmission(address: string, evidence = '', qu
   };
   return {
     owner: value.owner,
+    episode: value.episode,
     retained,
     observed,
     current,
