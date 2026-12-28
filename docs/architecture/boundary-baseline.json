@@ -114,11 +114,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/commerce/acquisition.ts",
-          "edge": "value import \"../access/authenticated-benefit.ts\" #1 => services/kernel/src/access/authenticated-benefit.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/commerce/benefit.ts",
           "edge": "type import \"../content/edition-model.ts\" #1 => services/kernel/src/content/edition-model.ts"
         },
@@ -126,11 +121,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/commerce/benefit.ts",
           "edge": "type import \"../content/model.ts\" #1 => services/kernel/src/content/model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/benefit.ts",
-          "edge": "value import \"../access/authenticated-benefit.ts\" #1 => services/kernel/src/access/authenticated-benefit.ts"
         },
         {
           "rule": "rule 2",
@@ -145,27 +135,12 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/commerce/content-edition-buyer-fact.ts",
-          "edge": "type import \"../access/authenticated-benefit.ts\" #1 => services/kernel/src/access/authenticated-benefit.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/content-edition-buyer-fact.ts",
           "edge": "value import \"../access/authenticated-benefit.ts\" #1 => services/kernel/src/access/authenticated-benefit.ts"
         },
         {
           "rule": "rule 2",
           "file": "services/kernel/src/commerce/creator-sales-work.ts",
           "edge": "value import \"../access/live-copy-erasure.ts\" #1 => services/kernel/src/access/live-copy-erasure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/model.ts",
-          "edge": "type import \"../access/authenticated-benefit.ts\" #1 => services/kernel/src/access/authenticated-benefit.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/model.ts",
-          "edge": "type import \"../access/authenticated-benefit.ts\" #2 => services/kernel/src/access/authenticated-benefit.ts"
         },
         {
           "rule": "rule 2",
@@ -363,16 +338,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/document-read.ts",
           "edge": "value import \"../semantic/disclosure.ts\" #1 => services/kernel/src/semantic/disclosure.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/edition-model.ts",
-          "edge": "type import \"../access/authenticated-benefit.ts\" #1 => services/kernel/src/access/authenticated-benefit.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/edition-model.ts",
-          "edge": "type import \"../access/authenticated-benefit.ts\" #2 => services/kernel/src/access/authenticated-benefit.ts"
         },
         {
           "rule": "rule 2",
@@ -794,11 +759,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/request/access.ts",
-          "edge": "type import \"../access/authenticated-benefit.ts\" #1 => services/kernel/src/access/authenticated-benefit.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/request/access.ts",
           "edge": "type import \"../access/kind-audience.ts\" #1 => services/kernel/src/access/kind-audience.ts"
         },
         {
@@ -1010,11 +970,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/default-discovery.ts",
-          "edge": "value import \"../rating/public-figure-http.ts\" #1 => services/kernel/src/rating/public-figure-http.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/discovery-service.ts",
           "edge": "type import \"../content/feed-subject-scope.ts\" #1 => services/kernel/src/content/feed-subject-scope.ts"
         },
@@ -1050,21 +1005,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/http/discovery/subject.ts",
-          "edge": "value import \"../../../rating/public-figure-http.ts\" #1 => services/kernel/src/rating/public-figure-http.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/http/routes.ts",
-          "edge": "value import \"../../rating/public-figure-http.ts\" #1 => services/kernel/src/rating/public-figure-http.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/public-figures.ts",
-          "edge": "value import \"../rating/public-figure-http.ts\" #1 => services/kernel/src/rating/public-figure-http.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/public-filter-custody.ts",
           "edge": "value import \"../semantic/composite-read.sql\" #1 => services/kernel/src/semantic/composite-read.sql"
         },
@@ -1072,11 +1012,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/search/public-filter-custody.ts",
           "edge": "value import \"../semantic/definitions-exists.sql\" #1 => services/kernel/src/semantic/definitions-exists.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/rated-source.ts",
-          "edge": "value import \"../rating/public-rating-source.ts\" #1 => services/kernel/src/rating/public-rating-source.ts"
         },
         {
           "rule": "rule 2",
