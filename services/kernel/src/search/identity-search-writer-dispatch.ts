@@ -13,11 +13,7 @@ import { recordIdentityEpochNativeCommit } from '../semantic/identity-adapters/i
 import { bindSearchIdentityJobRoles, identityErasureRoles } from '../semantic/erasure-producer.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { identitySourceConsumerNativeWork } from '../semantic/identity-source-consumer-maintenance.ts';
-import { searchOriginalResponseReceiptStatements } from '../semantic/identity-search-receiving-statements.ts';
-import {
-  retainOriginalSearchResponse,
-  withOriginalSearchResponseCapacity,
-} from '../semantic/identity-search-receiving-work.ts';
+import { originalSearchResponseWork } from '../semantic/identity-search-receiving-statements.ts';
 import {
   prepareSearchIdentityReceivingReconciliation,
   applySearchIdentityReceivingEffect,
@@ -399,52 +395,49 @@ async function advanceSearchIdentityDispatch(
     }));
   const token = crypto.randomUUID();
   const operationId = crypto.randomUUID();
-  const bulk = await withOriginalSearchResponseCapacity(
-    pool,
-    searchOriginalResponseReceiptStatements(retainSearchIdentityBulkResponseSql),
-    async () => {
-      const physical = await outsideSource(() => allocation('calendar'));
-      const { value } = await runCommand(pool, command, async (tx) => {
-        const action = await loadAction(tx);
-        if (action.op === 'index' && !physical.calendarCurrent)
-          throw unavailable('Canonical Search dispatch requires current physical calendar coordinates');
-        if (
-          action.op === 'index' &&
-          (!verify ||
-            !(await verify(tx)) ||
-            !(await verifyCanonicalIdentityDocumentAtDispatch(
-              tx,
-              action.document,
-              configuration,
-              basis.obligations.statementInput,
-            )))
-        )
-          throw unavailable('Canonical Search Source changed before dispatch');
-        await writer.dispatchIdentityAction(tx, job, source, token);
-        bindSearchIdentityJobRoles(tx, job, roles);
-        await store.recordDispatch(tx, selection.native, basis.hold_id, operationId, remaining(), basis.action_bytes);
-        return { value: action, events: searchIdentityWriterChanged() };
-      }).catch((error) => reportIdentityDispatchFailure('dispatch-command', error));
+  const responseWork = originalSearchResponseWork(pool, command.partition, retainSearchIdentityBulkResponseSql);
+  const bulk = await responseWork.dispatch(async () => {
+    const physical = await outsideSource(() => allocation('calendar'));
+    const { value } = await runCommand(pool, command, async (tx) => {
+      const action = await loadAction(tx);
+      if (action.op === 'index' && !physical.calendarCurrent)
+        throw unavailable('Canonical Search dispatch requires current physical calendar coordinates');
+      if (
+        action.op === 'index' &&
+        (!verify ||
+          !(await verify(tx)) ||
+          !(await verifyCanonicalIdentityDocumentAtDispatch(
+            tx,
+            action.document,
+            configuration,
+            basis.obligations.statementInput,
+          )))
+      )
+        throw unavailable('Canonical Search Source changed before dispatch');
+      await writer.dispatchIdentityAction(tx, job, source, token);
+      bindSearchIdentityJobRoles(tx, job, roles);
+      await store.recordDispatch(tx, selection.native, basis.hold_id, operationId, remaining(), basis.action_bytes);
+      return { value: action, events: searchIdentityWriterChanged() };
+    }).catch((error) => reportIdentityDispatchFailure('dispatch-command', error));
 
-      // A lost response leaves the committed dispatch uncertain. No readback can settle it.
-      return outsideSource(async () => {
-        let response: unknown;
-        const transport: OpenSearch = {
-          ...engine,
-          async bulk<T>(lines: readonly unknown[], options?: Parameters<OpenSearch['bulk']>[1]) {
-            const result = await engine.bulk<T>(lines, options);
-            response = result;
-            return result;
-          },
-        };
-        await writeIndexActions(transport, index, [value], { rejectConflicts: true, writeAlias: source.writeAlias });
-        return retainIndexWriteItem(response, index, value);
-      }).catch((error) => reportIdentityDispatchFailure('bulk-response', error));
-    },
-  );
+    // A lost response leaves the committed dispatch uncertain. No readback can settle it.
+    return outsideSource(async () => {
+      let response: unknown;
+      const transport: OpenSearch = {
+        ...engine,
+        async bulk<T>(lines: readonly unknown[], options?: Parameters<OpenSearch['bulk']>[1]) {
+          const result = await engine.bulk<T>(lines, options);
+          response = result;
+          return result;
+        },
+      };
+      await writeIndexActions(transport, index, [value], { rejectConflicts: true, writeAlias: source.writeAlias });
+      return retainIndexWriteItem(response, index, value);
+    }).catch((error) => reportIdentityDispatchFailure('bulk-response', error));
+  });
 
   let phase: 'receipt-write' | 'receipt-finalization' = 'receipt-write';
-  const retained = await retainOriginalSearchResponse(pool, command.partition, () => {
+  const retained = await responseWork.retain(() => {
     phase = 'receipt-write';
     return runCommand(pool, command, async (tx) => {
       const response = JSON.stringify({
