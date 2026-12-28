@@ -41,7 +41,7 @@ import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSes
 import { useRestoreClock } from '../manage/restore-clock';
 import { SiteAvatar } from '../manage/site-avatar';
 import { GuideReferences } from './guide-review';
-import { canCheckGuide, guestDestination, reviewGuide, retargetLink } from './guide-links';
+import { canCheckGuide, guestDestination, guestWording, reviewGuide, retargetLink } from './guide-links';
 import { GuideAccess } from './guide-access';
 import { guideConflict } from './guide-conflict';
 import { DraftText, GuideConflictReview } from './guide-conflict-review';
@@ -611,11 +611,13 @@ export function ZoneConfigurationEditor({
   }
   const audienceHint = linkAudience();
   const multiGuide = saved && canCheckGuide(saved);
+  const pass = state.guideChecks;
   const linkSummary = review?.links.length
-    ? state.guideChecks
+    ? pass
       ? m.zone_anchors_summary({
           count: review.links.length,
-          opened: review.links.filter((link) => guestDestination(link, state.guideChecks) === 'open').length,
+          opened: review.links.filter((link) => guestDestination(link, pass) === 'open' && guestWording(link, pass))
+            .length,
         })
       : m.zone_anchors_review()
     : undefined;

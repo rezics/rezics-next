@@ -1,9 +1,8 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ZonePage } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
-import { guestKind, initial, kinds, type Kind, type Filters, type selectLinks } from './guide-triage';
+import { guestKind, kinds, type Kind, type Filters, type selectLinks } from './guide-triage';
 
 function kindLabels(): Record<Kind, string> {
   return {
@@ -46,7 +45,11 @@ export function GuideFilters({
   const labels = kindLabels();
   const choices = (counts: Map<string, number>) => [
     { value: '', label: m.zone_triage_any() + ' · ' + (counts.get('') ?? 0) },
-    ...[selected, ...pages.filter((page) => page !== selected)].map((page) => {
+    ...[
+      selected,
+      ...pages.filter((page) => page !== selected && counts.has(page.id)),
+      ...pages.filter((page) => page !== selected && !counts.has(page.id)),
+    ].map((page) => {
       const path = page.route ? '/' + page.route : m.zone_home();
       const samePath = pages.filter((p) => p.route === page.route).length > 1;
       return {
@@ -104,13 +107,5 @@ export function GuideFilters({
         />
       </div>
     </div>
-  );
-}
-
-export function ClearFilters({ disabled, onChange }: { disabled: boolean; onChange: (filters: Filters) => void }) {
-  return (
-    <Button variant="link" className="ui-control px-0" disabled={disabled} onClick={() => onChange(initial)}>
-      {m.zone_triage_clear()}
-    </Button>
   );
 }
