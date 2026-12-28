@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { userEvent, within } from 'storybook/test';
+import { m } from '../../paraglide/messages.js';
+import { projectFile } from '../../features/catalogue/cite/project';
 import { citationFinder } from '../../features/catalogue/cite/find';
 import { projectSource } from '../../features/catalogue/cite/source';
 import { CiteWorkspace } from '../../features/catalogue/cite/workspace';
@@ -111,4 +114,35 @@ export const PublicEditions: Story = {
       prepareFixture={sameNameEditions}
     />
   ),
+};
+
+export const RepeatedBookNotes: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Check a title against the paperback, then choose a short name and title on the second passage. Compare the hardback at the end of the list.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const paperback = bookEditions[3]!;
+    const hardback = bookEditions[2]!;
+    const rows = ['p. 10', 'pp. 45–46', 'p. 50', 'p. 74', 'pp. 115–119', '123', 'p. 205', 'pp. 308–309'].map(
+      (location) => ({
+        id: paperback.id,
+        revision: paperback.revision,
+        location,
+        authors: [{ literal: 'Evelyn van der Meer' }],
+      }),
+    );
+    const file = projectFile([...rows, { id: hardback.id, revision: hardback.revision, location: 'p. 10' }], false);
+    const canvas = within(canvasElement);
+    await userEvent.upload(
+      canvasElement.querySelector<HTMLInputElement>('input[type=file][accept=".json,application/json"]')!,
+      new File([file], 'notes.rezics.json', { type: 'application/json' }),
+    );
+    await userEvent.click(await canvas.findByRole('button', { name: m.cite_export() }));
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Chicago' }));
+  },
 };

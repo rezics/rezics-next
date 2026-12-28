@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
-import { chicagoNote, type CheckedBibliography, type NoteOptions } from './chicago';
+import { chicagoNote, type CheckedBibliography, type EditionWording, type NoteOptions } from './chicago';
 import { PassageChoice, SourceLink } from './pandoc-citation';
 import { CitationPreview } from './preview';
 
@@ -23,18 +23,60 @@ export function BookNote({
   const index = Number(position);
   const source = checked.inline.markers[index]!.source;
   const [options, setOptions] = useState<NoteOptions>({});
-  const note = chicagoNote(checked, index, options);
+  const [reviewed, setReviewed] = useState(() => new Map<string, EditionWording>());
+  const note = chicagoNote(checked, index, options, reviewed);
+  const error = useId();
+  const fields = useRef<HTMLDivElement>(null);
+  const edition = reviewed.get(source.id);
+  const form = 'short' in note && note.short ? 'short' : 'full';
+  const saved = 'first' in note ? edition?.[form] : undefined;
+  const repeated = checked.sources.some((entry) => entry.source.id === source.id && entry.positions.length > 1);
+  const applied =
+    !note.issue &&
+    saved &&
+    saved.title === note.title &&
+    saved.shortAuthor === (note.needsShortAuthor ? note.who : undefined);
+
+  function remember() {
+    if (note.issue) return;
+    const wording = { title: note.title, ...(note.needsShortAuthor && { shortAuthor: note.who }) };
+    setReviewed(new Map(reviewed).set(source.id, { ...edition, [form]: wording }));
+    setOptions({ full: form === 'full' });
+  }
+  function clear() {
+    const next = { ...edition };
+    delete next[form];
+    setReviewed(new Map(reviewed).set(source.id, next));
+    setOptions({ full: form === 'full' });
+    fields.current?.querySelector<HTMLInputElement>('label input')?.focus();
+  }
+  const reuse = repeated && 'first' in note && (
+    <>
+      {!note.issue && (
+        <Button type="button" className="ui-control" variant="outline" onClick={applied ? clear : remember}>
+          {applied ? m.cite_note_clear({}, o) : saved ? m.cite_note_update({}, o) : m.cite_note_reuse({}, o)}
+        </Button>
+      )}
+      {saved && !applied && (
+        <Button type="button" className="ui-control" variant="outline" onClick={clear}>
+          {m.cite_note_clear({}, o)}
+        </Button>
+      )}
+    </>
+  );
   const failures = {
     edition: m.cite_note_edition({}, o),
     author: m.cite_note_author({}, o),
     roles: m.cite_note_roles({}, o),
     publication: m.cite_note_publication({}, o),
+    name: m.cite_note_name({}, o),
+    collision: m.cite_note_collision({}, o),
     pages: m.cite_note_pages({}, o),
     size: m.subject_citation_unavailable({}, o),
     incomplete: m.cite_note_incomplete({}, o),
   };
   return (
-    <div className="grid min-w-0 gap-3">
+    <div ref={fields} className="grid min-w-0 gap-3">
       <PassageChoice
         checked={checked}
         locale={locale}
@@ -67,11 +109,15 @@ export function BookNote({
           {note.ambiguous && <p role="status">{m.cite_note_ambiguous({}, o)}</p>}
           {note.needsShortAuthor && (
             <label className="grid gap-1 font-medium">
-              {m.cite_note_surname({}, o)} · <bdi>{note.author}</bdi>
+              <span>
+                {m.cite_note_surname({}, o)} · <bdi>{note.author}</bdi>
+              </span>
               <Input
                 dir="auto"
                 autoComplete="off"
-                value={options.shortAuthor ?? ''}
+                aria-invalid={note.issue === 'name'}
+                aria-describedby={note.issue === 'name' ? error : undefined}
+                value={options.shortAuthor ?? note.who}
                 maxLength={1024}
                 onChange={(event) => setOptions({ ...options, shortAuthor: event.target.value })}
               />
@@ -82,6 +128,8 @@ export function BookNote({
             <Input
               dir="auto"
               autoComplete="off"
+              aria-invalid={note.issue === 'collision'}
+              aria-describedby={note.issue === 'collision' ? error : undefined}
               value={options.title ?? note.title}
               maxLength={8192}
               onChange={(event) => setOptions({ ...options, title: event.target.value })}
@@ -90,16 +138,27 @@ export function BookNote({
         </>
       )}
       {note.issue ? (
-        <p role="status">{failures[note.issue]}</p>
+        <>
+          <p role="status" id={error}>
+            {failures[note.issue]}
+          </p>
+          {saved && <div className="flex flex-wrap">{reuse}</div>}
+        </>
       ) : (
         <CitationPreview
-          key={position}
+          key={position + form}
           group="inline"
           locale={locale}
           shortened={false}
           text={note.text}
           note={note.parts}
+          actions={reuse}
         />
+      )}
+      {saved && (
+        <p role="status" className="text-muted-foreground">
+          {applied ? m.cite_note_applied({}, o) : m.cite_note_draft({}, o)}
+        </p>
       )}
       <div className="flex flex-wrap items-center gap-x-3">
         <Button
