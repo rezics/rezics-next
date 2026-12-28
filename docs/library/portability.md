@@ -61,8 +61,10 @@ states. A changed, withheld or incomplete population produces no file.
   notes. [Public search metadata](../seo.md#metadata) describes the public occurrences.
 - Dynamic ItemList emits unique Subject URLs in native order without occurrence IDs or notes.
   Revision zero requires native read provenance for the current owner’s matching logical built-in.
-- Markdown uses the complete anonymous public projection at both reads, including for signed-in
-  visitors. Create one unchecked item per occurrence in order, with escaped literal title and
+- **Download Markdown** and **Copy Markdown checklist** use the complete anonymous public
+  projection at both reads, including for signed-in visitors. If clipboard access fails,
+  download the prepared checklist on the same page as `collection-<id>.md`.
+  Create one unchecked item per occurrence in order, with escaped literal title and
   linked target. Omit notes. Public ItemList and Markdown use the active locale and exact Edition
   ID for Edition links. The ID-only route rechecks visibility and opens the localized overview
   even after a title change.

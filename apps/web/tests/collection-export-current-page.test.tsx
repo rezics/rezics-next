@@ -316,6 +316,11 @@ test('a replacement public Collection export stays usable while retired clipboar
     expect(writes.at(-1)!.text).toBe('- [ ] subject-a');
     await act(async () => writes.at(-1)!.work.reject(new Error('Clipboard denied')));
     expect(status()).toBe(m.library_collection_export_markdown_failed({}, localeOptions()));
+    await act(async () => button(m.notes_export_download({}, localeOptions()) + ' Markdown').click());
+    expect(blobs.at(-1)!.type).toBe('text/markdown');
+    expect(await blobs.at(-1)!.text()).toBe(writes.at(-1)!.text);
+    expect(filenames.at(-1)).toBe('checklist.md');
+    expect(status()).toBe(m.noterescue_requested({}, localeOptions()));
     await act(async () => markdown().click());
     expect(request).toHaveBeenCalledTimes(requests + 6);
     await act(async () => writes.at(-1)!.work.resolve());

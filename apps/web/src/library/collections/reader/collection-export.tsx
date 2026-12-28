@@ -134,18 +134,21 @@ function CollectionExportActions({
         prepared.current[format] = file;
       }
       delivering = true;
-      if (kind === 'download') downloadLocalBlob(new Blob([file.text], { type: file.mediaType }), file.filename);
-      else {
+      if (kind === 'download') {
+        downloadLocalBlob(new Blob([file.text], { type: file.mediaType }), file.filename);
+        message = markdown
+          ? m.noterescue_requested({}, messageOptions)
+          : m.library_collection_export_downloaded({}, messageOptions);
+      } else {
         await navigator.clipboard.writeText(file.text);
         if (markdown && inFlight.current === operation) delete prepared.current.markdown;
-      }
-      message = markdown
-        ? m.library_collection_export_markdown_copied({}, messageOptions)
-        : kind === 'download'
-          ? m.library_collection_export_downloaded({}, messageOptions)
+        message = markdown
+          ? m.library_collection_export_markdown_copied({}, messageOptions)
           : m.library_collection_export_copied({}, messageOptions);
+      }
     } catch {
       if (delivering && !markdown) message = m.library_collection_export_delivery_failed({}, messageOptions);
+      if (delivering && markdown && kind === 'download') message = m.library_export_save_failed({}, messageOptions);
     } finally {
       if (inFlight.current === operation) {
         inFlight.current = null;
@@ -196,16 +199,28 @@ function CollectionExportActions({
           </>
         ) : null}
         {attempts.markdown ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={buttonClass}
-            disabled={pending}
-            aria-describedby={markdownDescription}
-            onClick={() => void perform('copy', 'markdown')}
-          >
-            {m.library_collection_export_markdown_copy({}, messageOptions)}
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className={buttonClass}
+              disabled={pending}
+              aria-describedby={markdownDescription}
+              onClick={() => void perform('download', 'markdown')}
+            >
+              {m.notes_export_download({}, messageOptions)} Markdown
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className={buttonClass}
+              disabled={pending}
+              aria-describedby={markdownDescription}
+              onClick={() => void perform('copy', 'markdown')}
+            >
+              {m.library_collection_export_markdown_copy({}, messageOptions)}
+            </Button>
+          </>
         ) : null}
         {pending || Object.keys(prepared.current).length ? (
           <Button type="button" variant="outline" className={buttonClass} onClick={cancel}>

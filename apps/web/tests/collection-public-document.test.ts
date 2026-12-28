@@ -58,6 +58,7 @@ test('one public list describes visible occurrences and each export describes it
     const labels = new Map([
       [m.library_collection_export_download({}, { locale }), m.library_collection_export_note({}, { locale })],
       [m.library_collection_export_copy({}, { locale }), m.library_collection_export_note({}, { locale })],
+      [m.notes_export_download({}, { locale }) + ' Markdown', m.library_collection_export_markdown_note({}, { locale })],
       [
         m.library_collection_export_markdown_copy({}, { locale }),
         m.library_collection_export_markdown_note({}, { locale }),
