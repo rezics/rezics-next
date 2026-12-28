@@ -22,15 +22,21 @@ export function ImportDates({ visit, locale, close }: { visit: MemoImportVisit; 
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const [offset, setOffset] = useState('');
-  const [excluded, setExcluded] = useState(new Set<number>());
+  const { clocks } = visit.snapshot();
+  const rows = visit.clockRows();
+  // When adding another leg of a trip, leave earlier assignments alone.
+  const [excluded, setExcluded] = useState(() =>
+    rows.some((row) => !clocks.has(row.number))
+      ? new Set(rows.filter((row) => clocks.has(row.number)).map((row) => row.number))
+      : new Set<number>(),
+  );
   const [changed, setChanged] = useState(false);
   useLayoutEffect(() => {
     heading.current?.focus();
     heading.current?.scrollIntoView({ block: 'start' });
   }, []);
-  const { clocks } = visit.snapshot();
   const valid = validOffset(offset);
-  const items = visit.clockRows().map((row) => ({
+  const items = rows.map((row) => ({
     row,
     current: clocks.get(row.number),
     next: valid ? interpretClock(row.wallClock!, offset) : undefined,
@@ -65,7 +71,10 @@ export function ImportDates({ visit, locale, close }: { visit: MemoImportVisit; 
               setOffset(event.currentTarget.value.replace('−', '-'));
             }}
           />
-          <span id={id + '-help'} className="text-xs text-muted-foreground">
+          <span
+            id={id + '-help'}
+            className={offset && !valid ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+          >
             −12:00 … +00:00 … +14:00
           </span>
         </div>
@@ -96,7 +105,7 @@ export function ImportDates({ visit, locale, close }: { visit: MemoImportVisit; 
                     </span>
                     <bdi className="text-xs font-normal text-muted-foreground">
                       {row.wallClock}
-                      {current && ' UTC' + current.offset}
+                      {current && checked && valid && current.offset !== offset && ' UTC' + current.offset}
                     </bdi>
                   </span>
                   {checked && valid ? (

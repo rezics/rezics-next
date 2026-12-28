@@ -65,7 +65,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [dating, setDating] = useState(false);
+  const [dateEditorOpen, setDateEditorOpen] = useState(false);
   const dateButton = useRef<HTMLButtonElement>(null);
   const saved = state.saved.size;
   const pendingRow = [...state.results].find(([, result]) => result === 'uncertain')?.[0];
@@ -91,7 +91,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   const protectedNow = locked || changed || remaining;
   const clear = () => {
     visit.clear();
-    setDating(false);
+    setDateEditorOpen(false);
     setRevealed(false);
     setOpened(undefined);
   };
@@ -179,13 +179,13 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
     );
   }
 
-  if (dating)
+  if (dateEditorOpen)
     return (
       <ImportDates
         visit={visit}
         locale={locale}
         close={() => {
-          setDating(false);
+          setDateEditorOpen(false);
           requestAnimationFrame(() => dateButton.current?.focus());
         }}
       />
@@ -480,7 +480,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
                 type="button"
                 className={knowledgeControl}
                 variant="outline"
-                onClick={() => setDating(true)}
+                onClick={() => setDateEditorOpen(true)}
               >
                 {m.notes_import_clock_dates({ count: clocks.length })}
               </Button>
