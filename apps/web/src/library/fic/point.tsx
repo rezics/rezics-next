@@ -6,6 +6,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useCallback, useEffect, useState } from 'react';
 import { coverSrc } from '../../media/cover-src';
+import { comparisonHref } from '../../features/catalogue/subject-comparison/address';
+import { subjectHref } from '../../subject/subject-href';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { editCopy } from './edit-copy';
 import { type Locale, getLocale } from '../../paraglide/runtime.js';
 import { lookupSubjectPreviews } from '../../subject/preview-lookup';
 import { searchSubjectChoices, type SubjectChoice } from '../../subject/choice-search';
@@ -21,6 +25,36 @@ export function formatFicPoint(point: FicPoint, locale: Locale) {
       ? number + unit
       : unit + ' ' + number;
   return point.version + ' · ' + position;
+}
+
+export function FicOriginalLinks({ waiting, canon }: { waiting: FicPoint; canon?: FicPoint | undefined }) {
+  const id = waiting.subjectId;
+  if (!id) return null;
+  const locale = getLocale();
+  const text = ficCopy[locale];
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+      <a
+        className="ui-control inline-flex items-center text-destination underline"
+        target="_blank"
+        rel="noreferrer"
+        href={subjectHref({ id, label: '' }, locale).href}
+      >
+        {text.edition}
+      </a>
+      <ResourceIdentifier value={id} label={text.edition} />
+      {canon?.subjectId && canon.subjectId !== id && (
+        <a
+          className="ui-control inline-flex items-center text-destination underline"
+          target="_blank"
+          rel="noreferrer"
+          href={comparisonHref(locale, { left: id, right: canon.subjectId })}
+        >
+          {editCopy[locale].compare}
+        </a>
+      )}
+    </div>
+  );
 }
 
 export function FicChoice<Value extends string>({

@@ -1,14 +1,15 @@
 import { FIC_POST_LIMIT, type FicItem, type FicPoint } from '@rezics/operations/fic';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { BookmarkPlus } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { ficCopy } from './copy';
 import { currentFicReading, ficDraft } from './model';
-import { formatFicPoint } from './point';
+import { FicOriginalLinks, formatFicPoint } from './point';
 import { Position, QuickProgress } from './quick-progress';
 import { readCopy } from './read-copy';
 import { covered } from './today';
@@ -19,6 +20,7 @@ type Props = {
   postId: string;
   revisionId: string;
   waiting?: FicPoint | undefined;
+  cover: () => void;
   children: (reading: { canon?: FicPoint | undefined; chapter?: number | undefined }) => ReactNode;
 };
 
@@ -34,7 +36,7 @@ function versionLabel(item: FicItem) {
     : [item.label, item.version, item.author].filter(Boolean).join(' · ');
 }
 
-function Reference({ postId, children }: Props) {
+function Reference({ postId, children, waiting, cover }: Props) {
   const { open, refresh, version } = useFic();
   const locale = getLocale();
   const text = ficCopy[locale];
@@ -53,6 +55,14 @@ function Reference({ postId, children }: Props) {
       : undefined;
   const alternatives = linked?.filter((row) => row.id !== item?.id);
   const [mode, show] = useState<'save' | 'progress'>();
+  const focusAfter = useRef<string | undefined>(undefined);
+  const target = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (item && item.id === focusAfter.current && target.current) {
+      focusAfter.current = undefined;
+      target.current.focus();
+    }
+  }, [item]);
   const close = () => show(undefined);
   const reset = () => {
     close();
@@ -60,6 +70,7 @@ function Reference({ postId, children }: Props) {
   };
   return (
     <div className="min-w-0 space-y-3">
+      {waiting && <FicOriginalLinks waiting={waiting} canon={item?.canon} />}
       {selected && !exact && <p role="status">{copy.loading}</p>}
       {selected && exact && !item && (
         <div className="space-y-1">
@@ -71,30 +82,38 @@ function Reference({ postId, children }: Props) {
       )}
       {item && (
         <div className="space-y-1">
-          <button
-            type="button"
-            className="ui-control inline-flex items-center text-start font-semibold text-destination hover:underline"
-            onClick={() => open(item)}
-          >
-            <bdi>{versionLabel(item)}</bdi>
-          </button>
-          {!single && <ResourceIdentifier value={item.id} label={text.label} />}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+            <button
+              ref={target}
+              type="button"
+              className="ui-control inline-flex min-w-0 items-center text-start font-semibold text-destination hover:underline"
+              onClick={() => open(item)}
+            >
+              <bdi>{versionLabel(item)}</bdi>
+            </button>
+            {!single && <ResourceIdentifier value={item.id} label={text.label} />}
+          </div>
           <Position item={item} />
         </div>
       )}
-      {!!alternatives?.length && (
-        <div className="space-y-1">
-          <h3 className="font-medium">{copy.all}</h3>
-          <VersionRows
-            items={alternatives}
-            select={(row) => {
-              choose(row.id);
-              close();
-            }}
-          />
-        </div>
-      )}
-      <WindowActions page={links} />
+      {!!alternatives?.length || links.cursor || links.page?.next ? (
+        <NativeDisclosure key={item?.id ?? 'choose'} label={copy.all} open={!item}>
+          {!!alternatives?.length && (
+            <VersionRows
+              items={alternatives}
+              select={(row) => {
+                cover();
+                focusAfter.current = row.id;
+                choose(row.id);
+                close();
+              }}
+            />
+          )}
+          <WindowActions page={links} />
+        </NativeDisclosure>
+      ) : links.error || (!links.page && !selected) ? (
+        <WindowActions page={links} />
+      ) : null}
       {children({ canon: item?.canon, chapter: item && currentFicReading(item)?.chapter })}
       {mode === 'save' ? (
         <SaveReference
@@ -102,6 +121,8 @@ function Reference({ postId, children }: Props) {
           close={close}
           reset={reset}
           saved={(id) => {
+            cover();
+            focusAfter.current = id;
             choose(id);
             links.first();
             close();

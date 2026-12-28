@@ -4,18 +4,30 @@ import { useCallback } from 'react';
 import { within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import { ficSocial, prepareFicCommunity, savedSuggestion } from '../../kernel/fake/a-fic-community';
+import { prepareFicLists } from '../../kernel/fake/a-fic-private-list';
 import { prepareFicShelf } from '../../kernel/fake/fic';
 import { fileCopy } from '../../library/fic/file-copy';
 import { readCopy } from '../../library/fic/read-copy';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageStory } from '../page';
 
-type Scenario = 'reader' | 'guest' | 'empty' | 'conflict' | 'lost' | 'long' | 'withdrawn' | 'transfer';
+type Scenario =
+  | 'reader'
+  | 'guest'
+  | 'empty'
+  | 'conflict'
+  | 'lost'
+  | 'long'
+  | 'withdrawn'
+  | 'transfer'
+  | 'both'
+  | 'remaining'
+  | 'versions';
 const point = (chapter: number): FicPoint => ({ version: 'Harbour letters · Book one', unit: 'chapter', chapter });
 function records(): FicItem[] {
   const day = new Date().toISOString().slice(0, 10);
   function record(n: number, draft: FicDraft): FicItem {
-    const stamp = day + 'T' + String(19 - n).padStart(2, '0') + ':00:00.000Z';
+    const stamp = day + 'T' + String(10 - n).padStart(2, '0') + ':00:00.000Z';
     return {
       ...draft,
       id: '01a4b700-1000-7000-8000-' + String(30000 - n).padStart(12, '0'),
@@ -83,8 +95,32 @@ function records(): FicItem[] {
 function Screen({ scenario }: { scenario: Scenario }) {
   const prepare = useCallback(() => {
     const close = prepareStoryServerRequests();
-    const release = prepareFicCommunity(scenario === 'withdrawn' ? 'withdrawn' : undefined);
+    const release = prepareFicCommunity(
+      scenario === 'both' || scenario === 'remaining' || scenario === 'withdrawn' ? scenario : undefined,
+    );
+    const lists = prepareFicLists('ready');
     const items = scenario === 'empty' ? [] : records();
+    if (scenario === 'both' || scenario === 'remaining') {
+      items[items.length - 1] = {
+        ...savedSuggestion(7),
+        label: 'My rainy day read',
+        note: 'Save this for the train.',
+        postIds: [ficSocial.suggestion, ficSocial.secondSuggestion],
+      };
+    }
+    if (scenario === 'versions') {
+      const older = savedSuggestion(7);
+      const day = older.createdAt.slice(0, 10);
+      items[items.length - 1] = { ...older, version: 'First translation' };
+      for (let i = 1; i <= 20; i++)
+        items.push({
+          ...savedSuggestion(9),
+          id: '01a2a600-1000-7000-8000-' + String(i).padStart(12, '0'),
+          label: 'Reading copy ' + i,
+          version: 'New translation',
+          readings: [{ status: 'finished', chapter: 5, startedAt: day, finishedAt: day }],
+        });
+    }
     if (scenario === 'long')
       for (let i = 0; i < 21; i++) {
         items.push({
@@ -98,6 +134,7 @@ function Screen({ scenario }: { scenario: Scenario }) {
     const done = prepareFicShelf(items, scenario === 'lost' || scenario === 'conflict' ? scenario : undefined);
     return () => {
       done();
+      lists();
       release();
       close();
     };
@@ -144,3 +181,6 @@ export const ChangedInAnotherTab: Story = { args: { scenario: 'conflict' } };
 export const SaveInterrupted: Story = { args: { scenario: 'lost' } };
 export const AfterLeaving: Story = { args: { scenario: 'withdrawn' } };
 export const FromConnect: Story = { args: { scenario: 'transfer' } };
+export const TwoGroups: Story = { args: { scenario: 'both' } };
+export const OneGroupLeft: Story = { args: { scenario: 'remaining' } };
+export const OlderTranslation: Story = { args: { scenario: 'versions' } };

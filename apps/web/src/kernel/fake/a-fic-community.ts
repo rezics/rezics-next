@@ -27,7 +27,9 @@ import { authoredReadingPage, prepareLinkedDiscussion } from './thread-reading-p
 const id = (n: number) => '01a1a800-0000-7000-8000-' + String(91000 + n).padStart(12, '0');
 const reader = accounts.accounts[0]!;
 const friend = { ...reader, id: id(1), handle: 'jun', displayName: 'Jun Park' };
-const authors = [reader, friend];
+const other = { ...reader, id: id(15), handle: 'lina', displayName: 'Lina Gomez' };
+const authors = [reader, friend, other];
+const otherGroup = id(16);
 const realmId = interfaceRealmId;
 const threadId = id(2);
 const createdAt = '2026-11-27T16:31:00.000Z';
@@ -36,6 +38,7 @@ const canon = { version: 'Harbour letters · Book one', unit: 'chapter', chapter
 export const ficSocial = {
   request: id(3),
   suggestion: id(4),
+  secondSuggestion: id(17),
   revisionId: id(6),
   realmId,
   threadId,
@@ -67,7 +70,7 @@ type Record = {
 type Visit = { records: Map<string, Record>; changed: boolean; serial: number };
 let visit: Visit | undefined;
 
-export function prepareFicCommunity(state?: 'withdrawn' | 'changed') {
+export function prepareFicCommunity(state?: 'withdrawn' | 'changed' | 'both' | 'remaining') {
   const release = prepareProtectedClub();
   const author = authors.find((item) => item.id === storyAccountId()) ?? reader;
   const releaseReplies = prepareLinkedReplies(
@@ -122,6 +125,28 @@ export function prepareFicCommunity(state?: 'withdrawn' | 'changed') {
     changed: state === 'changed',
     serial: 20,
   };
+  if (state === 'both' || state === 'remaining') {
+    const second: Record = {
+      postId: ficSocial.secondSuggestion,
+      threadId: id(18),
+      revisionId: id(14),
+      authorId: other.id,
+      createdAt: '2026-11-30T12:00:00.000Z',
+      fic: {
+        realmId: otherGroup,
+        realmRevisionId,
+        waiting: { ...canon, chapter: 6 },
+        words: {
+          kind: 'recommendation',
+          title: 'One More Sunny Day',
+          text: 'You asked for something to read on the train. This fits into a short trip.',
+          language: 'English',
+        },
+      },
+    };
+    fixture.records.set(second.postId, second);
+    if (state === 'remaining') fixture.records.delete(suggestion.postId);
+  }
   visit = fixture;
   if (state === 'withdrawn') withdrawClubAccess();
   return () => {
@@ -183,6 +208,31 @@ async function opening(record: Record) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/realms/' + otherGroup + '/home',
+    story: ({ request }) => {
+      if (!visit?.records.has(ficSocial.secondSuggestion)) return;
+      if (!admitted(request)) return absent;
+      const page = interfaceRealmHome(true);
+      const title = 'Sunday book club';
+      if (page.actions.state !== 'current') return absent;
+      const root = '/v1/realms/' + otherGroup;
+      return {
+        status: 200,
+        ...page,
+        realm: { ...page.realm, realmId: otherGroup, title, address: 'sunday-book-club' },
+        actions: {
+          ...page.actions,
+          enter: { ...page.actions.enter, path: root },
+          leave: { ...page.actions.leave, path: root + '/membership' },
+        },
+        discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
+        publications: { items: [], next: null },
+        presentation: { ...page.presentation, realmId: otherGroup, name: title },
+      };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/threads/' + threadId + '/reply-lock',

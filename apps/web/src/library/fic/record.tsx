@@ -5,13 +5,12 @@ import { useState, type ReactNode } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { subjectHref } from '../../subject/subject-href';
-import { comparisonHref } from '../../features/catalogue/subject-comparison/address';
 import { FicCardStatus } from './community';
 import { ficCopy } from './copy';
 import { editCopy } from './edit-copy';
 import { FicEditor } from './editor';
 import { ficDraft, ficReadiness } from './model';
-import { formatFicPoint } from './point';
+import { FicOriginalLinks, formatFicPoint } from './point';
 import { Position, QuickProgress } from './quick-progress';
 import { readCopy } from './read-copy';
 import { ReadingHistory } from './readings';
@@ -67,16 +66,7 @@ function Version({ item, close }: { item: FicItem; close: () => void }) {
               {ficReadiness(item) === 'ready' ? copy.ready : text[ficReadiness(item)]} ·{' '}
               <bdi>{formatFicPoint(item.waiting, locale)}</bdi>
             </p>
-            {item.canon?.subjectId && item.waiting.subjectId && item.waiting.subjectId !== item.canon.subjectId && (
-              <a
-                className="ui-control inline-flex items-center text-destination underline"
-                target="_blank"
-                rel="noreferrer"
-                href={comparisonHref(locale, { left: item.waiting.subjectId, right: item.canon.subjectId })}
-              >
-                {edit.compare}
-              </a>
-            )}
+            <FicOriginalLinks waiting={item.waiting} canon={item.canon} />
             {covered(item) && (
               <Button type="button" variant="outline" className={control} onClick={() => reveal(!show)}>
                 {show ? edit.hide : edit.reveal}

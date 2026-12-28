@@ -20,7 +20,7 @@ import { readCopy } from './read-copy';
 import { SavedRecommendations } from './saved-recommendations';
 import { FicDestination } from './source-notice';
 import { QuickProgress } from './quick-progress';
-import { covered, emptyToday, nextToday, sections } from './today';
+import { covered, emptyToday, nextToday, sections, todayCards } from './today';
 import { control, useFic } from './visit';
 
 type Start = { add: () => void; ask: () => void };
@@ -118,7 +118,7 @@ function Current({ item }: { item: FicItem }) {
 }
 
 export function TodayPage({ add, ask, all }: { all: () => void } & Start) {
-  const { shelf, refresh, active } = useFic();
+  const { shelf, refresh, active, viewer, savedShelf } = useFic();
   const locale = getLocale();
   const text = ficCopy[locale];
   const copy = readCopy[locale];
@@ -126,13 +126,7 @@ export function TodayPage({ add, ask, all }: { all: () => void } & Start) {
   const pass = scan.pass;
   if (pass?.status === 'done' && !pass.scanned) return <Empty add={add} ask={ask} />;
   const group = pass?.value;
-  const cards = new Set(
-    active && group
-      ? sections
-          .flatMap((section) => group[section].filter((item) => item.postIds?.length).map((item) => item.id))
-          .slice(0, 3)
-      : [],
-  );
+  const cards = todayCards(active && group ? group : emptyToday);
   return (
     <>
       {group &&
@@ -154,6 +148,11 @@ export function TodayPage({ add, ask, all }: { all: () => void } & Start) {
         <Button type="button" variant="ghost" className={control} onClick={ask}>
           {copy.ask}
         </Button>
+        {viewer && (
+          <Button type="button" variant="ghost" className={control} onClick={savedShelf}>
+            {copy.groups}
+          </Button>
+        )}
         <Button type="button" variant="ghost" className={control} onClick={all}>
           {copy.all}
           <ArrowRight className="size-4" aria-hidden />
@@ -169,7 +168,7 @@ function identity(item: FicItem) {
   return [item.label, item.author, item.version];
 }
 
-function Rows({ items, cards, primary }: { items: FicItem[]; cards?: Set<string>; primary?: boolean }) {
+function Rows({ items, cards, primary }: { items: FicItem[]; cards?: Map<string, string[]>; primary?: boolean }) {
   const { open, openPost, viewer, shelf } = useFic();
   const locale = getLocale();
   const text = ficCopy[locale];
@@ -182,7 +181,7 @@ function Rows({ items, cards, primary }: { items: FicItem[]; cards?: Set<string>
         const shield = covered(item);
         const label = shield ? formatFicPoint(item.waiting!, locale) : item.label;
         const top = !!primary && i === 0;
-        const postId = cards?.has(item.id) ? item.postIds?.[0] : undefined;
+        const postIds = cards?.get(item.id);
         const chapter = last?.chapter;
         const progress =
           chapter === undefined
@@ -226,15 +225,18 @@ function Rows({ items, cards, primary }: { items: FicItem[]; cards?: Set<string>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               </div>
             )}
-            {postId && viewer && (
-              <FicCardStatus
-                viewer={viewer}
-                postId={postId}
-                canon={item.canon}
-                isCurrent={shelf.isCurrent}
-                onOpen={(id) => openPost(id, item.id)}
-              />
-            )}
+            {viewer &&
+              postIds?.map((postId) => (
+                <div key={postId} className="min-w-0 pt-1">
+                  <FicCardStatus
+                    viewer={viewer}
+                    postId={postId}
+                    canon={item.canon}
+                    isCurrent={shelf.isCurrent}
+                    onOpen={(id) => openPost(id, item.id)}
+                  />
+                </div>
+              ))}
           </li>
         );
       })}

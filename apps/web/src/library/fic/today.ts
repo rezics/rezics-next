@@ -11,6 +11,22 @@ type Section = (typeof sections)[number];
 export type Today = Record<Section, FicItem[]>;
 export const emptyToday: Today = { keepReading: [], ready: [], held: [], recent: [] };
 
+/** Spend at most three current card reads, including multiple independent recommendations for a single version. */
+export function todayCards(today: Today) {
+  const cards = new Map<string, string[]>();
+  let left = 3;
+  for (const section of sections) {
+    for (const item of today[section]) {
+      const ids = item.postIds?.slice(0, left);
+      if (!ids?.length) continue;
+      cards.set(item.id, ids);
+      left -= ids.length;
+      if (!left) return cards;
+    }
+  }
+  return cards;
+}
+
 /** Keep only the most recently changed versions in each decision, even across a long history of finishes. */
 export function nextToday(old: Today, rows: FicItem[]): Today {
   const result: Today = {

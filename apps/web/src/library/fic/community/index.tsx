@@ -83,18 +83,34 @@ function StartPost({ realmId, ...visit }: Visit & { realmId?: string | undefined
       />
     );
   return (
-    <div className="space-y-2">
+    <div className="max-w-prose space-y-3">
+      <h2 className="text-lg font-semibold">{labels.group}</h2>
+      <p className="leading-relaxed text-muted-foreground">{labels.audience}</p>
       {published && <Sent labels={labels} postId={published} />}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" className={control} variant="outline" onClick={() => setKind('request')}>
+        <Button type="button" className={control} onClick={() => setKind('request')}>
           {labels.ask}
         </Button>
-        <Button type="button" className={control} variant="ghost" onClick={() => setKind('recommendation')}>
+        <Button type="button" className={control} variant="outline" onClick={() => setKind('recommendation')}>
           {labels.suggest}
         </Button>
         <Button type="button" className={control} variant="ghost" onClick={savedShelf}>
           {readCopy[getLocale()].groups}
         </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 border-t">
+        <a
+          className="ui-control inline-flex items-center text-destination hover:underline"
+          href={'/' + getLocale() + '/realms'}
+        >
+          {m.realms_heading()}
+        </a>
+        <a
+          className="ui-control inline-flex items-center text-destination hover:underline"
+          href={'/' + getLocale() + '/realms/new'}
+        >
+          {m.realm_setup_create_realm()}
+        </a>
       </div>
     </div>
   );
@@ -139,22 +155,26 @@ export function CurrentCard({ entry, ...props }: CardProps & { entry: Entry }) {
   const { post, author, group } = entry;
   const text = (
     <>
-      <bdi className="font-medium">{author ?? m.lifecycle_unnamed_account()}</bdi> · <bdi>{group.title}</bdi>
-      {' · '}
-      {post.kind === 'recommendation' ? labels[pointReadiness(post.waiting, props.canon)] : labels[post.kind]}
-      {post.waiting && (
-        <>
-          {' '}
-          · <bdi>{formatFicPoint(post.waiting, locale)}</bdi>
-        </>
-      )}
-      {' · '}
-      <time dateTime={post.createdAt}>
-        {new Date(post.createdAt).toLocaleDateString(locale, { dateStyle: 'medium' })}
-      </time>
+      <span className="block text-destination group-hover:underline group-focus-visible:underline">
+        <bdi className="font-medium">{author ?? m.lifecycle_unnamed_account()}</bdi> · <bdi>{group.title}</bdi>
+      </span>
+      <span className="block text-muted-foreground">
+        {post.kind === 'recommendation' ? labels[pointReadiness(post.waiting, props.canon)] : labels[post.kind]}
+        {post.waiting && (
+          <>
+            {' '}
+            · <bdi>{formatFicPoint(post.waiting, locale)}</bdi>
+          </>
+        )}
+        {' · '}
+        <time dateTime={post.createdAt} className="whitespace-nowrap">
+          {new Date(post.createdAt).toLocaleDateString(locale, { dateStyle: 'medium' })}
+        </time>
+      </span>
     </>
   );
-  const style = 'ui-control max-w-full text-start text-sm whitespace-normal underline underline-offset-4 wrap-anywhere';
+  const style =
+    'group ui-control block max-w-full py-1 text-start text-sm whitespace-normal underline-offset-4 wrap-anywhere';
   return props.onOpen ? (
     <button
       className={style}
@@ -284,7 +304,7 @@ function Conversation({ postId, ...visit }: Visit & { postId: string }) {
               <bdi className="font-medium">{formatFicPoint(waiting, locale)}</bdi>
             </div>
           )}
-          <FicPostShelf viewer={viewer} postId={postId} revisionId={revisionId} waiting={waiting}>
+          <FicPostShelf viewer={viewer} postId={postId} revisionId={revisionId} waiting={waiting} cover={cover}>
             {({ canon, chapter }) => {
               const status = pointReadiness(waiting, canon);
               const ready = status === 'ready';
