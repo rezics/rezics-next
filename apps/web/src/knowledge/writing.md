@@ -361,6 +361,29 @@ and [source limits](../../../../docs/research/product-visits/vaultimport.md).
 [Backup restore](../../../../docs/knowledge/references.md#restore-authoring-files)
 has separate grants and a different file format.
 
+### Save an unfiled page as a memo
+
+In **New private note**, write before choosing a notebook. With private memo
+creation access, choose **Save as private memo**, check the complete copy
+and choose **Save**. The title becomes the first heading. No Subject is required.
+The [page review](first-page-memo.tsx) uses the current personal account.
+**Open in Notes** reads the saved memo when read access is available. From
+there, **Write in a notebook** can bring the whole memo onto a new page.
+Give that page its own title when filing it.
+
+The [conversion](first-page-blocks.ts) keeps the formatting, task states and
+canonical Reader chapter links that survive the return trip. It accepts a
+complete Text memo of up to 2 MiB with the page’s default language and licence.
+Keep the draft open if references, extra Subjects, hidden content, other links
+or special blocks prevent the transfer. Choose a notebook or keep a supported
+[draft file](#finish-an-unfiled-page-later) instead.
+
+If the save is unconfirmed, **Retry this save** repeats only the reviewed
+version in this visit. Check Recent memos before starting again after a reload.
+The receipt covers that version alone. New typing stays on this page.
+**Save a new copy** creates a separate memo. To change the original, edit it
+in Notes. See the [first save visit](../../../../docs/research/product-visits/firstsave.md).
+
 ### Finish an unfiled page later
 
 The [first-page editor](first-page-recovery.tsx) can offer a [local file](first-page-file.ts)

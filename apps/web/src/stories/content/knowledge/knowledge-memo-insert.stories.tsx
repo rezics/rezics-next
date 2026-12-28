@@ -30,11 +30,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function screen(shared: boolean, lost = false, fromMemo = false, first?: 'draft' | 'grant' | 'page') {
+function screen(shared: boolean, lost = false, fromMemo = false, first?: 'draft' | 'grant' | 'page' | 'first-save') {
   const prepare = () => {
     const requests = prepareStoryServerRequests();
     const directory = prepareNotebookDirectory({ shared });
-    const memos = prepareMemos(first === 'page' ? 'first-page' : fromMemo || first ? 'passage' : 'recent');
+    const memos = prepareMemos(
+      first === 'first-save' ? 'lost' : first === 'page' ? 'first-page' : fromMemo || first ? 'passage' : 'recent',
+    );
     const writing = prepareKnowledgeCreateFixture(true, knowledgeCreateSubject.id, lost, first === 'grant');
     return () => {
       writing();
@@ -69,6 +71,18 @@ export const FirstPage: Story = {
     },
   },
   render: screen(false, false, true, 'page'),
+};
+export const FirstSave: Story = {
+  parameters: {
+    admitted: [...admitted, 'knowledge_memo.create', 'knowledge_memo.revise', 'knowledge_notebook.metadata'],
+    docs: {
+      description: {
+        story:
+          'Start a New private note in empty Notes. Write a title and a checklist. Save as private memo before choosing a notebook. The reply is lost after storage. Retry this save, open in Notes and retry the first failed read.',
+      },
+    },
+  },
+  render: screen(false, false, true, 'first-save'),
 };
 export const FromSavedMemo: Story = {
   parameters: {
