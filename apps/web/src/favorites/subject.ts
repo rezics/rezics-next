@@ -3,7 +3,7 @@ import { readPageAuthors } from '../identity/read';
 import { kernelClient, requestLocale } from '../kernel/client';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectOf, type LibrarySubject } from '../library/subject-summary';
-import type { FavoriteTarget } from './contract';
+import type { FavoriteTarget } from './saved-source';
 
 // Both lists are bounded at 20, within the 32-item preview read. Only disclose exact matches from
 // the same reader. A redirect or a partial preview never changes a saved link or its authority.

@@ -1,18 +1,9 @@
-import type { PageAuthor } from '../identity/read';
-import type { LibrarySubject } from '../library/subject-summary';
+import { parseFavoriteSort } from './address';
+import type { FavoriteTarget } from './saved-source';
 import type { FavoriteSort, FavoriteEntry as NativeEntry, FavoritePage as NativePage } from '@rezics/client';
+import { collectionTargetIdentity, isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
 
-import {
-  collectionTargetIdentity,
-  isCollectionTarget,
-  type CollectionTarget,
-  type ResourceSummary,
-} from '@rezics/operations/resource';
 export type { FavoriteSort, FavoriteStates } from '@rezics/client';
-export type FavoriteTarget = ResourceSummary & {
-  subject?: LibrarySubject | undefined;
-  author?: PageAuthor;
-};
 export type FavoriteEntry = Omit<NativeEntry, 'target' | 'resource' | 'subjectId'> & { target: FavoriteTarget | null };
 export type FavoritePage = Omit<NativePage, 'entries'> & { entries: FavoriteEntry[] };
 
@@ -74,10 +65,6 @@ export function isFavoriteNote(value: unknown): value is string | null {
   );
 }
 
-export function parseFavoriteSort(value: unknown): FavoriteSort {
-  return value === 'newest' || value === 'oldest' ? value : 'manual';
-}
-
 export function validateFavoriteRead(value: unknown): FavoriteRead {
   const input = object(value);
   const subject = string(input.subject, 256);
@@ -129,16 +116,4 @@ export function validateFavoriteWrite(value: unknown): FavoriteWrite {
       expectedNote: input.expectedNote,
     };
   throw new Error('Invalid favorite write');
-}
-
-export type FavoriteAddress = { sort?: FavoriteSort; cursor?: string };
-
-export function favoriteAddress(input: Record<string, unknown>): FavoriteAddress {
-  const sort = parseFavoriteSort(input.sort);
-  return {
-    ...(sort === 'manual' ? {} : { sort }),
-    ...(typeof input.cursor === 'string' && input.cursor && input.cursor.length <= 4096
-      ? { cursor: input.cursor }
-      : {}),
-  };
 }

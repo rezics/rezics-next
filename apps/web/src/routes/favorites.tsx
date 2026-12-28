@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { favoriteAddress } from '../favorites/contract';
+import { favoriteAddress } from '../favorites/address';
 import { FavoritesPage } from '../favorites/page';
 import { preparePrivatePage } from '../kernel/client';
 import { m } from '../paraglide/messages.js';

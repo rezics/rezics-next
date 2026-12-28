@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
-import { useFavoritesReader } from '../favorites/current';
-import { SavedItem, savedIdentities, SavedItemVisual } from '../favorites/saved-item';
+import { useFavoritesReader } from '../favorites/reader';
+import { SavedItem, SavedItemVisual } from '../favorites/saved-item';
+import { savedIdentities } from '../favorites/saved-source';
 import { RecordNavigation, useRecordPages } from './record-pages';
 import { type OperationAdmission, useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { useSession } from '../session/query';
 import { followReferences } from './follow-references';
 import { readFollowVisibility } from './follow-visibility-server';
 import { LibrarySignInLink } from './page-status';
@@ -99,8 +99,7 @@ function MakeFollowPrivate({
 }
 
 export function SavedRecords({ kind, accountId, audience }: Selection) {
-  const reader = useFavoritesReader();
-  const session = useSession();
+  const { reader, session } = useFavoritesReader();
   const publicView = accountId !== undefined;
   const order = kind === 'favorites' ? m.favorites_order_newest() : m.library_sort_newest();
   const canEdit = useOperationAdmission(
@@ -131,7 +130,8 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
   });
-  const busy = saving || query.isFetching;
+  const refreshing = query.fetchStatus !== 'idle';
+  const busy = saving || refreshing;
 
   const focus = useRecordReturn(busy);
   async function change(id: string, next: RecordAudience, transactionId?: string, reference?: string) {
@@ -188,7 +188,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
         <RecordNavigation position={position} order={order} disabled={busy} retry={() => void query.refetch()} />
       </div>
     );
-  if (!query.data || query.isFetching || (!publicView && !reader?.current()))
+  if (!query.data || refreshing || (!publicView && !reader?.current()))
     return <p role="status">{m.candidate_loading()}</p>;
   const { entries, next } = query.data;
   const links = entries.map(({ target }) => (target ? savedLink(target) : null));
@@ -207,7 +207,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
     savedAt,
     target: target && 'resourceKind' in target ? null : target,
   }));
-  const identityFor = kind === 'favorites' ? savedIdentities(items) : undefined;
+  const identityFor = kind === 'favorites' ? savedIdentities(items, getLocale()) : undefined;
   const savedDates = entries.map(({ savedAt }) =>
     savedAt ? new Date(savedAt).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : null,
   );

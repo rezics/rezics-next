@@ -4512,7 +4512,12 @@
         "apps/web/src/subject/book-count-properties.ts",
         "apps/web/src/subject/relation-summary.ts",
         "apps/web/src/knowledge/subject-discovery.tsx",
-        "apps/web/src/discovery/occupations.ts"
+        "apps/web/src/discovery/occupations.ts",
+        "apps/web/src/favorites/address.ts",
+        "apps/web/src/favorites/menu.tsx",
+        "apps/web/src/favorites/post.ts",
+        "apps/web/src/favorites/reader.ts",
+        "apps/web/src/favorites/saved-source.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

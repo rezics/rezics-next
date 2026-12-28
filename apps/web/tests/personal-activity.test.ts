@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { favoriteAddress, validateFavoriteRead } from '../src/favorites/contract';
+import { favoriteAddress } from '../src/favorites/address';
+import { validateFavoriteRead } from '../src/favorites/contract';
 import { afterFootprintWrite, footprintAddress, footprintDays } from '../src/footprint/model';
 
 test('a favorite return carries only the applied order and opaque continuation', () => {

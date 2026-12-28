@@ -8,13 +8,8 @@ import { AccountActionDialog } from '../session/account-action-dialog';
 import { m } from '../paraglide/messages.js';
 import { favoriteBatchLimit } from './contract';
 import { AddToCollection } from './save-dialog';
-import {
-  favoritesKey,
-  readCurrentFavorites,
-  useFavoriteAdmission,
-  useFavoritesReader,
-  type FavoritesReader,
-} from './current';
+import { favoritesKey, readCurrentFavorites, useFavoriteAdmission } from './current';
+import { useFavoritesReader, type FavoritesReader } from './reader';
 
 type FavoriteContext = {
   reader: FavoritesReader;
@@ -43,7 +38,7 @@ export function ThreadFavoriteProvider({
   pageOwner: string;
   isCurrent: () => boolean;
 }) {
-  const reader = useFavoritesReader();
+  const { reader } = useFavoritesReader();
   const canRead = useFavoriteAdmission('states') === 'available';
   // A continuous discussion can span several native favorite reads. Keep each request bounded.
   const ids = [...new Set(postIds)];

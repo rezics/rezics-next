@@ -10,10 +10,10 @@ export function postAuthorName(author?: PageAuthor) {
 
 // A position on a sorted page can change between saving and returning. Use the same
 // Post byline on both visits without ever reading text from the body or its parent.
-export function savedPostByline(post: { createdAt: string; isReply: boolean }, author: string | null) {
+export function savedPostByline(post: { createdAt: string; isReply: boolean }, author: string | null, locale: string) {
   const created = new Date(post.createdAt);
   const time =
-    created.toLocaleString(getLocale(), {
+    created.toLocaleString(locale, {
       dateStyle: 'medium',
       timeStyle: created.getUTCSeconds() ? 'medium' : 'short',
       timeZone: 'UTC',
@@ -25,6 +25,6 @@ export function savedPostByline(post: { createdAt: string; isReply: boolean }, a
 }
 
 export function savedPostSource(thread: string, post: { createdAt: string; isReply: boolean }, author: string | null) {
-  const { title, time } = savedPostByline(post, author);
+  const { title, time } = savedPostByline(post, author, getLocale());
   return [title, time, thread].join(' · ');
 }
