@@ -131,7 +131,7 @@ export function Facts({
   return (
     <div className="mt-2 space-y-2 border-s-2 ps-3" data-slot="software-file-technical">
       {details.ambiguous && <p role="status">{m.file_source_ambiguous({}, o)}</p>}
-      {!details.facts.length && <p className="text-muted-foreground">{m.software_file_no_facts({}, o)}</p>}
+      {!compact && !details.facts.length && <p className="text-muted-foreground">{m.software_file_no_facts({}, o)}</p>}
       <dl className="space-y-2">
         {details.facts.map((row) => (
           <div

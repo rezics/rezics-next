@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ChevronRight } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { browserSessionOwner } from '../../../session/browser-state';
 import { ReadingDate } from '../../pages/reading-date';
@@ -55,7 +55,9 @@ export function FileChoice({
   scope: FileScope;
   open?: Side['open'];
   decision?: FileDecision;
-  review?: ((selected: ReleaseDestination, page: ReleaseDestination[]) => ReactNode) | undefined;
+  review?:
+    | ((selected: ReleaseDestination, page: ReleaseDestination[], withdraw: (id: string) => void) => ReactNode)
+    | undefined;
 }) {
   const o = { locale: locale as never };
   const { visit, initial, busy, loaded, page, failure } = useFileWindow(
@@ -66,6 +68,13 @@ export function FileChoice({
   const focus = useRef(restore);
   const [withdrawn, setWithdrawn] = useState<ReadonlySet<string>>(() => new Set());
   const file = choice.file;
+  const withdraw = useCallback(
+    (id: string) => {
+      if (id === file?.id) focus.current = true;
+      setWithdrawn((previous) => (previous.has(id) ? previous : new Set(previous).add(id)));
+    },
+    [file?.id],
+  );
   const selected =
     file &&
     !withdrawn.has(file.id) &&
@@ -128,7 +137,7 @@ export function FileChoice({
       ) : selected ? (
         <>
           {review ? (
-            review(selected, loaded.targets)
+            review(selected, loaded.targets, withdraw)
           ) : (
             <FileRow
               decision={decision}
@@ -140,10 +149,7 @@ export function FileChoice({
               target={selected}
               peers={peers.get(selected.id)}
               onVisit={open}
-              onWithdraw={(id) => {
-                focus.current = true;
-                setWithdrawn((previous) => new Set(previous).add(id));
-              }}
+              onWithdraw={withdraw}
             />
           )}
           <Button

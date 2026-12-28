@@ -157,9 +157,19 @@ for the limits of a system or architecture mention.
 Changing the task, OS, CPU or licence leaves the file in place for review. **Cancel** or
 applying the same trimmed terms keeps the decision. After a change, inspect the previous
 file and its sources again. **Confirm for current requirements** keeps that exact file.
-**Change file** previews alternatives until **Replace my choice**. A changed release or file
-revision also requires review. [Switching computers](../../../../../../docs/research/product-visits/repick.md)
+A changed release or file revision also requires review. [Switching computers](../../../../../../docs/research/product-visits/repick.md)
 shows why two files with the same name can lead to different decisions.
+
+Use **Change file** and select a different file on the same release to
+[compare two readings](../software-alternatives/file-comparison.tsx). Reopen the release
+overview, then one file window for each distinct cursor and one overview per admitted
+file. Require the saved application membership and version statement and both exact
+file associations. Compare the descriptions and measurements with their own sources.
+A missing size or SHA-256 leaves a visible gap. A withdrawn file loses its details and
+prevents replacement. **Review file choice** returns to the saved position. Only
+**Replace my choice** saves the proposed file. The preview disappears on leaving the
+shortlist. See [two identically named packages](../../../../../../docs/research/product-visits/filepair.md)
+and the [Revised File Evidence and Withdrawn Choice stories](../../../stories/subjects/software/software-showcase.stories.tsx).
 
 From the chosen release’s overview, reopening the shortlist resumes that file. From another
 release, the list opens first so you can still read other entries if a previous choice is

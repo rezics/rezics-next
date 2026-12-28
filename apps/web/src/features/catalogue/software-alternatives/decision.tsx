@@ -82,6 +82,11 @@ function Files({
     return (
       <div className="space-y-2 py-3">
         <div id={summary} className="space-y-2">
+          {comparing && (
+            <span className="sr-only">
+              {m.software_choice_proposed({}, o)} · <bdi>{line}</bdi>
+            </span>
+          )}
           {exact && !confirmed && (
             <div className="space-y-1 border-s-2 border-primary ps-3">
               <p role="status" className="font-semibold">
@@ -179,7 +184,7 @@ function Files({
         decision={decide}
         review={
           comparing
-            ? (proposed, page) => (
+            ? (proposed, page, withdraw) => (
                 <FileComparison
                   scope={scope}
                   prior={prior}
@@ -192,6 +197,7 @@ function Files({
                   viewer={viewer}
                   returnTo={returnTo}
                   decide={decide}
+                  withdraw={withdraw}
                   restore={() => select(resume(prior))}
                 />
               )
@@ -346,7 +352,16 @@ function Candidate(props: Row) {
                 }}
               />
             ) : (
-              <Button type="button" variant="secondary" className={action + ' mt-2'} onClick={toggle} data-files={id}>
+              <Button
+                type="button"
+                variant="secondary"
+                className={action + ' mt-2'}
+                onClick={() => {
+                  select(chosen && resume(chosen));
+                  toggle();
+                }}
+                data-files={id}
+              >
                 {chosen ? m.software_choice_review({}, o) : m.software_pair_pick_file({}, o)}{' '}
                 <span className="sr-only">
                   {item.title} {suffix}
@@ -477,7 +492,7 @@ export function Decision(props: Props & { startWithList: boolean }) {
               expand(undefined);
               props.remove(id);
             }}
-            key={active ? 'files-' + id : id}
+            key={id}
             id={id}
             active={active === id}
             toggle={() => expand(id)}
