@@ -56,9 +56,14 @@ filter it moves the candidate to **Needs checking**.
 
 ## Read, compare and act
 
-The two lists show up to five books each. Known preferences break ties after the number of
-missing requirements. The original source order resolves remaining ties. Open **Why these
-books?** for exclusion counts. Several filters can exclude the same book. A later exact
+The two lists each show up to five results. Fewer missing requirements come first. At
+each level of evidence, show the best match for each work before filling spare places
+with additional editions. More confirmed preferences win, keeping the current order
+on ties. A verified work link can change placement only. It never transfers votes,
+purchase status or progress. Without a link, even identical titles remain separate.
+When comparing editions of one work, all five places are available to those editions.
+
+Open **Why these books?** for exclusion counts. Several filters can exclude the same book. A later exact
 match can replace an earlier suggestion. Use **Compare more books** or, for a personal or
 selected list, **Compare the rest**. Pause and resume in this visit. A busy source retains
 the current step. Restart after access or source changes. A sparse page with a continuation

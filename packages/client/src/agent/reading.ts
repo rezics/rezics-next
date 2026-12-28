@@ -42,7 +42,7 @@ export function readingTools(context: AgentContext, accountBound: boolean) {
     ),
     tool(
       'reading_choices',
-      'Check one selected source window against a plan. Use next as cursor even on empty results. Preserve the other fields. Follow retryAfterSeconds. Language outside plan is the label locale. Keep uncertain results separate from matches. Never treat silence as evidence of safety. Use only preview for a spoiler-free introduction. Each examinedSubjects row replaces its earlier result.',
+      'Check one selected source window against a plan. Use next as cursor even on empty results. Preserve the other fields. Follow retryAfterSeconds. Language outside plan is the label locale. Keep uncertain results separate from matches. Shortlist up to five. With equal evidence, show the best fit per verified book.workId before alternatives. Keep unlinked books distinct. Never treat silence as evidence of safety. Use only preview for a spoiler-free introduction. Each examinedSubjects row replaces its earlier result.',
       ReadingSelectionSchema,
       async (selection) => {
         if (!accountBound && usesPersonalLibrary(selection))

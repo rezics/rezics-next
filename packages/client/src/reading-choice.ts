@@ -35,6 +35,7 @@ export {
 } from './reading-taste.ts';
 export {
   assessReadingChoice,
+  readingChoiceAlternates,
   shortlist,
   previewFacts,
   type ChoiceEvidence,

@@ -102,13 +102,35 @@ export function assessReadingChoice(
   return { rejected, evidence: { book, signals, missing, preferred, warningSource } };
 }
 
-/** Stable source order resolves ties. A later exact match can displace an earlier suggestion. */
+/** Map each alternative to the first result for its verified work. Titles carry no identity. */
+export function readingChoiceAlternates(rows: readonly ChoiceEvidence[]) {
+  const first = new Map<string, ChoiceBook>();
+  const alternates = new Map<string, ChoiceBook>();
+  for (const { book } of rows) {
+    if (!book.workId) continue;
+    const lead = first.get(book.workId);
+    if (lead) alternates.set(book.subjectId, lead);
+    else first.set(book.workId, book);
+  }
+  return alternates;
+}
+
+/** Within each evidence tier, show the best match for each work before filling spare slots. */
 export function shortlist(previous: readonly ChoiceEvidence[], page: readonly ChoiceEvidence[], size: 3 | 4 | 5 = 5) {
   const candidates = new Map(previous.map((row) => [row.book.subjectId, row]));
   for (const row of page) candidates.set(row.book.subjectId, row);
-  return [...candidates.values()]
-    .sort((a, b) => a.missing.length - b.missing.length || b.preferred.length - a.preferred.length)
-    .slice(0, size);
+  const ranked = [...candidates.values()].sort(
+    (a, b) => a.missing.length - b.missing.length || b.preferred.length - a.preferred.length,
+  );
+  const alternates = readingChoiceAlternates(ranked);
+  if (alternates.size) {
+    ranked.sort(
+      (a, b) =>
+        a.missing.length - b.missing.length ||
+        Number(alternates.has(a.book.subjectId)) - Number(alternates.has(b.book.subjectId)),
+    );
+  }
+  return ranked.slice(0, size);
 }
 
 /** Only these facts can enter an optional preview. The host shows the request before disclosure. */
