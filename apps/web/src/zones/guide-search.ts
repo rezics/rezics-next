@@ -161,18 +161,23 @@ function range(block: Block, needle: string, position: number, locale: string) {
   return [left, text.length] as const;
 }
 
+function markedLabel(block: Block, needle: string, position: number, locale: string) {
+  const [start, end] = range(block, needle, position, locale);
+  const { text } = block;
+  return { before: text.slice(0, start), hit: text.slice(start, end), after: text.slice(end) };
+}
+
 export function guideExcerpt(result: GuideMatch, position: number, locale: string) {
   const block = result.blocks.findLast((item) => item.first <= position);
-  if (!block) {
+  if (!block || typeof block.location === 'string') {
     const sample = result.entry.paragraphs[0];
     const text = compact(sample?.text ?? '');
     const preview = graphemePrefix(text, readingBoundary(text, 172));
     return {
       block,
       lang: sample?.lang,
-      before: preview + (text.length > preview.length ? '…' : ''),
-      hit: '',
-      after: '',
+      lead: preview + (text.length > preview.length ? '…' : ''),
+      ...(block ? markedLabel(block, result.needle, position, locale) : undefined),
     };
   }
   const { text, lang } = block;
@@ -189,6 +194,7 @@ export function guideExcerpt(result: GuideMatch, position: number, locale: strin
   return {
     block,
     lang,
+    lead: undefined,
     before: (left ? '…' : '') + text.slice(left, start),
     hit: text.slice(start, end),
     after: right + (right.length < tail.length ? '…' : ''),

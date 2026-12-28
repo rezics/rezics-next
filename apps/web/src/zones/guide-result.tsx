@@ -19,13 +19,18 @@ export function GuideResult({ result, locale }: { result: GuideMatch; locale: st
   const { href, page, heading, route, paragraphs } = entry;
   const title = heading ?? page;
   const [position, choose] = useState(0);
-  const { block, lang, before, hit, after } = guideExcerpt(result, position, locale);
+  const { block, lang, lead, before, hit, after } = guideExcerpt(result, position, locale);
   const place = m.editor_workbench_match_count({ current: String(position + 1), total: String(count) });
-  const snippet = (
-    <bdi className="block font-normal" lang={lang} dir={block?.location === 'path' ? 'ltr' : 'auto'}>
+  const marked = (
+    <>
       {before}
       {hit && <mark className="rounded-xs bg-primary px-0.5 font-semibold text-primary-foreground">{hit}</mark>}
       {after}
+    </>
+  );
+  const snippet = (
+    <bdi className="block font-normal" lang={lang} dir="auto">
+      {lead ?? marked}
     </bdi>
   );
   const passage = paragraphs.map(({ text, lang }, i) => (
@@ -38,7 +43,7 @@ export function GuideResult({ result, locale }: { result: GuideMatch; locale: st
       label={
         <span className="min-w-0 flex-1 space-y-1 text-start wrap-anywhere">
           <span className="block font-normal text-muted-foreground">
-            <bdi dir="ltr">/{route}</bdi>
+            <bdi dir="ltr">{block?.location === 'path' ? marked : '/' + route}</bdi>
             {heading && (
               <>
                 {' '}
@@ -47,7 +52,7 @@ export function GuideResult({ result, locale }: { result: GuideMatch; locale: st
             )}
           </span>
           <bdi className="block text-base font-semibold" lang={title.lang}>
-            {title.text}
+            {block?.location === 'page' || block?.location === 'heading' ? marked : title.text}
           </bdi>
           <span className="block space-y-1 group-open/disclosure:hidden">
             {block && (
