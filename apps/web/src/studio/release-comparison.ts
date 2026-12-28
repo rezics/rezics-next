@@ -13,7 +13,7 @@ import {
 } from './hosted-contract';
 import type { HostedPublicationPointVisit, PublicationPointState } from './hosted-publication-point';
 import { manuscriptNative } from './manuscript-actions';
-import type { ManuscriptItem } from './manuscript-contract';
+import type { ManuscriptItem, ManuscriptView } from './manuscript-contract';
 import type { StudioResult } from './contract';
 
 type Item = HostedOutlineWindowPage['items'][number];
@@ -128,10 +128,11 @@ export class ReleaseComparison {
 
   async scan(signal: AbortSignal) {
     const { draft, publication, owner } = this.state;
-    if (!draft || !publication) throw new Changed();
+    if (!draft || (!publication && owner.publicationId !== null)) throw new Changed();
     await this.verify(signal);
     await this.outline('draft', draft.revision, signal);
-    await this.outline('release', publication.revision, signal);
+    if (publication) await this.outline('release', publication.revision, signal);
+    else this.release.done = true;
     this.reading = 'documents';
     const docs = this.documents;
     for (let pages = 0; pages < 12 && !docs.done; pages++) {
@@ -177,7 +178,7 @@ export class ReleaseComparison {
 
   async admit(signal: AbortSignal) {
     const { owner, publication } = this.state;
-    if (!publication) throw new Changed();
+    if (!publication) return;
     const reader = this.visit.readerLink;
     await readWithin(
       (s) =>
@@ -196,6 +197,45 @@ export class ReleaseComparison {
     signal.throwIfAborted();
   }
 
+  /** Fetch only the versions requested by the author. The saved head can change
+   * without moving either outline, so verify it independently of the owner pointers. */
+  async inspectSave(saved: ManuscriptItem, signal: AbortSignal, row?: ComparisonRow) {
+    const target = chapter(row?.draft)?.target;
+    if (
+      !this.complete ||
+      this.documents.rows.get(saved.documentId) !== saved ||
+      (row && (!target || !sameHostedSource(target, saved)))
+    )
+      throw new Changed();
+    await this.verify(signal);
+    const read = (revisionId?: string): Promise<ManuscriptView> =>
+      admitted(
+        (s) =>
+          manuscriptNative.readDocument(
+            {
+              catalogueId: saved.catalogueId,
+              documentId: saved.documentId,
+              expectedViewer: this.visit.viewer,
+              locale: this.locale,
+              ...(revisionId && { revisionId }),
+            },
+            s,
+          ),
+        signal,
+      );
+    const source = target && (await read(target.revisionId));
+    const head = await read();
+    if (
+      (source && (!target || !sameHostedTarget(source, target) || source.authorId !== this.visit.viewer.accountId)) ||
+      !sameHostedTarget(head, saved) ||
+      head.headRevisionId !== saved.revisionId ||
+      head.authorId !== this.visit.viewer.accountId
+    )
+      throw new Changed();
+    await this.verify(signal);
+    return { source, head };
+  }
+
   private compare(id: string): ComparisonRow {
     const draft = this.draft.rows.get(id),
       release = this.release.rows.get(id);
@@ -207,7 +247,7 @@ export class ReleaseComparison {
     let operation: ComparisonRow['operation'];
     const saved = left && 'documentId' in left.target ? this.documents.rows.get(left.target.documentId) : undefined;
     if (!a) differences.push('missing');
-    if (!b) differences.push('added');
+    if (!b && this.state.publication) differences.push('added');
     if (a && b && (a.parentId !== b.parentId || a.position !== b.position)) differences.push('moved');
     if (a?.availability === 'available' && b?.availability === 'available' && a.title !== b.title)
       differences.push('renamed');
@@ -218,7 +258,7 @@ export class ReleaseComparison {
       (left && 'documentId' in left.target && !saved)
     )
       differences.push('unknown');
-    if (left && !b) operation = 'publish';
+    if (left && !b && this.state.publication) operation = 'publish';
     if (
       left &&
       right &&

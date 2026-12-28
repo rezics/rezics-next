@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Files, LayoutDashboard, ListTree, Plus, SquarePen } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState, type MouseEventHandler } from 'react';
+import { ArrowLeft, BookOpen, Files, LayoutDashboard, ListTree, NotebookTabs, Plus, SquarePen } from 'lucide-react';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { Input } from '@rezics/ui/shadcn/input';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
@@ -13,9 +13,26 @@ import { bookTocRows, chapterNumbers, manuscriptBookLink, manuscriptPlacementLin
 import type { BookStructure } from './contract';
 import { hostedBookAnchor } from './hosted-inventory';
 import { manuscriptCopy } from './manuscript-editor-copy';
+import { overviewCopy } from './manuscript-overview-copy';
 import './studio-navigation.css';
 
 type BookAddress = { bookHref: string; catalogueId: string; title: string; locale: Locale };
+
+/** Only request the read-only list. No chapter, version or release intent travels with the fragment. */
+export function OverviewLink({
+  bookHref,
+  locale,
+  className = 'studio-skip inline-flex min-h-11 items-center gap-2 font-medium',
+  onClick,
+}: Pick<BookAddress, 'bookHref' | 'locale'> & { className?: string; onClick?: MouseEventHandler<HTMLAnchorElement> }) {
+  const link = manuscriptBookLink(bookHref + '&points=publish');
+  return (
+    <ShellPathLink {...link} hash="manuscript" href={link.href + '#manuscript'} className={className} onClick={onClick}>
+      <NotebookTabs aria-hidden className="size-4 shrink-0" />
+      {overviewCopy(locale).title}
+    </ShellPathLink>
+  );
+}
 
 /** The list cursor and focus anchor belong to the Works visit that opened this book. */
 export function ManuscriptBookHome({ bookHref, catalogueId, title, locale }: BookAddress) {
@@ -67,6 +84,7 @@ export function ManuscriptNavigation({
     <ShellContextNavigation workspace label={productName('studio', locale)}>
       <ManuscriptBookHome {...book} />
       <nav className="grid min-w-0 gap-0.5" aria-label={copy.manuscript}>
+        <OverviewLink bookHref={bookHref} locale={locale} className={shellNavigationLinkClass} />
         <ShellPathLink className={shellNavigationLinkClass} {...manuscriptBookLink(bookHref)}>
           <ListTree aria-hidden className="size-4 shrink-0" />
           {m.studio_book_outline_heading({}, { locale })}

@@ -27,7 +27,7 @@ import { readHostedDraftLanguages } from './hosted-actions';
 import { useManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptEditor, ManuscriptEnded, type OpeningObservation } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
-import { ManuscriptNavigation } from './manuscript-navigation';
+import { ManuscriptNavigation, OverviewLink } from './manuscript-navigation';
 import { ManuscriptList, type ChapterReturn } from './manuscript-editor-history';
 import { manuscriptReaderCurrent, type ManuscriptBinding, type ManuscriptSelection } from './manuscript-editor-visit';
 import { initialVersionNavigation } from './version-navigation';
@@ -499,6 +499,7 @@ function ManuscriptTools({
               </Button>
             }
           >
+            {bookHref && !initial && <OverviewLink bookHref={bookHref} locale={locale} />}
             {!initial ? (
               <>
                 <ToolbarButton

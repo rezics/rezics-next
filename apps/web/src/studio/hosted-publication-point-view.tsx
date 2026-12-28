@@ -1,4 +1,7 @@
 import { ReleaseComparisonView } from './release-comparison-view';
+import { overviewCopy } from './manuscript-overview-copy';
+import { ShellPathLink } from '../shell/path-link';
+import { manuscriptBookLink } from './book-toc';
 import { bookReleaseCopy } from './book-release-copy';
 import { ReferenceMessage } from './version-reference';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
@@ -257,6 +260,8 @@ function Window({
 /** Illustrative stories and the mounted point route share the complete review/recovery surface. */
 export function HostedPublicationPointView({
   visit,
+  startOverview = false,
+  reopenOverview,
   locale,
   onBack,
   preparationHref,
@@ -264,18 +269,21 @@ export function HostedPublicationPointView({
 }: {
   visit: HostedPublicationPointVisit;
   locale: Locale;
+  startOverview?: boolean;
+  reopenOverview?: () => void;
   onBack?: () => void;
   preparationHref?: string;
   readPublicPin?: PublicPinReader;
 }) {
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const reader = useSyncExternalStore(visit.readerLink.subscribe, visit.readerLink.snapshot, visit.readerLink.snapshot);
-  const [comparing, setComparing] = useState(false);
+  const [showComparison, setComparing] = useState(startOverview);
   const operation = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLHeadingElement>(null);
   const selected = useRef<HTMLHeadingElement>(null);
   const chapter = state.kind === 'active' && state.chapter?.observation === state.observation ? state.chapter : null;
   const matched = state.kind === 'active' ? publicationPointReplacement(state) : null;
+  const comparing = showComparison && state.kind === 'active' && (state.phase === 'idle' || state.phase === 'rejected');
   const selection = matched ?? chapter;
   const previousSelection = useRef(selection);
   useEffect(() => {
@@ -300,6 +308,8 @@ export function HostedPublicationPointView({
       feedback.current?.focus();
   }, [visit, phase]);
   if (state.kind === 'ended') return <p role="alert">{m.studio_draft_point_ended({}, options)}</p>;
+  if (startOverview && showComparison && phase === 'loading')
+    return <p role="status">{m.studio_draft_point_loading({}, options)}</p>;
   const locked = !visit.canEdit() || phase === 'review';
   const manuscript = state.chapter?.item.kind === 'chapter' && 'documentId' in state.chapter.item.target;
   const acknowledged = phase === 'acknowledged';
@@ -335,6 +345,11 @@ export function HostedPublicationPointView({
   const navigation =
     onBack || preparationHref ? (
       <div className="studio-action-row">
+        {startOverview && acknowledged && reopenOverview && (
+          <Button className="ui-control" type="button" variant="outline" onClick={reopenOverview}>
+            {overviewCopy(locale).back}
+          </Button>
+        )}
         {onBack ? (
           <Button className="ui-control" type="button" variant="outline" onClick={() => requestNavigation(onBack)}>
             {m.studio_point_back_draft({}, options)}
@@ -349,13 +364,16 @@ export function HostedPublicationPointView({
     ) : null;
   return (
     <div className="studio-workspace mx-auto w-full max-w-4xl px-4 py-8">
-      <div className={review ? 'mx-auto max-w-prose' : ''}>
+      <div className={review ? 'mx-auto max-w-prose' : comparing && startOverview ? 'mx-auto max-w-4xl' : ''}>
         <header className="studio-stack pb-4">
           <h1>
             {!review || acknowledged ? (
-              <a className="hover:underline" href={localizeHref(visit.editorHref, options)}>
+              <ShellPathLink
+                className="hover:underline"
+                {...manuscriptBookLink(localizeHref(visit.editorHref, options))}
+              >
                 {state.owner.title || m.threads_untitled({}, options)}
-              </a>
+              </ShellPathLink>
             ) : (
               state.owner.title || m.threads_untitled({}, options)
             )}
@@ -366,16 +384,20 @@ export function HostedPublicationPointView({
               {state.owner.threadId === null ? copy.one : m.studio_point_publication_help({}, options)}
             </p>
           ) : null}
-          {state.owner.threadId === null && state.draft && state.publication && !acknowledged && (
-            <ReleaseComparisonView
-              key={state.observation}
-              visit={visit}
-              state={state}
-              locale={locale}
-              open={comparing}
-              show={setComparing}
-            />
-          )}
+          {state.owner.threadId === null &&
+            state.draft &&
+            (state.publication || (startOverview && !state.owner.publicationId)) &&
+            !acknowledged && (
+              <ReleaseComparisonView
+                key={state.observation}
+                visit={visit}
+                startOverview={startOverview}
+                state={state}
+                locale={locale}
+                open={comparing}
+                show={setComparing}
+              />
+            )}
           {!review && !comparing ? navigation : null}
         </header>
         <div className={comparing ? 'hidden' : 'studio-stack gap-8'}>

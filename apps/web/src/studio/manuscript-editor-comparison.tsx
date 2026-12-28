@@ -44,14 +44,16 @@ export function ManuscriptComparison({
   head,
   locale,
   current,
+  initiallyOpen,
 }: {
   source: ManuscriptInput | ManuscriptView;
   head: ManuscriptView;
   locale: Locale;
   current: () => boolean;
+  initiallyOpen?: boolean;
 }) {
   const working = !('revisionId' in source);
-  const [open, setOpen] = useState(working);
+  const [open, setOpen] = useState(initiallyOpen ?? working);
   const options = { locale };
   const active = current();
   const diff = useMemo(

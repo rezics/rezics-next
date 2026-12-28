@@ -109,6 +109,7 @@ type Scenario =
   | 'saved'
   | 'endings'
   | 'serial'
+  | 'serial-desk'
   | 'release-audit'
   | 'release-partial'
   | 'release'
@@ -149,7 +150,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const manyPlaced = scenario === 'placed' || exportBook || scenario === 'export-long';
   const partial = scenario === 'release-partial';
   let interruptRelease = partial;
-  const comparing = scenario === 'release-audit' || partial;
+  const desk = scenario === 'serial-desk';
+  const comparing = scenario === 'release-audit' || partial || desk;
   const serial = scenario === 'serial' || comparing;
   const released = scenario === 'release' || serial || renamed;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
@@ -866,6 +868,18 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         subjectIds: [],
       });
       items.pop();
+      if (desk) {
+        for (const [number, text] of [
+          [3081, 'Mara folded a tide chart into the letter.'],
+          [3082, 'The keeper pinned the sailing times to the wall.'],
+        ] as const)
+          await save(id(number), {
+            title: 'Dock notebook',
+            body: fromPlainText(text, 'blocks'),
+            licence: 'LicenseRef-rezics-terms',
+            subjectIds: [],
+          });
+      }
     }
     await write(
       comparing ? end : 201,
@@ -1000,6 +1014,43 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       });
     }
     const resource = pathname.slice(catalogue.length + '/occurrences/'.length).split('/');
+    // The public reader may only resolve an occurrence from the current
+    // publication. A newer private save of this document is never a fallback.
+    if (
+      desk &&
+      method === 'GET' &&
+      pathname.startsWith(catalogue + '/occurrences/') &&
+      searchParams.get('kind') === 'publication' &&
+      resource.length === 1
+    ) {
+      const snapshot = releases.get(publicationId ?? '');
+      const occurrence = snapshot?.items.find((item) => item.occurrenceId === resource[0]);
+      if (
+        !snapshot ||
+        occurrence?.availability !== 'available' ||
+        occurrence.kind !== 'chapter' ||
+        !('documentId' in occurrence.target)
+      )
+        return missing();
+      const pin = occurrence.target;
+      const saved = versions.get(pin.documentId)?.find((view) => sameHostedTarget(view, pin));
+      if (!saved) return missing();
+      const bytes = new TextEncoder().encode(serializeDocument(saved.body));
+      return Response.json({
+        catalogueId,
+        kind: snapshot.kind,
+        revisionId: snapshot.revisionId,
+        sourceRevisionId: snapshot.sourceRevisionId,
+        occurrence,
+        document: {
+          encoding: 'base64',
+          canonicalBytes: btoa(Array.from(bytes, (n) => String.fromCharCode(n)).join('')),
+          sha256: pin.sha256,
+          licence: saved.licence,
+          authorId: saved.authorId,
+        },
+      });
+    }
     if (
       comparing &&
       method === 'GET' &&
@@ -1035,7 +1086,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         return missing();
       const revision = { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null };
       const translations =
-        comparing && (occurrenceId === id(2042) || occurrenceId === id(2009))
+        comparing && ((!desk && occurrenceId === id(2042)) || occurrenceId === id(2009))
           ? versions.get(id(80))?.[0]
           : translationFor(row.occurrenceId, revisionId);
       const language = searchParams.get('language');
@@ -1229,6 +1280,33 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       return Response.json({ catalogueId, revisionId: headRevisionId });
     }
     if (comparing && method === 'POST' && pathname === catalogue + ':replacePublishedChapter') {
+      if (desk) {
+        const { body } = v.parse(hostedPublicationPointRequest, {
+          kind: 'replace',
+          catalogueId,
+          expectedViewer: author,
+          idempotencyKey: JSON.parse(headers.get('idempotency-key') ?? 'null'),
+          body: await request.json(),
+        });
+        const current = releases.get(publicationId ?? '');
+        const draft = items.find((item) => item.occurrenceId === body.occurrenceId);
+        const old = current?.items.find((item) => item.occurrenceId === body.occurrenceId);
+        if (
+          !current ||
+          body.expectedPublicationId !== publicationId ||
+          body.expectedRevisionId !== headRevisionId ||
+          draft?.availability !== 'available' ||
+          draft.kind !== 'chapter' ||
+          !sameHostedTarget(draft.target, body.target) ||
+          old?.availability !== 'available' ||
+          old.kind !== 'chapter' ||
+          !('documentId' in old.target) ||
+          !('documentId' in draft.target) ||
+          old.target.documentId !== draft.target.documentId
+        )
+          return stale();
+        return freeze(current.items.map((item) => (item === old ? { ...old, target: draft.target } : item)));
+      }
       // A second editor changed the order between review and confirmation.
       const first = items[0]!;
       items[0] = { ...items[1]!, position: 0 };
@@ -1237,7 +1315,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       rememberStructure();
       return stale();
     }
-    if (scenario === 'serial' && method === 'POST' && pathname === `${catalogue}:publishChapter`) {
+    if ((scenario === 'serial' || desk) && method === 'POST' && pathname === `${catalogue}:publishChapter`) {
       const input = v.parse(hostedPublicationPointRequest, {
         kind: 'publish',
         catalogueId,
@@ -1246,7 +1324,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         body: await request.json(),
       });
       const current = releases.get(publicationId ?? '');
-      const next = items[200];
+      const next = desk ? items.find((item) => item.occurrenceId === input.body.occurrenceId) : items[200];
       if (
         !current ||
         !next ||
@@ -1299,7 +1377,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
         !versions.get(pinned.documentId)?.some((view) => sameHostedTarget(view, pinned))
       )
         return stale();
-      if (items.length >= 20 && !manyPlaced) return missing();
+      if (items.length >= 20 && !manyPlaced && !desk) return missing();
       items.push({
         kind: 'chapter',
         availability: 'available',
@@ -1316,7 +1394,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     if (pathname === documents) {
       if (method === 'GET')
         return page([...versions.entries()].filter(([key]) => key !== catalogueId).map(([, history]) => history[0]!));
-      if (method === 'POST' && (scenario === 'returning-author' || manyPlaced || versions.size <= 20)) {
+      if (method === 'POST' && (scenario === 'returning-author' || manyPlaced || desk || versions.size <= 20)) {
         const bytes = await request.text();
         const key = headers.get('idempotency-key');
         if (lostDraft && lostDraft.key === key)

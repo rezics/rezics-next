@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { useRouter } from '@tanstack/react-router';
 import { ownDraftNativeReader } from '../threads';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
@@ -41,6 +42,10 @@ type Mounted = { props: Props; publication: boolean } & (
 /** Switching tasks is a departure: reread owner pointers and retire all private selections and effects. */
 export function HostedDraftPointEntry(props: Props & { startPublication?: boolean }) {
   const { owner, source, accountId, csrfToken, locale } = props;
+  const router = useRouter({ warn: false });
+  const [overview] = useState(
+    () => !!props.startPublication && owner.item.threadId === null && router?.state.location.hash === 'manuscript',
+  );
   const [publication, setPublication] = useState(props.startPublication ?? false);
   const [retry, setRetry] = useState(0);
   const [mounted, setMounted] = useState<Mounted | null>(null);
@@ -145,6 +150,11 @@ export function HostedDraftPointEntry(props: Props & { startPublication?: boolea
         <AuthoringDepartureBoundary sessionBound={false} navigationMessages={workbenchCopy[locale].departure}>
           <HostedPublicationPointView
             visit={mounted.visit}
+            startOverview={overview}
+            reopenOverview={() => {
+              setMounted(null);
+              setRetry((value) => value + 1);
+            }}
             locale={locale}
             readPublicPin={readPublicPointPin}
             onBack={() => setPublication(false)}
