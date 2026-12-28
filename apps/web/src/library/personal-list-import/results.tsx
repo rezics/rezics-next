@@ -1,6 +1,7 @@
 import { VndbResultList } from './result-list';
 import { useState } from 'react';
-import { ImportEmpty, ImportReturn } from './presentation';
+import { ImportEmpty } from './presentation';
+import { ImportReturn } from './return';
 import { m } from '../../paraglide/messages.js';
 import type { VndbJourneySnapshot } from './controller';
 import { ImportAction } from '../../features/import-review/controls';

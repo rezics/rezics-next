@@ -6,8 +6,8 @@ import { ImportDetails, ImportTarget } from './presentation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectHref } from '../../subject/subject-href';
-import { withSubjectVisitReturn } from '../../features/pages/showcase-work';
-import { importLibraryReturnHref } from '../showcase-import-return/navigation';
+import { withSubjectVisitReturn } from '../../features/pages/subject-visit-navigation';
+import { importLibraryReturnHref } from '../showcase-import-return/address';
 
 function resultLabel(status: VndbResultRow['status'], current: boolean): string {
   if (status === 'applied') return m.library_bangumi_result_applied();

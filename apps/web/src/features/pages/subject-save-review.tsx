@@ -12,7 +12,7 @@ import { readMenuIdentity } from '../../shell/account-menu-identity';
 import { PageHeading } from '../../shell/page-heading';
 import { RouteState } from '../../shell/route-state';
 import { subjectHref } from '../../subject/subject-href';
-import type { SubjectFrameData } from './subject-frame-model';
+import type { SubjectFrameData } from './subject-identity-frame';
 import { SubjectLibraryLeaf } from './subject-library-leaf';
 
 function EditionLibraryOwner({ viewer, review }: { viewer: string; review: string }) {

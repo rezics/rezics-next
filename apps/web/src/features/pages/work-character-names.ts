@@ -1,6 +1,6 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Item } from './overview';
-import { editionDescriptionLabel } from './work-shelf';
+import { editionDescriptionLabel } from './work-description';
 
 function clue(item: Item) {
   return editionDescriptionLabel(item.summary?.description, item.label.text);

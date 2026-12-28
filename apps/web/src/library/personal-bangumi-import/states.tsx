@@ -1,5 +1,5 @@
 import { PageContent } from '../../shell/page-content';
-import { ImportReturn } from '../personal-list-import/presentation';
+import { ImportReturn } from '../personal-list-import/return';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';

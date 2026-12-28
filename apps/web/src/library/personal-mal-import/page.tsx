@@ -1,7 +1,8 @@
 import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportPageCoordinates, ImportPageReadRecovery } from '../personal-list-import/page-navigation';
-import { RetainedUploadDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
+import { RetainedUploadDetails, ImportJourney } from '../personal-list-import/presentation';
+import { ImportReturn } from '../personal-list-import/return';
 import { useEffect, useRef, useState } from 'react';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';

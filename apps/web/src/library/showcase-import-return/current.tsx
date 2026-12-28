@@ -9,7 +9,7 @@ import type { ImportLibraryRead } from './read';
 import { readImportLibrary } from './server';
 import { ImportLibraryView } from './view';
 import { createImportLibraryBrowser, type ImportLibraryBrowser } from './browser';
-import { importLibraryAnchor } from './navigation';
+import { importLibraryAnchor } from './address';
 
 type Reader = (visit: VndbVisit, cursor?: string) => Promise<ImportLibraryRead>;
 export const ImportLibraryReaderContext = createContext<Reader | null>(null);

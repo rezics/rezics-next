@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { hasKernelOrigin, kernelClient, preparePrivatePage } from '../../kernel/client';
 import { prepareExposure, useOperation } from '../../kernel/exposure';
-import { PersonalAniListImportPage } from '../../library/personal-anilist-import';
+import { PersonalAniListImportPage } from '../../library/personal-anilist-import/page';
 import { nativeAniListImport } from '../../library/personal-anilist-import/native';
 import { AniListUnavailable } from '../../library/personal-anilist-import/states';
 import { m } from '../../paraglide/messages.js';
