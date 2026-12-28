@@ -6,7 +6,7 @@ import { isEconomyBookId } from '../economy/contract.ts';
 import type { InferenceMeter, InferencePageRequest, InferencePolicy } from '../economy/inference.ts';
 import { pageInference, quoteInference, reserveInference, settleInference } from '../economy/storage/inference.ts';
 import { lostCommandReplyError, ProblemError } from '../http/problem-error.ts';
-import { routeOf } from '../route/contract.ts';
+import { routeOf } from '../route/route.ts';
 import { createNativeEconomyDatabase } from './economy.ts';
 
 type Query = Pick<PoolClient, 'query'>;

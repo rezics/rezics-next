@@ -1,5 +1,6 @@
 import { finishedReadingStop, readingPlacement, sameReadingStop, type ReadingStop } from './reading-stop.ts';
-import { isCollectionTarget, type PresentedReadingDestination } from './resource.ts';
+import { isCollectionTarget } from './collection-target.ts';
+import type { PresentedReadingDestination } from './resource.ts';
 
 type Mark = ReadingStop & { finished: boolean };
 export type EditionReading = {
