@@ -128,7 +128,10 @@ export const checkReplyEvidence = createServerFn({ method: 'GET' })
           const read = await client.subjects({ id: target }).get({
             fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' },
           });
-          if (read.status !== 200 || read.error || !read.data?.subject) return;
+          if (read.status !== 200 || read.error || !read.data?.subject) {
+            if (read.status >= 500 || read.status === 429 || !read.status) throw new Error('Edition read failed');
+            return;
+          }
           const { subject, summary, account } = read.data;
           if (
             account ||
