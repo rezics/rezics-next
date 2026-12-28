@@ -61,7 +61,7 @@ export const readPrivateDiary = createServerFn({ method: 'GET' })
     const failure = (error: unknown) => thrownReadFailure(error, signal);
     const [diary, summary, reportedYear] = await Promise.all([
       readDiaryPage(client, identity.authorization, data.cursor, data, signal).catch(failure),
-      data.year === undefined
+      data.year === undefined && !data.review
         ? readConsumptionSummary(client, identity.authorization, signal).catch(failure)
         : Promise.resolve({ kind: 'not-selected' as const }),
       data.year === undefined

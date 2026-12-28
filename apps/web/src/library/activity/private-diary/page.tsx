@@ -3,7 +3,8 @@ import { PageContent } from '../../../shell/page-content';
 import { PageHeading } from '../../../shell/page-heading';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
-import { useLayoutEffect, useEffect, useRef, useState } from 'react';
+import { reviewReport } from './undated';
+import { useMemo, useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useOperation } from '../../application';
 import { m } from '../../../paraglide/messages.js';
@@ -127,10 +128,26 @@ export function PrivateDiaryPage({
         (address.year !== undefined &&
           yearSummary?.kind === 'ready' &&
           page.currentness?.revision !== yearSummary.value.currentness.revision)));
-  const visiblePage = currentPage ? page : null;
+  const review = address.review;
+  const report = reviewReport(address);
+  // Filter only the admitted window. Never infer a finish from the recorded timestamp.
+  const visiblePage = useMemo(() => {
+    if (!currentPage || !page) return null;
+    if (!review) return page;
+    const occurrences = page.occurrences.filter(
+      (row) =>
+        row.state === 'completed' &&
+        row.reportedDates.availability === 'available' &&
+        row.reportedDates.finishDate === null,
+    );
+    return { ...page, occurrences };
+  }, [page, currentPage, review]);
+  const unreadable =
+    review &&
+    page?.occurrences.some((row) => row.state === 'completed' && row.reportedDates.availability !== 'available');
   const viewings = filmViewings(visiblePage);
   const showFirstUse =
-    visiblePage && !address.cursor && !address.startAt && !visiblePage.next && address.year === undefined;
+    !review && visiblePage && !address.cursor && !address.startAt && !visiblePage.next && address.year === undefined;
   const pageRefusal =
     authorizedLoad?.diary.kind === 'denied' || authorizedLoad?.diary.kind === 'closed'
       ? authorizedLoad.diary.kind
@@ -180,11 +197,13 @@ export function PrivateDiaryPage({
     }
     const selectedId = address.focus ?? address.startAt;
     const link = selectedId && target(selectedId);
-    if (link) {
+    if (!link && selectedId && review) {
+      heading.focus();
+    } else if (link) {
       link.focus({ preventScroll: true });
       link.scrollIntoView?.({ block: 'center' });
     }
-  }, [router, entry, location.href, visiblePage, canOpenSession, owner, address.focus, address.startAt]);
+  }, [router, entry, location.href, visiblePage, canOpenSession, owner, address.focus, address.startAt, review]);
   useEffect(() => {
     const change = navigation.observe({
       source: sourceKey,
@@ -336,6 +355,7 @@ export function PrivateDiaryPage({
         moveWindow(
           'first',
           {
+            review,
             year: address.year,
             month: address.month,
             snapshot: address.snapshot,
@@ -406,13 +426,13 @@ export function PrivateDiaryPage({
               variant="outline"
               className="ui-control"
               disabled={closing}
-              onClick={() => void closeDiary()}
+              onClick={() => void closeDiary(activeCloseRetry ? activeCloseRetry.destination : report?.href)}
             >
               {closing
                 ? m.library_diary_closing()
                 : activeCloseRetry
                   ? m.library_bulk_recovery_cancel_retry()
-                  : m.library_diary_return()}
+                  : (report?.label ?? m.library_diary_return())}
             </Button>
           </div>
         </div>
@@ -469,6 +489,14 @@ export function PrivateDiaryPage({
           <Button type="submit" className="ui-control">
             {m.library_diary_year_show()}
           </Button>
+          <Link
+            to="/library/history"
+            preload={false}
+            search={diaryRouteSearch({ review: review ? undefined : 'undated', returnTo: currentReturn })}
+            className={buttonVariants({ variant: 'link', className: 'ui-control whitespace-normal text-start' })}
+          >
+            {review ? m.library_diary_all_time() : m.library_diary_undated()}
+          </Link>
         </form>
       ) : null}
       {!authenticated ? (
@@ -478,7 +506,9 @@ export function PrivateDiaryPage({
       ) : retired ? null : (
         <ReadingWorkspace
           periodContext={
-            routeNavigationAvailable && authorizedLoad ? (
+            review ? (
+              <p className="text-sm text-muted-foreground">{m.library_diary_undated_help()}</p>
+            ) : routeNavigationAvailable && authorizedLoad ? (
               <ReadingPeriod
                 address={address}
                 returnTo={currentReturn}
@@ -499,10 +529,30 @@ export function PrivateDiaryPage({
                       tabIndex={-1}
                       className="h-auto min-w-0 text-xl font-semibold [overflow-wrap:anywhere]"
                     >
-                      {m.library_diary_occurrences()}
+                      {review ? m.library_diary_undated() : m.library_diary_occurrences()}
                     </h2>
                     {address.startAt && visiblePage.occurrences.length ? firstPage : null}
                   </div>
+                  {review && page ? (
+                    <>
+                      <p className="text-sm">
+                        {m.library_diary_undated_page({
+                          matches: visiblePage.occurrences.length,
+                          total: page.occurrences.length,
+                        })}
+                      </p>
+                      {unreadable ? (
+                        <p role="status" className="text-sm">
+                          {m.library_diary_undated_unavailable()}
+                        </p>
+                      ) : null}
+                      {address.focus && !visiblePage.occurrences.some((row) => row.id === address.focus) ? (
+                        <p role="status" className="text-sm">
+                          {m.library_diary_undated_moved()}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : null}
                   {address.startAt && visiblePage.occurrences.length ? (
                     <p className="text-sm font-medium">
                       {diaryPeriodTitle(address)} · {m.library_diary_anchored()}
@@ -514,7 +564,13 @@ export function PrivateDiaryPage({
                 </div>
                 {visiblePage.occurrences.length === 0 ? (
                   <EmptyState
-                    title={address.startAt ? m.library_diary_anchor_missing() : m.library_diary_page_empty()}
+                    title={
+                      review
+                        ? m.library_diary_undated_empty()
+                        : address.startAt
+                          ? m.library_diary_anchor_missing()
+                          : m.library_diary_page_empty()
+                    }
                     headingLevel={3}
                     density="compact"
                     role="status"
@@ -583,6 +639,7 @@ export function PrivateDiaryPage({
                   })}
                   to="/library/history"
                   search={{
+                    review,
                     year: address.year?.toString(),
                     month: address.month?.toString(),
                     focus: address.focus,
@@ -636,6 +693,7 @@ export function PrivateDiaryPage({
                             moveWindow(
                               'next',
                               {
+                                review,
                                 cursor: visiblePage.next!,
                                 year: address.year,
                                 month: address.month,
@@ -647,7 +705,7 @@ export function PrivateDiaryPage({
                         >
                           {m.library_diary_next()}
                         </Button>
-                      ) : visiblePage.occurrences.length || address.cursor ? (
+                      ) : review || visiblePage.occurrences.length || address.cursor ? (
                         <p className="h-auto min-w-0 self-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
                           {m.library_diary_end()}
                         </p>

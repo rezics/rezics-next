@@ -84,6 +84,21 @@ function diaryRoute(scenario: PrivateDiaryScenario, path = '/library/history', i
   };
 }
 const occurrencePath = `/library/progress/${diarySessionId}`;
+export const MissingFinishes: Story = {
+  ...diaryRoute(
+    'undated',
+    '/library/goals?year=2026',
+    'Review four missing finishes across all years. Advance past the first page, open the November paperback and save only 2026-11. Return to the goal and compare the updated count with the unchanged year-only row.',
+  ),
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/library/goals?year=2026" />,
+};
+
+export const UnavailableFinishDates = diaryRoute(
+  'dates-unavailable',
+  '/library/history?review=undated',
+  'Completed entries without access to reported dates cannot be classified as missing. Try the next page or open all activity.',
+);
+
 export const FilmJournal = diaryRoute(
   'film',
   '/library/history',
