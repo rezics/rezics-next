@@ -24,12 +24,9 @@ import {
   type WorkCut,
   type WorkHeader,
 } from './credit-search-cut.ts';
-import {
-  inSearchSnapshot,
-  readBookIndexCohortHeaders,
-  readPartition,
-  readSearchCanonicalGeneration,
-} from './search-source.ts';
+import { readPartition } from '../partition/partition.ts';
+import { inSearchSnapshot, readSearchCanonicalGeneration } from './search-snapshot.ts';
+import { readBookIndexCohortHeaders } from './search-relations.ts';
 import readPosition from './search-source-position.sql';
 import readSubjects from './search-source-subjects.sql';
 import rebuildSelection from './search-selected-rebuild.sql';

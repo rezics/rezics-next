@@ -17,7 +17,8 @@ import {
   type SubjectSourceKeyTraversal as SubjectSourceKeyPages,
 } from './subject-source-key-pages.ts';
 import type { Release } from '@rezics/definitions';
-import { readRelationHeadersOnSnapshot, relationSource, type SearchSourceRelations } from './search-relations.ts';
+import { inSearchSnapshot, type SubjectRow } from './search-snapshot.ts';
+import { readBookIndexCohortHeaders, relationSource, type SearchSourceRelations } from './search-relations.ts';
 import type { Pool, PoolClient } from 'pg';
 import {
   AccessUnavailableError,
@@ -29,13 +30,7 @@ import {
 import { statementAgentIds, withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
-import {
-  BOOK_INDEX_COHORT_WIDTH,
-  type IndexedStatement,
-  type IndexedSubject,
-  type SubjectSnapshot,
-  type SubjectSource,
-} from '../search/source.ts';
+import type { IndexedStatement, IndexedSubject, SubjectSnapshot, SubjectSource } from '../search/source.ts';
 import count from './search-source-count.sql';
 import readCurrentStatements from './search-source-current-statements.sql';
 import readFacts from './search-source-facts.sql';
@@ -71,19 +66,9 @@ import { currentTerms, readCatalogueTextCandidate } from './search-source-terms.
 import { searchCandidatePage } from './search-candidate-page.ts';
 import { orderedStatementDigests } from './definition-release-read.ts';
 
-export { readPartition };
+export { readPartition, inSearchSnapshot, readBookIndexCohortHeaders };
+export { readSearchCanonicalGeneration, readSearchCanonicalGenerationSql } from './search-snapshot.ts';
 
-type SubjectRow = {
-  selection_ready: boolean;
-  current_revision: number | null;
-  route: number;
-  id: string;
-  type: string;
-  visibility: IndexedSubject['visibility'];
-  securityRevision: string;
-  currentRelease: string | null;
-  redirect: string | null;
-};
 type FactRow = {
   entry_kind: 'term' | 'compact' | 'expanded';
   route: number;
@@ -128,16 +113,6 @@ export const SEARCH_SOURCE_CURRENT_SLOT_BUDGET = 512;
 export const SEARCH_SOURCE_CURRENT_CANDIDATE_BUDGET = 32;
 const CURRENT_STATEMENT_LIMIT = SEARCH_SOURCE_CURRENT_SLOT_BUDGET * SEARCH_SOURCE_CURRENT_CANDIDATE_BUDGET + 1;
 
-/** Current name/fact/visibility publication fence used by complete Search traversals. */
-export const readSearchCanonicalGenerationSql =
-  'SELECT last_value::text,is_called FROM semantic.search_canonical_generation';
-export async function readSearchCanonicalGeneration(pool: CommandTransaction): Promise<string> {
-  const result = await pool.query<{ last_value: string; is_called: boolean }>(readSearchCanonicalGenerationSql);
-  const row = result.rows[0];
-  if (!row || !/^[0-9]+$/.test(row.last_value)) throw new Error('Search canonical generation is unavailable');
-  return `${row.last_value}:${row.is_called ? 1 : 0}`;
-}
-
 const ASCII = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -145,10 +120,6 @@ const object = (value: unknown): value is Record<string, unknown> =>
 function assertPartition(partition: number): void {
   if (!Number.isInteger(partition) || partition < 0 || partition >= PARTITIONS)
     throw new TypeError('Partition must be an integer from 0 through 4095');
-}
-
-export async function inSearchSnapshot<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
-  return withReadTransaction(pool, work);
 }
 
 function isSettledServerError(error: unknown): boolean {
@@ -215,45 +186,6 @@ const RETAINED_BOOK_TERM_LENGTH = 8192;
 type BookIndexSourceRow = Readonly<{ snapshot: SubjectSnapshot; emptyCredit: object }>;
 type BookTerms = ReturnType<typeof currentTerms>;
 type RetainedBookTerms = Readonly<{ node: string; epoch: number; revision: string; terms: string }>;
-
-export async function readBookIndexCohortHeaders(client: PoolClient, ids: readonly string[]) {
-  if (!ids.length || ids.length > BOOK_INDEX_COHORT_WIDTH) return;
-  const keys = ids.map((id) => {
-    const route = routeOf(id);
-    if (route === null) throw new TypeError('An index cohort requires a routed Book id');
-    return { id, route, home: partitionOf(route) };
-  });
-  if (new Set(keys.map(({ home }) => home)).size !== keys.length)
-    throw new TypeError('An index cohort requires distinct homes');
-  // The ordinary relation reader already observes the exact routed headers
-  // and owner epochs together. Index admission additionally requires active homes.
-  const observed = await readRelationHeadersOnSnapshot(
-    client,
-    keys,
-    keys.map(({ home }) => home),
-    'book-opening',
-  );
-  if (!observed) throw new Error('Missing Book index home observation');
-  const homes = new Map(
-    observed.owners
-      .filter(({ writeState }) => writeState === 'active')
-      .map((home) => [home.partitionNo, { ...home, position: BigInt(home.position) }]),
-  );
-  const admitted = keys.filter(({ home }) => homes.has(home));
-  if (admitted.length === 0) return;
-  const cuts = (observed.subjects as SubjectRow[])
-    .filter(
-      (row) =>
-        homes.has(partitionOf(row.route)) &&
-        row.type === 'schema:Book' &&
-        row.visibility === 'visible' &&
-        !row.redirect &&
-        row.selection_ready &&
-        row.current_revision !== null,
-    )
-    .map((work) => ({ work, epoch: homes.get(partitionOf(work.route))!.epoch, ready: true }));
-  return { keys: admitted, homes, cuts };
-}
 
 /** The relay cohort shares the same source readers and serializers as a native home. */
 async function readSearchSourceContent(
