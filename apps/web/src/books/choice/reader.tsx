@@ -19,7 +19,15 @@ const operations = [
   'collection.create',
 ] as const;
 
-export function BookChoiceReader({ start, draft }: { start: ChoiceStart; draft: string }) {
+export function BookChoiceReader({
+  start,
+  draft,
+  onQueueChange,
+}: {
+  start: ChoiceStart;
+  draft: string;
+  onQueueChange?: (() => void) | undefined;
+}) {
   const session = useSession();
   const { store, value, exposure } = useWorkspaceAdmission(operations);
   const locale = getLocale();
@@ -86,7 +94,15 @@ export function BookChoiceReader({ start, draft }: { start: ChoiceStart; draft: 
         (!choice.revision && !store.allowed('collection.create'))
       )
         return 'changed';
-      return saveBookChoice({ headers, data: { viewer: reader.expectedReader, change: { action: 'add', ...choice } } });
+      try {
+        return await saveBookChoice({
+          headers,
+          data: { viewer: reader.expectedReader, change: { action: 'add', ...choice } },
+        });
+      } finally {
+        // The list can advance even if the caller never received the acknowledgement.
+        onQueueChange?.();
+      }
     };
   }
   if (session.state === 'unknown' || (reader && exposure.isPending)) return <p role="status">{m.access_loading()}</p>;

@@ -21,8 +21,11 @@ export function prepareReadingSignals(subjectId: string, scenario: Visit['scenar
   };
 }
 
-function totals(subjectId: string): ReadingSignals {
-  const current = visit?.subjectId === subjectId ? visit : null;
+export function exampleReadingSignals(subjectId: string) {
+  return totals(subjectId, { subjectId, scenario: 'rich', item: null });
+}
+
+function totals(subjectId: string, current = visit?.subjectId === subjectId ? visit : null): ReadingSignals {
   const summary: ReadingSignals =
     current && current.scenario !== 'empty'
       ? {

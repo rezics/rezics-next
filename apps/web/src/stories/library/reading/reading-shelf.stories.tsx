@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareBookChoice } from '../../../kernel/fake/book-choice';
+import accounts from '../../../kernel/recorded/accounts.json';
 import type { BookCandidate, ReadingSession } from '@rezics/client/reading-shelf';
 import { book, bookId, editionSpecs } from '../../../kernel/fixtures/book-showcase';
 import type { ShelfChoice, ShelfPort } from '../../../library/reading-shelf/contract';
@@ -10,11 +13,14 @@ export default {
   title: 'Library/Reading/Books by work',
   id: 'pages-library-books-by-work',
   parameters: { layout: 'padded' },
+  beforeEach: () => prepareStoryServerRequests(),
 } satisfies Meta;
 
 type Example = 'shelf' | 'editions' | 'next' | 'empty' | 'retry';
 
-function library(example: Example): ShelfPort {
+const accountId = accounts.accounts[0]!.id;
+
+function library(example: Example) {
   const books = editionSpecs.map(([name, language], index): BookCandidate => {
     const subjectId = bookId(100 + index);
     const sessions = [1, 2, 3].map((n): ReadingSession => ({
@@ -88,7 +94,7 @@ function library(example: Example): ShelfPort {
   }));
   let revision = 1;
   let fail = example === 'retry';
-  return {
+  const port: ShelfPort = {
     current: () => true,
     can: () => true,
     async load(cursor) {
@@ -154,10 +160,22 @@ function library(example: Example): ShelfPort {
       return 'saved';
     },
   };
+  return {
+    port,
+    prepare: () =>
+      prepareBookChoice({
+        accountId,
+        books: example === 'empty' ? [] : books.slice(0, 8),
+        members,
+        revision: () => revision,
+        append: port.send,
+      }),
+  };
 }
 
 function Fixture({ example }: { example: Example }) {
-  const [port] = useState(() => library(example));
+  const [{ port, prepare }] = useState(() => library(example));
+  useEffect(prepare, [prepare]);
   const choice: ShelfChoice =
     example === 'next'
       ? { view: 'next' }
@@ -165,7 +183,7 @@ function Fixture({ example }: { example: Example }) {
         ? { view: 'books' }
         : { view: 'books', subjectId: book.id };
   return (
-    <PatternStory path="/library/books" visitor="Signed In">
+    <PatternStory path="/library/books" visitor="Signed In" accountId={accountId}>
       <main>
         <ReadingShelf choice={choice} port={port} />
       </main>

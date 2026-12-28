@@ -365,7 +365,15 @@ function Queue({
   );
 }
 
-function Header({ choice, children }: { choice: ShelfChoice; children: ReactNode }) {
+function Header({
+  choice,
+  children,
+  onQueueChange,
+}: {
+  choice: ShelfChoice;
+  children: ReactNode;
+  onQueueChange: () => void;
+}) {
   const locale = getLocale();
   const books = choice.view === 'books';
   return (
@@ -380,7 +388,7 @@ function Header({ choice, children }: { choice: ShelfChoice; children: ReactNode
       <div className="flex flex-wrap items-center gap-2">
         <PageHeading>{books ? m.library_books_books() : m.library_books_next()}</PageHeading>
         <LockKeyhole className="size-4 text-muted-foreground" aria-label={m.library_visibility_private()} />
-        <BookChoiceTrigger start={books ? 'shelf' : 'next'} />
+        <BookChoiceTrigger start={books ? 'shelf' : 'next'} onQueueChange={onQueueChange} />
       </div>
       <LibraryKinds label={m.library_heading()}>
         <a
@@ -459,7 +467,14 @@ export function ReadingShelf({ choice, port }: { choice: ShelfChoice; port: Shel
     visit: (id, index) => (event) => position.visit(event, id, index),
   };
   return (
-    <Header choice={choice}>
+    <Header
+      choice={choice}
+      onQueueChange={() => {
+        if (!port.current()) return;
+        select(null);
+        refresh(choice.view === 'next');
+      }}
+    >
       <div
         ref={page ? position.restore : undefined}
         tabIndex={-1}

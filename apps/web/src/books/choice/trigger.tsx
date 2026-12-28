@@ -7,7 +7,15 @@ import { m } from '../../paraglide/messages.js';
 const Chooser = lazy(async () => ({ default: (await import('./reader')).BookChoiceReader }));
 
 /** Keep a natural-language draft in the current reader’s tab, away from location and search history. */
-export function BookChoiceTrigger({ start = 'catalogue', draft = '' }: { start?: ChoiceStart; draft?: string }) {
+export function BookChoiceTrigger({
+  start = 'catalogue',
+  draft = '',
+  onQueueChange,
+}: {
+  start?: ChoiceStart;
+  draft?: string;
+  onQueueChange?: (() => void) | undefined;
+}) {
   const [open, setOpen] = useState(false);
   const title = m.book_pick();
   return (
@@ -28,7 +36,7 @@ export function BookChoiceTrigger({ start = 'catalogue', draft = '' }: { start?:
         <DialogContent className="max-h-[92dvh] min-w-0 gap-3 overflow-y-auto sm:max-w-2xl">
           <DialogTitle className="ui-overlay-heading pe-8">{title}</DialogTitle>
           <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
-            <Chooser start={start} draft={draft} />
+            <Chooser start={start} draft={draft} onQueueChange={onQueueChange} />
           </Suspense>
         </DialogContent>
       )}

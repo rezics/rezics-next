@@ -37,7 +37,7 @@ function part(id: string, content: unknown): Snak {
   return { property: { id, data_type: properties[id]!.datatype }, value: { type: 'value', content } };
 }
 
-export function exampleSubjectRead(entry: CatalogueEntry, locale: string): SubjectRead {
+export function exampleSubjectRead(entry: CatalogueEntry, locale: string, characters?: number): SubjectRead {
   const statements: SubjectRead['subject']['statements'] = {};
   const related: SubjectRead['related'] = {};
   let sequence = catalogue.indexOf(entry) * 100;
@@ -72,6 +72,7 @@ export function exampleSubjectRead(entry: CatalogueEntry, locale: string): Subje
       precision: 9,
       calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
     });
+  if (characters !== undefined) add('rezics:characterCount', { amount: '+' + characters, unit: '1' });
   return {
     subject: {
       id: entry.id,
