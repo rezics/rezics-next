@@ -3,12 +3,42 @@
 A valid history return leads the reader back to their place. A lost selection shows recovery text. Direct visits
 have no selection to restore and skip that notice. The ready result alone supplies the current thread
 link and its available title, the recorded byline and licence, and the immutable body. Only the available opening post can
-confirm a different revision in the thread read. A reply may differ, and the reader makes no claim about which
-revision is newer. That comparison uses the thread read. More opens Revision details in a dialog with selectable post and revision IDs and recorded sources.
+confirm a different revision in the thread read. Opening the recorded revision makes no current reply request.
+More opens Revision details in a dialog with selectable post and revision IDs and recorded sources.
 
 After the body, readers can copy the localized exact revision address without a history receipt or open the
 post in the live thread. The thread link targets the post by ID and leaves current disclosure to the thread
 reader. Both actions disappear with the ready result.
+
+## Compare a reply
+
+On a published discussion reply, **Compare with current reply** checks the original wording against
+the current version of that same post. Keep the recorded credit, licence, copy target and arrival route.
+Both version links open clean exact addresses separately. Close returns focus to the trigger.
+Translations and embedded history pairs do not offer this control.
+
+The private, no-store exact reader requires the requested credential mode and matching provenance
+for this action. It resolves a current revision ID, rechecks the recorded pin and discussion and reads
+the other exact pin if different. Require a published reply with matching post, thread, board, author
+and delegation. Losing access to the recorded revision retires the reading and comparison together,
+then focuses the unavailable notice. A missing comparison side supplies no replacement text.
+Closing, leaving or changing readers drops the result.
+
+Compare visible original text by saved block identity and relative order. Index the two bounded
+documents once. Exclude spoiler runs before counting changes. Omit footnote definitions, formatting,
+link destinations and media. Render one pair at a time with a limited excerpt around the first change.
+Word alignment stops above 8,192 code units per middle span, 1,024 tokens per side or 65,536 table
+cells. The excerpts remain readable without highlighting. Open the exact sides for the whole passage.
+
+Check the [accepted answer](../../../../services/kernel/src/content/reviews-contract.md) independently.
+A visible choice can match the recorded pin, the current pin or a different answer or revision.
+An empty result is inconclusive unless a proven writer sees a selection ID and the same opening
+revision and security revision. Only that observation can distinguish a cleared choice from one
+still selected but concealed.
+Keep selection IDs and writer advice on the server. **Check again** starts a fresh read. No atomic snapshot or
+continuous freshness is promised. See the [printing example](../../../../docs/research/product-visits/answerchange.md).
+
+## Disclosure and lifetime
 
 An image marked for concealment keeps its alternative text and title out of the reveal control and tooltip.
 The shared image reader applies that rule per occurrence before rendering any image description in current
@@ -53,5 +83,5 @@ signed-out browser preparation. Preparing a viewer retires that public visit and
 
 Target, revision, locale, credential mode, connection and final unmount retire the old owner. Strict Mode's
 same-turn effect replay can reconnect a healthy visit; old connection generations remain inert. A current retry
-captures a fresh binding and uses the existing route invalidation. Exact revision state, native request count,
-history isolation and public fallback remain unchanged.
+captures a fresh binding and uses the existing route invalidation. Ordinary entry retains its native request count,
+history isolation and public fallback.
