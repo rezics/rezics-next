@@ -93,6 +93,8 @@ import { listSubjectCommunity } from './subject-community-feed.ts';
 import { InvalidSitemapCursorError, listSitemapThreads } from './sitemap.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
+import { FicDisclosureSchema, FicPostSchema } from '@rezics/operations/fic-post';
+import { readFicPost } from './fic-post.ts';
 import type { Static } from 'typebox';
 import { parseItem } from 'structured-headers';
 import { GrantDeniedError } from '../access/contract/index.ts';
@@ -1149,6 +1151,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         response: {
           201: withHeaders(threadResponse(), { ...sessionHeader(), location: t.String() }),
           ...postingFailures(),
+          412: problemSchema('precondition_failed'),
           409: t.Union([
             problemSchema('conflict', { existingThreadId: t.Optional(t.String({ format: 'uuid' })) }),
             problemSchema('media_unavailable'),
@@ -1385,6 +1388,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
         response: {
           201: withHeaders(postResponse().wire, sessionHeader()),
           ...postingFailures(),
+          412: problemSchema('precondition_failed'),
           409: problemSchema('media_unavailable', 'thread_locked'),
         },
         detail: {
@@ -1537,6 +1541,38 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
             );
             session.record(sessionComponent(location.anchor));
             return location.value;
+          }),
+        );
+      },
+    )
+    .get(
+      '/v1/posts/:id/fic',
+      {
+        params,
+        query: strictContentSchema(FicDisclosureSchema),
+        response: {
+          200: withHeaders(strictContentSchema(FicPostSchema), sessionHeader()),
+          ...readFailures(),
+        },
+        detail: {
+          operationId: 'post.fic',
+          description:
+            'Read a protected Fic card, explicitly reveal the selected revision, or reveal its later remark separately.',
+          'x-resource-types': ['content.post'],
+          'x-exposure': 'public',
+          'x-action': 'post:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, query, actor, admission, job, session, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const context = { actor, deadline: job.deadline };
+        return contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await readFicPost(dependencies, context, await containingThread(id, context), id, query);
+            session.record(sessionComponent(result.anchor));
+            return result.value;
           }),
         );
       },
