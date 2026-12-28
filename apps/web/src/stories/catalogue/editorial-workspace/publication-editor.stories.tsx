@@ -177,7 +177,8 @@ function IsbnHandoffStory() {
           <PublicationIsbnWorkPicker
             isbn={handoffIsbn}
             locale={locale}
-            guest={false}
+            session="signed-in"
+            onRetrySession={() => {}}
             search={relationPicker(locale, 'publicationBook')}
             onNavigate={(href) => {
               const address = publicationEditorSearch(defaultParseSearch(new URL(href, window.location.href).search));
