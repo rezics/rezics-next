@@ -7,7 +7,7 @@ import { isLocale } from '../paraglide/runtime.js';
 import { parseCatalogueSearchPage } from './discovery';
 import { isWithinGlobalSearchQueryLimit } from './query-text-limit';
 import { searchRecoveryFromResponse, type SearchRecoveryState } from './search-recovery';
-import { SEARCH_CURSOR_LIMIT } from './search-window/history';
+import { SEARCH_CURSOR_LIMIT } from './visited-pages';
 import { encodedBytes } from '../features/catalogue/release-fidelity/encoding';
 import { softwareReleaseType } from '../features/catalogue/software-releases/model';
 import { subjectId } from '../features/catalogue/subject-comparison/address';
