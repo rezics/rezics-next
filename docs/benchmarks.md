@@ -130,8 +130,8 @@ Save or cancel a draft before changing sheets. Check for intervening writes befo
 record. Confirm removal of the active sheet separately. Clearing an unreadable record discards
 the entire local set for that scope. Report access and publication remain independent.
 
-**Account sync** is optional. Sign in and open **Reports → Decision sheet → Benchmark sheets**.
-Choose **Enable sync** to include the sheets and notes already saved here for this account.
+**Account sync** starts automatically for sheets and notes saved here for this account.
+Open **Reports → Decision sheet → Benchmark sheets** to pause or resume on this device.
 Guest sheets and other profiles stay separate. Keep using the editor offline. Saved changes
 and deletions can sync when you reconnect. A file added to a synced sheet collection follows
 the same rules, including the separate choice to keep the file’s note.

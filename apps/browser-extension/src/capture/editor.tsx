@@ -1,5 +1,7 @@
 import { Open, Reference } from './choice';
-import { useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { AccountDestination, AccountTransfer } from './account-transfer';
+import { prepareAccountClip, writeAccountClip } from './account-clip';
 import { defaultInclusion } from './clip-export';
 import { ClipOptions, ExportPreview } from './export';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -18,6 +20,7 @@ import { Subjects } from './subjects';
 
 export function Editor({
   initial,
+  defaultOwner,
   webOrigin,
   close,
   libraryOnly,
@@ -27,6 +30,7 @@ export function Editor({
   openSaved,
 }: {
   initial: SavedClip;
+  defaultOwner?: string;
   libraryOnly?: boolean;
   fromReview: boolean;
   fromQueue: boolean;
@@ -40,6 +44,13 @@ export function Editor({
   const comparison = useRef<HTMLButtonElement>(null);
   const [saved, remember] = useState(initial);
   const [value, set] = useState(initial);
+  const destination = useContext(AccountDestination);
+  const available = destination?.account.enabled && initial.mode !== 'citation' ? destination : null;
+  const [owner, send] = useState(defaultOwner);
+  const toAccount = !value.revision && !!available && owner === available.owner;
+  useLayoutEffect(() => {
+    if (owner !== available?.owner) send(undefined);
+  }, [available?.owner, owner]);
   const [reading, read] = useState(highlight !== undefined || !!(fromQueue && initial.revision && initial.reading));
   const [start, setStart] = useState(highlight);
   const dirty = !value.revision || value !== saved;
@@ -74,6 +85,7 @@ export function Editor({
       return true;
     } catch (error) {
       fail(error instanceof Error ? error.message : 'Try again.');
+      if (toAccount) window.scrollTo(0, 0);
       return false;
     } finally {
       setBusy(false);
@@ -81,6 +93,11 @@ export function Editor({
   }
 
   async function save() {
+    if (toAccount && available) {
+      const copy = await writeAccountClip(available.account, prepareAccountClip(value, true));
+      available.openAccount({ copy });
+      return '';
+    }
     const next = await updateClip(value, duplicate ? 'duplicate' : 'save');
     if ('duplicate' in next) {
       setDuplicate(next.duplicate);
@@ -243,7 +260,13 @@ export function Editor({
               onClick={() => void run(save)}
             >
               <Save aria-hidden />
-              {value.revision ? 'Save changes' : duplicate ? 'Save another copy' : 'Save on device'}
+              {toAccount
+                ? 'Save to account'
+                : value.revision
+                  ? 'Save changes'
+                  : duplicate
+                    ? 'Save another copy'
+                    : 'Save on device'}
             </Button>
           ) : (
             <span className="clip-saved" role="status">
@@ -323,7 +346,44 @@ export function Editor({
         {status && !confirm && <p role="status">{status}</p>}
       </header>
       <fieldset disabled={busy} className="stack">
+        {!value.revision && available && (
+          <div className="stack">
+            <div className="row" role="group" aria-label="Save destination">
+              <Button
+                size="sm"
+                variant="outline"
+                className="ui-control-sm"
+                aria-pressed={toAccount}
+                onClick={() => {
+                  send(available.owner);
+                  setDuplicate(undefined);
+                  fail('');
+                }}
+              >
+                My account
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ui-control-sm"
+                aria-pressed={!toAccount}
+                onClick={() => {
+                  send(undefined);
+                  fail('');
+                }}
+              >
+                On this device
+              </Button>
+            </div>
+            <small>
+              {toAccount
+                ? 'Check the title, words, annotation and tags before syncing. Addresses, source details, surrounding text and Subject links stay out. Choose this device to keep the complete source.'
+                : 'Keep this clip and its source in this browser profile.'}
+            </small>
+          </div>
+        )}
         <ClipSource item={value} />
+        {!!value.revision && !dirty && available && <AccountTransfer item={value} />}
         {value.markdown && (
           <div className="row">
             {!value.revision ? (
@@ -483,7 +543,7 @@ export function Editor({
           >
             <div className="stack">
               <ClipOptions clip={value} include={include} change={setInclude} />
-              <small>Tags and surrounding text stay on this device.</small>
+              <small>Exports omit tags and surrounding text.</small>
               <ExportPreview sources={[{ clip: value, include }]} webOrigin={webOrigin} />
             </div>
           </NativeDisclosure>
@@ -508,7 +568,11 @@ export function Editor({
           />
         </label>
 
-        <small>Anyone using this browser profile can read saved clips, annotations and surrounding text.</small>
+        <small>
+          {toAccount
+            ? 'Keep private links, sign-in details and conversations out of this clip.'
+            : 'Anyone using this browser profile can read saved device clips, annotations and surrounding text.'}
+        </small>
         {!!value.revision && (
           <Button
             className="ui-control-sm"

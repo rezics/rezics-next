@@ -1,5 +1,15 @@
 import type { OriginalLifecycleResult, WorkflowFence, WorkflowResponsibility } from '@rezics/auth-contract';
 
+/** A native refusal as it crosses the access binding: a thrown value carrying
+ * the 401/403 status. Recognized by this shape, never by class name, because
+ * the binding rewrites the kernel's own error classes. */
+type Refusal = { readonly status: 401 | 403 };
+export function isRefusal(error: unknown): error is Refusal {
+  return (
+    typeof error === 'object' && error !== null && 'status' in error && (error.status === 401 || error.status === 403)
+  );
+}
+
 /** Literal source results, before their last native reader retires. These are
  * never reconstructed from current state or from the minimized proof skeleton. */
 export type RegistrationExpiryResult = {

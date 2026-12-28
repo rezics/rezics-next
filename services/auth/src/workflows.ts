@@ -80,6 +80,7 @@ import {
 import { sanitizedClientIp, verifyTurnstile, type TurnstileConfiguration } from './turnstile.ts';
 import type { Pool } from 'pg';
 import type { AuthService } from './index.ts';
+import { isRefusal } from './native-proof-minimization.ts';
 import { recordRegistrationActivation, type NativeConsumerRuntime } from './erasure-consumers.ts';
 import { readRegistrationPage, REGISTRATION_EMAIL_MAX_LENGTH } from './registration-page.ts';
 
@@ -148,20 +149,11 @@ class RegistrationFailure extends Error {
 function isUniqueViolation(error: unknown): boolean {
   return !!error && typeof error === 'object' && 'code' in error && error.code === '23505';
 }
-/** A native refusal as it crosses the access binding: a thrown value carrying
- * the 401/403 status. Recognized by this shape, never by class name, because
- * the binding rewrites the kernel's own error classes. */
-type Refusal = { readonly status: 401 | 403 };
 type WorkflowBoundaryStatus = { readonly status: 401 | 403 | 503 };
 /** Private native step result, with no caller input or reusable authority. */
 type StepRefusal = { authStepOutcome: 'refused-v1'; status: 401 | 403 };
 function isStepRefusal(value: unknown): value is StepRefusal {
   return isRefusal(value) && 'authStepOutcome' in value && value.authStepOutcome === 'refused-v1';
-}
-export function isRefusal(error: unknown): error is Refusal {
-  return (
-    typeof error === 'object' && error !== null && 'status' in error && (error.status === 401 || error.status === 403)
-  );
 }
 function isWorkflowBoundaryStatus(error: unknown): error is WorkflowBoundaryStatus {
   return isRefusal(error) || (typeof error === 'object' && error !== null && 'status' in error && error.status === 503);

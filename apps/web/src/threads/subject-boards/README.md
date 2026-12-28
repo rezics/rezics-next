@@ -25,7 +25,8 @@ Only standalone Rank provides the signed-in library. The Post picker and reviewe
 still use the browser store. A browser board needs an explicit **Save to My boards** after
 opening it. This writes a new ID in a separate database for the verified account. The original
 has no owner and stays accessible to other users of the browser. Each library has its own 16
-slots. Sign-in and sync enrollment never enumerate the shared database.
+slots. **My boards** syncs by default. Neither signing in nor resuming sync reads the
+shared database. An empty account list points to **This browser** for earlier boards.
 
 The `rank-boards` adapter reads only that account’s saved boards. Each ID carries the save time
 and validated board including ordinary notes and placements. Local version, owner, previews,

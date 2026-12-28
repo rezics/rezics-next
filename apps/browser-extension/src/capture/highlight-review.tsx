@@ -8,6 +8,7 @@ import { currentMark, readingNote, sourceLink, type PickedHighlight, type Source
 import type { SavedClip } from './saved';
 import { SaveSelection } from './saved-selections';
 import { useCapture } from './services';
+import { AccountTransfer } from './account-transfer';
 
 function MoveButtons({
   index,
@@ -429,6 +430,7 @@ export function HighlightReview({
             </ol>
             {sources && (
               <div ref={output} className="clip-preview">
+                {records && <AccountTransfer groups={groups} records={records} notes={notes} />}
                 <ExportPreview webOrigin={webOrigin} sources={sources} verify={verify} guardSelection />
               </div>
             )}

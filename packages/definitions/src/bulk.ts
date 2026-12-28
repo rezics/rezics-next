@@ -1,5 +1,5 @@
 import { isPostPlacement } from './about-post.ts';
-import { checkDocument, serializeDocument } from '@rezics/document';
+import { checkDocument, serializeDocument } from '@rezics/document/snapshot';
 import spdxLicenseIds from 'spdx-license-ids';
 import { Type, type Static } from 'typebox';
 import { valueSchema, type Release } from './portable.ts';

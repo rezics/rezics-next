@@ -9,7 +9,7 @@ import { createCapture } from './capture/runtime';
 import { createConversations } from './conversations/runtime';
 import { useRecord } from './record';
 
-type Props = Pick<ConnectProps, 'workspace' | 'clipLibrary' | 'section' | 'library' | 'capture'> & {
+type Props = Pick<ConnectProps, 'workspace' | 'clipLibrary' | 'section' | 'library' | 'capture' | 'account'> & {
   captureServices?: CaptureServices;
   conversations?: ConversationServices;
   pending?: Intent['action'];
@@ -18,11 +18,13 @@ type Props = Pick<ConnectProps, 'workspace' | 'clipLibrary' | 'section' | 'libra
 function idle() {}
 
 function Workspace({
+  account,
   device,
   id,
   close,
   clips,
 }: {
+  account?: ConnectProps['account'];
   device: ConversationServices;
   id?: string;
   close: () => void;
@@ -51,7 +53,7 @@ function Workspace({
           <ArrowLeft /> Back to side panel
         </Button>
       </div>
-      <Connect workspace={!clips} clipLibrary={clips} mark={mark} openWorkspace={idle} />
+      <Connect account={account} workspace={!clips} clipLibrary={clips} mark={mark} openWorkspace={idle} />
     </ConversationProvider>
   );
 }
@@ -97,6 +99,7 @@ export function ConnectStory({ captureServices, conversations, pending, ...props
         </div>
         {workspace && (
           <Workspace
+            account={props.account}
             device={device}
             id={workspace.id}
             clips={workspace.clips}

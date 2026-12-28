@@ -18,6 +18,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./snapshot": "./src/snapshot.ts",
     "./markdown-outline": "./src/markdown-outline.ts",
     "./conversation": "./src/conversation.ts",
     "./benchmark-reports": "./src/benchmark-reports.ts",

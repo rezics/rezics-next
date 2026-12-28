@@ -74,8 +74,19 @@ export function ReaderAccountDisplay({ owner, children }: { owner: string; child
   const [message, report] = useState<'saved' | 'changed'>();
   const [review, setReview] = useState<{ account: Snapshot; browser: BookDisplay }>();
   const write = useRef(0);
+  const displayPanel = useRef<HTMLDivElement>(null);
+  const transfer = useRef<HTMLButtonElement>(null);
+  const preview = useRef<HTMLParagraphElement>(null);
+  const returnTo = useRef<'preview' | 'transfer' | 'controls' | undefined>(undefined);
   useLayoutEffect(() => {
-    if (!enabled || !live) {
+    const move = returnTo.current;
+    if (!move) return;
+    returnTo.current = undefined;
+    const next = move === 'preview' ? preview.current : move === 'transfer' ? transfer.current : null;
+    (next ?? displayPanel.current?.querySelector<HTMLButtonElement>('button[aria-expanded]'))?.focus();
+  });
+  useLayoutEffect(() => {
+    if (!live) {
       write.current++;
       setSnapshot(undefined);
       setReview(undefined);
@@ -93,9 +104,14 @@ export function ReaderAccountDisplay({ owner, children }: { owner: string; child
         if (!request.signal.aborted && write.current === initial) setSnapshot({ values: {}, available: false });
       });
     return () => request.abort();
-  }, [owner, enabled, live, revision]);
+  }, [owner, live, revision]);
+  useLayoutEffect(() => {
+    setReview(undefined);
+    report(undefined);
+  }, [enabled]);
   const copy = displaySyncCopy[getLocale()];
-  const display = { ...defaultBookDisplay, ...snapshot?.values };
+  const stored = snapshot?.values ?? {};
+  const accountFields = displayFields.filter((key) => stored[key] !== undefined);
   function change(patch: Partial<BookDisplay>, copying = false) {
     if (!enabled || !live) return;
     const serial = ++write.current;
@@ -124,10 +140,12 @@ export function ReaderAccountDisplay({ owner, children }: { owner: string; child
   }
 
   function controls(device: DisplayLayout) {
-    const different = displayFields.filter((key) => display[key] !== device.display[key]);
+    // A missing account field inherits the device choice. Offer to copy a nonstandard
+    // value even when it already looks the same on this device.
+    const different = displayFields.filter((key) => (stored[key] ?? defaultBookDisplay[key]) !== device.display[key]);
     const canCopy = enabled && snapshot?.available && device.storageAvailable && different.length > 0;
     return (
-      <div data-display-sync="" className="min-w-0 text-sm wrap-anywhere sm:col-span-2">
+      <div ref={displayPanel} data-display-sync="" className="min-w-0 text-sm wrap-anywhere sm:col-span-2">
         <AccountSync
           adapter={adapter}
           explain={copy.consent}
@@ -138,16 +156,29 @@ export function ReaderAccountDisplay({ owner, children }: { owner: string; child
           }}
         />
         {enabled && <p className="max-w-prose text-muted-foreground">{copy.scope}</p>}
+        {!enabled && snapshot?.available && accountFields.length > 0 && (
+          <details>
+            <summary className="ui-control cursor-pointer py-2">{copy.paused}</summary>
+            <ul className="space-y-1">
+              {accountFields.map((key) => (
+                <li key={key}>{setting(key, stored).join(' · ')}</li>
+              ))}
+            </ul>
+          </details>
+        )}
         {canCopy &&
           (review && review.account === snapshot && review.browser === device.display ? (
             <div className="mt-2 grid gap-2" data-display-review="">
-              <p className="font-medium">{copy.review}</p>
+              <p ref={preview} tabIndex={-1} className="font-medium">
+                {copy.review}
+              </p>
               <ul className="space-y-1">
                 {different.map((key) => {
-                  const [label, before] = setting(key, display);
+                  const [label, before] = setting(key, { ...defaultBookDisplay, ...stored });
                   return (
                     <li key={key}>
-                      {label} · {before} → <strong>{setting(key, device.display)[1]}</strong>
+                      {label} · {stored[key] === undefined ? copy.inherited : before} →{' '}
+                      <strong>{setting(key, device.display)[1]}</strong>
                     </li>
                   );
                 })}
@@ -160,12 +191,21 @@ export function ReaderAccountDisplay({ owner, children }: { owner: string; child
                     // Copy only the differences the reader reviewed, never unrelated browser defaults.
                     const patch: Partial<BookDisplay> = { ...review.browser };
                     for (const key of displayFields) if (!different.includes(key)) delete patch[key];
+                    returnTo.current = 'controls';
                     change(patch, true);
                   }}
                 >
                   {copy.confirm}
                 </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setReview(undefined)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    returnTo.current = 'transfer';
+                    setReview(undefined);
+                  }}
+                >
                   {m.action_cancel()}
                 </Button>
               </div>
@@ -175,9 +215,11 @@ export function ReaderAccountDisplay({ owner, children }: { owner: string; child
               type="button"
               variant="outline"
               size="sm"
+              ref={transfer}
               className="mt-2 h-auto max-w-full whitespace-normal"
               onClick={() => {
                 report(undefined);
+                returnTo.current = 'preview';
                 if (snapshot) setReview({ account: snapshot, browser: device.display });
               }}
             >
@@ -197,7 +239,7 @@ export function ReaderAccountDisplay({ owner, children }: { owner: string; child
       value={
         live
           ? {
-              layout: enabled ? { display, change, storageAvailable: snapshot?.available ?? true } : null,
+              layout: enabled ? { display: stored, change, storageAvailable: snapshot?.available ?? true } : null,
               controls,
             }
           : null

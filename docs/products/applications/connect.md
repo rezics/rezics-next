@@ -7,7 +7,58 @@ Connect is a browser extension in development for Chrome 138 or later. Install i
 independently of [REZICS Browser](browser.md) and [Scripts](scripts.md). The
 toolbar action or **Alt+Shift+R** opens the side panel. You can keep clips and
 review exports locally without a REZICS account. Anyone using this browser profile
-can read saved material.
+can read its local material.
+
+## Read a clip on another device
+
+1. In the header choose **Sign in → Use REZICS account**. Allow access to
+   your REZICS site and finish signing in there if asked. Return to Connect.
+2. Select words on a page. In **Web clipper → New clip**, choose
+   **Selected passage**, **Article** or **Site template**. With sync on,
+   new captures start on **My account**. Review the title, text, annotation
+   and tags. Check **Add to Read later** if you want to keep a place.
+   Choose **Save to account**. For the complete source and **Find passage**,
+   choose **On this device → Save on device** instead.
+3. Check the account status in the header. After it says **Synced**, link
+   the same account in Connect on the second device. Open **Web clipper →
+   Saved → My account**. Search **All clips** by words, tag or annotation.
+   Choose **Read later** to resume, or **Highlights** to search a saved
+   highlight note and open that exact occurrence.
+
+**Save place** and saved highlights follow the account. Finish a highlight
+before leaving. Its unfinished note stays in the open view. In **Clip details**,
+edit the title, annotation or tags and choose **Save changes**. **Delete
+account clip** removes this copy and its notes when changes sync. Independent
+device originals and backups stay intact.
+
+**Bring over earlier work.** Choose **Saved → On this device**, open a saved
+article or passage and choose **Review account copy**. Include annotation,
+tags and highlight notes only if you want them. Check the text and choose
+**Save account copy**. To bring over just a few highlights, select them in
+**Highlights → Reading note**, arrange them and check each note to keep.
+Choose **Review account copy** and give the reading a title. The copy keeps
+the chosen order, source numbers and original positions. Its highlights
+are editable. If a passage would span two reading parts, change the order
+or copy the original article.
+
+**What travels.** Account copies include the capture time and omit source
+addresses, link destinations, surrounding text, citation fields beyond the
+title and Subject links. If removing links would disturb saved positions,
+transfer selected highlights instead. Check for private details yourself.
+Connect can refuse recognizable links, handles, sign-in details and chat
+text. Keep sensitive material on this device. Citation-only clips, files,
+templates, sets, conversations and browsing history stay out of clip sync.
+Linking a profile never transfers earlier work by itself.
+
+**If copies differ.** While a loaded account is offline, saved changes can
+wait on this device. Reconnect to open the account again or finish syncing.
+If an open copy changed or disappeared, use **Save separately** to keep your
+version. For two saved versions, choose **Review changes** in the header and
+choose which to keep. **Pause on this device** keeps a local account copy
+until you resume. **Disconnect** hides it here and leaves the website signed
+in. The library holds up to 256 clips, 1 MiB per clip and 4 MiB in total.
+
+The device workflows below start in **Saved → On this device** when linked.
 
 ## Keep a passage in context
 

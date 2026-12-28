@@ -34,6 +34,19 @@
     font-weight: 500;
     color: var(--muted-foreground);
   }
+  @container connect (width < 422px) {
+    .mast[data-account='true'] strong b {
+      @apply sr-only;
+    }
+    .mast[data-account='true'] strong span {
+      @apply text-foreground font-bold;
+    }
+  }
+  @container connect (width < 360px) {
+    .mast[data-account='true'] strong {
+      @apply sr-only;
+    }
+  }
   .modes {
     border-bottom: 1px solid var(--border);
     padding: 0 12px 10px;

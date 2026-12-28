@@ -62,9 +62,9 @@ the draft in memory.
 
 ### Continue on another device
 
-On either page open **Ending guides** and choose **Enable sync** on each device you want to use.
-That decision includes the current account’s existing saved shortlist, private guides, cited sources,
-checklists and preferences on this device. Guest and other account copies stay separate. Saving
+On either page open **Ending guides** to check status, pause or resume on this device.
+Sync starts automatically for the signed-in account’s existing saved shortlist, private guides,
+cited sources, checklists and preferences. Guest and other account copies stay separate. Saving
 updates the device first. While enabled, the [account control](../../../../account-sync/index.tsx)
 syncs saved changes and deletions automatically, including on return or reconnect. Check its status
 before switching devices. **Clear** on the shortlist removes saved entries and preferences and

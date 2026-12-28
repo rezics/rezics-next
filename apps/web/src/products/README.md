@@ -12,10 +12,9 @@ Dialogue, then use the grid next to its name to start **New private note**.
 To restore the usual menu, remove your shortcuts and save.
 
 Guest [shortcuts](shortcuts.tsx) stay in this browser on this site. Signing
-in opens a separate menu for that account. To use it on another device,
-enable account sync beside **Shortcuts** on Products on each device.
-This lets sync include that account's existing menu here. Without consent
-or access to account sync, your changes stay local.
+in opens a separate menu for that account. Its saved order syncs by
+default. Check status, pause or resume beside **Shortcuts** on Products.
+When paused or without access to account sync, your changes stay local.
 
 Save works offline while your account is available. Return to Products or
 open a product menu when connected. The [sync adapter](shortcut-sync.tsx)

@@ -5,6 +5,9 @@ ProseMirror schemas. It requires no REZICS account, service, database, RDF graph
 or browser. The package contains TypeScript ESM source, usable in Bun and
 TypeScript bundlers; its JSON Schemas are language-independent.
 
+Use `@rezics/document/snapshot` to validate, normalize and serialize existing documents.
+The root entry adds ID creation and import helpers for text, Markdown and the DOM.
+
 ## Profiles
 
 The shared structure is ProseMirror JSON: nodes have `type`, optional `attrs`

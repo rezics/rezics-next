@@ -35,9 +35,11 @@ import {
 import { resourceIcon, Resources } from './Resources';
 import { destinations } from './destinations';
 import { Layouts, RestoreLayout, SplitDialog } from './Layouts';
+import { SiteSets } from './SiteSets';
 import { supportsSplit } from './pairing';
 import { Notes } from './Notes';
 import { NewNoteDrafts } from './NewNote';
+import { AccountEntry, useShelf, WorkspaceAccount } from './WorkspaceAccount';
 import { createWorkspaceTab } from './tabMembership';
 import { Agents, useTasks } from './Agents';
 import { SiteBatch } from './SiteBatch';
@@ -179,15 +181,17 @@ export function Workspace(props: WorkspaceProps) {
     for (const id of sections.keys()) if (!props.spaces.some((space) => space.id === id)) sections.delete(id);
   }, [props.spaces, sections]);
   return (
-    <NewNoteDrafts space={props.space} spaces={props.spaces}>
-      <SpaceView
-        key={props.space.id}
-        {...props}
-        visited={sections}
-        noteReview={noteReview}
-        onNoteReview={setNoteReview}
-      />
-    </NewNoteDrafts>
+    <WorkspaceAccount>
+      <NewNoteDrafts space={props.space} spaces={props.spaces}>
+        <SpaceView
+          key={props.space.id}
+          {...props}
+          visited={sections}
+          noteReview={noteReview}
+          onNoteReview={setNoteReview}
+        />
+      </NewNoteDrafts>
+    </WorkspaceAccount>
   );
 }
 
@@ -200,11 +204,12 @@ function SpaceView({
   onNoteReview,
 }: WorkspaceProps & { visited: Map<string, Section>; noteReview?: string; onNoteReview: (id?: string) => void }) {
   const mobile = useIsMobile();
+  const shelf = useShelf();
   const [view, setSection] = useState<Section | { question: string; source?: chrome.tabs.Tab }>(
     visited.get(space.id) ??
       (location.search === '?section=files'
         ? 'Files'
-        : location.search === '?section=knowledge'
+        : new URLSearchParams(location.search).get('section') === 'knowledge'
           ? 'Knowledge'
           : 'Home'),
   );
@@ -277,14 +282,15 @@ function SpaceView({
       icon: Clock3,
       action: () => run(() => openVault('authenticator')),
     },
-    { title: 'REZICS Account', icon: CircleUserRound, action: () => run(() => openVault('account')) },
   ];
-  const { live, links, notes } = destinations(space, tabs.tabs, run);
+  const vaultAccount = { title: 'Vault account', icon: CircleUserRound, action: () => run(() => openVault('account')) };
+  const { live, links, notes } = destinations(space, tabs.tabs, run, shelf.active?.notes);
   const commands: Command[] = [
     ...shortcuts,
     { title: 'Switch workspace', icon: LayoutGrid, action: () => setPicker(true) },
     { title: 'Check for updates', icon: ArrowUpRight, action: () => setUpdates(true) },
     ...vault,
+    vaultAccount,
     ...sections.map(({ title, icon }) => ({ title: sectionLabel(title), icon, action: () => setSection(title) })),
     ...live,
     ...notes,
@@ -336,7 +342,7 @@ function SpaceView({
   const commandBar = (
     <CommandBar
       spaceId={space.id}
-      key={section}
+      key={section + shelf.key}
       run={run}
       commands={commands}
       ask={section === 'Agents' ? undefined : (question) => setSection({ question })}
@@ -385,15 +391,16 @@ function SpaceView({
                   onClick={item.action}
                   size="icon"
                   className={
-                    'ui-touch-target lg:w-auto lg:gap-1 lg:px-1.5' + (item.hideOnNarrow ? ' max-[380px]:hidden' : '')
+                    'ui-touch-target ' + (item.hideOnNarrow ? 'max-[380px]:hidden' : 'lg:w-auto lg:gap-1 lg:px-1.5')
                   }
                   title={item.title}
                   aria-label={item.title}
                 >
                   <item.icon />
-                  {item.label && <span className="hidden lg:inline">{item.label}</span>}
+                  {item.label && !item.hideOnNarrow && <span className="hidden lg:inline">{item.label}</span>}
                 </Button>
               ))}
+              <AccountEntry compact={mobile} />
             </>
           }
         >
@@ -469,10 +476,13 @@ function SpaceView({
               </section>
               {mobile && resources}
               {section === 'Home' && <Layouts space={space} tabs={tabs.tabs} />}
+              {section === 'Home' && shelf.personal && (
+                <SiteSets key={shelf.personal.owner} space={space} personal={shelf.personal} />
+              )}
               {section === 'Home' && notes.length > 0 && (
                 <section>
                   <div className="section-head">
-                    <h2>Recent notes</h2>
+                    <h2>{shelf.active ? 'Recent account notes' : 'Recent notes'}</h2>
                     <Button variant="ghost" className="ui-control" onClick={() => setSection('Knowledge')}>
                       All notes <ArrowUpRight />
                     </Button>
@@ -510,7 +520,7 @@ function SpaceView({
         {layout && (
           <RestoreLayout space={space} tabs={tabs.tabs} layout={layout} close={() => restoreLayout(undefined)} />
         )}
-        {section === 'Knowledge' && <Notes space={space} run={run} onReview={onNoteReview} />}
+        {section === 'Knowledge' && <Notes key={shelf.key} space={space} run={run} onReview={onNoteReview} />}
 
         {section === 'Files' && (
           <section>
@@ -591,6 +601,16 @@ function SpaceView({
             <Button variant="ghost" type="button" onClick={() => changeSpace('create')}>
               <Plus />
               New workspace
+            </Button>
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={() => {
+                setPicker(false);
+                vaultAccount.action();
+              }}
+            >
+              <CircleUserRound /> Vault account
             </Button>
           </div>
           {trustedPage(workspacePage) && (

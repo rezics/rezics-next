@@ -181,6 +181,18 @@ export function Root({ children }: { children: ReactNode }) {
   const platformClosed = useRouterState({
     select: (state) => state.matches.some((match) => match.status === 'error' && isPlatformClosedError(match.error)),
   });
+  useEffect(() => {
+    if (session !== 'signed-in' || !reader || platformClosed) return;
+    const lifetime = new AbortController();
+    void import('../account-sync/dispatcher')
+      .then(({ watchAccount }) => {
+        if (!lifetime.signal.aborted) watchAccount(reader, lifetime.signal);
+      })
+      .catch(() => {
+        /* Individual editors still sync while the account summary is unavailable. */
+      });
+    return () => lifetime.abort();
+  }, [session, reader, platformClosed]);
   const rereadPage = useRouterState({
     select: (state) =>
       (state.matches.length === 1 && state.matches[0]?.status !== 'error') ||

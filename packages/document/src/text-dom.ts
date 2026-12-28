@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { DOMParser, type TagParseRule } from 'prosemirror-model';
-import { documentVersion, normalizeDocument, textDocumentSchema, withDocumentIds } from './snapshot.ts';
-import type { DocumentNode, DocumentSnapshot } from './types.ts';
+import { withDocumentIds } from './input.ts';
+import {
+  documentVersion,
+  normalizeDocument,
+  textDocumentSchema,
+  type DocumentNode,
+  type DocumentSnapshot,
+} from './snapshot.ts';
 
 const language = (element: HTMLElement) => ({ lang: element.getAttribute('lang'), dir: element.getAttribute('dir') });
 const rules: TagParseRule[] = [

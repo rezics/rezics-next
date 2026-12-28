@@ -13,6 +13,6 @@
   "permissions": ["storage", "alarms", "tabs", "tabGroups", "search", "nativeMessaging", "scripting", "sidePanel"],
   "optional_host_permissions": ["https://*/*", "http://127.0.0.1/*"],
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; object-src 'none'; frame-src 'none'; connect-src http://127.0.0.1:11434 https://updates.rezics.com; base-uri 'none'"
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; object-src 'none'; frame-src 'none'; connect-src http://127.0.0.1:11434 https://updates.rezics.com https://rezics.com; base-uri 'none'"
   }
 }

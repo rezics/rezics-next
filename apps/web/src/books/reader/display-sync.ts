@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import type { SyncAdapter } from '../../account-sync';
 import { bookTextSizes, type BookDisplay } from './display-values';
 
-// Each choice has an independent revision. Missing choices always use neutral defaults.
+// Each choice has an independent revision. Unspecified choices have no account record.
 const choices = v.strictObject({
   size: v.exactOptional(v.picklist(bookTextSizes)),
   width: v.exactOptional(v.picklist(['narrow', 'standard', 'wide'])),

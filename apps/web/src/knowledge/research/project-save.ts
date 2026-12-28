@@ -116,7 +116,6 @@ export function useResearchProject(session: BrowserSession, comparison: WorkingC
     store,
     active,
     issue,
-    visitor: owner === 'visitor',
     saved: !!active && !changed && !writing && !error,
     saving: writing || (!!active && changed && !issue),
     retry: () => setError(undefined),

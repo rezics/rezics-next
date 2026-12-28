@@ -1,3 +1,5 @@
+import { companionPath } from '@rezics/account-sync/identity';
+import { companionRequest } from './account-sync/companion.server';
 import { env, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
 import { authRequest } from './session/routes.ts';
@@ -495,6 +497,14 @@ async function fetchRequest(request: Request, zoneReadAdmitted: boolean): Promis
     );
   }
   const sessionEnv = env as Partial<SessionEnv>;
+  if (url.pathname === companionPath) {
+    const refused = await limitRead(
+      request,
+      env as typeof env & ReadRateLimitEnv,
+      `account-companion:${readLimitKey(request)}`,
+    );
+    return refused ?? companionRequest(request, sessionEnv);
+  }
   if (url.pathname === desktopBookDownloadViewerPath) {
     const refused = await limitRead(
       request,

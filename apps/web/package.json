@@ -25,6 +25,7 @@
     "test:host": "bun scripts/check.ts --host"
   },
   "dependencies": {
+    "@rezics/account-sync": "workspace:*",
     "@base-ui/react": "1.10.0",
     "@cloudflare/vite-plugin": "2.2.3",
     "@cloudflare/workers-types": "5.20261223.1",
