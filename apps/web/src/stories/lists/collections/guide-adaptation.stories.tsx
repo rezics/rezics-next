@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   guidePath,
   previousPath,
+  preparationPath,
   prepareAdaptation,
   student,
   returnsToPlan,
@@ -17,7 +18,10 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-function guide(scenario: Parameters<typeof prepareAdaptation>[0]): Story {
+function guide(
+  scenario: Parameters<typeof prepareAdaptation>[0],
+  path = returnsToPlan(scenario) ? previousPath : guidePath,
+): Story {
   const prepareFixture = () => {
     const release = prepareStoryServerRequests();
     const clear = prepareAdaptation(scenario)();
@@ -29,7 +33,7 @@ function guide(scenario: Parameters<typeof prepareAdaptation>[0]): Story {
   return {
     render: () => (
       <PageStory
-        path={returnsToPlan(scenario) ? previousPath : guidePath}
+        path={path}
         visitor="Signed In"
         credentialMode="session"
         accountId={student}
@@ -45,6 +49,10 @@ export const ReorderedDuringReview = guide('changed');
 export const WithdrawnReading = guide('withdrawn');
 export const InterruptedCreation = guide('interrupted');
 
+// Save a question in the first story and revisit it in the second using the same browser.
+export const PrepareSecondReading = guide('preparation', preparationPath);
+export const PreparedReadingMoved = guide('prepared');
+export const GuideHiddenWhileAdding = guide('hidden');
 export const OneMonthLater = guide('month');
 export const GuideNowPrivate = guide('private');
 export const ComparisonUnavailable = guide('access');

@@ -81,7 +81,7 @@ export function CopyReadingNote({
       <Textarea
         id={id}
         rows={2}
-        className="max-h-48 min-h-16 min-w-0 field-sizing-fixed"
+        className="max-h-48 min-h-16 min-w-0"
         value={draft.note}
         onChange={(event) => change(event.currentTarget.value)}
         {...collectionTextInputAttributes(field)}

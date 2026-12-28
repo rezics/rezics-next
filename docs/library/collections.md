@@ -250,7 +250,9 @@ explicit action. [Local session operations](../../apps/web/src/library/collectio
 hold up to 12 across guides in this browser. Each stores the guide and entry IDs,
 target family and ID, guide and item titles, chapter, day, completion and up to
 500 characters of personal text. Anyone using the browser can see them. Clearing
-site data loses them. Never put these answers in a guide, prompt, link or calendar.
+site data loses them. Keep these answers out of guides, prompts, links and calendars.
+A reader can [reuse their question](#reuse-a-saved-question) in a separate private
+draft by explicitly adding the text to their own note.
 
 **Saved readings** lists snapshots by saved day, even before today. Check one
 exact public occurrence on request. A missing reading leaves its local copy
@@ -370,6 +372,30 @@ disclosure is checked again. The optional review requires the curator's own priv
 Recheck reader and anonymous source access and live member disclosure. Bind continuation to
 both revisions. Source withdrawal conceals the attribution and leaves the independent Collection
 and its editable members with their owner.
+
+#### Reuse a saved question
+
+In **Review guide changes**, choose the readings and preview the new private
+list. For a [repeated reading](../research/product-visits/guidecontinuity.md)
+compare the original selection number, current assignment and editable note.
+**Review question saved in this browser** shows the [local preparation](#preparing-for-one-reading)
+for just that visit. On a shared browser check whose question it is. **Add to
+my note** appends the text on a new line. Undo the addition or edit the draft
+before creating the list. Returning to selection keeps the edited note. Only
+creating the new list sends the text as an ordinary note. Anyone the reader
+later shares the list with can read it.
+
+Offer this only for a surviving pair in the admitted preview. Match the public
+Collection, occurrence, typed target, chapter and day. A changed prompt can be
+reviewed. If the chapter or date changed, revisit the reading and explicitly
+save the revised assignment first. Skip changed or unavailable destinations,
+extra readings, blank questions, duplicates and scheduled notes. Never create
+a schedule from an answer. Keep the entire note within 1,000 characters.
+
+Before revealing or appending, repeat the owner comparison and check the local
+save again. A lost comparison hides the source and leaves the personal draft
+recoverable. Reopen the preview for a changed local answer. Leave both existing
+lists, the browser save, completion, private reading marks and discussion alone.
 
 ### Preview, publish and discover
 
