@@ -1,14 +1,43 @@
 ---
 title: "Notes"
-description: "Keep a copy before signing in, save a private memo or develop it in a notebook."
+description: "Keep memos in this browser, choose private copies for an account or develop an idea in a notebook."
 ---
 
 Open **Notes** at `/knowledge` and start writing. A note needs no title.
 
 ## Try Notes before signing in
 
-Your writing stays on the open page. Before leaving, reloading or signing in,
-choose **Keep a copy**. Reveal spoilers before reviewing either format.
+Write a first line you will recognize. Each new memo stays on this page until
+you choose **Keep in this browser** and confirm. Wait for **Saved in this browser**
+before leaving. Further edits to that memo save automatically. Choose **New memo**
+to start another. To write without saving, leave the new memo on the page.
+
+Use a browser profile you trust. Anyone using it can read these memos, including
+links and spoilers. They are unencrypted and do not sync. Clearing site data
+or closing a private browsing session can erase them. Keep a file for important work.
+
+Open **This browser** to find a memo again. Search by words in the body, even
+when two first lines match. Search skips spoilers. Open a result to edit or
+choose **Delete from this browser** to remove it permanently. If another tab
+changed the memo, keep your edits as a new memo before opening the latest version.
+
+### Copy selected memos into your account
+
+Sign in using the same browser profile. In **Notes**, open **This browser**.
+If the tools are collapsed, choose **More** first. Check the account ID and select up to ten memos.
+Choose **Review selection**. Review any spoilers and choose separately for
+each memo whether to include link destinations. **Save private copies** adds
+the chosen memos to your account. Open them in Recent. Your originals stay in
+the browser. Edits to either copy stay separate. After all copies are saved,
+use **Delete from this browser** on an individual original to remove it.
+Check any links you left out first. A newer browser edit prevents removal.
+
+If a reply was lost, retry the same action before continuing with the rest.
+Leaving the review loses that retry. Check Recent before making another copy.
+
+### Keep a file instead
+
+Choose **Keep a copy**. Reveal spoilers before reviewing either format.
 Anyone with the file or clipboard contents can read them.
 
 - **REZICS document JSON** keeps formatting, paragraphs, line breaks and
@@ -23,7 +52,7 @@ Download the file and check that it arrived. If it does not arrive, choose
 If copying fails, use **Select all text** and copy manually. Choose **I have
 my copy** after checking it. Make a fresh copy after any changes.
 
-Signing in clears the visitor note. In Notes, open **Import & export** and
+To use the file after signing in, open **Import & export** in Notes and
 choose **Import files**. Pick the saved file on its own. Review its contents
 and choose again whether to include any link destinations. Select the note
 and choose **Save page**. Open the new private memo in Recent.

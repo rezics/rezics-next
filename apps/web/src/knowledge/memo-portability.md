@@ -50,9 +50,39 @@ the latest version if you still need it. Retrying a failed read checks that file
 Neither action writes to the originals.
 For notebooks, use the separate [native backup and restore](restore-panel.tsx) controls.
 
+## Browser memos
+
+Each new [visitor memo](memo-visitor.tsx) starts in memory. Keeping one opens
+[IndexedDB](memo-device-store.ts) on this origin after explicit confirmation.
+The site can hold 128 memos, 1 MiB each and 8 MiB in total. Keep one validated
+Text snapshot, a random ID and version and the last write time per memo.
+The visitor file reader rejects mentions and unsupported destinations. A failed
+validation or write leaves the editor and the last saved version intact.
+Never fall back to localStorage or upload a failed save.
+
+The [writer](memo-device-draft.ts) serializes automatic saves of the active
+memo. Check the previous version and replace or delete in one transaction.
+Use Blob sizes for the aggregate limit. Opening [This browser](memo-device-list.tsx)
+reads at most 128 local snapshots to find visible text across the whole list.
+Search excludes concealed runs and pages results ten at a time.
+
+On sign-in nothing is selected. The [review](memo-device-import.tsx) prepares
+at most ten private creates. Check the displayed account against the binding
+and recheck each local version before sending. Link labels travel by default.
+Keep retry credentials only in the active visit. A lost reply stops the batch.
+After acknowledgement, removing one original still requires an exact version
+and separate confirmation.
+
+[Standard Notes](https://standardnotes.com/help/59/can-i-use-standard-notes-totally-offline)
+offers offline writing and a passcode. Here a returning visitor needs the site
+and the same browser profile. Browser storage is readable by others using it.
+[Memos import](https://github.com/usememos/memos/blob/d45e355dfd0b7c292b8e25dfdbf005816b562613/server/api/test/memo_export_test.go)
+can distinguish replacing and skipping by existing identities. A browser memo
+has no account identity. Copying it again can create a duplicate.
+
 ## Keep a visitor's note
 
-**Keep a copy** in the [visitor editor](memo-visitor.tsx) offers one unsaved note.
+**Keep a copy** in the [visitor editor](memo-visitor.tsx) offers the current memo.
 Use [REZICS document JSON](memo-text-file.ts) to keep the Text structure or
 plain text to keep just words and breaks. The [two forecasts](../../../../docs/research/product-visits/visitorfile.md)
 show why these choices can give different results. Neither file is encrypted.

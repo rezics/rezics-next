@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Monitor } from 'lucide-react';
+import { ArrowLeft, Check, Monitor, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -10,7 +10,7 @@ import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { MemoIntent } from './memo';
 import { deviceCopy } from './memo-device-copy';
 import { DeviceList, type DeviceSelection } from './memo-device-list';
-import { readDeviceMemo } from './memo-device-store';
+import { changeDeviceMemo, readDeviceMemo, type DeviceEntry } from './memo-device-store';
 import { MemoFileLinks } from './memo-file-links';
 import type { MemoOperations } from './memo-workspace';
 import { knowledgeControl } from './workspace';
@@ -38,6 +38,8 @@ function DeviceChooser({ operations, accountId, locale, disabled, onImported }: 
   const [links, setLinks] = useState(new Set<string>());
   const [revealed, setRevealed] = useState(new Set<string>());
   const [saved, setSaved] = useState(new Set<string>());
+  const [removing, setRemoving] = useState<DeviceEntry>();
+  const [removed, setRemoved] = useState(new Set<string>());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<Retry>();
@@ -56,6 +58,8 @@ function DeviceChooser({ operations, accountId, locale, disabled, onImported }: 
     setRows(undefined);
     setError('');
     setSaved(new Set());
+    setRemoving(undefined);
+    setRemoved(new Set());
     setRevealed(new Set());
     setLinks(new Set());
   }
@@ -153,6 +157,22 @@ function DeviceChooser({ operations, accountId, locale, disabled, onImported }: 
     }
   }
 
+  async function removeOriginal(entry: DeviceEntry) {
+    if (entry !== removing || !saved.has(entry.id) || job.current || disabled || !current()) return;
+    const controller = new AbortController();
+    job.current = controller;
+    const active = () => job.current === controller && current();
+    setBusy(true);
+    setError('');
+    const result = await changeDeviceMemo({ remove: entry }, active);
+    if (!active()) return;
+    job.current = null;
+    setBusy(false);
+    setRemoving(undefined);
+    if (result.state === 'removed') setRemoved((previous) => new Set(previous).add(entry.id));
+    else setError(result.state === 'changed' ? copy.outdated : copy.unavailable);
+  }
+
   const remaining = (rows?.length ?? 0) - saved.size;
   const concealed = rows?.some(({ entry }) => entry.concealed && !revealed.has(entry.id));
   return (
@@ -206,6 +226,12 @@ function DeviceChooser({ operations, accountId, locale, disabled, onImported }: 
                 <ol className="divide-y divide-border">
                   {rows.map(({ entry, note }, index) => {
                     const done = saved.has(entry.id);
+                    if (removed.has(entry.id))
+                      return (
+                        <li role="status" className="py-3" key={entry.id}>
+                          {index + 1} · {m.notes_import_saved()} · {copy.deleted}
+                        </li>
+                      );
                     return (
                       <li className="min-w-0 space-y-2 py-3" key={entry.id}>
                         <div className="flex flex-wrap items-center gap-2 font-medium">
@@ -243,6 +269,41 @@ function DeviceChooser({ operations, accountId, locale, disabled, onImported }: 
                                 }}
                               />
                             )}
+                            {done &&
+                              !remaining &&
+                              (removing === entry ? (
+                                <div className="space-y-2">
+                                  <p>{copy.confirm}</p>
+                                  <div className="flex flex-wrap gap-2">
+                                    <Button
+                                      variant="outline"
+                                      className={knowledgeControl}
+                                      disabled={busy}
+                                      onClick={() => setRemoving(undefined)}
+                                    >
+                                      {m.editor_cancel()}
+                                    </Button>
+                                    <Button
+                                      variant="destructive"
+                                      className={knowledgeControl}
+                                      disabled={busy || disabled}
+                                      onClick={() => void removeOriginal(entry)}
+                                    >
+                                      {copy.remove}
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <Button
+                                  variant="ghost"
+                                  className={knowledgeControl}
+                                  disabled={busy || disabled || !!removing}
+                                  onClick={() => setRemoving(entry)}
+                                >
+                                  <Trash2 aria-hidden />
+                                  {copy.remove}
+                                </Button>
+                              ))}
                           </>
                         )}
                       </li>
@@ -252,7 +313,7 @@ function DeviceChooser({ operations, accountId, locale, disabled, onImported }: 
                 <p role="status" ref={notice}>
                   {error || m.notes_import_totals({ total: rows.length, saved: saved.size })}
                 </p>
-                {busy ? (
+                {busy && !removing ? (
                   <Button className={knowledgeControl} variant="outline" onClick={() => job.current?.abort()}>
                     {m.notes_import_stop()}
                   </Button>
@@ -261,7 +322,7 @@ function DeviceChooser({ operations, accountId, locale, disabled, onImported }: 
                     {retry ? m.knowledge_private_retry_exact() : copy.save + ' (' + remaining + ')'}
                   </Button>
                 ) : (
-                  <Button className={knowledgeControl} onClick={close}>
+                  <Button className={knowledgeControl} disabled={busy} onClick={close}>
                     {m.editor_workbench_close()}
                   </Button>
                 )}

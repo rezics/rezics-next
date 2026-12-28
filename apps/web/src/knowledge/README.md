@@ -19,18 +19,25 @@ a published revision.
 
 Only the bare Notes entry offers a temporary editor to a confirmed signed-out
 reader. The [composer](memo-composer.tsx) shares the same text editor, modes and
-shortcuts with private writing. The [visitor](memo-visitor.tsx) holds a single
-draft in memory. It receives no account operations. A page exit, session change
+shortcuts with private writing. The [visitor](memo-visitor.tsx) starts with one
+draft in memory and receives no account operations. A page exit, session change
 or language change retires that visit. Keep the sign-in return address free of
 draft content, identifiers and transfer state.
+
+**Keep in this browser** opts just this memo into [local storage and automatic saves](memo-portability.md#browser-memos).
+Open **This browser** to read the local list. A member must also open it
+explicitly. The [account review](memo-device-import.tsx) can create selected private
+copies under the current reader's grants. Removal of a copied original requires
+a separate confirmation and a matching local version.
 
 [Keep a copy](memo-portability.md#keep-a-visitors-note) checks the actual UTF-8
 Text JSON or TXT through the local import reader before enabling download.
 Link destinations need a separate choice on export and import. A blocked delivery
 leaves the complete file contents selectable. Only the writer can confirm they kept a
-copy. The next edit renews the departure warning. In the [Visitor
-story](../stories/content/knowledge/knowledge-memos.stories.tsx), keep a file
-and open it in the signed-in Recent story to review the round trip.
+copy. The next unsaved edit renews the departure warning. In the [Visitor
+story](../stories/content/knowledge/knowledge-memos.stories.tsx), keep two memos
+with the same first line. In the signed-in Recent story review just one and open
+the new private copy.
 
 ## Find and resume a memo
 

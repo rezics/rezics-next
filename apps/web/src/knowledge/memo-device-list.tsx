@@ -28,22 +28,26 @@ type Props = {
 );
 
 function summary(entry: DeviceEntry, query: string, date: Intl.DateTimeFormat) {
-  const [first] = entry.text.split('\n', 1);
-  const start = Math.max(0, entry.text.toLowerCase().indexOf(query) - 36);
+  const first = entry.text.split('\n', 1)[0] ?? '';
+  const hit = query ? entry.text.toLowerCase().indexOf(query) : -1;
+  // Do not show a truncated copy of the heading as the start of a body match.
+  const body = hit >= 24 && hit < first.length ? 0 : first.length;
+  const start = Math.max(body, hit - 20);
+  const excerpt = entry.text.slice(start, start + 240).trim();
   return (
     <span className="block min-w-0 flex-1 text-start text-sm [overflow-wrap:anywhere]">
       <span dir="auto" className="line-clamp-1 font-medium">
         {first || m.editor_behavior_spoiler()}
       </span>
-      {entry.text !== first || start > 0 ? (
+      {excerpt && (
         <span dir="auto" className="line-clamp-2 font-normal">
-          {start > 0 ? '…' : ''}
-          {entry.text.slice(start || (first?.length ?? 0), start + 240).trim()}
+          {start > body ? '…' : ''}
+          {excerpt}
         </span>
-      ) : null}
+      )}
       <span className="block text-xs font-normal text-muted-foreground">
         {date.format(entry.updated)}
-        {entry.concealed && ' · ' + m.editor_behavior_spoiler()}
+        {entry.concealed && first && ' · ' + m.editor_behavior_spoiler()}
       </span>
     </span>
   );
@@ -76,7 +80,7 @@ export function DeviceList({ current, locale, open, review }: Props) {
       active.current = false;
     };
   }, [request]);
-  const date = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
+  const date = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }), [locale]);
   const needle = input.trim().toLowerCase();
   const matches = useMemo(() => {
     if (result?.state !== 'ready') return [];
@@ -121,7 +125,8 @@ export function DeviceList({ current, locale, open, review }: Props) {
         </Button>
       </div>
     );
-  if (!result.items.length) return <p role="status">{result.skipped ? copy.skipped : copy.empty}</p>;
+  if (!result.items.length)
+    return <p role="status">{result.skipped ? copy.skipped : review ? m.knowledge_memo_empty() : copy.empty}</p>;
   const start = (page - 1) * memoPortableLimit;
   return (
     <div className="min-w-0 space-y-3 text-sm">
@@ -135,6 +140,7 @@ export function DeviceList({ current, locale, open, review }: Props) {
           type="search"
           value={input}
           autoComplete="off"
+          maxLength={128}
           spellCheck={false}
           aria-label={m.notes_workspace_search()}
           placeholder={m.notes_workspace_search()}
