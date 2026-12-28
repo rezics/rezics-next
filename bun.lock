@@ -523,6 +523,7 @@
         "recheck": "4.6.2",
         "spdx-license-ids": "3.0.24",
         "typebox": "1.4.13",
+        "valibot": "1.6.0",
       },
       "devDependencies": {
         "@rezics/composition": "workspace:*",

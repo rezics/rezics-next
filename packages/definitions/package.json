@@ -26,6 +26,7 @@
     "./vndb-work-tag-snapshot": "./src/vndb-work-tag-snapshot.ts",
     "./media-import": "./src/media-import.ts",
     "./knowledge-media": "./src/knowledge-media.ts",
+    "./research-table": "./src/research-table.ts",
     "./slug": "./src/slug.ts",
     "./catalogue": {
       "browser": "./src/catalogue.ts",
@@ -54,6 +55,7 @@
     "canonicalize": "5.1.0",
     "recheck": "4.6.2",
     "typebox": "1.4.13",
+    "valibot": "1.6.0",
     "@rezics/document": "workspace:*",
     "@rezics/filter": "workspace:*",
     "spdx-license-ids": "3.0.24"
