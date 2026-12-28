@@ -95,9 +95,25 @@ The [selection](parallel-writing.ts) carries a title and unmarked text in existi
 paragraphs or headings by exact block ID. It retains current block attributes, order and
 document details. The writing projection stays in memory and uses the same size and change
 limits as draft recovery. If any part cannot be represented, keep the draft open and reconcile
-manually. This includes local moves, insertions in the middle, deletions, formatting and
-metadata edits, missing or incompatible destinations and edits to reference source blocks.
+manually. This includes local moves, deletions, formatting and metadata edits, missing or
+incompatible destinations and edits to reference source blocks.
 See the [two-writer example](../../../../docs/research/product-visits/parallelnotes.md).
+
+### Keep paragraphs between two saved blocks
+
+Insert one group of plain paragraphs between two existing paragraphs or headings.
+After a conflict, open **Choose edits to keep**. The first checkbox covers the entire
+group. Read the saved blocks above and below it. Their numbers come from the current
+save, so another writer’s earlier insertion can shift both numbers. Clear the box
+to omit the group while keeping other edits. Use **Preview** to check both writers’
+instructions in order before saving. See [the two pier calls](../../../../docs/research/product-visits/keepmiddle.md).
+
+Both neighbors must have visible plain text and keep their original block IDs, type,
+attributes and wording in both versions. They must still be adjacent in the current
+save. If someone inserted at the same spot, replaced a neighbor with identical words
+under a different ID or changed either block, compare the versions manually. A reference
+on either neighbor, a second group or an insertion before the first block also stops
+selective review. Your draft stays open while access continues.
 
 ### Keep new paragraphs at the end
 
