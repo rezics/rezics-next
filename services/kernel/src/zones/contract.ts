@@ -144,8 +144,8 @@ export function ZonePublicSchema() {
         id: routedUuidSchema,
         revision: revisionSchema,
         labels: publicLabelsSchema(),
-        // Null preserves explicit naming when its language is withheld; omission means legacy.
-        primaryLanguage: t.Optional(t.Union([ZonePrimaryLanguageSchema(), t.Null()])),
+        // The primary language can be withheld independently of individual translations.
+        primaryLanguage: t.Union([ZonePrimaryLanguageSchema(), t.Null()]),
         visibility: visibilitySchema,
         appearance: appearanceSchema(),
         headerMode: headerModeSchema(),
@@ -249,13 +249,13 @@ const compositionDocumentSchema = t.Unsafe<CompositionDocument>(
     closed,
   ),
 );
-function zoneStarterSchema() {
-  return memoizedValue(zoneStarterSchema, () =>
+function zoneConfigurationSchema() {
+  return memoizedValue(zoneConfigurationSchema, () =>
     t.Unsafe<ZoneConfiguration>(
       t.Object(
         {
           labels: configurationLabelsSchema(),
-          primaryLanguage: t.Optional(ZonePrimaryLanguageSchema()),
+          primaryLanguage: ZonePrimaryLanguageSchema(),
           headerMode: headerModeSchema(),
           avatarMediaId: t.Optional(routedUuidSchema),
           headerArtworkMediaId: t.Optional(routedUuidSchema),
@@ -287,7 +287,7 @@ const mountsSchema = t.Array(routedUuidSchema, { maxItems: MAX_ZONE_MOUNTS, uniq
 /** Complete create command input, before registry and saved-filter validation. */
 export function ZoneCreateInputSchema() {
   return memoizedValue(ZoneCreateInputSchema, () =>
-    t.Object({ configuration: zoneStarterSchema(), mounts: mountsSchema, visibility: visibilitySchema }, closed),
+    t.Object({ configuration: zoneConfigurationSchema(), mounts: mountsSchema, visibility: visibilitySchema }, closed),
   );
 }
 
@@ -301,7 +301,7 @@ export function ZoneDuplicateInputSchema() {
 /** Complete configure command input, before registry and saved-filter validation. */
 export function ZoneConfigureInputSchema() {
   return memoizedValue(ZoneConfigureInputSchema, () =>
-    t.Object({ configuration: zoneStarterSchema(), mounts: mountsSchema }, closed),
+    t.Object({ configuration: zoneConfigurationSchema(), mounts: mountsSchema }, closed),
   );
 }
 
@@ -337,7 +337,7 @@ export function ZoneConfigurationResponseSchema() {
     t.Object(
       {
         zone: ZoneOwnedSchema(),
-        configuration: zoneStarterSchema(),
+        configuration: zoneConfigurationSchema(),
         mounts: mountsSchema,
       },
       closed,

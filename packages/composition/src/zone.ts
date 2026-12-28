@@ -11,7 +11,7 @@ import { validateComposition } from './validate.ts';
 
 import { ZONE_IMAGE_PURPOSES } from './zone-media.ts';
 import { UI_LOCALES, type ZoneLanguage } from './zone-language.ts';
-export { UI_LOCALES, zonePrimaryLanguage, pickZoneName, type ZoneLanguage } from './zone-language.ts';
+export { UI_LOCALES, pickZoneName, type ZoneLanguage } from './zone-language.ts';
 
 export const MAX_ZONE_PAGES = 16;
 export const MAX_ZONE_PAGE_ALIASES = 16;
@@ -56,7 +56,7 @@ export type ZoneStarter = {
 /** Zone settings and authored pages share one versioned configuration. */
 export type ZoneConfiguration = Omit<ZoneStarter, 'labels'> & {
   labels: Partial<Record<ZoneLanguage, string>>;
-  primaryLanguage?: ZoneLanguage;
+  primaryLanguage: ZoneLanguage;
   headerMode?: ZoneHeaderMode;
   avatarMediaId?: string;
   headerArtworkMediaId?: string;
@@ -160,7 +160,7 @@ function validateZoneEnvelope(
     if (scopeOverLimit) add('/scope', 'limit');
 
     const primary = saved ? value.primaryLanguage : undefined;
-    if (primary !== undefined && (typeof primary !== 'string' || !LOCALE_KEYS.has(primary)))
+    if (saved && (typeof primary !== 'string' || !LOCALE_KEYS.has(primary)))
       add('/primaryLanguage', 'invalid');
     if (saved && value.headerMode !== undefined && !isZoneHeaderMode(value.headerMode)) add('/headerMode', 'invalid');
     if (saved) {
@@ -190,7 +190,7 @@ function validateZoneEnvelope(
       for (const locale of UI_LOCALES) {
         const pointer = join('/labels', locale);
         if (!Object.hasOwn(labels, locale)) {
-          if (primary === undefined || primary === locale) add(pointer, 'invalid');
+          if (!saved || primary === locale) add(pointer, 'invalid');
           continue;
         }
         const label = labels[locale];

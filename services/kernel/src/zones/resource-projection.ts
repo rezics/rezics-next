@@ -67,9 +67,7 @@ export function zonePublic(row: ZoneHead): ZonePublic {
     id: row.id,
     revision: row.revision,
     labels,
-    ...(configuration.primaryLanguage
-      ? { primaryLanguage: zoneWithheld(row, '/primaryLanguage') ? null : configuration.primaryLanguage }
-      : {}),
+    primaryLanguage: zoneWithheld(row, '/primaryLanguage') ? null : configuration.primaryLanguage,
     visibility: row.visibility,
     appearance,
     ...(configuration.headerMode && !zoneWithheld(row, '/headerMode') ? { headerMode: configuration.headerMode } : {}),
