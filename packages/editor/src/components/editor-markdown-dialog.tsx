@@ -12,6 +12,13 @@ import { reviewMarkdown, type prepareMarkdownInsertion } from './editor-markdown
 import { editorLabel, type EditorSourceLabels } from './editor-workbench-labels.ts';
 import type { RichTextEditorLabels } from './editor-labels.ts';
 
+type Failure = 'markdownStale' | 'markdownDeclined' | 'markdownInvalid' | 'markdownLimit';
+
+// A host status update must not steal focus from a review action.
+function focusPreview(node: HTMLDivElement | null) {
+  node?.focus();
+}
+
 export function MarkdownDialog({
   editor,
   target,
@@ -30,26 +37,30 @@ export function MarkdownDialog({
   const composing = useRef(false);
   const [source, setSource] = useState('');
   const [preview, setPreview] = useState<DocumentSnapshot>();
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<Failure>();
+  const reopen = failure === 'markdownStale' || failure === 'markdownDeclined';
 
-  function edit(error?: string) {
+  function edit(error?: Failure) {
     setFailure(error);
     setPreview(undefined);
-    requestAnimationFrame(() => input.current?.focus());
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      if (error === 'markdownStale' || error === 'markdownDeclined') input.current?.select();
+    });
   }
 
   function review() {
     if (composing.current || editor.isDestroyed || editor.view.composing) return;
-    if (!target?.current()) return edit(text.markdownStale);
+    if (!target?.current()) return edit('markdownStale');
     const result = reviewMarkdown(editor, source);
-    if (typeof result === 'string') return edit(text[result]);
+    if (typeof result === 'string') return edit(result);
     setPreview(result);
   }
 
   function insert() {
     if (composing.current || editor.isDestroyed || editor.view.composing) return;
-    if (!target?.current()) return edit(text.markdownStale);
-    if (!preview || !target.apply(preview)) return edit(text.markdownDeclined);
+    if (!target?.current()) return edit('markdownStale');
+    if (!preview || !target.apply(preview)) return edit('markdownDeclined');
     onClose(true);
   }
 
@@ -75,18 +86,16 @@ export function MarkdownDialog({
                 role="region"
                 aria-label={text.markdownReview}
                 tabIndex={0}
-                ref={(node) => {
-                  node?.focus();
-                }}
+                ref={focusPreview}
                 className="max-h-[45dvh] min-w-0 overflow-auto overscroll-contain rounded-lg border p-3 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <DocumentBody document={preview} labels={{ taskStatus: labels.taskList }} />
               </div>
               <div className="flex flex-wrap justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => edit()}>
+                <Button type="button" className="pointer-coarse:min-h-11" variant="outline" onClick={() => edit()}>
                   {text.markdownBack}
                 </Button>
-                <Button type="button" onClick={insert}>
+                <Button type="button" className="pointer-coarse:min-h-11" onClick={insert}>
                   {text.insertMarkdown}
                 </Button>
               </div>
@@ -105,6 +114,7 @@ export function MarkdownDialog({
                   autoCapitalize="off"
                   aria-invalid={!!failure}
                   aria-describedby={failure ? field + '-error' : undefined}
+                  readOnly={reopen}
                   value={source}
                   onCompositionStart={() => {
                     composing.current = true;
@@ -124,10 +134,15 @@ export function MarkdownDialog({
               </Field>
               {failure ? (
                 <p id={field + '-error'} role="alert" className="text-sm text-destructive">
-                  {failure}
+                  {text[failure]}
                 </p>
               ) : null}
-              <Button type="button" className="justify-self-end" disabled={!source.trim()} onClick={review}>
+              <Button
+                type="button"
+                className="justify-self-end pointer-coarse:min-h-11"
+                disabled={reopen || !source.trim()}
+                onClick={review}
+              >
                 {text.markdownReview}
               </Button>
             </>
