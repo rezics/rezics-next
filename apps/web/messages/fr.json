@@ -12327,7 +12327,7 @@
   "library_walk_recheck": "Consultez à nouveau les pages suivantes pour les inclure.",
   "library_walk_resume": "Reprendre",
   "library_walk_review": "Revoir et suspendre",
-  "library_walk_scope": "Vérifiez vos exemplaires physiques à un emplacement précis. Les marques disparaissent en quittant cette vue. Faites une pause pour choisir les exemplaires à déplacer.",
+  "library_walk_scope": "Vérifiez vos exemplaires physiques à un emplacement précis. Faites une pause pour enregistrer vos observations ou choisir les exemplaires à déplacer. Le décompte est effacé à la sortie.",
   "library_walk_skip": "Ignoré",
   "library_walk_stalled": "La page suivante répète une page précédente. Le décompte est partiel.",
   "library_walk_start": "Commencer",

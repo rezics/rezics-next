@@ -46,8 +46,17 @@ export function SaveObservations({
   );
 }
 
-export function OpenObservations({ origin, start }: { origin: CopiesOrigin; start(file: Suggestions): void }) {
-  const [file, setFile] = useState<Suggestions>();
+export function OpenObservations({
+  origin,
+  file,
+  setFile,
+  start,
+}: {
+  origin: CopiesOrigin;
+  file: Suggestions | undefined;
+  setFile(file: Suggestions | undefined): void;
+  start(location: string): void;
+}) {
   const [error, setError] = useState('');
   const input = useRef<File | null>(null);
   const review = useRef<HTMLParagraphElement>(null);
@@ -91,7 +100,7 @@ export function OpenObservations({ origin, start }: { origin: CopiesOrigin; star
           </p>
           <p>{m.library_walk_file_review()}</p>
           <div className="flex flex-wrap gap-2">
-            <Button className="ui-control" onClick={() => start(file)}>
+            <Button className="ui-control" onClick={() => start(file.location)}>
               {m.library_walk_file_start()}
             </Button>
             <Button

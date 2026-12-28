@@ -154,52 +154,49 @@ export default function ShelfWalk({
       {!visit ? (
         <>
           <p className="max-w-prose text-sm">{m.library_walk_scope()}</p>
-          <OpenObservations
-            origin={origin}
-            start={(file) => {
-              if (!isCurrent('copy.list')) return;
-              setSuggestions(file);
-              start(file.location);
-            }}
-          />
-          <form
-            className="max-w-lg space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              start(text);
-            }}
-          >
-            <label className="block space-y-1 text-sm font-medium">
-              {m.library_copy_location()}
-              <Input
-                ref={field}
-                autoComplete="off"
-                value={text}
-                aria-invalid={invalid}
-                onChange={(event) => setText(event.target.value)}
-              />
-            </label>
-            {invalid && <p role="alert">{m.library_copy_field_input_location_limit()}</p>}
-            <Button className="ui-control" disabled={invalid || !text.trim()} type="submit">
-              {m.library_walk_start()}
-            </Button>
-          </form>
-          {!!locations.length && (
-            <section className="space-y-2">
-              <h2 className="text-sm text-muted-foreground">{m.library_walk_locations()}</h2>
-              <div className="flex flex-wrap gap-2">
-                {locations.map((location) => (
-                  <Button
-                    key={location}
-                    className="ui-control h-auto max-w-full whitespace-pre-wrap text-start"
-                    variant="outline"
-                    onClick={() => start(location)}
-                  >
-                    <bdi className="min-w-0 wrap-anywhere">{location}</bdi>
-                  </Button>
-                ))}
-              </div>
-            </section>
+          <OpenObservations origin={origin} file={suggestions} setFile={setSuggestions} start={start} />
+          {!suggestions && (
+            <>
+              <form
+                className="max-w-lg space-y-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  start(text);
+                }}
+              >
+                <label className="block space-y-1 text-sm font-medium">
+                  {m.library_copy_location()}
+                  <Input
+                    ref={field}
+                    autoComplete="off"
+                    value={text}
+                    aria-invalid={invalid}
+                    onChange={(event) => setText(event.target.value)}
+                  />
+                </label>
+                {invalid && <p role="alert">{m.library_copy_field_input_location_limit()}</p>}
+                <Button className="ui-control" disabled={invalid || !text.trim()} type="submit">
+                  {m.library_walk_start()}
+                </Button>
+              </form>
+              {!!locations.length && (
+                <section className="space-y-2">
+                  <h2 className="text-sm text-muted-foreground">{m.library_walk_locations()}</h2>
+                  <div className="flex flex-wrap gap-2">
+                    {locations.map((location) => (
+                      <Button
+                        key={location}
+                        className="ui-control h-auto max-w-full whitespace-pre-wrap text-start"
+                        variant="outline"
+                        onClick={() => start(location)}
+                      >
+                        <bdi className="min-w-0 wrap-anywhere">{location}</bdi>
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </>
       ) : (
