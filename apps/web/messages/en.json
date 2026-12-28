@@ -11013,6 +11013,8 @@
   "study_undo": "Undo last change",
   "study_use": "Use this passage",
   "study_view": "View study card",
+  "download_checked_text": "Check your downloads. If the file is missing, choose “{select}” and copy the text.",
+  "download_manual_copy": "Couldn’t start the download. Choose “{select}” and copy the text.",
   "library_report_select": "Select full report",
   "library_report_manual": "Copy the selected text, including references, and paste it into a private note.",
   "library_report_title": "Reading report",

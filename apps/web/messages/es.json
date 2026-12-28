@@ -11013,6 +11013,8 @@
   "study_undo": "Deshacer último cambio",
   "study_use": "Usar este pasaje",
   "study_view": "Ver tarjeta",
+  "download_checked_text": "Revisa tus descargas. Si falta el archivo, elige «{select}» y copia el texto.",
+  "download_manual_copy": "No se pudo iniciar la descarga. Elige «{select}» y copia el texto.",
   "library_report_select": "Seleccionar todo el informe",
   "library_report_manual": "Copia el texto seleccionado con las referencias y pégalo en una nota privada.",
   "library_report_title": "Informe de lectura",

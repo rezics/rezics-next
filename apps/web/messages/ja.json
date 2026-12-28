@@ -11013,6 +11013,8 @@
   "study_undo": "直前の変更を元に戻す",
   "study_use": "この箇所を使う",
   "study_view": "学習カードを見る",
+  "download_checked_text": "ダウンロードを確認してください。ファイルがない場合は「{select}」を選んでテキストをコピーしてください。",
+  "download_manual_copy": "ダウンロードを開始できませんでした。「{select}」を選んでテキストをコピーしてください。",
   "library_report_select": "レポート全文を選択",
   "library_report_manual": "参照情報を含む選択済みのテキストをコピーし、非公開のノートに貼り付けます。",
   "library_report_title": "読書レポート",

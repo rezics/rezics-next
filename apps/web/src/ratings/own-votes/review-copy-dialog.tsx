@@ -8,7 +8,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { audienceLabel, type RecordAudience } from '../../library/record-audience';
 import { m } from '../../paraglide/messages.js';
-import { downloadReviewedText, type TransferNotice } from '../../library/passage-notebook/report-view-download';
+import { downloadReviewedText, type TransferNotice } from '../../shell/reviewed-text';
 import { reviewCopyLabels } from './review-copy-labels';
 import {
   changedChoices,

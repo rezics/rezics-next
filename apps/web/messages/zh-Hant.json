@@ -11013,6 +11013,8 @@
   "study_undo": "復原上次變更",
   "study_use": "使用此段落",
   "study_view": "查看學習卡",
+  "download_checked_text": "請檢查下載清單。如果找不到檔案，請選取「{select}」並複製文字。",
+  "download_manual_copy": "無法開始下載。請選取「{select}」並複製文字。",
   "library_report_select": "選取完整報告",
   "library_report_manual": "複製選取的文字（含引用），然後貼到私人筆記中。",
   "library_report_title": "閱讀報告",

@@ -14,7 +14,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { downloadReviewedText, type TransferNotice } from './report-view-download';
+import { downloadReviewedText, type TransferNotice } from '../../shell/reviewed-text';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { observationLimit } from '../continue/comparison-notes';
 import { ComparisonReference } from '../continue/comparison-reference';

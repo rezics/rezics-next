@@ -52,7 +52,7 @@ window can vary.
 On the same delayed ratings visit, Chrome without the simulated refusal
 delivered a file identical to the manually selected text. Blocking every
 request after a timeout would have cost that reader a working download.
-[Both previews](../../../apps/web/src/library/passage-notebook/report-view-download.ts)
+[Both previews](../../../apps/web/src/shell/reviewed-text.ts)
 make one request and emphasize manual selection when activation has expired
 or the browser cannot start the download. They never repeat an attempt automatically.
 

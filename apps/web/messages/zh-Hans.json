@@ -11013,6 +11013,8 @@
   "study_undo": "撤销上次更改",
   "study_use": "使用此段落",
   "study_view": "查看学习卡",
+  "download_checked_text": "请检查下载列表。如果找不到文件，请选择“{select}”并复制文本。",
+  "download_manual_copy": "无法开始下载。请选择“{select}”并复制文本。",
   "library_report_select": "选中完整报告",
   "library_report_manual": "复制选中的文本（含引用），然后粘贴到私密笔记中。",
   "library_report_title": "阅读报告",

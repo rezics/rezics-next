@@ -11013,6 +11013,8 @@
   "study_undo": "Letzte Änderung rückgängig machen",
   "study_use": "Diese Stelle verwenden",
   "study_view": "Lernkarte anzeigen",
+  "download_checked_text": "Prüfe deine Downloads. Fehlt die Datei, wähle „{select}“ und kopiere den Text.",
+  "download_manual_copy": "Der Download konnte nicht gestartet werden. Wähle „{select}“ und kopiere den Text.",
   "library_report_select": "Ganzen Bericht auswählen",
   "library_report_manual": "Kopiere den ausgewählten Text samt Verweisen und füge ihn in eine private Notiz ein.",
   "library_report_title": "Lesebericht",

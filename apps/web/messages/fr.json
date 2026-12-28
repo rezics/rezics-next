@@ -11013,6 +11013,8 @@
   "study_undo": "Annuler la dernière modification",
   "study_use": "Utiliser ce passage",
   "study_view": "Voir la fiche",
+  "download_checked_text": "Vérifiez vos téléchargements. Si le fichier manque, choisissez « {select} » et copiez le texte.",
+  "download_manual_copy": "Impossible de lancer le téléchargement. Choisissez « {select} » et copiez le texte.",
   "library_report_select": "Tout sélectionner",
   "library_report_manual": "Copiez le texte sélectionné avec les références et collez-le dans une note privée.",
   "library_report_title": "Rapport de lecture",
