@@ -1,9 +1,8 @@
 import { memoizedValue } from '../../memoized.ts';
 import type { Pool } from 'pg';
-import { originalControlWork } from '../../access/identity-original-admission.ts';
+import { dispatchIndependentHistoryWork, originalControlWork } from '../../access/identity-original-admission.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { withBoundedCommandConnection } from '../../database/pool.ts';
-import { NativeCollectionWork } from '../../library/collection-native-work.ts';
 import { LINKS_CHANGED } from '../../semantic/events.ts';
 import { decodeLocator, type HistoryRegistry } from '../contract/index.ts';
 import { minimizeHistoryOutbox } from './outbox.ts';
@@ -57,11 +56,7 @@ function linkHistoryLocalWork() {
 export async function advanceDueSemanticLinkHistory(pool: Pool, registry: HistoryRegistry): Promise<boolean> {
   const deadline = Date.now() + 5000;
   const remaining = linkHistoryLocalWork();
-  const work = new NativeCollectionWork(
-    { reservationId: 'semantic-link-history', remaining },
-    deadline,
-  ).reserve(remaining);
-  work.dispatch();
+  const settle = dispatchIndependentHistoryWork('semantic-link-history', remaining, deadline);
   try {
     return await withBoundedCommandConnection(pool, deadline, async (tx) => {
       await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
@@ -89,7 +84,7 @@ export async function advanceDueSemanticLinkHistory(pool: Pool, registry: Histor
       }
     });
   } finally {
-    work.settle();
+    settle();
   }
 }
 
