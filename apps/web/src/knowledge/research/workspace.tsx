@@ -123,11 +123,18 @@ function ResearchVisit({ evidence }: Entry) {
         </div>
       )}
       {section?.initial && (
-        <Button type="button" className={knowledgeControl} variant="outline" onClick={() => setSection(undefined)}>
-          {m.editor_cancel()}
-        </Button>
+        <div className="flex items-center justify-center gap-2 p-4 text-sm">
+          <p role="status">{m.knowledge_private_preparing()}</p>
+          <Button type="button" className={knowledgeControl} variant="outline" onClick={() => setSection(undefined)}>
+            {m.editor_cancel()}
+          </Button>
+        </div>
       )}
-      {section && <KnowledgePrivatePage address={section.address} initialSection={section.initial} />}
+      {section && (
+        <div className={section.initial ? 'hidden' : 'contents'}>
+          <KnowledgePrivatePage address={section.address} initialSection={section.initial} />
+        </div>
+      )}
     </>
   );
 }
