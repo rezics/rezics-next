@@ -1323,7 +1323,7 @@ test('a chapter appearance joins its own placement, survives pagination and cann
   const first = await created({
     type: 'schema:Chapter',
     labels: { en: 'The crossing' },
-    statements: { [cast]: [statement(cast, guest.id)] },
+    statements: { [cast]: [{ ...statement(cast, guest.id), references: [reference] }] },
   });
   const second = await created({
     type: 'schema:Chapter',
@@ -1354,10 +1354,45 @@ test('a chapter appearance joins its own placement, survives pagination and cann
   const page = await read('search', byGuest);
   expect(page.response.status).toBe(200);
   expect(page.body.items.map((x: any) => x.chapter.id)).toEqual([first.id]);
+  expect(page.body.items[0].matched.appearances).toEqual([
+    { character: guest.id, holder: first.id, statement: first.statements[cast][0].id, cited: true },
+  ]);
   expect(page.body.next).toBeString();
   const last = await read('search', { ...byGuest, cursor: page.body.next });
   expect(last.body.items.map((x: any) => x.chapter.id)).toEqual([second.id]);
+  expect(last.body.items[0].matched.appearances).toEqual([
+    {
+      character: guest.id,
+      holder: book.id,
+      statement: book.statements[cast].find((item: any) => item.value.content === guest.id).id,
+      cited: false,
+    },
+  ]);
   expect(last.body.next).toBeNull();
+  const through = (item: any) => ({
+    subject: item.chapter.id,
+    statement: item.placement.statement,
+    position: item.placement.position,
+  });
+  const recap = {
+    ...query,
+    characters: { match: 'all', ids: [guest.id] },
+    through: through(last.body.items[0]),
+    limit: 1,
+  };
+  const recent = await read('search', recap);
+  expect(recent.body.items[0].chapter).toEqual({ id: second.id, label: { value: '', language: 'und' } });
+  expect(recent.body.labels).toEqual([]);
+  expect(recent.body.next).toBeString();
+  const earlier = await read('search', { ...recap, cursor: recent.body.next });
+  expect(earlier.body.items[0].chapter.id).toBe(first.id);
+  expect(earlier.body.next).toBeNull();
+  const shorter = { ...recap, through: through(page.body.items[0]) };
+  expect((await read('search', shorter)).body.next).toBeNull();
+  expect((await read('search', { ...shorter, cursor: recent.body.next })).response.status).toBe(400);
+  expect(
+    (await read('search', { ...shorter, through: { ...shorter.through, subject: second.id } })).response.status,
+  ).toBe(404);
   const both = { ...query, characters: { match: 'all', ids: [guest.id, passenger.id] } };
   expect((await read('search', { ...both, cursor: page.body.next })).response.status).toBe(400);
   expect((await read('search', both)).body.items).toEqual([]);

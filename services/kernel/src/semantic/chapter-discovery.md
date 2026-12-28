@@ -55,6 +55,30 @@ link nor an unchanged adoption can restore that candidate to a filter or facet. 
 disclosed assertion can still supply the same Concept. [Bulk withdrawal](docs/cost-writes.md#sourced-bulk-write)
 also removes the stale locators, which otherwise consume the expansion limit before eligibility.
 
+## Character trails and stopping points
+
+Search with `characters.match = all` for shared appearances. Redirects that collapse two selected
+Characters to one cannot satisfy that selection. For each matched person, `matched.appearances`
+identifies one current `schema:character` statement and its holder. Prefer a statement with a
+nonempty reference, then an assertion on the Chapter. The `cited` flag only describes the presence
+of a reference. These are independent appearance assertions. A shared scene, conversation or
+relationship needs its own evidence.
+
+For a recap, send `through` on [chapter search](chapter-discovery.ts) with the Chapter Subject,
+membership statement and printed decimal position. Use the direct `catalogue` scope, spoiler
+threshold zero and `characters.match = all` alone. Facets and other predicates cannot probe
+the checkpoint. A work, edition and volume have independent orders. Never carry a checkpoint
+across them or infer completion from reading history.
+
+Each request verifies the exact disclosed stop by one inclusive indexed seek before evaluating
+any saved witnesses. A missing or moved stop gives `not_found`. Traverse backward from the selected
+placement, including that placement followed by at most 63 earlier entries in the first window.
+Compare the exact decimal sort key, Chapter ID and statement ID again on current placement reads
+before expanding their evidence. A second entry at the same number can be later than the stop.
+Return only exact person IDs and their appearance evidence, with no aliases, labels, titles,
+classifications or prose. The chapter label is empty with language `und`. A source opened from
+the recap makes a separate disclosure decision.
+
 ## Bounded continuation
 
 A request walks at most four native windows, each with up to 64 placements, or 12 for published readings.

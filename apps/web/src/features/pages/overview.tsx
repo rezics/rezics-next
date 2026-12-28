@@ -1,4 +1,6 @@
 import { characterChaptersHref } from '../catalogue/character-work-visit/chapter-link';
+import { characterTrailCopy } from '../../books/reader/character-trail-copy';
+import type { Locale } from '../../paraglide/runtime.js';
 import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/overview';
 import { placedReviewsHref } from './subject-community-navigation';
 import { relationTargetHref } from './edition-work';
@@ -751,18 +753,27 @@ function LinkSection(
                     value.realm,
                   );
                   if (!chapters) return;
+                  const recap =
+                    appearanceSpoilerLevel(item.credit.statement) === 0 &&
+                    characterChaptersHref(work, item.type ?? item.summary?.type, value.subject, value.realm, 'recap');
+                  const link = (target: string, label: string) => (
+                    <value.link
+                      href={withSubjectVisitReturn(
+                        target,
+                        character ? character + '#subject-heading' : (value.currentHref ?? ''),
+                        value.locale,
+                      )}
+                      className="ui-touch-target flex items-center justify-center px-2 text-center text-xs font-medium underline underline-offset-4 wrap-anywhere"
+                    >
+                      {label}
+                    </value.link>
+                  );
                   return {
                     details: (
-                      <value.link
-                        href={withSubjectVisitReturn(
-                          chapters,
-                          character ? character + '#subject-heading' : (value.currentHref ?? ''),
-                          value.locale,
-                        )}
-                        className="ui-touch-target flex items-center justify-center px-2 text-center text-xs font-medium underline underline-offset-4 wrap-anywhere"
-                      >
-                        {m.book_chapter_search_appearances({}, { locale: value.locale as never })}
-                      </value.link>
+                      <>
+                        {link(chapters, m.book_chapter_search_appearances({}, { locale: value.locale as Locale }))}
+                        {recap && link(recap, characterTrailCopy[value.locale as Locale].recap)}
+                      </>
                     ),
                   };
                 },

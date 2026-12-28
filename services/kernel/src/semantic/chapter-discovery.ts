@@ -14,6 +14,7 @@ import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import { contains, evaluate, type Choice, type Match } from './chapter-discovery-match.ts';
 import {
   chapters,
+  confirmCheckpoint,
   placementKey,
   sourceWindow,
   summaries,
@@ -113,6 +114,7 @@ export async function searchChapters(
   const tokens = continuations(reader, 'search', query);
   const state = cursor ? await tokens.read(cursor) : {};
   const { verify, viaVolumes } = await authorizeVisit(reader);
+  if (query.through) await confirmCheckpoint(reader, query.through);
   const selected = state.witnesses?.length ? await evaluate(reader, state.witnesses) : [];
   let start = state.start ?? {};
   for (let i = 0; i < preparedWindows; i++) {

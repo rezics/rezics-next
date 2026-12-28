@@ -12,6 +12,7 @@ import { readCurrentSubjectSummaries } from './current-subject-summaries.ts';
 import { subjectReadEligibility, relatedReadEligibility } from './eligibility.ts';
 import type { Statement, Snak } from './item.ts';
 import { listSubjectLinks, listSubjectRelations, currentRelationStatements } from './links.ts';
+import { positionKey } from './link-keys.ts';
 import { waitForSubjectBatchLinks } from './link-freshness.ts';
 import { refreshStatementReaderAuthorization } from './statement-disclosure.ts';
 import { requireRelationRanges } from './relation-receiver-coverage.ts';
@@ -108,6 +109,54 @@ function options(reader: DiscoveryReader, subject: string) {
   };
 }
 
+type Checkpoint = NonNullable<ChapterQuery['through']>;
+
+/** A printed label alone cannot select a stop. Confirm this exact disclosed statement on every request. */
+export async function confirmCheckpoint(reader: DiscoveryReader, through: Checkpoint) {
+  const { query, subject, pool, tokens } = reader;
+  if (
+    query.scope.kind !== 'catalogue' ||
+    query.spoilerThreshold !== 0 ||
+    query.text ||
+    query.filter ||
+    query.placementKinds ||
+    query.characters?.match !== 'all' ||
+    routeOf(through.subject) === null ||
+    routeOf(through.statement) === null ||
+    reader.release.properties[chapters]?.relation?.order !== 'position'
+  )
+    throw new ProblemError('unsupported_query');
+  const opts = options(reader, subject);
+  const page = await listSubjectRelations(pool, tokens, {
+    ...opts,
+    authorize: await opts.prepareAuthorization(),
+    property: chapters,
+    limit: 1,
+    start: through,
+  });
+  reader.record(page.component);
+  if (!page.freshness.caught_up) throw new ProblemError('semantic_not_ready');
+  const row = page.relations[0];
+  if (
+    row?.summary?.type !== 'schema:Chapter' ||
+    row.summary.id !== through.subject ||
+    row.target !== through.subject ||
+    row.statement.id !== through.statement ||
+    !visible(row.statement, 0) ||
+    positionKey(position(row.statement).position) !== positionKey(through.position)
+  )
+    throw new ProblemError('not_found');
+}
+
+/** Recheck the current position even for witnesses carried over by a preparation cursor. */
+export function withinCheckpoint(row: Row, through: Checkpoint) {
+  const key = positionKey(row.placement.position);
+  const end = positionKey(through.position);
+  if (key !== end) return key < end;
+  if (row.chapter.id !== through.subject) return row.chapter.id < through.subject;
+  return row.placement.statement <= through.statement;
+}
+
 /** Walk one native page, preserving both levels of the ordered series directory. */
 export async function sourceWindow(reader: DiscoveryReader, start: Frontier, viaVolumes: boolean) {
   const { tokens, pool, query, subject } = reader;
@@ -139,11 +188,14 @@ export async function sourceWindow(reader: DiscoveryReader, start: Frontier, via
     holder = link.subject;
   }
   const opts = options(reader, holder);
+  const through = 'through' in query ? query.through : undefined;
+  const first = through && !start.chapterCursor;
   const page = await listSubjectRelations(pool, tokens, {
     ...opts,
     authorize: await opts.prepareAuthorization(),
     property: chapters,
-    limit: query.scope.kind === 'hosted' ? 12 : 64,
+    limit: query.scope.kind === 'hosted' ? 12 : first ? 63 : 64,
+    ...(through ? { descending: true, ...(first ? { start: through } : {}) } : {}),
     ...(start.chapterCursor ? { cursor: start.chapterCursor } : {}),
   });
   reader.record(page.component);
@@ -153,6 +205,7 @@ export async function sourceWindow(reader: DiscoveryReader, start: Frontier, via
       ? [{ holder, statement: r.statement.id, ...(volume ? { volume } : {}) }]
       : [],
   );
+  if (first) points.unshift({ holder, statement: through.statement });
   const begin = start.resume ? points.findIndex((p) => p.statement === start.resume) : 0;
   if (begin < 0) throw new ProblemError('invalid_request');
   const next: Frontier | undefined = page.next
@@ -161,7 +214,10 @@ export async function sourceWindow(reader: DiscoveryReader, start: Frontier, via
   return { points: points.slice(begin), next };
 }
 
-async function current(reader: DiscoveryReader, entries: Point[]) {
+export async function currentChapterStatements(
+  reader: SummaryReaderDependencies & { query: Pick<ChapterQuery, 'context' | 'spoilerThreshold'> },
+  entries: readonly Point[],
+) {
   const all = new Map<string, Statement>();
   for (let i = 0; i < entries.length; i += 100) {
     const slice = entries.slice(i, i + 100);
@@ -180,7 +236,10 @@ async function current(reader: DiscoveryReader, entries: Point[]) {
   return all;
 }
 
-export async function summaries(reader: DiscoveryReader, ids: Iterable<string>) {
+export async function summaries(
+  reader: SummaryReaderDependencies & { query: Pick<ChapterQuery, 'languages'> },
+  ids: Iterable<string>,
+) {
   const selected = [...new Set(ids)];
   const values = new Map<string, SubjectSummary>();
   const check: (() => Promise<void>)[] = [];
@@ -215,7 +274,7 @@ export async function placements(reader: DiscoveryReader, points: Locator[]) {
     entries.set(statement, { subject: holder, property: chapters, statement });
     if (volume) entries.set(volume, { subject: holder, property: membership, statement: volume });
   }
-  const facts = await current(reader, [...entries.values()]);
+  const facts = await currentChapterStatements(reader, [...entries.values()]);
   const subjects = new Set<string>();
   for (const p of points) {
     subjects.add(p.holder);
@@ -340,7 +399,7 @@ export async function chapterFacts(reader: DiscoveryReader, rows: Placement[], p
     counts.set(key, n);
     unique.set(subject + '/' + statement, { subject, property, statement });
   }
-  const facts = await current(reader, [...unique.values()]);
+  const facts = await currentChapterStatements(reader, [...unique.values()]);
   const result = new Map<string, Statement[]>();
   for (const { subject, statement } of unique.values()) {
     const adopted = facts.get(subject + '/' + statement);

@@ -20,6 +20,7 @@ import {
   reading,
   summaries,
   value,
+  withinCheckpoint,
 } from './chapter-discovery-source.ts';
 import type { Statement } from './item.ts';
 
@@ -47,6 +48,8 @@ function matchesSelection(query: ChapterQuery, options: Match['options'], canoni
   const { characters, filter } = query;
   if (characters) {
     const appears = (id: string) => options[appearance].some((x) => x.id === canonical(id));
+    if (characters.match === 'all' && new Set(characters.ids.map(canonical)).size !== characters.ids.length)
+      return false;
     if (!(characters.match === 'all' ? characters.ids.every(appears) : characters.ids.some(appears))) return false;
   }
   if (!filter) return true;
@@ -69,7 +72,10 @@ function related(facts: Map<string, Statement[]>, { row }: Placement) {
       return parts.includes(id) || (local && parts.length === 0);
     });
   return {
-    characters: [...characters(direct, true), ...characters(holder, false)],
+    characters: [
+      ...characters(direct, true).map((statement) => ({ holder: id, statement })),
+      ...characters(holder, false).map((statement) => ({ holder: row.placement.holder, statement })),
+    ],
     tags: direct.filter((s) => s.property.id === keyword),
   };
 }
@@ -112,20 +118,23 @@ async function linkPublication(reader: DiscoveryReader, item: Placement, facts: 
 
 export async function evaluate(reader: DiscoveryReader, points: Locator[]) {
   const { query } = reader;
+  const through = 'through' in query ? query.through : undefined;
   const fields = new Set<string>('facets' in query ? query.facets.map((f) => f.property) : []);
   if (query.filter) fields.add(keyword);
   if (query.characters) fields.add(appearance);
   if (query.scope.kind === 'hosted') fields.add(reading);
   const batch = await placements(reader, points);
-  const rows = batch.rows.filter(
-    ({ row }) => query.scope.kind === 'hosted' || contains(row.chapter.label.value, query.text),
+  const rows = batch.rows.filter(({ row }) =>
+    through
+      ? withinCheckpoint(row, through)
+      : query.scope.kind === 'hosted' || contains(row.chapter.label.value, query.text),
   );
   const facts = await chapterFacts(reader, rows, fields);
   const ids = new Set<string>();
   const candidates = rows.map((item) => {
     const { characters, tags } = related(facts, item);
     if (item.chapterKind) ids.add(item.chapterKind);
-    for (const statement of [...characters, ...tags]) {
+    for (const statement of [...characters.map((entry) => entry.statement), ...tags]) {
       const id = value(statement);
       if (id && routeOf(id) !== null) ids.add(id);
     }
@@ -153,7 +162,10 @@ export async function evaluate(reader: DiscoveryReader, points: Locator[]) {
   for (const { item, characters, tags } of candidates) {
     const options = {
       [kind]: choices('skos:Concept', [item.chapterKind]),
-      [appearance]: choices('wd:Q95074', characters.map(value)),
+      [appearance]: choices(
+        'wd:Q95074',
+        characters.map(({ statement }) => value(statement)),
+      ),
       [keyword]: choices('skos:Concept', tags.map(value)),
     };
     if (
@@ -163,10 +175,33 @@ export async function evaluate(reader: DiscoveryReader, points: Locator[]) {
     )
       continue;
     const role = options[kind][0];
+    // Give one exact source for each selected person. Prefer a cited statement, then the
+    // chapter's own assertion. Reading a reference never establishes a shared scene.
+    const matched = options[appearance].map((x) => x.id).filter((id) => selectedCharacters.has(id));
+    const appearances = new Map<string, { character: string; holder: string; statement: string; cited: boolean }>();
+    for (const { holder, statement } of characters) {
+      const target = value(statement);
+      if (!target) continue;
+      const character = canonical(target);
+      if (!matched.includes(character) || (through && character !== target)) continue;
+      const prior = appearances.get(character);
+      const cited = statement.references.some((ref) => ref.parts.length > 0);
+      if (!prior || (cited && !prior.cited))
+        appearances.set(character, { character, holder, statement: statement.id, cited });
+    }
+    if (through) {
+      // A redirect or a changed label must not divulge an identity in a checkpoint recap.
+      if (!requestedCharacters.every((id) => appearances.has(id))) continue;
+      item.row.chapter.label = { value: '', language: 'und' };
+      options[appearance] = [];
+      options[kind] = [];
+      options[keyword] = [];
+    }
     item.row.matched = {
-      ...(role ? { placementKind: role.id } : {}),
+      ...(role && !through ? { placementKind: role.id } : {}),
       tags: options[keyword].map((x) => x.id).filter((id) => selectedTags.has(id)),
-      characters: options[appearance].map((x) => x.id).filter((id) => selectedCharacters.has(id)),
+      characters: matched,
+      ...(appearances.size ? { appearances: [...appearances.values()] } : {}),
     };
     matches.push({ ...item, options });
   }
