@@ -4,6 +4,16 @@ import type { IndexedSubject } from './source.ts';
 
 export const MATCH_ATOM_LIMITS = Object.freeze({ count: 128, scanBytes: 32 * 1024, valueBytes: 1024 });
 
+export const MATCH_EVIDENCE_LIMITS = Object.freeze({
+  reasons: 3,
+  spans: 8,
+  textBytes: 256,
+  fragmentBytes: 1024,
+  scanBytes: MATCH_ATOM_LIMITS.scanBytes,
+  enginePageBytes: 262_144,
+  pageBytes: 131_072,
+});
+
 export type MatchAtom = { field: 'title' | 'alias' | 'description'; language: string; value: string };
 
 export function* publicMatchAtoms(subject: IndexedSubject): Generator<MatchAtom> {
