@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrate, POSTGRES_IMAGE, schemaDumps } from './database.ts';
+import { kernelInstallerSelection } from './installation-inputs.ts';
 import { migrationFingerprint, validateKernelMigrationVersions } from './migration-versions.ts';
 import { cleanup, cleanupStale, docker, run } from './check.ts';
 import { cgroupArgs } from './search.ts';
@@ -35,9 +36,9 @@ const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repository = resolve(directory, '../..');
 
 type DerivedCacheState = {
-  version: 1;
+  version: 2;
   checkout: string;
-  migrations: string;
+  installation: string;
   container: string;
 };
 
@@ -74,16 +75,34 @@ function checkoutKey(root = repository): string {
   return digest(resolve(root)).slice(0, 20);
 }
 
+/** A cache hit skips migrate(), including the SDK schema omitted from application dumps. */
+export function derivedDatabaseFingerprint(kernelDirectory: string, image: string): string {
+  const root = resolve(kernelDirectory, '../..');
+  const tools = kernelInstallerSelection(
+    readFileSync(resolve(root, 'package.json'), 'utf8'),
+    readFileSync(resolve(kernelDirectory, 'package.json'), 'utf8'),
+  );
+  const migrations = [...new Bun.Glob('db/**/migrations/*.sql').scanSync({ cwd: kernelDirectory })];
+  return digest(
+    JSON.stringify({
+      migrations: migrationFingerprint(migrations, kernelDirectory, image),
+      installer: digest(readFileSync(resolve(kernelDirectory, 'scripts/migrations.ts'))),
+      tools,
+      patch: tools.patch && digest(readFileSync(resolve(root, tools.patch))),
+    }),
+  );
+}
+
 export function reusableDerivedDatabase(
   state: DerivedCacheState | undefined,
   container: DerivedContainer | undefined,
   checkout: string,
-  migrations: string,
+  installation: string,
 ): boolean {
   return Boolean(
-    state?.version === 1 &&
+    state?.version === 2 &&
     state.checkout === checkout &&
-    state.migrations === migrations &&
+    state.installation === installation &&
     container?.running &&
     container.id === state.container &&
     container.checkout === checkout,
@@ -366,7 +385,7 @@ export function startThrowawayDatabaseContainer(
   return retryDockerCreateOnce(nonce, start, () => newCompilerNonce(pid));
 }
 
-function reusableDatabaseUrl(migrations: string): { container: string; url: string } {
+function reusableDatabaseUrl(installation: string): { container: string; url: string } {
   const checkout = checkoutKey();
   const name = `rezics-kernel-derived-${checkout}`;
   const cacheDirectory = resolve(repository, '.temp');
@@ -376,7 +395,7 @@ function reusableDatabaseUrl(migrations: string): { container: string; url: stri
     const state = readJson<DerivedCacheState>(statePath);
     let found = inspectDerivedContainer(name);
     if (found && found.checkout !== checkout) throw new Error(`Refusing unowned derived database container ${name}`);
-    if (reusableDerivedDatabase(state, found, checkout, migrations)) {
+    if (reusableDerivedDatabase(state, found, checkout, installation)) {
       const port = mappedPort(found!.id);
       return { container: found!.id, url: `postgres://rezics:rezics@127.0.0.1:${port}/rezics?sslmode=disable` };
     }
@@ -388,7 +407,7 @@ function reusableDatabaseUrl(migrations: string): { container: string; url: stri
       const port = mappedPort(container);
       const url = `postgres://rezics:rezics@127.0.0.1:${port}/rezics?sslmode=disable`;
       migrate(url);
-      writeJson(statePath, { version: 1, checkout, migrations, container } satisfies DerivedCacheState);
+      writeJson(statePath, { version: 2, checkout, installation, container } satisfies DerivedCacheState);
       return { container, url };
     } catch (error) {
       docker(['rm', '-f', container]);
@@ -425,9 +444,9 @@ function recordOpenApiGeneration(): void {
 }
 
 /**
- * Start or reuse a migration-matched throwaway database, run `work`, and remove one-run containers. Unless `analysis` is
- * false, `work` also gets the host's warm Reylo analysis as REYLO_CONFIG, in its environment and in this process, so the
- * Kernel modules it loads read their statements from the cache instead of describing them against the database.
+ * Run `work` on a throwaway database, reusing it only when installation inputs match. Remove one-run containers.
+ * Unless `analysis` is false, `work` also gets the host's warm Reylo analysis as REYLO_CONFIG in its environment
+ * and in this process. Kernel modules then read cached statements without describing them against the database.
  */
 export async function withThrowawayDatabase<T>(
   work: (env: NodeJS.ProcessEnv) => Promise<T> | T,
@@ -464,8 +483,7 @@ export async function withThrowawayDatabase<T>(
     }
     let url = '';
     if (reuse) {
-      const migrations = Array.from(new Bun.Glob('db/**/migrations/*.sql').scanSync({ cwd: directory }));
-      const prepared = reusableDatabaseUrl(migrationFingerprint(migrations, directory, POSTGRES_IMAGE));
+      const prepared = reusableDatabaseUrl(derivedDatabaseFingerprint(directory, POSTGRES_IMAGE));
       container = prepared.container;
       url = prepared.url;
     } else {
@@ -527,7 +545,7 @@ export function derivedAction(args: readonly string[]): 'schema' | 'contracts' |
   throw new Error(`Unsupported derived arguments: ${args.join(' ')}`);
 }
 
-/** Write dumps from the checkout's migration-matched throwaway database, ignoring inherited development settings. */
+/** Write dumps from the checkout's derived database, ignoring inherited development settings. */
 async function writeSchemaDumps(env: NodeJS.ProcessEnv): Promise<void> {
   const url = env.DATABASE_URL;
   const container = env.KERNEL_DATABASE_CONTAINER;
