@@ -199,6 +199,25 @@ windows. Stop at an unmarked entry, uncertainty, an empty page, a changed revisi
 a failed read or the end. Keep ordinary Next and Previous available under their
 existing rules. An all-marked page makes no claim about earlier or hidden episodes.
 
+## Select unmarked episodes on one page
+
+Open **Episode checklist** in the active Web session. **Select unmarked on this page**
+shows how many more episodes you can stage. It includes only inspected members
+with an explicit unmarked result on this page, including separately identified
+specials. Existing edits stay in the draft. Untick any exceptions and choose
+**Review episode changes** to check each mark and removal. Use **Progress details**
+for full IDs when similar episodes are hard to distinguish.
+
+**Cancel** returns to the draft. **Undo page selection** drops only the remaining
+additions from that action. If you untick and recheck one yourself, it stays as
+an individual edit. **Undo all edits** discards the whole draft. Finish or undo
+the changes before switching pages. Confirming sends one revision-bound change
+of up to 20 IDs and inspects the current page again. If another edit changes
+the revision, restart the checklist and choose again from the new inspection.
+
+The [page selection study](../research/product-visits/pageepisodes.md) compares
+this scope with marking everything through a particular episode.
+
 ## Save several episode pages
 
 In an active Web episode checklist, open **Compare episode marks**.
