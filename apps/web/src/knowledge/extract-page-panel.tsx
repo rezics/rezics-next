@@ -1,3 +1,4 @@
+import { serializeDocument } from '@rezics/document';
 import { Link } from '@tanstack/react-router';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -14,6 +15,8 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { KnowledgeDestinationReview } from './authoring-controls';
 import { pageExcerpt, type PageExcerpt, type PassageReader } from './extract-page';
+import { sectionLabels } from './extract-page-labels';
+import { matchesSectionCopy, sectionChange, type SectionChange } from './extract-page-section';
 import { extractCopy } from './extract-page-copy';
 import type { KnowledgePrivateOperations } from './private-page';
 import { isKnowledgeId, type KnowledgePrivateHead, type KnowledgeDocumentReceipt } from './private-knowledge';
@@ -31,13 +34,16 @@ type Props = {
   retire: (state: 'denied' | 'retired' | 'signed-out') => void;
   pending: (value: boolean) => void;
   insert: (anchor: string, documentId: string, label: string) => boolean;
+  stage: (change: SectionChange, source: KnowledgePrivateHead) => boolean;
   current: () => boolean;
 };
 type Review = { excerpt: PageExcerpt; placement: NonNullable<KnowledgePrivateHead['placement']> };
 
-export function ExtractPage({ head, locale, blocked, capture, read, create, retire, pending, insert, current }: Props) {
+export function ExtractPage({ head, locale, blocked, capture, read, create, retire, pending, insert, stage, current }: Props) {
   const copy = extractCopy[locale as Locale] ?? extractCopy.en;
   const options = { locale: locale as Locale };
+  const labels = sectionLabels[options.locale] ?? sectionLabels.en;
+  const [change, setChange] = useState<SectionChange>();
   const titleId = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -95,6 +101,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
     setStale(false);
     setReview(undefined);
     setReceipt(undefined);
+    setChange(undefined);
     setFailure('');
     setCopyTitle('');
     setDraftTitle('');
@@ -106,7 +113,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
     if (!retry) reset();
   }
 
-  async function run(action: 'review' | 'draft' | 'create' | 'link') {
+  async function run(action: 'review' | 'draft' | 'create' | 'link' | 'inspect' | 'replace') {
     if (running.current || (!retry && blocked) || !current()) return;
     const passage = action === 'review' ? capture() : null;
     const attempt = ++sequence.current;
@@ -130,6 +137,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         !placement ||
         source.head.revisionId !== head.revisionId ||
         source.head.sha256 !== head.sha256 ||
+        serializeDocument(source.head.body) !== serializeDocument(head.body) ||
         placement.placementId !== head.placement?.placementId
       ) {
         invalidateReview(copy.changed);
@@ -145,6 +153,24 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         return;
       }
       if (!review) return;
+      if ((action === 'inspect' || action === 'replace') && receipt) {
+        if (outline || review.excerpt.selection) return;
+        const proof = { excerpt: review.excerpt, receipt, title: title.trim() };
+        const child = await read(receipt.documentId);
+        if (!alive() || !matchesSectionCopy(head, source.head, child?.head, proof)) {
+          setFailure(labels.changed);
+          return;
+        }
+        if (action === 'inspect') {
+          const proposal = sectionChange(source.head, proof);
+          if (proposal) setChange(proposal);
+          else setFailure(labels.blocked);
+        } else if (change && stage(change, source.head)) {
+          setOpen(false);
+          setChange(undefined);
+        } else setFailure(labels.changed);
+        return;
+      }
       if (action === 'link' && receipt) {
         const destination = await read(receipt.documentId);
         if (!alive()) {
@@ -246,7 +272,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
   }
 
   const linkAllowed = (head.references?.length ?? 0) < referenceLimit;
-  const trigger = retry ? m.knowledge_private_retry_exact({}, options) : copy.open;
+  const trigger = retry ? m.knowledge_private_retry_exact({}, options) : receipt && !blocked ? copy.created : copy.open;
   const { excerpt, placement } = review ?? {};
   const choosing = outline?.step === 'choose';
   const editing = outline?.step === 'edit';
@@ -261,7 +287,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         disabled={blocked && !retry}
         aria-haspopup="dialog"
         title={trigger}
-        onClick={() => (retry ? setOpen(true) : void run('review'))}
+        onClick={() => (retry || receipt ? setOpen(true) : void run('review'))}
       >
         <FilePlus2 aria-hidden />
         <span className={retry ? undefined : 'max-sm:sr-only'}>{trigger}</span>
@@ -274,8 +300,8 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
           else close();
         }}
         finalFocus={() => opener.current ?? false}
-        title={receipt ? copy.created : outline ? blank.open : copy.open}
-        description={choosing ? blank.choose : editing ? blank.hint : review ? copy.unchanged : copy.hint}
+        title={change ? labels.open : receipt ? copy.created : outline ? blank.open : copy.open}
+        description={change ? m.knowledge_reference_liveHint({}, options) : choosing ? blank.choose : editing ? blank.hint : review ? copy.unchanged : copy.hint}
         closeLabel={m.editor_workbench_close({}, options)}
         className="sm:max-w-xl"
       >
@@ -470,7 +496,41 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
               </div>
             </>
           )}
-          {receipt && (
+          {change && excerpt && (
+            <section className="space-y-3 border-t border-border pt-3">
+              <p className="font-semibold"><bdi>{head.title}</bdi> · #{excerpt.first + 1}–{excerpt.last + 1}</p>
+              <h3 className="font-medium">{labels.remove} · #{excerpt.first + 2}–{excerpt.last + 1}</h3>
+              <div tabIndex={0} className="max-h-[26dvh] overflow-auto border-s-2 border-border ps-3 text-base">
+                <DocumentBody
+                  document={{ ...excerpt.body, doc: { ...excerpt.body.doc, content: excerpt.body.doc.content!.slice(1) } }}
+                  locale={locale}
+                />
+              </div>
+              <h3 className="font-medium">{labels.keep} · #{excerpt.first + 1}</h3>
+              <div className="border-s-2 border-primary ps-3">
+                <DocumentBody
+                  document={{ ...excerpt.body, doc: { ...excerpt.body.doc, content: excerpt.body.doc.content!.slice(0, 1) } }}
+                  locale={locale}
+                />
+                <p>{m.knowledge_reference_live({}, options)} · {m.knowledge_reference_role_about({}, options)} · <bdi>{change.title}</bdi></p>
+              </div>
+              <p>{labels.staged}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" className={knowledgeControl} disabled={busy || blocked} onClick={() => void run('replace')}>
+                  {labels.apply}
+                </Button>
+                <Button type="button" variant="outline" className={knowledgeControl} disabled={busy}
+                  onClick={() => {
+                    setChange(undefined);
+                    setFailure('');
+                    status.current?.focus();
+                  }}>
+                  {m.knowledge_reference_cancel({}, options)}
+                </Button>
+              </div>
+            </section>
+          )}
+          {receipt && !change && (
             <>
               <section className="space-y-2 border-t border-border pt-3">
                 <h3 className="font-medium">
@@ -481,6 +541,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                 </p>
                 <p>{copy.link}</p>
                 {linkAllowed ? (
+                  <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     className={knowledgeControl}
@@ -489,6 +550,13 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                   >
                     {copy.add}
                   </Button>
+                  {!outline && excerpt && !excerpt.selection && excerpt.first < excerpt.last && (
+                    <Button type="button" variant="outline" className={knowledgeControl}
+                      disabled={busy || blocked} onClick={() => void run('inspect')}>
+                      {labels.open}
+                    </Button>
+                  )}
+                  </div>
                 ) : (
                   <p>{m.knowledge_reference_max({}, options)}</p>
                 )}

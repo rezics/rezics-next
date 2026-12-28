@@ -1,4 +1,5 @@
-import { normalizeDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
+import { writeReference } from '../../../knowledge/reference-model';
+import { fromPlainText, normalizeDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
 import { admitKnowledgeOutline } from '../../../knowledge/navigation';
 import { savedLinkExample } from './saved-link-example';
 import type { KnowledgePrivateOperations } from '../../../knowledge/private-page';
@@ -22,11 +23,27 @@ export function extractionVisit(
     notebookTitle: scenario.startsWith('extract-briefing') ? 'Book club' : 'River crossings',
     notebookSubjectId: journal.subjectIds[0]!,
   };
+  if (scenario === 'extract-anchor') {
+    const reference = writeReference(
+      { body: journal.body, references: [] },
+      {
+        id: 'sailing',
+        role: 'about',
+        sourceBlockId: journal.body.doc.content![6]!.attrs!.id as string,
+        target: { kind: 'subject', subjectId: journal.subjectIds[0]! },
+      },
+      'Sailing',
+    );
+    journal = { ...journal, ...reference };
+  }
   const pages = new Map<string, KnowledgePrivateHead>([
     [journal.documentId, { ...journal, placement, sha256: 'a'.repeat(64) }],
   ]);
   const receipts = new Map<string, { intent: string; receipt: KnowledgeDocumentReceipt }>();
   let reads = 0;
+  let parentReads = 0;
+  let childReads = 0;
+  let saved: { intent: string; receipt: { documentId: string; revisionId: string } } | undefined;
   return {
     ...operations,
     async readOutline(request) {
@@ -92,6 +109,24 @@ export function extractionVisit(
     async read(address) {
       const head = pages.get(address.documentId);
       if (!head || address.notebookId !== head.notebookId) return { state: 'not-found', status: 404 };
+      if (pages.size > 1) {
+        const parent = address.documentId === journal.documentId;
+        const visit = parent ? ++parentReads : ++childReads;
+        if (!parent && visit >= 2 && scenario === 'extract-child-away') return { state: 'not-found', status: 404 };
+        if (
+          (visit === 2 && scenario === (parent ? 'extract-parent-edited' : 'extract-child-edited')) ||
+          (!parent && visit === 3 && scenario === 'extract-child-late')
+        ) {
+          const changed = {
+            ...head,
+            revisionId: pageId(),
+            sha256: 'e'.repeat(64),
+            ...(parent ? { title: 'Revised river survey' } : { body: fromPlainText('First sailing now at eight.', 'blocks') }),
+          };
+          pages.set(address.documentId, changed);
+          return { state: 'ready', ...identity, head: changed };
+        }
+      }
       if (scenario.endsWith('-changed') && ++reads === 3) {
         const changed = {
           ...head,
@@ -154,6 +189,7 @@ export function extractionVisit(
         revisionId: receipt.revisionId,
         title: command.title,
         body: command.body,
+        references: command.references,
         sha256: 'c'.repeat(64),
         placement: { ...placement, placementId: receipt.placementId, structureRevisionId: receipt.structureRevisionId },
       });
@@ -161,6 +197,8 @@ export function extractionVisit(
       return scenario === 'extract-retry' ? { state: 'uncertain' } : { state: 'acknowledged', receipt };
     },
     async revise(command) {
+      if (scenario === 'extract-save-race') return { state: 'conflict', status: 412 };
+      if (saved && saved.intent === JSON.stringify(command)) return { state: 'acknowledged', receipt: saved.receipt };
       const head = pages.get(command.documentId);
       if (!head || command.expectedHeadRevisionId !== head.revisionId) return { state: 'conflict', status: 412 };
       const revisionId = pageId();
@@ -172,7 +210,12 @@ export function extractionVisit(
         body: command.body,
         references: command.references,
       });
-      return { state: 'acknowledged', receipt: { documentId: command.documentId, revisionId } };
+      const receipt = { documentId: command.documentId, revisionId };
+      if (scenario === 'extract-parent-lost' && !saved) {
+        saved = { intent: JSON.stringify(command), receipt };
+        return { state: 'uncertain' };
+      }
+      return { state: 'acknowledged', receipt };
     },
   };
 }
