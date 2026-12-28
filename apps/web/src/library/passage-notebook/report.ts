@@ -1,5 +1,6 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { bodySearch, hostedBookHref } from '../../books/reader/address';
+import type { ReportPosition } from '../../books/reader/report-passage';
 import { checkpointBody } from '../../books/reader/checkpoint-api';
 import type { ReadingSection, SavedReadingMemo } from '../../knowledge/report-memo';
 import { samePassageChapter, type PassageBookmarkAddress } from '../../books/reader/passage-bookmarks';
@@ -22,7 +23,14 @@ export type ReportEntry = {
 export type ReportDraft = { rows: ReportEntry[]; name: string | undefined; saved: SavedReadingMemo | undefined };
 export type ReportRead = (action: PassageRead['action'], signal: AbortSignal) => Promise<PassageResult | undefined>;
 
-type Checked = { place: Place; description: string; reference: string; href?: string; title?: string };
+type Checked = {
+  place: Place;
+  description: string;
+  reference: string;
+  position?: ReportPosition;
+  href?: string;
+  title?: string;
+};
 export type ReportPreview = {
   references: string;
   text: string;
@@ -99,6 +107,7 @@ async function check(place: Place, locale: Locale, request: ReportRead, signal: 
     place,
     description,
     href,
+    position: { index: position.index, total: position.total },
     title: position.book ?? position.title,
     reference: '§ ' + JSON.stringify(blockId) + '\n' + href,
   };
@@ -140,7 +149,7 @@ export async function reviewReport(
       const side = places.length === 1 ? '' : i === 0 ? 'A' : 'B';
       const label = String(index + 1) + side + '. ';
       sources.push(label + item.reference);
-      return { label: label + distinguish(item, peers), href: item.href };
+      return { label: label + distinguish(item, peers), href: item.href, position: item.position };
     }),
   }));
   const sections = notes.map(({ links, comment }) =>

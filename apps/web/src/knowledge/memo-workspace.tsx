@@ -44,6 +44,7 @@ import { MemoWeekReview } from './memo-week-review';
 import { PausedDraft, usePausedMemo, type PausedMemo } from './memo-pause';
 import { MemoDraftCopy } from './memo-draft-copy';
 import { PasteConnectClips } from './connect-insert';
+import { ReportPassages } from './report-passages';
 import { MemoComposer } from './memo-composer';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -1056,6 +1057,23 @@ export function MemoWorkspace({
                 <p role="status" className="text-sm">
                   {m.notes_find_missed()}
                 </p>
+              )}
+              {head && !capture && list === 'active' && !blocked && !dirty && !paused && operations.can('read') && (
+                <ReportPassages
+                  key={head.versionId}
+                  body={head.body}
+                  viewer={accountId}
+                  current={() =>
+                    !pending.current &&
+                    !locked.current &&
+                    body.current === base.current &&
+                    operations.current() &&
+                    operations.can('read')
+                  }
+                  leaving={(origin) => {
+                    place.openEntry = origin;
+                  }}
+                />
               )}
               <MemoComposer
                 key={editor}

@@ -68,8 +68,12 @@ bookmarks in the edition. Device bookmarks describe this book on this device.
 ### Find in chapter
 
 **Tools → Find in chapter** searches the active article in its current publication, occurrence and language.
-For a [reading report](../../../../../docs/library/passage-notebook.md#reading-report) or a memo, open its chapter link
-and leave the text search empty. If the report says **Visible passage 11 / 19**, check that
+In a saved [reading report memo](../../../../../docs/library/passage-notebook.md#reading-report),
+choose a numbered **Open in Reader** button to focus the passage. **Back to memos**
+returns to Notes. Moving around before the body loads cancels the jump.
+
+For a chapter link or a text report, open the linked chapter and leave the text search empty.
+If the report says **Visible passage 11 / 19**, check that
 the total is 19, enter **11** and choose **Go**. Count visible text blocks in document order,
 including headings. Reader and Library use [one numbering rule](visible-passages.ts).
 Concealed text and alternate story branches stay outside this count even after disclosure.

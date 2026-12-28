@@ -159,10 +159,18 @@ copy intact too. You can add a different excerpt from the same note.
   draft, including the comments you left out. Preview again to reopen the same
   saved memo. Change the title, sources or included words to **Save a new copy**.
   Navigating elsewhere or reloading ends this return.
-- To check a source in the memo, follow its chapter link. In
+- To check a source in a saved private memo, choose its number under
+  **Open in Reader** above the text. For example, **1A 2 / 3** opens the
+  second visible passage in the first side of the pair, even when another
+  paragraph says the same thing. Reader checks access to that exact edition
+  and language. **Back to memos** or browser Back reopens the saved memo
+  in the same tab during the 15-minute Notes return. Opening Reader ends
+  the direct return to the unsaved Library draft.
+- Save edits first. Older memos, edited references and plain text may have
+  only a chapter link. The link carries no private position. Follow it and use
   [**Find in chapter**](../../apps/web/src/books/reader/reading.md#find-in-chapter)
-  enter the visible passage number and choose **Go**. The passage number
-  stays in the note. The chapter address carries no private position.
+  if the edition and total still match. If the chapter is unavailable or
+  the numbering has changed, check the source before using the reference.
 - Choose **Download .txt** and check your downloads before closing the preview.
   In [Notes](../../apps/web/src/knowledge/memo-import.md),
   use **Import & export → Import files** to review it as one private memo.
