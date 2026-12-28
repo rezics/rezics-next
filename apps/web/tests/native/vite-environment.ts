@@ -7,3 +7,14 @@ export function nativeViteEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv
     RAYON_NUM_THREADS: env.RAYON_NUM_THREADS ?? '4',
   };
 }
+
+/** The client and SSR builds share one 8 GiB allocation across V8 and native thread pools. */
+export function nativeWebBuildEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return nativeViteEnvironment({
+    ...env,
+    TOKIO_WORKER_THREADS: env.TOKIO_WORKER_THREADS ?? '2',
+    RAYON_NUM_THREADS: env.RAYON_NUM_THREADS ?? '2',
+    MALLOC_ARENA_MAX: env.MALLOC_ARENA_MAX ?? '2',
+    MALLOC_TRIM_THRESHOLD_: env.MALLOC_TRIM_THRESHOLD_ ?? '131072',
+  });
+}
