@@ -1,8 +1,12 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, useMemo } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { AnswerFind } from './answer-find';
+import { alignedEdits, AnswerExcerpt, excerptFocus } from './answer-excerpt';
+import type { Hit } from './answer-text';
 import { ComparedText, comparePassages } from '../studio/manuscript-text-diff';
 import type { AnswerChange } from './answer-change';
 import type { ExactRevision, ExactRevisionState } from './exact-revision';
@@ -40,6 +44,19 @@ export function AnswerChangeView({
 }) {
   const [result, setResult] = useState<AnswerChange | 'loading' | 'failed'>();
   const [index, setIndex] = useState(0);
+  const [find, setFind] = useState(false);
+  const [hit, setHit] = useState<Hit>();
+  const [edit, setEdit] = useState(0);
+  const findButton = useRef<HTMLButtonElement>(null);
+  function reset() {
+    setFind(false);
+    setHit(undefined);
+    setEdit(0);
+  }
+  function difference(next: number) {
+    reset();
+    setIndex(next);
+  }
   const [failure, setFailure] = useState<unknown>();
   const pending = useRef<AbortController | null>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -54,13 +71,17 @@ export function AnswerChangeView({
     if (section && section.offsetHeight < window.innerHeight - 160) section.scrollIntoView({ block: 'nearest' });
     else status.current?.scrollIntoView({ block: 'start' });
   }, [result, index]);
+  useLayoutEffect(() => {
+    if (!hit && !edit) return;
+    status.current?.scrollIntoView({ block: 'start' });
+  }, [hit, edit]);
   if (failure) throw failure;
 
   async function compare() {
     if (!current() || pending.current) return;
     const request = new AbortController();
     pending.current = request;
-    setIndex(0);
+    difference(0);
     setResult('loading');
     try {
       const page = await read(request.signal);
@@ -87,14 +108,23 @@ export function AnswerChangeView({
   function close() {
     pending.current?.abort();
     pending.current = null;
+    reset();
     setResult(undefined);
     trigger.current?.focus();
   }
 
   const locale = getLocale();
   const ready = typeof result === 'object' ? result : undefined;
-  const pair = ready?.changes[index];
-  const text = pair && comparePassages(pair.left?.block ?? '', pair.right?.block ?? '', locale, true, 420);
+  const pair = hit?.pair ?? ready?.changes[index];
+  const text = useMemo(
+    () => pair && comparePassages(pair.left?.block ?? '', pair.right?.block ?? '', locale),
+    [pair, locale],
+  );
+  const edits = useMemo(() => (text ? alignedEdits(text) : []), [text]);
+  const first = useMemo(
+    () => pair && !hit && !edit && comparePassages(pair.left?.block ?? '', pair.right?.block ?? '', locale, true, 420),
+    [pair, hit, edit, locale],
+  );
   return (
     <div ref={panel} className="min-w-0 scroll-my-20 space-y-2 text-sm">
       <Button
@@ -120,22 +150,80 @@ export function AnswerChangeView({
           {ready && (
             <>
               <p className="font-medium">{decisionText(ready.decision)}</p>
-              <p>
-                {pair
-                  ? m.rwkbblocks_difference({ current: index + 1, total: ready.changes.length })
-                  : ready.revisionId === recorded.revisionId
-                    ? m.answer_change_same()
-                    : m.knowledge_public_compare_match()}
-                {pair?.reordered && <> · {m.rwkbblocks_order()}</>}
-              </p>
+              {!hit && (
+                <p>
+                  {pair
+                    ? m.rwkbblocks_difference({ current: index + 1, total: ready.changes.length })
+                    : ready.revisionId === recorded.revisionId
+                      ? m.answer_change_same()
+                      : m.knowledge_public_compare_match()}
+                  {pair?.reordered && <> · {m.rwkbblocks_order()}</>}
+                </p>
+              )}
             </>
           )}
         </div>
         {ready && (
           <>
+            {find ? (
+              <AnswerFind
+                body={recorded.body}
+                ready={ready}
+                show={setHit}
+                close={() => {
+                  setHit(undefined);
+                  setFind(false);
+                  requestAnimationFrame(() => findButton.current?.focus());
+                }}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={control}
+                  ref={findButton}
+                  onClick={() => setFind(true)}
+                >
+                  <Search />
+                  {m.answer_find_title()}
+                </Button>
+                {edits.length > 1 && (
+                  <>
+                    <span className="ms-auto text-sm" role="status">
+                      {m.answer_find_edit({ position: edit + 1, count: edits.length })}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      className="ui-touch-target"
+                      size="icon"
+                      type="button"
+                      title={m.answer_find_before()}
+                      aria-label={m.answer_find_before()}
+                      onClick={() => setEdit((edit + edits.length - 1) % edits.length)}
+                    >
+                      <ChevronLeft className="rtl:rotate-180" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="ui-touch-target"
+                      size="icon"
+                      type="button"
+                      title={m.answer_find_after()}
+                      aria-label={m.answer_find_after()}
+                      onClick={() => setEdit((edit + 1) % edits.length)}
+                    >
+                      <ChevronRight className="rtl:rotate-180" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-6">
               {([recorded.revisionId, ready.revisionId] as const).map((revisionId, i) => {
                 const entry = i === 0 ? pair?.left : pair?.right;
+                const side = i === 0 ? 0 : 1;
+                const focus = text && excerptFocus(side, text, edits, edit, hit);
                 const date = i === 0 ? (recorded.revisedAt ?? recorded.createdAt) : ready.date;
                 return (
                   <div key={i} className="min-w-0 space-y-1">
@@ -159,7 +247,18 @@ export function AnswerChangeView({
                     </p>
                     {text &&
                       (entry ? (
-                        <ComparedText runs={i === 0 ? text.before : text.after} />
+                        first ? (
+                          <ComparedText runs={i === 0 ? first.before : first.after} />
+                        ) : focus === undefined ? (
+                          <p>{m.answer_find_unaligned()}</p>
+                        ) : (
+                          <AnswerExcerpt
+                            text={entry.block}
+                            runs={i === 0 ? text.before : text.after}
+                            focus={focus}
+                            match={hit?.side === side ? hit : undefined}
+                          />
+                        )
                       ) : (
                         <p>{m.knowledge_public_compare_no_text()}</p>
                       ))}
@@ -173,13 +272,13 @@ export function AnswerChangeView({
         )}
         {result && result !== 'loading' && (
           <div className="flex flex-wrap gap-2">
-            {index > 0 && (
-              <Button className={control} variant="outline" type="button" onClick={() => setIndex(index - 1)}>
+            {!find && index > 0 && (
+              <Button className={control} variant="outline" type="button" onClick={() => difference(index - 1)}>
                 {m.knowledge_public_compare_previous()}
               </Button>
             )}
-            {ready && index + 1 < ready.changes.length && (
-              <Button className={control} variant="outline" type="button" onClick={() => setIndex(index + 1)}>
+            {!find && ready && index + 1 < ready.changes.length && (
+              <Button className={control} variant="outline" type="button" onClick={() => difference(index + 1)}>
                 {m.rwkbblocks_next()}
               </Button>
             )}

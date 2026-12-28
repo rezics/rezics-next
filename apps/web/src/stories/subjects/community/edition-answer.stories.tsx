@@ -76,3 +76,8 @@ export const Spoilers: Story = {
   name: 'Only spoiler text changed',
   render: () => visit('spoilers'),
 };
+
+export const Register: Story = {
+  name: 'Forty changed blocks · two counts in paragraph 27, withdrawn on recheck',
+  render: () => visit('register'),
+};
