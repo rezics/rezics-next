@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { FavoriteEntry } from '../src/favorites/contract';
+import { validateFavoriteWrite, type FavoriteEntry } from '../src/favorites/contract';
 import { FavoritesList } from '../src/favorites/list';
 import { m } from '../src/paraglide/messages.js';
 
@@ -28,6 +28,22 @@ function render(entries: FavoriteEntry[], { manual = false, edit = false, remove
     />,
   );
 }
+
+test('removing a favorite requires a deliberate note observation and preserves its exact text', () => {
+  const removal = {
+    kind: 'remove',
+    id: entry.id,
+    subject: 'owner',
+    csrfFingerprint: 'current',
+    idempotencyKey: 'command',
+  };
+  expect(() => validateFavoriteWrite(removal)).toThrow();
+  expect(() => validateFavoriteWrite({ ...removal, removeNote: true })).toThrow();
+  for (const expectedNote of [null, '', '  Second edition\nChapter four  ']) {
+    const request = { ...removal, expectedNote };
+    expect(validateFavoriteWrite(request)).toEqual(request);
+  }
+});
 
 test('a withheld favorite keeps the private note and groups only admitted management actions at rest', () => {
   const html = render([entry], { remove: true });
