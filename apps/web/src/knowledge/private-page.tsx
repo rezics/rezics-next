@@ -9,6 +9,7 @@ import { ManualSuccession } from './manual-succession';
 import type { ManualOperations } from './manual-operations';
 import { NotebookHandover } from './notebook-handover';
 import { InsertSavedMemo } from './memo-insert';
+import { useMemoPassage } from './memo-passage';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
 import { knowledgeEditorLabels, knowledgeSectionLabels } from './editor-labels';
 import { privateDocumentHref } from './private-knowledge';
@@ -1959,7 +1960,10 @@ function PrivateKnowledgeEditor({
     }
   }
 
+  // A confirmed departure clears the fields before browser history moves. The cleared
+  // values differ from the localized defaults but no draft remains to protect.
   const createDirty =
+    !retired &&
     address.kind === 'create' &&
     !documentReceipt &&
     (notebookTitle !== copy.notebookTitle ||
@@ -1988,12 +1992,19 @@ function PrivateKnowledgeEditor({
     transferPending,
   ]);
   const commandUnresolved = unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
-  useAuthoringDeparture(
+  const memoPassage = useMemoPassage();
+  const { requestNavigation } = useAuthoringDeparture(
     createDirty || resumeDirty || commandUnresolved,
     commandUnresolved,
     departureSignature,
     discardDraft,
     retire,
+  );
+  const returnToMemo = memoPassage && (
+    <Button type="button" variant="link" className={controlClass} onClick={() => requestNavigation(memoPassage.back)}>
+      <ArrowLeft aria-hidden />
+      {m.notes_workspace_develop_return({}, options)}
+    </Button>
   );
 
   if (retired || preparationState === 'retired' || readState === 'retired')
@@ -2345,6 +2356,7 @@ function PrivateKnowledgeEditor({
             </Link>
           ) : (
             <>
+              {returnToMemo}
               <NoteSubjectReturn id={address.subjectId} locale={locale} />
               {sourceReturn}
             </>
@@ -2589,9 +2601,10 @@ function PrivateKnowledgeEditor({
             <div className="flex min-w-0 flex-wrap gap-2" key={JSON.stringify([saveLocation, documentDraft.title])}>
               {access.memoReader && (
                 <InsertSavedMemo
-                  key={access.memoReader.key}
+                  key={JSON.stringify([access.memoReader.key, !!memoPassage])}
                   locale={locale}
                   reader={access.memoReader}
+                  passage={memoPassage}
                   destination={saveLocation}
                   detail={selectedNotebook?.detail}
                   subjectIds={subjectIds}
@@ -2948,6 +2961,7 @@ function PrivateKnowledgeEditor({
       lifecycleHeadingRef={lifecycle.enabled ? lifecycleHeadingRef : undefined}
       returnLink={
         <>
+          {returnToMemo}
           {!fromPassage && returnLink}
           {sourceReturn}
           {access.collaborationRole === 'editor' && access.revise === 'available' && (

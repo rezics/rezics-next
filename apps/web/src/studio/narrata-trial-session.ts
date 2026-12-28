@@ -194,6 +194,7 @@ export type TrialPlay = TrialPath & {
   // Keep one frozen stop across repeated rewinds. The two paths share immutable visits.
   branch?: { original: TrialPath; shared: number };
   previous?: string[];
+  suggestion?: { id: string; number: number };
 };
 
 export async function resumeTrial(play: TrialPlay, signal: AbortSignal) {
@@ -236,6 +237,18 @@ export async function startTrial(
   return { book, frame, visits: [visit], steps: [], selected: null, simulation: !!markerId };
 }
 
+export function sameTrialStep(a: TrialStep, b: TrialStep | undefined) {
+  return (
+    !!b &&
+    a.occurrenceId === b.occurrenceId &&
+    a.choicePointId === b.choicePointId &&
+    a.transition === b.transition &&
+    a.destinationId === b.destinationId &&
+    a.optionIds.length === b.optionIds.length &&
+    a.optionIds.every((id, i) => id === b.optionIds[i])
+  );
+}
+
 export async function chooseTrial(play: TrialPlay, ids: string[], signal: AbortSignal): Promise<TrialPlay> {
   const { book, frame, visits, steps } = play;
   const visit = visits.at(-1)!;
@@ -255,14 +268,8 @@ export async function chooseTrial(play: TrialPlay, ids: string[], signal: AbortS
   try {
     const next = destinationId === frame.row.occurrenceId ? frame : await book.frame(destinationId, signal);
     let branch = play.branch;
-    if (branch && branch.shared === steps.length) {
-      // In one frozen book, identical choices from the same prefix yield the same visit.
-      // trialMove canonicalizes multi-select answers in author order.
-      const expected = branch.original.steps[branch.shared]?.optionIds;
-      const actual = move.step.optionIds;
-      if (expected && expected.length === actual.length && expected.every((id, i) => id === actual[i]))
-        branch = { ...branch, shared: branch.shared + 1 };
-    }
+    if (branch && branch.shared === steps.length && sameTrialStep(move.step, branch.original.steps[branch.shared]))
+      branch = { ...branch, shared: branch.shared + 1 };
     return {
       ...(branch && { branch }),
       book,

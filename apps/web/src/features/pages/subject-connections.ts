@@ -49,6 +49,7 @@ export type ConnectionVisit =
       id: string;
       release: string;
       context?: SelectedContext;
+      source?: { label: string; type: string };
       streams: ConnectionStream[];
       sections: Partial<Record<ConnectionGroup, ConnectionSection>>;
       graph?: { ok: true; body: ConnectionGraph } | { ok: false; status: number };
@@ -319,6 +320,9 @@ export async function readConnectionVisit(
       id: address.id,
       release: release.digest,
       ...(first.page.context ? { context: first.page.context } : {}),
+      ...(sections.relations?.stream.property === 'rezics:usesMusic' && sections.relations.section.ok
+        ? { source: { label: pickText(reading.subject.labels, address.locale).text, type: reading.subject.type } }
+        : {}),
       streams,
       sections,
       ...(graph ? { graph } : {}),

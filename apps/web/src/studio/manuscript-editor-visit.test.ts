@@ -714,3 +714,26 @@ test('an intervening save blocks a returned draft and undo cannot discard later 
   expect(unexpected).toEqual([]);
   visit.dispose();
 });
+
+test('an open file review cannot take over a changed draft, its title or pending body', async () => {
+  const { visit, unexpected } = setup({ kind: 'create' });
+  await visit.open();
+  const origin = visit.snapshot();
+  const passage = { title: 'From the manuscript', body: chapter.body };
+  visit.edit({ title: 'My title', licence: 'CC-BY-4.0', subjectIds: [id(12)] });
+  const titled = visit.snapshot();
+  expect(visit.startFromFile(origin, passage)).toBeUndefined();
+  expect(visit.startFromFile(titled, passage)).toBeUndefined();
+  const receipt = visit.startFromFile(titled, { ...passage, title: null });
+  if (!receipt) throw new Error('Missing passage');
+  expect(visit.snapshot().working).toEqual({ ...titled.working, body: passage.body });
+  receipt.undo();
+  expect(visit.snapshot()).toEqual(titled);
+  visit.edit({}, 'pending');
+  expect(visit.canStartFromFile()).toBe(false);
+  visit.edit({ body: updated.body }, 'ready');
+  expect(visit.startFromFile(visit.snapshot(), { ...passage, title: null })).toBeUndefined();
+  expect(visit.snapshot().working.body).toBe(updated.body);
+  expect(unexpected).toEqual([]);
+  visit.dispose();
+});

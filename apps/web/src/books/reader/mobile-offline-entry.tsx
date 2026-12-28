@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { parseSearch } from '../../router-search';
 import '../../styles.css';
 import { hostedBookVisitSchema } from './address';
+import { offlineBookHref } from './offline-source';
 import { DownloadedBookChapters } from './downloaded-chapters';
 import { bridgeForNativeHost, loadOfflineBookVisit, offlineChapterHref, OfflineBookVisitView } from './native-offline';
 
@@ -25,7 +26,12 @@ window.addEventListener('pageshow', (event) => {
 function renderVisit(locale: Locale, visit?: Awaited<ReturnType<typeof loadOfflineBookVisit>>) {
   root.render(
     <>
-      <DownloadedBookChapters locale={locale} />
+      <DownloadedBookChapters
+        locale={locale}
+        currentHref={
+          visit?.state === 'offline-ready' ? offlineBookHref(visit.book.address, visit.book.locale) : undefined
+        }
+      />
       <OfflineBookVisitView visit={visit ?? { state: 'offline-unavailable' }} locale={locale} reload={reload} />
     </>,
   );

@@ -20,12 +20,12 @@ const correction = pin(4, 'result', 5);
 const stations = Array.from({ length: 5 }, (_, i) => pin(6, 'station-' + (i + 1)));
 type Pin = ReturnType<typeof pin>;
 type Edge = { link: Pin | null; label: string; role?: string };
-type Mode = 'open' | 'interrupted' | 'withdrawn';
-let visit: { mode: Mode; attempted: boolean } | undefined;
+type Mode = 'open' | 'interrupted' | 'withdrawn' | 'lost-link';
+let visit: { mode: Mode; reviewReads: number; attempted: boolean } | undefined;
 
 export function trailFixture(mode: Mode) {
   return () => {
-    const active = { mode, attempted: false };
+    const active = { mode, reviewReads: 0, attempted: false };
     visit = active;
     return () => {
       if (visit === active) visit = undefined;
@@ -88,12 +88,15 @@ export const routes: FakeRoute[] = [...new Set(all.map((row) => row.documentId))
     const selected = all.findLast((row) => row.documentId === documentId && (!revision || row.revisionId === revision));
     const missing = { status: 404, code: 'not_found', headers };
     if (!selected || request.headers.has('authorization')) return missing;
-    if (selected === original && visit.mode !== 'open' && !visit.attempted) {
+    if (selected === original && (visit.mode === 'withdrawn' || visit.mode === 'interrupted') && !visit.attempted) {
       visit.attempted = true;
       return visit.mode === 'withdrawn' ? missing : { status: 503, code: 'unavailable', headers };
     }
     const hidden = visit.mode === 'withdrawn' && visit.attempted;
     if (selected === original && hidden) return missing;
+    // The regional review is first read, compared, then checked once more on addition.
+    if (selected === synthesis) visit.reviewReads++;
+    const lost = visit.mode === 'lost-link' && visit.reviewReads >= 3;
     const shared = { link: synthesis, label: 'Regional evidence review' };
     const document =
       selected === plans[0]
@@ -112,7 +115,7 @@ export const routes: FakeRoute[] = [...new Set(all.map((row) => row.documentId))
                 shared.label,
                 'The original estimate was revised after duplicate readings were removed.',
                 [
-                  { link: hidden ? null : original, label: study },
+                  { link: hidden || lost ? null : original, label: study },
                   { link: correction, label: study },
                 ],
               )

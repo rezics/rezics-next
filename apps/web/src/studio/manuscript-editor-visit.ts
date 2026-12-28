@@ -141,6 +141,7 @@ export class ManuscriptEditorVisit {
     acknowledged: false,
     openingResult: null,
   };
+  private readonly emptyBody = this.state.working.body;
   private readonly listeners = new Set<() => void>();
   private readonly request = new AbortController();
   readonly signal = this.request.signal;
@@ -373,6 +374,14 @@ export class ManuscriptEditorVisit {
       : null;
   }
 
+  canStartNextChapter = (state: EditorState) =>
+    this.state === state &&
+    this.selection.kind === 'chapter' &&
+    !this.selection.documentId &&
+    !this.selection.placement &&
+    !state.error &&
+    this.reviewBase() !== null;
+
   canCopyVersion = () => this.reviewBase() !== null;
 
   /** Recheck the inspected bytes and the current head. Save still targets the original editing baseline. */
@@ -445,9 +454,32 @@ export class ManuscriptEditorVisit {
     return false;
   };
 
-  stageChapter = (state: EditorState, body: ManuscriptInput['body']) => {
+  canStartFromFile = () => {
+    const { working, saved, phase, snapshot, uploading, error } = this.state;
+    return (
+      this.isCurrent() &&
+      phase === 'editing' &&
+      !saved &&
+      !this.receipt &&
+      !error &&
+      !uploading &&
+      snapshot === 'ready' &&
+      working.body === this.emptyBody &&
+      (this.selection.kind === 'create' || (this.selection.kind === 'chapter' && !this.selection.documentId))
+    );
+  };
+
+  startFromFile = (state: EditorState, draft: { body: ManuscriptInput['body']; title: string | null }) => {
+    if (this.state !== state || !this.canStartFromFile() || (state.working.title && draft.title)) return;
+    return this.stageWriting(state, draft.body, draft.title ?? state.working.title);
+  };
+
+  stageChapter = (state: EditorState, body: ManuscriptInput['body']) =>
+    this.stageWriting(state, body, state.working.title);
+
+  private stageWriting(state: EditorState, body: ManuscriptInput['body'], title: string) {
     if (!this.isCurrent() || this.state !== state || state.phase !== 'editing') return;
-    this.edit({ body }, 'ready');
+    this.edit({ body, title }, 'ready');
     const staged = this.state;
     return {
       staged,
@@ -455,7 +487,7 @@ export class ManuscriptEditorVisit {
         if (this.isCurrent() && this.state === staged) this.update(state);
       },
     };
-  };
+  }
 
   /** A failed conditional save never changes its baseline until the author reviews the new one. */
   compareLatest = async (snapshot: EditorState, signal: AbortSignal) => {

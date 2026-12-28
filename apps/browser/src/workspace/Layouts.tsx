@@ -8,8 +8,9 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Dialog, field } from './common';
-import { describeLink, isLocal, isServer, siteLabel } from './library';
-import { noteDisplay } from './note-library';
+import { siteLabel } from './library';
+import { itemDisplay, ItemLabel, OpenNotice } from './LayoutLabels';
+import { SavedTabs } from './SavedTabs';
 import {
   canSplit,
   compatible,
@@ -53,30 +54,6 @@ function useOpenTargets() {
   return { open, partial, busy };
 }
 
-function itemDisplay(item: LayoutItem) {
-  if (item.kind === 'note') {
-    const { title, detail } = noteDisplay(item);
-    return { title, detail: 'Note · ' + detail };
-  }
-  return { title: item.name, detail: item.kind === 'site' ? item.url : describeLink(item) };
-}
-
-function ItemLabel({ item, pair, pin }: { item: LayoutItem; pair?: boolean; pin?: boolean }) {
-  const { title, detail } = itemDisplay(item);
-  return (
-    <span className="min-w-0">
-      <bdi className="block font-medium wrap-anywhere">
-        {title}
-        {pin && <small> · New pin</small>}
-      </bdi>
-      <small className="block wrap-anywhere" dir={item.kind === 'note' ? 'auto' : 'ltr'}>
-        {detail}
-        {pair && item.kind === 'note' && ' · Saved version'}
-      </small>
-    </span>
-  );
-}
-
 function OpeningOrder({
   items,
   split,
@@ -117,20 +94,6 @@ function OpeningOrder({
         );
       })}
     </ol>
-  );
-}
-
-function OpenNotice({ items }: { items: LayoutItem[] }) {
-  if (!items.length) return null;
-  return (
-    <p>
-      {items.some((i) => i.kind === 'note') && 'Note references stay closed. '}
-      {items.some((i) => i.kind === 'site') &&
-        'Sites open with your existing sign-ins. Check each tab for load errors. '}
-      {items.some((i) => i.kind !== 'note' && isLocal(i)) &&
-        'Open local files or folders in their tabs to check read access. '}
-      {items.some((i) => i.kind !== 'note' && isServer(i)) && 'Servers wait for you to connect.'}
-    </p>
   );
 }
 
@@ -761,7 +724,7 @@ export function RestoreLayout({ space, layout, tabs, close }: WindowProps & { la
 }
 
 type Action =
-  { kind: 'split' | 'tabs' } | { kind: 'edit'; layout?: Layout } | { kind: 'remove' | 'open'; layout: Layout };
+  { kind: 'split' | 'tabs' | 'find' } | { kind: 'edit'; layout?: Layout } | { kind: 'remove' | 'open'; layout: Layout };
 
 export function Layouts({ space, tabs }: WindowProps) {
   const [action, setAction] = useState<Action>();
@@ -783,6 +746,11 @@ export function Layouts({ space, tabs }: WindowProps) {
       <div className="section-head">
         <h2>Layouts</h2>
         <div className="actions">
+          {!!layouts.length && (
+            <Button variant="outline" className="ui-control" onClick={() => setAction({ kind: 'find' })}>
+              Find saved tabs
+            </Button>
+          )}
           {supportsSplit() && (
             <Button variant="outline" className="ui-control" onClick={() => setAction({ kind: 'split' })}>
               <Columns2 />
@@ -868,6 +836,7 @@ export function Layouts({ space, tabs }: WindowProps) {
         </ul>
       )}
       {action?.kind === 'split' && <SplitDialog space={space} tabs={tabs} close={close} />}
+      {action?.kind === 'find' && <SavedTabs space={space} close={close} />}
       {action?.kind === 'tabs' && <LayoutFromTabs space={space} tabs={tabs} close={close} saved={setSaved} />}
       {action?.kind === 'edit' && <LayoutEditor space={space} layout={action.layout} close={close} />}
       {action?.kind === 'open' && <RestoreLayout space={space} tabs={tabs} layout={action.layout} close={close} />}

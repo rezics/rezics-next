@@ -118,8 +118,12 @@ leaving the page. If you cancel, request the file again.
   reopen them together to compare the excerpts again.
 - In **Library**, open **Save progress** in a Goodreads review and choose **Download progress**.
   To resume, bring the CSV and the progress file to the same account and check the proposed choices.
-- In **Rank**, download a challenge or answer. You can also save a blank board template.
-  Use a browser to export an editable board under its own title.
+- In **Rank**, choose **Review board** → **Download editable board**. Save
+  `editable.rezics-board.json` privately. Use a different name in the Save dialog to keep
+  an earlier copy. In another visit choose **Open board file** in Rank. The
+  [editable copy](../community/boards.md#keep-an-editable-copy) keeps notes and placements.
+  Challenges, answers and blank templates serve different purposes. For a PNG, open
+  the editable copy in Rank in a browser.
 - In **Cite**, save the project to keep your locations. Download CSL-JSON for a citation manager.
   For BibLaTeX, copy the preview or open the project in Cite in a browser.
 
@@ -154,3 +158,18 @@ account can keep up to eight chapters per site. Signed-out downloads have a sepa
 
 Keep each translation you need before disconnecting. An offline copy covers the selected
 chapter and language. It cannot supply the rest of the book or override an online refusal.
+
+To compare translations, open **Downloaded chapters** inside the chapter.
+Check the language and version before you choose. **View → Back** (Alt+Left)
+returns to the earlier passage. **Forward** (Alt+Right) takes you back to
+the second one. Keeping the same window width and type size helps the same
+lines land in view. Closing the reader ends this local history.
+
+To return to a note you left open, use **Back** through the downloaded chapters
+and once more at the first local page. If Desktop asks whether to leave the
+Web page behind the reader, **Stay** keeps both open. You can return to the
+note and finish saving.
+
+When you reconnect, choose **Retry this reading**. On a downloaded chapter,
+look under **More actions**. If that exact chapter was missing, retry returns
+to the original link. A different download opens its own chapter.

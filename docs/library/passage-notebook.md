@@ -43,9 +43,11 @@ addition has its own position in the report and its own optional comment.
   bookmark identities stay outside the link. A missing bookmark, inaccessible
   chapter or mismatched position keeps its place without a link. An interrupted
   directory read leaves the draft available for another preview.
-- **Download .txt** offers a local file. In [Notes](../../apps/web/src/knowledge/memo-import.md),
+- Choose **Download .txt** and check your downloads before closing the preview.
+  In [Notes](../../apps/web/src/knowledge/memo-import.md),
   use **Import & export → Import files** to review it as one private memo.
-- If downloads are unavailable, use **Select full report**. Copy the selected
+- If [Save never opens](../research/product-visits/reviewdelay.md) after a slow
+  check or the file is missing, use **Select full report**. Copy the selected
   text and paste it into a private memo. The read-only field includes the full
   references even when the preview had them collapsed. **Edit** removes that
   field and brings back your choices. Only your own copy command changes the

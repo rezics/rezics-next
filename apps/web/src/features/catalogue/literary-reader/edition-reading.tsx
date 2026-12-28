@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { BookOpen, ChevronDown } from 'lucide-react';
@@ -16,6 +16,7 @@ type Reading = { edition: string; locale: Locale; returnTo: string };
 
 export function EditionReadingOptions({
   identity,
+  choice,
   titleId,
   infoId,
   open,
@@ -24,6 +25,7 @@ export function EditionReadingOptions({
   ...reading
 }: Omit<Reading, 'edition'> & {
   identity: EditionIdentityScope;
+  choice: ReactNode;
   titleId: string;
   infoId: string;
   open: boolean;
@@ -67,6 +69,7 @@ export function EditionReadingOptions({
               row={row + ' ' + details}
               retry={() => retry(attempt + 1)}
             />
+            {choice}
             {next && (
               <Button
                 type="button"
@@ -85,7 +88,7 @@ export function EditionReadingOptions({
 }
 
 /** The Edition owns the checkpoint. The Work owns the window and statement to return to. */
-function EditionReading({ edition, locale, returnTo, row, retry }: Reading & { row: string; retry(): void }) {
+export function EditionReading({ edition, locale, returnTo, row, retry }: Reading & { row: string; retry(): void }) {
   const action = useSubjectBookAction(edition, locale, { includeEstimates: true });
   const openChapter = useChapterEntry(locale);
   const o = { locale };

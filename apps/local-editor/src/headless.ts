@@ -4,7 +4,7 @@ import { byteLimit, fileError, openGrantedDraft, type MarkdownGrant } from './he
 import { manuscriptChanges, type Passage } from './manuscript-changes.ts';
 import { ManuscriptNavigation, lineAnchor } from './manuscript-navigation.ts';
 import { markdownBuffer, markdownSource } from './markdown-buffer.ts';
-import { indexSections, type Section } from './outline-index.ts';
+import { indexSections, type Section } from '@rezics/document/markdown-outline';
 import {
   opening,
   placement,

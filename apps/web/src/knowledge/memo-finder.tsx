@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListFilter, Pin, Search, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { ToolbarButton } from '@rezics/ui/toolbar';
 import { getLocale } from '../paraglide/runtime.js';
 import { productName } from '../shell/product-navigation';
 import { m } from '../paraglide/messages.js';
@@ -77,8 +78,7 @@ export function MemoFinder({
         : filters.until
           ? m.notes_workspace_through() + ' ' + day(filters.until, -1)
           : '';
-  const summary = [filters.q, !tagReader && filters.tag && '#' + filters.tag, dates].filter(Boolean);
-  const active = !!(summary.length || filters.tag || filters.pinned || oldest);
+  const active = !!(filters.q || filters.tag || dates || filters.pinned || oldest);
   const close = () => {
     setError('');
     setExpanded(false);
@@ -86,6 +86,20 @@ export function MemoFinder({
     toggle.current?.focus();
   };
   const root = useRef<HTMLDivElement>(null);
+  function clear(keys?: (keyof MemoFilters)[]) {
+    close();
+    const query = root.current?.querySelector<HTMLInputElement>('input[data-criteria=q]');
+    if (query && (!keys || keys.includes('q'))) query.value = '';
+    const next: MemoFilters = keys ? { ...filters } : {};
+    for (const key of keys ?? []) delete next[key];
+    apply(next);
+  }
+  // A tag can also be chosen directly from a result while the filter form is open.
+  useLayoutEffect(() => {
+    setExpanded(false);
+    setComposing(false);
+    setError('');
+  }, [filters.tag]);
   const submit = (chosen?: string) => {
     if (!current()) return;
     const field = (name: string) =>
@@ -146,46 +160,40 @@ export function MemoFinder({
       )}
       {!journal && (
         <div className="flex flex-wrap items-center gap-x-1">
-          <Button
-            type="button"
+          <ToolbarButton
             variant={filters.pinned ? 'secondary' : 'ghost'}
             aria-pressed={!!filters.pinned}
-            className={knowledgeControl}
+            className="px-1.5"
             onClick={() => {
               const { pinned, ...rest } = filters;
               apply(pinned ? rest : { ...rest, pinned: true });
             }}
-          >
-            <Pin aria-hidden className={filters.pinned ? 'fill-current' : ''} />
-            {m.notes_workspace_pinned()}
-          </Button>
-          <Button
-            type="button"
+            label={m.notes_workspace_pinned()}
+            icon={<Pin className={filters.pinned ? 'size-4 fill-current' : 'size-4'} />}
+          />
+          <ToolbarButton
             ref={toggle}
             variant={expanded || filters.tag || dates ? 'secondary' : 'ghost'}
             aria-expanded={expanded}
-            className={knowledgeControl}
+            className="px-1.5"
             onClick={() => {
               if (expanded) return close();
               setTagInput(filters.tag ?? '');
               setExpanded(true);
             }}
-          >
-            <ListFilter aria-hidden />
-            {m.search_filters()}
-          </Button>
-          <Button
-            type="button"
-            className={knowledgeControl + ' ms-auto'}
+            icon={<ListFilter className="size-4" />}
+            label={m.search_filters()}
+          />
+          <ToolbarButton
+            className="ms-auto px-1.5"
             variant="ghost"
             onClick={() => {
               const { order, ...rest } = filters;
               apply(order === 'oldest' ? rest : { ...rest, order: 'oldest' });
             }}
-          >
-            {oldest ? <ArrowUpNarrowWide aria-hidden /> : <ArrowDownWideNarrow aria-hidden />}
-            {oldest ? m.library_sort_oldest() : m.library_sort_newest()}
-          </Button>
+            icon={oldest ? <ArrowUpNarrowWide className="size-4" /> : <ArrowDownWideNarrow className="size-4" />}
+            label={oldest ? m.library_sort_oldest() : m.library_sort_newest()}
+          />
         </div>
       )}
       {!journal && expanded && (
@@ -260,39 +268,11 @@ export function MemoFinder({
       )}
       {active && (
         <div className="flex flex-wrap items-center gap-1 px-1 text-sm">
-          {tagReader && filters.tag && (
-            <Button
-              type="button"
-              variant="secondary"
-              className={knowledgeControl + ' max-w-full whitespace-normal'}
-              aria-label={m.notes_workspace_remove({ tag: filters.tag })}
-              onClick={() => {
-                close();
-                const { tag, ...rest } = filters;
-                apply(rest);
-              }}
-            >
-              <bdi className="min-w-0 [overflow-wrap:anywhere]">#{filters.tag}</bdi>
-              <X aria-hidden />
-            </Button>
-          )}
-          {summary.map((text, index) => (
-            <bdi className="max-w-full break-words rounded-md bg-muted px-2 py-1" key={index}>
-              {text}
-            </bdi>
-          ))}
-          {(!tagReader || summary.length > 0 || filters.pinned || oldest) && (
-            <Button
-              type="button"
-              variant="ghost"
-              className={knowledgeControl}
-              onClick={() => {
-                close();
-                const query = root.current?.querySelector<HTMLInputElement>('input[data-criteria=q]');
-                if (query) query.value = '';
-                apply({});
-              }}
-            >
+          {filters.tag && <FilterChip label={'#' + filters.tag} clear={() => clear(['tag'])} />}
+          {filters.q && <FilterChip label={filters.q} clear={() => clear(['q'])} />}
+          {dates && <FilterChip label={dates} clear={() => clear(['from', 'until'])} />}
+          {[filters.q, filters.tag, dates, filters.pinned, oldest].filter(Boolean).length > 1 && (
+            <Button type="button" variant="ghost" className={knowledgeControl} onClick={() => clear()}>
               <X aria-hidden />
               {m.refinement_clear()}
             </Button>
@@ -300,5 +280,20 @@ export function MemoFinder({
         </div>
       )}
     </div>
+  );
+}
+
+function FilterChip({ label, clear }: { label: string; clear: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      className={knowledgeControl}
+      aria-label={m.notes_filter_clear({ label })}
+      onClick={clear}
+    >
+      <bdi className="min-w-0 [overflow-wrap:anywhere]">{label}</bdi>
+      <X aria-hidden />
+    </Button>
   );
 }

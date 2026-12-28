@@ -95,6 +95,9 @@ export const PagedIsbn: Story = { render: () => <CopiesStory mode="scan-pages" /
 export const ShelfWalk: Story = { render: () => <CopiesStory mode="walk" /> };
 // North bookcase fails the first loan batch, then the review. Retry moves the pencilled copy south.
 export const InterruptedShelfWalk: Story = { render: () => <CopiesStory mode="walk-retry" /> };
+// North bookcase has a digital-only middle window. Revisit page one after the interruption.
+export const LargeShelfWalk: Story = { render: () => <CopiesStory mode="walk-large" /> };
+export const ExpiredShelfWalk: Story = { render: () => <CopiesStory mode="walk-restart" /> };
 export const PagedShelfWalk: Story = { render: () => <CopiesStory mode="walk-pages" /> };
 
 export const ManyCopies: Story = {

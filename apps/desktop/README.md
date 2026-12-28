@@ -129,9 +129,11 @@ Collection ItemList uses JSON-LD. The following transfers use JSON.
   The editor also supports [portable writing and raw recovery](../web/src/threads/portable-writing.ts).
 - [Dialogue](../web/src/conversations/download.ts) uses a fixed name for a conversation and a separate
   name for each reviewed side of a comparison.
-- [Cite projects and CSL-JSON](../web/src/features/catalogue/cite/workspace.tsx). Rank uses fixed
-  [challenge and answer labels](../web/src/threads/subject-boards/challenge-model.ts) and a fixed
-  [template filename](../web/src/threads/subject-boards/rank-file.ts). Never match an arbitrary board title.
+- [Cite projects and CSL-JSON](../web/src/features/catalogue/cite/workspace.tsx).
+- Rank suggests `editable.rezics-board.json` for a [reviewed board](../web/src/threads/subject-boards/README.md#editable-board-files)
+  and `template.rezics-board.json` for a blank template. [Challenge and answer downloads](../web/src/threads/subject-boards/model.ts)
+  use the fixed labels for each Web locale. Never match an arbitrary board title. Reopen the chosen
+  JSON file in Rank. Use Web in a browser for PNG.
 
 The dialog suggests the filename and requests overwrite confirmation. Cancellation releases the
 window for another attempt. Web owns the preview, bytes and import checks. In a packaged client,
@@ -209,6 +211,19 @@ or the library under the last verified Website session. Account replacement reti
 view. Online chapter refusals stay with the Website. The library omits invalid retained records.
 The packaged reader runs in a separate sandboxed session and uses the shared Web reader, document
 renderer and download format.
+
+Opening the library from a local chapter adds a step to that reader’s history.
+Back at the first local entry reveals the existing Web page or its recovery view when available.
+A Web unload veto keeps both views. Only the current exact chapter can retain its local history
+during a Website retry. The host hides it and rejects its bridge calls until the signed-in or
+signed-out session and transport state are checked again. A Website response, including a
+refusal, ends that retry. A disconnected visit still has to read the exact copy again.
+
+[Passage return](src/offline-book-place.ts) stores a scroll offset in the isolated reader’s
+current navigation entry. Closing the reader drops that history. A retry of the same failed
+chapter can reuse the original in-memory Website address with its return coordinates.
+Choosing a different copy uses its canonical address.
+[Why keep the two histories separate](../../docs/research/product-visits/carryover.md)
 
 ### Share one download reference
 

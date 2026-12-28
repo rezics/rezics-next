@@ -1,36 +1,13 @@
 import type { Text } from '@codemirror/state';
 import { fromMarkdown, type DocumentNode } from '@rezics/document';
 import { DocumentBody } from '@rezics/editor/reader';
-import { useDeferredValue, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { PassageNavigation } from './passage-navigation.tsx';
-import type { Heading } from './outline-index.ts';
-import { fullPreview } from './markdown-buffer.ts';
+import { indexHeadings, type Heading } from '@rezics/document/markdown-outline';
+import { excerpt } from './preview-excerpt.ts';
 import type { PreviewPosition } from './manuscript-navigation.ts';
 
 export type PreviewTarget = { doc: Text; heading: Heading; levels: string } | { doc: Text; position: PreviewPosition };
-
-// Bound both the number of blocks mounted and the cost of a single huge line.
-// The excerpt is a reading aid only. File commands always use the full buffer.
-const maxLines = 500;
-const maxChars = 64_000;
-
-function excerpt(doc: Text, at: number, previous: boolean) {
-  if (fullPreview(doc)) return { from: 0, to: doc.length };
-  if (previous || at === doc.length) {
-    const first = Math.max(1, doc.lineAt(at).number - maxLines);
-    const start = Math.max(doc.line(first).from, at - maxChars);
-    const line = doc.lineAt(start);
-    const from = start > line.from && line.to + 1 < at ? line.to + 1 : start;
-    return { from, to: at };
-  }
-  const from = at;
-  const line = doc.lineAt(from).number;
-  let to = Math.min(doc.length, from + maxChars);
-  if (line + maxLines <= doc.lines) to = Math.min(to, doc.line(line + maxLines).from);
-  const boundary = doc.lineAt(to).from;
-  if (to < doc.length && boundary > from) to = boundary;
-  return { from, to };
-}
 
 function project(source: string, visit: number) {
   try {
@@ -61,7 +38,21 @@ function project(source: string, visit: number) {
       />
     );
     const first = document.doc.content?.[0];
-    return { body, levels, ids, anchors, startsWithHeading: first?.type === 'heading' };
+    // Only index a full preview on demand, never the rest of a long manuscript.
+    let aligned: Heading[] | undefined;
+    function headings() {
+      if (!aligned) {
+        try {
+          const index = indexHeadings(source);
+          aligned = index.previewLevels === levels ? index.headings.filter((item) => item.previewIndex >= 0) : [];
+        } catch {
+          // A readable projection can still lack a reliable source map.
+          aligned = [];
+        }
+      }
+      return aligned;
+    }
+    return { body, levels, ids, anchors, headings, startsWithHeading: first?.type === 'heading' };
   } catch {
     return null;
   }
@@ -100,20 +91,58 @@ export default function ManuscriptPreview({
   const projection = useMemo(() => project(slice, visit), [slice, visit]);
   const partial = from !== 0 || to !== deferred.length;
 
+  const opening = useRef(true);
+  const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (deferredReading === reading) position.current = { at, previous, scrollTop: panel.current?.scrollTop ?? 0 };
+    // On a warm remount this child effect runs before the parent's ref attaches.
+    const pane = panel.current ?? body.current?.parentElement;
+    if (deferredReading !== reading || !pane) return;
+    const mark: PreviewPosition = { at, previous, scrollTop: pane.scrollTop };
+    position.current = mark;
+
+    function top(heading: Heading) {
+      const anchor = projection?.anchors.get(projection.ids[heading.previewIndex]!);
+      return anchor && anchor.getBoundingClientRect().top - pane!.getBoundingClientRect().top;
+    }
+    function remember() {
+      // Compact outline temporarily hides both views.
+      if (!pane?.clientHeight) return;
+      mark.scrollTop = pane.scrollTop;
+      if (partial || !projection) return;
+      const headings = projection.headings();
+      let low = 0;
+      let high = headings.length;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        if ((top(headings[mid]!) ?? Infinity) <= 32) low = mid + 1;
+        else high = mid;
+      }
+      const heading = headings[low - 1];
+      mark.heading = heading && doc.line(heading.line).from;
+      mark.offset = heading && top(heading);
+    }
+
+    if (!browsing && (restore || (opening.current && !target && at))) {
+      const line = doc.lineAt(restore?.heading ?? at).number;
+      const heading = !partial && projection?.headings().findLast((item) => item.line <= line);
+      const delta = heading ? top(heading) : undefined;
+      if (delta !== undefined && (!restore || (restore.heading !== undefined && heading && heading.line === line))) {
+        pane.scrollTop += delta - (restore?.offset ?? 24);
+      } else if (restore) pane.scrollTop = restore.scrollTop;
+      if (restore) pane.focus({ preventScroll: true });
+    }
+    const initial = opening.current;
+    opening.current = false;
+    pane.addEventListener('scroll', remember);
+    if (target || (initial && pane.scrollTop)) remember();
     return () => {
+      pane.removeEventListener('scroll', remember);
       position.current = null;
     };
-  }, [deferredReading, reading, at, previous, position, panel]);
+  }, [deferredReading, reading, at, previous, position, panel, doc, projection, partial, restore, browsing, target]);
 
   useLayoutEffect(() => {
-    if (deferredReading !== reading || browsing || !target) return;
-    if ('position' in target) {
-      panel.current?.scrollTo(0, target.position.scrollTop);
-      panel.current?.focus({ preventScroll: true });
-      return;
-    }
+    if (deferredReading !== reading || browsing || !target || 'position' in target) return;
     const { heading, levels } = target;
     const index = partial ? 0 : heading.previewIndex;
     const id = projection?.ids[index];
@@ -135,7 +164,7 @@ export default function ManuscriptPreview({
   }
 
   return (
-    <div aria-busy={deferred !== doc}>
+    <div ref={body} aria-busy={deferred !== doc}>
       {partial ? (
         <div className="preview-pages sticky top-0 z-10 mb-4 border-b bg-background py-1">
           <PassageNavigation

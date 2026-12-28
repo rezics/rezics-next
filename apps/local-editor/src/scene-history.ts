@@ -26,6 +26,14 @@ function relocate(position: number, { from, middle, later, end }: Swap) {
 
 function selectionAfter(selection: EditorSelection, swap: Swap) {
   const { anchor, head, from, to } = selection.main;
+  if (from < to) {
+    if (to <= swap.from || from >= swap.limit || (from <= swap.from && to >= swap.limit)) return selection;
+    // A remembered selection can straddle the cut. Its ends would surround
+    // unrelated text after the move, so return to the active end alone.
+    if (from < swap.from || to > swap.limit || (from < swap.middle && to > swap.middle)) {
+      return EditorSelection.single(relocate(head, swap));
+    }
+  }
   // A range ending at column one can include the last break of a
   // section. Only a cursor at that position belongs to the next one.
   const start = relocate(from, swap);
@@ -40,7 +48,10 @@ function selectionAfter(selection: EditorSelection, swap: Swap) {
 export function movePlace(place: Place, swap: Swap) {
   place.selection = selectionAfter(place.selection, swap);
   place.scroll = undefined;
-  if (place.preview) place.preview.at = relocate(place.preview.at, swap);
+  if (place.preview) {
+    place.preview.at = relocate(place.preview.at, swap);
+    if (place.preview.heading !== undefined) place.preview.heading = relocate(place.preview.heading, swap);
+  }
 }
 
 export function moveTransaction(state: EditorState, source: string, review: Exclude<MoveReview, string>) {

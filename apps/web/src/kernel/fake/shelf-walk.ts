@@ -1,7 +1,7 @@
 import inventory from '../recorded/library-copies.json';
 import { storyAccountId, storyViewerId } from './identities';
 
-export type WalkMode = 'walk' | 'walk-retry' | 'walk-pages';
+export type WalkMode = 'walk' | 'walk-retry' | 'walk-pages' | 'walk-large' | 'walk-restart';
 
 export function shelfWalkFixture(mode: WalkMode) {
   const id = (i: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(i).padStart(12, '0');
@@ -25,6 +25,33 @@ export function shelfWalkFixture(mode: WalkMode) {
     note: 'Pencil sketch inside the back cover.',
   };
   const extra = { ...guide, id: id(9103), location: south, note: 'Green dust jacket.' };
+  const rows = [original, blue, guide, extra];
+  if (mode === 'walk-large' || mode === 'walk-restart') {
+    // 100 physical, 100 digital, then three more physical copies at the same location.
+    rows.push(
+      ...Array.from({ length: 97 }, (_, i) => ({ ...guide, id: id(9400 + i), note: 'Field notebook ' + (i + 1) })),
+      ...Array.from({ length: 100 }, (_, i) => ({ ...guide, id: id(9500 + i), kind: 'digital' })),
+      ...['Red spine.', 'Loose map.', 'Large print.'].map((note, i) => ({ ...original, id: id(9600 + i), note })),
+    );
+  }
+  if (mode === 'walk-pages') {
+    rows.push(...Array.from({ length: 197 }, (_, i) => ({ ...guide, id: id(9300 + i), kind: 'digital' })), {
+      ...guide,
+      id: id(9600),
+      note: 'First printing.',
+    });
+    // A separate exact shelf exercises the count boundary across sparse windows.
+    rows.push(
+      ...Array.from({ length: 2001 }, (_, i) => ({
+        ...guide,
+        id: id(10000 + i),
+        location: 'Archive',
+        kind: i % 2000 === 0 ? 'physical' : 'digital',
+        note: i === 0 ? 'Archive opening.' : 'Archive closing.',
+      })),
+    );
+  }
+  let interrupted = false;
   let reads = 0;
   let failLoans = false;
   const failure = { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
@@ -36,12 +63,24 @@ export function shelfWalkFixture(mode: WalkMode) {
       failLoans = false;
       return failure;
     }
-    const rows = [original, blue, guide, extra];
+    const location = query.get('location');
+    const offset = Number(query.get('cursor') ?? 0);
+    if (mode === 'walk-large' || mode === 'walk-restart') {
+      if (location === north && offset === 200 && !interrupted) {
+        interrupted = true;
+        if (mode === 'walk-restart')
+          return { status: 409, code: 'stale_cursor', type: 'https://rezics.com/problems/stale_cursor' };
+        return failure;
+      }
+      if (location === north && offset === 0 && interrupted && guide.revision === 1) {
+        guide.revision++;
+        guide.note = 'Pencil sketch and a new library stamp.';
+      }
+    }
     if (pathname.startsWith('/v1/copies/')) {
       const copy = rows.find((row) => pathname.endsWith('/' + row.id));
       return copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
     }
-    const location = query.get('location');
     if (location === north && mode === 'walk-retry') {
       reads++;
       if (reads === 1) failLoans = true;
@@ -51,15 +90,10 @@ export function shelfWalkFixture(mode: WalkMode) {
         guide.revision++;
       }
     }
-    if (mode === 'walk-pages') {
-      // Two full location windows before the last physical copy. The middle one has no matches.
-      rows.push(...Array.from({ length: 197 }, (_, i) => ({ ...guide, id: id(9300 + i), kind: 'digital' })), {
-        ...guide,
-        id: id(9600),
-        note: 'First printing.',
-      });
+    if (mode === 'walk-pages' && location === 'Archive' && offset === 2000 && !interrupted) {
+      interrupted = true;
+      return failure;
     }
-    const offset = Number(query.get('cursor') ?? 0);
     const window = rows.filter((row) => !location || row.location === location);
     return {
       status: 200,

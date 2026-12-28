@@ -65,7 +65,7 @@ export function layoutItems(space: Workspace) {
   return items;
 }
 
-function currentSpace(data: Library, space: Workspace, layout?: Layout) {
+export function currentSpace(data: Library, space: Workspace, layout?: Layout) {
   const current = workspace(data, space.id);
   if (data.current !== space.id || current.name !== space.name)
     throw new Error('Your workspace changed. Review it again.');
@@ -74,7 +74,7 @@ function currentSpace(data: Library, space: Workspace, layout?: Layout) {
   return current;
 }
 
-function checkItems(current: Workspace, items: LayoutItem[]) {
+export function checkItems(current: Workspace, items: LayoutItem[]) {
   const available = layoutItems(current);
   for (const item of items) {
     const latest = available.get(item.id);
@@ -92,7 +92,7 @@ function checkItems(current: Workspace, items: LayoutItem[]) {
   }
 }
 
-function validOrder(ids: string[]) {
+export function validOrder(ids: string[]) {
   return ids.length >= 2 && ids.length <= layoutLimit && new Set(ids).size === ids.length;
 }
 
@@ -227,7 +227,7 @@ export function compatible(a: Target, b: Target) {
   );
 }
 
-function destination(item: LayoutItem) {
+export function destination(item: LayoutItem) {
   if (item.kind === 'note') return chrome.runtime.getURL('index.html#note=' + item.id);
   if (item.kind === 'site') return pageUrl(item.url)!.href;
   return chrome.runtime.getURL('index.html' + (isLocal(item) ? '?review' : '') + '#item=' + item.id);
@@ -269,7 +269,7 @@ export function reviewLayout(space: Workspace, layout: Layout, tabs: Tab[]) {
 
 export type LayoutReview = ReturnType<typeof reviewLayout>;
 
-async function regularWindow() {
+export async function regularWindow() {
   const self = await chrome.tabs.getCurrent();
   if (self?.incognito !== false) throw new Error('Use a regular browser window.');
   return self;

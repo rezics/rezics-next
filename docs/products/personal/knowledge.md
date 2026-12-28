@@ -35,6 +35,11 @@ When signed in, write a thought and choose **Save** or press
 read it, even after you link it to a book or character. Save before refreshing
 the page or changing accounts.
 
+On a narrow screen, **More** opens the tools for tagging several memos,
+importing, exporting and getting help. **Templates** starts a recurring
+note directly. **Your notebooks** and **Research table** open separate
+workspaces. Available choices depend on your access.
+
 ### Check another memo while writing
 
 Choose **Set aside** beside **Tags** to keep your draft on this page.
@@ -125,6 +130,12 @@ labels. Changing tags or pins leaves the text history and capture time intact.
 - Open **Pinned** for just those memos. Choose **Newest first** to switch to
   the oldest captures. Use **Filters** for a range of local capture dates,
   including both dates.
+- Choose a tag below a memo to see other matches without opening that memo
+  or replacing your draft. A plus sign and a number reveal more tags.
+  Choosing a different tag replaces the first one.
+- If a date rules out every match, remove the date range above the results.
+  Your phrase, tag, pin and order stay in place. The same control beside a
+  phrase removes just the words.
 - In **Filters**, type a tag prefix or page through **Tags in use**. The
   choices cover all active memos, even outside your date range. Select one
   to apply the exact tag with your other filters. Remove the tag beside the
@@ -189,6 +200,28 @@ Confirm **Move to trash** to remove a memo from the active list. Use
 **Restore** right away or open **Trash** within 30 days. The restored memo
 returns to its original capture date.
 
+## Keep a copy when a memo won't save
+
+While signed in, look beside the failed save for **Keep a copy**.
+Choose **Current draft** for the latest writing in the editor, including
+words typed after pressing Save. Choose **Paused draft** for the one
+you set aside. Open and check each separately.
+
+The preview starts with your writing, followed by your pin and tags.
+Unfinished tag text appears separately. If the memo has spoilers, reveal
+them to include the full text or close the preview. The copy leaves
+out formatting and link destinations. Typed addresses stay in the text.
+
+Choose **Download .txt** or **Copy**. If either is blocked, choose
+**Select all text** and use your device's copy command. Check the file
+or paste into a private place before closing the page. Anyone with the
+copy can read it, even after you sign out.
+
+Leave the original page open. Once connected, retry the same save.
+If Notes already confirmed the save, retry only the read. Compare the
+saved memo before reusing your copy to avoid a duplicate. Tags and pins
+in the file are reminders to apply by hand.
+
 ## Move selected writing
 
 Save any current edits before opening **Import & export**. For a download,
@@ -210,12 +243,19 @@ private memo with its own history. Check the results before continuing.
 
 ## Write in a notebook
 
-Choose **Write in a notebook** on a saved memo. Choose a Subject and an
-unshared notebook. In the blank note, choose **Use a saved memo**, find the
-memo and select the passage. Check the text and choose **Insert into draft**.
-You can edit it before saving. Only the selected plain text travels. Anyone
-you give notebook access to later can read the new note. The original memo
-and its history remain yours alone.
+Finish any open or paused draft. Open the saved memo and choose
+**Write in a notebook**. Choose a Subject and an unshared notebook, then
+**Review this memo**. Check the save time, select a passage and review the
+text and location. Choose **Insert into draft**, edit the note and choose
+**Save**. If the notebook was shared, choose **Change location**, pick another
+notebook and **Confirm location** before saving. Only the selected plain text
+travels. Anyone you give notebook access to later can read the new note.
+The original memo and its history remain yours alone.
+
+**Back to saved memo** reopens the original in this visit, even after saving.
+If it changed, check the latest save there or use **Choose another memo** in the review.
+After a reload or a blank start, choose **Use a saved memo** to find it.
+See [how the review handles identical copies](../../research/product-visits/passmemo.md).
 
 Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
@@ -337,6 +377,15 @@ source title to see where the link occurs. **Read reference** follows it without
 adding it to your comparison. Follow another reference, then go back to the
 previous list or choose **Add source** to bring just that reading back. Returning
 checks the exact versions again. A missing reference can leave a gap in the argument.
+
+For example, a regional review cites a study reporting a 12% reduction. In the
+study, choose **Compare citation**. Read the review’s passage alongside the
+original result.
+The current publication may give a different figure. With two free places,
+choose **Add both sources** to keep the review and the result it cites. Follow
+**[3] Cites [4]** from either selection to jump to the other. Selecting a different
+passage can remove the connection. To check a newer result on its own, choose
+**Add current passage** instead.
 
 For a paper with a separate correction or retraction notice, add the notice as another
 source. An unavailable paper alone cannot tell you why it disappeared. The comparison

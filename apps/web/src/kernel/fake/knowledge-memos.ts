@@ -107,6 +107,7 @@ function fieldNotes() {
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.memoId.localeCompare(a.memoId));
 }
 type Scenario =
+  | 'passage'
   | 'pause'
   | 'tag-batch'
   | 'forms'
@@ -119,13 +120,14 @@ type Scenario =
   | 'archive'
   | 'recent'
   | 'lost'
+  | 'offline'
   | 'conflict'
   | 'list-failed';
 function setup(mode: Scenario) {
   const items =
     mode === 'find' || mode === 'tags'
       ? fieldNotes()
-      : mode === 'lost'
+      : mode === 'lost' || mode === 'offline'
         ? []
         : examples.map((text, index) =>
             entry(
@@ -136,6 +138,7 @@ function setup(mode: Scenario) {
               ),
             ),
           );
+  if (mode === 'passage') items[1]!.revisions[0]!.body = fromPlainText(examples[0]!);
   items.forEach((memo, index) => {
     if (mode === 'tags') {
       if (index === 311) memo.tags = ['Harbor 港口', 'Harbor 港口/潮位'];
@@ -288,6 +291,13 @@ function setup(mode: Scenario) {
   }
   return {
     items,
+    passage:
+      mode === 'passage'
+        ? new Map([
+            [items[2]!.memoId, { remove: false, reads: 0 }],
+            [items[3]!.memoId, { remove: true, reads: 0 }],
+          ])
+        : undefined,
     interruptions,
     interrupted: mode === 'find',
     tagRetry: mode === 'tags',
@@ -298,8 +308,9 @@ function setup(mode: Scenario) {
     refuse: mode === 'pause',
     interruptedLookup: mode === 'pause' ? items[3]?.memoId : undefined,
     expired: mode === 'pause' ? items[2]?.memoId : undefined,
-    lost: mode === 'lost',
-    failedRead: mode === 'lost' || mode === 'week' || mode === 'forms',
+    lost: mode === 'lost' || mode === 'offline',
+    retryOffline: mode === 'offline',
+    failedRead: mode === 'offline' || mode === 'lost' || mode === 'week' || mode === 'forms',
     newRevision: mode === 'week' ? items[0]?.memoId : undefined,
     conflict: mode === 'conflict',
     removed: mode === 'removed',
@@ -354,6 +365,15 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     }
     if (visit.expired === id) return { status: 403, code: 'forbidden', headers };
     if (!item || item.deletedAt) return missing;
+    const passage = visit.passage?.get(id);
+    if (passage && !action && ++passage.reads === 3) {
+      if (passage.remove) {
+        item.deletedAt = new Date().toISOString();
+        return missing;
+      }
+      item.versionId = crypto.randomUUID();
+      item.revisions.unshift(version(fromPlainText('The rose asks the pilot to remove the globe.'), []));
+    }
     if (visit.interruptedLookup === id) {
       visit.interruptedLookup = undefined;
       return unavailable;
@@ -484,6 +504,10 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   }
   const content = JSON.stringify([request.url, request.method, input]);
   const prior = visit.commands.get(key);
+  if (prior && visit.retryOffline && prior.content === content) {
+    visit.retryOffline = false;
+    return unavailable;
+  }
   if (prior)
     return prior.content === content
       ? { status: 200, ...prior.value, headers }

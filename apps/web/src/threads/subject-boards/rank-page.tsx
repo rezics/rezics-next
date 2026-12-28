@@ -5,7 +5,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ArrowRight, ArrowUpDown, Check, Download, FolderOpen, Plus, Save } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
@@ -19,6 +19,7 @@ import { boardNames, downloadBoardFile } from './model';
 import { PersonalRanking } from './participation';
 import { Preview } from './preview';
 import { PreviewScope, usePreviews } from './preview-scope';
+import { editableBoardFilename } from './rank-file';
 import { BoardFile, SavedBoards, SaveBoard } from './rank-files';
 import { RankChallenge } from './rank-challenge';
 import { challengeFormat } from './challenge-model';
@@ -350,6 +351,7 @@ function RankReview({
   stored: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const fileHelp = useId();
   const ids = board.items.flatMap((item) => (item.subjectId ? [item.subjectId] : []));
   const previews = usePreviews(ids);
   return (
@@ -367,40 +369,53 @@ function RankReview({
           )}
         />
       </div>
-      <div className="order-first min-w-0 space-y-4 border-t pt-4 lg:order-last lg:sticky lg:top-24 lg:self-start lg:border-s lg:border-t-0 lg:ps-5 lg:pt-0">
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" className={action} variant="outline" onClick={() => downloadBoardFile(board)}>
+      <div className="contents lg:sticky lg:top-24 lg:block lg:min-w-0 lg:space-y-4 lg:self-start lg:border-s lg:ps-5">
+        <div className="order-first min-w-0 space-y-2">
+          <Button
+            type="button"
+            className="ui-control h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+            variant="outline"
+            aria-describedby={fileHelp}
+            onClick={() => downloadBoardFile(board, 'editable')}
+          >
             <Download aria-hidden />
             {m.rank_download()}
           </Button>
-          <BoardExport board={board} root={root} />
-          {ids.some(previews.error) ? (
-            <Button className={action} type="button" variant="outline" onClick={() => previews.retry()}>
-              {m.document_image_retry()}
-            </Button>
-          ) : null}
+          <p id={fileHelp} className="text-sm text-muted-foreground wrap-anywhere">
+            {m.rank_download_help({ file: editableBoardFilename, open: m.rank_open_file() })}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <BoardExport board={board} root={root} />
+            {ids.some(previews.error) ? (
+              <Button className={action} type="button" variant="outline" onClick={() => previews.retry()}>
+                {m.document_image_retry()}
+              </Button>
+            ) : null}
+          </div>
         </div>
-        <p className="text-sm text-muted-foreground">{signedIn ? m.rank_discuss_help() : m.rank_guest_help()}</p>
-        {signedIn ? (
-          <Button type="button" className="ui-control" onClick={discuss} disabled={pending}>
-            {m.board_start_thread()}
-            <ArrowRight aria-hidden />
-          </Button>
-        ) : guest ? (
-          <a
-            className={buttonVariants({ className: 'ui-control' })}
-            target="_blank"
-            rel="noopener noreferrer"
-            href={websiteSignInHref('/' + getLocale() + '/discussions/new/' + PAGE_GLOBAL_CONTEXT + '#rank')}
-          >
-            {m.rank_sign_in()}
-            <ArrowRight aria-hidden />
-          </a>
-        ) : (
-          <p role="status">{m.board_start_unavailable()}</p>
-        )}
-        {signedIn && !stored ? <p className="text-sm text-muted-foreground">{m.rank_temporary_warning()}</p> : null}
-        {failed ? <p role="alert">{m.board_start_unavailable()}</p> : null}
+        <div className="min-w-0 space-y-3 border-t pt-4">
+          <p className="text-sm text-muted-foreground">{signedIn ? m.rank_discuss_help() : m.rank_guest_help()}</p>
+          {signedIn ? (
+            <Button type="button" className="ui-control" onClick={discuss} disabled={pending}>
+              {m.board_start_thread()}
+              <ArrowRight aria-hidden />
+            </Button>
+          ) : guest ? (
+            <a
+              className={buttonVariants({ className: 'ui-control' })}
+              target="_blank"
+              rel="noopener noreferrer"
+              href={websiteSignInHref('/' + getLocale() + '/discussions/new/' + PAGE_GLOBAL_CONTEXT + '#rank')}
+            >
+              {m.rank_sign_in()}
+              <ArrowRight aria-hidden />
+            </a>
+          ) : (
+            <p role="status">{m.board_start_unavailable()}</p>
+          )}
+          {signedIn && !stored ? <p className="text-sm text-muted-foreground">{m.rank_temporary_warning()}</p> : null}
+          {failed ? <p role="alert">{m.board_start_unavailable()}</p> : null}
+        </div>
       </div>
     </div>
   );

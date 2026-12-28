@@ -8,7 +8,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { audienceLabel, type RecordAudience } from '../../library/record-audience';
 import { m } from '../../paraglide/messages.js';
-import { downloadLocalBlob } from '../../shell/local-download';
+import { downloadReviewedText, type TransferNotice } from '../../shell/reviewed-text';
 import { reviewCopyLabels } from './review-copy-labels';
 import {
   changedChoices,
@@ -81,7 +81,8 @@ function Picker({
   const [visit, setVisit] = useState<Visit>({ source: first, previous: [], seek: false });
   const [page, setPage] = useState<Window>();
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<TransferNotice>('');
+  const suggestCopy = typeof notice !== 'string';
   const [failed, setFailed] = useState(false);
   const [manual, setManual] = useState<{ text: string }>();
   const output = useRef<HTMLTextAreaElement>(null);
@@ -189,12 +190,7 @@ function Picker({
       }
       const text = choices.map(copyText).join('\n\n') + '\n';
       if (action === 'select') return setManual({ text });
-      try {
-        downloadLocalBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'ratings-and-reviews.txt');
-        setNotice(m.library_export_downloaded());
-      } catch {
-        setNotice(m.library_export_save_failed());
-      }
+      setNotice(downloadReviewedText(text, 'ratings-and-reviews.txt', locale, m.notes_visitor_select()));
     } catch {
       if (!signal.aborted && current()) {
         setPage(undefined);
@@ -340,7 +336,7 @@ function Picker({
       </div>
       {manual && <p role="status">{m.library_report_manual()}</p>}
       {busy && <p role="status">{m.library_bangumi_label_loading()}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{suggestCopy ? notice.manual : notice}</p>}
       {!preview && (
         <div className="flex flex-wrap items-center gap-1">
           {source.cursor && (
@@ -411,7 +407,7 @@ function Picker({
         <div className={preview ? 'flex flex-wrap items-center justify-end gap-2 max-sm:w-full' : 'contents'}>
           {preview && (
             <Button
-              variant="outline"
+              variant={suggestCopy ? 'default' : 'outline'}
               className={control}
               disabled={!choices.length || busy}
               onClick={() => void transfer('select')}
@@ -420,6 +416,7 @@ function Picker({
             </Button>
           )}
           <Button
+            variant={suggestCopy ? 'outline' : 'default'}
             className={control}
             disabled={!choices.length || busy}
             onClick={() => {

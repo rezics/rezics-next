@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { indexHeadings } from '../src/outline-index.ts';
+import { indexHeadings } from '@rezics/document/markdown-outline';
 
 test('two real chapters retain their source and reader positions across literal examples', () => {
   const source = [

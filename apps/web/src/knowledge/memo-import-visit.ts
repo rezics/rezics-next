@@ -6,11 +6,14 @@ import {
   type Comparison,
   type Matches,
 } from './memo-import-overlap';
+import { documentText } from '@rezics/document';
+import type { RecordedCopy, RecordProposal } from './memo-import-record';
 import type { MemoIntent, MemoOrganization, MemoOutcome, MemoReceipt } from './memo';
 import type { OrganizationDraft } from './memo-organization';
 import type { MemoOperations } from './memo-workspace';
 import {
   importBody,
+  copyTexts,
   importFailure,
   previewMemoImport,
   type ImportIssue,
@@ -19,16 +22,17 @@ import {
 } from './memo-import-preview';
 import { memoPortableLimit } from './memo-portable-format';
 
-type Result = 'saved' | 'rejected' | 'unavailable' | 'limit' | 'uncertain';
-export type ImportOptions = { source: boolean; organization: boolean; dates: boolean; links: boolean };
+type Result = 'review' | 'saved' | 'rejected' | 'unavailable' | 'limit' | 'uncertain';
+export type ImportOptions = { source: boolean; organization: boolean; dates: boolean; links: boolean; titles: boolean };
 type Edit = { draft: OrganizationDraft; organization: MemoOrganization | null };
 type Copy = {
   links?: boolean;
+  titles?: boolean;
   source: boolean;
   organization?: MemoOrganization | null;
   originalCapturedAt?: string;
 };
-export type ImportScope = 'all' | 'overlap' | 'issues' | 'remaining' | 'saved' | 'skipped';
+export type ImportScope = 'all' | 'overlap' | 'issues' | 'remaining' | 'saved' | 'skipped' | 'recorded';
 type State = {
   scope: ImportScope;
   group?: ImportRow[] | undefined;
@@ -36,6 +40,9 @@ type State = {
   skipped: ReadonlySet<number>;
   batch?: ImportRow[] | undefined;
   review?: ImportReview;
+  sourceFile?: File;
+  restored?: boolean;
+  recorded: ReadonlyMap<number, RecordedCopy>;
   issue?: ImportIssue;
   working?: 'reading' | 'comparing' | 'checking' | 'saving' | 'stopping' | undefined;
   comparison?: Comparison;
@@ -55,9 +62,10 @@ const empty = (): State => ({
   selected: new Set(),
   skipped: new Set(),
   saved: new Map(),
+  recorded: new Map(),
   edits: new Map(),
   results: new Map(),
-  options: { source: false, organization: false, dates: false, links: false },
+  options: { source: false, organization: false, dates: false, links: false, titles: true },
 });
 type Access = Pick<MemoOperations, 'current' | 'can' | 'read' | 'prepare' | 'write'>;
 type Retry = { row: ImportRow; intent: MemoIntent };
@@ -106,6 +114,7 @@ export class MemoImportVisit {
     if (!files.length || this.value.review || this.job || !this.active()) return;
     const job = new AbortController();
     this.job = job;
+    const sourceFile = files.length === 1 ? files[0] : undefined;
     this.publish({ working: 'reading', progress: undefined });
     try {
       const review = await previewMemoImport(files, job.signal, (read, total) => {
@@ -113,13 +122,58 @@ export class MemoImportVisit {
       });
       if (this.owns(job)) {
         this.value = empty();
-        this.publish({ review });
+        this.publish({
+          review,
+          ...(sourceFile && (review.browser || review.flomo || /\.zip$/i.test(sourceFile.name)) && { sourceFile }),
+        });
       }
     } catch (error) {
       if (this.owns(job)) this.publish({ issue: importFailure(error), working: undefined });
     } finally {
       if (this.job === job) this.job = undefined;
     }
+  }
+
+  canResume() {
+    const { review, group, selected, edits, saved, skipped, results, restored } = this.value;
+    return (
+      !!review &&
+      !group &&
+      !selected.size &&
+      !edits.size &&
+      !saved.size &&
+      !skipped.size &&
+      !results.size &&
+      !restored &&
+      !this.job &&
+      !this.retry
+    );
+  }
+
+  resume(proposal: RecordProposal) {
+    if (
+      !this.canResume() ||
+      !this.active() ||
+      proposal.review !== this.value.review ||
+      !this.access.can('read') ||
+      !this.access.can('list')
+    )
+      return;
+    const { recorded, skipped, uncertain } = proposal;
+    const results = new Map<number, Result>();
+    for (const number of uncertain) results.set(number, 'review');
+    this.publish({
+      recorded,
+      skipped,
+      results,
+      restored: true,
+      page: 1,
+      scope: [...uncertain].some((number) => !skipped.has(number))
+        ? 'issues'
+        : recorded.size + skipped.size < proposal.review.rows.length
+          ? 'remaining'
+          : 'all',
+    });
   }
 
   async compare(restart = false) {
@@ -147,7 +201,8 @@ export class MemoImportVisit {
 
   async check(row: ImportRow, next = false) {
     const { comparison, saved } = this.value;
-    const copy = saved.get(row.number);
+    const prior = this.value.recorded.get(row.number);
+    const copy = prior ?? saved.get(row.number);
     let candidates = comparison?.matches.get(row.number);
     if ((!copy && !candidates) || !this.editable() || !this.access.can('read')) return;
     const job = new AbortController();
@@ -180,19 +235,29 @@ export class MemoImportVisit {
     if (!this.owns(job)) return;
     if (result.state === 'retired' || !this.access.can('read')) return this.clear();
     if (copy) {
-      const verified =
-        result.state !== 'detail'
-          ? result.state === 'missing'
-            ? 'changed'
-            : 'unavailable'
-          : result.detail.memoId === expected.memoId &&
-              result.detail.versionId === expected.versionId &&
-              result.detail.revisionId === expected.revisionId
-            ? 'same'
-            : 'changed';
+      let verified: RecordedCopy['verified'] = 'unavailable';
+      let addedLine = false;
+      if (result.state === 'missing') verified = 'changed';
+      if (result.state === 'detail') {
+        const detail = result.detail;
+        const current =
+          detail.memoId === expected.memoId &&
+          detail.versionId === expected.versionId &&
+          detail.revisionId === expected.revisionId;
+        verified = current ? 'same' : 'changed';
+        if (prior && current) {
+          // A user-supplied address can point to a different current memo in this account.
+          const variants = copyTexts(row, documentText(row.preview!.body));
+          const match = variants.indexOf(documentText(detail.body));
+          if (match < 0) verified = 'changed';
+          addedLine = match === 1;
+        }
+      }
       this.job = undefined;
       this.publish({
-        saved: new Map(saved).set(row.number, { ...copy, verified }),
+        ...(prior
+          ? { recorded: new Map(this.value.recorded).set(row.number, { ...prior, verified, addedLine }) }
+          : { saved: new Map(saved).set(row.number, { ...saved.get(row.number)!, verified }) }),
         working: undefined,
         current: undefined,
       });
@@ -238,7 +303,8 @@ export class MemoImportVisit {
   }
 
   skip(row: ImportRow) {
-    if (!this.editable() || this.value.saved.has(row.number) || !row.preview) return;
+    if (!this.editable() || this.value.recorded.has(row.number) || this.value.saved.has(row.number) || !row.preview)
+      return;
     const skipped = new Set(this.value.skipped);
     const selected = new Set(this.value.selected);
     selected.delete(row.number);
@@ -259,7 +325,7 @@ export class MemoImportVisit {
     if (this.editable()) this.publish({ scope, page: 1 });
   }
   rows(scope = this.value.scope) {
-    const { review, results, saved, comparison, skipped } = this.value;
+    const { review, results, saved, comparison, skipped, recorded } = this.value;
     const rows = review?.rows ?? [];
     switch (scope) {
       case 'all':
@@ -271,7 +337,9 @@ export class MemoImportVisit {
           (row) => row.issue || (results.has(row.number) && !saved.has(row.number) && !skipped.has(row.number)),
         );
       case 'remaining':
-        return rows.filter((row) => !saved.has(row.number) && !skipped.has(row.number));
+        return rows.filter((row) => !saved.has(row.number) && !skipped.has(row.number) && !recorded.has(row.number));
+      case 'recorded':
+        return rows.filter((row) => recorded.has(row.number));
       case 'skipped':
         return rows.filter((row) => skipped.has(row.number));
       case 'saved':
@@ -307,6 +375,7 @@ export class MemoImportVisit {
     const completed = saved.get(row.number);
     if (completed) return completed.copy;
     const copy: Copy = { source: options.source };
+    if (row.browser?.title) copy.titles = options.titles;
     if (row.links) copy.links = options.links;
     if (options.dates && row.created) copy.originalCapturedAt = new Date(row.created).toISOString();
     if (options.organization && row.organization) {
@@ -319,7 +388,12 @@ export class MemoImportVisit {
     if (!this.editable()) return;
     const selected = new Set(this.value.selected);
     for (const row of rows) {
-      if (!row.preview || this.value.skipped.has(row.number) || this.value.results.get(row.number) === 'saved')
+      if (
+        !row.preview ||
+        this.value.recorded.has(row.number) ||
+        this.value.skipped.has(row.number) ||
+        this.value.results.get(row.number) === 'saved'
+      )
         continue;
       if (checked) selected.add(row.number);
       else selected.delete(row.number);
@@ -335,7 +409,11 @@ export class MemoImportVisit {
   private finish(row: ImportRow, state: Result, receipt?: MemoReceipt) {
     const selected = new Set(this.value.selected);
     if (state !== 'unavailable') selected.delete(row.number);
-    const results = new Map(this.value.results).set(row.number, state);
+    const prior = this.value.results.get(row.number);
+    const results = new Map(this.value.results).set(
+      row.number,
+      prior === 'review' && state !== 'saved' && state !== 'uncertain' ? 'review' : state,
+    );
     if (!receipt) return this.publish({ selected, results });
     const saved = new Map(this.value.saved).set(row.number, { copy: this.copy(row), receipt });
     const edits = new Map(this.value.edits);
@@ -362,10 +440,10 @@ export class MemoImportVisit {
       this.publish({ current: row.number });
       let intent = previous?.intent;
       if (!intent) {
-        const { source, organization, originalCapturedAt, links } = this.copy(row);
+        const { source, organization, originalCapturedAt, links, titles } = this.copy(row);
         let body;
         try {
-          body = importBody(row, source, links);
+          body = importBody(row, source, links, titles);
         } catch {
           this.finish(row, 'limit');
           continue;

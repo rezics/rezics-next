@@ -38,6 +38,7 @@ type LocalReader = {
   view: WebContentsView;
   parent: Attachment;
   scope: ResolvedOfflineBookAuthority;
+  reconnecting: boolean;
 };
 
 type Caller = {
@@ -145,9 +146,13 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
     return attached === parent && !parent.window.isDestroyed() && !parent.hosted.isDestroyed();
   }
 
+  function cancelOpen(): void {
+    intent++;
+  }
+
   function close(): void {
     forgetPreview();
-    intent++;
+    cancelOpen();
     const reader = local;
     local = undefined;
     if (!reader) return;
@@ -155,6 +160,22 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
     if (!parent.window.isDestroyed()) parent.window.contentView.removeChildView(view);
     if (!view.webContents.isDestroyed()) view.webContents.close();
     if (usable(parent)) parent.changed();
+  }
+
+  // While retrying this exact chapter, keep only its isolated history available
+  // for a transport failure. The hidden document cannot call the bridge.
+  function leaveForWebsite(url: string): void {
+    const chapter = local && parseBookChapterLink(url, webOrigin)?.chapter;
+    if (!local || !chapter || chapter !== offlineBookFrame(local.view.webContents.getURL())) return close();
+    cancelOpen();
+    forgetPreview();
+    local.reconnecting = true;
+    local.view.setVisible(false);
+    local.parent.changed();
+  }
+
+  function finishRetry(): void {
+    if (local?.reconnecting) close();
   }
 
   function retire(): void {
@@ -171,7 +192,7 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
       const url = frame.url;
       if (sender.getURL() === url) {
         const reader = local;
-        if (reader && sender === reader.view.webContents) {
+        if (reader && !reader.reconnecting && sender === reader.view.webContents) {
           const path = offlineBookFrame(url);
           if (path !== undefined) return { parent, frame, url, path, reader };
         }
@@ -220,14 +241,7 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
   async function scopeFor(event: Electron.IpcMainInvokeEvent, caller: Caller): Promise<ResolvedOfflineBookAuthority> {
     const scope = await authority.resolve();
     const retained = caller.reader?.scope;
-    if (
-      scope.state === 'unavailable' ||
-      (retained &&
-        (retained.owner.origin !== scope.owner.origin ||
-          retained.owner.account !== scope.owner.account ||
-          retained.fingerprint !== scope.fingerprint ||
-          retained.expiresAt !== scope.expiresAt))
-    ) {
+    if (scope.state === 'unavailable' || (retained && !sameSession(retained, scope))) {
       if (caller.reader && local === caller.reader) retire();
       throw new Error('The offline library account is unavailable.');
     }
@@ -323,7 +337,6 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
       const caller = callerFor(event);
       if (!caller.reader) throw new Error('The packaged Reader is not open.');
       await scopeFor(event, caller);
-      close();
       caller.parent.retryOnline(caller.path === '/' ? undefined : caller.path);
     });
   }
@@ -355,6 +368,23 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
       watchExpiration(scope);
       if (!current()) return false;
 
+      if (local && sameSession(local.scope, scope)) {
+        const contents = local.view.webContents;
+        const currentPath = offlineBookFrame(contents.getURL());
+        if (offlineOnly && local.reconnecting && path === currentPath) {
+          // Re-read the exact copy before restoring this history entry's scroll.
+          local.reconnecting = false;
+          contents.reload();
+          parent.changed();
+          return true;
+        }
+        if (!local.reconnecting && path === '/') {
+          if (currentPath === '/') parent.changed();
+          else void contents.loadURL(offlineBookOrigin + '/').catch(() => {});
+          return true;
+        }
+      }
+
       close();
       if (!usable(parent)) return false;
       const view = new WebContentsView({
@@ -368,7 +398,7 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
           preload,
         },
       });
-      const reader = { view, parent, scope };
+      const reader = { view, parent, scope, reconnecting: false };
       local = reader;
       const contents = view.webContents;
       contents.on('did-start-navigation', forgetPreview);
@@ -393,6 +423,8 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
       return true;
     } catch {
       return false;
+    } finally {
+      if (current()) finishRetry();
     }
   }
 
@@ -400,14 +432,26 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
     available,
     hostedPreload,
     get localView() {
-      return local?.view;
+      return local?.reconnecting ? undefined : local?.view;
     },
     attach,
     detach,
+    cancelOpen,
+    leaveForWebsite,
+    finishRetry,
     close,
     open,
     checkExpiration,
   };
+}
+
+function sameSession(left: ResolvedOfflineBookAuthority, right: ResolvedOfflineBookAuthority): boolean {
+  return (
+    left.owner.origin === right.owner.origin &&
+    left.owner.account === right.owner.account &&
+    left.fingerprint === right.fingerprint &&
+    left.expiresAt === right.expiresAt
+  );
 }
 
 function exactChapter(href: unknown): href is string {

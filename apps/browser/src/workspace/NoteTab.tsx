@@ -4,11 +4,13 @@ import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
+import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ArrowUpRight, Paperclip, Unlink, X } from 'lucide-react';
+import { ArrowUpRight, Paperclip, Search, Unlink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from './common';
+import { SavedTabs } from './SavedTabs';
 import { describeLink, errorText, useLibrary, type Item } from './library';
 import {
   hasNoteContent,
@@ -72,11 +74,12 @@ export function NoteTab({ id }: { id: string }) {
   const [draft, edit] = useState<Draft>();
   const [pending, setPending] = useState(false);
   const [failure, report] = useState('');
-  const [dialog, show] = useState<'add' | 'discard'>();
+  const [dialog, show] = useState<'add' | 'discard' | 'find'>();
   const space = library?.spaces.find((s) =>
     draft ? s.id === draft.spaceId : s.notes?.some((note) => note.id === noteId),
   );
   const active = library?.spaces.find((s) => s.id === library.current);
+  const canFind = space && space.id === active?.id && !!space.layouts?.length && !pending;
   const current = space?.notes?.find((note) => note.id === noteId);
   const note = draft?.value ?? current;
   const stale = draft && current?.updated !== draft.original.updated;
@@ -85,6 +88,10 @@ export function NoteTab({ id }: { id: string }) {
   const canSave = !!draft && !!space && !pending && !empty;
   const links = new Map(space?.items.map((item) => [item.id, item]));
   const available = space?.items.filter((item) => !note?.references.includes(item.id)) ?? [];
+
+  useEffect(() => {
+    if (dialog === 'find' && (!space || active?.id !== space.id)) show(undefined);
+  }, [dialog, space, active]);
 
   useEffect(() => {
     document.title = (current ? noteDisplay(current).title : 'Research note') + ' · REZICS Browser';
@@ -135,7 +142,13 @@ export function NoteTab({ id }: { id: string }) {
     <main
       className="work"
       onKeyDown={(event) => {
-        if (dialog || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return;
+        if (dialog || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+        if (canFind && event.shiftKey && event.key.toLowerCase() === 'f') {
+          event.preventDefault();
+          show('find');
+          return;
+        }
+        if (event.key.toLowerCase() !== 's') return;
         event.preventDefault();
         if (!stale) void save();
       }}
@@ -229,6 +242,20 @@ export function NoteTab({ id }: { id: string }) {
                 onChange={(event) => change({ body: event.target.value })}
               />
             </Label>
+            {canFind && (
+              <Button
+                className="ui-control justify-self-start"
+                variant="outline"
+                aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
+                title="Find saved tabs (Ctrl or Command + Shift + F)"
+                onClick={() => show('find')}
+              >
+                <Search /> Find saved tabs
+                <Kbd aria-hidden="true" className="max-md:hidden">
+                  Ctrl Shift F
+                </Kbd>
+              </Button>
+            )}
           </section>
           <section className="min-w-0" aria-label="References">
             <div className="section-head">
@@ -294,6 +321,9 @@ export function NoteTab({ id }: { id: string }) {
               })}
             </ul>
           </section>
+          {dialog === 'find' && space && active?.id === space.id && (
+            <SavedTabs space={space} close={() => show(undefined)} />
+          )}
           {dialog === 'add' && (
             <AddReferences
               items={available}

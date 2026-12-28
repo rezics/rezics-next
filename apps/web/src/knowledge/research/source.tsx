@@ -11,6 +11,7 @@ import { PassagePreview } from '../passage-preview';
 import { KnowledgeDetails, knowledgeControl, knowledgeLink } from '../workspace';
 import { KnowledgeReferenceList } from '../reference-view';
 import { knowledgeExactHref, type KnowledgePublicDocument } from '../public-read';
+import { SelectedConnections } from './citation-context';
 import { VersionTrail, type VersionProps } from './versions';
 import { researchTextLimits, type Finding } from './draft';
 import { exactSource, passages, sourceHref } from './evidence';
@@ -252,6 +253,7 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
               <PassagePreview text={preview} />
             </div>
           )}
+          <SelectedConnections {...trail} />
           {!review && onAdd && choices.some(available) && (
             <KnowledgeDetails label={m.research_list_add()} onReveal={() => setAdding(true)}>
               {adding && (

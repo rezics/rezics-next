@@ -32,3 +32,12 @@ export function ComparisonReference({ target, peers }: { target: ComparisonKey; 
     </span>
   );
 }
+
+export function PairReferences({ pair, peers }: { pair: ComparisonKey[]; peers: ComparisonKey[] }) {
+  return pair.map((target, index) => (
+    <span key={index} className="flex min-w-0 items-baseline gap-2 text-xs">
+      <span className="font-semibold">{index === 0 ? 'A' : 'B'}</span>
+      <ComparisonReference target={target} peers={peers} />
+    </span>
+  ));
+}

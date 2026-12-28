@@ -13,7 +13,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import type { Reader } from '../../../subject/reader';
@@ -35,22 +35,28 @@ import {
 } from '../credit-inspection/edition-translator';
 import { literaryGrain, literarySelected, type LiteraryRow } from './model';
 import { literaryDestination } from './navigation';
+import { type Locale } from '../../../paraglide/runtime.js';
+import { editionDescriptionLabel } from '../../pages/work-shelf';
+import { comparisonLimit, type EditionPick } from './edition-filter-visit';
+import { EditionReading } from './edition-reading';
 import { literaryStyle } from './style';
 
-const comparisonLimit = 3;
 const workProperty = 'schema:exampleOfWork';
 const formatProperty = 'wdt:P437';
 const fields = [
   'schema:inLanguage',
+  editionTranslatorProperty,
+  'schema:isbn',
   formatProperty,
   'schema:publisher',
   'schema:datePublished',
   'schema:numberOfPages',
-  'schema:isbn',
-  editionTranslatorProperty,
 ] as const;
 
 type EditionChoiceProps = {
+  picks: EditionPick[];
+  setPicks(picks: EditionPick[]): void;
+  remember(event: MouseEvent, returnTo?: string): void;
   work: string;
   rows: readonly LiteraryRow[];
   notes: (row: LiteraryRow) => string[];
@@ -64,19 +70,22 @@ type EditionChoiceProps = {
   node: string;
 };
 
-type EditionScope = Omit<EditionChoiceProps, 'rows' | 'notes' | 'returnToFor' | 'node'>;
+type EditionScope = Omit<
+  EditionChoiceProps,
+  'rows' | 'notes' | 'returnToFor' | 'node' | 'picks' | 'setPicks' | 'remember'
+>;
+type Candidate = EditionPick & { source: LiteraryRow | undefined };
 
 function editionTitle(row: LiteraryRow, locale: string) {
   return row.label.text || m.subject_value_unlabelled({}, { locale: locale as never });
 }
 
 function editionColumn(
-  row: LiteraryRow,
+  row: Candidate,
   scope: EditionScope,
   page: SubjectPageData | undefined,
   loading: boolean,
   retry: () => void,
-  href: string,
   ordinal: number | undefined,
 ) {
   const { work, context, realm, viewer, locale, reader, digest } = scope;
@@ -92,18 +101,24 @@ function editionColumn(
     ) ?? false;
   const body = page && subjectBody(page);
   const current =
+    !!page &&
+    !page.account &&
+    subjectPageRealm(page) === realm &&
     body?.subject.id === row.id &&
+    !body.account &&
     body.subject.type === row.type &&
     body.subject.context === (context?.id ?? PAGE_GLOBAL_CONTEXT) &&
-    (page?.context?.id ?? null) === (context?.id ?? null) &&
-    page?.requestedReader === viewer &&
+    (page.context?.id ?? null) === (context?.id ?? null) &&
+    (page.context?.population.kind !== 'realm' || page.context.population.id === realm) &&
+    page.requestedReader === viewer &&
     catalogue?.state === 'released' &&
     catalogue.digest === digest &&
+    catalogue.type === row.type &&
     literaryGrain(body.subject.type, catalogue.definitions) === 'edition' &&
     admitsRelation(workProperty) &&
     literarySelected(body.subject, workProperty, reader).some(
       ({ id, property, value }) =>
-        id === row.statement.id &&
+        id === row.membership &&
         property.id === workProperty &&
         property.data_type === 'wikibase-item' &&
         value.type === 'value' &&
@@ -120,18 +135,28 @@ function editionColumn(
     [editionTranslatorProperty]: m.literary_edition_compare_translator({}, o),
   };
 
+  const label = current ? pageText(body.subject.labels, locale) : row.source?.label;
+  const title = label?.text || m.subject_value_unlabelled({}, o);
+  const summary = current && body.summary?.id === row.id && body.summary.type === row.type ? body.summary : undefined;
+  const description = editionDescriptionLabel(summary?.description, title);
+  const href = literaryDestination(row.id, title, locale, row.returnTo, realm, context);
   const heading = (
     <div className="min-w-0">
-      <h3 lang={row.label.lang} className="break-words font-medium">
+      <h3 lang={label?.lang} className="break-words font-medium">
         {current ? (
           <ExactEditionLink href={href} className={literaryStyle.link}>
-            {editionTitle(row, locale)}
+            {title}
           </ExactEditionLink>
         ) : (
-          editionTitle(row, locale)
+          title
         )}
       </h3>
-      {ordinal && <p className="text-xs text-muted-foreground">#{ordinal}</p>}
+      {(description || ordinal) && (
+        <p className="text-sm text-muted-foreground">
+          {ordinal && '#' + ordinal + ' '}
+          {description}
+        </p>
+      )}
       {current && <RecordedBookLength subject={body.subject} reader={reader} locale={locale} />}
     </div>
   );
@@ -153,7 +178,7 @@ function editionColumn(
     current && admitsRelation(chapterMembership)
       ? {
           id: row.id,
-          label: row.label.text,
+          label: title,
           context: body.subject.context,
           realm,
           locale,
@@ -224,47 +249,21 @@ function editionColumn(
       })}
     </dl>
   ) : null;
-  const rateable =
-    current &&
-    !!page &&
-    !page.account &&
-    !body.account &&
-    row.type === 'bf:Instance' &&
-    catalogue.type === row.type &&
-    body.summary?.id === row.id &&
-    body.summary.type === row.type &&
-    subjectPageRealm(page) === realm &&
-    (page.context?.population.kind !== 'realm' || page.context.population.id === realm);
+  const rateable = !!summary && row.type === 'bf:Instance';
   const reviewsHref =
-    rateable && subjectTabs(page).some((tab) => tab.view === 'reviews')
-      ? subjectViewHref({ id: row.id, label: row.label.text }, locale, 'reviews')
+    rateable && page && subjectTabs(page).some((tab) => tab.view === 'reviews')
+      ? subjectViewHref({ id: row.id, label: title }, locale, 'reviews')
       : undefined;
-  return { id: row.id, heading, status, book, details, rateable, reviewsHref };
+  return { id: row.id, heading, title, description, status, book, details, rateable, reviewsHref };
 }
 
-function EditionComparison({
-  rows,
-  notes,
-  scope,
-  instance,
-  owner,
-  visit,
-  ordinal,
-  href,
-}: {
-  rows: LiteraryRow[];
-  notes: EditionChoiceProps['notes'];
-  scope: EditionScope;
-  instance: string;
-  owner: string;
-  visit: EditionVisit | undefined;
-  ordinal: (row: LiteraryRow) => number | undefined;
-  href: (row: LiteraryRow) => string;
-}) {
-  const { locale, viewer, realm } = scope;
-  const o = { locale: locale as never };
-  const [view, setView] = useState(visit ? 'chapters' : 'details');
-  const visited = useVisitedTabs(view);
+function useColumns(
+  rows: Candidate[],
+  scope: EditionScope,
+  instance: string,
+  ordinal: (row: Candidate) => number | undefined,
+) {
+  const { locale, realm, viewer } = scope;
   // Both views require the same fresh work membership for each edition.
   const reads = useQueries({
     queries: rows.map((row) => {
@@ -280,11 +279,95 @@ function EditionComparison({
       };
     }),
   });
-  const columns = rows.map((row, i) => {
+  return rows.map((row, i) => {
     const read = reads[i]!;
     const page = !read.isFetching && !read.isError && read.data?.kind === 'page' ? read.data.page : undefined;
-    return editionColumn(row, scope, page, read.isFetching, () => void read.refetch(), href(row), ordinal(row));
+    return editionColumn(row, scope, page, read.isFetching, () => void read.refetch(), ordinal(row));
   });
+}
+
+// Recheck pins that the current page cannot describe. Do not trust a previous page's labels.
+function EarlierChoices({
+  rows,
+  scope,
+  remove,
+  ordinal,
+}: {
+  rows: Candidate[];
+  scope: EditionScope;
+  remove(id: string): void;
+  ordinal: (row: Candidate) => number | undefined;
+}) {
+  const instance = useId();
+  const columns = useColumns(rows, scope, instance, ordinal);
+  const o = { locale: scope.locale as Locale };
+  return (
+    <div className="space-y-1">
+      <p className="text-sm font-medium">{m.literary_edition_retained({}, o)}</p>
+      {columns.map(({ id, title, description, status }, i) => (
+        <div key={id} className="flex items-center gap-2 rounded-md bg-muted px-2 py-1 text-sm">
+          <div className="min-w-0 flex-1 wrap-anywhere">
+            <div id={instance + id}>
+              #{ordinal(rows[i]!)} {title}
+              {description && <div className="text-muted-foreground">{description}</div>}
+            </div>
+            {status}
+          </div>
+          <Button
+            aria-describedby={instance + id}
+            type="button"
+            variant="ghost"
+            className="ui-control"
+            onClick={() => remove(id)}
+          >
+            {m.literary_edition_remove({}, o)}
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ComparisonReading({ edition, locale, row }: { edition: Candidate; locale: Locale; row: string }) {
+  const [attempt, retry] = useState(0);
+  return (
+    <EditionReading
+      key={attempt}
+      edition={edition.id}
+      locale={locale}
+      row={row}
+      returnTo={edition.returnTo}
+      retry={() => retry(attempt + 1)}
+    />
+  );
+}
+
+function EditionComparison({
+  rows,
+  notes,
+  scope,
+  instance,
+  owner,
+  visit,
+  ordinal,
+  remember,
+}: {
+  rows: Candidate[];
+  notes: EditionChoiceProps['notes'];
+  scope: EditionScope;
+  instance: string;
+  owner: string;
+  visit: EditionVisit | undefined;
+  ordinal: (row: Candidate) => number | undefined;
+  remember: EditionChoiceProps['remember'];
+}) {
+  const { locale, viewer, realm } = scope;
+  const o = { locale: locale as never };
+  const [view, setView] = useState(visit ? 'chapters' : 'details');
+  const visited = useVisitedTabs(view);
+  const [reading, setReading] = useState<string>();
+  const columns = useColumns(rows, scope, instance, ordinal);
+  const cues = (row: Candidate) => (row.source ? notes(row.source) : []);
   return (
     <Tabs
       value={view}
@@ -305,10 +388,10 @@ function EditionComparison({
             realm={realm}
             locale={locale}
             editions={rows.map((row, index) => {
-              const other = notes(rows[1 - index]!);
-              const differences = notes(row).filter((note) => !other.includes(note));
+              const other = cues(rows[1 - index]!);
+              const differences = cues(row).filter((note) => !other.includes(note));
               const order = ordinal(row);
-              const title = editionTitle(row, locale) + (order ? ' #' + order : '');
+              const title = columns[index]!.title + (order ? ' #' + order : '');
               return {
                 id: row.id,
                 title,
@@ -323,15 +406,37 @@ function EditionComparison({
           className="grid min-w-0 snap-x auto-cols-[minmax(min(12rem,46%),1fr)] grid-flow-col gap-x-4 gap-y-3 overflow-x-auto p-1 pb-4"
           style={{ gridTemplateRows: `repeat(${fields.length + 1}, auto)` }}
         >
-          {columns.map(({ id, heading, status, details }) => (
+          {columns.map(({ id, heading, status, details }, index) => (
             <article key={id} className="row-span-full grid min-w-0 snap-start grid-rows-subgrid wrap-anywhere">
-              {heading}
+              <div className="min-w-0 space-y-2" onClickCapture={(event) => remember(event, rows[index]!.returnTo)}>
+                <div id={instance + id}>{heading}</div>
+                {details && (
+                  <Button
+                    variant="secondary"
+                    type="button"
+                    aria-expanded={reading === id}
+                    aria-describedby={instance + id}
+                    className="ui-control max-w-full whitespace-normal"
+                    onClick={() => setReading(reading === id ? undefined : id)}
+                  >
+                    {m.literary_edition_reading({}, o)}
+                  </Button>
+                )}
+                {details && reading === id && view === 'details' && (
+                  <ComparisonReading edition={rows[index]!} locale={locale as Locale} row={instance + id} />
+                )}
+              </div>
               {status ?? details}
             </article>
           ))}
         </div>
       </TabsContent>
-      <TabsContent value="chapters" keepMounted={visited.includes('chapters')} className="min-w-0">
+      <TabsContent
+        value="chapters"
+        onClickCapture={(event) => remember(event)}
+        keepMounted={visited.includes('chapters')}
+        className="min-w-0"
+      >
         <EditionChapters
           columns={columns}
           owner={owner}
@@ -345,12 +450,21 @@ function EditionComparison({
   );
 }
 
-/** The picker only offers distinct, already disclosed editions from the selected Work window. */
-export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: EditionChoiceProps) {
+/** Keep exact selections when filters hide a row or the reader turns the page. */
+export function EditionChoice({
+  rows,
+  notes,
+  returnToFor,
+  node,
+  picks,
+  setPicks,
+  remember,
+  ...scope
+}: EditionChoiceProps) {
   const { locale, context, realm, work } = scope;
   const o = { locale: locale as never };
   const id = useId();
-  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [expanded, setExpanded] = useState(false);
   const [compared, setCompared] = useState<readonly string[]>([]);
   const router = useRouter({ warn: false });
   const [visit, setVisit] = useState<EditionVisit>();
@@ -368,6 +482,17 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
     if (row.id !== work && !unique.has(row.id)) unique.set(row.id, row);
   }
   const candidates = [...unique.values()];
+  const pick = (row: LiteraryRow): EditionPick => ({
+    id: row.id,
+    type: row.type,
+    membership: row.statement.id,
+    returnTo: returnToFor(node + ':' + row.statement.id),
+  });
+  const chosen = picks.map((item) => {
+    const row = unique.get(item.id);
+    return { ...item, source: row?.statement.id === item.membership && row.type === item.type ? row : undefined };
+  });
+  const earlier = chosen.filter((item) => !item.source);
   const owner = JSON.stringify([
     'edition-chapters',
     work,
@@ -389,13 +514,19 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
       // The in-memory opener belongs to this history entry and exactly these memberships.
       const previous = JSON.parse(key) as EditionVisit;
       element.open = true;
-      setSelected(previous.editions);
+      setPicks(
+        previous.editions.flatMap((id) => {
+          const pinned = picks.find((item) => item.id === id);
+          const row = unique.get(id);
+          return pinned ? [pinned] : row ? [pick(row)] : [];
+        }),
+      );
       setCompared(previous.editions);
       setVisit(previous);
       return undefined;
     });
   }, [router, owner]);
-  if (candidates.length < 2) return null;
+  if (!chosen.length && !candidates.length) return null;
 
   const titles = new Map<string, number>();
   for (const row of candidates) {
@@ -404,15 +535,21 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
   }
   const ordinal = (row: LiteraryRow) =>
     (titles.get(editionTitle(row, locale)) ?? 0) > 1 ? candidates.indexOf(row) + 1 : undefined;
-  const chosen = candidates.filter((row) => selected.includes(row.id));
-  const comparedRows = candidates.filter((row) => compared.includes(row.id));
-  const comparing = comparedRows.length >= 2;
+  const comparing =
+    compared.length >= 2 &&
+    compared.length === chosen.length &&
+    chosen.every((row, index) => row.id === compared[index]);
+  const order = (row: Candidate) =>
+    earlier.length || (row.source && ordinal(row.source))
+      ? chosen.findIndex((item) => item.id === row.id) + 1
+      : undefined;
   return (
     <details
       ref={disclosure}
       data-slot="literary-edition-comparison"
       className="group/compare min-w-0 space-y-3 border-y border-border pb-2"
       onToggle={(event) => {
+        setExpanded(event.currentTarget.open);
         if (!event.currentTarget.open) {
           setVisit(undefined);
           setCompared([]);
@@ -421,6 +558,11 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
     >
       <NativeDisclosureSummary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-semibold wrap-anywhere">
         {m.literary_reader_editions({}, o)}
+        {chosen.length > 0 && (
+          <span className="ms-auto text-sm font-normal tabular-nums text-muted-foreground group-open/compare:hidden">
+            {m.library_collection_selection_count({ count: chosen.length }, o)}
+          </span>
+        )}
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/compare:rotate-180" />
       </NativeDisclosureSummary>
       <fieldset
@@ -430,10 +572,26 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
         className="min-w-0 scroll-mt-32 space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <legend className={literaryStyle.muted}>{m.literary_edition_compare_select({}, o)}</legend>
+        {expanded && !comparing && earlier.length > 0 && (
+          <EarlierChoices
+            rows={earlier}
+            scope={scope}
+            ordinal={order}
+            remove={(id) => {
+              setPicks(picks.filter((item) => item.id !== id));
+              picker.current?.focus();
+            }}
+          />
+        )}
         <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
           {candidates.map((row, index) => {
-            const checked = selected.includes(row.id);
-            const attributes = notes(row);
+            const position = picks.findIndex((item) => item.id === row.id);
+            const checked = position >= 0;
+            const short = editionDescriptionLabel(row.description, row.label.text);
+            const attributes = [...notes(row)];
+            if (ordinal(row)) attributes.unshift(short || m.literary_edition_chapters_entry({ number: index + 1 }, o));
+            // The number always names a comparison column, even for choices from another page.
+            const number = checked && (earlier.length || ordinal(row)) ? position + 1 : undefined;
             const labelId = `${id}-label-${index}`;
             const attributesId = `${id}-attributes-${index}`;
             return (
@@ -448,16 +606,14 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
                   aria-describedby={attributes.length ? attributesId : undefined}
                   disabled={!checked && chosen.length >= comparisonLimit}
                   onCheckedChange={(include) => {
-                    setSelected((current) =>
-                      include ? [...current, row.id] : current.filter((value) => value !== row.id),
-                    );
+                    setPicks(include ? [...picks, pick(row)] : picks.filter((item) => item.id !== row.id));
                     setCompared([]);
                   }}
                 />
                 <span className="min-w-0 break-words">
                   <span id={labelId}>
                     <span lang={row.label.lang}>{editionTitle(row, locale)}</span>
-                    {ordinal(row) && <small className="ms-1 text-muted-foreground">#{ordinal(row)}</small>}
+                    {number && <small className="ms-1 text-muted-foreground">#{number}</small>}
                   </span>
                   {attributes.length > 0 && (
                     <span id={attributesId} className="block text-xs text-muted-foreground">
@@ -494,7 +650,7 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
             className="ui-control"
             type="button"
             onClick={() => {
-              setSelected([]);
+              setPicks([]);
               picker.current?.focus();
             }}
           >
@@ -512,23 +668,14 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
           role="region"
         >
           <EditionComparison
-            rows={comparedRows}
+            rows={chosen}
             notes={notes}
             scope={scope}
             instance={id}
             owner={owner}
             visit={visit}
-            ordinal={ordinal}
-            href={(row) =>
-              literaryDestination(
-                row.id,
-                row.label.text,
-                locale,
-                returnToFor(`${node}:${row.statement.id}`),
-                realm,
-                context,
-              )
-            }
+            ordinal={order}
+            remember={remember}
           />
         </div>
       )}

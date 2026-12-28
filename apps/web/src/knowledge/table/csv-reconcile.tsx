@@ -1,0 +1,370 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { knowledgeControl } from '../workspace';
+import type { TableCopy } from './copy';
+import { available, type Draft, type Field, type Sheet } from './csv';
+import { csvCopy } from './csv-copy';
+import { applySheet, compareSheet, type Comparison, type Decisions } from './csv-match';
+import { matchCopy } from './csv-match-copy';
+import { cell } from './csv-output';
+import { CsvCellEditor } from './csv-review';
+import type { ResearchTable, Study } from './records';
+import { totalsCopy } from './totals-copy';
+
+type Props = {
+  table: ResearchTable;
+  copy: TableCopy;
+  file: Sheet;
+  fields: Field[];
+  keyField: Field;
+  drafts: Draft[];
+  update: (index: number, next: Draft) => void;
+  back: () => void;
+  reconcile: (table: ResearchTable, message: string) => void;
+};
+
+const pageSize = 4;
+
+function unchanged(item: Comparison) {
+  return !item.block && !item.fields.length;
+}
+
+function fieldName(field: Field, copy: TableCopy) {
+  return field.property ? copy.properties + ' · ' + field.label : field.label;
+}
+
+export function CsvReconcile({ table, copy, file, fields, keyField, drafts, update, back, reconcile }: Props) {
+  const labels = matchCopy[getLocale()];
+  const words = csvCopy[getLocale()];
+  const [choices, setChoices] = useState<Decisions>(() => new Map());
+  const [editing, setEditing] = useState<{ index: number; visible: number[] }>();
+  const [show, setShow] = useState(false);
+  const [page, setPage] = useState(1);
+  const [review, setReview] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const top = useRef<HTMLHeadingElement>(null);
+  const { comparisons, absent } = compareSheet(table, drafts, fields, keyField, copy, words.line);
+  const selected = comparisons.filter((item) => choices.has(item.index));
+  const additions = selected.filter((item) => !item.existing).length;
+  const room = available(table);
+  const counts = (items: Comparison[]) => {
+    const ready = items.filter((item) => !item.block && item.fields.length);
+    const added = ready.filter((item) => !item.existing).length;
+    return labels.updates + ' · ' + (ready.length - added) + ' / ' + labels.newRows + ' · ' + added;
+  };
+  const skipped = file.header.flatMap((name, index) =>
+    fields.some((field) => field.index === index) ? [] : [index + 1 + ' · ' + (name || '—')],
+  );
+  const same = comparisons.filter(unchanged).length;
+  // Correcting a key can hide an earlier duplicate. Keep the open editor on its page until close.
+  const visible = review
+    ? selected
+    : editing
+      ? editing.visible.map((index) => comparisons[index]!)
+      : comparisons.filter((item) => show || !unchanged(item));
+  const pages = Math.ceil(visible.length / pageSize);
+  const current = Math.min(page, pages || 1);
+  const start = (current - 1) * pageSize;
+
+  useLayoutEffect(() => {
+    top.current?.focus({ preventScroll: true });
+    top.current?.scrollIntoView({ block: 'start' });
+  }, [current, review]);
+
+  function toggleReview() {
+    setPage(1);
+    setEditing(undefined);
+    setReview(!review);
+  }
+
+  function apply() {
+    let next: ResearchTable;
+    try {
+      next = applySheet(table, comparisons, choices);
+    } catch {
+      setFailed(true);
+      return;
+    }
+    reconcile(next, words.action + ' · ' + counts(selected));
+  }
+
+  return (
+    <>
+      <h3 className="scroll-mt-24 text-base font-semibold" ref={top} tabIndex={-1}>
+        {review ? labels.review : labels.match} · {fieldName(keyField, copy)}
+      </h3>
+      {!review && (
+        <>
+          <p>{labels.hint}</p>
+          {!!skipped.length && (
+            <p className="text-muted-foreground">
+              {words.skipped} · {skipped.join(' / ')}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>{counts(comparisons)}</span>
+            <span>
+              {labels.blocked} · {comparisons.filter((item) => item.block).length}
+            </span>
+            <span>
+              {labels.absent} · {absent}
+            </span>
+            {!!same && (
+              <label className="flex min-h-11 items-center gap-2">
+                <Checkbox
+                  checked={show}
+                  onCheckedChange={(checked) => {
+                    setEditing(undefined);
+                    setShow(checked);
+                    setPage(1);
+                  }}
+                />
+                {labels.show} · {same}
+              </label>
+            )}
+          </div>
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" className={knowledgeControl} onClick={review ? toggleReview : back}>
+          {review ? m.rw_knowledge_preview() : words.map}
+        </Button>
+        <Button
+          className={knowledgeControl + ' max-w-full whitespace-normal'}
+          disabled={!selected.length || additions > room}
+          onClick={review ? apply : toggleReview}
+        >
+          {review ? labels.apply : labels.review} · {selected.length}
+        </Button>
+        <span role="status" className={additions > room ? 'text-destructive' : ''}>
+          {review && <>{counts(selected)} · </>}
+          {!review && additions > room && (
+            <>
+              {labels.newRows} {additions} ·{' '}
+            </>
+          )}
+          {words.room} · {room}
+        </span>
+      </div>
+      {failed && <p role="alert">{words.bad}</p>}
+      <div className="divide-y divide-border border-y border-border">
+        {visible.slice(start, start + pageSize).map((item) => {
+          const { index } = item;
+          const draft = drafts[index]!;
+          return (
+            <ComparisonRow
+              key={index}
+              {...{ copy, item, fields, keyField, draft, review }}
+              original={file.rows[index]!}
+              chosen={choices.get(index) ?? []}
+              choose={(columns) => {
+                const next = new Map(choices);
+                if (columns.length) next.set(index, columns);
+                else next.delete(index);
+                setChoices(next);
+              }}
+              editing={editing?.index === index}
+              edit={() =>
+                setEditing(editing?.index === index ? undefined : { index, visible: visible.map((row) => row.index) })
+              }
+              correct={(column, value) => {
+                const next = new Map(choices);
+                next.delete(index);
+                // A corrected key can invalidate a formerly unique match on another page.
+                if (column === keyField.index)
+                  drafts.forEach((other, i) => {
+                    if (other.cells[column] === value) next.delete(i);
+                  });
+                setChoices(next);
+                const cells = draft.cells.slice();
+                cells[column] = value;
+                update(index, { ...draft, cells });
+              }}
+            />
+          );
+        })}
+      </div>
+      {pages > 1 && (
+        <CataloguePageNavigation
+          page={current}
+          pages={pages}
+          onPageChange={(next) => {
+            setEditing(undefined);
+            setPage(next);
+          }}
+          labels={{
+            navigation: copy.records,
+            previous: m.prq_previous(),
+            next: m.prq_next(),
+            page: (number) => m.library_window_number({ page: number }),
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Value({ value }: { value: string }) {
+  if (!value) return <i className="text-muted-foreground">{totalsCopy[getLocale()].missing}</i>;
+  return <bdi className="whitespace-pre-wrap">{value.trim() === value ? value : JSON.stringify(value)}</bdi>;
+}
+
+function ComparisonRow({
+  copy,
+  item,
+  fields,
+  keyField,
+  draft,
+  original,
+  review,
+  chosen,
+  choose,
+  editing,
+  edit,
+  correct,
+}: {
+  copy: TableCopy;
+  item: Comparison;
+  fields: Field[];
+  keyField: Field;
+  draft: Draft;
+  original: string[];
+  review: boolean;
+  chosen: readonly number[];
+  choose: (columns: number[]) => void;
+  editing: boolean;
+  edit: () => void;
+  correct: (column: number, value: string) => void;
+}) {
+  const labels = matchCopy[getLocale()];
+  const { index, existing, proposed, errors, block } = item;
+  const changes = review ? item.fields.filter((field) => chosen.includes(field.index)) : item.fields;
+  const value = (row: Study, field: Field) => (field.target === 'status' ? copy[row.status] : cell(row, field.target));
+  const all = item.fields.map((field) => field.index);
+  return (
+    <article className="space-y-2 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="mr-auto">
+          <h4 className="font-semibold">
+            CSV {index + 1} · {existing && '#' + existing.id + ' · '}
+            <bdi>{existing?.title || proposed.title || '—'}</bdi>
+          </h4>
+          <p>
+            {fieldName(keyField, copy)} · <Value value={draft.cells[keyField.index]!} />
+            {existing?.reference && <> · {copy.note}</>}
+          </p>
+        </div>
+        {block ? (
+          <strong className="text-destructive">{labels[block]}</strong>
+        ) : unchanged(item) ? (
+          <span>{labels.unchanged}</span>
+        ) : review ? (
+          <strong>{existing ? labels.updates : copy.add}</strong>
+        ) : (
+          !editing &&
+          (!existing || changes.length > 1) && (
+            <label className="flex min-h-11 items-center gap-2">
+              <Checkbox
+                className="data-indeterminate:before:h-0.5 data-indeterminate:before:w-2.5 data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden"
+                indeterminate={chosen.length > 0 && chosen.length < all.length}
+                checked={chosen.length === all.length}
+                onCheckedChange={(checked) => choose(checked ? all : [])}
+              />
+              {existing ? labels.all : copy.add}
+            </label>
+          )
+        )}
+        {!review && (
+          <Button variant="outline" className={knowledgeControl} aria-expanded={editing} onClick={edit}>
+            {editing ? m.editor_workbench_close() : copy.edit}
+          </Button>
+        )}
+      </div>
+      {editing ? (
+        <>
+          <p className="text-muted-foreground">{labels.edit}</p>
+          <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
+            {fields.map((field) => (
+              <CsvCellEditor
+                key={field.index}
+                column={field.index}
+                label={fieldName(field, copy)}
+                value={draft.cells[field.index]!}
+                original={original[field.index]!}
+                error={errors.get(field.index)}
+                correct={(next) => correct(field.index, next)}
+              />
+            ))}
+          </div>
+        </>
+      ) : block ? (
+        <div>
+          {existing && proposed.title && existing.title !== proposed.title && (
+            <p>
+              {labels.proposed} · {copy.title} · <Value value={proposed.title} />
+            </p>
+          )}
+          {fields
+            .filter((field) => errors.has(field.index))
+            .map((field) => (
+              <p key={field.index}>
+                {fieldName(field, copy)} · <Value value={draft.cells[field.index]!} /> · {errors.get(field.index)}
+              </p>
+            ))}
+        </div>
+      ) : !existing ? (
+        <dl className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+          {changes
+            .filter((field) => field.index !== keyField.index && field.target !== 'title')
+            .map((field) => (
+              <div key={field.index}>
+                <dt className="text-muted-foreground">{fieldName(field, copy)}</dt>
+                <dd>
+                  <Value value={value(proposed, field)} />
+                </dd>
+              </div>
+            ))}
+          {!fields.some((field) => field.target === 'status') && (
+            <div>
+              <dt className="text-muted-foreground">{copy.status}</dt>
+              <dd>{copy.queue}</dd>
+            </div>
+          )}
+        </dl>
+      ) : (
+        changes.map((field) => {
+          const checked = chosen.includes(field.index);
+          return (
+            <div key={field.index} className="grid items-baseline gap-x-3 border-t border-border py-1 @xl:grid-cols-3">
+              {review ? (
+                <strong>{fieldName(field, copy)}</strong>
+              ) : (
+                <label className="flex min-h-11 items-center gap-2 font-medium">
+                  <Checkbox
+                    checked={checked}
+                    onCheckedChange={(on) =>
+                      choose(on ? [...chosen, field.index] : chosen.filter((i) => i !== field.index))
+                    }
+                  />
+                  {fieldName(field, copy)}
+                </label>
+              )}
+              <p>
+                <span className="text-muted-foreground">{labels.current} · </span>
+                <Value value={value(existing, field)} />
+              </p>
+              <p>
+                <span className="text-muted-foreground">{labels.proposed} · </span>
+                <Value value={value(proposed, field)} />
+              </p>
+            </div>
+          );
+        })
+      )}
+    </article>
+  );
+}

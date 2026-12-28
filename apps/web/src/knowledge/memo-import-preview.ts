@@ -1,5 +1,6 @@
 import { parseCatalogueJson } from '@rezics/definitions/catalogue';
 import {
+  documentText,
   documentTextWithoutSpoilers,
   documentVersion,
   fromPlainText,
@@ -18,11 +19,12 @@ import { readMemoDocument, type MemoLinks } from './memo-text-file';
 import { isKnowledgeId } from './private-knowledge';
 
 export const looseFileLimit = 128;
-export type ImportIssue = 'invalid' | 'limit' | 'pair' | 'empty' | 'flomo' | 'flomoLimit' | 'withdrawn';
+export type ImportIssue = 'browser' | 'invalid' | 'limit' | 'pair' | 'empty' | 'flomo' | 'flomoLimit' | 'withdrawn';
 type Source = {
   name: string;
   created?: string;
   wallClock?: string;
+  browser?: { title: string; titleOnly: boolean };
   recorded?: string;
   updated?: string;
   invalidDate?: boolean;
@@ -46,6 +48,7 @@ export type ImportReview = {
   rows: ImportRow[];
   incomplete: boolean;
   flomo?: boolean;
+  browser?: boolean;
   archive?: { username: string; exported: string };
 };
 type Progress = (read: number, total: number) => void;
@@ -152,8 +155,20 @@ export function sourceLine(row: ImportRow) {
   return [row.name, row.created ?? row.wallClock].filter(Boolean).join(' · ');
 }
 
-export function importBody(row: ImportRow, keepSource: boolean, keepLinks = false) {
+/** Variants a previous import could have written. A matching opening is only a candidate. */
+export function copyTexts(row: ImportRow, text: string) {
+  if (!row.browser) return [text, text + '\n' + sourceLine(row)];
+  return row.browser.title ? [text, row.browser.title + '\n' + text] : [text];
+}
+
+export function importBody(row: ImportRow, keepSource: boolean, keepLinks = false, titles = true) {
   const body = keepLinks && row.links ? row.links.body : row.preview!.body;
+  if (row.browser) {
+    if (!titles || !row.browser.title) return body;
+    const copy = fromPlainText(row.browser.title + '\n' + documentText(body));
+    admitMemoBody(copy, 0);
+    return copy;
+  }
   if (!keepSource) return body;
   const content = [...(body.doc.content ?? []), ...fromPlainText(sourceLine(row)).doc.content!];
   const copy = normalizeDocument({ ...body, doc: { ...body.doc, content } });
@@ -173,16 +188,54 @@ class Review {
     const row: ImportRow = { ...source, number: this.rows.length + 1 };
     if (body) {
       const { text: original, byteLength } = admitMemoBody(body, this.bytes);
-      const text = original.trim();
+      const variants = source.browser ? copyTexts(row, original) : [original];
+      const keys = variants.map((text) => text.trim());
       this.bytes += byteLength;
-      const first = this.first.get(text);
+      const first = keys.map((key) => this.first.get(key)).find(Boolean);
       if (first) {
         row.duplicate = first;
         this.rows[first - 1]!.repeatedBy ??= row.number;
-      } else this.first.set(text, row.number);
+      }
+      for (const key of keys) if (!this.first.has(key)) this.first.set(key, row.number);
       row.preview = { body, excerpt: documentTextWithoutSpoilers(body).trim().slice(0, 160) };
     } else row.issue = issue ?? 'empty';
     this.rows.push(row);
+  }
+
+  // Browser exports exactly two fields per note. Reject a foreign shape before admitting any rows.
+  browserNotes(name: string, value: Record<string, unknown>, bytes: number) {
+    if (bytes > 2 * 1024 ** 2) tooLarge();
+    const items = value.notes;
+    if (Object.keys(value).length !== 2 || !Array.isArray(items) || !items.length || items.length > 128) invalid();
+    const notes = items.map((item: unknown) => {
+      if (!record(item) || Object.keys(item).length !== 2) invalid();
+      const { name: title, body } = item;
+      if (
+        typeof title !== 'string' ||
+        typeof body !== 'string' ||
+        title.trim() !== title ||
+        title.length > 160 ||
+        /[\r\n\uD800-\uDFFF]/u.test(title) ||
+        /[\uD800-\uDFFF]/u.test(body) ||
+        (!title && !body.trim())
+      )
+        invalid();
+      return { title, body };
+    });
+    for (const { title, body } of notes) {
+      const titleOnly = !body.trim();
+      const source = { name, browser: { title: titleOnly ? '' : title, titleOnly } };
+      try {
+        if (title.includes('\0')) invalid();
+        const text = titleOnly ? title + (body ? '\n' + body : '') : body;
+        // A leading U+FEFF inside a JSON string is authored text.
+        const bytes = new TextEncoder().encode(text);
+        if (bytes.length > limits.sourceBytes || text.split(/\r\n?|\n/u, 10001).length > 10000) tooLarge();
+        this.add(source, fromPlainText(text));
+      } catch (error) {
+        this.add(source, null, importFailure(error) === 'limit' ? 'limit' : 'browser');
+      }
+    }
   }
 
   portable(name: string, value: Record<string, unknown>) {
@@ -352,7 +405,13 @@ async function looseReview(files: readonly File[], review: Review, signal: Abort
         const bytes = await readFile(file, memoPortableBytes);
         const value = parseCatalogueJson(bytes, memoPortableBytes);
         if (!record(value)) invalid();
-        if ('contentPath' in value) review.add(source, null, 'pair');
+        if (value.format === 'rezics-browser-notes-v1') {
+          try {
+            review.browserNotes(name, value, bytes.length);
+          } catch {
+            review.add(source, null, 'browser');
+          }
+        } else if ('contentPath' in value) review.add(source, null, 'pair');
         else if (value.version === documentVersion) {
           const { preview, links } = readMemoDocument(value, bytes.length);
           review.add(links ? { name, links } : source, preview);
@@ -387,5 +446,10 @@ export async function previewMemoImport(
   } else await looseReview(Array.from(files), review, signal);
   signal.throwIfAborted();
   if (!review.rows.length) invalid();
-  return { rows: review.rows, incomplete: review.incomplete, ...(review.archive && { archive: review.archive }) };
+  return {
+    rows: review.rows,
+    incomplete: review.incomplete,
+    ...(review.rows[0]?.browser && { browser: true }),
+    ...(review.archive && { archive: review.archive }),
+  };
 }

@@ -9,6 +9,74 @@ creation receipt refers to an opening that has since changed or become public, S
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
+## Start from a file
+
+In **New book** or **New chapter**, choose **From file** before writing in the body.
+The opening is the introduction to the Book. Start a separate chapter for the first instalment.
+You can enter a title and choose a licence or Subject references first. The file cannot replace
+those choices, an edited body or a saved draft.
+
+1. Choose one UTF-8 `.txt`, `.md` or `.markdown` on this device, up to 4 MiB and 100,000 lines.
+   Studio reads the whole file or refuses it. A trailing line break counts an empty last line.
+2. Search Markdown headings by name. Check the parent and line numbers when names repeat.
+   A section includes its subheadings until the next peer or higher heading. A quoted heading,
+   list item or fenced example starts no section. Choose **Before the first section** for front
+   matter. For plain text, enter a repeated line prefix such as `Chapter ` with the exact case
+   and spaces. Prefix matching also sees examples and ordinary prose.
+3. Choose a section or **Whole file or line range**. Read the numbered lines and adjust
+   **First line** and **Last line**. Both are included. Check **Left out** and the nearest
+   nonblank lines on either side. Unlabelled notes inside the range will travel with the prose.
+4. Keep plain text for literal formatting characters, spaces and blank lines. Each line becomes
+   a paragraph. **Move to title** optionally takes a simple first line or heading, including
+   its underline, out of the body and puts the name in a blank title. **Apply Markdown formatting**
+   converts the selected body only. Check the reader preview. If links, media or reference
+   definitions prevent a faithful conversion, switch back to plain text or narrow the range.
+5. **Apply to draft** copies only the previewed writing into the editor. **Undo** immediately
+   restores the previous form. Review the title, body and licence before **Create private book**
+   or **Save draft**. On the New chapter route a confirmed save offers **New chapter** again.
+   Choose the file afresh for each draft. From **Chapter drafts** you can return to the saved
+   chapter and review placement later. Saving adds nothing to the outline or a release.
+
+Studio never modifies the source. Closing the picker, changing the file or leaving the session
+drops the selection and stops its worker. Studio keeps no source file or path for next time.
+The applied writing follows ordinary draft and recovery rules. For ordered chapter files or
+EPUB see the separately authorized [Book manuscript import](works.md#book-manuscript-import).
+[Why inspect the boundary?](../../../../docs/research/product-visits/studiofirst.md)
+
+### Select a passage locally
+
+A host with explicit access to a local file can use the same [selection functions](manuscript-intake.ts)
+without React, a session or generated messages. For example, from the repository root run the
+following with Bun and installed dependencies.
+
+```sh
+bun --cwd apps/web - <<'JS'
+import { documentText } from '@rezics/document'
+import { readManuscriptSource, manuscriptBoundaries, prepareManuscriptPassage } from './src/studio/manuscript-intake.ts'
+
+const file = new File(['## Night watch\nWest.\n## Night watch\nEast.\nNote for revision.'], 'work.md')
+const source = await readManuscriptSource(file)
+if (typeof source === 'string') throw new Error(source)
+const second = manuscriptBoundaries(source, null)[1]
+const draft = prepareManuscriptPassage(source, { first: second.first, last: 4, markdown: false, moveTitle: true })
+if (typeof draft === 'string') throw new Error(draft)
+console.log(draft.title, documentText(draft.body))
+JS
+```
+
+Keep the returned source private and unchanged. `null` uses the Markdown outline. A nonblank
+prefix of up to 256 UTF-16 units scans every line. `intakeTitle(source, range)` returns the
+possible name and consumed line count, or `null`. Use one-based ranges from this same read.
+The result carries a Blocks snapshot and an optional title. Only a current blank editor may
+stage it. The host still needs the user's separate decision and normal authority to save.
+
+A short read, invalid UTF-8 or a NUL fails the entire read. Choose another file on `file`,
+`read` or `size`. Change the range on `empty` or `range`. For `format`, retry as literal text.
+For `limit`, reduce the passage. The body allows 1 MiB of UTF-8 input after newline normalization,
+a 2 MiB snapshot, depth 64 and 20,000 nodes under [writing admission](../threads/portable-writing.ts).
+The picker shows five sections or forty top-level body blocks per page. Paging does not shorten
+the draft.
+
 ## Return to your writing
 
 On **Overview**, choose **Resume draft** beside the last manuscript you opened on this device.
@@ -244,6 +312,13 @@ additional chapters at a time. Follow an outgoing destination to inspect that ch
 the option text to edit its source. **References** lists the conditions that read a value in this
 chapter or use a value it changes. Select a condition to reach its exact rule in an option or an
 alternative passage. An appendix can intentionally have no incoming choice.
+
+Open **Choice coverage** from a trial or the inspector to find an answer you have yet to try.
+Review how you get there. **Try choice** repeats the earlier answers and takes the selected
+option. With a group of answers, **Revisit decision** takes you back to choose the combination.
+Use **Return to original** to restore your previous trial, then check coverage again.
+**Routes to endings** separates paths even when they reach the same chapter. Compare
+**Stops and loops** if the ending you expected is missing. The sample can miss other paths.
 
 **Sample routes** replays recorded paths first and then tries a limited set of paths from the trial
 opening. Check the coverage and any limits shown alongside the results. A warning means the sample

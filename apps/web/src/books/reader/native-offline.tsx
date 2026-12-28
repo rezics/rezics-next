@@ -388,7 +388,7 @@ export function OfflineBookVisitView({
           ? {
               renderCheckpoint: (_page: BookPage, isCurrent: () => boolean, position: CheckpointPosition) => (
                 <OfflineDeviceCheckpoint
-                  key={sessionRevision}
+                  key={JSON.stringify([sessionRevision, viewer, offlineBookHref(book.address, book.locale)])}
                   href={offlineBookHref(book.address, book.locale)}
                   viewer={viewer}
                   locale={locale}
@@ -420,17 +420,39 @@ function OfflineDeviceCheckpoint({
 }) {
   const controls = useRef<HTMLElement>(null);
   const request = useRef<AbortController | null>(null);
-  const [status, setStatus] = useState<'saving' | 'saved' | 'unavailable'>();
+  const [status, setStatus] = useState<'saving' | 'saved' | 'unavailable' | 'missing'>();
+  const [observation, setObservation] = useState<DeviceCheckpointObservation>();
+  const [attempt, setAttempt] = useState(0);
   const options = { locale };
 
+  // Only this admitted chapter can resolve the viewer's saved block. Never move on a late read.
   useEffect(() => {
     setStatus(undefined);
-    return () => request.current?.abort();
-  }, [href, viewer, position]);
+    setObservation(undefined);
+    if (!isCurrent()) return;
+    const controller = new AbortController();
+    void readDeviceCheckpoint(href, viewer, controller.signal)
+      .then((result) => {
+        if (isCurrent() && !controller.signal.aborted) setObservation(result);
+      })
+      .catch(() => {
+        if (isCurrent() && !controller.signal.aborted) setObservation({ state: 'unavailable' });
+      });
+    return () => {
+      controller.abort();
+      request.current?.abort();
+    };
+  }, [href, viewer, position, attempt]);
+
+  const place = observation?.state === 'ready' ? observation.position : null;
+  function resume() {
+    if (!place || !isCurrent() || request.current) return;
+    setStatus(position.reveal(place, controls.current, { focus: true }) ? undefined : 'missing');
+  }
 
   async function save() {
     const bridge = bridgeForNativeHost();
-    if (!bridge?.storeExactPosition || !isCurrent() || request.current) return;
+    if (!bridge?.storeExactPosition || !isCurrent() || request.current || observation?.state !== 'ready') return;
     const captured = position.capture(controls.current);
     if (!captured || !position.hasAnchor(captured)) {
       setStatus('unavailable');
@@ -448,7 +470,10 @@ function OfflineDeviceCheckpoint({
       const parsed = v.safeParse(deviceCheckpointResponseSchema, result);
       const saved = parsed.success ? parsed.output.position : null;
       if (isCurrent() && !controller.signal.aborted) {
-        setStatus(saved?.blockId === captured.blockId && saved.offset === captured.offset ? 'saved' : 'unavailable');
+        if (saved?.blockId === captured.blockId && saved.offset === captured.offset) {
+          setObservation({ state: 'ready', position: saved });
+          setStatus('saved');
+        } else setStatus('unavailable');
       }
     } catch {
       if (isCurrent() && !controller.signal.aborted) setStatus('unavailable');
@@ -461,20 +486,46 @@ function OfflineDeviceCheckpoint({
     <section
       ref={controls}
       aria-label={m.editor_preferences_device({}, options)}
-      className="flex min-w-0 flex-wrap items-center gap-2"
+      className={
+        place
+          ? 'grid min-w-0 grid-cols-2 items-center gap-2 max-sm:max-w-[calc(100dvw-6rem)] sm:flex sm:flex-wrap'
+          : 'flex min-w-0 flex-wrap items-center gap-2'
+      }
     >
-      <span className="text-sm font-medium">{m.editor_preferences_device({}, options)}</span>
-      <Button className="ui-control" variant="outline" disabled={status === 'saving'} onClick={() => void save()}>
-        {m.book_reader_checkpoint_save({}, options)}
-      </Button>
-      <p role="status" className="text-sm text-muted-foreground">
-        {status === 'saving'
-          ? m.book_reader_checkpoint_saving({}, options)
-          : status === 'saved'
-            ? m.book_reader_checkpoint_saved({}, options)
-            : status === 'unavailable'
-              ? m.book_reader_checkpoint_unavailable({}, options)
-              : null}
+      <span className={place ? 'text-sm font-medium max-sm:sr-only' : 'text-sm font-medium'}>
+        {m.editor_preferences_device({}, options)}
+      </span>
+      {place && (
+        <Button className="ui-control" variant="outline" disabled={status === 'saving'} onClick={resume}>
+          {m.book_reader_checkpoint_go({}, options)}
+        </Button>
+      )}
+      {observation?.state === 'unavailable' ? (
+        <Button className="ui-control" variant="outline" onClick={() => setAttempt(attempt + 1)}>
+          {m.book_reader_checkpoint_retry_read({}, options)}
+        </Button>
+      ) : (
+        <Button
+          className="ui-control"
+          variant={place ? 'ghost' : 'outline'}
+          disabled={!observation || status === 'saving'}
+          onClick={() => void save()}
+        >
+          {place ? m.book_reader_checkpoint_replace({}, options) : m.book_reader_checkpoint_save({}, options)}
+        </Button>
+      )}
+      <p role="status" className="col-span-full text-sm text-muted-foreground empty:hidden">
+        {observation?.state === 'unavailable'
+          ? m.book_reader_checkpoint_unavailable({}, options)
+          : status === 'missing'
+            ? m.book_reader_bookmarks_position_unavailable({}, options)
+            : status === 'saving'
+              ? m.book_reader_checkpoint_saving({}, options)
+              : status === 'saved'
+                ? m.book_reader_checkpoint_saved({}, options)
+                : status === 'unavailable'
+                  ? m.book_reader_checkpoint_unavailable({}, options)
+                  : null}
       </p>
     </section>
   );

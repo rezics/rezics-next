@@ -6,7 +6,7 @@ import { CheckSquare, Square, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { LocalSession } from './local-session.ts';
 import { useManuscriptList } from './manuscript-list.ts';
-import type { Section } from './outline-index.ts';
+import type { Section } from '@rezics/document/markdown-outline';
 import { PassageNavigation } from './passage-navigation.tsx';
 import { opening, placement, prepareProof, sectionContext, sectionTitle, toggleSection } from './proof-selection.ts';
 import { WholeText } from './whole-text.tsx';

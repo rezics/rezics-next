@@ -58,6 +58,29 @@ save both in order. Set aside another edit and open the rose to retire
 the signed-in visit. Compare **LostResponse** with a draft already set
 aside. [Interruption study](../../../../docs/research/product-visits/memoreturn.md)
 
+### Keep a copy during an interrupted save
+
+Offer [plain text](memo-draft-copy.tsx) in the interrupted editor for
+each writable draft independently. The current source is the latest
+completed editor snapshot, never the submitted body or a server reply.
+Exclude a pending conversion and an unchanged acknowledged version.
+The paused source remains available even while switching is locked.
+Neither source requires the list, archive or a fresh network request.
+
+Review one source at a time and require a separate reveal for spoilers.
+[Delivery](memo-visitor-delivery.tsx) shares the guest writer's manual
+selection, clipboard and explicit download. Only the guest flow has a
+departure confirmation. The signed-in copy cannot settle a command,
+change the dirty state or bypass a departure decision. The workspace
+owner and current operation check govern the review. A file the writer
+already took is outside that lifetime.
+
+In **BlockedDrafts**, save with another draft set aside. The first
+retry fails too. Type after submission, inspect each source and retry.
+After the receipt, retry the read and save the later typing separately.
+In **CaptureOnly**, switch accounts during review with Alt+Shift+U.
+See [the interrupted copy example](../../../../docs/research/product-visits/draftcopy.md).
+
 ## Journal in Notes
 
 The [Journal](memo-journal.tsx) requires list and search. Open it from the
@@ -249,8 +272,15 @@ has separate grants and a different file format.
 
 ### Write from a saved memo
 
-Start a new note in an owned notebook. Choose the destination first, then **Use a saved memo**
-while the body is blank. Select a passage or all the text. Check the preview, notebook, parent
+**Write in a notebook** starts from a saved memo with no open changes or paused draft.
+The [current visit](memo-passage.ts) retains the memo, revision and version IDs across
+the two deliberate steps to a Subject and a destination. Match the browser entry keys.
+On return, reopen the current memo through Notes. Leaving the visit, changing admission
+or reloading drops the shortcut. No source data enters a URL or browser history.
+
+Choose **Review this memo** while the body is empty. **Choose another memo** and
+**Use a saved memo** on a blank start open the active timeline.
+Select a passage or all the text. Check the preview, notebook, parent
 and Subject before **Insert into draft**. Edit the title and body and choose **Save** separately.
 Changing the location keeps the draft open and asks for a new confirmation. A notebook already
 created remains in the directory even if the writer saves the note elsewhere.
@@ -258,7 +288,7 @@ created remains in the directory even if the writer saves the note elsewhere.
 The [picker](memo-insert.tsx) reuses the active timeline and its admitted filters. It requests no
 memo data until opened. The [reader](memo-source.ts) checks the current session and permissions
 for one page or one active head at a time. Both selection and confirmation read the current
-digest-checked memo without resolving links. Match its identity, version and revision to the row.
+digest-checked memo without resolving links. Match its identity, version and revision to the receipt.
 A newer, trashed or unavailable memo cannot silently substitute a different passage. Only the
 confirmed plain text enters the editor, with fresh block IDs. No clipboard, saved handoff, URL
 or automatic write connects the draft and memo. The memo, links, organization and history stay intact.
@@ -277,8 +307,8 @@ check for grants at commit. A shared notebook blocks this save and leaves the ed
 place. An unknown outcome retries the same guarded command and key. A receipt confirms the
 audience at insertion only. Anyone subsequently granted notebook access may read the saved note.
 Ordinary new notes and later revisions follow the existing [collaboration rules](../../../../docs/knowledge/access.md).
-[Mounted examples](../stories/content/knowledge/knowledge-memo-insert.stories.tsx) include an
-intervening grant and a lost response.
+[Mounted examples](../stories/content/knowledge/knowledge-memo-insert.stories.tsx) include
+duplicate copies, a changed or deleted source, an intervening grant and a lost response.
 
 ### Write from Connect
 

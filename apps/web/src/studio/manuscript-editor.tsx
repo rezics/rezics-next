@@ -57,6 +57,7 @@ import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manusc
 import { ManuscriptReference } from './manuscript-reference';
 import { referenceCopy } from './manuscript-reference-copy';
 import { ChapterReturn } from './manuscript-return-view';
+import { ManuscriptIntake } from './manuscript-intake-view';
 import { ManuscriptPaste } from './manuscript-editor-paste';
 import type { ManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptSubjects } from './manuscript-editor-subjects';
@@ -923,6 +924,20 @@ function Editor({
                 </ActionBar>
                 <div className="studio-manuscript-state studio-help">
                   {placementContext}
+                  {!saved && !previewing && <ManuscriptIntake state={state} visit={visit} locale={locale} />}
+                  {startNext && !previewing && !placementDirty && visit.canStartNextChapter(state) && (
+                    <Button
+                      className="ui-control text-foreground"
+                      variant="outline"
+                      type="button"
+                      onClick={() => {
+                        if (visit.canStartNextChapter(state)) startNext();
+                      }}
+                    >
+                      <Plus aria-hidden />
+                      {copy.newChapter}
+                    </Button>
+                  )}
                   {alreadyPinned && !previewing && !dirty && (
                     <span className="studio-manuscript-pin">{copy.pinned}</span>
                   )}

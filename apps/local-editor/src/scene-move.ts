@@ -1,4 +1,4 @@
-import { indexSections, type Section } from './outline-index.ts';
+import { indexSections, type Section } from '@rezics/document/markdown-outline';
 import { opening, sectionContext, sectionIndex, sectionTitle } from './proof-selection.ts';
 
 export type Direction = 'up' | 'down';

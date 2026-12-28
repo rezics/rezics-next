@@ -54,19 +54,29 @@ A lent copy stays separate. Finding it calls for a loan review. Until a successf
 loan read, even a marked copy has unknown loan status and stays out of the count
 seen at home. Refresh loans to retry.
 
-**Review and pause** and **Resume check** each read the page again. A mark survives
-only for the same Copy ID and revision on that page. A changed or departed row
-offers an explicit location read when permitted. A failed page read offers retry.
-Pausing works only while this view stays open. Ending, continuing to the next page
-or leaving clears these private marks. Return to **Copies** after checking a shelf
-to refresh the original inventory. No step updates Copies or loans.
+**Review and pause** and **Resume check** each read the current page again. The
+review offers the next page and previously visited positions. An empty page can
+still lead to more physical copies. **Count so far** includes distinct Copies
+observed across the linked pages, each with its last observed loan outcome.
+The page line gives the size of the current result. Earlier pages can change.
+Revisit one to refresh it. A mark survives only for the same ID and revision.
+A changed or departed row offers an explicit location read when permitted.
 
-The [Web check](../../apps/web/src/library/shelf-walk/page.tsx) uses one
+A failed request leaves the count intact. Retry the requested page or return to
+the previous position. If a cursor expires the reader can restart on the first
+page. After a restart or a changed continuation, later pages stay out of the
+count until reached again. Matching observations can then be reused.
+The [walk](../../apps/web/src/library/shelf-walk/walk.ts) keeps at most 20 pages
+per count. If more remain, record the result before choosing to continue with a
+new count. The new count starts when the next read succeeds.
+
+The [Web check](../../apps/web/src/library/shelf-walk/page.tsx) requests one
 [location window](../../services/kernel/src/library/cost-copies.md) of up to 100 raw
-rows per request and one batch of loan summaries for the visible IDs when nonempty.
-Kind and status filters can leave a page empty with a continuation. Counts always
-describe just the displayed page. A cursor restart clears earlier observations.
-[Product comparison and two-bookcase example](../research/product-visits/inventorywalk.md)
+rows and one loan batch for the visible IDs when nonempty. Only the current page
+needs full Copy details. Ending, reloading or leaving clears these private marks.
+Return to **Copies** to refresh the original inventory. No step updates Copies
+or loans. [Two bookcases](../research/product-visits/inventorywalk.md) ·
+[Large shelf and interruption](../research/product-visits/shelfcontinuity.md)
 
 ## Open and compare the right Copies
 

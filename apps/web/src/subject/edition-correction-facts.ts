@@ -1,39 +1,57 @@
 import type { SubjectRead } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { languageName } from './language';
-import { readingDateText, timePresentation } from './time-presentation';
-import { defaultReader } from './reader-settings';
 import { bestRank, pageText, spoilerLevel } from '../features/pages/reading-values';
+import { languageName } from './language';
+import { quantityPresentation } from './native-quantity';
+import { defaultReader } from './reader-settings';
+import { readingDateText, timePresentation } from './time-presentation';
 
 /** The picker and editor use the same unambiguous, public Global facts. */
-export function editionCorrectionFacts(reading: SubjectRead, locale: string) {
-  const { subject, related } = reading;
+export function editionCorrectionReading({ subject, related }: SubjectRead, locale: string) {
   if (subject.type !== 'bf:Instance' || subject.context !== PAGE_GLOBAL_CONTEXT) return null;
-  const parts = ['wdt:P437', 'schema:datePublished', 'schema:inLanguage', 'schema:isbn']
-    .flatMap((property) => {
-      const selected = bestRank(subject.statements[property] ?? []);
-      const fact = selected[0];
-      if (
-        selected.length !== 1 ||
-        !fact ||
-        fact.property.id !== property ||
-        fact.qualifiers.length ||
-        spoilerLevel(fact) > defaultReader.spoilerLevel ||
-        fact.value.type !== 'value'
-      )
-        return [];
-      const content = fact.value.content;
-      if (property === 'schema:datePublished' && fact.property.data_type === 'time') {
-        const date = timePresentation(content, locale);
-        return date.state === 'supported' ? [readingDateText(date, locale)] : [];
-      }
-      if (typeof content !== 'string') return [];
-      if (property === 'schema:inLanguage' && fact.property.data_type === 'string')
-        return [languageName(content, locale)];
-      if (property === 'wdt:P437' && fact.property.data_type === 'wikibase-item' && Object.hasOwn(related, content))
-        return [pageText(related[content]?.labels, locale).text];
-      return property === 'schema:isbn' && fact.property.data_type === 'external-id' ? ['ISBN\u00a0' + content] : [];
-    })
-    .filter(Boolean);
-  return parts.join(' · ');
+  function value(property: string, datatype: string) {
+    const selected = bestRank(subject.statements[property] ?? []);
+    const fact = selected[0];
+    if (
+      selected.length !== 1 ||
+      !fact ||
+      fact.property.id !== property ||
+      fact.property.data_type !== datatype ||
+      fact.qualifiers.length ||
+      spoilerLevel(fact) > defaultReader.spoilerLevel ||
+      fact.value.type !== 'value'
+    )
+      return;
+    return fact.value.content;
+  }
+
+  const format = value('wdt:P437', 'wikibase-item');
+  const date = timePresentation(value('schema:datePublished', 'time'), locale);
+  const language = value('schema:inLanguage', 'string');
+  const isbn = value('schema:isbn', 'external-id');
+  const count = quantityPresentation(value('schema:numberOfPages', 'quantity'), related, locale);
+  return {
+    format:
+      typeof format === 'string' && Object.hasOwn(related, format)
+        ? pageText(related[format]?.labels, locale).text
+        : '',
+    date: date.state === 'supported' ? readingDateText(date, locale) : '',
+    language: typeof language === 'string' ? (languageName(language, locale) ?? '') : '',
+    isbn: typeof isbn === 'string' ? isbn.trim() : '',
+    pages: count?.unitLabel === '' && /^\+[1-9]\d*$/.test(count.numbers) ? count.numbers.slice(1) : '',
+  };
+}
+
+export function editionCorrectionSummary({
+  format,
+  date,
+  language,
+  isbn,
+}: NonNullable<ReturnType<typeof editionCorrectionReading>>) {
+  return [format, date, language, isbn && 'ISBN\u00a0' + isbn].filter(Boolean).join(' · ');
+}
+
+export function editionCorrectionFacts(reading: SubjectRead, locale: string) {
+  const fields = editionCorrectionReading(reading, locale);
+  return fields && editionCorrectionSummary(fields);
 }

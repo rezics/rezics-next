@@ -3,6 +3,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, Download, Ellipsis, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { downloadChoices } from './download-choices';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -20,10 +21,12 @@ type Observation = { state: 'ready'; chapters: DownloadedChapter[] } | { state: 
 export function DownloadedBookChapters({
   locale,
   navigate,
+  currentHref,
   standalone = false,
 }: {
   locale: Locale;
   navigate?: (href: string) => void;
+  currentHref?: string | undefined;
   standalone?: boolean;
 }) {
   const [bridge, setBridge] = useState<ReturnType<typeof bridgeForNativeHost>>();
@@ -110,6 +113,9 @@ export function DownloadedBookChapters({
     }
   }
 
+  const choices = observation?.state === 'ready' ? downloadChoices(observation.chapters, locale, currentHref) : [];
+  const grouped = choices.some((choice) => choice.related) && choices.some((choice) => !choice.related);
+  const groupVersion = grouped && choices.find((choice) => choice.related && choice.version)?.version;
   const inventory = (
     <div aria-busy={!observation || removing !== undefined} className="grid min-w-0 gap-2 pb-3">
       {!observation ? (
@@ -119,74 +125,102 @@ export function DownloadedBookChapters({
       ) : null}
       {observation?.state === 'ready' ? (
         observation.chapters.length > 0 ? (
-          <ul className="min-w-0 divide-y">
-            {observation.chapters.map((chapter, index) => {
-              const linkId = `${id}-${index}`;
-              return (
-                <li key={chapter.href} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-2">
-                  <a
-                    id={linkId}
-                    href={chapter.href}
-                    className="group/link grid min-h-11 content-center gap-0.5 rounded-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
-                    onClick={(event) => {
-                      if (
-                        !navigate ||
-                        event.defaultPrevented ||
-                        event.button !== 0 ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.altKey ||
-                        event.shiftKey
-                      )
-                        return;
-                      event.preventDefault();
-                      navigate(chapter.href);
-                    }}
-                  >
-                    <bdi className="font-semibold group-hover/link:underline">{chapter.chapterTitle}</bdi>
-                    <bdi className="text-sm text-muted-foreground">{chapter.publicationTitle}</bdi>
-                  </a>
-                  {typeof bridge.removeExactChapter === 'function' ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-11"
-                      aria-label={m.library_copy_more_actions({}, options)}
-                      aria-describedby={linkId}
-                      aria-expanded={actions === chapter.href}
-                      aria-disabled={!!removing}
-                      onClick={() => {
-                        if (!removing) setActions(actions === chapter.href ? undefined : chapter.href);
+          <>
+            {currentHref && <p className="text-sm text-muted-foreground">{m.book_reader_offline_order({}, options)}</p>}
+            <ul className="min-w-0 divide-y">
+              {choices.map((chapter, index) => {
+                const linkId = `${id}-${index}`;
+                return (
+                  <li key={chapter.href} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-2">
+                    {grouped && choices[index - 1]?.related !== chapter.related && (
+                      <h3 className="col-span-full text-sm font-medium text-muted-foreground">
+                        {chapter.related
+                          ? m.book_reader_offline_same({}, options)
+                          : m.book_reader_offline_other({}, options)}
+                        {chapter.related && groupVersion && <bdi className="ms-2">{groupVersion}</bdi>}
+                      </h3>
+                    )}
+                    <a
+                      id={linkId}
+                      aria-current={chapter.current ? 'page' : undefined}
+                      href={chapter.href}
+                      className="group/link grid min-h-11 content-center gap-0.5 rounded-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+                      onClick={(event) => {
+                        if (
+                          !navigate ||
+                          event.defaultPrevented ||
+                          event.button !== 0 ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.altKey ||
+                          event.shiftKey
+                        )
+                          return;
+                        event.preventDefault();
+                        navigate(chapter.href);
                       }}
                     >
-                      <Ellipsis aria-hidden="true" />
-                    </Button>
-                  ) : null}
-                  {actions === chapter.href ? (
-                    <div className="col-span-full flex flex-wrap items-center justify-end gap-2">
-                      {removeFailed === chapter.href ? (
-                        <p role="status" className="text-sm text-destructive">
-                          {m.book_reader_offline_remove_failed({}, options)}
-                        </p>
-                      ) : null}
+                      <span className="flex flex-wrap items-baseline gap-x-2">
+                        <bdi className="font-semibold group-hover/link:underline">{chapter.chapterTitle}</bdi>
+                        {chapter.current && (
+                          <span className="text-sm font-medium">{m.book_reader_offline_current({}, options)}</span>
+                        )}
+                      </span>
+                      <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
+                        <bdi>{chapter.publicationTitle}</bdi>
+                        <bdi>{chapter.language}</bdi>
+                        {chapter.version && (
+                          <bdi className={chapter.related && groupVersion ? 'sr-only' : undefined}>
+                            {m.book_reader_offline_version({ id: chapter.version }, options)}
+                          </bdi>
+                        )}
+                        {chapter.pins.map((pin) => (
+                          <bdi key={pin}>{pin}</bdi>
+                        ))}
+                      </span>
+                    </a>
+                    {typeof bridge.removeExactChapter === 'function' ? (
                       <Button
                         type="button"
-                        variant="outline"
-                        className="ui-control gap-2"
-                        aria-disabled={!!removing}
+                        variant="ghost"
+                        size="icon"
+                        className="size-11"
+                        aria-label={m.library_copy_more_actions({}, options)}
                         aria-describedby={linkId}
-                        onClick={(event) => void remove(chapter.href, event.currentTarget)}
+                        aria-expanded={actions === chapter.href}
+                        aria-disabled={!!removing}
+                        onClick={() => {
+                          if (!removing) setActions(actions === chapter.href ? undefined : chapter.href);
+                        }}
                       >
-                        <Trash2 aria-hidden="true" />
-                        {m.book_reader_offline_remove({}, options)}
+                        <Ellipsis aria-hidden="true" />
                       </Button>
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
+                    ) : null}
+                    {actions === chapter.href ? (
+                      <div className="col-span-full flex flex-wrap items-center justify-end gap-2">
+                        {removeFailed === chapter.href ? (
+                          <p role="status" className="text-sm text-destructive">
+                            {m.book_reader_offline_remove_failed({}, options)}
+                          </p>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="ui-control gap-2"
+                          aria-disabled={!!removing}
+                          aria-describedby={linkId}
+                          onClick={(event) => void remove(chapter.href, event.currentTarget)}
+                        >
+                          <Trash2 aria-hidden="true" />
+                          {m.book_reader_offline_remove({}, options)}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         ) : (
           <p role="status" className="text-sm text-muted-foreground">
             {m.book_reader_offline_empty({}, options)}

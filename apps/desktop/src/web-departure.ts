@@ -18,7 +18,7 @@ export function webWindowDepartures() {
     if (!quitting) closeNext();
   });
 
-  return (window: BrowserWindow, contents: WebContents, stayed?: () => void) => {
+  return (window: BrowserWindow, contents: WebContents, stayed?: () => void, reading?: () => boolean) => {
     windows.add(window);
     let closing = false;
     window.once('closed', () => {
@@ -30,14 +30,19 @@ export function webWindowDepartures() {
       if (window.isDestroyed()) return;
       if (window.isMinimized()) window.restore();
       window.focus();
+      const behindReader = reading?.();
       const choice = dialog.showMessageBoxSync(window, {
         type: 'warning',
-        message: 'Leave this page?',
-        detail: 'Unsaved changes may be lost. Stay to check your work before leaving.',
+        message: behindReader ? 'Leave the Web page behind this reader?' : 'Leave this page?',
+        detail: behindReader
+          ? 'Unsaved changes may be lost. Stay keeps both pages open. Use Back to return to your Web page.'
+          : 'Unsaved changes may be lost. Stay to check your work before leaving.',
         buttons: ['Stay', 'Leave'],
         defaultId: 0,
         cancelId: 0,
       });
+      if (window.isDestroyed()) return;
+      window.focus();
       // Electron keeps the page unless the host explicitly overrides its veto.
       if (choice === 1) return event.preventDefault();
       closing = false;

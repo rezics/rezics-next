@@ -54,6 +54,27 @@ once on entry. Inside a chapter, opening Downloaded chapters requests the list. 
 chapter and publication and **More actions** reveals removal for that row. A failed removal leaves the
 link available. The exact address remains the sole selection and removal key.
 
+## Switch downloads and return to a passage
+
+The [packaged entry](mobile-offline-entry.tsx) and the [warm route](../../routes/books_.$id.read.tsx)
+give the [download list](downloaded-chapters.tsx) the admitted offline chapter’s exact address.
+Show that chapter first, then other copies from its catalogue and release. Preserve device order
+within the remaining groups. Label the selected text language independently of the interface
+locale. Use compact [distinguishing references](download-choices.ts) for matching labels. All
+eight entries come from one list call. A missing chapter cannot supply a current row.
+Only the online publication supplies Contents and chapter order.
+[Reading order and returning after a detour](../../../../../docs/research/product-visits/offlineplace.md)
+
+An observed signed-in reader with device controls can [open the saved place](native-offline.tsx).
+Read one position for that account and exact chapter, independently of the list. Show the action
+only for a returned position. It reveals the containing visible block on request. A late result
+cannot move the page or follow a viewer change. A failed read offers retry. A missing anchor keeps
+the place intact. Only an explicit save or replacement writes a position. Keep reconciliation with
+the server in the existing online checkpoint review.
+
+The standalone package supplies no account observation. Never infer a viewer from the last download,
+query positions for the whole library or put private block coordinates in a chapter link.
+
 ## Share one download reference
 
 Use [`exportDownloadedChapterInfo`](download-selection.ts) when the reader wants to pass a

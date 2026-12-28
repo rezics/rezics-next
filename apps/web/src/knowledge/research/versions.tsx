@@ -3,6 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
 import { PassagePreview } from '../passage-preview';
+import type { KnowledgeReadRequest } from '../public-read';
 import { samePassage } from '../public-reference';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { sourceHref, type VersionCheck, type Source } from './evidence';
@@ -22,17 +23,60 @@ export function VersionTrail({ sources, number, revisionPeers, version, onJump, 
     document?.documentId === request.documentId && document.revisionId !== request.revisionId ? [i + 1] : [],
   );
   if (version === undefined && !peers.length) return null;
+  const included = currentIndex(sources, request, version);
+  return (
+    <div className="space-y-1 text-sm">
+      <VersionStatus
+        version={version}
+        request={request}
+        revisionPeers={revisionPeers}
+        included={included !== -1}
+        showPeers
+        onAdd={onAdd ? (pin) => onAdd(sourceHref(pin)) : undefined}
+      />
+      {peers.length > 0 && (
+        <div className="flex flex-wrap gap-x-3">
+          {peers.map((peer) => (
+            <button key={peer} type="button" className={knowledgeActionLink} onClick={() => onJump(peer)}>
+              {included === peer - 1 ? m.knowledge_live_kind() : m.research_version_other()} [{peer}]
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function currentIndex(sources: Source[], request: KnowledgeReadRequest, version: VersionCheck | undefined) {
   const current = version?.state === 'different' ? version : null;
   const unmatched = request.citation?.blockId && current && !current.request.citation?.blockId;
   // After a missing passage the reader chooses their own location. Keep that choice
   // as the destination instead of offering the whole version again.
-  const included =
-    current &&
-    sources.findIndex(({ request: candidate }) =>
-      unmatched
-        ? candidate.documentId === current.request.documentId && candidate.revisionId === current.request.revisionId
-        : samePassage(candidate, current.request),
-    );
+  if (!current) return -1;
+  return sources.findIndex(({ request: candidate }) =>
+    unmatched
+      ? candidate.documentId === current.request.documentId && candidate.revisionId === current.request.revisionId
+      : samePassage(candidate, current.request),
+  );
+}
+
+export function VersionStatus({
+  version,
+  request,
+  revisionPeers,
+  included,
+  showPeers,
+  onAdd,
+}: {
+  version: VersionCheck | undefined;
+  request: KnowledgeReadRequest;
+  revisionPeers: string[];
+  included: boolean;
+  showPeers?: boolean;
+  onAdd: ((pin: KnowledgeReadRequest) => void) | undefined;
+}) {
+  const current = version?.state === 'different' ? version : null;
+  const unmatched = request.citation?.blockId && current && !current.request.citation?.blockId;
   return (
     <div className="space-y-1 text-sm">
       {version?.state === 'unknown' && <p>{m.research_version_unknown()}</p>}
@@ -40,8 +84,8 @@ export function VersionTrail({ sources, number, revisionPeers, version, onJump, 
       {current && (
         <div className="space-y-1">
           <p className="font-medium">{m.research_version_changed()}</p>
-          {unmatched && <p>{included === -1 ? m.research_version_missing() : m.knowledge_public_compare_no_text()}</p>}
-          {included === -1 && (
+          {unmatched && <p>{!included ? m.research_version_missing() : m.knowledge_public_compare_no_text()}</p>}
+          {(!included || !showPeers) && (
             <>
               {current.text && <PassagePreview text={current.text} />}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -57,12 +101,14 @@ export function VersionTrail({ sources, number, revisionPeers, version, onJump, 
                   </bdi>
                   <ExternalLink aria-hidden className="size-4 shrink-0" />
                 </a>
-                {onAdd ? (
+                {included ? (
+                  <p>{m.research_duplicate()}</p>
+                ) : onAdd ? (
                   <Button
                     type="button"
                     variant="outline"
                     className={knowledgeControl}
-                    onClick={() => onAdd(sourceHref(current.request))}
+                    onClick={() => onAdd(current.request)}
                   >
                     {current.request.citation?.blockId
                       ? m.research_version_add_passage()
@@ -74,15 +120,6 @@ export function VersionTrail({ sources, number, revisionPeers, version, onJump, 
               </div>
             </>
           )}
-        </div>
-      )}
-      {peers.length > 0 && (
-        <div className="flex flex-wrap gap-x-3">
-          {peers.map((peer) => (
-            <button key={peer} type="button" className={knowledgeActionLink} onClick={() => onJump(peer)}>
-              {included === peer - 1 ? m.knowledge_live_kind() : m.research_version_other()} [{peer}]
-            </button>
-          ))}
         </div>
       )}
     </div>

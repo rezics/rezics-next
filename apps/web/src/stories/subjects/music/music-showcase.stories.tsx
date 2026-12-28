@@ -4,7 +4,7 @@ import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
 import { likeVisit } from '../../support/like-visit';
 import { collectionReadStoryIds } from '../../../kernel/fake/collection-read-stories';
-import { interruptSceneContinuation, musicSubjects } from '../../../kernel/fake/music-showcase';
+import { interruptSceneContinuation, musicSubjects, narrowSceneReview } from '../../../kernel/fake/music-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -146,6 +146,28 @@ export const RecordingScenes: Story = {
       description: {
         story:
           'Follow the closing credits to cue 13, then return. Compare the two recordings in A light on shore. Expand the list and retry the interrupted second page to reach Across the strait.',
+      },
+    },
+  },
+};
+export const CueSheet: Story = {
+  name: 'Revisit two uses of one recording',
+  render: () => (
+    <PageStory
+      path={
+        subjectHref({ id: musicSubjects.recording.id, label: musicSubjects.recording.labels.en! }, getLocale()).href
+      }
+      visitor="Signed Out"
+      credentialMode="anonymous"
+      audienceFixture="music"
+      prepareFixture={narrowSceneReview}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Keep the first two uses of Low Water in this tab. Open the cue sheet. The saved page now shows only the first use. Retry to see both times again and reopen the closing credits.',
       },
     },
   },

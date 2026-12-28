@@ -1,10 +1,12 @@
 import { findSnapshotPassages, type EditorEditPosition, type EditorEditPositionRestorer } from '@rezics/editor';
 import type { MemoHit } from './memo-match';
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ToolbarButton } from '@rezics/ui/toolbar';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import {
+  Ellipsis,
   Pause,
   Check,
   CopyPlus,
@@ -23,11 +25,13 @@ import { MemoPortability } from './memo-portability';
 import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
 import { day, journalDay } from './memo-days';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
+import { useMemoWriting } from './memo-passage';
 import { DocumentBody } from '../document-body';
 import { MemoTagBatch } from './memo-tag-batch';
 import { MemoTemplates, TemplatePicker } from './memo-templates';
 import { MemoWeekReview } from './memo-week-review';
 import { PausedDraft, usePausedMemo, type PausedMemo } from './memo-pause';
+import { MemoDraftCopy } from './memo-draft-copy';
 import { MemoComposer } from './memo-composer';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -128,6 +132,51 @@ function LinkSubject({ add, disabled }: { add: (id: string) => void; disabled: b
         </div>
       )}
     </div>
+  );
+}
+
+/** Keep each dialog and its return target mounted when the available width changes. */
+function MemoTools({ children }: { children: ReactNode }) {
+  const id = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <>
+      <ToolbarButton
+        ref={toggle}
+        icon={<Ellipsis className="size-4" />}
+        label={m.knowledge_navigation_more()}
+        aria-expanded={expanded}
+        aria-controls={id}
+        className="flex-col gap-1 px-1 text-xs leading-snug @4xl:hidden [&:has(+div:empty)]:hidden"
+        onClick={() => setExpanded((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && expanded) {
+            event.preventDefault();
+            setExpanded(false);
+          }
+        }}
+      />
+      <div
+        id={id}
+        className={`${expanded ? 'flex' : 'hidden'} w-full flex-wrap items-center justify-between gap-x-1 @max-sm:[&>button]:px-1.5 @4xl:flex @4xl:w-auto`}
+        onKeyDown={(event) => {
+          if (
+            event.key === 'Escape' &&
+            !event.defaultPrevented &&
+            toggle.current?.offsetWidth &&
+            event.target instanceof Node &&
+            event.currentTarget.contains(event.target)
+          ) {
+            event.preventDefault();
+            setExpanded(false);
+            toggle.current.focus();
+          }
+        }}
+      >
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -461,6 +510,12 @@ export function MemoWorkspace({
     setProgress({ state: review.receipt ? 'saved' : 'idle' });
   }
 
+  const writeInNotebook = useMemoWriting(locale, operations.current, (memoId) => {
+    if (!operations.can('read') || dirty || paused || pending.current || locked.current) return;
+    setChoosing(false);
+    void read({ memoId });
+  });
+
   async function submit(change: MemoChange, retry?: MemoIntent) {
     if (locked.current || !operations.current() || (!retry && blocked && change.kind !== 'restore')) return;
     locked.current = true;
@@ -594,6 +649,9 @@ export function MemoWorkspace({
     );
   }
   const actions = head && !blocked && !dirty;
+  const offerCopy = blocked || progress.state === 'unavailable' || progress.state === 'rejected';
+  const openCopy = dirty && writable && !changing;
+  const pausedCopy = paused && operations.can(paused.head ? 'revise' : 'create') ? paused : undefined;
   const readOnly =
     !writable ||
     lifecycle ||
@@ -606,12 +664,9 @@ export function MemoWorkspace({
     (!progress.review.receipt || (!head && !valid && !dirty));
   return (
     <>
-      <header
-        ref={workspaceHeader}
-        className="flex scroll-mt-28 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2 lg:scroll-mt-20"
-      >
+      <header ref={workspaceHeader} className="@container scroll-mt-28 border-b border-border pb-2 lg:scroll-mt-20">
         <ProductHeading product="notes" />
-        <div className="ms-auto flex flex-wrap items-center gap-x-2">
+        <div className="flex flex-wrap items-start gap-x-1 @4xl:items-center">
           {notebooks}
           {!capture && operations.can('create') && (
             <MemoTemplates
@@ -623,37 +678,39 @@ export function MemoWorkspace({
               insert={insertTemplate}
             />
           )}
-          {!capture && listAvailable && operations.can('read') && operations.can('revise') && (
-            <MemoTagBatch
-              locale={locale}
+          <MemoTools>
+            {!capture && listAvailable && operations.can('read') && operations.can('revise') && (
+              <MemoTagBatch
+                locale={locale}
+                operations={operations}
+                disabled={blocked}
+                openId={head?.memoId}
+                initial={() => place.active}
+                refresh={() => setRefresh((n) => n + 1)}
+                find={(tag) => {
+                  place.active = firstMemos({ tag });
+                  setTimeline((n) => n + 1);
+                  showState('active');
+                }}
+                results={() => timelineRef.current?.querySelector('h2') ?? false}
+              />
+            )}
+            <MemoPortability
               operations={operations}
-              disabled={blocked}
-              openId={head?.memoId}
-              initial={() => place.active}
-              refresh={() => setRefresh((n) => n + 1)}
-              find={(tag) => {
-                place.active = firstMemos({ tag });
-                setTimeline((n) => n + 1);
-                showState('active');
+              locale={locale}
+              head={head}
+              disabled={dirty || blocked}
+              onImported={() => {
+                if (operations.current()) includeNewCaptures();
               }}
-              results={() => timelineRef.current?.querySelector('h2') ?? false}
             />
-          )}
-          <MemoPortability
-            operations={operations}
-            locale={locale}
-            head={head}
-            disabled={dirty || blocked}
-            onImported={() => {
-              if (operations.current()) includeNewCaptures();
-            }}
-          />
-          <MemoHelp
-            writable={operations.can('create')}
-            searchable={listAvailable && operations.can('search')}
-            canDevelop={canDevelop}
-            trash={listAvailable && operations.can('restore')}
-          />
+            <MemoHelp
+              writable={operations.can('create')}
+              searchable={listAvailable && operations.can('search')}
+              canDevelop={canDevelop}
+              trash={listAvailable && operations.can('restore')}
+            />
+          </MemoTools>
         </div>
       </header>
       <div
@@ -950,6 +1007,32 @@ export function MemoWorkspace({
               </Button>
             </div>
           )}
+          {offerCopy && (openCopy || pausedCopy) && (
+            <div
+              key={editor}
+              role="group"
+              aria-label={m.notes_visitor_keep()}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <span className="text-sm font-medium">{m.notes_visitor_keep()}</span>
+              {openCopy && (
+                <MemoDraftCopy
+                  side="open"
+                  body={draft}
+                  organization={organization}
+                  current={() => operations.current() && !pending.current && body.current === draft}
+                />
+              )}
+              {pausedCopy && (
+                <MemoDraftCopy
+                  side="paused"
+                  body={pausedCopy.body}
+                  organization={pausedCopy.organization}
+                  current={operations.current}
+                />
+              )}
+            </div>
+          )}
           {progress.state === 'conflict' && (
             <section className="space-y-3 border-t border-border pt-3">
               {progress.acknowledged && <p role="status">{m.knowledge_private_readback_confirmed()}</p>}
@@ -1071,16 +1154,21 @@ export function MemoWorkspace({
               )}
               {canDevelop && (
                 <div className="space-y-1 border-t border-border pt-2">
-                  <Link
-                    to="/knowledge/new"
-                    search={{ destination: 'notebook' }}
-                    preload={false}
-                    className={knowledgeActionLink + ' gap-2 text-sm'}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={knowledgeControl}
+                    disabled={dirty || !!paused}
+                    onClick={() => {
+                      if (!pending.current && !locked.current && body.current === base.current) writeInNotebook(head);
+                    }}
                   >
                     <NotebookPen aria-hidden className="size-4" />
                     {m.notes_workspace_develop()}
-                  </Link>
-                  <p className="text-sm text-muted-foreground">{m.notes_workspace_develop_help()}</p>
+                  </Button>
+                  <p className="text-sm text-muted-foreground">
+                    {dirty || paused ? m.notes_workspace_develop_unsaved() : m.notes_workspace_develop_help()}
+                  </p>
                 </div>
               )}
             </div>

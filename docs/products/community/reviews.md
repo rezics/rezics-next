@@ -61,14 +61,16 @@ protected reviews and names in your prose before sharing. The text file omits
 marked spoilers, replies, attachments and formatting. Very long reviews are
 skipped with a notice.
 
-Choose **Download .txt** for a local file. If the file never arrives, choose
+Choose **Download .txt** and check your downloads before closing the preview.
+After a slow check, **Save** may never open. If there is no file, choose
 **Select all text** in the preview. This highlights the same text, including
 references, for one or several entries. Use your device’s Copy command and
 paste into a private note. REZICS leaves your clipboard alone.
 
-Both actions check the selected records again. If an entry changed or
-disappeared, go back and choose again. Closing clears the selection. Editing
-your copy leaves the original reviews and ratings unchanged. [How other exports handle scores](../../research/product-visits/reviewcopy.md)
+Both actions check the selected records again. If the check was interrupted,
+retry from the preview. If an entry changed or disappeared, go back and
+choose again. Closing clears the selection. Editing your copy leaves the
+original reviews and ratings unchanged. [How other exports handle scores](../../research/product-visits/reviewcopy.md)
 
 ## Compare books on your own question
 

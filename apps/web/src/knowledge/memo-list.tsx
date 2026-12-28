@@ -19,6 +19,7 @@ import {
   type MemoCapture,
   type MemoDetail,
   type MemoList,
+  type MemoFilters,
   type MemoPage,
   type MemoRevision,
   type MemoSummary,
@@ -81,6 +82,61 @@ export function MemoLinks({
         </li>
       ))}
     </ul>
+  );
+}
+
+function MemoRowTags({
+  stamp,
+  tags,
+  active,
+  disabled,
+  select,
+}: {
+  stamp: ReactNode;
+  tags: readonly string[];
+  active: string | undefined;
+  disabled: boolean;
+  select: (label?: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const more = tags.length - 2;
+  const toggle = expanded ? m.notes_filter_less() : m.notes_filter_all({ count: tags.length });
+  return (
+    <div className="flex flex-wrap items-center gap-x-1 px-2 pb-1 text-xs text-muted-foreground tabular-nums">
+      <span aria-hidden="true">{stamp}</span>
+      {(expanded ? tags : tags.slice(0, 2)).map((label) => {
+        const pressed = label.toLowerCase() === active?.toLowerCase();
+        return (
+          <Button
+            key={label}
+            type="button"
+            variant={pressed ? 'secondary' : 'ghost'}
+            size="sm"
+            className="ui-control-sm min-w-11 px-1 text-xs text-foreground"
+            aria-pressed={pressed}
+            aria-label={m.notes_filter_tag({ tag: label })}
+            title={label}
+            disabled={disabled}
+            onClick={() => select(pressed ? undefined : label)}
+          >
+            <bdi className="min-w-0 [overflow-wrap:anywhere]">#{label}</bdi>
+          </Button>
+        );
+      })}
+      {more > 0 && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="ui-control-sm px-1 text-xs"
+          aria-label={toggle}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? toggle : '+' + more}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -176,6 +232,28 @@ export function MemoRows({
             ? m.notes_workspace_results()
             : m.knowledge_memo_recent();
 
+  function applyFilters(filters: MemoFilters) {
+    if (!journal && !week) {
+      const next = firstMemos(filters);
+      // Keep one return address only while the tag is the sole change to the search.
+      const previous = position.beforeTag ?? position;
+      if (
+        timeline &&
+        !previous.filters.tag &&
+        previous.filters.q === filters.q &&
+        previous.filters.pinned === filters.pinned &&
+        previous.filters.order === filters.order &&
+        previous.filters.from === filters.from &&
+        previous.filters.until === filters.until
+      ) {
+        if (filters.tag) next.beforeTag = previous;
+        else if (position.beforeTag) return change(previous);
+      }
+      return change(next);
+    }
+    const { q: _, ...range } = address.filters;
+    change({ ...address, ...firstMemos(filters.q ? { ...range, q: filters.q } : range) });
+  }
   function move(cursor: string | undefined, direction: PageMove) {
     const { resume: _, ...base } = address;
     change({ ...base, cursor, trail: advanceTrail(address.trail, address.cursor, cursor, direction) });
@@ -242,7 +320,7 @@ export function MemoRows({
         {searchable && toggle && !journal && (
           <Button
             variant="ghost"
-            className={knowledgeControl}
+            className={knowledgeControl + ' px-1.5'}
             onClick={() => change(journalDay(position, day(new Date().toISOString())))}
           >
             <CalendarDays aria-hidden />
@@ -250,7 +328,7 @@ export function MemoRows({
           </Button>
         )}
         {toggle && !journal && (
-          <Button variant="ghost" className={knowledgeControl} onClick={toggle}>
+          <Button variant="ghost" className={knowledgeControl + ' px-1.5'} onClick={toggle}>
             {kind === 'active' ? <Trash2 aria-hidden /> : <ArrowLeft aria-hidden />}
             {kind === 'active' ? m.knowledge_memo_trash() : m.knowledge_memo_recent()}
           </Button>
@@ -287,28 +365,7 @@ export function MemoRows({
           revision={revision + reload}
           tagReader={(timeline || picker) && !journal ? operations : undefined}
           current={operations.current}
-          apply={(filters) => {
-            if (!journal && !week) {
-              const next = firstMemos(filters);
-              // Keep one return address only while the tag is the sole change to the search.
-              const previous = position.beforeTag ?? position;
-              if (
-                timeline &&
-                !previous.filters.tag &&
-                previous.filters.q === filters.q &&
-                previous.filters.pinned === filters.pinned &&
-                previous.filters.order === filters.order &&
-                previous.filters.from === filters.from &&
-                previous.filters.until === filters.until
-              ) {
-                if (filters.tag) next.beforeTag = previous;
-                else if (position.beforeTag) return change(previous);
-              }
-              return change(next);
-            }
-            const { q: _, ...range } = address.filters;
-            change({ ...address, ...firstMemos(filters.q ? { ...range, q: filters.q } : range) });
-          }}
+          apply={applyFilters}
         />
       )}
       {kind === 'trashed' && <p className="py-2 text-sm text-muted-foreground">{m.notes_workspace_recovery()}</p>}
@@ -380,6 +437,20 @@ export function MemoRows({
               const key = saved?.memoId ?? item.revisionId;
               const date = saved ? memoCapturedAt(saved) : item.savedAt;
               const matches = peers.get(key);
+              const filterable =
+                saved &&
+                timeline &&
+                searchable &&
+                canRead &&
+                !journal &&
+                !hideExcerpts &&
+                !picker &&
+                saved.tags.length > 0;
+              const stamp = !hideExcerpts && (
+                <time dateTime={date}>
+                  {saved?.originalCapturedAt ? m.notes_original_date({ date: formatted(date) }) : formatted(date)}
+                </time>
+              );
               const content = (
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="min-w-0">
@@ -396,33 +467,31 @@ export function MemoRows({
                       <span className="font-mono text-xs text-muted-foreground">{shortenIdentifier(key, matches)}</span>
                     )}
                   </span>
-                  <span className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-                    {saved?.restoreUntil ? (
-                      <>
-                        {m.knowledge_lifecycle_window()}{' '}
-                        <time dateTime={saved.restoreUntil}>{formatted(saved.restoreUntil)}</time>
-                      </>
-                    ) : (
-                      <>
-                        {!hideExcerpts && (
-                          <time dateTime={date}>
-                            {saved?.originalCapturedAt
-                              ? m.notes_original_date({ date: formatted(date) })
-                              : formatted(date)}
-                          </time>
-                        )}
-                        {saved?.tags.slice(0, 2).map((tag) => (
-                          <bdi
-                            key={tag}
-                            className="max-w-32 truncate rounded-md bg-muted px-1.5 py-0.5 text-foreground"
-                          >
-                            {tag}
-                          </bdi>
-                        ))}
-                        {saved && saved.tags.length > 2 && <span>+{saved.tags.length - 2}</span>}
-                      </>
-                    )}
-                  </span>
+                  {filterable ? (
+                    <span className="sr-only">{stamp}</span>
+                  ) : (
+                    <span className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                      {saved?.restoreUntil ? (
+                        <>
+                          {m.knowledge_lifecycle_window()}{' '}
+                          <time dateTime={saved.restoreUntil}>{formatted(saved.restoreUntil)}</time>
+                        </>
+                      ) : (
+                        <>
+                          {stamp}
+                          {saved?.tags.slice(0, 2).map((tag) => (
+                            <bdi
+                              key={tag}
+                              className="max-w-32 truncate rounded-md bg-muted px-1.5 py-0.5 text-foreground"
+                            >
+                              {tag}
+                            </bdi>
+                          ))}
+                          {saved && saved.tags.length > 2 && <span>+{saved.tags.length - 2}</span>}
+                        </>
+                      )}
+                    </span>
+                  )}
                 </span>
               );
               return (
@@ -442,30 +511,44 @@ export function MemoRows({
                       )}
                     </div>
                   ) : canRead ? (
-                    <button
-                      type="button"
-                      onClick={() => select(item)}
-                      disabled={disabled || picker?.disabled(key)}
-                      aria-current={openId === key ? 'true' : undefined}
-                      aria-pressed={selected ? selected.has(key) : undefined}
-                      className="group flex min-h-12 w-full scroll-mt-24 cursor-pointer items-center gap-2 rounded-lg px-2 py-3 text-start hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default aria-current:bg-muted aria-pressed:bg-muted"
-                    >
-                      {content}
-                      {picker?.excluded === key ? (
-                        <span className="text-xs text-muted-foreground">{m.notes_batch_open()}</span>
-                      ) : selected ? (
-                        selected.has(key) ? (
-                          <Check className="size-5 shrink-0" aria-hidden />
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => select(item)}
+                        disabled={disabled || picker?.disabled(key)}
+                        aria-current={openId === key ? 'true' : undefined}
+                        aria-pressed={selected ? selected.has(key) : undefined}
+                        className={`group flex min-h-12 w-full scroll-mt-24 cursor-pointer items-center gap-2 rounded-lg px-2 ${filterable ? 'pt-2 pb-1' : 'py-3'} text-start hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default aria-current:bg-muted aria-pressed:bg-muted`}
+                      >
+                        {content}
+                        {picker?.excluded === key ? (
+                          <span className="text-xs text-muted-foreground">{m.notes_batch_open()}</span>
+                        ) : selected ? (
+                          selected.has(key) ? (
+                            <Check className="size-5 shrink-0" aria-hidden />
+                          ) : (
+                            <span className="size-4 shrink-0 rounded border border-muted-foreground" aria-hidden />
+                          )
                         ) : (
-                          <span className="size-4 shrink-0 rounded border border-muted-foreground" aria-hidden />
-                        )
-                      ) : (
-                        <ChevronRight
-                          aria-hidden
-                          className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                          <ChevronRight
+                            aria-hidden
+                            className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                          />
+                        )}
+                      </button>
+                      {filterable && (
+                        <MemoRowTags
+                          stamp={stamp}
+                          tags={saved.tags}
+                          active={tag}
+                          disabled={!!disabled}
+                          select={(label) => {
+                            const { tag: _, ...other } = address.filters;
+                            applyFilters(label ? { ...other, tag: label } : other);
+                          }}
                         />
                       )}
-                    </button>
+                    </>
                   ) : (
                     <div className="py-3">{content}</div>
                   )}

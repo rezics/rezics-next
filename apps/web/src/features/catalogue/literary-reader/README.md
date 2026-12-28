@@ -89,8 +89,8 @@ A Realm visit keeps its own scope and offers only the local controls below.
 The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,
 publication years and publishers. Generic inverse work edition lists also show platform when supplied.
 Search **this page** by title or the short edition name from its description, then combine the available
-dimensions. Filtering keeps the native order and exact membership, clears any comparison and leaves
-the cursor alone. Omit option groups that cannot narrow the list unless they hold a carried choice.
+dimensions. Filtering closes the comparison and keeps its choices, native order and current cursor.
+Omit option groups that cannot narrow the list unless they hold a carried choice.
 
 **More** opens the next page unfiltered. **Apply filters to next page** advances one native cursor and
 tries the same criteria there. With zero matches, clear the filters or continue where available. A
@@ -111,15 +111,27 @@ The [same native response](../../../../../../services/kernel/src/semantic/work-r
 at most 20 memberships, 13 properties per membership and 2 MiB of card data. The browser groups at most
 five dimensions from the active page and neither reads adjacent pages nor requests edition details to filter.
 
-Choose two or three distinct displayed editions to compare. Show the selection count while choosing.
-Align like fields across columns and allow horizontal scrolling within the results on narrow screens.
-Change editions reopens the picker with those choices intact. Compare requests the selected editions’
+Choose **Keep for comparison** under Reading options or select editions in the comparison picker.
+Keep up to three distinct Edition IDs for this Work across local filtering and page turns in this tab.
+The collapsed control shows the count. Each choice keeps the Type, exact membership statement and
+original Work return address. Neither the shared link nor a saved shelf contains these choices.
+Opening the picker rechecks choices outside the displayed list against their own Edition pages.
+Remove one or clear the selection even when a lookup fails or the current filter matches nothing.
+
+Compare two or three choices in selection order. Scroll across columns on narrow screens.
+**Change editions** reopens the picker with those choices intact. Compare requests the selected editions’
 ordinary pages together. The comparison reconfirms the exact inverse membership and uses each current Edition's own
 language, format, publisher, publication date, page count, ISBN and translation credit. The column and the
 opened book label the holder's own [recorded length](../../pages/recorded-book-length.tsx) as a catalogue
 fact. It can differ from the chapter entries shown or the text published here. If an edition no longer
 matches the work, its column withholds the facts and offers an independent retry. Returning to the work keeps
 the original node, cursor and assertion focus.
+
+In Details, open **Reading options** on one confirmed column to check that edition’s publication.
+A different column replaces the check. Opening the text uses that choice's original Work page,
+including a page other than the one where the reader started comparing. The same-tab return
+restores the choices. Try [three printings on two pages](../../../stories/book/works/edition-return.stories.tsx).
+[Why availability needs a separate check](../../../../../../docs/research/product-visits/editionreturn.md)
 
 With two current `bf:Instance` columns, a signed-in reader can open [Ratings](edition-ratings.tsx)
 in Details. Use the current Realm or choose one joined Realm, then choose one active Release question

@@ -118,3 +118,37 @@ failed assignments and later navigation can change those matches. No tab list is
 
 See [the user guide](../../browser/docs/layouts.md#review-what-to-open) and the
 [research comparison](../../docs/research/product-visits/savedtabs.md).
+
+### Find saved tabs
+
+On Home under **Layouts**, or below the text of a research note in the active workspace,
+choose **Find saved tabs**. In the note editor press Ctrl+Shift+F or Command+Shift+F.
+The editor stays mounted with your draft. Search covers saved versions only.
+
+1. Combine words from a layout name and one saved item. Try a path suffix when titles repeat.
+   Each result shows its original position. Look for the matching note excerpt or full site URL.
+   **Already open** gives a tab number in the current window. Use the tab strip to switch to it.
+2. From search, Down or Enter moves to the first available result. Use arrows to move, Space to
+   check, and Up from the first choice to search again. Choices survive filtering and paging.
+   Each destination can be chosen once across layouts. Review up to 16 at a time.
+3. Choose **Review** or press Ctrl+Enter or Command+Enter. Uncheck any unwanted rows.
+   Escape cancels before opening. **Open** creates only the reviewed tabs, in layout and position
+   order, in the background. For splits, opening copies or focusing a live tab use the individual
+   layout review above.
+4. Read the creation count. **Check tabs** refreshes the reported positions and flags changed
+   addresses. Inspect each tab yourself for load errors. After an interruption, **Review remaining**
+   checks the uncreated choices again. Confirm a new opening separately. **Done** returns focus to
+   the editor or button that opened the finder.
+
+Callers use [savedTabSearch](src/workspace/savedTabSearch.ts) in the extension page. Pass the
+active workspace to `readSavedTabs` and retain the returned index for one visit. `savedTabsPage`
+returns 16 positions at most and the next offset. Pass chosen entries from that index to
+`openSavedTabs` only after confirmation. It rechecks the current regular window, workspace, layouts,
+destinations and matching tabs before starting, then checks each later item again. Exact matches
+use the pending destination first, including query and fragment. The normal workspace tab action
+records session membership. The finder stores no query, selection, page content or retry queue.
+
+Use `checkSavedTabs` with the receipt to inspect only created tab IDs still in scope. A failed
+assignment counts as a creation. Call `remainingSavedTabs` on a fresh index to exclude changed,
+removed or now-open choices from a second review. Reopening the finder starts a new visit.
+See the [research comparison](../../docs/research/product-visits/tabsresume.md).

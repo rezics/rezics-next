@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import MarkdownIt, { type Env, type Token } from 'markdown-it';
 
 export type Heading = {
@@ -78,7 +79,7 @@ export function indexSections(source: string): Section[] {
     const section: Section = {
       ...heading,
       number,
-      parent: stack.at(-1),
+      ...(stack.length ? { parent: stack.at(-1)! } : {}),
       from,
       body: advance(token.map[1] + 1),
       to: source.length,

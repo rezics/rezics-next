@@ -24,6 +24,8 @@ import {
   type BoundEpisodeCommand,
   type EpisodeSender,
 } from './commands';
+import { checklistSessionHref } from './navigation';
+import type { EpisodeFile } from './episode-file';
 import { EpisodeChecklistEditor, EpisodeChecklistReadout, EpisodeChecklistReview } from './editor';
 import { type EpisodeName, episodeNames, markedPage } from './episode-return';
 import { EpisodeChecklistRecovery } from './states';
@@ -109,6 +111,7 @@ export function EpisodeChecklistVisit({
   const [position, setPosition] = useState(firstPage);
   const [failed, setFailed] = useState<PageFailure | null>(null);
   const moving = useRef<Element | null>(null);
+  const [file, setFile] = useState<EpisodeFile | null>(null);
   const [clearing, setClearing] = useState(false);
   const [activity, setActivity] = useState<VisitActivity | null>(null);
   const commands = useRef<BoundEpisodeCommand | undefined>(undefined);
@@ -202,6 +205,7 @@ export function EpisodeChecklistVisit({
       }
       return replaced;
     });
+    setFile(null);
     setClearing(false);
     commands.current = undefined;
     admittedFacts.current.clear();
@@ -226,6 +230,16 @@ export function EpisodeChecklistVisit({
       live = false;
     };
   }, [visit.kind, binding?.sessionId, binding?.viewer, load, token, updateVisit]);
+  const returnToFiles = useRef(false);
+  useLayoutEffect(() => {
+    if (file || !returnToFiles.current) return;
+    returnToFiles.current = false;
+    focusStatus(root.current, current, '[data-episode-files]');
+  }, [file]);
+  useLayoutEffect(() => {
+    if (visit.kind === 'denied' || visit.kind === 'retired') setFile(null);
+  }, [visit.kind]);
+
   const reviewOpener = useRef('[data-checklist-apply]');
   const previousKind = useRef(visit.kind);
   useLayoutEffect(() => {
@@ -398,6 +412,13 @@ export function EpisodeChecklistVisit({
   async function presentAcknowledgement(accepted: ChecklistVisit, rows: readonly ChecklistRow[]) {
     if (!current() || accepted.outcome?.state !== 'acknowledged') return;
     commands.current = undefined;
+    if (file?.source === 'bangumi') {
+      const used = new Set(file.used);
+      for (const { source } of admittedFacts.current.values()) {
+        if (source) used.add(source.id);
+      }
+      setFile({ ...file, used });
+    }
     admittedFacts.current.clear();
     const scopeAtAcknowledgement = scopeRef.current;
     if (scopeAtAcknowledgement?.token === token) {
@@ -507,8 +528,32 @@ export function EpisodeChecklistVisit({
     visit.kind === 'retry';
   const editingUnavailable = visit.kind === 'submitting' || visit.pending || activity !== null;
 
-  const saved = visit.outcome?.state === 'acknowledged';
+  const saved = visit.outcome?.state === 'acknowledged' && !checklistDirty(visit);
   const rereadNeeded = saved && (visit.kind === 'unavailable' || visit.kind === 'accepted');
+  // A retry can inspect a newer revision than the enclosing progress workspace.
+  // Reopen the whole session so scalar edits and marks share the same revision.
+  if (
+    visit.catalogue &&
+    visit.binding &&
+    (visit.inspectRevision !== visit.binding.revision || (onRevision && visit.inspectRevision !== binding?.revision)) &&
+    (visit.kind === 'ready' || visit.kind === 'empty')
+  ) {
+    return (
+      <div ref={root} className="space-y-3">
+        <p role="alert" data-checklist-status tabIndex={-1}>
+          {m.library_progress_measures_stale()}
+        </p>
+        <Button
+          nativeButton={false}
+          variant="outline"
+          className="ui-control"
+          render={<a href={checklistSessionHref(visit.binding.sessionId)} />}
+        >
+          {m.library_progress_measures_refresh()}
+        </Button>
+      </div>
+    );
+  }
   const pages =
     visit.catalogue &&
     load &&
@@ -593,14 +638,24 @@ export function EpisodeChecklistVisit({
                 }
               : undefined
           }
-          onToggle={(id, completed) => {
+          transfer={{
+            file,
+            facts: admittedFacts.current,
+            change: (next) => {
+              if (!current() || activityRef.current || visitRef.current !== visit || checklistDirty(visit)) return;
+              if (next && saved) updateVisit({ ...visit, outcome: null });
+              returnToFiles.current = !next;
+              setFile(next);
+            },
+          }}
+          onToggle={(id, completed, source) => {
             if (!current() || activityRef.current || visitRef.current.pending) return;
             const name = episodeNames(visit.rows).get(id);
             updateVisit((currentVisit) => {
               const next = toggleRow(currentVisit, id, completed);
               if (next === currentVisit) return next;
               if (next.selection.add.includes(id) || next.selection.remove.includes(id)) {
-                if (name) admittedFacts.current.set(id, name);
+                if (name) admittedFacts.current.set(id, source ? { ...name, source } : name);
               } else {
                 admittedFacts.current.delete(id);
               }

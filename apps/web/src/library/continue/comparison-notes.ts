@@ -4,12 +4,16 @@ import { passageId } from './study-deck';
 
 export const noteLimit = 128;
 export const observationLimit = 240;
-const note = v.strictObject({
+export const pairRecord = v.strictObject({
   pair: v.pipe(
     v.strictTuple([comparisonKey, comparisonKey]),
     v.check(([a, b]) => passageId(a) !== passageId(b)),
   ),
   text: v.pipe(v.string(), v.trim(), v.maxLength(observationLimit)),
+});
+export type PairRecord = v.InferOutput<typeof pairRecord>;
+const note = v.strictObject({
+  ...pairRecord.entries,
   version: v.pipe(v.string(), v.uuid()),
 });
 export type ComparisonNote = v.InferOutput<typeof note>;
@@ -44,7 +48,11 @@ type Result = { state: 'ready'; rows: ComparisonNote[] } | { state: 'unavailable
 const unavailable = { state: 'unavailable' } as const;
 
 /** Merge unrelated edits in the same transaction. Never replace an unreadable set or a newer note. */
-export async function comparisonNotes(reader: string, signal: AbortSignal, change?: Change): Promise<Result> {
+export async function comparisonNotes(
+  reader: string,
+  signal: AbortSignal,
+  change?: Change | Change[],
+): Promise<Result> {
   if (!reader || signal.aborted) return unavailable;
   try {
     const database = await connect();
@@ -72,24 +80,29 @@ export async function comparisonNotes(reader: string, signal: AbortSignal, chang
         read.onsuccess = () => {
           const parsed = v.safeParse(notes, read.result === undefined ? [] : read.result);
           if (!parsed.success) return;
-          const rows = parsed.output;
+          let rows = parsed.output;
           if (change) {
-            const { pair, version, text } = change;
-            const index = rows.findIndex((row) => pairId(row.pair) === pairId(pair));
-            if (rows[index]?.version !== version || (text === null && index < 0)) {
-              result = { state: 'conflict' };
-              return;
-            }
-            if (index >= 0) rows.splice(index, 1);
-            if (text !== null) {
-              if (rows.length >= noteLimit) {
-                result = { state: 'full' };
+            const changes = Array.isArray(change) ? change : [change];
+            const versions = new Map(rows.map(({ pair, version }) => [pairId(pair), version]));
+            const touched = new Set<string>();
+            const writes = [];
+            for (const { pair, version, text } of changes) {
+              const key = pairId(pair);
+              if (touched.has(key) || versions.get(key) !== version || (text === null && !version)) {
+                result = { state: 'conflict' };
                 return;
               }
-              const next = v.safeParse(note, { pair, text, version: crypto.randomUUID() });
-              if (!next.success) return;
-              rows.unshift(next.output);
+              touched.add(key);
+              if (text !== null) writes.push({ pair, text, version: crypto.randomUUID() });
             }
+            const next = [...writes, ...rows.filter(({ pair }) => !touched.has(pairId(pair)))];
+            if (next.length > noteLimit) {
+              result = { state: 'full' };
+              return;
+            }
+            const checked = v.safeParse(notes, next);
+            if (!checked.success) return;
+            rows = checked.output;
             if (rows.length) store.put(rows, reader);
             else store.delete(reader);
           }
