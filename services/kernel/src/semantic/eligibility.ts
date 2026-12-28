@@ -46,7 +46,7 @@ import {
   captureSubjectDetailPermissionClock,
   withSubjectDetailPermissionClock,
   type SubjectDetailPermissionClock,
-} from '../access/subject-detail-permission-clock.ts';
+} from '../access/subject-detail-read.ts';
 import { memoizedValue } from '../memoized.ts';
 import contextPublicEvidence from './context-public-evidence.sql';
 import { standardQuestionPreparation, type StandardQuestionValidator } from './standard-question-preparation.ts';
