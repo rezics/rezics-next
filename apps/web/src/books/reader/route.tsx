@@ -762,7 +762,11 @@ export function HostedBookVisitView({
   const savedReturnLink = memo ? (
     <button type="button" className={linkClass} onClick={memo.go}>
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-      <span className={exitLabel}>{m.knowledge_memo_insert_back({}, options)}</span>
+      <span className={exitLabel}>
+        {memo.from === 'schedule'
+          ? m.collection_lists_reading_schedule({}, options)
+          : m.knowledge_memo_insert_back({}, options)}
+      </span>
     </button>
   ) : (
     libraryReturnLink

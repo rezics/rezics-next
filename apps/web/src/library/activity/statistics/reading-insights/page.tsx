@@ -4,6 +4,9 @@ import { getLocale } from '../../../../paraglide/runtime.js';
 import { ActivityNavigation, StatisticsHeading } from '../../navigation';
 import { insightsDiaryHref, insightsHref, insightsSearch } from './address';
 import { useInsightsReading, type InsightsReader, type InsightsState } from './current';
+import { ReadingDays } from './reading-days';
+import type { ReadingDaysApi } from './day-api';
+import { BookPortrait, type BookPortraitReader } from './book-portrait';
 import { InsightsWorkspace } from './insights-workspace';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { monthName } from '../../../reported-months';
@@ -23,6 +26,10 @@ const control = 'ui-control';
 
 export function ReadingInsightsView({
   year,
+  initialMonth,
+  viewer,
+  reportReader,
+  dayApi,
   state,
   onRefresh,
   canRefresh = true,
@@ -31,6 +38,10 @@ export function ReadingInsightsView({
   onYear,
 }: {
   year: number | undefined;
+  initialMonth?: number | undefined;
+  viewer?: string | null | undefined;
+  dayApi?: ReadingDaysApi | undefined;
+  reportReader?: BookPortraitReader | undefined;
   state: InsightsState;
   onRefresh: () => void;
   canRefresh?: boolean;
@@ -141,6 +152,21 @@ export function ReadingInsightsView({
       intro={<StatisticsHeading active="insights" year={year} current={value ? current : undefined} />}
       actions={actions}
       status={status}
+      portrait={
+        value && !refreshing && (viewer || reportReader) ? (
+          <>
+            <BookPortrait
+              key={initialMonth}
+              year={value.year}
+              initialMonth={initialMonth}
+              viewer={viewer}
+              reader={reportReader}
+              current={current}
+            />
+            {dayApi && <ReadingDays api={dayApi} />}
+          </>
+        ) : null
+      }
       allTime={
         value ? (
           <InsightsPanel id="insights-all-time" title={m.library_insights_all_time()} value={value.panels.allTime}>
@@ -224,18 +250,23 @@ export function ReadingInsightsView({
 
 function CurrentInsightsPage({
   year,
+  initialMonth,
   onYear,
   reader,
 }: {
   year: number | undefined;
   onYear: (year: number) => void;
   reader?: InsightsReader;
+  initialMonth?: number | undefined;
 }) {
   const reading = useInsightsReading(year, reader);
   return (
     <ReadingInsightsView
       key={year}
       year={year}
+      initialMonth={initialMonth}
+      viewer={reading.viewer}
+      dayApi={reading.dayApi}
       state={reading.result}
       canRefresh={reading.canRefresh}
       refreshing={reading.refreshing}
@@ -250,6 +281,7 @@ export function ReadingInsightsPage(props: {
   year: number | undefined;
   onYear: (year: number) => void;
   reader?: InsightsReader;
+  initialMonth?: number | undefined;
 }) {
   return <CurrentInsightsPage key={`${getLocale()}:${props.year}`} {...props} />;
 }

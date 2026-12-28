@@ -22,6 +22,7 @@ import collectionHistory from './erasure-owned-collection-history.sql';
 import { purgeTerminalCollectionPage } from './collection-retention.ts';
 import { retireNativeCollectionCapturePage } from './native-source-custody.ts';
 import nativeCapture from './erasure-owned-native-source-capture.sql';
+import { purgeReadingFeedback } from './reading-feedback.ts';
 import nativeFences from './erasure-owned-native-source-fence.sql';
 import bulkTarget from './erasure-owned-bulk-target.sql';
 import { removeCopyArchivePage } from './copy-archive.ts';
@@ -91,6 +92,9 @@ export const OWNED_PHASES = [
   'passage_notebook_import',
   'collection_reading_choice',
   'fic',
+  'reading_feedback',
+  'reading_match',
+  'reading_day',
 ] as const;
 function childQueries(): {
   units: typeof units;
@@ -130,7 +134,7 @@ type Kind =
   | 'collection_archive_recovery'
   | 'library_archive_merge'
   | 'progress_discovery_generation'
-  | 'yearly_completion_goals';
+  | 'reading_feedback';
 function isOwnedQueryKind(kind: Kind): kind is keyof ReturnType<typeof ownedQueries> {
   return Object.hasOwn(ownedQueries(), kind);
 }
@@ -217,6 +221,31 @@ export async function purgeOwnedGraphPage(
     },
     async (tx): Promise<CommandResult<OwnedGraphPage>> => {
       const args = { route, account_id: accountId, after_id: after };
+      if (kind === 'reading_feedback') {
+        const page = await purgeReadingFeedback(tx, route, accountId);
+        // Deleting owner facts advances the native source fence. Clear it after the last page.
+        const removed = page.removed || (await nativeFences.run(tx, args)).length;
+        const value = {
+          kind,
+          removed,
+          parent: null,
+          retain: false,
+          blocked: false,
+          hasMore: page.removed > 0 || removed >= 98,
+        };
+        if (!removed) return noEffect(value);
+        return {
+          value,
+          events: [
+            ...page.events,
+            {
+              type: 'com.rezics.library.account-graph.purged.v1',
+              subject: accountId,
+              data: { accountId, kind, removed },
+            },
+          ],
+        };
+      }
       if (kind === 'copy_archive') {
         const root = (
           await tx.query<{ upload_id: string }>(
@@ -468,19 +497,7 @@ export async function purgeOwnedGraphPage(
       }
       let removed: number;
       let hasMore = false;
-      if (kind === 'yearly_completion_goals') {
-        const page = await tx.query(
-          `WITH keys AS MATERIALIZED (
-             SELECT year FROM library.yearly_completion_goal
-             WHERE route=$1 AND account_id=$2 ORDER BY year LIMIT 100
-           )
-           DELETE FROM library.yearly_completion_goal goal USING keys
-           WHERE goal.route=$1 AND goal.account_id=$2 AND goal.year=keys.year
-           RETURNING goal.year`,
-          [route, accountId],
-        );
-        removed = page.rowCount ?? 0;
-      } else if (kind === 'vndb_import') {
+      if (kind === 'vndb_import') {
         removed =
           (await tx.query(`DELETE FROM library.vndb_import WHERE route=$1 AND account_id=$2`, [route, accountId]))
             .rowCount ?? 0;
@@ -628,11 +645,13 @@ export async function purgeOwnedGraphPage(
         if (
           kind === 'collection_listing_history' ||
           kind === 'passage_notebook_import' ||
-          kind === 'collection_reading_choice'
+          kind === 'yearly_completion_goals' ||
+          kind === 'collection_reading_choice' ||
+          kind === 'reading_match'
         )
           hasMore = removed >= 100;
-        if (kind === 'fic') {
-          // Appended phases also own native sources. After the last Fic deletion,
+        if (kind === 'fic' || kind === 'reading_day') {
+          // Appended phases also own native sources. After the last deletion,
           // drain any account fence recreated since the fact-source-head phase.
           if (removed) hasMore = true;
           else {

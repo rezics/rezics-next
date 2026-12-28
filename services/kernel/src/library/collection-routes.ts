@@ -299,6 +299,7 @@ function collectionDetailSchema() {
       favoritesSchema(),
       embedded(collectionSchema(), {
         ...curatorFields,
+        readNext: t.Optional(t.Literal(true)),
         reading: t.Optional(readingSchema),
         copiedFrom: t.Optional(
           t.Object(
@@ -1089,6 +1090,14 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
             t.Object(
               {
                 title: createMetadata.title,
+                visibility: t.Literal('private'),
+                readNextFor: t.String({ format: 'uuid' }),
+              },
+              closed,
+            ),
+            t.Object(
+              {
+                title: createMetadata.title,
                 description: createMetadata.description,
                 visibility: t.Literal('private'),
                 plan: planSchema(),
@@ -1167,6 +1176,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
             curatorAccountId: t.Union([id, t.Null()]),
             ...pageQuery(),
             ownerManagement: t.Optional(t.Boolean()),
+            readNext: t.Optional(t.Boolean()),
             title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
             destinationType: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
             preview: t.Optional(t.Numeric({ minimum: 3, maximum: 3, multipleOf: 1 })),
@@ -1180,6 +1190,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
               next: nullableString,
               ownerManagement: t.Optional(t.Literal('owner')),
               ownerAccountId: t.Optional(id),
+              readNext: t.Optional(t.Literal(true)),
             },
             closed,
           ),
@@ -1922,6 +1933,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
             {
               collection: sharedCollectionSchema,
               member: sharedMemberSchema,
+              readingWorkId: t.Optional(t.String({ format: 'uuid' })),
             },
             closed,
           ),

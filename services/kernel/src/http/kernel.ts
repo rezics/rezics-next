@@ -1,3 +1,5 @@
+import { inferenceRoutes } from '../ai/routes.ts';
+import type { InferenceProvider } from '../ai/provider.ts';
 import { checkInRoutes } from '../incentive/check-in-routes.ts';
 import { contributionProgressRoutes } from '../incentive/routes.ts';
 import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
@@ -40,6 +42,9 @@ import { createNativeAchievementProfilePublicationReader } from '../achievement/
 import { payoutRoutes } from '../commerce/payout-routes.ts';
 import { commerceRoutes, type CommerceDependencies } from '../commerce/routes.ts';
 import { buyerPaymentMethodRoutes, type BuyerPaymentMethodsRail } from '../commerce/buyer-payment-method-routes.ts';
+import type { InferenceMeter } from '../economy/inference.ts';
+import { economyInferenceRoutes } from '../economy/inference-routes.ts';
+import { economyInferenceReviewRoutes, type EconomyInferenceReviewPort } from '../economy/inference-review-routes.ts';
 import { economyRoutes } from '../economy/routes.ts';
 import { inventoryBalanceRoutes, inventoryItemRoutes } from '../economy/inventory-routes.ts';
 import { geoRoutes } from '../geo/routes.ts';
@@ -58,6 +63,7 @@ import { economyAuctionRoutes, type EconomyAuctionPort } from '../economy/auctio
 import { economyMarketRoutes, type EconomyMarketPort } from '../economy/market-routes.ts';
 import { economyMarketRepairRoutes, type EconomyMarketRepairPort } from '../economy/market-repair-routes.ts';
 import { economyTestFundingRoutes, type EconomyTestFundingPort } from '../economy/test-funding-routes.ts';
+import { giveawayRoutes, type GiveawayPort } from '../commerce/giveaways/routes.ts';
 import { assetShopRoutes } from '../commerce/asset-shop-routes.ts';
 import { workspaceRoutes } from '../library/workspace-routes.ts';
 import type { WorkspacePort } from '../library/workspace.ts';
@@ -72,9 +78,12 @@ import { feedRoutes } from '../content/feed-routes.ts';
 import { personalLabelRoutes } from '../library/label-routes.ts';
 import { pinRoutes } from '../library/pin-routes.ts';
 import { progressRoutes } from '../library/progress-routes.ts';
+import { readingDayRoutes } from '../library/reading-day-routes.ts';
+import { readingReportRoutes } from '../library/reading-report-routes.ts';
 import { readingInsightsRoutes } from '../library/reading-insights-routes.ts';
 import { yearlyCompletionGoalRoutes } from '../library/yearly-goal-routes.ts';
 import { diaryRoutes } from '../library/diary-routes.ts';
+import { readingSignalsRoutes } from '../library/reading-signals-routes.ts';
 import { ficRoutes } from '../library/fic-routes.ts';
 import { hostedReadingRoutes } from '../library/hosted-reading-routes.ts';
 import { createSessionCommands } from '../library/sessions.ts';
@@ -205,10 +214,16 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   footprintSteamPlaytime?: SteamPlaytimeLookup;
   /** Real wall time for request deadlines; defaults to the system clock at composition. */
   deadlineNow?: () => number;
+  inferenceProvider?: InferenceProvider;
+  describeHostedInference?: true;
   commerce?: CommerceDependencies;
   buyerPaymentMethods?: BuyerPaymentMethodsRail;
   achievementNode?: string;
   economy?: EconomyWalletPort;
+  inferenceMeter?: InferenceMeter;
+  inferenceHistory?: Pick<InferenceMeter, 'history'>;
+  economyInferenceReview?: EconomyInferenceReviewPort;
+  describeEconomyInference?: true;
   economyInventory?: EconomyInventoryPort;
   describeEconomyInventory?: true;
   geo?: KernelGeoDependencies;
@@ -220,6 +235,8 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   describeEconomyAuction?: true;
   economyMarketRepair?: EconomyMarketRepairPort;
   economyTestFunding?: EconomyTestFundingPort;
+  giveaways?: GiveawayPort;
+  describeGiveaways?: true;
   assetShop?: AssetShopPort;
   describeAssetShop?: true;
   assetWorkspace?: WorkspacePort;
@@ -440,11 +457,18 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     pool: dependencies.pool,
     ...(dependencies.economy === undefined ? {} : { economy: dependencies.economy }),
   });
+  const inferenceHistory = dependencies.inferenceMeter ?? dependencies.inferenceHistory;
+  if (inferenceHistory || dependencies.describeEconomyInference)
+    economyInferenceRoutes(app, dependencies.pool, inferenceHistory);
+  if (dependencies.economyInferenceReview || dependencies.describeEconomyInference)
+    economyInferenceReviewRoutes(app, dependencies.economyInferenceReview);
   // Auth derives the inventory scope from the default mount, including before a book is configured.
   const inventory = { pool: dependencies.pool, cursorKeys: tokens, clock, inventory: dependencies.economyInventory };
   inventoryBalanceRoutes(app, inventory);
   if (dependencies.economyInventory?.itemHomeId || dependencies.describeEconomyInventory)
     inventoryItemRoutes(app, inventory);
+  if ((dependencies.inferenceMeter && dependencies.inferenceProvider) || dependencies.describeHostedInference)
+    inferenceRoutes(app, dependencies.pool, dependencies.inferenceMeter, dependencies.inferenceProvider);
   economySpotRoutes(app, {
     pool: dependencies.pool,
     cursorKeys: tokens,
@@ -469,6 +493,14 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     workspaceRoutes(app, {
       pool: dependencies.pool,
       ...(dependencies.assetWorkspace ? { workspace: dependencies.assetWorkspace } : {}),
+    });
+  if (dependencies.giveaways !== undefined || dependencies.describeGiveaways)
+    giveawayRoutes(app, {
+      clock,
+      pool: dependencies.pool,
+      routeKey: dependencies.routeKey,
+      access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+      giveaways: dependencies.giveaways,
     });
   if (dependencies.assetShop !== undefined || dependencies.describeAssetShop)
     assetShopRoutes(app, {
@@ -548,6 +580,19 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       const value = Reflect.get(commands, property, commands);
       return typeof value === 'function' ? value.bind(commands) : value;
     },
+  });
+  readingDayRoutes(app, {
+    tokens,
+    clock,
+    pool: dependencies.pool,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
+  readingReportRoutes(app, {
+    tokens,
+    clock,
+    pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   readingInsightsRoutes(app, {
     pool: dependencies.pool,
@@ -693,6 +738,12 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   };
   host.bindReading(() => contentDependencies.access);
+  readingSignalsRoutes(app, {
+    pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
   ficRoutes(app, {
     pool: dependencies.pool,
     tokens,
@@ -1143,6 +1194,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof erasureStatusRoutes> &
   ContentHttpRoutes &
   ReturnType<typeof searchRoutes> &
+  ReturnType<typeof inferenceRoutes> &
   ReturnType<typeof payoutRoutes> &
   ReturnType<typeof commerceRoutes> &
   ReturnType<typeof buyerPaymentMethodRoutes> &
@@ -1156,8 +1208,11 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof economySpotRoutes> &
   ReturnType<typeof economyMarketRoutes> &
   ReturnType<typeof economyAuctionRoutes> &
+  ReturnType<typeof economyInferenceRoutes> &
+  ReturnType<typeof economyInferenceReviewRoutes> &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
+  ReturnType<typeof giveawayRoutes> &
   ReturnType<typeof assetShopRoutes> &
   ReturnType<typeof workspaceRoutes> &
   ReturnType<typeof achievementRoutes> &
@@ -1167,8 +1222,11 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof checkInRoutes> &
   ReturnType<typeof economyPredictionRoutes> &
   ReturnType<typeof progressRoutes> &
+  ReturnType<typeof readingDayRoutes> &
+  ReturnType<typeof readingReportRoutes> &
   ReturnType<typeof readingInsightsRoutes> &
   ReturnType<typeof yearlyCompletionGoalRoutes> &
+  ReturnType<typeof readingSignalsRoutes> &
   ReturnType<typeof ficRoutes> &
   ReturnType<typeof hostedReadingRoutes> &
   ReturnType<typeof diaryRoutes> &

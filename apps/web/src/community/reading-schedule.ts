@@ -1,5 +1,6 @@
 import { isCalendarDate } from '@rezics/filter';
 import * as v from 'valibot';
+import { isPublicationScopeId } from '../threads/publication-scope';
 
 export const maxReadingMeetings = 12;
 export const maxReadingAssignment = 300;
@@ -25,11 +26,16 @@ export function validReadingAssignment(value: string) {
   return value.length <= maxReadingAssignment * 2 && v.is(reading, value);
 }
 
-const identity = { id: uuid, date, reading };
-const choices = v.pipe(
-  v.array(v.strictObject({ ...identity, editionId: uuid })),
-  v.maxLength(maxReadingMeetings),
-);
+const nativeId = v.pipe(v.string(), v.check(isPublicationScopeId));
+const identity = {
+  id: uuid,
+  date,
+  reading,
+  guide: v.exactOptional(v.strictObject({ collectionId: nativeId, memberId: nativeId })),
+  discussionThreadId: v.exactOptional(nativeId),
+  pollThreadId: v.exactOptional(nativeId),
+};
+const choices = v.pipe(v.array(v.strictObject({ ...identity, editionId: uuid })), v.maxLength(maxReadingMeetings));
 const entries = v.pipe(
   v.array(
     v.strictObject({
@@ -49,6 +55,7 @@ export const readingScheduleCommandSchema = v.strictObject({
 
 export type ReadingScheduleCommand = v.InferOutput<typeof readingScheduleCommandSchema>;
 export type ReadingScheduleEntry = v.InferOutput<typeof entries>[number];
+export type ScheduledEdition = NonNullable<ReadingScheduleEntry['edition']>;
 export type DiscussionMeeting = Pick<ReadingScheduleEntry, 'id' | 'date' | 'reading'> & { title: string | null };
 export type ReadingSchedule = ReadingScheduleEntry[] | null;
 export type ReadingScheduleSave = 'saved' | 'invalid' | 'conflict' | 'denied' | 'unavailable';

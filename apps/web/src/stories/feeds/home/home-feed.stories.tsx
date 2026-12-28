@@ -640,9 +640,15 @@ export const EmptyGuestReturn: Story = {
     const search = await context.canvas.findByRole('searchbox', { name: m.book_curate_search() });
     await expect(search).toBeVisible();
     await expect(router.state.location.publicHref).toBe(link.getAttribute('href'));
-    await waitFor(() =>
-      expect(context.canvasElement.querySelectorAll('[data-slot="book-catalogue-sample"] a')).toHaveLength(3),
-    );
+    const preview = () => context.canvasElement.querySelector('[data-slot="book-catalogue-sample"]');
+    const links = () => Array.from(preview()?.querySelectorAll('a') ?? [], (card) => card.href);
+    await waitFor(() => expect(links()).toHaveLength(3));
+    const original = links();
+    await userEvent.type(search, '1984');
+    await expect(search).toHaveValue('1984');
+    await expect(preview()).toBeNull();
+    await userEvent.clear(search);
+    await expect(links()).toEqual(original);
     router.history.back();
     await waitFor(() => {
       expect(router.state.location.publicHref).toBe(home);

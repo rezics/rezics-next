@@ -42,6 +42,7 @@ function inventory(mode: Parameters<typeof preparePairedCopies>[0]) {
 }
 const pair = inventory('pair');
 const interrupted = inventory('interrupted');
+const purchaseConflict = inventory('purchase-conflict');
 const pending = inventory('pending');
 export const PendingSave: Story = {
   render: () => (
@@ -66,6 +67,17 @@ function Inventory({ recovery = false }: { recovery?: boolean }) {
 }
 // Keep the drawn address on the actual inventory. Form-only probes stay interaction stories.
 export const Inline: Story = { name: 'Two copies, one on loan', render: () => <Inventory /> };
+export const PurchaseConflict: Story = {
+  name: 'Purchase answer changed during an edit',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-copies'] + '?subjectId=' + original.subjectId}
+      prepareFixture={purchaseConflict}
+    />
+  ),
+};
 export const NextLoanWindow: Story = {
   name: 'Loan found after the first 100',
   render: () => (

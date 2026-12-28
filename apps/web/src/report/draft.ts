@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import * as v from 'valibot';
+import { routedIdSchema } from '../kernel/routed-id';
 import { reportRuleRefSchema } from './rule-ref';
 
 type ReportPost = Parameters<KernelClient['reports']['post']>[0];
@@ -23,10 +24,7 @@ export type ReportResult =
     };
 
 const uuid = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i));
-const hostedId = v.pipe(
-  v.string(),
-  v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
-);
+const hostedId = routedIdSchema();
 const digest = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/));
 const manuscript = v.strictObject({
   catalogueId: hostedId,

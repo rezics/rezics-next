@@ -16,19 +16,22 @@ import entries from './record-entries.sql';
 import everything from './record-everything.sql';
 
 type Selection = {
+  subjectId?: string;
   audience?: 'public' | 'private';
   state?: string;
   profileId?: string;
   cursor?: string;
+  limit?: number;
   scope?: 'tracked' | 'everything';
 };
 
-const size = 20;
+const maxSize = 20;
 const start = '00000000-0000-0000-0000-000000000000';
 
-function pageQuery({ audience, state, profileId }: Selection) {
+function pageQuery({ audience, state, profileId, subjectId }: Selection) {
   const order = orderBy`${entries.$subjectId} ASC`;
-  const take = limit(size + 1);
+  const take = limit(maxSize + 1);
+  if (subjectId) return entries.extend(where`${entries.$subjectId} = ${subjectId}::uuid`, order, limit(1));
   if (state && profileId) {
     return audience
       ? entries.extend(
@@ -62,9 +65,24 @@ export async function readLibraryRecords(
   profileAccountId?: string,
 ) {
   const profile = profileAccountId !== undefined;
+  const size = profile ? maxSize : (selection.limit ?? maxSize);
+  if (!Number.isSafeInteger(size) || size < 1 || size > maxSize) throw new ProblemError('invalid_request');
   const accountId = profileAccountId ?? (actor.kind === 'account' ? actor.accountId : '');
   const route = routeOf(accountId);
   if (route === null) throw new ProblemError('not_found');
+  if (selection.subjectId !== undefined) {
+    if (
+      profile ||
+      selection.scope === 'everything' ||
+      selection.cursor ||
+      selection.state ||
+      selection.audience ||
+      selection.profileId ||
+      routeOf(selection.subjectId) === null
+    )
+      throw new ProblemError('invalid_request');
+    if (actor.kind !== 'account' || !actor.scopes.includes('library_entry:read')) throw new GrantDeniedError();
+  }
   const scope = selection.scope ?? 'tracked';
   if ((selection.profileId && !selection.state) || (scope === 'everything' && selection.state))
     throw new ProblemError('invalid_request');
@@ -86,6 +104,7 @@ export async function readLibraryRecords(
     parameters: {
       accountId,
       scope,
+      ...(size !== maxSize && { size }),
       state: selection.state ?? null,
       profileId: selection.profileId ?? null,
       audience: audience ?? 'all',
@@ -161,6 +180,8 @@ export async function readLibraryRecords(
   const current = await read();
   if (JSON.stringify(current) !== JSON.stringify(observed)) throw new ProblemError('stale_cursor');
   const last = candidates.at(-1);
+  if (selection.subjectId && presented.records.length !== records.length)
+    throw new ProblemError('dependency_unavailable');
   return {
     records: presented.records,
     next:

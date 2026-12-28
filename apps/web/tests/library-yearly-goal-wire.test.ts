@@ -78,6 +78,35 @@ test('GET binds exact year, original owner bearer, no-store and abort; summary f
     ).toEqual({ state: 'unavailable' });
 });
 
+test('book goals bind the selected metric, reject an all-media total, and preserve seconds exactly', async () => {
+  const goal = { ...command, metric: 'seconds' as const, target: 91801 };
+  const summary = nativeYearlyGoalSnapshot(2026, { state: 'set', target: goal.target, revision: '4' });
+  const selected = { ...summary, metric: goal.metric, progress: { state: 'reading_report' } };
+  const client = native(async (request) => {
+    if (request.method === 'PUT') {
+      const body = await request.json();
+      expect(body).toMatchObject({ metric: 'seconds', target: 91801 });
+      return Response.json({ year: goal.year, metric: goal.metric, target: goal.target, revision: '4' });
+    }
+    expect(new URL(request.url).searchParams.get('metric')).toBe(goal.metric);
+    return Response.json(selected);
+  });
+  expect(await writeYearlyGoal(client, authorization, goal, signal())).toEqual({ state: 'applied' });
+  expect(await readYearlyGoal(client, authorization, 2026, signal(), goal.metric)).toEqual({
+    state: 'ready',
+    value: selected,
+  });
+  for (const mismatch of [
+    { ...selected, metric: 'pages' },
+    { ...selected, progress: summary.progress },
+  ]) {
+    const response = native(() => Response.json(mismatch));
+    expect(await readYearlyGoal(response, authorization, 2026, signal(), goal.metric)).toEqual({
+      state: 'unavailable',
+    });
+  }
+});
+
 test('PUT set, clear and replay preserve native body, revision, idempotency header and credential', async () => {
   for (const target of [24, null]) {
     const original = { ...command, target };

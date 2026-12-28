@@ -69,8 +69,10 @@ These calls use the [same dispatcher](../../packages/client/src/agent/index.ts) 
 For Kernel work outside a named tool, use `rezics_operations` and `rezics_operation` or
 [discover operations](../../services/kernel/src/access/gates/README.md#discover-operations)
 directly. Request `GET /v1/openapi.json?view=index` and then `?operationId=…` with the same
-viewer. The [mount adapter](../../services/kernel/src/http/operation-adapter.ts) binds the
-[operation contract](../../packages/operations/README.md). Use [the generated client](../../packages/client/README.md)
+viewer. [Route metadata](../../services/kernel/src/http/route-metadata.ts) binds the
+[operation contract](../../packages/operations/README.md).
+The [mount adapter](../../services/kernel/src/http/operation-adapter.ts) builds the installed catalogue.
+Use [the generated client](../../packages/client/README.md)
 or that installed HTTP operation from an authorized integration. The
 [repository contract](../../contracts/openapi.json) describes development coverage.
 The current installation, grants, exposure gates and target still determine execution.
@@ -85,6 +87,7 @@ supply the inputs. The final column identifies the permission or runtime boundar
 | User outcome | Supported call or owner | Required context |
 | --- | --- | --- |
 | Find a work, distinguish editions, propose a fact or resolve a named path | [Subjects](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md), `subject.search`, `subject.get`, `subject.propose` and the `path` family | Keep source evidence and IDs through disambiguation. Candidate adoption and moderation require their own roles. |
+| Pick a book and explain the choice | [Reading](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) exposes the plan, ordered windows and optional private taste summaries. | A personal model needs no hosted inference access. Only a trusted host can authorize a separate [Wallet quote](../ai.md). |
 | Return to Home, tune a feed or follow a series | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md), `feed_item`, `follow` and `watch` operations | The host can rank supplied rows offline. Private sidebar replacement needs a reviewed version. |
 | Write in Notes, find a memo or restore it | [Knowledge tools](../../apps/web/public/agents/skills/rezics-knowledge/SKILL.md), `knowledge_memo`, `knowledge_notebook` and `knowledge_document`. [Saved memo export](../../apps/web/src/knowledge/memo-export.ts) reads selected heads. [`prepareVisitorMemoExport`](../../apps/web/src/knowledge/memo-portability.md#keep-a-visitors-note) checks a selected guest note. | Keep the guest visit local. Review concealed text before disclosure. Use the document SDK to preserve rich blocks. |
 | Turn a Research claim into a private draft | [`researchDraft`](../../apps/web/src/knowledge/public-reading.md#prepare-a-private-research-draft-from-a-trusted-host) binds the selected findings to exact public citations. | The host supplies the researcher's own writing and admitted sources. Keep block references and `requireUnshared` on first save. |

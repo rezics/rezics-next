@@ -34,7 +34,10 @@ afterAll(async () => {
 test('native identity ports and one-owner raw progress preserve independent alias continuation in eight encrypted keys', async () => {
   const book = await f.baseline();
   const read = await leafReader();
-  const basisReader = await requiredExport<BasisReader>('semantic/identity-basis', 'readIdentityBasis');
+  const basisReader = await requiredExport<BasisReader>(
+    'semantic/identity-adapters/identity-epoch-read',
+    'readIdentityBasis',
+  );
   const terminalReader = await requiredExport<TerminalReader>(
     'semantic/terminal-identity',
     'readTerminalSubjectIdentity',
@@ -197,7 +200,10 @@ const newIdForBinding = '019a1b2c-3d4e-7f00-8a00-ed170e000083';
 test('last native alias remains discoverable through actual bounded group maintenance', async () => {
   const root = await f.baseline();
   await leafReader();
-  const basisReader = await requiredExport<BasisReader>('semantic/identity-basis', 'readIdentityBasis');
+  const basisReader = await requiredExport<BasisReader>(
+    'semantic/identity-adapters/identity-epoch-read',
+    'readIdentityBasis',
+  );
   const terminalReader = await requiredExport<TerminalReader>(
     'semantic/terminal-identity',
     'readTerminalSubjectIdentity',

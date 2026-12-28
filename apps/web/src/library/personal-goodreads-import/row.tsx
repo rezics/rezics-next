@@ -64,7 +64,7 @@ function existingStateLabel(item: GoodreadsCandidate) {
   return item.states.find((state) => state.id === item.existingState)?.label ?? item.existingState;
 }
 
-function EditionOption({
+export function EditionOption({
   item,
   name,
   edition,

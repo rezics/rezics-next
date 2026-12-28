@@ -83,6 +83,7 @@ export interface ProfileCopyRow {
   status: string;
   location: string | null;
   source: string | null;
+  purchase: 'purchased' | 'other' | null;
   acquiredOn: string | null;
   disposedOn: string | null;
   note: string | null;

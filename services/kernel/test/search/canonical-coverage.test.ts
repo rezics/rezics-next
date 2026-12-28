@@ -14,7 +14,7 @@ import { installTemplates, searchSubjects } from '../../src/search/query.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
-import { readIdentityBasis } from '../../src/semantic/identity-basis.ts';
+import { readIdentityBasis } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { createCoverageFixture, holdBulk } from './coverage-fixture.ts';
 import { createDriverClient } from './support/driver-client.ts';

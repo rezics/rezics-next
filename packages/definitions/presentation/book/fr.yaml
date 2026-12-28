@@ -3,6 +3,7 @@ types:
   schema:Book: 'livre'
   bf:Instance: 'édition'
 properties:
+  schema:countryOfOrigin: 'pays d’origine'
   rezics:chapterKind: 'Type de chapitre'
   rezics:chapterPlacement: 'Entrée du sommaire'
   rezics:chapter: 'chapitre'
@@ -40,6 +41,8 @@ libraryProfiles:
             one: 'page'
             other: 'pages'
             many: 'pages'
+        second: 'Temps d’écoute'
+        percent: 'pourcentage'
     copyKinds:
       physical: 'Physique'
       digital: 'Numérique'
@@ -64,6 +67,8 @@ libraryProfiles:
             one: 'page'
             other: 'pages'
             many: 'pages'
+        second: 'Temps d’écoute'
+        percent: 'pourcentage'
     copyKinds:
       physical: 'Physique'
       digital: 'Numérique'

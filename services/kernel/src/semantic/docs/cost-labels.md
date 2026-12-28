@@ -49,7 +49,7 @@ response codec once, including all nested field normalization.
 Group provisional hits within a listener, Access instance and admission stage. The
 first visit requests Normal admission. Every waiting peer pays its own queue position.
 An isolated visit yields one turn. A group overlapping another read can gather
-for up to six milliseconds. With [two arrivals](../../http/read-arrivals.ts) in
+for up to six milliseconds. With [two arrivals](../book-detail-arrivals.ts) in
 the same lane in the preceding 20 ms, it can gather for up to 20 ms even if
 both have finished. Count from leader intake including time in the queue.
 Followers cannot renew this interval. Seal at 16 or before

@@ -10,8 +10,9 @@ Pass a single `tool` name to `rezics_capabilities` for its arguments, access and
 | ---------------------------------------------------------- | ------------------------------------------------------------- | ------------------------ |
 | Find a tool or inspect an API operation                    | [API discovery](/agents/skills/rezics-api/SKILL.md)           | `api`                    |
 | Publish an approved Thread or reply for another account | [Shared publishing](/agents/skills/rezics-publishing/SKILL.md) | `publishing` |
+| Choose a book using your own agent | [Reading](/agents/skills/rezics-reading/SKILL.md) | `reading` |
 | Curate Home and edit private feeds, tabs and sidebar groups | [Feeds](/agents/skills/rezics-feeds/SKILL.md)                  | `feeds`                  |
-| Resume reading or recover a private export | [Library](/agents/skills/rezics-library/SKILL.md) | `library` |
+| Compare editions, manage Read next, resume reading or recover a private export | [Library](/agents/skills/rezics-library/SKILL.md) | `library` |
 | Find a model, add a Subject or propose a sourced statement | [Subjects and Wiki](/agents/skills/rezics-subjects/SKILL.md)  | `subjects`               |
 | Compare models or submit benchmark evidence | [Benchmarks](/agents/skills/rezics-benchmarks/SKILL.md) | `benchmarks` |
 | Find openings and review private requests and replies | [Openings](/agents/skills/rezics-openings/SKILL.md) | `openings` |
@@ -48,6 +49,8 @@ The host operator configures the environment. Keep credentials out of prompts, c
 - Openings is closed by default. Even for reads, explicitly include `openings` and use an account
   with a direct grant. [Review one change](/agents/skills/rezics-openings/SKILL.md#review-one-change)
   in the trusted host before enabling a private write.
+- Choose `reading` explicitly for book selection. An account can disclose personal records to your agent.
+  The reader’s model does the reasoning and receives no permission to spend Wallet funds.
 - Choose `library` explicitly for private Continue reads. An export also requires a write grant,
   `REZICS_AGENT_ALLOW_LIBRARY_EXPORT=1` and confirmation that this host may receive the records.
 - Moving a private memo to trash or discarding an unpublished Conversation also requires

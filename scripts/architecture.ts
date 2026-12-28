@@ -6,9 +6,9 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Node, Program } from 'oxc-parser';
 
-// Only initializer analysis needs the native parser. Other import advice works without it.
+// Load the native parser only for initializer analysis and changed story exports.
 let parser: typeof import('oxc-parser') | undefined;
-function syntaxParser() {
+export function syntaxParser() {
   return (parser ??= createRequire(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'))(
     'oxc-parser',
   ) as typeof import('oxc-parser'));
@@ -1668,7 +1668,7 @@ function architectureEnvironmentPaths(manifest: ArchitectureManifest): Set<strin
 
 // Read both ends in one bounded Git request. Blob lengths are bytes, including for
 // source with non-ASCII text. A missing path is normal for an added file or optional config.
-function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[]) {
+export function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[]) {
   const result = spawnSync('git', ['--no-replace-objects', 'cat-file', '--batch', '-Z'], {
     cwd: root,
     env,
@@ -1829,6 +1829,64 @@ export function sourceImportReview(root: string, manifest: ArchitectureManifest,
   };
 }
 
+// A complete graph is still required to retire an exception. This advisory only
+// identifies private-entry records whose exact import or declared exposure changed.
+function publishedExceptionAdvice(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  base: string,
+  tip: string,
+  manifest: ArchitectureManifest,
+  manifestChanged: boolean,
+  removed: readonly string[],
+  detached: Map<string, Set<string>>,
+): string[] {
+  if (!manifestChanged && !removed.length && !detached.size) return [];
+  const name = tip + ':' + BASELINE_PATH;
+  const previous = base + ':' + MANIFEST_PATH;
+  const blobs = publicationBlobs(root, env, manifestChanged ? [name, previous] : [name]);
+  const text = blobs.get(name);
+  if (!text) return [];
+  const baseline: BoundaryBaseline = JSON.parse(text);
+  const deleted = new Set(removed);
+  const notices: string[] = [];
+  // Index only declared paths. Resolving all callers against all modules would turn
+  // one manifest edit into a repository scan.
+  function visibility(map: ArchitectureManifest) {
+    const modules = new Map(map.modules.map((item) => [item.id, item]));
+    const entries = new Set(map.modules.flatMap((item) => item.publicEntries));
+    const bindings = new Set(map.modules.flatMap((item) => item.compositionEntries ?? []));
+    return (source: string, target: string) => {
+      const caller = modules.get(source);
+      if (!caller) return false;
+      return (
+        entries.has(target) ||
+        (caller.kind === 'composition root' && bindings.has(target)) ||
+        (matchesAny(target, caller.paths) && !matchesAny(target, caller.excludes))
+      );
+    };
+  }
+  const prior = blobs.get(previous);
+  const wasVisible = prior && visibility(JSON.parse(prior));
+  const nowVisible = prior && visibility(manifest);
+  for (const [id, group] of Object.entries(baseline.modules)) {
+    for (const { rule, file, edge } of group.violations) {
+      if (rule !== 'rule 2') continue;
+      const split = edge.lastIndexOf(' => ');
+      if (split < 0) continue;
+      const target = edge.slice(split + 4);
+      if (
+        deleted.has(file) ||
+        deleted.has(target) ||
+        detached.get(file)?.has(edge.slice(0, split + 4)) ||
+        (wasVisible && nowVisible && nowVisible(id, target) && !wasVisible(id, target))
+      )
+        notices.push(`${file} — ${edge}`);
+    }
+  }
+  return notices;
+}
+
 /** Inspect newly written direct imports from Git. A build-only dependency can legitimately sit outside the graph. */
 export function reviewPublishedImports(
   root: string,
@@ -1838,9 +1896,10 @@ export function reviewPublishedImports(
   tip: string,
   env: NodeJS.ProcessEnv,
   maxFiles = Infinity,
-): { issues: string[]; outsideRoots: string[]; initializers: string[] } {
+  removed: readonly string[] = [],
+) {
   const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
-  if (!files.length) return { issues: [], outsideRoots: [], initializers: [] };
+  const detached = new Map<string, Set<string>>();
   if (files.length > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
   const kernel = new Map<string, ImportEdge[]>();
@@ -1863,9 +1922,28 @@ export function reviewPublishedImports(
       const existing = new Set(before.imports.map((edge) => stableEdge(edge, '')));
       const added = after.imports.filter((edge) => !existing.has(stableEdge(edge, '')));
       if (added.length) additions.set(file, added);
+      for (const edge of after.imports) existing.delete(stableEdge(edge, ''));
+      if (existing.size) detached.set(file, existing);
     }
   }
-  if (!additions.size && !kernel.size) return { issues: [], outsideRoots: [], initializers: [] };
+  let exceptions: string[];
+  try {
+    exceptions = publishedExceptionAdvice(
+      root,
+      env,
+      base,
+      tip,
+      manifest,
+      paths.includes(MANIFEST_PATH),
+      removed,
+      detached,
+    ).map((record) => 'Review a possibly obsolete private-entry exception in ' + BASELINE_PATH + ' for ' + record);
+  } catch {
+    exceptions = [
+      'Private-entry exception review unavailable. Confirm unused records with the full architecture scan.',
+    ];
+  }
+  if (!additions.size && !kernel.size) return { issues: [], outsideRoots: [], initializers: [], exceptions };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
     env,
@@ -1897,7 +1975,7 @@ export function reviewPublishedImports(
         },
       }),
   );
-  return { issues, outsideRoots, initializers };
+  return { issues, outsideRoots, initializers, exceptions };
 }
 
 function auditArchitectureBase(
@@ -2128,28 +2206,34 @@ async function main(): Promise<void> {
       const captured = JSON.parse(
         gitOutput(root, ['--no-replace-objects', 'show', tip + ':' + MANIFEST_PATH])!,
       ) as ArchitectureManifest;
-      const paths = gitOutput(root, [
+      const changes = gitOutput(root, [
         '--no-replace-objects',
         'diff',
         '--no-renames',
-        '--name-only',
+        '--name-status',
         '-z',
-        '--diff-filter=AMT',
+        '--diff-filter=ADMT',
         base,
         tip,
         '--',
       ])!.split('\0');
-      const { issues, outsideRoots, initializers } = reviewPublishedImports(
+      const paths: string[] = [];
+      const removed: string[] = [];
+      for (let i = 0; i + 1 < changes.length; i += 2) (changes[i] === 'D' ? removed : paths).push(changes[i + 1]!);
+      const { issues, outsideRoots, initializers, exceptions } = reviewPublishedImports(
         root,
         captured,
         paths,
         base,
         tip,
         process.env,
+        Infinity,
+        removed,
       );
       for (const issue of issues) console.error('Review ' + issue);
       for (const notice of initializers) console.warn('Review ' + notice);
       for (const path of outsideRoots) console.warn('Check whether this code ships: ' + path);
+      for (const notice of exceptions) console.warn(notice);
       console.log(`${issues.length} new direct import issues between ${base} and ${tip}.`);
       if (issues.length) process.exitCode = 1;
       return;

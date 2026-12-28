@@ -10,6 +10,7 @@ const draft = (note: string, location = 'Study'): CopyDraft => ({
   status: 'owned',
   location,
   source: 'Shop',
+  purchase: 'purchased',
   acquiredOn: '2020-02-29',
   disposedOn: '',
   mediaCondition: '',
@@ -24,6 +25,7 @@ const copy = (note: string, revision = 9): CopyItem => ({
   revision,
   location: 'Shelf',
   source: 'Shop',
+  purchase: 'other',
   acquiredOn: '2020-02-29',
   disposedOn: null,
   note,
@@ -45,9 +47,11 @@ test('conflict review keeps local field edits and adopts newly read values for u
 
 test('a local clear stays local while untouched fields adopt newer saved values', () => {
   const baseline = { draft: draft('Original note', 'Study'), kind: 'print' };
-  const local = { draft: draft('Original note', ''), kind: 'print' };
+  const local = { draft: { ...draft('Original note', ''), purchase: '' }, kind: 'print' };
   const adopted = adoptCopyConflictDraft(baseline, local, copy('Current note', 10));
   expect(adopted.draft.location).toBe('');
+  expect(adopted.draft.purchase).toBe('');
+  expect(adopted.copy.purchase).toBe('other');
   expect(adopted.copy.location).toBe('Shelf');
   expect(adopted.draft.note).toBe('Current note');
   expect(adopted.copy.revision).toBe(10);
@@ -63,6 +67,7 @@ test('untouched drafts take every newly read field including a blank stored valu
     status: 'owned',
     location: '',
     source: 'Shop',
+    purchase: 'other',
     acquiredOn: '2020-02-29',
     disposedOn: '',
     mediaCondition: '',

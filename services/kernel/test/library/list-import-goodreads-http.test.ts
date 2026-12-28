@@ -1,4 +1,15 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
+import { finishReading } from '@rezics/client/reading-finish';
+import {
+  applyBookBatch,
+  bookLookup,
+  BookTransferError,
+  parseBookTransfer,
+  previewBookBatch,
+  reliableBookChoices,
+  selectBookFields,
+} from '@rezics/client/book-transfer';
 import { accountToken } from '../support/admitted-access.ts';
 import {
   compileLibraryOutcomeRelease,
@@ -55,12 +66,12 @@ async function createSubject(body: unknown) {
   return subject.id;
 }
 
-function createEdition(label: string) {
+function createEdition(label: string, identifier = isbn) {
   return createSubject({
     type: 'bf:Instance',
     labels: { en: label },
     statements: {
-      'schema:isbn': [{ property: { id: 'schema:isbn' }, value: { type: 'value', content: isbn } }],
+      'schema:isbn': [{ property: { id: 'schema:isbn' }, value: { type: 'value', content: identifier } }],
       'schema:exampleOfWork': [{ property: { id: 'schema:exampleOfWork' }, value: { type: 'value', content: work } }],
     },
   });
@@ -79,6 +90,7 @@ async function publicFacts() {
 beforeAll(async () => {
   f = await createProfileEntryFixture({ openLibraryPortability: true, ownerScopes: ['statement:propose'] });
   await f.activate(await f.publish(await compileLibraryOutcomeRelease()));
+  expect((await f.send('steward', 'POST', '/v1/platform/exposure/reading_progress:open')).status).toBe(200);
   work = await createSubject({ type: 'schema:Book', labels: { en: title } });
   firstEdition = await createEdition(`${title} (hardcover)`);
   secondEdition = await createEdition(`${title} (paperback)`);
@@ -162,4 +174,114 @@ test('previews and reviews a private source without writing, then applies only t
     state: 'completed',
   });
   expect(await publicFacts()).toEqual(publicBefore);
+}, 120_000);
+
+test('a lost completion reply and a second provider produce one private reading in the reported year', async () => {
+  const label = 'Paper shores';
+  const identifier = '9780804429573';
+  const targetId = await createEdition(label, identifier);
+  const before = await publicFacts();
+  let loseReply = true;
+  const client = createKernelClient('http://kernel.test', {
+    headers: { authorization: `Bearer ${f.owner.bearer}` },
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const response = await f.handle(request);
+      if (loseReply && response.status === 200 && new URL(request.url).pathname.endsWith(':complete')) {
+        loseReply = false;
+        return new Response(null, { status: 503 });
+      }
+      return response;
+    }) as typeof fetch,
+  });
+  async function confirm(csv: string) {
+    const { rows } = parseBookTransfer(csv);
+    const matches = await previewBookBatch(client, rows.map(bookLookup));
+    const choice = reliableBookChoices(rows, matches).get(0)!;
+    expect(choice.targetId).toBe(targetId);
+    const selected = selectBookFields(rows[0]!, choice, {
+      completions: true,
+      ratings: true,
+      reviews: true,
+      labels: true,
+    });
+    return { confirmed: true as const, rows: [selected] };
+  }
+  const selected = await confirm(
+    'Title,Authors,ISBN/UID,Read Status,Last Date Read,Dates Read,Read Count,Star Rating,Tags,Review\n' +
+      `${label},Avery,${identifier},read,2024/02/29,2023/12/31-2024/02/29,1,4.25,coast,Private reflection`,
+  );
+  await expect(applyBookBatch(client, selected)).rejects.toBeInstanceOf(BookTransferError);
+  expect(loseReply).toBe(false);
+  const [recovered] = await applyBookBatch(client, selected);
+  expect(recovered).toMatchObject({
+    targetId,
+    entry: 'kept',
+    history: { outcome: 'verified' },
+    labels: { assigned: ['coast'] },
+  });
+  const sessionId = recovered!.history!.sessionId!;
+  const journal = await client.progressSessions({ sessionId }).journal.get();
+  expect(journal.data?.journal).toMatchObject({
+    startDate: { year: 2023, month: 12, day: 31 },
+    finishDate: { year: 2024, month: 2, day: 29 },
+    assessment: { units: 17 },
+    reflection: 'Private reflection',
+  });
+
+  const again = await confirm(
+    'Title,Author,ISBN,Exclusive Shelf,Date Read,Bookshelves\n' + `${label},Avery,080442957X,read,2024/02/29,coast`,
+  );
+  expect(await applyBookBatch(client, again)).toMatchObject([
+    { targetId, entry: 'kept', history: { outcome: 'present', sessionId }, labels: { existing: ['coast'] } },
+  ]);
+  const year = await client.libraryReportedYearSummary.get({ query: { year: 2024 } });
+  expect(year.data).toMatchObject({
+    completedOccurrences: '1',
+    distinctCompletedSubjects: '1',
+    repeatOccurrences: '0',
+  });
+  expect(year.data?.months[1]?.finishPrecision.day).toBe('1');
+  expect(await publicFacts()).toEqual(before);
+}, 120_000);
+
+test('an ISBN transfer holds a reading already dated on the Work with that Edition as version', async () => {
+  const label = 'Tide tables';
+  const identifier = '9780140328721';
+  const targetId = await createEdition(label, identifier);
+  const client = createKernelClient('http://kernel.test', {
+    headers: { authorization: `Bearer ${f.owner.bearer}` },
+    fetch: (async (input, init) => f.handle(new Request(input, init))) as typeof fetch,
+  });
+  const linked = await finishReading(client, {
+    subjectId: work,
+    versionSubjectId: targetId,
+    keys: { start: crypto.randomUUID(), complete: crypto.randomUUID(), journal: crypto.randomUUID() },
+    journal: { revision: 0, finishDate: { year: 2021, month: 6, day: 15 } },
+  });
+  expect(linked.kind).toBe('verified');
+  const { rows } = parseBookTransfer(
+    'Title,Authors,ISBN/UID,Read Status,Last Date Read,Read Count,Star Rating,Review\n' +
+      `${label},Avery,${identifier},read,2021/06/15,1,4.25,Do not attach`,
+  );
+  const matches = await previewBookBatch(client, rows.map(bookLookup));
+  const choice = reliableBookChoices(rows, matches).get(0)!;
+  expect(choice.targetId).toBe(targetId);
+  const selection = selectBookFields(rows[0]!, choice, {
+    completions: true,
+    ratings: true,
+    reviews: true,
+    labels: false,
+  });
+  for (const entry of ['added', 'kept']) {
+    expect(await applyBookBatch(client, { confirmed: true, rows: [selection] })).toMatchObject([
+      { targetId, entry, history: { outcome: 'conflict', sessionId: null } },
+    ]);
+  }
+  const edition = await client.progressSessions.get({ query: { subjectId: targetId, view: 'BASIC' } });
+  expect(edition.data?.progressSessions).toEqual([]);
+  const journal = await client.progressSessions({ sessionId: linked.sessionId! }).journal.get();
+  expect(journal.data?.journal).toMatchObject({ assessment: { units: null }, reflection: null });
+  const year = await client.libraryReportedYearSummary.get({ query: { year: 2021 } });
+  expect(year.data).toMatchObject({ completedOccurrences: '1', distinctCompletedSubjects: '1' });
 }, 120_000);

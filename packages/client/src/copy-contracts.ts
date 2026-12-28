@@ -14,6 +14,7 @@ export const COPY_CONDITION_VALUES = [
 
 type Copies = ClientKernel['~Routes']['v1']['copies'];
 type Copy = Copies[':copyId']['get']['response'][200]['copy'];
+export type CopyPurchase = Copy['purchase'];
 export type CopyPlatformFields = Pick<Copy, 'platformId' | 'externalItemId' | 'platformAccount'>;
 export type CopyInventoryOptions = Copies['get']['response'][200]['filterOptions'];
 export type CopyConditionPresentation = Pick<

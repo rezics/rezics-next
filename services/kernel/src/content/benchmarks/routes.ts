@@ -19,10 +19,11 @@ import { readBenchmarkReports } from '../benchmark-reports/reads.ts';
 import { invalid } from '../benchmark-shared/model.ts';
 import { changeBenchmarkTask } from './commands.ts';
 import { readBenchmarkTasks } from './reads.ts';
+import { benchmarkUsageRoutes } from './usage-routes.ts';
 
 export function benchmarkRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
   const { headers, responseHeaders } = knowledgeHeaders();
-  return app
+  return benchmarkUsageRoutes(app, deps)
     .get(
       '/v1/benchmarks',
       {

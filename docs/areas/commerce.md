@@ -10,6 +10,10 @@ with [Library and Collections](library.md) and its [capability record](library.c
 A reader can use those features without Commerce. Ordinary reading and catalogue
 links to external shops remain independent of a REZICS purchase.
 
+For development-only book distribution, follow the [giveaway contract](../../services/kernel/src/commerce/docs/giveaways.md).
+Exercise the host allocation, reader withdrawal, draw, claim and private file transfer under
+the test configuration. A winning ticket creates no order or Library status.
+
 ## Outcome
 
 A buyer can identify the exact benefit, accept terms once and recover an order

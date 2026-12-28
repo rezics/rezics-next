@@ -282,7 +282,7 @@ const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ['editions/new', '/content-editions/edition-create-route'],
   ['editions/index', '/content-editions/creator-editions-route'],
   ['editions/$id', '/content-editions/edition-route'],
-  ['studio', '/routes/-studio-state.tsx'],
+  ['studio', '/studio/visit-state.tsx'],
   ['contexts/$id', '/features/catalogue/editorial-context-route.tsx'],
   ['contexts/new', '/features/catalogue/editorial-context-route.tsx'],
   ['moderation/workbench', '/moderation/workbench-queue/route-page.tsx'],
@@ -351,13 +351,16 @@ test('Books, Settings, Collection and Offer keep blocking reads while views and 
           assert.ok(searchVisit.code.includes('/search/search-visit.tsx'), 'Search visits mount the result reader');
 
           const studioLoader = await ssr('/src/routes/studio.tsx?tsr-split=loader');
-          assert.ok(studioLoader.code.includes('/studio/hosted-actions.ts'), 'Studio retains the owned Book loader');
+          assert.ok(studioLoader.code.includes('/studio/owner-read.ts'), 'Studio retains the owned Book loader');
+          const studioOwner = await ssr('/src/studio/owner-read.ts');
+          assert.ok(studioOwner.code.includes('/studio/hosted-actions.ts'), 'The loader reaches the owned Book action');
+          assert.ok(!studioOwner.code.includes('/studio/index.ts'), 'Owner reads stay independent of the editor');
           assert.ok(!studioLoader.code.includes('/studio/index.ts'), 'Studio loader stays independent of the editor');
           const studioComponent = await routes.environments.client.transformRequest('/src/routes/studio.tsx?tsr-split=component');
-          assert.match(studioComponent.code, /import\\([^)]*-studio-visit\\.tsx/, 'Studio loads its workspace dynamically');
+          assert.match(studioComponent.code, /import\\([^)]*[/]studio[/]visit\\.tsx/, 'Studio loads its workspace dynamically');
           assert.ok(studioComponent.code.includes('/session/query.ts'), 'Studio retains the shared browser session');
           assert.ok(!studioComponent.code.includes('/studio/index.ts'), 'Studio hydration stays independent of the editor');
-          const studioVisit = await routes.environments.client.transformRequest('/src/routes/-studio-visit.tsx');
+          const studioVisit = await routes.environments.client.transformRequest('/src/studio/visit.tsx');
           assert.ok(studioVisit.code.includes('/studio/index.ts'), 'The signed-in workspace retains the Studio editor');
 
           const subjectReference = await ssr('/src/routes/subjects/$id_.$slug.tsx');

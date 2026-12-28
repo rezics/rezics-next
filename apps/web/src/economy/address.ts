@@ -1,5 +1,6 @@
 export type WalletSearch = {
   shopSubject?: string;
+  usage?: string;
   asset?: string;
   after?: string;
   before?: string;
@@ -29,6 +30,7 @@ export type MarketSearch = {
 };
 export type InventorySearch = { items?: string; balances?: string };
 export type EconomyDestination =
+  | { kind: 'giveaways'; search: GiveawaySearch }
   | { kind: 'inventory'; search: InventorySearch }
   | { kind: 'wallet'; search: WalletSearch }
   | { kind: 'market'; search: MarketSearch };
@@ -92,6 +94,7 @@ export function walletSearch(value: Record<string, unknown>): WalletSearch {
   const { asset, after, before, operation, transaction, intent, shopSubject } = value;
   const walletAsset = isNativeEconomyId(asset) ? asset : undefined;
   return {
+    ...(cursor(value.usage) ? { usage: value.usage } : {}),
     ...(isShopSubject(shopSubject) ? { shopSubject } : {}),
     ...(walletAsset ? { asset: walletAsset } : {}),
     ...(isNativeEconomyId(after) ? { after } : {}),
@@ -190,4 +193,9 @@ export function marketPages(search: MarketSearch, name: MarketPage, nextCursor: 
 export function spotOrdersHref(locale: string, search: MarketSearch, instrument: string) {
   const { order: _order, fills: _fills, ...directory } = search;
   return economyHref(locale, { kind: 'market', search: { ...directory, instrument } }) + '#market-orders';
+}
+
+export type GiveawaySearch = { view?: 'host'; after?: string };
+export function giveawaySearch({ view, after }: Record<string, unknown>): GiveawaySearch {
+  return { ...(view === 'host' ? { view: 'host' as const } : {}), ...(isMarketId(after) ? { after } : {}) };
 }

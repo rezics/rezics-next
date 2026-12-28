@@ -85,6 +85,16 @@ Restore resolves kind/status independently. Whole-row
 - Bound: `R` `O(s+1)`, or `O(s+2)` with the probe. `B` `O(L(N)+s)`. `S` is 1 or 2, plus the admit and the partition read.
 - Growth check: `test/library/copies.test.ts`: `statement counts stay equal at three scales of unrelated copies` lists with limit 1 and classifies statements and rows as constant and blocks as logarithmic. `test/library/entry-store.test.ts`: `entry write, entry page and copy page touch the same rows and statements at three scales` pages copies at limit 1 at scales 1, 4 and 16 with 500 x scale seeded rows per relation (500, 2,000 and 8,000), with no planner setting: one statement, constant rows, logarithmic blocks and no sequential scan.
 
+## Owned purchase summary
+
+The [private summary](../../../../docs/library/copies.md#how-you-got-a-copy) requires the first
+BASIC page for one Subject filtered only to owned copies. Each existing observation and recheck
+adds one [statement](copy-owned-purchase.sql) returning one row of two booleans. Its two
+`EXISTS` probes use `copy_account_subject_purchase` on route, account, Subject and answer,
+restricted to live owned rows. One seeks `purchased`, the other seeks null. The additional work
+per snapshot is constant in statements and returned rows, logarithmic in index blocks. No
+continuation pages or extra client requests are needed. A changed result fails revalidation.
+
 ## FULL copy list context
 
 `GET /v1/copies?view=FULL` retains one native copy row per copy ID, including repeated Subject IDs, and adds the

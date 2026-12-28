@@ -233,6 +233,7 @@ export function SubjectLibraryLeaf({
       <SubjectLibrarySlot
         key={edition ? data.provenance?.readId : undefined}
         presentation="save"
+        allowLike={!!frame.allowLike}
         onRecheck={recheck}
         subject={{ id: frame.id, type: frame.type, label: frame.title.text }}
         locale={locale}

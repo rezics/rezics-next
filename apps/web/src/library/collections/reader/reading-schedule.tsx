@@ -1,3 +1,4 @@
+import { clubLabels } from '../club-labels';
 import { useRouter } from '@tanstack/react-router';
 import { productAnchor } from '../../../product-entry-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -9,7 +10,7 @@ import { LibraryDisclosureSummary } from '../../disclosure-summary';
 import { discussionHref } from '../reading-discussion';
 import { readingDate, type ReadingTarget } from '../reading-schedule';
 
-export function ReadingAssignment({ target }: { target: ReadingTarget }) {
+export function ReadingAssignment({ target, entry }: { target: ReadingTarget; entry?: string | null | undefined }) {
   const router = useRouter({ warn: false });
   const { chapter, day, prompt, discussion } = target;
   return (
@@ -20,14 +21,27 @@ export function ReadingAssignment({ target }: { target: ReadingTarget }) {
           {m.collection_lists_reading_by({ date: readingDate(day, getLocale()) })}
         </time>
       </div>
-      {discussion && (
+      {entry && (
         <a
-          className="ui-control inline-flex max-w-full items-center underline underline-offset-4"
-          href={productAnchor(router, discussionHref(discussion, getLocale()))}
+          className="ui-control inline-flex max-w-full items-center font-medium underline underline-offset-4"
+          href={entry}
         >
-          {m.collection_lists_agenda_discussion()}
+          {target.challenge ? clubLabels().club : discussion ? clubLabels().chapter : clubLabels().open}
           <span className="sr-only"> · {chapter}</span>
         </a>
+      )}
+      {entry === undefined && discussion && (
+        <details key={JSON.stringify(discussion)}>
+          <LibraryDisclosureSummary className="font-medium">{clubLabels().chapter}</LibraryDisclosureSummary>
+          <p className="text-muted-foreground">{clubLabels().spoiler}</p>
+          <a
+            className="ui-control inline-flex max-w-full items-center underline underline-offset-4"
+            href={productAnchor(router, discussionHref(discussion, getLocale()))}
+          >
+            {m.collection_lists_agenda_discussion()}
+            <span className="sr-only"> · {chapter}</span>
+          </a>
+        </details>
       )}
       {prompt.trim() && <ReadingPrompt key={JSON.stringify(target)} chapter={chapter} prompt={prompt} />}
     </div>

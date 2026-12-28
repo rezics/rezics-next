@@ -3,7 +3,7 @@ import { createCoverageProjection, observeCoverageHome } from './coverage-projec
 import type { BatchResult } from '../events/log.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
-import { readIdentityBasis } from '../semantic/identity-basis.ts';
+import { readIdentityBasis } from '../semantic/identity-adapters/identity-epoch-read.ts';
 import { createCoverageStore, type HomeGuard } from './coverage-store.ts';
 import * as codec from './coverage-store-codec.ts';
 import { createSubjectIndex, subjectAlias, subjectIndexName } from './indices.ts';

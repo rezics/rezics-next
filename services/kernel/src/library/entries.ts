@@ -290,6 +290,7 @@ export async function deleteLibraryEntryInTransaction(
   subjectId: string,
   expected: number,
   guard?: string,
+  expectedState?: string,
 ): Promise<{ value: EntryDeletion; events: readonly CommandEvent[] }> {
   const route = requireRoute(owner.accountId);
   const write = { client: tx, route, accountId: owner.accountId };
@@ -303,6 +304,7 @@ export async function deleteLibraryEntryInTransaction(
   if (!current) throw new LibraryNotFoundError();
   if (
     current.revision !== expected ||
+    (expectedState !== undefined && current.state !== expectedState) ||
     expected > 2_147_483_644 ||
     (current.incarnationId != null && guard === undefined) ||
     (guard !== undefined && current.incarnationId !== guard)
@@ -1104,9 +1106,11 @@ export function createEntryCommands(config: Dependencies) {
     expectedRevision: number,
     requestKey: string,
     expectedIncarnationId?: string,
+    expectedState?: string,
   ) {
     const owner = account(actor, 'library_entry:delete');
     const expected = revision(expectedRevision);
+    const reviewed = expectedState === undefined ? undefined : state(expectedState);
     const guard = expectedIncarnationId === undefined ? undefined : incarnationId(expectedIncarnationId);
     requireRoute(owner.accountId);
     requireRoute(subjectId);
@@ -1117,11 +1121,16 @@ export function createEntryCommands(config: Dependencies) {
         action: 'library_entry:delete',
         kind: 'library.entry.delete',
         requestKey,
-        input: { subjectId, revision: expected, ...(guard === undefined ? {} : { incarnationId: guard }) },
+        input: {
+          subjectId,
+          revision: expected,
+          ...(guard === undefined ? {} : { incarnationId: guard }),
+          ...(reviewed === undefined ? {} : { expectedState: reviewed }),
+        },
         prepare: (attempt) => admitEntryAttempt(config, actor, 'library_entry:delete', attempt, deadline),
       },
       async (tx, command) => {
-        const removed = await deleteLibraryEntryInTransaction(tx, command, owner, subjectId, expected, guard);
+        const removed = await deleteLibraryEntryInTransaction(tx, command, owner, subjectId, expected, guard, reviewed);
         return {
           value: { deletionId: removed.value.deletionId, revision: removed.value.revision },
           events: removed.events,

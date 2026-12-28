@@ -9,7 +9,11 @@ import {
 } from '../semantic/identity-source-consumer-maintenance.ts';
 import { createFacetPopulationSource } from '../semantic/copy-work-application.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import type { PublicFilterSourceFactory } from '../semantic/index.ts';
+import type {
+  IdentityScopeRegistration,
+  IdentityScopeObservation,
+  PublicFilterSourceFactory,
+} from '../semantic/index.ts';
 import {
   createIdentityScopedObservations,
   createNativeLibrarySourceCustody,
@@ -18,7 +22,6 @@ import {
   createPublicFilterSourceBinding,
   relationSource,
 } from './native-bindings.ts';
-import type { IdentityScopeRegistration, IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
 import {
   createScopePreparationStore,
   scopePreparationDeadline,

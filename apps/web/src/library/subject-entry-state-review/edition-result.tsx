@@ -2,6 +2,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useState, type ReactNode } from 'react';
 import { Exposure } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
+import { ReadingFeedbackAction } from '../reading-signals/action';
 import { audienceLabel } from '../record-audience';
 import type { SubjectSlotEntry } from '../subject-slot';
 
@@ -61,6 +62,7 @@ export function EditionReceipt({
           {m.library_history_open_library()}
         </a>
       </Exposure>
+      {entry.state === 'dropped' && <ReadingFeedbackAction subjectId={entry.subjectId} />}
       <div className="justify-self-center">{manage}</div>
     </section>
   );

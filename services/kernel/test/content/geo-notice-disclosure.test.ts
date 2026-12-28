@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
 import {
   discloseNoticeCandidates,
-  type GeoNoticeDisclosure,
   type NoticeCandidate,
   type NoticeDisclosureDependencies,
 } from '../../src/content/notice-disclosure.ts';
-import type { GeoNoticeContext } from '../../src/content/geo-notice-contract.ts';
+import type { GeoNoticeContext, GeoNoticeDisclosure } from '../../src/content/notices.ts';
 import { newId } from '../../src/route/route.ts';
 
 const route = 42;

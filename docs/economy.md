@@ -127,6 +127,12 @@ occupied. Final capture releases unused value. Release or expiry frees eligible 
 allocation remains protected until settlement or a fenced abort. Capture, release, expiry and funds checks serialize
 at the protected position. Policy-restricted units preserve their restrictions through refunds and transfers.
 
+## Hosted inference
+
+The optional [inference meter](economy/inference.md) reserves an approved maximum in the existing
+book. The hosted task owner supplies verified token usage. Wallet shows charges and unresolved holds,
+and authorized staff can reconcile a lost response. The meter starts disabled.
+
 ## Promotions
 
 Economy owns [pricing rules](../services/kernel/src/economy/promotion-contract.ts), whole-unit

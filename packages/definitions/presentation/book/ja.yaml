@@ -3,6 +3,7 @@ types:
   schema:Book: 書籍
   bf:Instance: 版
 properties:
+  schema:countryOfOrigin: '原作の国'
   rezics:chapterKind: '章の種類'
   rezics:chapterPlacement: '目次の項目'
   rezics:chapter: '章'
@@ -34,6 +35,8 @@ libraryProfiles:
           label: 'ページ'
           countForms:
             other: 'ページ'
+        second: 'オーディオブックの再生時間'
+        percent: 'パーセント'
     copyKinds:
       physical: '物理'
       digital: 'デジタル'
@@ -56,6 +59,8 @@ libraryProfiles:
           label: 'ページ'
           countForms:
             other: 'ページ'
+        second: 'オーディオブックの再生時間'
+        percent: 'パーセント'
     copyKinds:
       physical: '物理'
       digital: 'デジタル'

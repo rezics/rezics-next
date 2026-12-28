@@ -107,11 +107,15 @@ import { quotationSource, typeExtends } from '@rezics/definitions/contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { RelationDiscovery } from './relation-discovery';
 import { WorkAudienceStatus } from './work-audience';
+import { readingBylineProperty } from '@rezics/operations/reading-signals';
+import { ReadingSignalsPanel } from '../../library/reading-signals/panel';
+import { ReadingMatches } from './reading-matches';
 import { libraryProfile } from '../../library/profiles';
 import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
 import { BookRelatedWorks } from './book-related-works';
 import { LiterarySeriesPreview, useSeriesReturn } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
+import { BookPrivacyRatingContext } from '../../library/subject-entry-state-review/rating';
 import { ReleaseRatings, editionRatingFacts, softwareRatingFacts } from './release-ratings';
 import { BookReviewCount, RatingsOnly } from './review-section';
 import { SubjectMoreActions } from './subject-reactions-view';
@@ -1863,6 +1867,7 @@ export function SubjectPage({
       local={detailTop}
       classification={hasClassification}
       contentsTab={contentsTab}
+      shelfSubjectId={bookOverview && literaryDefinitions ? literarySubject?.id : undefined}
       shelfType={bookOverview && literaryDefinitions ? literarySubject?.type : undefined}
       active={detailTop ? (selected === 'chapters' ? 'contents' : selected) : view}
       account={!!page.account}
@@ -1959,7 +1964,14 @@ export function SubjectPage({
         reviewCount,
         destinations: chooseEdition ? null : factLinks,
         workPublication,
-        audience,
+        audience: (
+          <>
+            {audience}
+            {read?.subject.type === 'schema:Book' && page.context?.population.kind !== 'realm' && (
+              <ReadingMatches subjectId={read.subject.id} locale={locale} title={subjectPageTitle(page, locale)} />
+            )}
+          </>
+        ),
         edition: bookEdition,
         parentWork: mangaSubject ? (
           <MangaSeriesNavigation
@@ -3082,6 +3094,42 @@ export function SubjectPage({
               ) : readingOverview ? (
                 <BookOverviewSections>
                   {editionRating}
+                  {bookOverview &&
+                    !framed &&
+                    read &&
+                    (read.subject.type === 'schema:Book' || read.subject.type === 'bf:Instance') && (
+                      <ReadingSignalsPanel
+                        key={read.subject.id}
+                        subjectId={read.subject.id}
+                        title={subjectPageTitle(page, locale)}
+                        edition={bookEdition}
+                        returnTo={
+                          currentAddress ||
+                          subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href
+                        }
+                        credits={
+                          realm
+                            ? []
+                            : (read.subject.statements['schema:author'] ?? []).flatMap((statement) => {
+                                if (
+                                  statement.rank === 'deprecated' ||
+                                  spoilerLevel(statement) > 0 ||
+                                  statement.value.type !== 'value' ||
+                                  typeof statement.value.content !== 'string' ||
+                                  !statement.qualifiers.every(
+                                    ({ property, value }) =>
+                                      value.type === 'value' &&
+                                      (readingBylineProperty(property.id) || property.id === 'rezics:spoilerLevel'),
+                                  )
+                                )
+                                  return [];
+                                const related = read.related[statement.value.content];
+                                const name = pageText(related?.labels, locale).text;
+                                return name ? [{ id: statement.id, name }] : [];
+                              })
+                        }
+                      />
+                    )}
                   {bookParts ? (
                     <>
                       {aboutArticle}
@@ -3403,6 +3451,12 @@ export function SubjectPage({
       <AboutPostProvider value={introduction}>
         {workVisit && !bookEdition && page.context?.population.kind !== 'realm' ? (
           <BookRatingProvider {...workVisit}>{scopedSurface}</BookRatingProvider>
+        ) : editionRating && ratingTarget ? (
+          <BookPrivacyRatingContext.Provider
+            value={{ subjectId: ratingTarget.id, subjectType: 'bf:Instance', locale, editor: editionRating }}
+          >
+            {scopedSurface}
+          </BookPrivacyRatingContext.Provider>
         ) : (
           scopedSurface
         )}

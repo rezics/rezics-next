@@ -25,6 +25,22 @@ signed-in account and a revoked grant.
   production. [Trace a return or chargeback](../../services/kernel/test/economy/native-funding.test.ts)
   to the original entry. Replay and check conservation.
 
+## Hosted inference
+
+Compare [Account installations](../../services/auth/production.md#optional-hosted-inference)
+against the mounted Kernel. A Website sign-in can request quote and run only on an enabled
+deployment. The reviewer operates with a separate registration. Start with the
+[reader disclosure](../../apps/web/src/ai/hosted.stories.tsx) and review a changed prompt,
+a lost reply and a settlement that needs a Wallet lookup.
+
+[Race two reservations](../../services/kernel/test/economy/inference.test.ts) against one daily limit.
+Retry the same approval after a lost response and after rotating prices and receipt keys. Verify exact
+charges and [reconcile the held remainder](../../services/kernel/test/economy/allocations.test.ts).
+Check [operator authority and recovery](../../services/kernel/test/economy/inference-review-access.test.ts)
+for a timed-out request and a missing acknowledgement. In the
+[Wallet stories](../../apps/web/src/stories/commerce/economy/wallet-inference.stories.tsx), find the older
+request under review and return to the same statement. [Operating contract](../economy/inference.md)
+
 ## Spot and binary markets
 
 - [Trade earned credit](../../services/kernel/test/economy/spot-access.test.ts) against test base units.

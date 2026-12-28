@@ -8,6 +8,7 @@ import { currentCommandWorkAssociation, currentLibraryOperationAccounting } from
 import sessionInsert from './progress-store-session-insert.sql';
 import sessionRead from './progress-store-session-read.sql';
 import sessionUpdate from './progress-store-session-update.sql';
+import sessionHistory from './progress-store-session-history.sql';
 import sessionPage from './progress-store-session-page.sql';
 import journalRead from './progress-store-session-journal-read.sql';
 import journalLock from './progress-store-session-journal-lock.sql';
@@ -177,6 +178,9 @@ export const sessionChangeAppendPlan = (input: Input<typeof changeAppend>) =>
     { ...bounds().point(bounds().changeBytes), rows: 3, points: 2 },
     bounds().childFence(),
   );
+
+export const sessionHistoryPlan = (input: Input<typeof sessionHistory>) =>
+  statement('history', sessionHistory, input, bounds().historyShape);
 
 export function sessionSubjectPagePlan(input: Input<typeof sessionPage>) {
   const ranges = input.has_cursor ? 2 : 1;

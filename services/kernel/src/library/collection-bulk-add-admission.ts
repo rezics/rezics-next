@@ -13,6 +13,7 @@ import { BULK_ADMISSION_BODY_BYTES, BULK_MAX_SELECTION_IDS } from './bulk-limits
 import type { BulkAdmission, EntryExpectation } from './bulk-contract.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { readCollection } from './collection-store.ts';
+import { isForeignReadNext, isReadNextCollection } from './read-next.ts';
 import type { CollectionBulkTarget } from './collection-bulk-store.ts';
 import { resolveSubject, type ResolvedSubject } from './subject-anchor.ts';
 
@@ -87,14 +88,16 @@ export async function prepareCollectionBulkAddAdmission(
       throw error;
     }
   });
-  if (!destination || destination.state !== 'active') throw new LibraryNotFoundError();
+  if (!destination || destination.state !== 'active' || isForeignReadNext(destination, actor.accountId))
+    throw new LibraryNotFoundError();
   if (destination.membershipKind === 'dynamic') throw new ProblemError('dynamic_membership_immutable');
 
   const subjects: ResolvedSubject[] = [];
+  const exact = isReadNextCollection(destination.id, destination.curatorAccountId);
   const seen = new Set<string>();
   for (const { subjectId } of request.selection.targets) {
     const subject = await resolveSubject(dependencies, actor, subjectId, at, context);
-    if (!subject) throw new LibraryNotFoundError();
+    if (!subject || (exact && subject.subjectId !== subjectId)) throw new LibraryNotFoundError();
     if (!seen.has(subject.subjectId)) {
       seen.add(subject.subjectId);
       subjects.push(subject);

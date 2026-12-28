@@ -1,4 +1,10 @@
-import { isCollectionTarget } from '@rezics/operations/resource';
+import {
+  finishedReadingStop,
+  isCollectionTarget,
+  readingStop,
+  sameReadingLocation,
+  sameReadingStop,
+} from '@rezics/operations/resource';
 import { isNotFound } from '@tanstack/react-router';
 import * as v from 'valibot';
 import { memberTarget, memberTitle } from '../../collection-resource';
@@ -44,20 +50,12 @@ export async function readSessionFile(file: File): Promise<SessionNote> {
 }
 
 export function readingSession(
-  { collection, member }: SharedCollectionMember,
+  { collection, member, readingWorkId }: SharedCollectionMember,
   target: ReadingTarget,
 ): Session | undefined {
-  const source = memberTarget(member);
-  if (!member.id || !source) return;
-  return {
-    id: member.id,
-    collectionId: collection.id,
-    guide: collection.title,
-    title: memberTitle(member),
-    chapter: target.chapter,
-    day: target.day,
-    target: source.family + '/' + source.id,
-  };
+  const stop = readingStop(collection.id, { ...member, target: memberTarget(member) }, target, readingWorkId);
+  if (!stop || (stop.placement && !v.is(sessionNote.entries.placement, stop.placement))) return;
+  return { ...stop, guide: collection.title, title: memberTitle(member), day: target.day };
 }
 
 // The anonymous check sends only the public guide and occurrence IDs.
@@ -78,14 +76,11 @@ export function proposedSession(
   local: SessionNote | undefined,
   include: boolean,
 ): SessionNote | undefined {
-  if (file.collectionId !== current.collectionId || file.id !== current.id || file.target !== current.target) return;
+  if (!sameReadingLocation(file, current)) return;
   const question = include ? file.question : '';
   if (local) {
     if (
-      local.id !== current.id ||
-      local.collectionId !== current.collectionId ||
-      local.target !== current.target ||
-      local.chapter !== current.chapter ||
+      !sameReadingStop(local, current) ||
       local.day !== current.day ||
       !question ||
       ('\n' + local.question + '\n').includes('\n' + question + '\n')
@@ -95,7 +90,6 @@ export function proposedSession(
     if (combined.length > questionLimit) return;
     return { ...local, question: combined };
   }
-  const same = current.chapter === file.chapter;
-  if (!same && !question) return;
-  return { ...current, question, finished: same && file.finished };
+  if (current.chapter !== file.chapter && !question) return;
+  return { ...current, question, finished: finishedReadingStop(current, file) };
 }

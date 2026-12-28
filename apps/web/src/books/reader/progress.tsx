@@ -45,7 +45,9 @@ export function HostedReaderProgress({ page, ...owner }: Owner & { page: BookCha
           className={buttonVariants({ variant: 'outline', className: 'ui-control whitespace-normal' })}
           href={`/${owner.locale}/library/progress?subjectId=${encodeURIComponent(owner.subjectId)}&state=active`}
         >
-          {m.book_reader_progress_active({}, { locale: owner.locale })}
+          {canStart && session.csrfToken
+            ? m.library_audio_reader({}, { locale: owner.locale })
+            : m.book_reader_progress_active({}, { locale: owner.locale })}
         </ReadingLink>
       )}
       {canStart && session.csrfToken && (

@@ -648,7 +648,9 @@
         "services/kernel/src/access/private-subject-reader.ts",
         "services/kernel/src/access/subject-detail-read.ts",
         "services/kernel/src/access/subject-read-observation.ts",
-        "services/kernel/src/access/gates/economy-admission.ts"
+        "services/kernel/src/access/gates/economy-admission.ts",
+        "services/kernel/src/access/content-benefit.ts",
+        "services/kernel/src/access/post-listing-plan.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -680,6 +682,7 @@
         "services/kernel/src/access/erasure-status-route.ts",
         "services/kernel/src/access/gates/declaration.ts",
         "services/kernel/src/access/gates/routes.ts",
+        "services/kernel/src/access/geo-search-reader-cut.ts",
         "services/kernel/src/access/routes.ts"
       ]
     },
@@ -725,11 +728,13 @@
       "paths": [
         "services/kernel/src/economy/asset-sale-contract.ts",
         "services/kernel/src/economy/contract.ts",
+        "services/kernel/src/economy/inference.ts",
         "services/kernel/src/economy/promotion-contract.ts"
       ],
       "publicEntries": [
         "services/kernel/src/economy/asset-sale-contract.ts",
         "services/kernel/src/economy/contract.ts",
+        "services/kernel/src/economy/inference.ts",
         "services/kernel/src/economy/promotion-contract.ts"
       ],
       "allowedDependencies": [],
@@ -783,6 +788,7 @@
         "services/kernel/src/economy/storage/funding-ledger.ts",
         "services/kernel/src/economy/storage/funding-test-rail.ts",
         "services/kernel/src/economy/storage/creator-contract.ts",
+        "services/kernel/src/economy/storage/inference.ts",
         "services/kernel/src/economy/storage/market-reads.ts",
         "services/kernel/src/economy/storage/market-store.ts",
         "services/kernel/src/economy/storage/market-runner.ts",
@@ -794,6 +800,7 @@
         "kernel-economy-contract",
         "kernel-economy-core",
         "kernel-platform",
+        "kernel-problem",
         "kernel-route-contract"
       ],
       "capabilities": ["economy-ledger", "economy-auctions", "economy-predictions", "economy-reward-issuance"],
@@ -855,6 +862,9 @@
         "services/kernel/src/commerce/asset-shop-stock.ts",
         "services/kernel/src/commerce/asset-shop.ts",
         "services/kernel/src/commerce/buyer-payment-method-routes.ts",
+        "services/kernel/src/commerce/giveaways/routes.ts",
+        "services/kernel/src/commerce/giveaways/service.ts",
+        "services/kernel/src/commerce/giveaways/stock.ts",
         "services/kernel/src/commerce/money.ts",
         "services/kernel/src/commerce/payout-routes.ts",
         "services/kernel/src/commerce/routes.ts"
@@ -875,6 +885,15 @@
       ],
       "allowedDependencies": ["benchmark-reports", "definitions"],
       "capabilities": ["benchmark-report-ingestion", "benchmark-report-disclosure"]
+    },
+    {
+      "id": "kernel-inference-provider",
+      "kind": "adapter",
+      "owner": "platform",
+      "paths": ["services/kernel/src/ai/provider.ts"],
+      "publicEntries": ["services/kernel/src/ai/provider.ts"],
+      "allowedDependencies": ["kernel-strict-json"],
+      "capabilities": []
     },
     {
       "id": "kernel-benchmark-provider",
@@ -1073,7 +1092,8 @@
         "services/kernel/src/community/realm-categories.ts",
         "services/kernel/src/community/realm-category-identity.ts",
         "services/kernel/src/community/realm-governance.ts",
-        "services/kernel/src/community/realm-read.ts"
+        "services/kernel/src/community/realm-read.ts",
+        "services/kernel/src/community/publication-reads.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -1096,7 +1116,10 @@
       ],
       "capabilities": ["community"],
       "postgresPaths": ["services/kernel/src/community/**"],
-      "compositionEntries": ["services/kernel/src/community/following-realm-targets.ts"]
+      "compositionEntries": [
+        "services/kernel/src/community/ambient.ts",
+        "services/kernel/src/community/following-realm-targets.ts"
+      ]
     },
     {
       "id": "kernel-community-contract",
@@ -1141,6 +1164,7 @@
       "publicEntries": [
         "services/kernel/src/rating/index.ts",
         "services/kernel/src/rating/module.ts",
+        "services/kernel/src/rating/own-votes-counted.ts",
         "services/kernel/src/rating/own-votes-review.ts",
         "services/kernel/src/rating/identity-work-frame-limits.ts",
         "services/kernel/src/rating/vote-observation.ts",
@@ -1148,7 +1172,10 @@
         "services/kernel/src/rating/collection-changes.ts",
         "services/kernel/src/rating/realm-rank.ts",
         "services/kernel/src/rating/realm-rank-standard-question.sql",
-        "services/kernel/src/rating/standard-question.ts"
+        "services/kernel/src/rating/standard-question.ts",
+        "services/kernel/src/rating/public-figure-schema.ts",
+        "services/kernel/src/rating/public-figure-views.ts",
+        "services/kernel/src/rating/search-rating-reads.ts"
       ],
       "allowedDependencies": [
         "definitions",
@@ -1263,6 +1290,7 @@
         "services/kernel/src/library/hosted-reading-routes.ts",
         "services/kernel/src/library/hosted-reading-bind.ts",
         "services/kernel/src/library/footprint-progress-link.ts",
+        "services/kernel/src/library/reading-signals-routes.ts",
         "services/kernel/src/library/fic-routes.ts"
       ],
       "allowedDependencies": [
@@ -1324,6 +1352,8 @@
         "services/kernel/src/library/personal-routes.ts",
         "services/kernel/src/library/pin-routes.ts",
         "services/kernel/src/library/progress-routes.ts",
+        "services/kernel/src/library/reading-day-routes.ts",
+        "services/kernel/src/library/reading-report-routes.ts",
         "services/kernel/src/library/reading-insights-routes.ts",
         "services/kernel/src/library/sessions.ts",
         "services/kernel/src/library/shelf-maintenance-runtime.ts",
@@ -1334,7 +1364,8 @@
         "services/kernel/src/library/viewer-personal-actions.ts",
         "services/kernel/src/library/workspace-routes.ts",
         "services/kernel/src/library/workspace.ts",
-        "services/kernel/src/library/yearly-goal-routes.ts"
+        "services/kernel/src/library/yearly-goal-routes.ts",
+        "services/kernel/src/library/geo-subscription-application.ts"
       ]
     },
     {
@@ -1543,7 +1574,9 @@
         "services/kernel/src/semantic/global-context-read.ts",
         "services/kernel/src/semantic/subject-marker.ts",
         "services/kernel/src/semantic/subject-visibility-point.ts",
-        "services/kernel/src/semantic/zone-catalogue-points.ts"
+        "services/kernel/src/semantic/zone-catalogue-points.ts",
+        "services/kernel/src/semantic/book-topics.ts",
+        "services/kernel/src/semantic/related-works.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -1585,6 +1618,7 @@
       ],
       "compositionEntries": [
         "services/kernel/src/semantic/definition-catalogue.ts",
+        "services/kernel/src/semantic/geo-activity-places.ts",
         "services/kernel/src/semantic/http/bulk.ts",
         "services/kernel/src/semantic/http/chapter-discovery.ts",
         "services/kernel/src/semantic/http/chapter-kinds.ts",
@@ -1596,6 +1630,8 @@
         "services/kernel/src/semantic/http/subjects.ts",
         "services/kernel/src/semantic/http/withdrawn-proposals.ts",
         "services/kernel/src/semantic/relation-relays.ts",
+        "services/kernel/src/semantic/search-book-cards.ts",
+        "services/kernel/src/semantic/search-subject-enrollment.ts",
         "services/kernel/src/semantic/setup.ts",
         "services/kernel/src/semantic/subject-page-feed.ts",
         "services/kernel/src/semantic/subject-page-publication.ts",
@@ -1928,12 +1964,16 @@
         "services/kernel/src/history/command-evidence.ts",
         "services/kernel/src/work/**",
         "services/kernel/src/http/**",
+        "services/kernel/src/ai/run.ts",
+        "services/kernel/src/ai/routes.ts",
         "services/kernel/src/economy/routes.ts",
         "services/kernel/src/economy/auction-routes.ts",
         "services/kernel/src/economy/prediction-routes.ts",
         "services/kernel/src/economy/inventory-routes.ts",
         "services/kernel/src/economy/spot-routes.ts",
         "services/kernel/src/economy/market-routes.ts",
+        "services/kernel/src/economy/inference-routes.ts",
+        "services/kernel/src/economy/inference-review-routes.ts",
         "services/kernel/src/economy/market-repair-routes.ts",
         "services/kernel/src/economy/test-funding-routes.ts",
         "services/kernel/src/events/**",
@@ -1973,6 +2013,8 @@
         "services/kernel/src/economy/spot-routes.ts",
         "services/kernel/src/economy/auction-routes.ts",
         "services/kernel/src/economy/market-routes.ts",
+        "services/kernel/src/economy/inference-routes.ts",
+        "services/kernel/src/economy/inference-review-routes.ts",
         "services/kernel/src/economy/market-repair-routes.ts",
         "services/kernel/src/economy/test-funding-routes.ts",
         "services/kernel/src/http/problem.ts",
@@ -2045,9 +2087,12 @@
         "services/kernel/src/command/subject-installation.ts",
         "services/kernel/src/command/subject-preparation.ts",
         "services/kernel/src/http/admission-limits.ts",
-        "services/kernel/src/http/job.ts"
+        "services/kernel/src/http/job.ts",
+        "services/kernel/src/http/public-representation.ts",
+        "services/kernel/src/request/post-history-phase.ts"
       ],
       "allowedDependencies": [
+        "kernel-inference-provider",
         "auth-contract",
         "bounds",
         "definitions",
@@ -2114,6 +2159,7 @@
         "services/kernel/src/application-data/sync.ts",
         "services/kernel/src/economy/inventory-routes.ts",
         "services/kernel/src/economy/prediction-routes.ts",
+        "services/kernel/src/ai/routes.ts",
         "services/kernel/src/economy/routes.ts",
         "services/kernel/src/http/app.ts",
         "services/kernel/src/http/kernel-access.ts",
@@ -2126,7 +2172,8 @@
         "services/kernel/src/launcher/routes.ts",
         "services/kernel/src/paths/routes.ts",
         "services/kernel/src/private-files/routes.ts",
-        "services/kernel/src/resource/content-access.ts"
+        "services/kernel/src/resource/content-access.ts",
+        "services/kernel/src/http/listeners.ts"
       ]
     },
     {
@@ -2151,6 +2198,7 @@
       ],
       "publicEntries": [],
       "allowedDependencies": [
+        "kernel-inference-provider",
         "auth-contract",
         "definitions",
         "definitions-compiler",
@@ -2431,6 +2479,15 @@
         "apps/web/src/library/continue/hosted-checkpoint-books.tsx",
         "apps/web/src/library/continue/chapter-marks.ts",
         "apps/web/src/library/continue/chapter-mark-sync.ts",
+        "apps/web/src/library/calendar-lines.ts",
+        "apps/web/src/library/calendar-reminder-label.ts",
+        "apps/web/src/library/collections/collection-records.ts",
+        "apps/web/src/library/subject-row.tsx",
+        "apps/web/src/library/reading-shelf/contract.ts",
+        "apps/web/src/library/reading-shelf/server.ts",
+        "apps/web/src/library/reading-signals/copy.ts",
+        "apps/web/src/library/reading-signals/action.tsx",
+        "apps/web/src/library/reading-signals/panel.tsx",
         "apps/web/src/library/reading-plan.tsx",
         "apps/web/src/library/private-lifetime.tsx",
         "apps/web/src/library/follow-target-control.tsx",
@@ -2515,6 +2572,8 @@
         "apps/web/src/library/workspace/library-nav.tsx",
         "apps/web/src/library/record-links.tsx",
         "apps/web/src/library/record-audience.tsx",
+        "apps/web/src/library/record-visibility.tsx",
+        "apps/web/src/library/subject-entry-state-review/rating.ts",
         "apps/web/src/library/workspace/library-workspace-admission.tsx",
         "apps/web/src/library/workspace/pins-current.tsx",
         "apps/web/src/library/collections/reader/collection-public-reading/reading-shelf.ts",
@@ -2555,6 +2614,8 @@
         "apps/web/src/library/personal-mal-import/native.ts",
         "apps/web/src/library/private-export/native.ts",
         "apps/web/src/library/private-follow-counts-page.tsx",
+        "apps/web/src/library/page-status.tsx",
+        "apps/web/src/library/reading-shelf/view.tsx",
         "apps/web/src/library/record-entries.tsx",
         "apps/web/src/library/saved-records.tsx",
         "apps/web/src/library/subject-slot-form-action.ts"
@@ -2784,6 +2845,7 @@
         "apps/web/src/features/pages/context-subject.ts",
         "apps/web/src/features/pages/subject.tsx",
         "apps/web/src/features/pages/context-navigation.tsx",
+        "apps/web/src/features/pages/reading-matches.tsx",
         "apps/web/src/features/pages/subject-queries.ts",
         "apps/web/src/features/pages/subject-read.ts",
         "apps/web/src/features/pages/subject-page-load.ts",
@@ -2846,6 +2908,7 @@
         "apps/web/src/features/pages/realm-reading-unavailable.tsx",
         "apps/web/src/features/pages/route-page-load.ts",
         "apps/web/src/features/pages/subject-head.ts",
+        "apps/web/src/features/pages/subject-overview.tsx",
         "apps/web/src/features/pages/subject-save-review.tsx",
         "apps/web/src/features/pages/type-list-page.tsx",
         "apps/web/src/features/pages/type-list-query.ts",
@@ -2888,9 +2951,19 @@
         "web-localization",
         "web-search-presentation",
         "web-asset-labels",
-        "web-settings-navigation"
+        "web-settings-navigation",
+        "web-routed-id"
       ],
       "capabilities": ["search-pages"]
+    },
+    {
+      "id": "web-routed-id",
+      "kind": "contract",
+      "owner": "web",
+      "paths": ["apps/web/src/kernel/routed-id.ts"],
+      "publicEntries": ["apps/web/src/kernel/routed-id.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
     },
     {
       "id": "web-account-reference",
@@ -3005,7 +3078,8 @@
         "web-account-reads",
         "web-localization",
         "web-search-presentation",
-        "web-settings-session"
+        "web-settings-session",
+        "web-routed-id"
       ],
       "capabilities": ["account-pages"],
       "excludes": [
@@ -3097,6 +3171,7 @@
         "apps/web/src/settings/auth-management.ts",
         "apps/web/src/settings/index.ts",
         "apps/web/src/search/operator-preference.ts",
+        "apps/web/src/settings/ai-display.ts",
         "apps/web/src/settings/preferences.ts",
         "apps/web/src/settings/ports/accounts.ts",
         "apps/web/src/settings/ports/profile-editor.ts",
@@ -3249,6 +3324,9 @@
         "apps/web/src/threads/thread-reading-context.ts",
         "apps/web/src/threads/contract/contribution-actions.ts",
         "apps/web/src/threads/index.ts",
+        "apps/web/src/threads/chapter-reactions.tsx",
+        "apps/web/src/threads/like-action.tsx",
+        "apps/web/src/threads/own-rating-reviews.tsx",
         "apps/web/src/threads/profile-avatar-upload.ts",
         "apps/web/src/threads/upload-vocabulary.ts",
         "apps/web/src/threads/write-prompts.tsx",
@@ -3362,10 +3440,13 @@
         "apps/web/src/ratings/question-management/page.tsx",
         "apps/web/src/ratings/records.tsx",
         "apps/web/src/threads/author-erasure-operation.tsx",
+        "apps/web/src/threads/discussion-list-reader.ts",
         "apps/web/src/threads/exact-revision-caller.tsx",
         "apps/web/src/threads/exact-revision-read.ts",
         "apps/web/src/threads/exact-revision-view.tsx",
+        "apps/web/src/threads/global-discussions.tsx",
         "apps/web/src/threads/like-records.tsx",
+        "apps/web/src/threads/publication-discussions.ts",
         "apps/web/src/threads/thread-head.ts",
         "apps/web/src/threads/thread-page-caller.tsx",
         "apps/web/src/threads/thread-page-view.tsx"
@@ -3395,7 +3476,8 @@
         "web-search-contract",
         "web-search-presentation",
         "web-asset-labels",
-        "web-settings-navigation"
+        "web-settings-navigation",
+        "web-routed-id"
       ],
       "capabilities": ["content-pages"]
     },
@@ -3787,7 +3869,8 @@
         "web-staff",
         "web-account-reads",
         "web-account-reference",
-        "web-localization"
+        "web-localization",
+        "web-routed-id"
       ],
       "capabilities": []
     },
@@ -3864,7 +3947,8 @@
         "apps/web/src/kernel/mention-handles.ts",
         "apps/web/src/paraglide/messages.js",
         "apps/web/src/paraglide/runtime.js",
-        "apps/web/src/paraglide/server.js"
+        "apps/web/src/paraglide/server.js",
+        "apps/web/src/kernel/routed-id.ts"
       ],
       "publicEntries": [
         "apps/web/src/account-sync/dispatcher.ts",
@@ -3882,12 +3966,14 @@
         "apps/web/src/shell/resource-href.ts",
         "apps/web/src/document-body.tsx",
         "apps/web/src/identity/read.ts",
+        "apps/web/src/favorites/subject-visibility.tsx",
         "apps/web/src/favorites/saved-item.tsx",
         "apps/web/src/favorites/subject.ts",
         "apps/web/src/features/feed/feed-results.tsx",
         "apps/web/src/books/catalogue/shelf-link.tsx",
         "apps/web/src/books/catalogue/route.tsx",
         "apps/web/src/books/catalogue/zone-bar.tsx",
+        "apps/web/src/books/choice/trigger.tsx",
         "apps/web/src/books/reader/route.tsx",
         "apps/web/src/session/community-application.tsx",
         "apps/web/src/content-editions/sale-review.tsx",
@@ -4102,6 +4188,10 @@
         "apps/web/src/atlas/gallery.tsx",
         "apps/web/src/atlas/studio.tsx",
         "apps/web/src/benchmarks/workspace.tsx",
+        "apps/web/src/conversations/published-visit.tsx",
+        "apps/web/src/conversations/studio-visit.tsx",
+        "apps/web/src/conversations/subject-visit.tsx",
+        "apps/web/src/economy/address.ts",
         "apps/web/src/economy/current.tsx",
         "apps/web/src/favorites/page.tsx",
         "apps/web/src/features/achievement-live/notice-proof.tsx",
@@ -4136,6 +4226,14 @@
         "apps/web/src/shell/loading-feedback.tsx",
         "apps/web/src/shell/preferences-script.ts",
         "apps/web/src/sitemap/robots.ts",
+        "apps/web/src/studio/book-recovery.tsx",
+        "apps/web/src/studio/manuscript-handoff-contract.ts",
+        "apps/web/src/studio/manuscript-handoff-handler.ts",
+        "apps/web/src/studio/manuscript-handoff-view.tsx",
+        "apps/web/src/studio/owner-read.ts",
+        "apps/web/src/studio/visit-search.ts",
+        "apps/web/src/studio/visit-state.tsx",
+        "apps/web/src/studio/visit.tsx",
         "apps/web/src/subject/view-error.tsx",
         "apps/web/src/templates/detail.tsx",
         "apps/web/src/templates/gallery.tsx"
@@ -4182,7 +4280,8 @@
         "web-opening-scenario",
         "web-localization",
         "web-asset-labels",
-        "web-settings-navigation"
+        "web-settings-navigation",
+        "web-routed-id"
       ],
       "capabilities": ["web-interface"]
     },
@@ -4558,23 +4657,38 @@
       "kind": "contract",
       "owner": "platform",
       "paths": [
+        "packages/operations/src/inference.ts",
+        "packages/operations/src/reading-choice.ts",
         "packages/operations/src/account-sync.ts",
         "packages/operations/src/resource.ts",
+        "packages/operations/src/collection-target.ts",
+        "packages/operations/src/reading-challenge.ts",
+        "packages/operations/src/reading-correspondence.ts",
+        "packages/operations/src/reading-day.ts",
+        "packages/operations/src/reading-passage.ts",
+        "packages/operations/src/reading-report.ts",
+        "packages/operations/src/reading-stop.ts",
         "packages/operations/src/reading-schedule.ts",
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts",
         "packages/operations/src/fic.ts",
+        "packages/operations/src/reading-signals.ts",
         "packages/operations/src/fic-file.ts",
         "packages/operations/src/fic-source.ts",
         "packages/operations/src/fic-post.ts"
       ],
       "publicEntries": [
+        "@rezics/operations/inference",
+        "@rezics/operations/reading-choice",
         "@rezics/operations/account-sync",
         "@rezics/operations/resource",
         "@rezics/operations/paths",
         "@rezics/operations/entries",
         "packages/operations/src/entries.ts",
         "@rezics/operations/fic",
+        "@rezics/operations/reading-day",
+        "@rezics/operations/reading-report",
+        "@rezics/operations/reading-signals",
         "@rezics/operations/fic-file",
         "packages/operations/src/fic-file.ts",
         "@rezics/operations/fic-source",
@@ -4616,12 +4730,22 @@
       "owner": "performance",
       "paths": ["packages/operations/src/**"],
       "excludes": [
+        "packages/operations/src/inference.ts",
+        "packages/operations/src/reading-choice.ts",
         "packages/operations/src/account-sync.ts",
         "packages/operations/src/resource.ts",
+        "packages/operations/src/collection-target.ts",
+        "packages/operations/src/reading-challenge.ts",
+        "packages/operations/src/reading-correspondence.ts",
+        "packages/operations/src/reading-day.ts",
+        "packages/operations/src/reading-passage.ts",
+        "packages/operations/src/reading-report.ts",
+        "packages/operations/src/reading-stop.ts",
         "packages/operations/src/reading-schedule.ts",
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts",
         "packages/operations/src/fic.ts",
+        "packages/operations/src/reading-signals.ts",
         "packages/operations/src/fic-file.ts",
         "packages/operations/src/fic-source.ts",
         "packages/operations/src/fic-post.ts"
@@ -4726,6 +4850,7 @@
       ],
       "publicEntries": [
         "@rezics/definitions/contract",
+        "@rezics/definitions/language",
         "@rezics/definitions/language-limits",
         "@rezics/definitions/schema/release.json",
         "@rezics/definitions/reviewed-vocabulary",
@@ -4974,10 +5099,20 @@
         "@rezics/client/account-key",
         "@rezics/client/automation",
         "@rezics/client/chapter-discovery",
+        "@rezics/client/book-transfer",
+        "@rezics/client/read-next",
+        "@rezics/client/reader-sync",
+        "@rezics/client/reading-days",
+        "@rezics/client/reading-report",
+        "@rezics/client/reading-shelf",
+        "@rezics/client/reading-signals",
+        "@rezics/client/inference",
+        "@rezics/client/reading-choice",
         "@rezics/client/feed-tuning",
         "@rezics/client/offline-queue",
         "@rezics/client/problem",
-        "@rezics/client/question-management-schemas"
+        "@rezics/client/question-management-schemas",
+        "@rezics/client/reading-finish"
       ],
       "allowedDependencies": [
         "benchmark-reports",

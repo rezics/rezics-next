@@ -1,7 +1,7 @@
 import { benchmarkPrompt } from '@rezics/document/benchmark-tasks';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { BenchmarkTarget } from '@rezics/document/benchmark-tasks';
-import { runBenchmarkModel, judgeBenchmarkOutput } from '../../benchmarks/provider.ts';
+import { createSponsoredBenchmarkRunner } from '../../benchmarks/provider.ts';
 import { jsonParameter } from '../../database/json.ts';
 import { routeOf } from '../../route/route.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
@@ -11,6 +11,7 @@ import { withWritableNoticeRoute } from '../notices.ts';
 import type { Sources } from '../benchmark-shared/disclosure.ts';
 import { query } from '../benchmark-shared/model.ts';
 import { verify } from './disclosure.ts';
+import { sponsorship, type Leg } from './sponsorship.ts';
 import { compact, evaluate, pair, type Info, type Task, type Result, type Run } from './model.ts';
 import waiting from './waiting.sql';
 import claim from './claim.sql';
@@ -26,17 +27,22 @@ function measurement<T extends { inputTokens: number | null; outputTokens: numbe
     ...(outputTokens !== null ? { outputTokens } : {}),
   };
 }
-async function execute({ author_id: accountId, payload, info, task }: Job, signal: AbortSignal): Promise<Result> {
+async function execute(pool: Sources['pool'], ref: Ref, job: Job, signal: AbortSignal): Promise<Result> {
+  const { author_id: accountId, payload, info, task } = job;
+  const claimedJob = { ...ref, author_id: accountId, owner_id: job.owner_id };
+  const runner = (leg: Leg) => createSponsoredBenchmarkRunner(sponsorship(pool, claimedJob, leg));
   const prompt = benchmarkPrompt(info, task);
-  const run = async (model: BenchmarkTarget) => ({
-    ...measurement(await runBenchmarkModel({ ...model, accountId, prompt, outputType: info.outputType, signal })),
+  const run = async (leg: 'target' | 'opponent', model: BenchmarkTarget) => ({
+    ...measurement(
+      await runner(leg).runBenchmarkModel({ ...model, accountId, prompt, outputType: info.outputType, signal }),
+    ),
     releaseId: model.releaseId,
     origin: 'platform' as const,
   });
-  const left = await run(payload.target);
-  if (payload.opponent) return { ...pair(left, await run(payload.opponent)), blind: !!payload.blind };
+  const left = await run('target', payload.target);
+  if (payload.opponent) return { ...pair(left, await run('opponent', payload.opponent)), blind: !!payload.blind };
   if (info.mode === 'rubric') {
-    const judge = await judgeBenchmarkOutput({
+    const judge = await runner('judge').judgeBenchmarkOutput({
       ...info.judge!,
       accountId,
       prompt,
@@ -77,7 +83,7 @@ async function processJob(deps: Sources, ref: Ref) {
         [target.releaseId, ...(opponent ? [opponent.releaseId] : [])],
         Date.now() + 5000,
       );
-      result = await execute(job, AbortSignal.timeout(65000));
+      result = await execute(deps.pool, ref, job, AbortSignal.timeout(65000));
     }
   } catch {
     // Never persist upstream errors, request contents or rejected outputs.

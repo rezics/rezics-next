@@ -161,6 +161,7 @@ test('the live platform window excludes other platforms, deleted copies and othe
       platformAccount: 'Home',
       location: null,
       source: null,
+      purchase: 'purchased',
       acquiredOn: null,
       disposedOn: null,
       note: null,
@@ -183,7 +184,7 @@ test('the live platform window excludes other platforms, deleted copies and othe
     const page = () =>
       store.pageCopies(client, route, accountId, { after: null, limit: 10 }, null, null, null, undefined, platformId);
     expect(await page()).toEqual([first]);
-    expect(first).toMatchObject({ platformId, platformAccount: 'Home', externalItemId: '123' });
+    expect(first).toMatchObject({ platformId, platformAccount: 'Home', externalItemId: '123', purchase: 'purchased' });
     await store.deleteCopy(client, route, first.id, first.revision, context(218, later));
     expect(await page()).toEqual([]);
   });
@@ -200,6 +201,7 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
       status: 'owned',
       location: 'Study',
       source: 'Bookshop',
+      purchase: null,
       acquiredOn: '2030-01-01',
       disposedOn: null,
       note,
@@ -208,7 +210,7 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
     const second = await store.insertCopy(
       client,
       route,
-      draft(id(43), 'Second copy'),
+      { ...draft(id(43), 'Second copy'), purchase: 'other' },
       context(43),
       storedCopyAcceptance,
     );
@@ -221,6 +223,7 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
       status: 'owned',
       location: 'Study',
       source: 'Bookshop',
+      purchase: null,
       acquiredOn: '2030-01-01',
       disposedOn: null,
       note: 'First copy',
@@ -231,12 +234,19 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
     });
     expect(await store.readCopy(client, route, first.id)).toEqual(first);
     expect(await store.readCopy(client, route + 1, first.id)).toBeNull();
-    expect(second).toMatchObject({ id: id(43), subjectId: edition, note: 'Second copy', revision: 1 });
+    expect(second).toMatchObject({
+      id: id(43),
+      subjectId: edition,
+      purchase: 'other',
+      note: 'Second copy',
+      revision: 1,
+    });
 
     const changes: CopyChanges = {
       status: 'lent',
       location: 'Friend',
       source: 'Bookshop',
+      purchase: 'purchased',
       acquiredOn: '2030-01-01',
       disposedOn: null,
       note: 'Loan',
@@ -276,6 +286,7 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
       status: 'disposed',
       location: null,
       source: 'Bookshop',
+      purchase: null,
       acquiredOn: '2030-01-01',
       disposedOn: '2030-02-02',
       note: 'n'.repeat(1000),
@@ -292,6 +303,7 @@ test('copies of one edition keep separate ids and ignore a stale revision', asyn
     expect(gone).toMatchObject({
       status: 'disposed',
       location: null,
+      purchase: null,
       disposedOn: '2030-02-02',
       note: 'n'.repeat(1000),
       revision: 2,
@@ -397,6 +409,7 @@ test('entry and copy pages walk one owner keyset and hide another account', asyn
           status: 'ordered',
           location: null,
           source: null,
+          purchase: null,
           acquiredOn: null,
           disposedOn: null,
           note: null,
@@ -415,6 +428,7 @@ test('entry and copy pages walk one owner keyset and hide another account', asyn
         status: 'owned',
         location: null,
         source: null,
+        purchase: null,
         acquiredOn: null,
         disposedOn: null,
         note: null,
@@ -486,6 +500,7 @@ const population: Population = {
           status: 'owned',
           location: null,
           source: null,
+          purchase: null,
           acquired_on: null,
           disposed_on: null,
           note: null,

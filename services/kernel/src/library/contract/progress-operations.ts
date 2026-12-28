@@ -18,6 +18,7 @@ export type SessionSqlKind =
   | 'update'
   | 'lock'
   | 'subject-page'
+  | 'history'
   | 'journal-read'
   | 'journal-lock'
   | 'journal-update'
@@ -90,6 +91,7 @@ export type ProgressSessionSqlCatalog = Readonly<{
   changeAppend: string;
   changePage: string;
   subjectPage: string;
+  history: string;
   ownerPage: string;
   ownerGeneration: string;
   discoveryReleases: string;
@@ -144,6 +146,7 @@ export type SessionCommandOriginal = Readonly<{
 
 export type SessionReadInput = Readonly<{
   targetId?: string;
+  checkHistory?: 'VERSION';
   versionSubjectId?: string | null;
   limit?: number;
   cursor?: string;
@@ -248,6 +251,7 @@ export function emptyProgressOperationCatalog(): ProgressOperationCatalog {
       changeAppend: '',
       changePage: '',
       subjectPage: '',
+      history: '',
       ownerPage: '',
       ownerGeneration: '',
       discoveryReleases: '',

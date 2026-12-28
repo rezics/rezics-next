@@ -4,7 +4,7 @@ import {
   authenticatedContentBenefitBinding,
   copyAuthenticatedContentBenefit,
   type AuthenticatedContentBenefit,
-} from '../access/authenticated-benefit.ts';
+} from '../access/content-benefit.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
 import type { AccessClient } from '../request/access.ts';

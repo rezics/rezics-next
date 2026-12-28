@@ -26,8 +26,11 @@ export async function kernelDocument() {
         access: createAccess({ actions: new Map() }),
         describeEconomyAuction: true,
         describeEconomyInventory: true,
+        describeEconomyInference: true,
+        describeGiveaways: true,
         describeAssetShop: true,
         describeAssetWorkspace: true,
+        describeHostedInference: true,
       }),
     );
     const ids = new Set<string>();

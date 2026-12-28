@@ -9,6 +9,7 @@ import { composeLibraryDomain } from '../../src/composition/library.ts';
 import { committedOpenApi } from '../support/committed-openapi.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { releaseDigest } from '@rezics/definitions';
+import { parseReaderPosition, reviewReaderPosition } from '@rezics/progress';
 import { compileCatalogue } from '@rezics/definitions/compile';
 import { bundledRelease, bundledSources } from '@rezics/definitions/bundled';
 import {
@@ -535,6 +536,50 @@ test('owners start and record every mode, page units and changes, and publish an
     'progressSessions',
   );
   expect(sessions.map((item) => item.id)).toContain(reread.id);
+});
+
+test('a reader position targets the visible edition and the released time and percent measures', async () => {
+  const subjectId = await createSubject('owner', 'schema:Book');
+  const editionId = await createSubject('owner', 'bf:Instance');
+  const created = await start(subjectId, 'scalar_amount', 'second', {
+    versionSubjectId: editionId,
+    total: '18000',
+    additionalMeasures: [{ unit: 'percent' }],
+  });
+  const path = `/v1/progressSessions/${created.id}`;
+  const file = parseReaderPosition(
+    JSON.stringify({
+      libraryItemId: 'li_7',
+      currentTime: 4500.1,
+      duration: 18000,
+      progress: 0.25,
+      lastUpdate: 1704067200000,
+    }),
+  )!;
+  for (const [measureId, amount] of [
+    ['second', '7.5'],
+    ['percent', '100.01'],
+  ]) {
+    expectStatus(
+      await request('owner', 'POST', path + ':record', { revision: created.revision, measureId, amount }),
+      400,
+    );
+  }
+  for (const unit of ['second', 'percent'] as const) {
+    const current = await request('owner', 'GET', path + '?view=FULL&presentation=FULL');
+    expectStatus(current, 200);
+    const session = current.body.progressSession;
+    const target = { sessionId: created.id, editionId, revision: session.revision, unit };
+    const review = reviewReaderPosition(file, session, target)!;
+    expect(review.change).toBe('first');
+    const { revision, measureId, amount } = review;
+    expectStatus(await request('owner', 'POST', path + ':record', { revision, measureId, amount }), 200);
+  }
+  expect((await session(created.id)).measures).toEqual([
+    { unit: 'second', total: '18000', amount: '4500' },
+    { unit: 'percent', total: null, amount: '25' },
+  ]);
+  expect((await start(editionId, 'scalar_amount', 'percent')).subjectId).toBe(editionId);
 });
 
 // Given a reader has a private session with chapter and volume measures.

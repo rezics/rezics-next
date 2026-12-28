@@ -1,48 +1,44 @@
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { reminderLabel } from '../../../calendar-reminder-label';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../../../shell/local-download';
-import { foldContentLine, summaryLine } from '../../../calendar-lines';
+import { readingCalendarFile, type Reading } from './reading-calendar-file';
 
-type Reading = { collectionId: string; memberId: string; href: string; title: string; day: string; chapter: string };
-
-/** A private all-day snapshot. Only the occurrence link resolves later changes. */
-export function downloadReadings(readings: Reading[]) {
-  const stamp = new Date()
-    .toISOString()
-    .replace(/[-:]/g, '')
-    .replace(/\.\d{3}Z$/, 'Z');
-  const text = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//REZICS//Collection reading//EN',
-    ...readings.flatMap(({ collectionId, memberId, href, title, day, chapter }) => {
-      const link = new URL(href, window.location.origin);
-      link.search = '';
-      return [
-        'BEGIN:VEVENT',
-        foldContentLine(`UID:collection-reading-${collectionId}-${memberId}@rezics.com`),
-        `DTSTAMP:${stamp}`,
-        `DTSTART;VALUE=DATE:${day.replaceAll('-', '')}`,
-        summaryLine(`${title} · ${chapter}`),
-        foldContentLine('URL:' + link.href),
-        'CLASS:PRIVATE',
-        'TRANSP:TRANSPARENT',
-        'END:VEVENT',
-      ];
-    }),
-    'END:VCALENDAR',
-    '',
-  ].join('\r\n');
+export function downloadReadings(readings: Reading[], remind = false) {
+  const text = readingCalendarFile(
+    readings,
+    window.location.origin,
+    remind ? m.collection_lists_reading_schedule() : undefined,
+  );
   downloadLocalBlob(new Blob([text], { type: 'text/calendar;charset=utf-8' }), `reading-${readings[0]!.day}.ics`);
 }
 
+export function ReadingReminder({
+  remind,
+  change,
+  disabled = false,
+}: {
+  remind: boolean;
+  change: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="ui-control flex cursor-pointer items-center gap-3 text-sm">
+      <Checkbox checked={remind} onCheckedChange={change} disabled={disabled} />
+      {reminderLabel()}
+    </label>
+  );
+}
+
 export function ReadingDownload(reading: Reading) {
+  const [remind, setRemind] = useState(false);
   const [failed, setFailed] = useState(false);
   function download() {
     try {
-      downloadReadings([reading]);
+      downloadReadings([reading], remind);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -50,6 +46,7 @@ export function ReadingDownload(reading: Reading) {
   }
   return (
     <div className="min-w-0 space-y-1">
+      <ReadingReminder remind={remind} change={setRemind} />
       <Button
         variant="link"
         type="button"

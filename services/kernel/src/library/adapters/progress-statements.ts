@@ -15,6 +15,7 @@ import { shelfMaintenanceStatementPlan } from '../shelf-maintenance-statement-bo
 import sessionInsert from '../progress-store-session-insert.sql';
 import sessionRead from '../progress-store-session-read.sql';
 import sessionUpdate from '../progress-store-session-update.sql';
+import sessionHistory from '../progress-store-session-history.sql';
 import sessionPage from '../progress-store-session-page.sql';
 import journalRead from '../progress-store-session-journal-read.sql';
 import journalLock from '../progress-store-session-journal-lock.sql';
@@ -120,6 +121,7 @@ export function createProgressOperationCatalog(): ProgressOperationCatalog {
       changeAppend: sqlOf(changeAppend),
       changePage: sqlOf(changePage),
       subjectPage: sqlOf(sessionPage),
+      history: sqlOf(sessionHistory),
       ownerPage: sqlOf(discoveryPage),
       ownerGeneration: sqlOf(discoveryGeneration),
       discoveryReleases: sqlOf(discoveryReleases),

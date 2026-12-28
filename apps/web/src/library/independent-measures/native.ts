@@ -102,6 +102,7 @@ function independentFromNativeMeasure(
     total: measure.total,
     meaning: presentation?.meaning ?? 'unavailable',
     recording,
+    ...(presentation?.meaning === 'known' && presentation.dimension ? { dimension: presentation.dimension } : {}),
     ...(presentation?.recording.state === 'supported' ? { inputRules: presentation.recording.inputRules } : {}),
     amount: measure.amount,
     kind:
@@ -136,6 +137,7 @@ export function measuresFromNative(session: NativeProgressSession): IndependentM
       total: session.total,
       meaning: presentation?.meaning ?? 'unavailable',
       recording: recordingFromPresentation(presentation),
+      ...(presentation?.meaning === 'known' && presentation.dimension ? { dimension: presentation.dimension } : {}),
       ...(presentation?.recording.state === 'supported' ? { inputRules: presentation.recording.inputRules } : {}),
       amount: session.amount,
       kind:

@@ -8,7 +8,7 @@ import {
   type JobContext,
 } from './job.ts';
 import { AdmissionRefusal, type AdmissionRefusalDetails } from './problem-error.ts';
-import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
+import { measurePostHistoryPhase } from '../request/post-history-phase.ts';
 
 const CONTINUATION_INTERVAL = 4;
 

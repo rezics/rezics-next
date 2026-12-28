@@ -1,6 +1,7 @@
 import { t } from 'elysia';
 import { memoizedValue } from '../memoized.ts';
 import { sessionSchema } from './contract/continue-schema.ts';
+import { COPY_PURCHASE_ANSWERS } from './contract/index.ts';
 import { COPY_ARCHIVE_LIMITS } from './copy-archive-format.ts';
 import { profilePinSchema } from './entry-personal-schema.ts';
 import { episodeProgressSchema } from './episode-progress-schema.ts';
@@ -21,6 +22,7 @@ function buildCopyArchiveSchemas() {
     subject_id_reference: reference,
     kind: nullableText,
     status: text,
+    purchase: nullable(t.Enum(COPY_PURCHASE_ANSWERS.filter((answer) => answer !== null))),
     library_profile_pin: holdingPin,
     kind_profile_pin: holdingPin,
     status_profile_pin: holdingPin,

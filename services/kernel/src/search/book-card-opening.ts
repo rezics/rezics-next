@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { readPublicFigureViews } from '../rating/public-figure-http.ts';
+import { readPublicFigureViews } from '../rating/public-figure-views.ts';
 import type { AccessClient } from '../request/access.ts';
 import type {
   BookCardPublication,

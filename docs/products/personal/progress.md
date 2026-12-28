@@ -65,11 +65,66 @@ For a named paragraph, open **Account bookmarks** on **Continue**. This also wor
 for a [book without a catalogue entry](../applications/reader.md#read-and-return).
 Opening a bookmark leaves your saved position and sessions unchanged.
 
+## Save an audiobook or e-reader position
+
+Open **Library → Progress → Start tracking**. In Reader, **Active sessions, audiobook time and percent**
+opens Progress for that book. Select the edition you used or choose a book and supply its edition
+under **Version**. Pick **Audiobook time**, **percent**, or **Also track percent separately** with
+audiobook time. Enter `1:05:30` for one hour, five minutes and thirty seconds.
+
+For a saved edition, open **Update progress → Use a reader file**. Choose an
+[Audiobookshelf progress file or Readium Locator](../../library/reader-position.md). Check
+the edition and both positions before putting changes in your draft. Cancel to keep your saved
+position. The file stays on your device. With [Kobo Utilities and calibre](../../library/reader-position.md#kobo-through-calibre),
+you can also transfer one saved percentage, or let a personal agent check it on request.
+Without that local setup, enter the percent shown on the reader.
+
+## Finish a book or log an earlier read
+
+Open the status menu on a book or edition and choose **Finish or log a reading**.
+In **Progress**, choose **Finish with a date** on the active reading. Check the
+version and start time. Use **Log a past reading** for a separate read.
+**Complete without changing the journal** keeps any date already saved.
+
+Enter the year you finished. Add the month or day only if you know it.
+Your reflection and score stay private. Leave the shelf as it is, or choose a
+status and who can see it. [**Book privacy**](../../library/visibility.md#check-a-book-or-edition)
+lets you review other audiences. A private status can coexist with shared feedback,
+a published list or a reading partner request.
+
+After saving, open **Reading Insights** for that year. For corrections, use **Edit
+finish date and journal** on the completed reading, even if it just left your
+Active list. Check the title before saving optional feedback. You can select any
+version in Progress, so the edition shown may belong to another work.
+If the reading saved but the shelf change is uncertain, retry the shelf change
+from the same review.
+
 ## Review what happened
 
 Use Library history to revisit a reading event and correct a mistake. A diary or annual goal
 can help you review completed work. Recording a duration in [Footprints](footprints.md)
 does not advance your page number. A public [review](../community/reviews.md) has its own
 audience. Your exact position and session history stay private.
+
+## Compare your reading
+
+In **Library → Activity → Statistics**, open **Reading Insights**. Choose a year and
+a month or date range. To compare the genres you finish with those on your shelf,
+choose **Genre**, then **Planned and owned**. Select a genre and switch to **Author**
+to explore that part of your reading. The chart counts each reread. A finish
+streak counts consecutive dates on which you finished books.
+
+For your current and longest reading streaks, open [**Reading days**](../../library/reading-days.md)
+below the chart. Add a private check-in for today or an earlier reading date.
+The journal already counts exact book starts and finishes. Each day counts once.
+To fix a check-in, select its date in **Check-in history** and move or remove it.
+
+Open **Yearly goals** or select a metric in the report to set a separate target
+for books, pages or listening time. A percentage alone leaves both pages and
+time unknown. [See how progress is counted](../../library/yearly-goals.md).
+
+For a month or year, select **Preview image**, choose the books and figures
+to include, then download the PNG. The image stays on your device. The
+[report guide](../../library/reading-report.md) covers privacy and comparisons.
 
 [Explore Books](../guides/books.md) · [Compare evidence](../knowledge/analytics.md)

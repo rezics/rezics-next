@@ -198,8 +198,8 @@ if (script.includes('MemAvailable')) {
 } else if (script.includes('systemd-run')) {
   log({ kind: 'run', script, identity: args[args.indexOf('-i') + 1], slotHeld: slotHeld() });
   const host = address.slice(address.indexOf('@') + 1).replace(/\\.test$/, '');
-  if (script.includes('remote-check: bun install') && script.includes('remote-check: command')) {
-    console.error('remote-check: bun install 0.125 s on ' + host);
+  if (script.includes('remote-check: runtime and dependency setup') && script.includes('remote-check: command')) {
+    console.error('remote-check: runtime and dependency setup 0.125 s on ' + host);
     console.error('remote-check: command 0.250 s on ' + host);
   }
   if (config.stdout) console.log(config.stdout);

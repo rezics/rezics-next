@@ -2,6 +2,7 @@ import { Type as t } from 'typebox';
 import { Value } from 'typebox/value';
 import type { LibraryExportPage, LibraryExportStatus } from '../index.ts';
 import { parseRetryAfterDeadline } from '../problem.ts';
+import { readingShelfTools } from './reading-shelf.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
 
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
@@ -110,11 +111,11 @@ function exportPage(page: LibraryExportPage, exportId: string, accountId: string
 }
 
 export function libraryTools(context: AgentContext, allowLibraryExport: boolean) {
-  const read = continueTool(context);
-  if (allowLibraryExport !== true) return [read];
+  const shelf = [continueTool(context), ...readingShelfTools(context)];
+  if (allowLibraryExport !== true) return shelf;
   const capture = (exportId: string) => context.kernel().libraryExports({ id: exportId });
   return [
-    read,
+    ...shelf,
     tool(
       'library_export_create',
       'Start a private Library capture only after confirming the trusted host may receive private records. Keep the original UUID key for a lost reply. Use first as the initial page cursor.',

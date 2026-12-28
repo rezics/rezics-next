@@ -1,5 +1,7 @@
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
+import { Switch } from '@rezics/ui/shadcn/switch';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
+import { useId } from 'react';
 import { useFeedBrowsing, setFeedBrowsing } from '../features/feed/browsing';
 import {
   ContentSection,
@@ -10,6 +12,26 @@ import {
 } from '@rezics/ui/content-section';
 import { m } from '../paraglide/messages.js';
 import { useSettingsShell } from './adapters/shell';
+import { setAIVisibility, useAIVisibility, type AIDisplayOption } from './ai-display';
+
+function DisplaySwitch({ option, label }: { option: AIDisplayOption; label: string }) {
+  const id = useId();
+  const shown = useAIVisibility(option);
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-4 text-sm">
+      <label id={id + '-label'} htmlFor={id} className="min-w-0 wrap-anywhere">
+        {label}
+      </label>
+      <Switch
+        id={id}
+        aria-labelledby={id + '-label'}
+        aria-describedby="settings-ai-notice"
+        checked={shown}
+        onCheckedChange={(value) => setAIVisibility(option, value)}
+      />
+    </div>
+  );
+}
 
 export function DisplayPreferences() {
   const browsing = useFeedBrowsing();
@@ -46,6 +68,14 @@ export function DisplayPreferences() {
                 {m.feed_browsing_pages()}
               </ToggleGroupItem>
             </ToggleGroup>
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-sm font-semibold">{m.settings_display_ai_heading()}</h3>
+            <DisplaySwitch option="introductions" label={m.settings_display_ai_books()} />
+            <DisplaySwitch option="hosted" label={m.settings_display_ai_hosted({ option: m.ai_hosted_title() })} />
+            <p id="settings-ai-notice" className="text-sm text-muted-foreground">
+              {m.settings_display_ai_notice()}
+            </p>
           </div>
         </div>
       </ContentSectionBody>

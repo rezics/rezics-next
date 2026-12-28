@@ -1,5 +1,5 @@
 import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Package, Store, Wallet } from 'lucide-react';
+import { Gift, Package, Store, Wallet } from 'lucide-react';
 import { useContext, useEffect, useId, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -76,6 +76,7 @@ function AdmittedSubjectEntry({ viewer, subjectId, className }: SubjectEntry) {
 export function EconomyAccountMenuLink({ className }: { className: string }) {
   const { destinations, pending, locale } = useDestinations();
   const entries = {
+    giveaways: [Gift, m.giveaway_title],
     inventory: [Package, m.economy_inventory],
     wallet: [Wallet, m.economy_wallet],
     market: [Store, m.economy_market],

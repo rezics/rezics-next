@@ -6,6 +6,7 @@ export function InsightsWorkspace({
   intro,
   actions,
   status,
+  portrait,
   allTime,
   reportedYear,
   currentProgress,
@@ -16,6 +17,7 @@ export function InsightsWorkspace({
   intro: ReactNode;
   actions: ReactNode;
   status: ReactNode;
+  portrait?: ReactNode;
   allTime: ReactNode;
   reportedYear: ReactNode;
   currentProgress: ReactNode;
@@ -32,6 +34,7 @@ export function InsightsWorkspace({
         </div>
         {status}
       </header>
+      {portrait}
       {reportedYear ? (
         <>
           <div className="grid min-w-0 items-start gap-7 @min-[58rem]/insights:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">

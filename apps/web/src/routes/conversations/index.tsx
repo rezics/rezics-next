@@ -1,14 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 import * as v from 'valibot';
-import { preparePrivatePage } from '../../kernel/client';
 import { roleFilter } from '../../conversations/actions';
-import { layout } from '../../conversations/common';
-import { SubjectConversations } from '../../conversations/discovery';
+import { SubjectConversationVisit } from '../../conversations/subject-visit';
+import { preparePrivatePage } from '../../kernel/client';
+import { routedIdSchema } from '../../kernel/routed-id';
 import { m } from '../../paraglide/messages.js';
-import { useSession } from '../../session/query';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
-import { hostedId } from '../../studio/hosted-contract';
+
+const subjectId = routedIdSchema();
 
 export const Route = createFileRoute('/conversations/')({
   staticData: { publicCache: false },
@@ -17,18 +17,8 @@ export const Route = createFileRoute('/conversations/')({
   beforeLoad: () => {
     preparePrivatePage();
   },
-  validateSearch: (input: unknown) =>
-    v.parse(v.strictObject({ subjectId: hostedId, role: v.exactOptional(roleFilter) }), input),
+  validateSearch: (input: unknown) => v.parse(v.strictObject({ subjectId, role: v.exactOptional(roleFilter) }), input),
   head: ({ match }) =>
     pageHead({ title: m.conversation_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
-  component: Discovery,
+  component: SubjectConversationVisit,
 });
-function Discovery() {
-  const search = Route.useSearch();
-  const session = useSession();
-  return (
-    <div className={layout}>
-      <SubjectConversations key={JSON.stringify([session.state, session.subject, search])} {...search} />
-    </div>
-  );
-}

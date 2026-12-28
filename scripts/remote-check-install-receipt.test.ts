@@ -258,7 +258,8 @@ from pathlib import Path
 from types import SimpleNamespace
 source=json.loads(sys.stdin.read())
 module=ast.parse(source)
-names={'pressure_band','record_preparation_pressure_wait','preparation_io_gate','preparation_progress','preparation_phase_seconds'}
+names={'pressure_band','record_preparation_pressure_wait','preparation_io_gate','preparation_progress',
+       'preparation_phase_seconds','dependency_phase_summary'}
 functions=[node for node in module.body if isinstance(node,ast.FunctionDef) and node.name in names]
 assert len(functions)==len(names)
 clock=[0.0]
@@ -285,6 +286,13 @@ ns['preparation_io_gate']()
 phases=ns['preparation_phase_seconds']()
 assert ns['PREPARATION_IO_PHASE']=='artifact-restore'
 assert ns['PREPARATION_IO_NEXT']==3.25
+summary=ns['dependency_phase_summary']
+hit={'host':'b','cache':'hit','phaseSeconds':phases,'installerSeconds':None}
+assert summary(hit).endswith('(cache hit) pressure 3.000 s, locks 0.000 s, processing 0.000 s (Bun install skipped)')
+miss={**phases,'preparation-io-lock':1.5,'source-cache-lock':0.375,'native-cache-lock':0.125,
+      'frozen-install':2.0,'postinstall-inventory':1.25}
+assert summary({'host':'b','cache':'miss','phaseSeconds':miss,'installerSeconds':1.75}).endswith(
+    '(cache miss) pressure 3.000 s, locks 2.000 s, processing 3.250 s (includes Bun install 1.750 s)')
 print(json.dumps(phases))
 `;
   const measured = spawnSync('python3', ['-c', program, root], {

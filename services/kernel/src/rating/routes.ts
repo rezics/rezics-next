@@ -46,7 +46,8 @@ import {
   retireRealmRatingQuestion,
   restoreRealmRatingQuestion,
 } from './question-lifecycle.ts';
-import { PublicFigureSchema, readSubjectPublicFigure } from './public-figure-http.ts';
+import { readSubjectPublicFigure } from './public-figure-http.ts';
+import { PublicFigureSchema } from './public-figure-schema.ts';
 import { IdentityRatingAdmissionPendingError } from './vote-admission.ts';
 import {
   createVoteCommands,

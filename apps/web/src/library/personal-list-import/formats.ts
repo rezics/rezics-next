@@ -1,5 +1,5 @@
 export const listImportFormats = [
-  { id: 'goodreads', name: 'Goodreads', format: 'CSV' },
+  { id: 'goodreads', name: 'StoryGraph / Goodreads', format: 'CSV' },
   { id: 'anilist', name: 'AniList', format: 'JSON' },
   { id: 'bangumi', name: 'Bangumi', format: 'JSON' },
   { id: 'mal', name: 'MyAnimeList', format: 'XML' },

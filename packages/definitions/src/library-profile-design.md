@@ -196,10 +196,12 @@ accepted fact attached to its original digest.
 
 These eleven profiles support tracking. Keep work and edition or release distinct. Unrelated agent and concept
 types remain absent. Each normal profile uses `libraryProfile` in the fixture helper: the five states and roles declared by the catalogue,
-one scalar unit with minimum `0`, optional total, absent precision, identity/structure none; scalar percent maximum
-`100`. Copies are physical `{owned,disposed}` and digital `{owned}` personal assertions, and imports empty.
+a primary scalar unit with minimum `0`, optional total, absent precision and no identity or structure.
+The primary percent unit has a maximum of `100`. Both book profiles also support
+[elapsed seconds and percent](../../../docs/library/progress-measures.md#listening-and-percent).
+Copies are physical `{owned,disposed}` and digital `{owned}` personal assertions, and imports empty.
 
-| Source            | Class            | Accepting type   | Profile ID           | Unit    |
+| Source            | Class            | Accepting type   | Profile ID           | Primary |
 | ----------------- | ---------------- | ---------------- | -------------------- | ------- |
 | book.yaml         | Work             | schema:Book      | book.reading         | page    |
 | book.yaml         | Edition          | bf:Instance      | book.edition         | page    |

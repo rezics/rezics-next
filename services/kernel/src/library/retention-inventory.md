@@ -6,6 +6,16 @@ Check every new private table, old generation, workflow key and materialized cop
 
 ## Retention inventory
 
+[Reading feedback](../../../../docs/library/reading-signals.md) retains only the current
+owner answer in `library.reading_feedback`. Replacement or deletion subtracts the old
+shared contribution in the owner transaction. [Erasure](reading-feedback-purge.sql)
+deletes up to 16 records in one page, issuing at most 16 counter updates and wakes,
+then drains the source fence. The owner probe includes this table. Counter rows hold
+versioned totals per Subject and source partition. A declaration pointer retains an
+opaque routed revision and delivery position. It discloses nothing without a current
+shared source and a verified author. Owner events omit answers. Delivery and shared
+receipt custody remain subject to the limits below.
+
 Each [private Fic record](../../../../docs/library/fic.md) lives in `library.fic` with its current
 reader-entered draft and version. The `library.fic_post` reverse lookup holds only IDs. Explicit
 deletion removes the parent and cascades to its references in one command. The replay result retains
@@ -106,6 +116,8 @@ owns the design. Record the exact native locators for every implemented store.
 | --- | --- |
 | `collection`, `collection_member`, `collection_listing_history` | Ordinary record deletion retains its exact 720-hour in-place episode. The installed Library terminal participant uses owned-graph pages; saved Collections follow the terminal disposition above, including formerly-public local history after actual custody settles. Curated public-source disposition and remote listing locators still require their native owners. No whole-account acknowledgement follows from local cleanup. |
 | `collection_reading_choice` | Owner-keyed pages erase remaining private marks during terminal cleanup. Physical occurrence deletion cascades to its mark. Transfer and public tombstone minimization clear it by exact member ID. A minimized tombstone also loses its destination. |
+| [`reading_day`](../../../../docs/library/reading-days.md) | The [owner probe](erasure-probe.sql) includes check-ins. [Erasure](erasure-owned-reading-day.sql) deletes up to 100 owner dates per page, then drains the source fence. Journal dates follow their sessions. |
+| [`reading_match`](../../../../docs/library/reading-matches.md) | Withdrawal removes the active listing and keeps its revision to reject delayed opt-ins. The owner erasure phase purges both active choices and revision records in pages of 100. |
 | `entry`, `entry_deleted`, `copy`, `follow` | The worker removes live and archived entry episodes, copies and follows in bounded owner pages. Their shared receipts/events/work payloads and any foreign copies still require owner minimization and exact producer custody. |
 | `progress_session`, `progress_unit`, `progress_change`, `progress_head` | The worker removes sessions, units and history before owner heads, including orphan heads. All pages use bounded owner or exact-session keys. |
 | `personal_label`, `label_assignment` | The worker removes assignments before personal labels, including deleted assignments and inactive reservations. |

@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from 'bun:test';
 import { Admission } from '../src/http/admission.ts';
 import type { JobContext } from '../src/http/job.ts';
-import { ReadArrivals } from '../src/http/read-arrivals.ts';
+import { ReadArrivals } from '../src/semantic/book-detail-arrivals.ts';
 import { runSubjectCreation, shareSubjectWriterHomes } from '../src/semantic/http/create-admission.ts';
 
 const later = () => ({ deadline: Date.now() + 5000 });

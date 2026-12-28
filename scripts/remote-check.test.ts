@@ -1154,8 +1154,8 @@ if (script.includes('/proc/loadavg')) {
     writeFileSync(dir + '/' + hostKey + '.lifetime', JSON.stringify({ schema: 1, status: 'infrastructure-failure', phase: 'run-lifetime', host, run: script.match(/--unit=rezics-check-([a-z0-9-]+)/)![1], limitMs, elapsedMs: limitMs + 200, command: 'bun test [2 arguments]' }));
   }
   writeFileSync(statusFile, String(result));
-  if (script.includes('remote-check: bun install') && script.includes('remote-check: command')) {
-    console.error('remote-check: bun install 0.125 s on ' + host);
+  if (script.includes('remote-check: runtime and dependency setup') && script.includes('remote-check: command')) {
+    console.error('remote-check: runtime and dependency setup 0.125 s on ' + host);
     console.error('remote-check: command 0.250 s on ' + host);
   }
   if (config.stdout) console.log(config.stdout);
@@ -5687,11 +5687,11 @@ test('while a gate waits for a host, single-slot runs prefer other hosts', async
   }
 });
 
-test('a remote run reports how long it waited, synced, installed and ran', async () => {
+test('a remote run reports wait, transfer, setup and command durations', async () => {
   const { env, events } = scenario({ b: { available: 20e9, slots: 2 } });
   const result = await remote(env, workspace(), ['true']);
   expect(result.code).toBe(0);
-  for (const phase of ['slot wait', 'rsync', 'bun install', 'command']) {
+  for (const phase of ['slot wait', 'rsync', 'runtime and dependency setup', 'command']) {
     expect(result.stderr).toMatch(new RegExp(`remote-check: ${phase} \\d+(?:\\.\\d+)? s on b`));
   }
   const script = events().find((event) => event.kind === 'run')!.script as string;
@@ -6222,11 +6222,11 @@ test('a run drops bun-install inactive file cache before the command starts', ()
   expect(script).toContain('reclaim_run_inactive_file');
   expect(script).toContain('resolve_run_slice_cgroup');
   expect(script).toContain('/proc/self/cgroup');
-  const install = script.indexOf('remote-check: bun install');
-  const reclaim = script.indexOf('reclaim_run_inactive_file', install);
-  const command = script.indexOf('command_started', install);
-  expect(install).toBeGreaterThan(-1);
-  expect(reclaim).toBeGreaterThan(install);
+  const setup = script.indexOf('remote-check: runtime and dependency setup');
+  const reclaim = script.indexOf('reclaim_run_inactive_file', setup);
+  const command = script.indexOf('command_started', setup);
+  expect(setup).toBeGreaterThan(-1);
+  expect(reclaim).toBeGreaterThan(setup);
   expect(command).toBeGreaterThan(reclaim);
 });
 
@@ -8765,6 +8765,7 @@ attempt_started = time.monotonic()`,
   const warm = fixture.create({ program });
   const result = warm.execute();
   expect(result.status, result.stderr).toBe(0);
+  expect(result.stderr).toContain('remote-check: dependency phases on a (cache hit)');
   expect(warm.artifacts()).toMatchObject({
     cache: 'hit',
     key: cold.artifacts().key,

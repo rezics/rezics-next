@@ -18,7 +18,15 @@ const fields = {
   disposedOn: null,
   note: 'First copy',
 };
-const native = { id: copyId, subjectId, kind: 'print', status: 'shelf', revision: 12, ...fields } satisfies NativeCopy;
+const native = {
+  id: copyId,
+  subjectId,
+  kind: 'print',
+  status: 'shelf',
+  revision: 12,
+  purchase: 'purchased',
+  ...fields,
+} satisfies NativeCopy;
 const presentation = {
   meaning: 'known',
   kindLabel: 'Original print label',
@@ -339,16 +347,17 @@ test('the composed bounded list shares one preparation, native private reads kee
           revision: detail.copy.revision,
           idempotencyKey: key,
           ...fields,
+          purchase: null,
           note,
           ...copyStatusChange(detail.copy, 'loan'),
         },
       }),
-    ).toMatchObject({ ok: true, copy: { id: copyId, revision: 13, status: 'loan', note } });
+    ).toMatchObject({ ok: true, copy: { id: copyId, revision: 13, status: 'loan', note, purchase: null } });
     const write = calls.at(-1)!;
     expect(write.method).toBe('PATCH');
     expect(write.headers.get('authorization')).toBe('Bearer current-edit-viewer');
     expect(write.headers.get('idempotency-key')).toBe(JSON.stringify(key));
-    expect(await write.json()).toEqual({ revision: 12, ...fields, note, status: 'loan' });
+    expect(await write.json()).toEqual({ revision: 12, ...fields, note, status: 'loan', purchase: null });
     expect(calls.filter((call) => call.method !== 'GET')).toHaveLength(1);
     expect(
       calls

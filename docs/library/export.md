@@ -7,9 +7,10 @@ save failures retry the exact completed bytes under the same capture. Installed 
 a supported Bangumi or MAL member, or a VNDB member, that expires after capture makes the original capture stale.
 Decision: a Bangumi upload expiring between its header and evidence sections invalidates the live capture even when the
 source generation is unchanged; the later evidence page is never delivered under that capture.
-The canonical v1 artifact contains all 23 owner-fact sections, including independent annotations, accepted
-source observations, occurrence journals with private assessment, VNDB/AniList upload evidence and private Fic records. Recovery
-owners explicitly select supported facts; provider evidence stays retained and counted without execution authority.
+The [v1 archive](#canonical-inventory-and-omissions) includes annotations, accepted observations,
+occurrence journals with private assessments, private Fic records, feedback and reading check-ins.
+Recovery owners select supported facts. VNDB and AniList upload evidence stays retained and
+counted without execution authority.
 
 See the [Library agent guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md#inspect-one-export-page)
 for confirming access and recovering a private capture.
@@ -45,13 +46,14 @@ Download uses those exact collected bytes; a local save failure can retry them. 
 Web owns `/library/export` as the signed-in Library portability visit. Commerce owns capture, paging, cancellation,
 fences, expiry and artifact semantics. The page binds `KernelClient.libraryExports` when post, status GET, pages GET
 and DELETE are present. Decision: export adoption remains unavailable until complete generated declarations and
-installed client typing agree on canonical v1 coverage, all 23 sections and the journal assessment contract. Missing methods
+installed client typing agree on canonical v1 coverage, every section and the journal assessment contract. Missing methods
 render unavailable rather than a local engine or successful fixture. Decision: use the create response's original
 `first` cursor on the happy path and call status GET only to replay lost bytes or reread a still-valid capture.
 
 Before capture, the page explains supported-native-facts coverage and `fullExport:false` in product language. Entries,
-labels, sessions, copies and permitted Collection metadata stay independent facts; stored rules are references;
-a copy is not a purchase; source, audit and consumption times stay distinct; source privacy does not publish.
+labels, sessions, copies and permitted Collection metadata stay independent facts. Stored rules remain references.
+Only the reader records how they obtained a copy. Source, audit and consumption times stay distinct.
+Source privacy does not publish a record.
 The visit never promises reimport, a full account archive or financial evidence, and never copies missing provider
 evidence as zero. Create starts only on explicit intent. Ambiguous retries keep the original sender, credentials,
 request key and operands. Progress reports collected records and returned pages without inventing a total. Empty
@@ -67,11 +69,13 @@ The export and recovery pages also host the independently versioned [private Pas
 ## Canonical inventory and omissions
 
 The format is `https://rezics.com/formats/library-export`, `version:1`, with coverage
-`private-library-owner-facts-v1`. Its fixed section order is `entries`, `labels`, `assignments`, `sessions`,
+`private-library-owner-facts-v1`. The [producer and decoder](../../services/kernel/src/library/library-export-format.ts)
+use the following fixed order, beginning with `entries`, `labels`, `assignments`, `sessions`,
 `holdings`, `collections`, `collectionPins`, `bangumiUploads`, `bangumiEvidence`, `malImports`, `units`, `history`,
 `occurrences`, `malEvidence`, `annotations`, `provenance`, `journals`, `vndbUploads`, `vndbEvidence`,
-`anilistUploads`, `anilistEvidence`, `hostedReading`, `fic`. Final accounting requires `rows`, `recordBytes` and every section's
-`sectionTotals`, including empty sections. No generation selector, older parser or alternate writer is installed.
+`anilistUploads`, `anilistEvidence`, `hostedReading`, `fic`, `readingFeedback` and `readingDays`.
+Final accounting requires `rows`, `recordBytes` and every section's `sectionTotals`, including empty sections.
+No generation selector, older parser or alternate writer is installed.
 
 | Omission | Meaning |
 | --- | --- |
@@ -81,6 +85,9 @@ The format is `https://rezics.com/formats/library-export`, `version:1`, with cov
 | `commerce` | Orders and financial evidence use Commerce retention/export policy |
 | `publication` | Stored rules only; no dynamic evaluation or working publication output |
 | `reimport` | Reviewed recovery of supported native facts only; unsupported evidence never authorizes execution |
+
+[Reading partner requests](reading-matches.md) stay outside the archive. Use **My reading partner requests**
+to review or withdraw active requests. Recovery never opts a reader into matching.
 
 Annotation and journal operations are specified in
 [Personal archive annotation, journal and assessment recovery](archive-personal-fact-recovery.md).
@@ -119,6 +126,33 @@ Owner edits and deletions advance the same generation as other personal changes 
 A page examines up to 17 records by owner and ID and emits up to 16 under the shared byte limit.
 The decoder validates every record and its unique ID. Archive merge retains these rows for private review.
 It never applies a Fic record to a Subject, public list, journal or rating.
+
+## Reading feedback
+
+The `readingFeedback` section contains one current [owner record](../../packages/operations/src/reading-signals.ts)
+per Book or edition, including private and shared answers. It retains the exact `subjectId`, `revision`,
+`feedback`, `shared` choice and optional `creatorCreditId`. An omitted `warnings` field means unanswered.
+An empty array records an explicit absence. The export excludes aggregate counts and public declaration pointers.
+
+The [owner query](../../services/kernel/src/library/reading-feedback-export.sql) seeks by account and ascending
+Subject ID. The seventeenth record continues on the next page. Each feedback body is at most 4 KiB.
+Edits and removals invalidate the open capture. The archive rejects duplicate Subjects, repeated warning
+categories and creator credits without shared warning answers. The records remain private evidence.
+Opening or merging the file never posts feedback or authorizes a declaration.
+
+## Reading days
+
+The final `readingDays` section contains one `day` in `YYYY-MM-DD` format and its `revision` per private
+[check-in](reading-days.md). The [owner query](../../services/kernel/src/library/reading-day-page.sql)
+returns them in ascending date order. Journal dates stay in `journals`. The calculated streak has no row.
+
+The decoder rejects invalid dates, duplicate days and reused revisions. Merge keeps these rows as private
+evidence. To restore a check-in, review the date and add it in Reading Insights. An archived revision
+cannot authorize a change.
+
+[Reading partner requests](reading-matches.md) are live discovery choices, outside this archive.
+Review and withdraw them through **Lists → My reading partner requests**. Importing a book,
+merging an archive or marking a session finished cannot opt a reader into matching.
 
 ## Exact hosted checkpoints
 
@@ -195,8 +229,8 @@ write (existing payload cap 4 MiB); export reads no raw wrapper/header document.
 bounded by admitted source bytes (VNDB <=16 MiB per addressed parent, AniList <=17*4 MiB worst-case parsed source
 projections); SQL limits each driver row to 64 KiB, at most 17 such rows. Application redaction, reference expansion
 and serialization process at most 16*64 KiB candidate input per page, returning <=120,000 encoded record bytes.
-Native annotation/provenance optional joins remain at most 16 exact Subject keys; counters/cursors now process
-23 fixed pairs. Artifact caps, browser assembly, expiry and one control row per owner are unchanged.
+Native annotation/provenance optional joins remain at most 16 exact Subject keys. Counters and cursors carry
+one pair per section. Artifact caps, browser assembly, expiry and one control row per owner are unchanged.
 
 VNDB deletion/pruning/terminal cleanup adds at most 5,000 indexed child deletes and fence updates per parent to its
 existing source cleanup payer (at most four VNDB parents and 20,000 children in its installed owner erase call); AniList generated projections follow each existing row's cleanup. Source index data
@@ -267,7 +301,7 @@ current metadata visibility, provider identity or entitlement. No subject metada
 | sessions       | `session_id`, subject/version anchors, mode/unit, total, amount, additional measures, locator, position, independent local `completed_unit_count` and canonical `episode_completed_count`, state/revision/pin, started/completed/last-changed dates; active, completed and abandoned retained sessions |
 | units          | `session_id`, exact `unit_id`, `unit_kind` (`local` or `episode`) and original `added_at`; the independent manual and canonical Episode fact sets, never a derived interval                                                                                                                                      |
 | history        | `session_id`, `change_no`, original `intent`, `recorded_at`; independent recorded progress intents                                                                                                                                         |
-| holdings       | `copy_id`, subject, kind/status, all three stored profile pins, location/source, acquired/disposed dates, note, revision and creation/update timestamps; only retained live copies                                                         |
+| holdings       | `copy_id`, subject, kind/status, `purchase`, all three stored profile pins, location/source, acquired/disposed dates, note, revision and creation/update timestamps for live copies                                                         |
 | collections    | Own active metadata: identity, title/description/privacy/revision, membership kind, builtin identity/pins, presentation kind, stored rule/filter/sort/release/revision and dates                                                           |
 | collectionPins | Owner `collection_ids` ordering and revision; references do not disclose referenced Collections                                                                                                                                            |
 | occurrences    | Own curated live `member_id`, `collection_id`, `target` with family and ID, nullable `subject_id`, note, `ordinal_key`, member revision and `added_at`                                                                                    |
@@ -283,9 +317,10 @@ vocabulary stays readable as raw text plus its stored pin, including null pins; 
 Decimals and bigint revisions are decimal strings. Native integer revisions/counts remain numbers. SQL dates are
 `YYYY-MM-DD`, timestamps are PostgreSQL timezone-bearing text preserving microseconds, and null means unstored,
 never zero or an estimated date. Free-form copy `source` is preserved text, never parsed into a provider ID.
-A holding implies no purchase, license, entitlement, state, session or label. Stored rules are references only;
-export never evaluates them or starts dynamic publication. All owner facts remain private in this artifact,
-regardless of any Collection visibility field.
+Each holding carries the reader’s `purchase` answer (`purchased`, `other` or `null` for unknown). Ownership,
+source and dates cannot supply that answer. It provides no financial receipt, license or entitlement.
+Export keeps rule references without evaluating them or starting dynamic publication. All owner facts remain
+private in this artifact, regardless of any Collection visibility field.
 
 ## Coverage and bounded continuation
 

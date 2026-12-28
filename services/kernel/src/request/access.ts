@@ -16,7 +16,7 @@ import type {
   AuthenticatedContentBenefit,
   ContentEditionBuyerFactReader,
   ContentPostBuyerFactReader,
-} from '../access/authenticated-benefit.ts';
+} from '../access/content-benefit.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { hasOriginalAuthenticator } from '../access/authentication-work.ts';
 import type { Pool, PoolClient } from 'pg';

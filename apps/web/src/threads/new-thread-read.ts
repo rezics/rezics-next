@@ -2,7 +2,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import { notFound } from '@tanstack/react-router';
 import { confirmedRealmAddress } from '../community/realm-address-read';
-import { readReadingSchedule, type DiscussionMeeting } from '../community/reading-schedule';
+import { readReadingSchedule, type DiscussionMeeting, type ScheduledEdition } from '../community/reading-schedule';
 import { isRecord } from '../features/pages/shared';
 import { boardCommunitySource, type CommunityPresentation } from './board-community-source';
 import { composedCommunityRegion, type CommunityDisplayContext } from '../features/pages/subject-community';
@@ -35,6 +35,7 @@ type DiscussionPublicationPage = {
   destination: ThreadComposerDestination;
   publication: { kind: 'discussion'; placeId: string };
   meeting?: DiscussionMeeting;
+  bookChoices?: ScheduledEdition[];
 };
 
 export type SubjectPublicationPageResult = {
@@ -136,12 +137,13 @@ export async function loadDiscussionPublicationPage(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { placeId: string; expectedReaderSubject: string; meetingId?: string },
+  input: { placeId: string; expectedReaderSubject: string; meetingId?: string; bookPoll?: 'next' },
 ): Promise<DiscussionPublicationPage> {
   const { authorization, readerSubject } = await prepareThreadReader(request, sessionEnv, input.expectedReaderSubject);
-  const { placeId, meetingId } = input;
-  if (meetingId !== undefined && placeId === PAGE_GLOBAL_CONTEXT) throw notFound();
+  const { placeId, meetingId, bookPoll } = input;
+  if ((meetingId !== undefined || bookPoll) && placeId === PAGE_GLOBAL_CONTEXT) throw notFound();
   let meeting: DiscussionMeeting | undefined;
+  let bookChoices: ScheduledEdition[] | undefined;
   let destination: ThreadComposerDestination = {
     id: placeId,
     title: null,
@@ -169,22 +171,31 @@ export async function loadDiscussionPublicationPage(
     )
       throw notFound();
     const { readingSchedule, ...presentation } = result.data.presentation;
-    if (meetingId !== undefined) {
-      // The same Home observation must still disclose this meeting and admit discussion here.
+    if (meetingId !== undefined || bookPoll) {
+      // The same Home observation must still disclose the schedule and admit discussion here.
       if (
         result.data.realm.ownershipState !== 'owned' ||
         result.data.realm.governanceReadOnly !== false ||
         (result.data.viewer.membership.state !== 'member' && result.data.actions.manage.state !== 'available')
       )
         throw notFound();
-      const selected = readReadingSchedule(readingSchedule)?.find(({ id }) => id === meetingId);
-      if (!selected) throw notFound();
-      meeting = {
-        id: selected.id,
-        date: selected.date,
-        reading: selected.reading,
-        title: selected.edition?.label ?? null,
-      };
+      const schedule = readReadingSchedule(readingSchedule);
+      if (!schedule) throw notFound();
+      if (bookPoll) {
+        // Only exact public Editions enter this editable draft. Keep the assignments and links private.
+        const books = new Map<string, ScheduledEdition>();
+        for (const { edition } of schedule) if (edition) books.set(edition.id, edition);
+        bookChoices = [...books.values()];
+      } else {
+        const selected = schedule.find(({ id }) => id === meetingId);
+        if (!selected) throw notFound();
+        meeting = {
+          id: selected.id,
+          date: selected.date,
+          reading: selected.reading,
+          title: selected.edition?.label ?? null,
+        };
+      }
     }
     const community = boardCommunitySource({
       ...{ realmId: placeId, community: { ...presentation, join: { membership: 'unknown', action: null } } },
@@ -192,9 +203,10 @@ export async function loadDiscussionPublicationPage(
     destination = {
       ...destination,
       title: result.data.realm.title,
-      ...(!meeting && {
-        realmAddress: await confirmedRealmAddress(client, result.data.realm, request.signal, authorization),
-      }),
+      ...(!meeting &&
+        !bookPoll && {
+          realmAddress: await confirmedRealmAddress(client, result.data.realm, request.signal, authorization),
+        }),
       realmId: placeId,
       visibility: result.data.realm.visibility,
       community: community?.state === 'available' ? community.value : null,
@@ -206,5 +218,6 @@ export async function loadDiscussionPublicationPage(
     idempotencyKey: crypto.randomUUID(),
     publication: { placeId, kind: 'discussion' },
     ...(meeting ? { meeting } : {}),
+    ...(bookChoices ? { bookChoices } : {}),
   };
 }

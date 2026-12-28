@@ -1,12 +1,27 @@
+import { YEARLY_GOAL_METRICS } from '@rezics/progress';
 import { memoizedValue } from '../memoized.ts';
 import { COLLECTION_TARGET_FAMILIES } from '@rezics/operations/resource';
 import { Type } from 'typebox';
 
 export const PASSAGE_BOOKMARK_CHANGED_EVENT = 'com.rezics.library.passage-bookmarks.changed.v1';
+export const READING_DAY_CHANGED_EVENT = 'com.rezics.library.reading-day.changed.v1';
 
 export const COLLECTION_PUBLICATION_REQUESTED = 'com.rezics.library.collection.publication-requested.v1';
 
 const id = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
+
+function yearlyGoalChangedEvent() {
+  return memoizedValue(yearlyGoalChangedEvent, () =>
+    Type.Object(
+      {
+        year: Type.Integer({ minimum: 1, maximum: 9999 }),
+        metric: Type.Union(YEARLY_GOAL_METRICS.map((metric) => Type.Literal(metric))),
+        revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }),
+      },
+      { additionalProperties: false },
+    ),
+  );
+}
 
 function memberChangedEvent() {
   return memoizedValue(memberChangedEvent, () =>
@@ -26,6 +41,16 @@ function memberChangedEvent() {
 
 /** Closed library events. Private updates identify the changed item without exposing its state. Collection events carry the collection id; a member fact carries its occurrence and native target. */
 export const LIBRARY_EVENTS = {
+  'com.rezics.library.reading-feedback.changed.v1': Type.Object({}, { additionalProperties: false }),
+  'com.rezics.library.reading-totals.changed.v1': Type.Object(
+    { subjectId: id, partition: Type.Integer({ minimum: 0, maximum: 4095 }) },
+    { additionalProperties: false },
+  ),
+  'com.rezics.library.reading-totals.applied.v1': Type.Object({ subjectId: id }, { additionalProperties: false }),
+  'com.rezics.library.reading-declaration.changed.v1': Type.Object(
+    { subjectId: id, revision: id },
+    { additionalProperties: false },
+  ),
   'com.rezics.library.bangumi.changed.v1': Type.Object(
     { operation: Type.String({ minLength: 1, maxLength: 32 }) },
     { additionalProperties: false },
@@ -48,12 +73,13 @@ export const LIBRARY_EVENTS = {
     { additionalProperties: false },
   ),
   'com.rezics.library.type-preparation.changed.v1': Type.Object({ preparationId: id }, { additionalProperties: false }),
-  'com.rezics.library.yearly-goal.changed.v1': Type.Object(
-    { year: Type.Integer({ minimum: 1, maximum: 9999 }), revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }) },
-    { additionalProperties: false },
-  ),
+  get 'com.rezics.library.yearly-goal.changed.v1'() {
+    return yearlyGoalChangedEvent();
+  },
   [PASSAGE_BOOKMARK_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
+  [READING_DAY_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.fic.changed.v1': Type.Object({}, { additionalProperties: false }),
+  'com.rezics.library.reading-match.changed.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.collection.reading.changed.v1': Type.Object(
     { collectionId: id },
     { additionalProperties: false },

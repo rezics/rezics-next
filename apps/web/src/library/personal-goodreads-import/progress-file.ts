@@ -1,3 +1,4 @@
+import { customShelves } from '@rezics/client/book-transfer';
 import * as v from 'valibot';
 import { libraryCsvRecords } from '../csv-records';
 import type { Decision, Decisions } from './decisions';
@@ -75,16 +76,6 @@ function indexSource(
   }
   if (rows.length !== total) throw new Error('Source changed');
   return { rows, positions };
-}
-
-// Goodreads custom memberships are comma-separated inside one CSV cell. Preserve case and
-// internal spaces. Never project these values, dates or assignments into portable choices.
-function customShelves(cell: string, exclusive: string | null) {
-  if (cell.length > 4096) return [];
-  const names = cell.split(',').map((name) => name.trim());
-  if (names.length > 64 || names.some((name) => !name || name.length > 256 || /[\p{Cc}\p{Cf}]/u.test(name))) return [];
-  const reserved = new Set(['read', 'currently-reading', 'to-read', exclusive?.toLowerCase()]);
-  return [...new Set(names.filter((name) => !reserved.has(name.toLowerCase())))];
 }
 
 export function sourceEvidence(csv: string, total: number) {
