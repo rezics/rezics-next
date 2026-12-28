@@ -19,9 +19,10 @@ update lists automatically. Try a small library with a static site instead.
 
 Download a [public curated ItemList](../../products/personal/collections.md#put-a-reading-list-on-another-site)
 in the site language. Use an unfiltered list that fits one complete first page
-of at most 100 entries. Give a [Hugo template](https://gohugo.io/content-management/data-sources/)
-a local JSON copy. Show each `name` linked to its `url` in `position` order.
-Key rows by occurrence `identifier`. Leave curator notes out of the published page.
+of at most 100 entries. [Generate the ordered HTML](../../../examples/opportunities/exports/README.md#render-a-public-list)
+from that file. It keeps one link per occurrence identifier, escapes titles and
+omits curator notes. Inspect the page in the site build. A [Hugo template](https://gohugo.io/content-management/data-sources/)
+can also consume the JSON directly.
 
 A library branch might fund one template. Next month have a second volunteer move a repeated
 pick and remove another. Rebuild from a fresh download. Reject the template if it

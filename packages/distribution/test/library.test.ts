@@ -52,8 +52,10 @@ test('a mirrored file can still satisfy a project after a local revision moves o
     projects: ['level'],
   });
   const moved = replaceSource(library, source('artist', ['archive/private.fbx']));
+  expect(moved.affectedProjects).toEqual([]);
   expect(moved.changes.relocated).toEqual([expect.objectContaining({ from: path, projects: ['level'] })]);
   const edit = replaceSource(moved.library, source('artist', ['archive/private.fbx'], next));
+  expect(edit.affectedProjects).toEqual(['level']);
   expect(edit.changes.changed[0]?.before.projects).toEqual(['level']);
   expect(edit.changes.changed[0]?.after.projects).toEqual([]);
   expect(trackedFiles(edit.library, 'level').files[0]?.locations).toEqual([{ source: 'studio', path: 'crate.fbx' }]);

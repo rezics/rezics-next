@@ -29,6 +29,9 @@ in order. Use each `name` as plain text and `url` for the link. Two meetings can
 same book. Keep both positions and use `identifier` to recognize each entry after a reorder.
 Review any curator notes in `description` before publishing.
 
+For a static site, [render a title and link for each occurrence](../../../examples/opportunities/exports/README.md#render-a-public-list).
+The local command leaves descriptions out of the HTML fragment.
+
 For a checklist of titles and links without notes, choose **Download Markdown** instead.
 A [complete export](../../library/portability.md#collection-exports) must fit one page.
 Both files are snapshots. Download again after a correction. Remove a withdrawn selection

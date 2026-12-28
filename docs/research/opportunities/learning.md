@@ -23,10 +23,11 @@ asks for separate prompts, outputs and use in specified cases. [UTM](https://com
 also asks for dates and revisions. For an assignment allowing AI, [choose exchanges](../../products/personal/conversations.md#take-a-text-excerpt),
 inspect the TXT and [open a private table](../../knowledge/research-table.md#keep-a-working-table)
 with the [AI use example](../../../examples/opportunities/ai-use.research-table.json).
-Give each downloaded `transcript.txt` a distinct local name. Record that name and
-the answer number **inside that file**. Each excerpt starts at #1. Enter the tool
-and date yourself. Use YYYY-MM-DD for date order. Explain the use and complete
-the course form.
+For native JSON, [generate a private TXT and table together](../../../examples/conversations/README.md#prepare-an-ai-use-appendix)
+from explicit message IDs. The command numbers only included messages and records
+a missing question as unavailable. For a Web download, give each TXT its own
+name and record the answer number inside that file. Enter the tool and date yourself.
+Use YYYY-MM-DD for date order. Explain the use and complete the course form.
 [Try two identical prompts](../../../examples/opportunities/README.md#recover-two-answers-to-the-same-prompt)
 and one omitted question. Check a [revised writing block](transfers.md#find-an-answer-left-behind-on-a-different-branch)
 against the student’s own saved copy. In the [kite parade](../../../examples/opportunities/follow-up/README.md#a-percentage-missing-its-evidence)
@@ -39,12 +40,9 @@ that needs complete AI interactions and Git history, a selected TXT cannot meet 
 with a declaration. Try this narrower option for work in existing local exports.
 
 Ask a writing centre to compare two submissions against [McMaster's Word or Excel log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook).
-Time recovery of the correct prompt after a branch. If copying dominates, try a separate local appendix
-using [paired turns](../../../apps/web/src/conversations/transcript-choices.tsx) and
-[reviewed text](../../../apps/web/src/conversations/transcript-file.ts) in the
-[preview](../../../apps/web/src/conversations/transcript-review.tsx). Leave tool, date and use
-for the student. Reject a version that guesses an omitted prompt, reveals a sibling reply
-or changes ordinary TXT. [Warwick describes why process logs](https://warwick.ac.uk/fac/cross_fac/education-academy/teaching-practice/assessment/declarations/)
+Time recovery of the correct prompt after a branch. Reject any
+[pairing](../../../apps/web/src/conversations/transcript-exchanges.ts) that guesses an omitted
+prompt or reveals an unselected reply. [Warwick describes why process logs](https://warwick.ac.uk/fac/cross_fac/education-academy/teaching-practice/assessment/declarations/)
 make poor evidence of authorship.
 
 ### Compare two wrong answers in class
@@ -482,7 +480,9 @@ organizes requests by repository and makes documents available offline.
 In an unshared notebook you own, link each request list to the right parish
 index. [Export Markdown](../../products/personal/knowledge.md#take-selected-notebook-pages-with-you)
 for tomorrow's list and index. Check the destinations and **View Markdown**.
-Selecting a parent leaves children unchecked. Unzip privately and open
+Selecting a parent leaves children unchecked. [Check the ZIP](../../../examples/opportunities/exports/README.md#inspect-markdown-before-leaving)
+for expected call numbers and unresolved recognized links. Verify the matches in context.
+Unzip privately and open
 the list in a local Markdown reader. At a second archive can you reach
 the right call number offline? Up to eight saved pages fit. Attachments
 stay behind and omitted targets may leave readable names. Keep a
@@ -532,7 +532,8 @@ heard different results on a phone after reviewing sentence times in a browser.
 describes different results with WAV and MP3. In the
 [local audio player](../../products/creation/assets.md#repeat-a-phrase),
 compare your own short WAV and MP3 at the same time and normal speed.
-Both should say “not today”. If both do, check playback on the target
+For repeat checks, [extract both passages into one WAV](../../../examples/assets/README.md#prepare-paired-listening-clips)
+using identical starts. Both should say “not today”. If both do, check playback on the target
 device before changing the lesson.
 
 Next time remove “not” from the export itself. Can the author identify the

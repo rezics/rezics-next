@@ -123,6 +123,20 @@ test('an agent can revise 100 imported visual novels and repair a moved game wit
       },
     ]);
     expect(await cli('list-backups', original.instanceId)).toEqual([snapshot]);
+    const sources = await host.automate({ command: 'check-installations', argument: { subjectId, platform: 'epic' } });
+    expect(sources.value).toMatchObject({ installations: [{ ...original, source: 'steam', matches: false }] });
+    const setups = await host.automate({ command: 'backup-setups', argument: original.instanceId });
+    expect(setups.value).toMatchObject({ snapshots: [{ id: snapshot.id, saved: null, comparison: 'unknown' }] });
+    const route = { ...original, snapshotId: snapshot.id, guide: 'B7', slot: '03' };
+    await expect(host.automate({ command: 'draft-route-note', argument: route })).rejects.toThrow('private notes');
+    const journal = await host.automate({
+      command: 'draft-route-note',
+      argument: { ...route, includePrivateNotes: true },
+    });
+    expect(journal.value).toMatchObject({
+      draft: { notes: JSON.stringify({ guide: 'B7', slot: '03', snapshotId: snapshot.id, setup: null }) },
+    });
+    expect((await host.core.visualNovelJournal.read(original.instanceId)).notes).toBe('');
     const slot = join(moved, 'saves', 'slot.save');
     await writeFile(slot, 'new local progress');
     const restore = { ...original, snapshotId: snapshot.id };

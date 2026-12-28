@@ -169,6 +169,10 @@ Check the [saved file](../applications/desktop.md#save-a-text-file) before shari
 Use the reviewed JSON to reopen an editable copy. JSON can include concealed text and
 identifying details. Check that copy separately.
 
+For a permitted assignment, [make an appendix from native JSON](../../../examples/conversations/README.md#prepare-an-ai-use-appendix).
+The local command writes a separate TXT and an editable table with each selected answer's
+position. Check the excerpts and enter your own use and verification.
+
 ## Write from selected messages
 
 While signed in, choose **Review memo** after selecting messages during import

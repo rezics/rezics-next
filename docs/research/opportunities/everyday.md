@@ -290,13 +290,12 @@ paper labels work as well. A second technician cannot see the check.
 
 ### Check that a sewing pattern correction reached the right file
 
-**Combine.** [Closet Core](https://closetcorepatterns.com/pages/errata)
+**Direct.** [Closet Core](https://closetcorepatterns.com/pages/errata)
 reports a placket length change that missed the Letter/A4 download.
 Before the next release [name each approved PDF](../../../packages/distribution/INTAKE.md#inspect-a-release)
-in local intake with `--file`. Keep the private report. Use
-[`capture --local`](../../../packages/distribution/PROJECT.md#capture-a-selection)
-for the approved and proposed files with matching relative paths.
-[Compare the projects](../../../packages/distribution/PROJECT.md#compare-an-update-or-revisit-an-older-selection).
+in local intake with `--file` or a trusted list. Keep the private report. Reuse the list
+under the proposed root with [`--against` and `--fail-on-issues`](../../../packages/distribution/INTAKE.md#recheck-a-delivery).
+Check changed paths and the approved names matching each file's bytes.
 On the first round keep one old file, then swap two variants in the
 second round. Inspect the drawings yourself. The same bytes can preserve
 an error. Prefer [FreeFileSync](https://freefilesync.org/manual.php?topic=comparison-settings)

@@ -168,6 +168,9 @@ enter the new End to enable **Play**. Press Escape in either field to cancel an 
 [Playback](../../../apps/web/src/features/asset-tools/audio/README.md#leave-time-to-answer)
 uses your selection. It records no response. Keep the times separately for your next visit.
 
+For several WAV or MP3 passages, [prepare paired clips locally](../../../examples/assets/README.md#prepare-paired-listening-clips).
+Choose start times independently for each pair. Keep the original recordings for editing.
+
 ## Compare two audio exports
 
 In **Audio player**, open the approved take, choose **Add a second local file** and open

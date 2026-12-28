@@ -6,6 +6,10 @@ created, shared and published. The current reader still needs access to the exac
 document. Membership alone cannot supply a head, and saving a draft cannot replace
 a published revision.
 
+For local review after download, [compare visitor links](../../../../examples/opportunities/exports/README.md#check-episode-links)
+or [check a notebook ZIP and compare repeated source exports](../../../../examples/opportunities/exports/README.md#inspect-markdown-before-leaving).
+These commands reuse the Web file readers and need no account.
+
 | When the person wants to… | Web guide | Start in code |
 | --- | --- | --- |
 | Write before signing in | [Try Notes](../../../../docs/products/personal/knowledge.md#try-notes-before-signing-in) | [Visitor](memo-visitor.tsx) and [shared editor](memo-composer.tsx) |
