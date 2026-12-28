@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
 import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
 import { prepareMemos } from '../../../kernel/fake/knowledge-memos';
 import { prepareNotebookDirectory } from '../../../kernel/fake/knowledge-notebook-directory';
-import { PageStory } from '../../page';
+import { sessionQueryKey } from '../../../session/browser-state';
+import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { PageStory, type PageStoryContext } from '../../page';
 
 const admitted = [
   'knowledge_memo.list',
@@ -41,7 +43,11 @@ export const Visitor: Story = {
   render: () => <PageStory visitor="Signed Out" path="/knowledge" />,
 };
 
-function screen(scenario: Parameters<typeof prepareMemos>[0], path = '/knowledge') {
+function screen(
+  scenario: Parameters<typeof prepareMemos>[0],
+  path = '/knowledge',
+  onReady?: (context: PageStoryContext) => () => void,
+) {
   const prepare = () => {
     const requests = prepareStoryServerRequests();
     const directory = prepareNotebookDirectory();
@@ -59,6 +65,7 @@ function screen(scenario: Parameters<typeof prepareMemos>[0], path = '/knowledge
       credentialMode="session"
       path={path}
       prepareFixture={prepare}
+      {...(onReady ? { onReady } : {})}
     />
   );
 }
@@ -174,6 +181,47 @@ export const PauseDraft: Story = {
   },
   render: screen('pause'),
 };
+export const BlockedDrafts: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Set aside a pinned draft, then save another. The save and first retry lose their responses. Add more text. Review each copy separately, retry the same action, retry the read and save the later typing.',
+      },
+    },
+  },
+  render: screen('offline', '/knowledge/new'),
+};
+
+function changeReader({ queryClient, router }: PageStoryContext) {
+  // Simulate another tab replacing the account while a private review is on screen.
+  const switchAccount = (event: KeyboardEvent) => {
+    if (!event.altKey || !event.shiftKey || event.code !== 'KeyU') return;
+    event.preventDefault();
+    const subject = '0192f3a0-6c1e-7b2a-9d4e-000000000182';
+    setStoryRequestContext({ visitor: 'Signed In', accountId: subject, url: router.state.location.publicHref });
+    queryClient.setQueryData(sessionQueryKey, { state: 'signed-in', subject, csrfToken: crypto.randomUUID() });
+    const reader = viewerExposureLifetime(queryClient).getSnapshot();
+    if (reader.state === 'signed-in' && reader.observation.subject === subject)
+      queryClient.setQueryData(viewerExposureQuery(reader.observation).queryKey, { subject, admitted: [] });
+  };
+  window.addEventListener('keydown', switchAccount, true);
+  return () => window.removeEventListener('keydown', switchAccount, true);
+}
+
+export const CaptureOnly: Story = {
+  parameters: {
+    admitted: ['knowledge_memo.create'],
+    docs: {
+      description: {
+        story:
+          'Set a draft aside and save a second one with capture-only access. While the editor is locked, view a copy. Press Alt+Shift+U during review to change to a different member without Notes access.',
+      },
+    },
+  },
+  render: screen('offline', '/knowledge/new', changeReader),
+};
+
 export const LostResponse: Story = {
   parameters: {
     docs: {
