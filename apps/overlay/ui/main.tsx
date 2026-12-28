@@ -40,7 +40,7 @@ function Overlay() {
   const { mode, session, interactionId, shortcut = defaultOverlayShortcut } = view;
   const heading = useRef<HTMLHeadingElement>(null);
   const focusBeforeUpdate = useRef<Element | null>(null);
-  const [selectionLost, setSelectionLost] = useState(false);
+  const [selectionNotice, setSelectionNotice] = useState('');
   const interactive = mode === 'interactive';
   const sessionId = session?.sessionId;
 
@@ -55,7 +55,7 @@ function Overlay() {
   }, []);
 
   useLayoutEffect(() => {
-    setSelectionLost(false);
+    setSelectionNotice('');
     heading.current?.focus();
   }, [interactive, sessionId, interactionId]);
 
@@ -70,10 +70,14 @@ function Overlay() {
       document.hasFocus() &&
       document.activeElement === document.body
     ) {
-      setSelectionLost(true);
+      const changedAtlas =
+        previous.getAttribute('data-destination') === 'atlas' && session?.destinations.some(({ id }) => id === 'atlas');
+      setSelectionNotice(
+        changedAtlas ? 'Atlas revision changed. Press Tab to choose again.' : 'Panel updated. Press Tab to choose again.',
+      );
       heading.current.focus();
     }
-  }, [view]);
+  }, [view, session]);
 
   useEffect(() => {
     if (!interactive || !sessionId || interactionId == null) return;
@@ -129,7 +133,7 @@ function Overlay() {
           title={session.title}
           ref={heading}
           tabIndex={-1}
-          onBlur={() => setSelectionLost(false)}
+          onBlur={() => setSelectionNotice('')}
         >
           {session.title}
         </h1>
@@ -149,10 +153,10 @@ function Overlay() {
         </div>
         <p id="pin-help">
           Clicks pass through the pinned view. <br />
-          <span hidden={selectionLost}>
+          <span hidden={!!selectionNotice}>
             Reopen with <Kbd>{overlayShortcutLabels[shortcut]}</Kbd>
           </span>
-          <span role="status">{selectionLost && 'Panel updated. Press Tab to choose again.'}</span>
+          <span role="status">{selectionNotice}</span>
         </p>
       </header>
 
@@ -163,7 +167,8 @@ function Overlay() {
               <h2>Open in browser</h2>
               {session.destinations.map((link) => (
                 <Button
-                  key={link.id}
+                  key={link.id === 'atlas' ? `atlas:${link.label}` : link.id}
+                  data-destination={link.id}
                   variant="secondary"
                   size="lg"
                   className="ui-control-lg"
