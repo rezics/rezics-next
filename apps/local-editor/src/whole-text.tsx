@@ -5,10 +5,11 @@ import { rawBoundary, textSize } from './text-window.ts';
 type Props = {
   label: string;
   source: string | null;
+  revealOnResize?: boolean;
   selection?: { from: number; to: number } | undefined;
 };
 
-export function WholeText({ label, source, selection }: Props) {
+export function WholeText({ label, source, selection, revealOnResize }: Props) {
   const count = Math.ceil((source?.length ?? 0) / textSize);
   const [page, setPage] = useState(() => {
     if (!selection || !source) return 0;
@@ -22,8 +23,19 @@ export function WholeText({ label, source, selection }: Props) {
     const selected = mark.current;
     if (!selected) return;
     const pane = selected.parentElement!;
-    pane.scrollTop = selected.offsetTop - pane.clientHeight / 3;
-  }, [page]);
+    const reveal = () => {
+      pane.scrollTop = selected.offsetTop - pane.clientHeight / 3;
+    };
+    reveal();
+    if (!revealOnResize) return;
+    // A shorter window can hide the decision that was visible in review.
+    const resize = new ResizeObserver(() => {
+      const top = selected.offsetTop - pane.scrollTop;
+      if (top < 0 || top + selected.offsetHeight > pane.clientHeight) reveal();
+    });
+    resize.observe(pane);
+    return () => resize.disconnect();
+  }, [page, revealOnResize]);
 
   function passage(text: string) {
     const from = rawBoundary(text, page * textSize);
