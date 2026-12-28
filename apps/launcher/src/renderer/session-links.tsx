@@ -60,7 +60,7 @@ export function SessionLinks({
             {offline
               ? 'Use online mode for game links.'
               : available
-                ? 'Try again or choose another link.'
+                ? 'Retry or choose another link.'
                 : session.destinations.length
                   ? 'Choose another link.'
                   : 'No game links are available.'}
