@@ -247,10 +247,10 @@ or an update to an imported calendar.
 Keep a [participant’s question](../research/product-visits/clubdesk.md) with
 one public guide and occurrence. **My progress and question** saves only on
 explicit action. [Local session operations](../../apps/web/src/library/collections/reader/collection-public-reading/session-notes.ts)
-hold up to 12 across guides in this browser. Each stores the guide and entry IDs,
+hold up to 12 readings across guides per shelf. Each stores the guide and entry IDs,
 target family and ID, guide and item titles, chapter, day, completion and up to
-500 characters of personal text. Anyone using the browser can see them. Clearing
-site data loses them. Keep these answers out of guides, prompts, links and calendars.
+500 characters of personal text. By default anyone using the browser can see its
+shared shelf. Clearing site data loses browser-only changes. Keep these answers out of guides, prompts, links and calendars.
 A reader can [reuse their question](guide-adaptation.md#reuse-a-saved-question) in a separate private
 draft by explicitly adding the text to their own note.
 
@@ -260,6 +260,38 @@ available. A failed check can be retried. Open the current reading and explicitl
 save to accept changes. Preserve completion on a date change, clear the proposed
 checkmark for a changed chapter and keep a changed target separate. Nothing
 here writes Library progress, confirms attendance or joins a discussion.
+
+#### Sync selected club readings
+
+In Lists, open **Club readings** and enable sync to use **Saved readings in my account**.
+New saves go to a separate shelf for this account. The browser shelf remains
+available to everyone using this browser, including after sign-out. Enabling sync
+never imports it. To bring over one reading, expand its browser entry and choose
+**Review for my account**. Check the current assignment. Choose **Include my
+question** only if the question is yours, then save. The [same review as a file](#carry-one-preparation-between-browsers)
+compares the public occurrence, typed target and existing answer. An earlier
+account answer can only gain a new question. Keep its completion. The browser
+original stays in place.
+
+The [reading shelf](../../apps/web/src/library/collections/reader/collection-public-reading/reading-shelf.ts)
+syncs one record per guide and occurrence, and one [calendar selection](#a-calendar-for-selected-readings)
+per guide. Keep deadlines, questions and completion independent of the curator's
+prompt, event file, discussion and Library progress. Save no route or download
+URLs. Reject signed query links in synced text. A synced snapshot grants no
+access to a reading. Check the public source again before reuse.
+
+Write the selected local shelf first, including while offline. Keep the last
+read version during editing. Incoming changes can refresh an idle editor.
+If another device changed a draft's saved copy, keep the draft for copying
+or download before reloading. Refuse stale or over-capacity writes without
+evicting another reading. Stopping sync returns to the browser shelf. It leaves local account data on
+this device. Signing out or changing accounts hides the previous account shelf.
+
+[Chrome's instructions for device data](https://support.google.com/chrome/answer/165139?hl=en)
+separate signing in from saving earlier device items. A shared browser may
+hold several readers' questions, so require a separate decision per occurrence.
+Use an [exclusive Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
+per account around comparison and local writes from either editor or sync.
 
 #### Carry one preparation between browsers
 
@@ -290,8 +322,11 @@ again. Download stops for a changed selection or a failed read. Review a moved d
 retry an interruption or uncheck an unavailable reading. The file uses the same
 all-day event per occurrence as the individual download, ordered by day.
 
-Opt in at download to remember one plan per guide in this browser. Anyone using it
-can compare or forget that plan. Keep only selected IDs, titles, chapters and days,
+Opt in at download to remember one plan per guide. By default anyone using
+this browser can compare or forget that plan. With [sync enabled](#sync-selected-club-readings)
+the choice applies to the account. **Review this browser’s plan** rechecks
+one older plan. Choose its readings and explicitly save or replace the account
+plan at download. The original stays on this browser. Keep only selected IDs, titles, chapters and days,
 the comparison range and visible occurrence IDs in it. **Compare saved plan**
 offers newly visible readings separately. A skipped reading is not a new one.
 Replacement needs another explicit choice. Forgetting leaves imported events intact.

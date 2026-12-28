@@ -1,6 +1,7 @@
 import { sameResource } from '@rezics/operations/resource';
 import { CopyReadingChoices, CopyReadingContext, CopyReadingNote, type ReadingDraft } from './collection-copy-reading';
 import { guideWindow, type GuideReview } from './collection-guide-review';
+import { useGuideShelf } from '../reader/collection-public-reading/use-reading-shelf';
 import { GuideQuestion, guideQuestions, sameGuidePair } from './collection-guide-question';
 import { GuideChoices } from './collection-guide-choices';
 import { guideLabels } from './collection-guide-labels';
@@ -60,6 +61,7 @@ type Review = {
   window: SourceWindow;
   selection: CollectionCopySelection;
   preview: CollectionCopyPreview;
+  questionShelf?: string | null;
   questions?: ReadonlyMap<string, string>;
   credential: string;
   csrfToken: string;
@@ -85,6 +87,7 @@ function PrivateCopyVisit({
   onGuideTitle,
   onDraftChange,
 }: Props & { owner: ReturnType<typeof useCollectionOwnerCurrent> }) {
+  const shelf = useGuideShelf(!!planId);
   const locale = getLocale();
   const labels = collectionPrivateCopyLabels(locale);
   const titleId = useId();
@@ -346,7 +349,9 @@ function PrivateCopyVisit({
         setReview({
           window: sourceWindow,
           selection: ordered,
-          ...(guide ? { questions: guideQuestions(guide, ordered) } : {}),
+          ...(guide && (!shelf || shelf === viewer)
+            ? { questionShelf: shelf, questions: guideQuestions(guide, ordered, shelf) }
+            : {}),
           preview: result.preview,
           credential: result.credential,
           csrfToken,
@@ -529,7 +534,8 @@ function PrivateCopyVisit({
                     const row = rows.find((row) => row.id === id)!;
                     const draft = drafts.get(id)!;
                     const original = guide?.readings.find((item) => item.current?.id === id);
-                    const question = currentReview.questions?.get(id);
+                    const question =
+                      currentReview.questionShelf === shelf ? currentReview.questions?.get(id) : undefined;
                     const editNote = (note: string) => changeDraft(id, { ...draft, note });
                     const occurrence = planId ? guideText.draft + ' ' + (index + 1) : undefined;
                     return (
@@ -566,11 +572,12 @@ function PrivateCopyVisit({
                             {expanded && guide && occurrence && question && (
                               <GuideQuestion
                                 occurrence={occurrence}
+                                account={!!shelf}
                                 question={question}
                                 note={draft.note}
                                 change={editNote}
                                 checkPair={() => loadGuide(undefined, id)}
-                                currentQuestion={() => guideQuestions(guide, currentReview.selection).get(id)}
+                                currentQuestion={() => guideQuestions(guide, currentReview.selection, shelf).get(id)}
                               />
                             )}
                           </div>
