@@ -7,9 +7,9 @@ import { CataloguePageNavigation } from '../../search/catalogue-page-navigation'
 import { useStudyText } from './reading-sync';
 import type { PassageKey } from './passage-directory-read';
 import { gradeLabel, studyReference } from './study-content';
-import { logLimit, passageId, type Deck, type StudyCard } from './study-deck';
+import { logLimit, type Deck, type StudyCard } from './study-deck';
 import { midnightAfter, reviewLog, type Period } from './study-log';
-import { round, type Practice } from './study-practice';
+import { PracticeStart, round, type Practice } from './study-practice';
 
 type Props = {
   deck: Deck;
@@ -60,24 +60,31 @@ export function StudyLog({ deck, current, locale, busy, cancel, record, open, st
       {sync?.log.replace('{count}', String(logLimit)) ?? m.study_log_scope({ limit: logLimit })}
     </p>
   );
+  const selected = log && only && current ? [current] : cards;
+  const { recent, missed, misses, questions, unlogged } = reviewLog(selected, log ?? [], period, now);
+  const gap = unlogged && (
+    <span className="block font-normal text-muted-foreground">
+      {unlogged === 'misses' ? m.study_log_missing_misses() : m.study_log_missing_reviews()}
+    </span>
+  );
+  const practiceTotals = (unlogged === 'misses' || ranked) && (
+    <PracticeStart cards={selected} busy={busy} move={start} logMatches={missed.length} />
+  );
   if (!log)
     return (
       <>
         {title}
         {scope}
-        <Button className={control} disabled={busy} onClick={() => record(true)}>
-          {m.study_log_enable()}
-        </Button>
+        {gap}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button className={control} disabled={busy} onClick={() => record(true)}>
+            {m.study_log_enable()}
+          </Button>
+          {practiceTotals}
+        </div>
       </>
     );
 
-  const { recent, missed, misses, questions } = reviewLog(
-    cards,
-    log,
-    period,
-    now,
-    only && current ? passageId(current.target) : undefined,
-  );
   const pages = Math.ceil((ranked ? missed.length : recent.length) / pageSize);
   const visible = Math.max(1, Math.min(page, pages));
   const offset = (visible - 1) * pageSize;
@@ -124,24 +131,28 @@ export function StudyLog({ deck, current, locale, busy, cancel, record, open, st
       )}
       <p ref={summary} tabIndex={-1} role="status" className="scroll-mt-24 font-medium tabular-nums">
         {m.study_log_summary({ grades: recent.length, cards: questions, misses })}
+        {gap}
       </p>
       <div className="flex flex-wrap items-center gap-1">
         {filter(m.study_log_recent(), !ranked, () => setRanked(false))}
         {filter(m.study_log_missed(), ranked, () => setRanked(true))}
-        {!!missed.length && (
-          <Button
-            className={control}
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              const keys = missed.map(({ latest }) => latest.key);
-              start(round(keys, { kind: 'missed', keys }));
-            }}
-          >
-            {m.study_log_practice({ count: missed.length })}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-1 empty:hidden">
+          {!!missed.length && (
+            <Button
+              className={control}
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                const keys = missed.map(({ latest }) => latest.key);
+                start(round(keys, { kind: 'missed', keys }));
+              }}
+            >
+              {m.study_log_practice({ count: missed.length })}
+            </Button>
+          )}
+          {practiceTotals}
+        </div>
       </div>
       {rows.length ? (
         <ol className="divide-y">
@@ -171,8 +182,8 @@ export function StudyLog({ deck, current, locale, busy, cancel, record, open, st
             </li>
           ))}
         </ol>
-      ) : (
-        <p>{ranked ? m.study_log_none_missed() : m.study_log_empty()}</p>
+      ) : unlogged === 'misses' ? null : (
+        <p>{recent.length ? m.study_log_none_missed() : m.study_log_empty()}</p>
       )}
       {pages > 1 && (
         <CataloguePageNavigation
@@ -192,28 +203,24 @@ export function StudyLog({ deck, current, locale, busy, cancel, record, open, st
         />
       )}
       <div className="flex flex-wrap items-center gap-2 border-t pt-2">
-        {confirm ? (
-          <>
-            <p role="alert">
-              {m.study_log_confirm()} {sync?.changes}
-            </p>
-            <Button
-              variant="destructive"
-              className={control}
-              disabled={busy}
-              onClick={() => {
-                setConfirm(false);
-                record(false);
-              }}
-            >
-              {m.study_log_clear()}
-            </Button>
-            <Button variant="ghost" className={control} onClick={() => setConfirm(false)}>
-              {m.action_cancel()}
-            </Button>
-          </>
-        ) : (
-          <Button size="sm" variant="ghost" className={control} disabled={busy} onClick={() => setConfirm(true)}>
+        {confirm && (
+          <p role="alert">
+            {m.study_log_confirm()} {sync?.changes}
+          </p>
+        )}
+        <Button size="sm" variant="ghost" className={control} disabled={busy} onClick={() => setConfirm(!confirm)}>
+          {confirm ? m.action_cancel() : m.study_log_clear()}
+        </Button>
+        {confirm && (
+          <Button
+            variant="destructive"
+            className={control}
+            disabled={busy}
+            onClick={() => {
+              setConfirm(false);
+              record(false);
+            }}
+          >
             {m.study_log_clear()}
           </Button>
         )}

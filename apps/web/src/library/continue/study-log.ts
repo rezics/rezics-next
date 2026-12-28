@@ -83,22 +83,27 @@ export function midnightAfter(time: number) {
   return new Date(time).setHours(24, 0, 0, 0);
 }
 
-export function reviewLog(cards: StudyCard[], log: Decision[], period: Period, now: number, only?: string) {
+export function reviewLog(cards: StudyCard[], log: Decision[], period: Period, now: number) {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   if (period === 'week') start.setDate(start.getDate() - 6);
   const end = midnightAfter(now);
-  const byKey = new Map(cards.map((card) => [passageId(card.target), card]));
+  // Compare each card to the whole retained log. A missing grade has no known date or cause.
+  const byKey = new Map(
+    cards.map((card) => [passageId(card.target), { card, reviews: card.reviews, misses: card.misses }]),
+  );
   const totals = new Map<string, { card: StudyCard; latest: Decision; misses: number; reviews: number }>();
   const recent = [];
   let misses = 0;
   // Log order preserves separate taps even with identical timestamps or a clock correction.
   for (const entry of log) {
     const { key, at, grade } = entry;
-    if (only && key !== only) continue;
+    const remaining = byKey.get(key);
+    if (!remaining) continue;
+    remaining.reviews--;
+    if (grade === 'again') remaining.misses--;
     if (period !== 'all' && (at < start.getTime() || at >= end)) continue;
-    const card = byKey.get(key);
-    if (!card) continue;
+    const { card } = remaining;
     recent.push({ card, entry });
     const total = totals.get(key) ?? { card, latest: entry, reviews: 0, misses: 0 };
     total.reviews++;
@@ -109,5 +114,11 @@ export function reviewLog(cards: StudyCard[], log: Decision[], period: Period, n
     totals.set(key, total);
   }
   const missed = [...totals.values()].filter((total) => total.misses).sort((a, b) => b.misses - a.misses);
-  return { recent, missed, misses, questions: totals.size };
+  const remaining = [...byKey.values()];
+  const unlogged = remaining.some((item) => item.misses > 0)
+    ? 'misses'
+    : remaining.some((item) => item.reviews > 0)
+      ? 'reviews'
+      : undefined;
+  return { recent, missed, misses, questions: totals.size, unlogged };
 }

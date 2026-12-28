@@ -128,8 +128,8 @@ return. [Why use a visit?](../../../../../docs/research/product-visits/studydefe
 ## Review log
 
 From the schedule, open **Review log**. Recording starts only when you turn it on
-for this deck. A card's review and miss totals can include earlier
-work and imports. The log starts empty even when a question has a hundred reviews.
+for this deck. The log starts empty even when a card has a hundred reviews.
+Once enabled, the log follows the [deck's sync setting](#sync-the-study-deck).
 
 - **Grades** counts each saved choice on a due question, including in **Grade due**.
   **Cards** counts distinct questions by source. **Missed** counts **Again** choices.
@@ -137,26 +137,36 @@ work and imports. The log starts empty even when a question has a hundred review
   question, revealing, setting aside or finishing ungraded practice records nothing.
 - **Latest first** follows the order of decisions. **Today** and **Last 7 days** use
   the current device time zone and include today. A day starts at local midnight.
-  **All saved grades** reaches the last 256 choices across the deck, including repeats.
-  **This question only** narrows those results to the card open on the schedule.
+  Every filter starts from **All saved grades**, at most the last 256 recorded
+  choices across the deck, including retries. Even today's first miss can fall
+  outside that limit. **This question only** narrows the results to the open card.
 - **Most missed** ranks cards with at least one miss in the filtered log by number of
   misses, then most recent review. Its counts and latest grade cover that range.
   Choose a row to return to the question with the answer hidden. **Practice these
   misses** rehearses each matching card once across all pages, in that order.
   Grades and dates stay unchanged. **Back to schedule** leaves the round.
+- Card totals can include reviews from before recording, from a file or beyond
+  the limit. A note beside the counts tells you when the log lacks dates for
+  reviews or misses. You cannot tell which week they belong to. When **Most missed**
+  leaves out a card with a miss, **Practice all missed cards** uses the
+  [card totals](#practice-missed-cards) across dates. It respects **This question
+  only**. You can also reach those extra cards from **Latest first** when
+  misses lack dates, or practise from the whole deck with recording off.
 - Entries contain the bookmark key, grade and device time. Questions show today's
   wording after edits. A withdrawn passage or deleted bookmark leaves a question
   you can repair or remove. Revealing checks access again. Removing a card,
-  changing its source or replacing it from a file drops its entries. **Undo last
-  change** restores the prior log alongside the cards, even at the limit.
+  changing its answer or source, or replacing it from a file drops its entries.
+  **Undo last change** restores the prior log alongside the cards, even at the limit.
 - **Clear log and turn off** requires confirmation. This erases all entries for
-  this reader here, including from the available Undo. The schedule and totals
-  stay intact. Other open tabs may display an older copy until refreshed.
-  A stale tab cannot save changes over the cleared log.
+  this reader, including from the available Undo. Clearing also syncs when enabled.
+  The schedule and totals stay intact. Other open tabs may show an older copy
+  until refreshed. A stale tab cannot save changes over the cleared log.
 
-[The log](study-log.ts) shares the versioned deck write. A view scans up to 256
-cards and 256 entries, sorts missed cards in O(n log n) and renders six rows
-per page. It requests no titles or passages. [Comparison and limits](../../../../../docs/research/product-visits/studymemory.md)
+[The log](study-log.ts) compares each selected card's counters with all retained
+grades for its key before filtering by date. A full log alone cannot establish
+a gap. A view scans up to 256 cards and 256 entries, sorts missed cards in
+O(n log n) and renders six rows per page. It requests no titles or passages.
+[Comparison and limits](../../../../../docs/research/product-visits/studymemory.md)
 
 ## Choose cards
 
