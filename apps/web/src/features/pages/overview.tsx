@@ -1,7 +1,7 @@
 import { characterChaptersHref } from '../catalogue/character-work-visit/chapter-link';
 import { characterTrailCopy } from '../../books/reader/character-trail-copy';
 import type { Locale } from '../../paraglide/runtime.js';
-import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/overview';
+import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/related-visit';
 import { placedReviewsHref } from './subject-community-navigation';
 import { relationTargetHref } from './edition-work';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
