@@ -39,13 +39,13 @@ keyboard, choose **Save place** first and pick a line by character number.
 Reopen the copy to resume at the underlined word. **Text size** applies
 to other copies in this profile too. Turning a page moves your place to
 the new part. Visiting a highlight keeps it. Choose **Saved place** to
-return.
+return. If you opened the line picker for **Save place** or **Highlight**,
+**Cancel** or Escape returns to the same view of the article.
 
 Choose **Mark read & return** to finish and continue down the filtered list.
 You can also **Mark read** from the list. Use **Undo** right away, or go to
 **Read → Reopen** later to keep reading from the same word. Only **Mark
-unread & restart** resets the place while keeping the copy in the queue. If you opened the line picker for **Save place** or **Highlight**,
-**Cancel** or Escape returns to the same view of the article.
+unread & restart** resets the place while keeping the copy in the queue.
 
 If interrupted while writing a highlight note, choose **Keep draft** or
 wait for the save message before closing. Open the reader and choose

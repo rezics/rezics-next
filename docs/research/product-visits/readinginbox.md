@@ -45,3 +45,19 @@ requires a fresh decision.
 Use the existing sparse queue index and bounded pages. A reading state
 or length filter runs before the page fills. The queue, highlights and
 private drafts remain in the same device copy.
+
+## Walking the queue
+
+I used the Connect library tab in isolated Chromium with 98 fictional
+copies in device storage. I added a 39,328-character walk, filtered by
+the Estuary tag and **Unread**, and saved “reeds” in Part 37. On return,
+focus moved to the next article, which shared the walk's address. **In
+progress** found just the walk and reopened at Character 22.
+
+I highlighted the line about alders and added a private note. At 360 px
+I used the keyboard to finish from **To read**. The tag stayed in place
+and the next article took focus. Undo brought the walk back. After marking
+it read again, reopening and reloading, the same word and note remained.
+A newer edit to the second copy blocked a stale completion and survived.
+The visit used the real device store and reader with simulated inputs.
+It did not involve a signed-in browser or installed extension.
