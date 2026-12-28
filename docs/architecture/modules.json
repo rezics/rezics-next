@@ -981,7 +981,8 @@
         "services/kernel/src/content/about-post.ts",
         "services/kernel/src/content/feed-routes.ts",
         "services/kernel/src/content/runtime.ts",
-        "services/kernel/src/content/turnstile.ts"
+        "services/kernel/src/content/turnstile.ts",
+        "services/kernel/src/content/zone-presentation-media.ts"
       ]
     },
     {
@@ -999,6 +1000,7 @@
         "services/kernel/src/atlas/events.ts",
         "services/kernel/src/content/contract/hosted-chapters-limits.ts",
         "services/kernel/src/content/contract/index.ts",
+        "services/kernel/src/content/contract/zone-image-slots.ts",
         "services/kernel/src/rating/events.ts",
         "services/kernel/src/rating/question-scale.ts",
         "services/kernel/src/templates/events.ts"

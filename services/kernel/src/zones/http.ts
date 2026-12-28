@@ -42,7 +42,7 @@ import {
 } from './page-continuation.ts';
 import { readStaticZonePage, readZoneSubjects } from './page-runtime.ts';
 import type { ZoneBookContentPort } from './book-content-port.ts';
-import { bindZonePresentationMedia, type ZonePresentationMediaPort } from './adapters/presentation-media.ts';
+import type { ZonePresentationMediaPort } from './adapters/presentation-media.ts';
 import { createZoneResourceAccess } from './adapters/index.ts';
 import {
   bindZoneResourceAccess,
@@ -124,9 +124,8 @@ function ensureZoneCollectionPort() {
 function ensureZoneResourceApplication(media: ZonePresentationMediaPort): ZoneResourceApplication {
   const existing = tryZoneResourceApplication();
   if (existing) return existing;
-  bindZonePresentationMedia(media);
   const access = tryZoneResourceAccess() ?? bindZoneResourceAccess(createZoneResourceAccess());
-  return bindZoneResourceApplication(createZoneResourceApplication(access));
+  return bindZoneResourceApplication(createZoneResourceApplication(access, media));
 }
 
 /** Resource routes and the one common-page composition over native source owners. */

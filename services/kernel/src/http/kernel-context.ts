@@ -16,7 +16,6 @@ import {
 } from '../semantic/adapters/index.ts';
 import { bindContextAccess } from '../semantic/context-access-port.ts';
 import * as zoneMedia from '../content/zone-presentation-media.ts';
-import { bindZonePresentationMedia } from '../zones/adapters/presentation-media.ts';
 import { createZoneResourceAccess } from '../zones/adapters/index.ts';
 import {
   bindZoneResourceAccess,
@@ -72,8 +71,9 @@ import type { KernelDependencies } from './kernel.ts';
 export function prepareKernel(dependencies: KernelDependencies) {
   bindOrdinaryContentLifecycle(nativeContentLifecycle());
   bindContextAccess(nativeContextAccess());
-  bindZonePresentationMedia(zoneMedia);
-  bindZoneResourceApplication(createZoneResourceApplication(bindZoneResourceAccess(createZoneResourceAccess())));
+  bindZoneResourceApplication(
+    createZoneResourceApplication(bindZoneResourceAccess(createZoneResourceAccess()), zoneMedia),
+  );
   bindPageApplication(createPageApplication(createNativePagePorts()));
   const contentRuntime = ensureContentApplication({
     ...(dependencies.clock ? { clock: dependencies.clock } : {}),

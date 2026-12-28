@@ -5,13 +5,9 @@ import { authoritativeTimeValue, currentCommand, type CommandTransaction } from 
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import type { Access, AccessCheck, AccessClient, Actor } from '../request/access.ts';
+import { zoneImageSlots } from './contract/zone-image-slots.ts';
 import claim from './claim-zone-presentation-media.sql';
 import read from './zone-presentation-media.sql';
-
-export const zoneImageSlots = [
-  { field: 'avatarMediaId', slot: 'avatar', purpose: 'zone-avatar', width: 128 },
-  { field: 'headerArtworkMediaId', slot: 'headerArtwork', purpose: 'zone-header-artwork', width: 640 },
-] as const;
 
 type Field = (typeof zoneImageSlots)[number]['field'];
 type ConfiguredImages = Pick<ZoneConfiguration, Field>;

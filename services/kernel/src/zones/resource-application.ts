@@ -1,5 +1,6 @@
 /** Constructed Zone resource command and read application over the Zone-owned Access port. */
 
+import type { ZonePresentationMediaPort } from './adapters/presentation-media.ts';
 import { createZoneCommands, zoneIfMatch, type ZoneCommandDependencies } from './resource-commands.ts';
 import { createZoneReads, requireZoneAccount, type ZoneReadDependencies } from './resource-reads.ts';
 import {
@@ -28,15 +29,18 @@ export type ZoneResourceApplication = {
 let bound: ZoneResourceApplication | undefined;
 
 /** Use cases over the Zone-owned Access port. Native Access is never imported here. */
-export function createZoneResourceApplication(port: ZoneResourceAccessPort): ZoneResourceApplication {
+export function createZoneResourceApplication(
+  port: ZoneResourceAccessPort,
+  media: ZonePresentationMediaPort,
+): ZoneResourceApplication {
   return Object.freeze({
     access: port,
     runtime(dependencies: ZoneResourceRuntimeDependencies): ZoneResourceRuntime {
       const boundDependencies = { ...dependencies, ports: port } satisfies ZoneCommandDependencies &
         ZoneReadDependencies;
       return Object.freeze({
-        commands: createZoneCommands(boundDependencies),
-        reads: createZoneReads(boundDependencies),
+        commands: createZoneCommands(boundDependencies, media),
+        reads: createZoneReads(boundDependencies, media),
       });
     },
     requireAccount: requireZoneAccount,
@@ -64,9 +68,7 @@ export function unbindZoneResourceApplication(): void {
 }
 
 export function requireZoneResourceRuntime(dependencies: ZoneResourceRuntimeDependencies): ZoneResourceRuntime {
-  return (bound ?? createZoneResourceApplication(tryZoneResourceAccess() ?? zoneResourceAccess())).runtime(
-    dependencies,
-  );
+  return zoneResourceApplication().runtime(dependencies);
 }
 
 /** Both directions use the same current Zone visibility and document disclosure as a native page read. */

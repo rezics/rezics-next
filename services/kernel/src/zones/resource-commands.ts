@@ -32,7 +32,7 @@ import type {
 import { duplicateLayout } from './duplicate-layout.ts';
 import { zoneReadable } from './resource-projection.ts';
 import { requireZoneAccount, zoneIdentity, zoneOwned } from './resource-reads.ts';
-import { zoneImages, zonePresentationMedia } from './adapters/presentation-media.ts';
+import { zoneImages, type ZonePresentationMediaPort } from './adapters/presentation-media.ts';
 import {
   compareAndSetZone,
   hasZoneOwnerRole,
@@ -132,7 +132,7 @@ function validateConfiguration(
 }
 
 /** Native create, configure, publish, delete, restore, takedown and platform lifecycle. Access is the bound port. */
-export function createZoneCommands(dependencies: ZoneCommandDependencies) {
+export function createZoneCommands(dependencies: ZoneCommandDependencies, media: ZonePresentationMediaPort) {
   const { pool, access, tokens, clock } = dependencies;
   const ports = dependencies.ports ?? zoneResourceAccess();
   const collections = zoneCollectionReads({ pool, access: access as Access, tokens });
@@ -493,8 +493,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
           const updated = await compareAndSetZone(tx, row, next, { at, transactionId: command.transactionId });
           if (!updated) throw new ProblemError('precondition_failed');
           if (operation === 'configure') {
-            const { claimZonePresentationMedia } = zonePresentationMedia();
-            await claimZonePresentationMedia(tx, resource, row.configuration, updated.configuration!);
+            await media.claimZonePresentationMedia(tx, resource, row.configuration, updated.configuration!);
           }
           const event = {
             configure: 'configured',
@@ -505,7 +504,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
             release_takedown: 'takedown_released',
           }[operation];
           return {
-            value: { zone: { ...zoneOwned(updated), ...(await zoneImages(tx, updated)) } },
+            value: { zone: { ...zoneOwned(updated), ...(await zoneImages(media, tx, updated)) } },
             events: [{ type: `com.rezics.zone.${event}.v1`, subject: id, data: { id, revision: updated.revision } }],
           };
         },
