@@ -12,7 +12,7 @@ Choose the artifact according to the record that needs to move.
 | --- | --- |
 | [One Book’s status](../../apps/web/src/library/records.md#export-one-books-reading-status) | An editable statement of displayed title, Subject ID and Type, state ID and localized label. It omits account identity, personal notes, history, progress and profile pin. No live access or authority to import, rate, follow or edit travels with it. |
 | [Selected shelf inventory](../../apps/web/src/library/shelf/README.md#download-a-shelf-inventory) | A local UTF-8 CSV of up to 100 selected entries with exact subject IDs and optional type, edition details, status and dates. For personal spreadsheets. It carries no recovery or provider import contract. |
-| [Personal Library export](export.md) | The authenticated canonical v1 archive with 22 sections, accepted pins, supported native facts and explicit omissions. It covers neither a whole account nor financial entitlements. |
+| [Personal Library export](export.md) | The authenticated canonical v1 archive with 23 sections, accepted pins, supported native facts and explicit omissions. It covers neither a whole account nor financial entitlements. |
 | [Journal export](journal-export.md) | Private annotations, accepted source observations and occurrence journals within the same archive. |
 | [Passage notebook](passage-notebook.md) | A separate v1 bookmark file for selected recovery, up to 128 bookmarks within 512 KiB. It carries no reading entitlement. |
 | [Collection exports](#collection-exports) | An admitted list as an ItemList or a public Markdown checklist. Neither carries private predicates or private Library facts. |

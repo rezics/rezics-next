@@ -1,4 +1,5 @@
 import { collectionTargetSchema } from '../resource/schemas.ts';
+import { FicItemSchema } from '@rezics/operations/fic';
 import { hostedReadingId, hostedReadingDigest } from './hosted-reading-schema.ts';
 import { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -223,6 +224,7 @@ function exportRecord() {
       },
       closed,
     ),
+    t.Object({ section: t.Literal('fic'), ...FicItemSchema.properties }, closed),
     hostedReadingRecord,
     annotationRecord,
     provenanceRecord,

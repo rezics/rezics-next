@@ -4,6 +4,9 @@ A person can be halfway through a reread while their saved status still says **F
 The status describes their choice about the work. The current session describes this particular
 reading. A previous completion still contributes to their diary and statistics.
 
+A [private Fic record](fic.md) can start with a personal label alone. It has its own reading history.
+A reference to a Subject leaves the reader's Subject status, sessions, diary and public ratings unchanged.
+
 ## Personal facts and profile meaning
 
 One account has at most one explicit state per stored Subject. Labels, progress sessions, Copies,

@@ -4287,6 +4287,32 @@ CREATE TABLE library.geo_subscription (
     CONSTRAINT geo_subscription_route_subscription_id_key UNIQUE (route, subscription_id)
 );
 
+-- One chosen version per private record. Posts contribute only opaque return references.
+CREATE TABLE library.fic (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    id uuid NOT NULL,
+    revision integer DEFAULT 1 NOT NULL CHECK (revision > 0),
+    draft jsonb NOT NULL,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    PRIMARY KEY (route, account_id, id),
+    CHECK (route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)),
+    CHECK (route = get_byte(uuid_send(id), 10) * 256 + get_byte(uuid_send(id), 11)),
+    CHECK (jsonb_typeof(draft)='object' AND draft ? 'label' AND octet_length(draft::text) <= 40960
+           AND (NOT (draft ? 'postIds') OR jsonb_array_length(draft->'postIds') <= 32)
+           AND (NOT (draft ? 'readings') OR jsonb_array_length(draft->'readings') <= 64))
+);
+CREATE TABLE library.fic_post (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    PRIMARY KEY (route, account_id, id, post_id),
+    FOREIGN KEY (route, account_id, id) REFERENCES library.fic(route, account_id, id) ON DELETE CASCADE
+);
+CREATE INDEX fic_post_return ON library.fic_post (route, account_id, post_id, id);
+
 CREATE TABLE library.hosted_reading (
     route integer NOT NULL,
     account_id uuid NOT NULL,
@@ -7516,6 +7542,9 @@ CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.
     FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
 
 CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.fact_source_head
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.fic
     FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
 
 CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.hosted_reading
