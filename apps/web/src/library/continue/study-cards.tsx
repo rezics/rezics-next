@@ -222,7 +222,8 @@ export function useStudyCards({
       return;
     }
     focus.current = false;
-    const node = panel.current.querySelector('textarea') ?? panel.current;
+    const node =
+      draft?.browsing !== undefined ? panel.current : (panel.current.querySelector('textarea') ?? panel.current);
     node.focus({ preventScroll: true });
     if (draft?.browsing !== undefined || mode === 'copied' || mode === 'log' || mode === 'held') {
       panel.current.scrollIntoView({ block: 'start' });

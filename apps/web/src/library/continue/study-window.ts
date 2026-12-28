@@ -21,7 +21,7 @@ export function sameRange(left?: StudyRange, right?: StudyRange) {
 export function studyAnswer(result: PassageResult, range?: StudyRange): PassageResult {
   if (result.state !== 'answer') return result;
   const { excerpt, section } = result;
-  if (!section || !excerpt.trim()) return { state: 'withheld' };
+  if (!section) return { state: 'withheld' };
   if (!range) return result;
   const { start, end, fingerprint } = range;
   const points = Array.from(excerpt);
