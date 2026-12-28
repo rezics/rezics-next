@@ -9,7 +9,6 @@ import {
   libraryChoices,
   libraryCopyKindLabel,
   libraryCopyStatusLabel,
-  libraryProfile,
   libraryStateLabel,
   localizedLibraryLabel,
   libraryStateRole,
@@ -17,6 +16,7 @@ import {
   libraryUnitPresentation,
   localizedUnitPresentation,
 } from '../src/library/profiles.ts';
+import { libraryProfile } from '../src/library/released-profile.ts';
 
 const currentProfile: LibraryProfile = {
   id: 'reading-v2',

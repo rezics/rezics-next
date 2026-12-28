@@ -377,7 +377,7 @@ test('the unprofiled label story loads the same complete subject and localized t
   const { unprofiledSubjectId } = await import('../src/kernel/fake/library-unprofiled-subject');
   const { loadSubject } = await import('../src/subject/load-subject');
   const { loadSubjectPage, subjectBody, subjectPageTitle } = await import('../src/features/pages/subject');
-  const { libraryProfile } = await import('../src/library/profiles');
+  const { libraryProfile } = await import('../src/library/released-profile');
   const { default: definitions } = await import('../src/kernel/recorded/definitions-release.json');
   const client = createKernelClient('https://kernel.example.test', { fetch: createStoryRecordedKernelFetch() });
   expect(
