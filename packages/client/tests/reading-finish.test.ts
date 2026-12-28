@@ -45,8 +45,8 @@ test('a lost journal reply replays the same reviewed import even when its sessio
   const writes = sent.filter((request) => request.method !== 'GET');
   const commands = [
     { ...target, mode: 'scalar_amount', unit: 'page', onlyIfNoHistory: true },
-    { revision: 1 },
-    journal,
+    { revision: 1, onlyIfNoOtherHistory: true },
+    { ...journal, onlyIfNoOtherHistory: true },
   ];
   expect(await Promise.all(writes.map((request) => request.json()))).toEqual([...commands, ...commands]);
   const headers = [keys.start, keys.complete, keys.journal].map((key) => JSON.stringify(key));

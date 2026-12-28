@@ -76,10 +76,27 @@ All four choices start off. The source stays local until the relevant choice is 
 
 A rating or reflection alone can fill an empty journal field on a single verified completion with the
 same full date. Nothing overwrites an existing value. Check multiple sessions, version-linked readings,
-different dates and conflicting values in History. Fresh starts use `onlyIfNoHistory: true` and require
-both create and list access. Under the owner and subject lock, any non-retired session on the exact
-stored ID blocks a second start. A redirect requires a fresh choice. History on a different original
-ID after a catalogue merge is separate. Ordinary manual rereads remain available outside transfer.
+different dates and conflicting values in History. A shelf or label can still succeed separately.
+
+For example, a reader finished Work W using Edition E and then imports the ISBN of E. The transfer
+holds the reading, score and reflection for review even if the dates match. It leaves the original
+reading on W and adds no second completion to the report. This also works in reverse when a guarded
+start names W with version E after a reading directly on E. Active and abandoned sessions count
+as history until retired.
+
+On every attempt, request `checkHistory=VERSION` on the exact subject page of
+`GET /v1/progressSessions`. Require `hasVersionHistory: false` before using the page. The flag checks
+all retained sessions with that version, independently of paging. The list itself still returns only
+direct readings. A guarded start uses `onlyIfNoHistory: true`. Completion and journal writes use
+`onlyIfNoOtherHistory: true` to [recheck both IDs](../../services/kernel/src/library/cost-progress.md#session-start)
+and exclude only the session being completed or dated. All guarded commands require list access
+alongside create or update, including on replay. A conflict sends the reading back to History.
+
+A redirect requires a fresh choice. Before changing the matched edition or importing after a
+catalogue merge, check History for the original ID. A work with no recorded version and a different
+printing can each represent a separate reading. The report counts retained occurrences. Neither
+the title nor a shared finish date proves that two readings are the same. Record intentional rereads
+outside transfer.
 
 **Pause** stops after the current request. **Resume** continues from the first unacknowledged group.
 A fresh read can recognize an Entry or membership even if the previous reply was lost. Stable command
@@ -148,7 +165,7 @@ rows take 125 preview requests even with large private reviews. The visit retain
 matches and decisions and mounts at most eight rows at a time. Confirmation sends groups of up to
 eight shelf choices, four dated choices or one edition with up to eight labels. Larger label sets
 use successive chunks. Without retries each group takes up to two native previews, one review per
-missing entry and one entry apply. Each new dated reading adds a session list and eight finish
+missing entry and one entry apply. Each new dated reading adds a session list and seven finish
 calls. A label chunk costs up to 34 calls, including readback.
 
 A thousand new dated readings without labels take 250 apply groups and 3,250 write requests.
@@ -163,8 +180,8 @@ match and repeated book, then enable all four options and resume. Expect 995 add
 skipped, two with omitted fields, 993 reported 2024 readings, 331 scores, one reflection and 51 label
 memberships. On a second import expect 996 kept and the same details. The
 [native journey](../../services/kernel/test/library/list-import-goodreads-http.test.ts) covers a lost
-completion response, another provider naming the same edition, the reported year and unchanged
-public facts. [Guarded start coverage](../../services/kernel/test/library/profile-session-command.test.ts)
+completion response, another provider naming the same edition, a dated work linked to an ISBN
+edition, the reported year and unchanged public facts. [Guarded start coverage](../../services/kernel/test/library/profile-session-command.test.ts)
 exercises competing requests, access and replay.
 
 ## Native preview and page-by-page Goodreads review
@@ -293,7 +310,9 @@ continuation, known profile meaning and current recording support. Preserve any 
 including partial dates. A supplied start must be a complete day on or before the proposed finish.
 
 Saving repeats the check, then sends a separate [journal correction](../../apps/web/src/library/activity/README.md#journal-and-history-reading)
-with the observed journal revision and one request key. It never starts or completes a session.
+with the observed journal revision, `onlyIfNoOtherHistory: true` and one request key. The guarded
+write also checks readings linked by version and all other non-retired sessions, including those
+absent from the completed page. It never starts or completes a session.
 Discovery and correction are separate operations. A concurrent completion cannot redirect this
 write to another session. Read the exact completion and journal again before reporting success.
 Keep the dialog open to retry a lost response with the original request after rechecking.

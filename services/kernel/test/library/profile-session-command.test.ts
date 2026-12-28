@@ -278,14 +278,31 @@ test('guarded session starts serialize the first occurrence and replay only with
   await problem(attempts[1]!.response, 409, 'conflict');
   const { id, revision } = receipt.progressSession;
   expect((await fact(id)).library_profile_pin).toEqual(pin());
-  await json(await send('POST', `${path(id)}:complete`, { revision }), 200);
-  await noEffects(async () => {
-    await problem(await send('POST', endpoint, guarded), 409, 'conflict');
-    await problem(await send('POST', endpoint, guarded, accepted.key, withoutList), 403, 'forbidden');
-    await problem(await send('POST', endpoint, create(subject), accepted.key), 422, 'idempotency_conflict');
-    expect(await json(await send('POST', endpoint, guarded, accepted.key), 201)).toEqual(receipt);
-  });
+  const completion = { revision, onlyIfNoOtherHistory: true };
+  const journal = { revision: 0, finishDate: { year: 2024, month: 6, day: 15 }, onlyIfNoOtherHistory: true };
+  const finishKey = entryKey();
+  const journalKey = entryKey();
+  const finish = (bearer = owner.bearer) => send('POST', `${path(id)}:complete`, completion, finishKey, bearer);
+  const save = (bearer = owner.bearer) => send('PATCH', `${path(id)}/journal`, journal, journalKey, bearer);
+  const finished = await json(await finish(), 200);
+  const saved = await json(await save(), 200);
+  expect(saved.journal).toEqual({ sessionId: id, revision: 1, changed: true });
+  await rejectCreate(guarded, 409, 'conflict');
   expect((await commands.listSessions(owner.actor, subject)).sessions).toMatchObject([{ id, state: 'completed' }]);
+  const reread = await start(subject);
+  expect(reread.id).not.toBe(id);
+  await noEffects(async () => {
+    await problem(await send('POST', endpoint, guarded, accepted.key, withoutList), 403, 'forbidden');
+    await problem(await finish(withoutList), 403, 'forbidden');
+    await problem(await save(withoutList), 403, 'forbidden');
+    await problem(await send('POST', endpoint, create(subject), accepted.key), 422, 'idempotency_conflict');
+    await problem(await send('POST', `${path(id)}:complete`, { revision }, finishKey), 422, 'idempotency_conflict');
+    const unguarded = { revision: journal.revision, finishDate: journal.finishDate };
+    await problem(await send('PATCH', `${path(id)}/journal`, unguarded, journalKey), 422, 'idempotency_conflict');
+    expect(await json(await send('POST', endpoint, guarded, accepted.key), 201)).toEqual(receipt);
+    expect(await json(await finish(), 200)).toEqual(finished);
+    expect(await json(await save(), 200)).toEqual(saved);
+  });
 
   const second = await json(await send('POST', endpoint, guarded, entryKey(), other.bearer), 201);
   const abandoned = await commands.abandonSession(other.actor, second.progressSession.id, { revision: 1 }, entryKey());
@@ -293,6 +310,50 @@ test('guarded session starts serialize the first occurrence and replay only with
   await commands.retireSession(other.actor, abandoned.value.id, { revision: abandoned.value.revision }, entryKey());
   const retry = await json(await send('POST', endpoint, guarded, entryKey(), other.bearer), 201);
   expect(retry.progressSession.id).not.toBe(abandoned.value.id);
+});
+
+test('guarded starts on different progress heads serialize on their shared edition', async () => {
+  const work = await native.createSubject('game');
+  const edition = await native.createSubject('game');
+  const direct = { ...create(edition), onlyIfNoHistory: true };
+  const linked = { ...create(work), versionSubjectId: edition, onlyIfNoHistory: true };
+  const responses = await Promise.all([direct, linked].map((body) => send('POST', '/v1/progressSessions', body)));
+  expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+  await problem(
+    responses.find(({ status }) => status === 409)!,
+    409,
+    'conflict',
+  );
+});
+
+test('edition and linked version history block each other, including after an interrupted import', async () => {
+  const work = await native.createSubject('game');
+  const edition = await native.createSubject('game');
+  const endpoint = '/v1/progressSessions';
+  const linked = { ...create(work), versionSubjectId: edition };
+  const guarded = { ...create(edition), onlyIfNoHistory: true };
+  const page = `${endpoint}?subjectId=${edition}`;
+  const checked = `${page}&checkHistory=VERSION`;
+  await json(await send('POST', endpoint, linked, entryKey(), other.bearer), 201);
+  const empty = { progressSessions: [], next: null };
+  expect(await json(await native.send(other.bearer, 'GET', page), 200)).toEqual(empty);
+  const linkedHistory = await json(await native.send(other.bearer, 'GET', checked), 200);
+  expect(linkedHistory).toEqual({ ...empty, hasVersionHistory: true });
+  await problem(await send('POST', endpoint, guarded, entryKey(), other.bearer), 409, 'conflict');
+
+  expect(await json(await send('GET', checked), 200)).toEqual({ ...empty, hasVersionHistory: false });
+  const { id, revision } = (await json(await send('POST', endpoint, guarded), 201)).progressSession;
+  await rejectCreate({ ...linked, onlyIfNoHistory: true }, 409, 'conflict');
+  const exactPage = await json(await send('GET', page), 200);
+  expect(exactPage.progressSessions).toMatchObject([{ id }]);
+  await json(await send('POST', endpoint, linked), 201);
+  expect(await json(await send('GET', checked), 200)).toEqual({ ...exactPage, hasVersionHistory: true });
+  const complete = `${path(id)}:complete`;
+  await problem(await send('POST', complete, { revision, onlyIfNoOtherHistory: true }), 409, 'conflict');
+  await json(await send('POST', complete, { revision }), 200);
+  const patch = { revision: 0, finishDate: { year: 2024, month: 6, day: 15 }, onlyIfNoOtherHistory: true };
+  await problem(await send('PATCH', `${path(id)}/journal`, patch), 409, 'conflict');
+  expect(await commands.readSessionJournal(owner.actor, id)).toMatchObject({ revision: 0, finishDate: null });
 });
 
 test('a redirected subject needs a new canonical choice for a guarded start', async () => {

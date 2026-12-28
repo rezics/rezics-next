@@ -7177,6 +7177,8 @@ CREATE INDEX progress_session_live_page ON library.progress_session (route, acco
 
 CREATE INDEX progress_session_live_source ON library.progress_session (route, account_id, subject_id, session_id) WHERE (state <> 'retired'::text);
 
+CREATE INDEX progress_session_live_version ON library.progress_session (route, account_id, version_subject_id, session_id) WHERE ((state <> 'retired'::text) AND (version_subject_id IS NOT NULL));
+
 CREATE INDEX progress_session_owner_seek ON library.progress_session (route, account_id, session_id);
 
 CREATE INDEX progress_session_raw_source ON library.progress_session (route, account_id, subject_id, session_id);

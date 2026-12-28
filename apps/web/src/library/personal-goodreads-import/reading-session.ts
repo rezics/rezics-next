@@ -32,7 +32,7 @@ const history: DateHistory = {
     if (!current()) return { kind: 'retired' };
     return correctOccurrenceJournal({
       headers: { 'x-csrf-token': visit.csrfToken },
-      data: { viewer: visit.subject, csrfToken: visit.csrfToken, ...command },
+      data: { viewer: visit.subject, csrfToken: visit.csrfToken, ...command, onlyIfNoOtherHistory: true },
       signal: visit.controller.signal,
     });
   },

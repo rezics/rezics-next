@@ -168,11 +168,19 @@ function sessionJournalResponse() {
 function sessionJournalWriteResponse() {
   return memoizedValue(sessionJournalWriteResponse, () => t.Object({ journal: journalWrite }, closed));
 }
+const onlyIfNoOtherHistory = t.Optional(
+  t.Literal(true, {
+    description:
+      'Require progress_session:list and no other non-retired session with the same exact subject or version in either field. Journal edits also require a completed session.',
+  }),
+);
+
 function sessionJournalPatchBody() {
   return memoizedValue(sessionJournalPatchBody, () =>
     t.Object(
       {
         revision: journalRevision,
+        onlyIfNoOtherHistory,
         startDate: t.Optional(nullableJournalDate),
         finishDate: t.Optional(nullableJournalDate),
         reflection: t.Optional(t.Union([t.String({ maxLength: MAX_JOURNAL_REFLECTION_CHARACTERS }), t.Null()])),
@@ -635,7 +643,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
               onlyIfNoHistory: t.Optional(
                 t.Literal(true, {
                   description:
-                    'Require progress_session:list and the exact canonical subject. Conflict if the owner has any non-retired session on it.',
+                    'Require progress_session:list and exact canonical IDs. Conflict if a non-retired session stores either ID as subject or version.',
                 }),
               ),
               hostedSource: t.Optional(hostedProgressSource),
@@ -676,10 +684,26 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
     .get(
       '/v1/progressSessions',
       {
-        query: t.Object({ subjectId: t.String(), ...pageQuery() }, closed),
+        query: t.Object(
+          {
+            subjectId: t.String(),
+            checkHistory: t.Optional(
+              t.Literal('VERSION', {
+                description:
+                  'Include whether a non-retired session uses this exact ID as its version, independently of the subject page.',
+              }),
+            ),
+            ...pageQuery(),
+          },
+          closed,
+        ),
         response: {
           200: t.Object(
-            { progressSessions: t.Array(embedded(sessionSchema(), sessionFields())), next: nullableString },
+            {
+              progressSessions: t.Array(embedded(sessionSchema(), sessionFields())),
+              next: nullableString,
+              hasVersionHistory: t.Optional(t.Boolean()),
+            },
             closed,
           ),
           400: invalid(),
@@ -703,6 +727,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
             return fullView(config(), actor, query.view, {
               progressSessions: result.sessions.map((session) => sessionView(session)),
               next: result.next,
+              ...(result.hasVersionHistory !== undefined && { hasVersionHistory: result.hasVersionHistory }),
             });
           }),
         );
@@ -984,7 +1009,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
       {
         params: t.Object({ sessionId: t.String() }, closed),
         headers: idempotencyHeaders(),
-        body: transitionBody,
+        body: t.Object({ revision, onlyIfNoOtherHistory }, closed),
         response: {
           200: progressSessionResponse(),
           400: invalid(),

@@ -137,12 +137,13 @@ export async function finishReading(
     const before = inspectJournal ? await readJournal() : null;
     if (inspectJournal && !before) return outcome('uncertain');
     if (before && (before.sessionId !== sessionId || before.revision !== journal.revision)) return outcome('changed');
-    const receipt = data(await session.$complete.post({ revision }, command(keys.complete))).progressSession;
+    const guard = onlyIfNoHistory ? { onlyIfNoOtherHistory: true as const } : {};
+    const receipt = data(await session.$complete.post({ revision, ...guard }, command(keys.complete))).progressSession;
     if (!completed(receipt)) return outcome('changed');
 
     if (patch) {
       step = 'journal';
-      const saved = data(await session.journal.patch(journal, command(keys.journal))).journal;
+      const saved = data(await session.journal.patch({ ...journal, ...guard }, command(keys.journal))).journal;
       if (
         saved.sessionId !== sessionId ||
         typeof saved.changed !== 'boolean' ||
