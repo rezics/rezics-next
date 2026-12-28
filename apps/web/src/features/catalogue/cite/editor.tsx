@@ -154,7 +154,7 @@ function Evidence({ source, locale }: { source: Source; locale: Locale }) {
   );
 }
 
-export type ExportReturn = 'csl' | 'bib' | { position: number; focus: 'authors' | 'location' };
+export type ExportReturn = 'csl' | 'bib' | { position: number; focus: 'authors' | 'location'; bibliography?: true };
 
 export type Draft = {
   id: string;

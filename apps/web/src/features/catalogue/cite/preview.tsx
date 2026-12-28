@@ -56,6 +56,7 @@ export function CitationPreview({
   shortened,
   group,
   note,
+  entries,
   actions,
 }: {
   text: string;
@@ -63,6 +64,7 @@ export function CitationPreview({
   shortened: boolean;
   group?: 'text' | 'inline' | 'csl' | 'bib';
   note?: NoteParts;
+  entries?: NoteParts[];
   actions?: ReactNode;
 }) {
   const o = { locale };
@@ -70,7 +72,7 @@ export function CitationPreview({
   const list = group === 'text';
   const [status, setStatus] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
   const pending = useRef(false);
-  const rich = useRef<HTMLParagraphElement>(null);
+  const rich = useRef<HTMLDivElement>(null);
   function selectNote() {
     if (rich.current) window.getSelection()?.selectAllChildren(rich.current);
   }
@@ -86,8 +88,8 @@ export function CitationPreview({
     pending.current = true;
     setStatus('pending');
     try {
-      if (note && rich.current) {
-        // Only the three React text nodes and the title's italic element belong in the paste.
+      if ((note || entries) && rich.current) {
+        // Only React text nodes, title italics and our fixed paragraph formatting go into the paste.
         await navigator.clipboard.write([
           new ClipboardItem({
             'text/plain': new Blob([text], { type: 'text/plain' }),
@@ -110,20 +112,34 @@ export function CitationPreview({
           {m.subject_citation_short({}, o)}
         </p>
       )}
-      {note ? (
-        <p
+      {note || entries ? (
+        <div
           ref={rich}
           lang="en"
           dir="ltr"
           tabIndex={0}
+          aria-label={entries ? m.cite_bibliography({}, o) : m.subject_citation_preview({}, o)}
+          role="group"
           onFocus={selectNote}
           onClick={selectNote}
-          className="max-h-[30dvh] overflow-auto rounded-xl border bg-muted/40 p-3 text-base leading-relaxed wrap-anywhere select-text"
+          className={`${entries ? 'max-h-[48dvh]' : 'max-h-[30dvh]'} overflow-auto rounded-xl border bg-muted/40 p-3 text-base leading-relaxed wrap-anywhere select-text`}
         >
-          {note.before}
-          <i>{note.title}</i>
-          {note.after}
-        </p>
+          {entries
+            ? entries.map((entry, index) => (
+                <p key={index} style={{ marginLeft: '0.5in', textIndent: '-0.5in', marginBottom: '0.5em' }}>
+                  {entry.before}
+                  <i>{entry.title}</i>
+                  {entry.after}
+                </p>
+              ))
+            : note && (
+                <>
+                  {note.before}
+                  <i>{note.title}</i>
+                  {note.after}
+                </>
+              )}
+        </div>
       ) : (
         <Textarea
           readOnly

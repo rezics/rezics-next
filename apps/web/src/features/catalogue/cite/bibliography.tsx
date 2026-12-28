@@ -11,7 +11,7 @@ import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { authorNames, needsAuthors, formatBibliography, formatCsl } from './format';
 import { formatBiblatex } from './biblatex';
-import { BookNote } from './book-note';
+import { Chicago } from './book-note';
 import type { ExportReturn } from './editor';
 import { PandocCitation } from './pandoc-citation';
 import { OrderActions } from './order-actions';
@@ -224,11 +224,14 @@ export function Output({
             <InlinePreview checked={checked} locale={locale} download={(text) => download(text, 'text')} />
           </TabsContent>
           <TabsContent value="chicago" keepMounted={visited.includes('chicago')} className="min-w-0">
-            <BookNote
+            <Chicago
               checked={checked}
               locale={locale}
               initial={typeof start === 'object' ? start.position : 0}
-              edit={(position, focus) => correct(position, { position, focus })}
+              startList={typeof start === 'object' && !!start.bibliography}
+              edit={(position, focus, list) =>
+                correct(position, { position, focus, ...(list && { bibliography: true as const }) })
+              }
             />
           </TabsContent>
           {(['csl', 'bib'] as const).map((kind) => (

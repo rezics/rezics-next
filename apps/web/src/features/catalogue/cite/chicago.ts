@@ -74,17 +74,9 @@ function matchesByline(value: string, authors: Author[]) {
   return false;
 }
 
-/** One English print-book note body. Position is zero-based in the entire fresh selection. */
-export function chicagoNote(
-  checked: CheckedBibliography,
-  position: number,
-  options: NoteOptions = {},
-  reviewed?: ReadonlyMap<string, EditionWording>,
-) {
-  const marker = checked.inline.markers[position];
-  if (!marker || !Number.isInteger(position)) throw new RangeError('Invalid citation position');
-  const { source, location } = marker;
-  const book = checked.sources.find((entry) => entry.source.id === source.id)!;
+/** Identical source requirements for a print-book note and its bibliography entry. */
+export function chicagoBook(book: Book) {
+  const { source } = book;
   const { csl } = source;
   if (!csl) return { issue: 'size' } as const;
   if (source.subjectType !== 'bf:Instance' || csl.type !== 'book') return { issue: 'edition' } as const;
@@ -99,6 +91,23 @@ export function chicagoNote(
     csl.contributor?.length
   )
     return { issue: 'roles' } as const;
+  return { issue: undefined, csl, publisher: line(csl.publisher), year, authors: names(book) } as const;
+}
+
+/** One English print-book note body. Position is zero-based in the entire fresh selection. */
+export function chicagoNote(
+  checked: CheckedBibliography,
+  position: number,
+  options: NoteOptions = {},
+  reviewed?: ReadonlyMap<string, EditionWording>,
+) {
+  const marker = checked.inline.markers[position];
+  if (!marker || !Number.isInteger(position)) throw new RangeError('Invalid citation position');
+  const { source, location } = marker;
+  const book = checked.sources.find((entry) => entry.source.id === source.id)!;
+  const details = chicagoBook(book);
+  if (details.issue) return details;
+  const { csl, year } = details;
   const page = pages(location);
   if (page === undefined) return { issue: 'pages' } as const;
 
@@ -138,7 +147,7 @@ export function chicagoNote(
     : csl.editor?.[0]
       ? ', ed. ' + line(csl.editor[0].literal)
       : '';
-  const imprint = short ? '' : `${credit} (${line(csl.publisher)}, ${year})`;
+  const imprint = short ? '' : `${credit} (${details.publisher}, ${year})`;
   const parts = { before: who + ', ', title, after: imprint + (page ? ', ' + page : '') + '.' };
   const text = parts.before + title + parts.after;
   const issue =
