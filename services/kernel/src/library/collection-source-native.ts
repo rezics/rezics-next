@@ -8,7 +8,7 @@ import { everythingWindowFootprint } from './logical-everything-window.ts';
 import entryWindow from './logical-everything-entries.sql';
 import { routeZeroReleasePointer } from '../semantic/definition-release-read.ts';
 import ordinalPage from './collection-source-native-ordinal.sql';
-import { types, type Pool, type PoolClient, type QueryResult, type QueryConfig } from 'pg';
+import type { Pool, PoolClient, QueryResult, QueryConfig } from 'pg';
 
 import { requireLibraryDomain } from './domain-binding.ts';
 const deadlineClient = <T extends object>(client: T, deadline: number): T =>
@@ -54,15 +54,8 @@ import {
 import type { ListingStamp } from './listing-freshness-contract.ts';
 import type { NativeOrdinalKey, NativeOrdinalRow } from './collection-source-order.ts';
 import partitionRead from '../partition/read.sql';
-import permissionTime from '../access/permission-time.sql';
-import permissionTimeEmptyInverse from '../access/permission-time-empty-inverse.sql';
-import inverse from '../access/permission-inverse.sql';
-import anonymousPermissions from '../access/permission-check-anonymous.sql';
-import candidates from '../access/permission-candidates.sql';
-import emptyCandidates from '../access/permission-candidates-empty.sql';
-import permissions from '../access/permission-check.sql';
-import assignment from '../access/permission-assignment.sql';
-import membership from '../access/permission-membership.sql';
+import { permissionStatementWork } from '../access/adapters/permission-statement-work.ts';
+import { normalizeNativeStatement as normal } from '../database/normalize-native-statement.ts';
 import realmRole from '../community/membership-role.sql';
 import opening from '../access/gates/opening-read.sql';
 
@@ -296,14 +289,6 @@ const pointSQL = (table: 'copy' | 'progress_session', key: 'copy_id' | 'session_
   `SELECT ${key}::text AS "factId" FROM library.${table} WHERE route=$1 AND account_id=$2 AND subject_id=$3${table === 'copy' ? ' AND deletion_id IS NULL' : " AND state <> 'retired'"} ORDER BY ${key} LIMIT 1`;
 const copySQL = pointSQL('copy', 'copy_id'),
   sessionSQL = pointSQL('progress_session', 'session_id');
-const normal = (sql: string) =>
-  sql
-    .replace(/--[^\n]*/g, '')
-    // SQL-module execution appends this provenance marker; it is not part of the SQL contract.
-    .replace(/\/\*file='[^']*'\*\//g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\s*;$/, '');
 export { COLLECTION_SOURCE_NATIVE_SAVED_PROBE_COST } from './collection-source-probe-bounds.ts';
 
 function costs() {
@@ -393,55 +378,11 @@ function costs() {
         witnessKeys: Number(v[4]),
         bytes: 256 * Number(v[4]),
       }));
-      register(permissionTime.sql, fixed(1, 0, 256));
-      register(permissionTimeEmptyInverse.sql, fixed(8, 2, 256));
       register(readTime.sql, fixed(1, 0, 256));
       register(opening.sql, fixed(8, 1, 256));
-      // The inverse owner admits <=1000 groups; the anchored view reads one account plus that native inverse range.
-      register(inverse.sql, fixed(4004, 1, 128128));
-      register(assignment.sql, fixed(8, 2, 512));
-      register(membership.sql, fixed(32, 5, 1024));
       // Community's single Realm ACL hit reads its anchor, current interval and next start.
       // The two role projections and intermediate rows are bounded in membership-access-work.
       register(realmRole.sql, () => ({ nativeRows: 16, nativePoints: 3, emptySeeks: 2, bytes: 1024 }));
-      // PostgreSQL folds the dependency-bound empty inverse to one Result and visits no ACL rows.
-      register(emptyCandidates.sql, fixed(1, 0, 0));
-      // Anonymous decisions scan only the supplied UUIDs and return one fixed-width decision per distinct target.
-      register(anonymousPermissions.sql, (values) => {
-        const ids = values[anonymousPermissions.params.indexOf('resource_ids')];
-        const targets = Array.isArray(ids)
-          ? ids.length
-          : (types.getTypeParser(1009 as Parameters<typeof types.getTypeParser>[0])(String(ids)) as unknown[]).length;
-        return { nativeRows: 8 * targets + 4, nativePoints: 0, bytes: 2048 * targets };
-      });
-      for (const query of [candidates, permissions])
-        register(query.sql, (values) => {
-          const params = Object.fromEntries(query.params.map((name, i) => [name, values[i]]));
-          const roles =
-            typeof params.roles === 'string'
-              ? (JSON.parse(params.roles) as unknown[])
-              : Array.isArray(params.roles)
-                ? params.roles
-                : [];
-          const arrayLength = (value: unknown) =>
-            Array.isArray(value)
-              ? value.length
-              : typeof value === 'string'
-                ? (types.getTypeParser(1009 as Parameters<typeof types.getTypeParser>[0])(value) as unknown[]).length
-                : 0;
-          const grantRoles = arrayLength(params.grant_roles);
-          const targets = arrayLength(params.resource_ids) + (params.include_global === true ? 1 : 0);
-          const branches = params.include_explicit === true ? 2 : 1;
-          // Two actor/principal identities and their active-account keys supplement the admitted group-role records.
-          // Each target/key probes one exclusion-constrained grant, <=3 denial reasons and each installed role.
-          const keys = roles.length + 4,
-            points = targets * branches * keys * (grantRoles + 4) + 1;
-          return {
-            nativeRows: 32 * points + 64,
-            nativePoints: points,
-            bytes: 256 * keys,
-          };
-        });
       return costs;
     })(),
   );
@@ -507,7 +448,8 @@ export function nativeCollectionFootprint(
     'SET auto_explain.log_min_duration = 0',
     'SET auto_explain.log_min_duration = -1',
   ].includes(sql.trim());
-  const range = [outputPage, ordinalPage, membersQuery, factsQuery].find((query) => normal(query.sql) === normal(sql));
+  const statementKey = normal(sql);
+  const range = [outputPage, ordinalPage, membersQuery, factsQuery].find((query) => normal(query.sql) === statementKey);
   if (range) {
     const n = values[range === outputPage || range === ordinalPage ? 4 : range.params.indexOf('limit')];
     if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1 || n > 100) return undefined;
@@ -515,11 +457,11 @@ export function nativeCollectionFootprint(
   const partitionBytes = work?.resultByteBound('partition:' + values[0]);
   const cost = control
     ? { nativeRows: 0, nativePoints: 0, bytes: 0 }
-    : normal(sql) === normal(partitionRead.sql)
+    : statementKey === normal(partitionRead.sql)
       ? partitionBytes === undefined
         ? undefined
         : { nativeRows: 4, nativePoints: 1, bytes: partitionBytes }
-      : costs().get(normal(sql))?.(values);
+      : (costs().get(statementKey)?.(values) ?? permissionStatementWork(statementKey, values));
   if (!cost) return undefined; // Includes unproved cold catalogue/schema checks and unknown owner ports.
   return {
     candidateKeys: 0,
