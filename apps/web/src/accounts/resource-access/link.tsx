@@ -7,7 +7,7 @@ import { useSession } from '../../session';
 import { getLocale } from '../../paraglide/runtime.js';
 import { postCommandSessionSource } from '../../threads/post-command-lifetime';
 import { readResourceAccess } from './actions';
-import type { AccessSnapshot } from './data';
+import type { AccessSnapshot } from './model';
 import { reviewRequest } from './request';
 import { accessSource } from './return';
 

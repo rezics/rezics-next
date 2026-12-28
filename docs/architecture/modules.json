@@ -2468,7 +2468,8 @@
         "web-search-contract",
         "web-saved-query-presentation",
         "geo-contract",
-        "web-account-reference"
+        "web-account-reference",
+        "web-account-reads"
       ],
       "capabilities": ["library-pages"]
     },
@@ -2742,7 +2743,8 @@
         "distribution",
         "distribution-solver",
         "geo-contract",
-        "distribution-artifacts"
+        "distribution-artifacts",
+        "web-account-reference"
       ],
       "capabilities": ["search-pages"]
     },
@@ -2750,8 +2752,16 @@
       "id": "web-account-reference",
       "kind": "contract",
       "owner": "accounts",
-      "paths": ["apps/web/src/accounts/reference.ts", "apps/web/src/accounts/public-profile/handle.ts"],
-      "publicEntries": ["apps/web/src/accounts/reference.ts", "apps/web/src/accounts/public-profile/handle.ts"],
+      "paths": [
+        "apps/web/src/accounts/reference.ts",
+        "apps/web/src/accounts/public-profile/handle.ts",
+        "apps/web/src/kernel/mention-handles.ts"
+      ],
+      "publicEntries": [
+        "apps/web/src/accounts/reference.ts",
+        "apps/web/src/accounts/public-profile/handle.ts",
+        "apps/web/src/kernel/mention-handles.ts"
+      ],
       "allowedDependencies": [],
       "capabilities": []
     },
@@ -2782,6 +2792,27 @@
       "capabilities": []
     },
     {
+      "id": "web-account-reads",
+      "kind": "UI/transport library",
+      "owner": "accounts",
+      "paths": [
+        "apps/web/src/accounts/identity-lookup.ts",
+        "apps/web/src/accounts/management/read-deadline.ts",
+        "apps/web/src/accounts/resource-access/model.ts",
+        "apps/web/src/accounts/resource-access/read.ts",
+        "apps/web/src/accounts/resource-access/response.ts"
+      ],
+      "publicEntries": [
+        "apps/web/src/accounts/identity-lookup.ts",
+        "apps/web/src/accounts/management/read-deadline.ts",
+        "apps/web/src/accounts/resource-access/model.ts",
+        "apps/web/src/accounts/resource-access/read.ts",
+        "apps/web/src/accounts/resource-access/response.ts"
+      ],
+      "allowedDependencies": ["client", "web-account-reference"],
+      "capabilities": ["account-identity-lookup", "resource-access-read"]
+    },
+    {
       "id": "web-accounts",
       "kind": "UI/transport library",
       "owner": "accounts",
@@ -2789,7 +2820,6 @@
       "publicEntries": [
         "apps/web/src/accounts/account-picker.tsx",
         "apps/web/src/accounts/resource-access/link.tsx",
-        "apps/web/src/accounts/resource-access/data.ts",
         "apps/web/src/accounts/resource-access/visits.ts",
         "apps/web/src/accounts/profile-editor/address.ts",
         "apps/web/src/accounts/profile-editor/page.tsx",
@@ -2798,7 +2828,6 @@
         "apps/web/src/accounts/public-profile/contribution-windows/state.ts",
         "apps/web/src/accounts/public-profile/realm-windows/route.tsx",
         "apps/web/src/accounts/management/window-route.tsx",
-        "apps/web/src/accounts/identity-lookup.ts",
         "apps/web/src/accounts/profile-editor/request.ts",
         "apps/web/src/account-verification/deadline.ts",
         "apps/web/src/account-verification/links.ts",
@@ -2827,7 +2856,8 @@
         "web-account-reference",
         "web-publishing-references",
         "web-account-confirmation",
-        "web-performance-verification-contract"
+        "web-performance-verification-contract",
+        "web-account-reads"
       ],
       "capabilities": ["account-pages"],
       "excludes": [
@@ -2836,7 +2866,12 @@
         "apps/web/src/accounts/publishing/contract.ts",
         "apps/web/src/accounts/publishing/pairing.ts",
         "apps/web/src/accounts/publishing/saved.ts",
-        "apps/web/src/accounts/confirmation-dialog.tsx"
+        "apps/web/src/accounts/confirmation-dialog.tsx",
+        "apps/web/src/accounts/identity-lookup.ts",
+        "apps/web/src/accounts/management/read-deadline.ts",
+        "apps/web/src/accounts/resource-access/model.ts",
+        "apps/web/src/accounts/resource-access/read.ts",
+        "apps/web/src/accounts/resource-access/response.ts"
       ]
     },
     {
@@ -2930,7 +2965,8 @@
         "web-performance-verification-contract",
         "web-performance-verification-core",
         "web-account-confirmation",
-        "web-publishing-references"
+        "web-publishing-references",
+        "web-account-reference"
       ],
       "capabilities": ["account-settings"]
     },
@@ -3456,6 +3492,7 @@
         "client",
         "composition",
         "ui",
+        "web-account-reads",
         "web-account-reference",
         "web-accounts",
         "web-app",
@@ -3492,7 +3529,9 @@
         "web-search-contract",
         "subject-canonical-lifetime",
         "web-semantic",
-        "web-staff"
+        "web-staff",
+        "web-account-reads",
+        "web-account-reference"
       ],
       "capabilities": []
     },
@@ -3548,7 +3587,8 @@
         "apps/web/src/staff/moderation/**",
         "apps/web/src/staff/page.tsx",
         "apps/web/src/staff/permissions/page.tsx",
-        "apps/web/src/staff/realm-claims.tsx"
+        "apps/web/src/staff/realm-claims.tsx",
+        "apps/web/src/kernel/mention-handles.ts"
       ],
       "publicEntries": [
         "apps/web/src/account-sync/dispatcher.ts",
@@ -3671,7 +3711,6 @@
         "apps/web/src/conversations/import-review.tsx",
         "apps/web/src/kernel/retry-after.ts",
         "apps/web/src/kernel/use-retry-wait.ts",
-        "apps/web/src/kernel/mention-handles.ts",
         "apps/web/src/kernel/read-deadline.ts",
         "apps/web/src/knowledge/create-intent.ts",
         "apps/web/src/knowledge/memo.ts",
@@ -3866,7 +3905,8 @@
         "launcher-contract",
         "reader",
         "web-account-reference",
-        "web-publishing-references"
+        "web-publishing-references",
+        "web-account-reads"
       ],
       "capabilities": ["web-interface"]
     },

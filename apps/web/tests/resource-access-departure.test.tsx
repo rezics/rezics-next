@@ -2,7 +2,8 @@ import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, useLayoutEffect, useState } from 'react';
-import type { AccessIO, AccessState, Change } from '../src/accounts/resource-access/data';
+import type { AccessIO } from '../src/accounts/resource-access/data';
+import type { AccessState, Change } from '../src/accounts/resource-access/model';
 import { snapshot, managerId } from '../src/stories/account/account-access/fixtures';
 import { AccessRecoveryVisits } from '../src/accounts/resource-access/visits';
 

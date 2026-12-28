@@ -1,4 +1,4 @@
-import type { AccessSnapshot } from '../../../accounts/resource-access/data';
+import type { AccessSnapshot } from '../../../accounts/resource-access/model';
 
 /** HTTP-shaped presentation examples, not native recordings or authorization evidence. */
 export const resourceId = '0192f3a0-6c1e-7b2a-a001-000100000001';

@@ -22,16 +22,8 @@ import { AccountConfirmationDialog } from '../confirmation-dialog';
 import { Plus, RefreshCw } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
-import {
-  interval,
-  type AccessIO,
-  type AccessSnapshot,
-  type AccessState,
-  type Change,
-  type Grant,
-  type Identity,
-  type Subject,
-} from './data';
+import { interval, type AccessIO } from './data';
+import type { AccessSnapshot, AccessState, Change, Grant, Identity, Subject } from './model';
 import {
   GrantContents,
   GrantReview,

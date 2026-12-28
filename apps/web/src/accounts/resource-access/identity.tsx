@@ -5,7 +5,8 @@ import { ResourceDetails } from '../../resource-details';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { CollectionTitle } from './collection-title';
-import { routedId, type AccessSnapshot, type Identity, type Subject } from './data';
+import { routedId } from '../reference';
+import type { AccessSnapshot, Identity, Subject } from './model';
 export function resourceLabel(type: string) {
   if (type === 'library.collection') return m.library_following_kind_collection();
   if (type === 'community.realm') return m.realm_resource_label();

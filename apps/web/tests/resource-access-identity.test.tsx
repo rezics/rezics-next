@@ -2,7 +2,8 @@ import { closeResourceDetails, openResourceDetails } from './support/resource-de
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
-import type { AccessIO, AccessSnapshot, AccessState, Identity } from '../src/accounts/resource-access/data';
+import type { AccessIO } from '../src/accounts/resource-access/data';
+import type { AccessSnapshot, AccessState, Identity } from '../src/accounts/resource-access/model';
 import type { OwnerTransfer } from '../src/accounts/resource-access/owner-transfer.ts';
 import { snapshot, managerId, readerId, scheduledCollectionEdit } from '../src/stories/account/account-access/fixtures';
 
