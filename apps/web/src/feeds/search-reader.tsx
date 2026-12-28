@@ -26,7 +26,7 @@ import { useFeedContinuity } from './continuity';
 import { savedFeedPosition } from './reading-place';
 import { feedPath } from './model';
 import { firstPosition, targetPosition, type Position } from './feed-trail';
-import { editSearchFeed } from './search-editor';
+import { editSearchFeed } from './search-edit-visit';
 import { readSearchFeedQuery, type SearchFeed } from './search-query';
 
 const operations = ['follow.list'] as const;

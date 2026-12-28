@@ -46,7 +46,7 @@ import { AuthorUpdates, ChannelUpdates } from './author-updates';
 import { FeedEditor, type Edit } from './editor';
 import { SourceSummary } from './source-summary';
 import { FeedNavigation } from './navigation';
-import { ManageSearchFeed } from './search-editor';
+import { ManageSearchFeed } from './search-dialog';
 import { SearchReader } from './search-reader';
 import { InterestEditor } from './topic-editor';
 import { TopicReader } from './topic-books';
