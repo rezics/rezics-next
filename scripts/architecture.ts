@@ -891,32 +891,31 @@ export function findLoadTimeReads(
   root: string,
   graph: Pick<ArchitectureGraph, 'imports'>,
   sourceFiles: readonly string[] = Object.keys(graph.imports),
+  preload?: (paths: string[]) => void,
 ): LoadTimeRead[] {
-  const programs = new Map<string, Program>();
   const leaves = new Set<string>();
-  const relevantFiles = new Set(sourceFiles);
-  for (const source of sourceFiles)
-    for (const edge of graph.imports[source] ?? []) for (const target of edge.targets) relevantFiles.add(target);
-  for (const file of relevantFiles) {
-    if (extname(file) === '.json') leaves.add(file);
-    if (!CODE_EXTENSIONS.has(extname(file)) || file.endsWith('.d.ts')) continue;
-    const parsed = syntaxParser().parseSync(file, readText(join(root, file)));
+  const code = (file: string) => CODE_EXTENSIONS.has(extname(file)) && !file.endsWith('.d.ts');
+  const inspect = (file: string) => {
+    const source = readText(join(root, file));
+    const parsed = syntaxParser().parseSync(file, source);
     if (parsed.errors.length) throw new Error(`${file}: ${parsed.errors[0]!.message}`);
-    programs.set(file, parsed.program);
     if (literalLeaf(parsed.program)) leaves.add(file);
-  }
+    return { source, program: parsed.program };
+  };
+  const targetsFor = (file: string, specifier: string) =>
+    graph.imports[file]?.find((edge) => edge.specifier === specifier)?.targets ?? [];
+  const sources = new Set(sourceFiles.filter(code));
+  preload?.([...sources]);
   const reads: LoadTimeRead[] = [];
-  for (const file of sourceFiles) {
-    const program = programs.get(file);
-    if (!program) continue;
+  for (const file of sources) {
+    const { source, program } = inspect(file);
     const imports = new Map<string, string>();
     const functions = new Map<string, Node>();
     const values = new Map<string, Node>();
     for (const statement of program.body) {
       if (statement.type === 'ImportDeclaration' && statement.importKind !== 'type') {
         const specifier = String(statement.source.value);
-        const targets = graph.imports[file]?.find((edge) => edge.specifier === specifier)?.targets ?? [];
-        if (targets.length === 0 || targets.every((target) => leaves.has(target))) continue;
+        if (!targetsFor(file, specifier).length) continue;
         for (const binding of statement.specifiers) {
           if (binding.type !== 'ImportSpecifier' || binding.importKind !== 'type')
             imports.set(binding.local.name, specifier);
@@ -936,7 +935,6 @@ export function findLoadTimeReads(
       }
     }
     if (imports.size === 0) continue;
-    const source = readText(join(root, file));
     const seen = new Set<string>();
     const activeCalls = new Set<Node>();
     const activeValues = new Set<Node>();
@@ -1133,7 +1131,18 @@ export function findLoadTimeReads(
       }
     }
   }
-  return reads;
+  // Only bindings actually read during initialization need a literal-provider check.
+  // Keep deferred helpers and type-only imports out of the published source snapshot.
+  const providers = new Set<string>();
+  for (const { file, specifier } of reads) {
+    for (const target of targetsFor(file, specifier)) {
+      if (extname(target) === '.json') leaves.add(target);
+      else if (!sources.has(target) && code(target)) providers.add(target);
+    }
+  }
+  if (providers.size) preload?.([...providers]);
+  for (const provider of providers) inspect(provider);
+  return reads.filter(({ file, specifier }) => !targetsFor(file, specifier).every((target) => leaves.has(target)));
 }
 
 export function moduleIdForFile(path: string, manifest: ArchitectureManifest): string | undefined {
@@ -1706,22 +1715,14 @@ function kernelInitializerAdvice(
   if (!sources.size) return [];
   try {
     const imports: ArchitectureGraph['imports'] = {};
-    const inputs = new Set<string>();
     for (const [file, entries] of sources) {
       if (!file.startsWith('services/kernel/src/') || file.endsWith('.d.ts')) continue;
-      const resolved = entries.map((edge) => ({
+      imports[file] = entries.map((edge) => ({
         ...edge,
         targets: resolveSpecifier(root, file, edge.specifier, packages, targets),
       }));
-      imports[file] = resolved;
-      inputs.add(file);
-      for (const edge of resolved)
-        for (const target of edge.targets)
-          if (CODE_EXTENSIONS.has(extname(target)) && !target.endsWith('.d.ts')) inputs.add(target);
     }
-    if (!inputs.size) return [];
-    preload?.([...inputs]);
-    return findLoadTimeReads(root, { imports }).map(
+    return findLoadTimeReads(root, { imports }, Object.keys(imports), preload).map(
       (read) =>
         `${read.file}:${read.line}:${read.column} — ${read.initializer} reads ${read.binding} from ${read.specifier} at load time`,
     );
@@ -1805,7 +1806,13 @@ export function sourceImportReview(root: string, manifest: ArchitectureManifest,
     has(path: string) {
       if (path.startsWith('../') || path.split('/').some((part) => part.startsWith('.') || part === 'node_modules'))
         return false;
-      return lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
+      try {
+        return lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
+      } catch (error) {
+        // An index fallback under an excluded file cannot be a separate source.
+        if ((error as NodeJS.ErrnoException).code === 'ENOTDIR') return false;
+        throw error;
+      }
     },
   };
   const { issues, retained, outsideRoots, initializers } = directImportReview(
@@ -1966,12 +1973,10 @@ export function reviewPublishedImports(
       directImportReview(root, manifest, additions, tracked, {
         changedKernel: kernel,
         preload(paths) {
-          const blobs = publicationBlobs(
-            root,
-            env,
-            paths.map((path) => tip + ':' + path),
-          );
-          for (const [name, value] of blobs) config.set(name, value);
+          for (let i = 0; i < paths.length; i += batchSize) {
+            const names = paths.slice(i, i + batchSize).map((path) => tip + ':' + path);
+            for (const [name, value] of publicationBlobs(root, env, names)) config.set(name, value);
+          }
         },
       }),
   );

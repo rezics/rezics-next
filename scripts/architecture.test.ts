@@ -187,6 +187,10 @@ describe('architecture boundaries', () => {
       'src/main/a.ts:1 — main -> peer via src/peer/private.ts (peer is not an allowed dependency)',
     ]);
     expect(sourceImportReview(root, current, 'apps/web/src/main.ts')).toBeUndefined();
+    put(root, 'apps/web/src/helper.ts', 'import "../../../unrelated.ts";');
+    expect(sourceImportReview(root, current, 'apps/web/src/helper.ts')?.checkWhetherShipped).toEqual([
+      'apps/web/src/helper.ts:1 — unrelated.ts is outside production roots',
+    ]);
     const peer = current.modules.find(({ id }) => id === 'peer')!;
     peer.compositionEntries!.push('src/peer/*');
     expect(validateManifest(current).join('\n')).toContain('composition entry must be an exact source path');
@@ -261,6 +265,7 @@ describe('architecture boundaries', () => {
       'import type { Value } from "./types"; export const LIMIT = Object.freeze({ count: 4 } as const);',
     );
     put(root, 'src/types.ts', 'export interface Value { count: number }');
+    put(root, 'src/deferred.ts', 'export const expensive = Number("3");');
     put(
       root,
       'src/main.ts',
@@ -270,6 +275,8 @@ describe('architecture boundaries', () => {
       import * as peer from './peer';
       import { LIMIT } from './literals';
       import type { Value } from './types';
+      import { expensive } from './deferred';
+      export function later() { return expensive; }
       const literal = LIMIT.count;
       const copied = remote;
       const called = make();
@@ -290,7 +297,11 @@ describe('architecture boundaries', () => {
       class Inherited extends RemoteBase {}
     `,
     );
-    const reads = findLoadTimeReads(root, buildGraph(root, current)).filter((read) => read.file === 'src/main.ts');
+    const graph = buildGraph(root, current);
+    const reads = findLoadTimeReads(root, graph).filter((read) => read.file === 'src/main.ts');
+    const loaded: string[] = [];
+    expect(findLoadTimeReads(root, graph, ['src/main.ts'], (paths) => loaded.push(...paths))).toEqual(reads);
+    expect(loaded.sort()).toEqual(['src/literals.ts', 'src/main.ts', 'src/peer.ts']);
     expect([...new Set(reads.map((read) => read.initializer))].sort()).toEqual([
       'ClassDeclaration',
       'callback',
