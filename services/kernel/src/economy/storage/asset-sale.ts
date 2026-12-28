@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { lockNativeEconomyAdmission } from '../../access/gates/economy-admission.ts';
 import { routeOf, uuidBytes } from '../../route/contract.ts';
 import {
   AssetSaleLedgerError,
@@ -12,6 +11,10 @@ import { isEconomyBookId, type WalletTransferReceipt } from '../contract.ts';
 import { createEconomyLedger } from '../ledger.ts';
 
 type Query = Pick<PoolClient, 'query'>;
+type LockAdmission = (
+  tx: Query,
+  input: { node: string; accountId: string },
+) => Promise<'allowed' | 'source_denied' | 'recipient_denied' | 'unavailable'>;
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const serviceId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -78,7 +81,10 @@ function escrowId(namespace: string, orderId: string) {
 }
 
 /** The order owner locks and validates the immutable order, and rolls back the transaction on any exception. */
-export function createAssetSaleLedger(config: AssetSaleLedgerConfig): AssetSaleLedger<Query> {
+export function createAssetSaleLedger(
+  config: AssetSaleLedgerConfig,
+  lockAdmission: LockAdmission,
+): AssetSaleLedger<Query> {
   const { mode, node, bookId, assetId, escrowAccountId, feeAccountId } = config;
   if (
     (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') ||
@@ -90,13 +96,14 @@ export function createAssetSaleLedger(config: AssetSaleLedgerConfig): AssetSaleL
     node.length > 255 ||
     !serviceId.test(escrowAccountId) ||
     !serviceId.test(feeAccountId) ||
-    escrowAccountId === feeAccountId
+    escrowAccountId === feeAccountId ||
+    typeof lockAdmission !== 'function'
   )
     throw new TypeError('Invalid Economy asset sale test bindings');
 
   async function admit(tx: Query, accountIds: string[]) {
     for (const accountId of accountIds) {
-      const result = await lockNativeEconomyAdmission(tx, { node, accountId });
+      const result = await lockAdmission(tx, { node, accountId });
       if (result !== 'allowed') throw new AssetSaleLedgerError(result === 'unavailable' ? 'unavailable' : 'denied');
     }
   }
