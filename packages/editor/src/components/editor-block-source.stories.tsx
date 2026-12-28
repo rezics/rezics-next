@@ -81,6 +81,24 @@ export const FieldNotes: Story = {
   render: () => <EditorStoryHost preset="knowledge" initialDocument={fieldNotes} label="Water samples" />,
 };
 
+const crossing = fromMarkdown('## First survey\n\nThe water rose before dawn.\n\nTomorrow we return to the pier.');
+const inProgress = normalizeDocument({
+  ...crossing,
+  doc: {
+    type: 'doc',
+    content: [
+      ...crossing.doc.content!.slice(0, 2),
+      { type: 'paragraph', attrs: { id: 'survey-notes' } },
+      crossing.doc.content![2]!,
+    ],
+  },
+});
+
+export const SurveyInProgress: Story = {
+  name: 'Insert Markdown into a report',
+  render: () => <EditorStoryHost preset="writing" initialDocument={inProgress} label="Return crossing" />,
+};
+
 export const ExactSelectedBlock: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
