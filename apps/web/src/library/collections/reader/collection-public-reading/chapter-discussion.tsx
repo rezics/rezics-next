@@ -76,7 +76,7 @@ function DiscussionVisit({
         <span className="sr-only"> · {chapter}</span>
       </h3>
       {!ready && !revealed && <p className="text-muted-foreground">{text.spoiler}</p>}
-      {!revealed && !finished && stop?.placement && !stop.passage && (
+      {!revealed && !finished && stop?.readingWorkId && stop.placement && !stop.passage && (
         <EditionCorrespondence current={stop} revision={revision} owner={owner} onChange={setConfirmed} />
       )}
       <Button

@@ -9,6 +9,8 @@ export type ReadingStop = {
   target: string;
   chapter: string;
   placement?: string;
+  /** A comparison hint from an exact public point. Never part of progress identity. */
+  readingWorkId?: string;
   passage?: string;
 };
 
@@ -30,6 +32,7 @@ export function readingStop(
   collectionId: string,
   member: Pick<CollectionMembership, 'id' | 'target' | 'destination'>,
   assignment: ReadingTarget,
+  readingWorkId?: string,
 ): ReadingStop | undefined {
   const { id, target, destination } = member;
   if (!id || !target || (destination !== undefined && destination?.state !== 'available')) return;
@@ -39,6 +42,7 @@ export function readingStop(
     target: target.family + '/' + target.id,
     chapter: assignment.chapter,
     ...(destination ? { placement: readingPlacement(destination) } : {}),
+    ...(destination && !assignment.passage && readingWorkId ? { readingWorkId } : {}),
     ...(assignment.passage ? { passage: passageCoordinates(assignment.passage) } : {}),
   };
 }

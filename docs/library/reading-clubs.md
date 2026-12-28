@@ -42,12 +42,17 @@ The date, printed chapter number, whole-book status and a mark on another editio
 release the discussion.
 
 The prompt and the discussion each have their own reveal. After an exact mark, use
-**Read reactions**. If you finished a chapter in a different edition, **I read another
-edition** offers your finished readings that have another exact edition placement. Choose one
-and compare both chapter links. Confirm only after checking that you reached the same point.
-This confirmation lasts for one reveal and has no effect on completion. A passage reference
-cannot use a different edition. Missing or uncertain correspondence leaves the warning and
-**Reveal reactions anyway** available. Closing the reactions hides the text again.
+**Read reactions**. **I read another edition** offers only finished chapters saved under
+a different edition or directly under the same book. The catalogue must link both placements
+to one book. A reprint in a different book does not qualify, even if the chapter is identical.
+Open both chapter links and confirm only if you reached the same stopping point.
+The guide checks both placements again. Confirmation lasts for one reveal and leaves
+both your completion and your challenges unchanged. Hiding the reactions restores the warning.
+
+A reading in progress, a reread of the same placement or a passage cannot stand in for this
+chapter. Missing, conflicting or uncertain work links leave **Reveal reactions anyway**
+available with the warning. If a saved reading has no work link, open it and save it again
+after the catalogue establishes the link.
 
 The guide reads the linked discussion only after the separate reveal. A missing reply
 stays unavailable. **Open discussion** opens the link in another tab for the full conversation
@@ -123,12 +128,25 @@ entire guide or uploads the private marks. An unavailable point cannot lower the
 
 For reactions, apply `spoilerReadiness({kind:'stop',current,saved})`. Fic uses the same
 decision function with its own sequence and version coordinates. Never translate between
-these representations. To compare editions, [checkReadingCorrespondence](../../packages/operations/src/reading-correspondence.ts)
-accepts a review request with `current`, `revision` and `counterpart`, a public point reader
-returning the stop, revision and available destination, a private mark lookup and a signal.
-After the reader approves both exact stops, pass `{kind:'confirm',reviewed}` to check again.
-Each call checks two public points. Discard confirmation on a change of viewer, marks,
-assignment, discussion or after one reveal.
+these representations.
+
+For edition comparison, read the anonymous exact point and call
+`readingStop(collection.id, member, assignment, result.data.readingWorkId)`. The optional
+`readingWorkId` comes from the [public chapter reader](../../services/kernel/src/library/reading-work.ts).
+Within Global, the holder must be a Book itself or an Edition with exactly one disclosed
+`schema:exampleOfWork` target of type Book. The reader checks one holder, at most two
+subject summaries and their current observations. Missing, ambiguous or withdrawn evidence
+gives no comparison. Never infer the work from series membership, a title or chapter number.
+
+Pass the private marks to `canCompareReadingEditions(current, mark)` one at a time.
+Use the work ID as a filter for finished marks on distinct holders. Keep it separate from
+the exact completion decision. For the selected mark, [checkReadingCorrespondence](../../packages/operations/src/reading-correspondence.ts)
+takes `{kind:'review',current,revision,counterpart}`, a public point reader returning the
+stop with its live work ID, revision and available destination, a private mark lookup and
+a signal. After the reader approves both exact stops, pass `{kind:'confirm',reviewed}` to
+check again. Each call checks two public points against the original work ID, even when
+the collection revision has stayed the same. Discard confirmation on a change of viewer,
+marks, assignment, discussion or after one reveal.
 
 Wait for explicit reveal before requesting `client.threads({id})['reading-page'].get()`.
 For a named reply, resolve `.posts({postId}).location.get()` first and include its cursor.

@@ -259,8 +259,9 @@ one public guide and occurrence. **My progress and question** saves only on
 explicit action. [Local session operations](../../apps/web/src/library/collections/reader/collection-public-reading/session-notes.ts)
 hold up to 12 readings across guides per shelf. Each stores the guide and entry IDs,
 target family and ID, any specific placement and passage, guide and item titles,
-chapter, day, completion and up to
-500 characters of personal text. Anyone using the browser can see guest saves.
+chapter, day, completion and up to 500 characters of personal text. An exact public
+chapter may also carry the Book ID for [edition comparison](reading-clubs.md).
+This hint cannot establish completion or replace the live catalogue check. Anyone using the browser can see guest saves.
 Clearing site data loses browser-only changes. Keep these answers out of guides, prompts, links and calendars.
 A reader can [reuse their question](guide-adaptation.md#reuse-a-saved-question) in a separate private
 draft by explicitly adding the text to their own note.

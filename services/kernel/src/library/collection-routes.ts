@@ -1922,6 +1922,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
             {
               collection: sharedCollectionSchema,
               member: sharedMemberSchema,
+              readingWorkId: t.Optional(t.String({ format: 'uuid' })),
             },
             closed,
           ),

@@ -20,6 +20,7 @@ export function editionFixture(
     exactCollectionShare.collection.id,
     { ...translation, target: { family: 'subject', id: translation.subjectId } },
     second,
+    translation.readingWorkId,
   )!;
   const mark = {
     ...stop,
