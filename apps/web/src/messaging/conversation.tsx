@@ -254,10 +254,11 @@ function LoadedHistory({
           viewerAccountId={viewerAccountId}
           self={copy.self}
           messages={messages}
-          hasOlder={!!hasOlder && !!onLoadOlder}
+          olderLabel={hasOlder && onLoadOlder ? copy.loadOlder : undefined}
+          returns={returns}
           selected={selected}
           select={select}
-          latest={returns?.latest ?? (last ? () => reveal(latest.current, 'end') : undefined)}
+          revealLatest={last ? () => reveal(latest.current, 'end') : undefined}
         />
       </div>
       <MessageScrollerProvider autoScroll scrollPreviousItemPeek={0}>

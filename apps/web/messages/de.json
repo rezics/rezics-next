@@ -17713,6 +17713,7 @@
   "rwdmfind_label": "Im Gespräch suchen",
   "rwdmfind_latest": "Zurück zur neuesten Nachricht",
   "rwdmfind_older": "Nur geladene Nachrichten werden durchsucht. Mit „Ältere Nachrichten laden“ kannst du weiter zurücksuchen.",
+  "rwdmfind_outside": "Der ausgewählte Treffer ist nicht mehr geladen. Versuche es mit „{action}“.",
   "rwdmfind_scope": "Nur geladene Nachrichten werden durchsucht.",
   "rwdmfind_unavailable": "Person nicht verfügbar",
   "rwdraftcontinue_changed": "Dieser Entwurf hat sich seit dem Öffnen der Liste geändert.",

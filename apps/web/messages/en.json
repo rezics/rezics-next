@@ -17713,6 +17713,7 @@
   "rwdmfind_label": "Find in conversation",
   "rwdmfind_latest": "Return to the latest message",
   "rwdmfind_older": "Only loaded messages are searched. Use “Load older messages” to look further back.",
+  "rwdmfind_outside": "The selected match is no longer loaded. Try “{action}”.",
   "rwdmfind_scope": "Only loaded messages are searched.",
   "rwdmfind_unavailable": "Sender unavailable",
   "rwdraftcontinue_changed": "This draft has changed since you opened the list.",

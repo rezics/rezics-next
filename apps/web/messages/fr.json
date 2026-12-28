@@ -17713,6 +17713,7 @@
   "rwdmfind_label": "Rechercher dans la conversation",
   "rwdmfind_latest": "Revenir au dernier message",
   "rwdmfind_older": "La recherche porte sur les messages chargés. Utilisez « Charger les messages précédents » pour remonter plus loin.",
+  "rwdmfind_outside": "Le résultat sélectionné ne figure plus dans les messages chargés. Essayez « {action} ».",
   "rwdmfind_scope": "La recherche porte uniquement sur les messages chargés.",
   "rwdmfind_unavailable": "Expéditeur indisponible",
   "rwdraftcontinue_changed": "Ce brouillon a été modifié depuis l’ouverture de la liste.",

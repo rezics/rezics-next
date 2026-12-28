@@ -17713,6 +17713,7 @@
   "rwdmfind_label": "在对话中查找",
   "rwdmfind_latest": "返回最新消息",
   "rwdmfind_older": "仅搜索已加载的消息。选择“加载较早的消息”可继续往前查找。",
+  "rwdmfind_outside": "已选的匹配项不在当前加载的消息中。请尝试“{action}”。",
   "rwdmfind_scope": "仅搜索已加载的消息。",
   "rwdmfind_unavailable": "发送者不可用",
   "rwdraftcontinue_changed": "打开列表后，这份草稿已被修改。",

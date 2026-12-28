@@ -35,9 +35,14 @@ the same name, check the handle. Messages without a distinct, current sender lab
 searchable under **Anyone**.
 
 Press Enter for the next occurrence or Shift+Enter for the previous one. Only loaded
-messages count. **Load older messages** extends the search and keeps the current match.
-**Return to the latest message** keeps the words and sender selected. Escape closes the
-finder and clears both.
+messages count. **Load older messages** keeps the current match while its message stays
+loaded. After four pages, loading another page drops the newest page from the search.
+
+If the selected match leaves the loaded messages, the finder clears the highlight and
+suggests **Back to latest**, **Newer page** or **Load older messages**. You may need to
+load several pages. Enter selects a match in the messages now loaded, which may be a
+different reply. **Return to the latest message** keeps your words and the sender if
+still available. Escape closes the finder and clears both.
 
 If the selected sender becomes unavailable, choose again to resume. The finder never
 switches to everyone on its own.
