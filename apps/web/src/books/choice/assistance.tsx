@@ -16,6 +16,7 @@ import { ModelExchange } from '../../ai/model-exchange';
 import { signalCopy } from '../../library/reading-signals/copy';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { useAIVisibility } from '../../settings/ai-display';
 import { parseTemplateJson } from '../../templates/portable';
 import { choiceCopy } from './copy';
 import type { ChoicePort } from './port';
@@ -111,13 +112,20 @@ function PreviewAnswer({ row, request, current }: { row: ChoiceEvidence; request
 
 export function BookPreview({ row, intent, current }: { row: ChoiceEvidence; intent: string; current: () => boolean }) {
   const copy = choiceCopy[getLocale()];
-  const [open, setOpen] = useState(false);
+  const shown = useAIVisibility('introductions');
+  // Keep this book's mounted exchange, answer and receipt when the reader folds it or changes Display elsewhere.
+  const [opened, setOpened] = useState(false);
   const [request, setRequest] = useState(intent);
-  if (!row.book.title?.trim()) return null;
+  if (!row.book.title?.trim() || (!shown && !opened)) return null;
   return (
-    <details className="min-w-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details
+      className="min-w-0"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setOpened(true);
+      }}
+    >
       <NativeDisclosureSummary className="ui-touch-target py-1 font-medium">{copy.preview}</NativeDisclosureSummary>
-      {open && (
+      {opened && (
         <div className="grid gap-2 pb-3">
           <Textarea
             value={request}

@@ -2,13 +2,16 @@ import type { InferenceQuote, InferenceReceipt } from '@rezics/client/inference'
 import { inferencePrompt, inferencePromptFingerprint, type InferenceTask } from '@rezics/operations/inference';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLink } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { economyHref } from '../economy/address';
 import { assetAmount, formatEconomyAmount } from '../economy/amount';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import type { HostedCommand, HostedResult } from './hosted-actions';
+
+// Keep the submitted review reachable if another tab hides new offers.
+export const HostedReviewActive = createContext<((active: boolean) => void) | null>(null);
 
 type Review =
   | { kind: 'ready' | 'unavailable' | 'rejected' | 'stale' }
@@ -182,6 +185,13 @@ export function HostedReview({ accountId, task, request, current, accept }: Revi
   const prompt = inferencePrompt(task);
   const [review, setReview] = useState<Review>({ kind: 'ready' });
   const [busy, setBusy] = useState<'run' | 'quote' | null>(null);
+  const keepReview = useContext(HostedReviewActive);
+  const active = busy === 'run' || review.kind === 'receipt' || review.kind === 'lost' || review.kind === 'unconfirmed';
+  useLayoutEffect(() => {
+    if (!active || !keepReview) return;
+    keepReview(true);
+    return () => keepReview(false);
+  }, [active, keepReview]);
   const [expired, setExpired] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const price = review.kind === 'quoted' || review.kind === 'lost' ? review.quote : undefined;

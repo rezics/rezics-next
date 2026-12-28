@@ -28,6 +28,9 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
         m.feed_browsing(),
         m.feed_browsing_continuous(),
         m.feed_browsing_pages(),
+        m.settings_display_ai_heading(),
+        m.settings_display_ai_books(),
+        m.settings_display_ai_hosted({ option: m.ai_hosted_title() }),
         m.editor_preferences_heading(),
       ];
     case 'shelf':

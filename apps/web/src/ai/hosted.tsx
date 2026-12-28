@@ -9,8 +9,9 @@ import { getLocale } from '../paraglide/runtime.js';
 import { browserObservation, useReaderVisit } from '../reader/lifetime/index';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { useSession } from '../session/query';
+import { useAIVisibility } from '../settings/ai-display';
 import { hostedRequest, type HostedCommand } from './hosted-actions';
-import { HostedPrompt, HostedReview } from './hosted-review';
+import { HostedPrompt, HostedReview, HostedReviewActive } from './hosted-review';
 
 type HostedProps = { task: InferenceTask; accept: (text: string) => boolean };
 
@@ -23,6 +24,17 @@ export function HostedAction(props: HostedProps) {
 }
 
 export function HostedOption({ children }: { children: ReactNode }) {
+  const shown = useAIVisibility('hosted');
+  const [active, setActive] = useState(false);
+  if (!shown && !active) return null;
+  return (
+    <HostedReviewActive value={setActive}>
+      <HostedDisclosure>{children}</HostedDisclosure>
+    </HostedReviewActive>
+  );
+}
+
+function HostedDisclosure({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState(false);
   return (
     <details
