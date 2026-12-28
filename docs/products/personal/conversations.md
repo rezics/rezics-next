@@ -165,6 +165,27 @@ here. **Open in Notes** opens the saved copy for editing. Leaving Dialogue can
 discard local work. Stay and keep a file first if you still need it. You can
 also find the saved memo in Notes later. Changes there leave the conversation alone.
 
+### Check a saved reply from Notes
+
+In an unchanged private draft, compare the answers to a question and choose
+**Review only** for the reply you want. You can also start from **Review selection**.
+Open **Review memo** and choose **Keep shortcut** beside one checked message.
+You can leave its question out of the memo and still check the original branch.
+Unchecking the chosen message clears its shortcut.
+
+Choose **Save as private memo**, then **Open in Notes**. In the saved memo,
+choose **View draft message**. **Previous in branch** follows the original
+path even when another branch asks the same question. **Back to memo** returns
+to your writing. **Remove shortcut** leaves both saved copies intact.
+
+Only the latest shortcut works in this tab, for up to 15 minutes. Reloading,
+changing sessions or saving edits ends it. The shortcut appears only while the
+memo has no unsaved changes. If either copy changed, review the current version
+again. The shortcut stays out of the memo and exports. The original branch can
+show words you omitted or replaced in the memo. Spoilers stay hidden.
+
+See [how the shortcut identifies the answer](../../research/product-visits/draftanswers.md).
+
 ## Cite and share
 
 Reference the exact turn in a [Knowledge document](knowledge.md). Before publishing, inspect

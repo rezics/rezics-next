@@ -51,6 +51,7 @@ import { m } from '../paraglide/messages.js';
 import { searchSubjectChoices } from '../subject/choice-search';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
+import { DraftAnswerSource } from '../conversations/draft-answer-return';
 import { MemoCaptureTimes, MemoHistory, MemoLinks, MemoRows, type MemoTopicVisit } from './memo-list';
 import { RelatedMemos, type LinkVisit } from './memo-relations';
 import type {
@@ -1016,6 +1017,9 @@ export function MemoWorkspace({
                 <div className="text-sm text-muted-foreground max-sm:order-last max-sm:basis-full">
                   <MemoCaptureTimes memo={head} locale={locale} />
                 </div>
+              )}
+              {head && !dirty && !blocked && !lifecycle && (
+                <DraftAnswerSource memo={head} operations={operations} accountId={accountId} />
               )}
               {!head && hasBlank && !blocked && (
                 <Button

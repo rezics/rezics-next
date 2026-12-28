@@ -11,6 +11,7 @@ import { branchIds } from './addresses';
 import { help, row } from './common';
 import { CheckField, TextField } from './fields';
 import type { ArchiveFocus } from './archive-occurrence';
+import type { SavedSource } from './draft-answer';
 import { TranscriptReview } from './transcript-review';
 import { Transcript } from './transcript';
 
@@ -32,6 +33,7 @@ type Props = {
   previewTitle?: string | undefined;
   cancelLabel: string;
   visitor?: boolean;
+  savedSource?: SavedSource | undefined;
   imported?: {
     currentId: string | undefined;
     match: number | undefined;
@@ -55,6 +57,7 @@ export function SelectionForm({
   previewTitle,
   cancelLabel,
   visitor = false,
+  savedSource,
   imported,
   error,
   disabled,
@@ -290,6 +293,7 @@ export function SelectionForm({
       >
         <TranscriptReview
           visitor={visitor}
+          savedSource={savedSource}
           conversation={conversation}
           selection={selection}
           disabled={disabled || invalidRule || !selected.size}
