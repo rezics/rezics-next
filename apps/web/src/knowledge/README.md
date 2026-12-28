@@ -83,6 +83,16 @@ Keep label actions out of the dated journal, Trash, revisions and embedded
 selection rows. A phrase, tag or local date range can be removed individually.
 [Compare entry and return in Memos, flomo and Craft](../../../../ref/web/memo-entry.md).
 Adding just a tag to a search keeps one prior list position for removal.
+
+[Also tagged](../../../../docs/research/product-visits/twolabels.md) requires a second
+distinct exact label on the active timeline. Keep this field in the visit only.
+Strip it before the native search and compare the normalized lowercase key
+against up to 12 tags on each of at most 20 admitted summaries per window.
+Apply it before stopping on hits, within the same eight-window and byte limits.
+Removing the second tag restores the prior single-tag page if all other
+criteria still agree. Clearing the first removes both. A different row tag
+starts a single-tag search. Keep the draft intact throughout.
+
 A typed prefix in the composer needs an explicit choice or addition before
 Save. Without search, manual organization remains available. The notebook
 picker and import preview never request suggestions.

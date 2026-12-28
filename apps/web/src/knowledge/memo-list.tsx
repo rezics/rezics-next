@@ -136,7 +136,13 @@ function MemoRowTags({
             size="sm"
             className="ui-control-sm min-w-11 px-1 text-xs text-foreground"
             aria-pressed={pressed}
-            aria-label={m.notes_filter_tag({ tag: label })}
+            aria-label={
+              secondary
+                ? m.notes_filter_clear({ label: '#' + label })
+                : pressed && active.alsoTag
+                  ? '#' + label + ' · ' + m.notes_filter_both_clear()
+                  : m.notes_filter_tag({ tag: label })
+            }
             title={label}
             disabled={disabled}
             onClick={() => select(secondary ? active.tag : pressed ? undefined : label)}

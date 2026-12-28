@@ -358,7 +358,7 @@ function FilterChip({ label, clear, action }: { label: string; clear: () => void
       type="button"
       variant="secondary"
       className={knowledgeControl}
-      aria-label={action ?? m.notes_filter_clear({ label })}
+      aria-label={action ? label + ' · ' + action : m.notes_filter_clear({ label })}
       title={action}
       onClick={clear}
     >
