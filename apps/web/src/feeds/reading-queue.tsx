@@ -199,6 +199,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
                 {(filter === 'starred' || noSources) && (
                   <Button
                     variant="link"
+                    data-history-return-heading
                     className="ui-control"
                     onClick={filter === 'starred' ? () => void query.refetch() : restart}
                   >
@@ -208,7 +209,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
               </p>
             )}
             {!result.rows.length && (!noSources || result.next) && (
-              <p role="status" className="py-3" tabIndex={-1}>
+              <p role="status" className="py-3" tabIndex={-1} data-history-return-heading>
                 {result.next
                   ? m.feeds_queue_continue()
                   : search
