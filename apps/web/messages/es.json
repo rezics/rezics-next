@@ -15057,7 +15057,7 @@
   "rank_circle_help": "Añade hasta {count} archivos. Marca las respuestas que quieras incluir. Este tablero define las opciones. Los archivos se mantienen en local hasta cerrar el reto. Otra descarga puede repetir una respuesta. No se verifica la identidad.",
   "rank_circle_limit": "No se añadió ningún archivo. Elige menos o elimina uno primero. Límite · {count}",
   "rank_circle_match": "Coincidencias clasificadas · {count}/{total} elementos",
-  "rank_circle_method": "Por nombre. Solo cuentan las respuestas que clasifican ambos elementos. Queda por delante el que más veces aparece arriba. A igual número hay empate. Hay desacuerdo si cambia el orden o si una respuesta empata y otra no.",
+  "rank_circle_method": "Solo cuentan las respuestas que clasifican ambos elementos. Gana el que aparece más veces delante. A igual número hay empate. Un orden distinto, incluso un empate frente a una preferencia, indica desacuerdo. Al filtrar por diferencias, los elementos con más pares en disputa van primero.",
   "rank_circle_outside": "Fuera del tablero · {count}",
   "rank_circle_pair": "{higher} por encima · {lower} por debajo · {tied} empates · {skipped} sin datos",
   "rank_circle_pairs": "Volver a los pares",

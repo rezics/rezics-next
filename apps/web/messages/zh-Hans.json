@@ -15057,7 +15057,7 @@
   "rank_circle_help": "最多添加 {count} 个文件。勾选要计入的答案。以此榜单为准确定选项。文件只在本地使用，关闭挑战后清除。重新下载可能造成重复，不验证身份。",
   "rank_circle_limit": "未添加文件。请减少选择的文件或先移除一个。上限 · {count}",
   "rank_circle_match": "已排名且匹配 · {count}/{total} 项",
-  "rank_circle_method": "按名称排列。每对只统计两项都已排名的答案。排在前面的次数更多则领先，次数相同则持平。顺序相反或并列与偏好并存表示有分歧。",
+  "rank_circle_method": "每对只统计两项都有排名的答案。排在前面的次数多则领先，次数相同则持平。顺序相反或有人并列、有人分出先后，都算分歧。只看差异时，涉及分歧的配对越多，越靠前。",
   "rank_circle_outside": "不在本榜单中 · {count}",
   "rank_circle_pair": "更高 {higher} · 更低 {lower} · 并列 {tied} · 无法比较 {skipped}",
   "rank_circle_pairs": "返回配对列表",

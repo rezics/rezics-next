@@ -15057,7 +15057,7 @@
   "rank_circle_help": "Füge bis zu {count} Dateien hinzu. Markiere die gewünschten Antworten. Dieses Board bestimmt die Auswahl. Die Dateien bleiben bis zum Schließen der Challenge lokal. Erneute Downloads können Antworten wiederholen. Personen werden nicht überprüft.",
   "rank_circle_limit": "Keine Dateien hinzugefügt. Wähle weniger aus oder entferne zuerst eine Datei. Limit · {count}",
   "rank_circle_match": "Zugeordnete Platzierungen · {count}/{total} Einträge",
-  "rank_circle_method": "Nach Namen. Pro Paar zählen nur Antworten mit beiden Platzierungen. Wer öfter höher liegt, führt. Gleiche Anzahlen bleiben gleichauf. Abweichende Reihenfolgen oder Gleichstand und Vorzug gelten als uneinig.",
+  "rank_circle_method": "Pro Paar zählen nur Antworten mit beiden Platzierungen. Wer öfter vorne liegt, führt. Gleiche Anzahlen bleiben gleichauf. Auch ein Gleichstand statt eines Vorrangs zählt als Unterschied. Im Filter für Unterschiede stehen Einträge mit den meisten strittigen Paaren oben.",
   "rank_circle_outside": "Außerhalb dieses Boards · {count}",
   "rank_circle_pair": "{higher} höher · {lower} niedriger · {tied} gleich · {skipped} ohne Vergleich",
   "rank_circle_pairs": "Zurück zu den Paaren",

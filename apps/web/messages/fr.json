@@ -15057,7 +15057,7 @@
   "rank_circle_help": "Ajoutez jusqu’à {count} fichiers. Cochez les réponses à inclure. Ce tableau fixe les choix. Les fichiers restent en local jusqu’à la fermeture du défi. Un autre téléchargement peut répéter une réponse. Les identités ne sont pas vérifiées.",
   "rank_circle_limit": "Aucun fichier ajouté. Sélectionnez moins de fichiers ou retirez-en un. Limite · {count}",
   "rank_circle_match": "Correspondances classées · {count}/{total} éléments",
-  "rank_circle_method": "Par nom. Seules les réponses qui classent les deux choix comptent. Le choix le plus souvent devant mène. À nombre égal, les choix restent à égalité. Un ordre différent ou une égalité face à une préférence signale un désaccord.",
+  "rank_circle_method": "Seuls les classements des deux choix comptent. Le plus souvent devant mène. À nombre égal, les choix restent à égalité. Un ordre différent, même une égalité face à une préférence, signale un désaccord. Le filtre des différences place en tête les choix qui divisent sur le plus de paires.",
   "rank_circle_outside": "Hors de ce tableau · {count}",
   "rank_circle_pair": "{higher} devant · {lower} derrière · {tied} à égalité · {skipped} sans données",
   "rank_circle_pairs": "Retour aux paires",

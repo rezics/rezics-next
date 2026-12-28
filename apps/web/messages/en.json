@@ -15057,7 +15057,7 @@
   "rank_circle_help": "Add up to {count} files. Check the answers to include. This board sets the choices. Closing Challenge clears this local comparison. New downloads can repeat an answer. Rank can’t verify who answered.",
   "rank_circle_limit": "No files added. Choose fewer files or remove one first. Limit · {count}",
   "rank_circle_match": "Ranked matches · {count}/{total} items",
-  "rank_circle_method": "Listed by name. An item leads a pair if more answers rank it higher. Equal counts stay level. Only answers that rank both count. A dispute means the orders differ, including a tie versus a preference.",
+  "rank_circle_method": "Only answers ranking both count. More votes for one order give it the lead. Equal votes stay level. A tie and a preference can disagree too. Differences only lists items with the most disputed pairs first.",
   "rank_circle_outside": "Outside this board · {count}",
   "rank_circle_pair": "{higher} higher · {lower} lower · {tied} tied · {skipped} unavailable",
   "rank_circle_pairs": "Back to pairs",
