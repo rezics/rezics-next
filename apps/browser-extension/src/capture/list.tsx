@@ -168,6 +168,11 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
 
   useLayoutEffect(() => {
     if (!focus.current || loading || !active || editing || !result) return;
+    // A reader can tab to Clear or Saved selections before the results arrive.
+    if (focus.current === 'review' && highlights && document.activeElement !== document.body) {
+      focus.current = undefined;
+      return;
+    }
     markOutside(focus.current === 'return' && !!returnId && !target.current);
     const row =
       (focus.current === 'page'
@@ -178,7 +183,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
     row?.focus();
     row?.scrollIntoView({ block: focus.current === 'page' ? 'start' : 'nearest' });
     focus.current = undefined;
-  }, [active, editing, loading, result, returnId]);
+  }, [active, editing, loading, result, returnId, highlights]);
 
   function turn(next: ClipCursor[]) {
     markOutside(false);

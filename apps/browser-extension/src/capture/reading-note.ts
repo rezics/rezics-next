@@ -3,7 +3,9 @@ import { excerpt, highlightMarkdown, savedText } from './highlights';
 import type { ClipExportSource } from './clip-export';
 import type { Entry, SavedClip } from './saved';
 
-export function pickedHighlight(item: Pick<Entry, 'id' | 'title' | 'host' | 'highlight'>) {
+export function pickedHighlight(
+  item: Pick<Entry, 'id' | 'title' | 'host'> & { highlight?: Omit<NonNullable<Entry['highlight']>, 'note'> },
+) {
   const { start, end, exact, label, revision } = item.highlight!;
   return {
     id: item.id,
