@@ -1,15 +1,22 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { parseCatalogueJson } from '@rezics/definitions/catalogue';
-import { CANONICAL_ID, type ChecklistRow } from './contract';
+import { CANONICAL_ID, type ChecklistRow, type ChecklistViewerBinding } from './contract';
+
+import { bangumiIdentity, bangumiRowLimit } from './bangumi-progress';
 
 export const episodeFileLimit = 500;
 const format = 'rezics-episode-marks';
 const maxBytes = 1024 * 1024;
 
 export type FileMark = { id: string; marked: boolean; label: string; reference?: string };
-export type EpisodeFile =
-  | { source: 'device'; entries: Map<string, FileMark> }
-  | { source: 'bangumi'; entries: Map<string, FileMark>; ignored: number; used: Set<string> };
+export type BangumiFile = {
+  source: 'bangumi';
+  entries: Map<string, FileMark>;
+  ignored: number;
+  identity: Awaited<ReturnType<typeof bangumiIdentity>> | null;
+  pairs: Map<string, string>;
+};
+export type EpisodeFile = { source: 'device'; entries: Map<string, FileMark> } | BangumiFile;
 
 export function knownEpisodes(rows: readonly ChecklistRow[]) {
   return rows.flatMap((row) =>
@@ -68,7 +75,7 @@ function device(input: Record<string, unknown>, parent: string): EpisodeFile | '
 
 // Bangumi v0 getUserSubjectEpisodeCollection. Only the collection type carries
 // watch evidence. episode.type, sort and ep describe the episode itself.
-function bangumi({ data, limit, offset, total }: Record<string, unknown>): EpisodeFile | null {
+function bangumi({ data, limit, offset, total }: Record<string, unknown>): BangumiFile | null {
   if (
     !Array.isArray(data) ||
     !integer(limit) ||
@@ -77,7 +84,7 @@ function bangumi({ data, limit, offset, total }: Record<string, unknown>): Episo
     limit < 1 ||
     limit > 1000 ||
     data.length > limit ||
-    data.length > 100 ||
+    data.length > bangumiRowLimit ||
     offset + data.length > total
   )
     return null;
@@ -111,15 +118,20 @@ function bangumi({ data, limit, offset, total }: Record<string, unknown>): Episo
     ]);
     entries.set(String(id), { id: String(id), label, marked: true });
   }
-  return { source: 'bangumi', entries, ignored: data.length - entries.size, used: new Set() };
+  return { source: 'bangumi', entries, ignored: data.length - entries.size, pairs: new Map(), identity: null };
 }
 
-export async function readEpisodeFile(file: File, parent: string) {
+export async function readEpisodeFile(file: File, binding: ChecklistViewerBinding) {
   if (file.size > maxBytes) return null;
-  const input = parseCatalogueJson(new Uint8Array(await file.arrayBuffer()), maxBytes);
+  const bytes = await file.arrayBuffer();
+  const input = parseCatalogueJson(new Uint8Array(bytes), maxBytes);
   if (!record(input)) return null;
-  if (!('format' in input || 'episodes' in input)) return bangumi(input);
-  const parsed = device(input, parent);
+  if (!('format' in input || 'episodes' in input)) {
+    const page = bangumi(input);
+    if (page) page.identity = await bangumiIdentity(binding, bytes).catch(() => null);
+    return page;
+  }
+  const parsed = device(input, binding.subjectId);
   if (!parsed || parsed === 'parent') return parsed;
   const { entries } = parsed;
   // A different page of the same file can carry an identical title and number.

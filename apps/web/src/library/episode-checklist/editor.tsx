@@ -113,12 +113,7 @@ export function EpisodeChecklistEditor({
         />
       )}
       {transfer && catalogue && visit.binding && !dirty && !transfer.file && (
-        <EpisodeFiles
-          rows={visit.rows}
-          parent={visit.binding.subjectId}
-          change={transfer.change}
-          prepare={transfer.prepare}
-        />
+        <EpisodeFiles rows={visit.rows} binding={visit.binding} change={transfer.change} prepare={transfer.prepare} />
       )}
       {page === 'limit' ? (
         <p className="text-sm">{m.library_progress_episode_page_limit({ count: EPISODE_MUTATION_CAP })}</p>
