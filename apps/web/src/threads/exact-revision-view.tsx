@@ -20,7 +20,7 @@ import { ReplyCorrection } from './reply-correction';
 import { PostInspection } from './post-inspection';
 import { ArrowLeft, History } from 'lucide-react';
 import type { RenderReadingTools } from './reading-body';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { realmHomePath, realmRulesAnchor } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -47,6 +47,7 @@ export function ExactRevisionView({
   origin,
   board,
   comparison = false,
+  focusUnavailable = false,
   replyComparison,
   onRetry,
   readingIdentity,
@@ -59,12 +60,17 @@ export function ExactRevisionView({
   origin?: AnswerOrigin | undefined;
   board?: BoardCitation | undefined;
   comparison?: boolean;
+  focusUnavailable?: boolean;
   replyComparison?: ReactNode;
   onRetry?: () => void;
   readingIdentity?: unknown;
   isReadingCurrent?: () => boolean;
 }) {
   const locale = getLocale();
+  const unavailable = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (focusUnavailable) unavailable.current?.focus();
+  }, [focusUnavailable, page.state]);
   const [citation, setCitation] = useState<string>();
   const threadTitleId = `revision-thread-${useId().replaceAll(':', '')}`;
   if (
@@ -163,7 +169,7 @@ export function ExactRevisionView({
       {page.state === 'loading' ? <p role="status">{m.exact_revision_loading()}</p> : null}
       {page.state === 'unavailable' ? (
         <>
-          <p role="status" aria-label={m.exact_revision_unavailable()}>
+          <p ref={unavailable} role="status" tabIndex={-1} aria-label={m.exact_revision_unavailable()}>
             {m.exact_revision_unavailable()}
           </p>
           {board && !comparison && !historyReturn ? (

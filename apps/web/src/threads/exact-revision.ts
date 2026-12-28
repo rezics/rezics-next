@@ -144,7 +144,7 @@ export async function loadExactRevision(
       if (selected?.postId !== identity.postId || selected.revisionId !== identity.revisionId)
         return { state: 'unavailable', status: 404 };
     }
-    const discussionReply =
+    const publishedReply =
       !prose &&
       revision.visibility === 'published' &&
       thread.kind === 'discussion' &&
@@ -152,7 +152,9 @@ export async function loadExactRevision(
       thread.availability === 'available' &&
       opening.availability === 'available' &&
       opening.visibility === 'published' &&
-      opening.id !== revision.id &&
+      opening.id !== revision.id;
+    const discussionReply =
+      publishedReply &&
       opening.threadId === thread.id &&
       opening.boardId === thread.boardId &&
       revision.boardId === thread.boardId;
@@ -165,7 +167,7 @@ export async function loadExactRevision(
       revision,
       ...(answerChange && { answerChange }),
       ...(discussionReply && { discussionReply: true as const }),
-      ...(discussionReply &&
+      ...(publishedReply &&
       revision.subjectIds?.some((id) => thread.subjectIds?.includes(id) && opening.subjectIds?.includes(id))
         ? { linkedReply: true as const }
         : {}),

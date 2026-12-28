@@ -5639,6 +5639,7 @@
   "error_message": "Inténtalo de nuevo.",
   "answer_change_compare": "Comparar con la respuesta actual",
   "answer_change_selected": "Al comprobarlo, la versión registrada era la respuesta aceptada.",
+  "answer_change_current": "Al comprobarlo, se había aceptado la versión actual en lugar de la registrada.",
   "answer_change_replaced": "Al comprobarlo, se había aceptado otra respuesta o versión.",
   "answer_change_cleared": "Al comprobarlo, se había retirado la selección de respuesta.",
   "answer_change_concealed": "La respuesta seleccionada no está disponible.",

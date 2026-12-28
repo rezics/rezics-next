@@ -5639,6 +5639,7 @@
   "error_message": "Bitte versuchen Sie es erneut.",
   "answer_change_compare": "Mit aktueller Antwort vergleichen",
   "answer_change_selected": "Bei der Prüfung war die aufgezeichnete Version als Antwort akzeptiert.",
+  "answer_change_current": "Bei der Prüfung war die aktuelle statt der aufgezeichneten Version akzeptiert.",
   "answer_change_replaced": "Bei der Prüfung war eine andere Antwort oder Version akzeptiert.",
   "answer_change_cleared": "Bei der Prüfung war die Auswahl der Antwort aufgehoben.",
   "answer_change_concealed": "Die ausgewählte Antwort ist nicht verfügbar.",

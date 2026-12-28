@@ -341,8 +341,12 @@ export function ExactRevisionCaller({
         identity={identity}
         page={page}
         board={board}
+        focusUnavailable={lostVisit === visit}
         replyComparison={
-          ready && page.state === 'ready' && page.discussionReply ? (
+          ready &&
+          page.state === 'ready' &&
+          page.discussionReply &&
+          visit.provenance.actualReader.credentialMode === credentialMode ? (
             <AnswerChangeView
               key={visit.admission.id}
               recorded={page.revision}

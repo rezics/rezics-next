@@ -5639,6 +5639,7 @@
   "error_message": "もう一度お試しください。",
   "answer_change_compare": "現在の返信と比較",
   "answer_change_selected": "確認時点では記録された版が回答として採用されていました。",
+  "answer_change_current": "確認時点では、記録された版に代わって現在の版が採用されていました。",
   "answer_change_replaced": "確認時点では別の回答または版が採用されていました。",
   "answer_change_cleared": "確認時点では回答の採用が取り消されていました。",
   "answer_change_concealed": "選択された回答は表示できません。",

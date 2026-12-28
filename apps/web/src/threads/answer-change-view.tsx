@@ -12,6 +12,8 @@ function decisionText(decision: AnswerChange['decision']) {
   switch (decision) {
     case 'selected':
       return m.answer_change_selected();
+    case 'current':
+      return m.answer_change_current();
     case 'replaced':
       return m.answer_change_replaced();
     case 'cleared':
@@ -40,6 +42,7 @@ export function AnswerChangeView({
   const [index, setIndex] = useState(0);
   const [failure, setFailure] = useState<unknown>();
   const pending = useRef<AbortController | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -47,7 +50,9 @@ export function AnswerChangeView({
   useLayoutEffect(() => {
     if (!result || result === 'loading') return;
     status.current?.focus({ preventScroll: true });
-    status.current?.scrollIntoView({ block: 'nearest' });
+    const section = panel.current;
+    if (section && section.offsetHeight < window.innerHeight - 192) section.scrollIntoView({ block: 'nearest' });
+    else status.current?.scrollIntoView({ block: 'start' });
   }, [result, index]);
   if (failure) throw failure;
 
@@ -91,7 +96,7 @@ export function AnswerChangeView({
   const pair = ready?.changes[index];
   const text = pair && comparePassages(pair.left?.block ?? '', pair.right?.block ?? '', locale, true, 420);
   return (
-    <div className="min-w-0 space-y-2 text-sm">
+    <div ref={panel} className="min-w-0 scroll-my-24 space-y-2 text-sm">
       <Button
         ref={trigger}
         type="button"
