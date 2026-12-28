@@ -597,7 +597,6 @@
   "auth_opening_departure_uncertain": "떠난 뒤에도 서버가 이 열기를 계속 처리할 수 있습니다. 나중에 세션을 확인해도 어떤 요청이 세션을 만들었는지는 알 수 없습니다.",
   "auth_opening_effect": "현재 세션이 교체되며 소프트웨어 계정의 권한만 사용할 수 있습니다.",
   "auth_opening_heading": "소프트웨어 계정으로 전환",
-  "auth_opening_human": "작업을 수행하는 사람",
   "auth_opening_identity_undisclosed": "공개 신원 이름이 공개되지 않았습니다",
   "auth_opening_limits": "소프트웨어 계정 자체의 권한만 적용됩니다. 운영자의 권한은 상속되지 않습니다.",
   "auth_opening_link": "링크에 포함된 ID입니다. 확정 전에 REZICS가 운영자와 내 권한을 확인합니다.",

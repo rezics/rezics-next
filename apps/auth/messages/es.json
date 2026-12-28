@@ -597,7 +597,6 @@
   "auth_opening_departure_uncertain": "El servidor puede seguir procesando esta apertura después de que salgas. Comprobar tu sesión más tarde no muestra qué solicitud la creó.",
   "auth_opening_effect": "El cambio reemplaza tu sesión actual. Solo tendrás los permisos de la cuenta de software.",
   "auth_opening_heading": "Cambiar a una cuenta de software",
-  "auth_opening_human": "Persona que actúa",
   "auth_opening_identity_undisclosed": "Identidad pública no divulgada",
   "auth_opening_limits": "Solo se aplican los permisos propios de la cuenta de software. La cuenta no hereda los permisos del operador.",
   "auth_opening_link": "Estos ID provienen de un enlace. REZICS comprobará el operador y tu acceso antes de que confirmes.",

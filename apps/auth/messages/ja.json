@@ -597,7 +597,6 @@
   "auth_opening_departure_uncertain": "離れた後も、サーバーがこの開始を処理し続ける場合があります。後でセッションを確認しても、どのリクエストが作成したかは分かりません。",
   "auth_opening_effect": "現在のセッションが置き換わり、ソフトウェアアカウントの権限のみが使えます。",
   "auth_opening_heading": "ソフトウェアアカウントに切り替える",
-  "auth_opening_human": "操作を行う人間",
   "auth_opening_identity_undisclosed": "公開アイデンティティのラベルは開示されていません",
   "auth_opening_limits": "適用されるのはソフトウェアアカウント自身の権限だけです。運用者の権限は引き継がれません。",
   "auth_opening_link": "リンクで指定されたIDです。確定前にREZICSが運用者とあなたの権限を確認します。",

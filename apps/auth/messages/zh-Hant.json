@@ -597,7 +597,6 @@
   "auth_opening_departure_uncertain": "離開後，伺服器可能仍會繼續處理這次開啟。日後檢查你的工作階段，也無法看出是哪個請求建立的。",
   "auth_opening_effect": "切換後會取代目前的工作階段。你只能使用自動化帳號的權限。",
   "auth_opening_heading": "切換到自動化帳號",
-  "auth_opening_human": "執行操作的真人",
   "auth_opening_identity_undisclosed": "未提供公開身分標籤",
   "auth_opening_limits": "你只能使用自動化帳號本身的權限。自動化帳號不會繼承營運者的權限。",
   "auth_opening_link": "這些 ID 來自連結。REZICS 會在確認前核對營運者和你的權限。",

@@ -597,7 +597,6 @@
   "auth_opening_departure_uncertain": "Der Server kann diese Sitzungseröffnung weiter verarbeiten, nachdem du gegangen bist. Eine spätere Prüfung deiner Sitzung zeigt nicht, welche Anfrage sie erstellt hat.",
   "auth_opening_effect": "Der Wechsel ersetzt deine Sitzung. Es gelten nur die Berechtigungen des Softwarekontos.",
   "auth_opening_heading": "Zu einem Softwarekonto wechseln",
-  "auth_opening_human": "Handelnde Person",
   "auth_opening_identity_undisclosed": "Öffentliche Identität nicht offengelegt",
   "auth_opening_limits": "Es gelten nur die eigenen Berechtigungen des Softwarekontos. Es übernimmt keine Berechtigungen des Betreibers.",
   "auth_opening_link": "Diese IDs stammen aus einem Link. REZICS prüft vor der Bestätigung den Betreiber und deine Berechtigung.",

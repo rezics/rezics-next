@@ -597,7 +597,6 @@
   "auth_opening_departure_uncertain": "Le serveur peut continuer à traiter cette ouverture après votre départ. Vérifier votre session plus tard ne permet pas de savoir quelle requête l’a créée.",
   "auth_opening_effect": "Ce changement remplace votre session. Vous ne disposerez que des autorisations du compte logiciel.",
   "auth_opening_heading": "Passer à un compte logiciel",
-  "auth_opening_human": "Personne qui agit",
   "auth_opening_identity_undisclosed": "Identité publique non divulguée",
   "auth_opening_limits": "Seules les autorisations propres au compte logiciel s’appliquent. Ce compte n’hérite pas des autorisations de l’opérateur.",
   "auth_opening_link": "Ces identifiants proviennent d’un lien. REZICS vérifiera l’opérateur et vos droits avant la confirmation.",

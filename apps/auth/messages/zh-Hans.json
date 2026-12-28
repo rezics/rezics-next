@@ -597,7 +597,6 @@
   "auth_opening_departure_uncertain": "离开后，服务器可能仍会处理此次开启。之后检查你的会话，也无法判断是哪个请求创建了它。",
   "auth_opening_effect": "切换后会替换当前会话。你只能使用自动化账号的权限。",
   "auth_opening_heading": "切换到自动化账号",
-  "auth_opening_human": "执行操作的真人",
   "auth_opening_identity_undisclosed": "未提供公开身份标签",
   "auth_opening_limits": "你只能使用自动化账号自身的权限。自动化账号不会继承运营者的权限。",
   "auth_opening_link": "这些 ID 来自链接。REZICS 会在确认前核对运营者和你的权限。",
