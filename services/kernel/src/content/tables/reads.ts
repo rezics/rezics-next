@@ -94,13 +94,14 @@ export async function listResearchTables(
     before_at = at;
     before_id = id;
   }
-  const { anchor, value: rows } = await viewer.read(async (client) =>
-    (
-      await client.query<Summary & { time_key: string }>(
-        list.sql,
-        nativeQueryValues(list, { route, owner, before_at, before_id, size: limit + 1 }),
-      )
-    ).rows,
+  const { anchor, value: rows } = await viewer.read(
+    async (client) =>
+      (
+        await client.query<Summary & { time_key: string }>(
+          list.sql,
+          nativeQueryValues(list, { route, owner, before_at, before_id, size: limit + 1 }),
+        )
+      ).rows,
   );
   if (token?.ok && token.epoch !== anchor.epoch) throw new KnowledgeStaleCursorError();
   const last = rows.length > limit ? rows[limit - 1] : undefined;

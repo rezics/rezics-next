@@ -1,8 +1,45 @@
-# Save private memos and manage notebook documents
+# Private memos, research tables and notebook documents
 
 Check [publication preview](knowledge-publication-preview.ts) against the selected revisions. A [private
 copy](knowledge-transfer.ts) and a [restored document](knowledge-restore.ts) have different identity and
 ownership rules.
+
+## Named research tables
+
+At `/v1/accounts/{accountId}/knowledge/tables`, [Content](tables/routes.ts) keeps one
+current snapshot per table. [Personal account checks](knowledge-personal.ts) require
+the active direct owner, matching authentication epoch and open erasure fences.
+Reads use `account:read` and writes use `account:update`. All responses are private,
+no-store. There are no collaborators, public reads or notebook placements.
+
+| Operation | Request and result |
+| --- | --- |
+| GET collection | `limit` defaults to 20 and tops out at 50. Pass the returned `next` as `cursor` for another page. |
+| GET `/{tableId}` | Read the summary and `table`. To export, write this table with the [shared file writer](../../../../packages/definitions/src/research-table.ts). Choose separately whether to include notebook locators. |
+| POST collection | Send `name` and `table` to create an independent copy. |
+| PUT `/{tableId}` | Send `expectedVersionId` and the complete replacement `table`. |
+| POST `/{tableId}:rename` | Send `expectedVersionId` and `name`. Names can repeat and must be trimmed, single-line text of 1–80 UTF-16 units without control characters. |
+| POST `/{tableId}:erase` | Confirm permanent removal with `expectedVersionId`. Local files and device copies remain. |
+
+All four [commands](tables/commands.ts) require a fresh idempotency key per decision.
+Retry an uncertain request with the same key and exact input. A receipt identifies only
+the table and resulting version. It can confirm an earlier operation after another change,
+including deletion. A new write checks the owner and locked version. On 412 keep the
+working table, read the current version and decide which to keep or save a separate copy.
+A hold blocks changes and deletion. [Erasure](erasure-contract.md) drains unheld tables.
+
+Each [summary](tables/list.sql) contains `tableId`, `versionId`, `name`, `rowCount`,
+`createdAt` and `savedAt`. The owner index seeks by descending creation time and ID.
+One page reads its limit plus one summary, without table bodies or a count of the library.
+The cursor binds the reader, client, scopes, authentication and partition epochs and page size.
+Edits leave the ordering key intact. Restart for newer creations or a stale cursor.
+
+One explicit open, create or revision processes one [v1 table](../../../../docs/knowledge/research-table.md#file-and-work-limits)
+of at most 3 MiB and 200 ordered records. The shape and cross-field checks match file import.
+An answer must fit its defined field, and a saved view cannot filter a missing property.
+References are inert coordinates. Resolving one requires a separate authorized read.
+Storage grows with current table bytes. Revisions replace the snapshot without retaining
+a separate body history. A public URL, search result or change event carries no table details.
 
 ## Private memo operations
 

@@ -4,11 +4,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
 import { useWorkspaceAdmission } from '../reader/workspace-admission';
 import { isKnowledgeId } from './private-knowledge';
-import {
-  prepareKnowledgeOrganizationVisit,
-  readKnowledgeTableVisit,
-  writeKnowledgeTableVisit,
-} from './private-server';
+import { prepareKnowledgeOrganizationVisit, readKnowledgeTableVisit, writeKnowledgeTableVisit } from './private-server';
 import type { TableFailure, TableIntent, TablePage, TableRead, TableSaved } from './table-account-wire';
 
 export type { TableFailure, TableIntent, TableSummary } from './table-account-wire';
@@ -51,7 +47,7 @@ export function useTableAccount(): { key: string; access: TableAccount | null } 
       store.headers(viewer)?.['x-csrf-token'] === expected.csrfToken;
     function check<T extends { state: string }>(result: T): T | { state: 'retired' } {
       if (!current()) return { state: 'retired' };
-      if (result.state === 'retired' || result.state === 'denied') {
+      if (result.state === 'retired') {
         active = false;
         setRetired(value);
       }
@@ -85,7 +81,7 @@ export function useTableAccount(): { key: string; access: TableAccount | null } 
         if (!can(intent.kind)) return { state: 'denied' };
         const change = structuredClone(intent);
         const id = change.idempotencyKey;
-        if (pending?.id !== id) pending = { id, preparation: prepare() };
+        if (!pending || pending.id !== id) pending = { id, preparation: prepare() };
         const attempt = pending;
         const auth = await attempt.preparation.catch(() => ({ state: 'unavailable' as const }));
         if (!current() || attempt !== pending) return { state: 'retired' };
