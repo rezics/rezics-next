@@ -5,7 +5,7 @@ import { jsonParameter } from '../database/json.ts';
 import { routeOf } from '../route/route.ts';
 import { LINK_KEYS_CHANGED } from './events.ts';
 import { hiddenCandidateKeys, slotId, slotView } from './slots.ts';
-import { withPublicStatementReader } from './statement-disclosure.ts';
+import { withPublicStatementReader } from './statement-reader.ts';
 import { withReadTransaction } from './read.ts';
 import { dateOrderKey, holderKeys } from './link-keys.ts';
 import { readSubjectPageSourceOwners } from './subject-page-publication-store.ts';

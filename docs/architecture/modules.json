@@ -308,6 +308,10 @@
       "extensions": [".ts"]
     },
     {
+      "path": "packages/account-sync/src",
+      "extensions": [".ts", ".tsx"]
+    },
+    {
       "path": "packages/operations/src",
       "extensions": [".ts"]
     },
@@ -951,6 +955,8 @@
         "services/kernel/src/community/events.ts",
         "services/kernel/src/community/access-capabilities.ts",
         "services/kernel/src/community/content-capabilities.ts",
+        "services/kernel/src/community/presentation.ts",
+        "services/kernel/src/community/member-count-read.ts",
         "services/kernel/src/community/realm-discovery.ts",
         "services/kernel/src/community/realm-discovery-entry.ts",
         "services/kernel/src/community/realm-discovery-entry-contract.ts",
@@ -1135,6 +1141,7 @@
         "services/kernel/src/library/owner-filter-native-closure.ts",
         "services/kernel/src/library/native-source-custody.ts",
         "services/kernel/src/library/collection-kind-work-admission.ts",
+        "services/kernel/src/library/collection-kind-admission.ts",
         "services/kernel/src/library/collection-publication-work-admission.ts",
         "services/kernel/src/library/access-port.ts",
         "services/kernel/src/library/semantic-observation.ts",
@@ -1353,6 +1360,7 @@
         "services/kernel/src/semantic/public-filter-identity-points.sql",
         "services/kernel/src/semantic/public-filter-source.ts",
         "services/kernel/src/semantic/identity-scoped-observations.ts",
+        "services/kernel/src/semantic/identity-scope-closure.ts",
         "services/kernel/src/semantic/search-relations.ts",
         "services/kernel/src/semantic/account-erasure-source.ts",
         "services/kernel/src/semantic/scope-leaf-evidence.ts",
@@ -1773,6 +1781,7 @@
         "services/kernel/src/command/execution-contract.ts",
         "services/kernel/src/command/operational.ts",
         "services/kernel/src/database/pool.ts",
+        "services/kernel/src/database/bounded-read-lifetime.ts",
         "services/kernel/src/database/publication-authority.ts",
         "services/kernel/src/command/time.sql",
         "services/kernel/src/command/fence.sql",
@@ -2322,6 +2331,7 @@
         "apps/web/src/features/pages/subject-community-navigation.ts",
         "apps/web/src/features/pages/subject-discussion-actions.ts",
         "apps/web/src/features/pages/subject-discussion-view.tsx",
+        "apps/web/src/features/pages/showcase-people/presentation.tsx",
         "apps/web/src/features/pages/subject-visit-navigation.ts",
         "apps/web/src/features/pages/subject-slots.tsx",
         "apps/web/src/search/search.tsx",
@@ -2979,6 +2989,7 @@
         "apps/web/src/reader/lifetime/**"
       ],
       "publicEntries": [
+        "apps/web/src/account-sync/dispatcher.ts",
         "apps/web/src/account-sync/index.tsx",
         "apps/web/src/account-sync/selection.tsx",
         "apps/web/src/paths/address.ts",
@@ -3193,6 +3204,7 @@
         "apps/web/src/templates/insert-launch.tsx"
       ],
       "allowedDependencies": [
+        "account-sync",
         "auth-contract",
         "benchmark-reports",
         "benchmark-tasks",
@@ -3246,7 +3258,7 @@
       "owner": "browser",
       "paths": ["apps/browser/src/**"],
       "publicEntries": [],
-      "allowedDependencies": ["browser-contract", "ui", "updater"],
+      "allowedDependencies": ["account-sync", "browser-contract", "ui", "updater"],
       "capabilities": ["browser-workspace"]
     },
     {
@@ -3255,7 +3267,7 @@
       "owner": "browser",
       "paths": ["apps/browser-extension/src/**", "apps/browser-extension/public/background.js"],
       "publicEntries": [],
-      "allowedDependencies": ["browser-clipper", "conversation-export", "document", "ui"],
+      "allowedDependencies": ["account-sync", "browser-clipper", "conversation-export", "document", "ui"],
       "capabilities": ["browser-connect"]
     },
     {
@@ -3361,7 +3373,7 @@
       "kind": "contract",
       "owner": "browser",
       "paths": ["packages/browser-contract/src/**"],
-      "publicEntries": ["@rezics/browser-contract/workspace"],
+      "publicEntries": ["@rezics/browser-contract/identity", "@rezics/browser-contract/workspace"],
       "allowedDependencies": [],
       "capabilities": ["browser-workspace-contract"]
     },
@@ -3564,6 +3576,15 @@
       "publicEntries": ["@rezics/bounds"],
       "allowedDependencies": [],
       "capabilities": ["work-bounds"]
+    },
+    {
+      "id": "account-sync",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": ["packages/account-sync/src/**"],
+      "publicEntries": ["@rezics/account-sync/core", "@rezics/account-sync/identity", "@rezics/account-sync/companion"],
+      "allowedDependencies": ["browser-contract", "operations-resource", "ui"],
+      "capabilities": []
     },
     {
       "id": "operations-resource",

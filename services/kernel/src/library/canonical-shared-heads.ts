@@ -9,7 +9,7 @@ import { correlateSql } from '../database/pg-parameters.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
+import { identityScopeAddress } from '../semantic/identity-scope-closure.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { selectedCost, SELECTED_COST } from '../work/selected-runtime-cost.ts';
 import headers from './canonical-shared-heads.sql';

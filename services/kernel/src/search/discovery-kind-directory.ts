@@ -9,12 +9,9 @@ import { decodeSearchCursor, encodeSearchCursor } from './cursor.ts';
 import type { DiscoveryKindDirectoryPage } from './discovery-api.ts';
 import { readActiveDiscoveryDirectoryScope, resolveDiscoveryOwnerAdapters } from './discovery-owner-registry.ts';
 import { discoveryKindDirectory } from './discovery-registry.ts';
-import {
-  discoveryAliasMatches,
-  discoveryCapabilityMatches,
-  withSearchTurn,
-  searchTurnMetadataProducers,
-} from './generations.ts';
+import { discoveryAliasMatches } from './generations.ts';
+import { discoveryCapabilityMatches } from './discovery-capability.ts';
+import { withSearchTurn, searchTurnMetadataProducers } from './search-turn.ts';
 import { validateHitOptions } from './hits.ts';
 import type { DiscoveryProducerEntry } from './index.ts';
 import type { OpenSearch } from './opensearch.ts';

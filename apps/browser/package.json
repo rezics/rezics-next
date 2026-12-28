@@ -8,6 +8,7 @@
     "typecheck": "bun check --no-script -p tsconfig.json"
   },
   "dependencies": {
+    "@rezics/account-sync": "workspace:*",
     "@fontsource-variable/geist-mono": "6.0.1",
     "@fontsource-variable/manrope": "6.0.0",
     "@rezics/browser-contract": "workspace:*",

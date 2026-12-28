@@ -1,9 +1,44 @@
 import { t } from 'elysia';
+import type { AccountDiscoverySummary } from '../search/index.ts';
 import type { FeedParentContext, FeedReviewContext } from './model.ts';
 
 const closed = { additionalProperties: false } as const;
 const uuid = t.String({ format: 'uuid' });
 const nullable = t.Union([t.String(), t.Null()]);
+
+const avatar = t.Object(
+  {
+    media: uuid,
+    width: t.Integer({ minimum: 1 }),
+    height: t.Integer({ minimum: 1 }),
+    placeholder: t.Object({ thumbhash: t.String(), color: t.String() }, closed),
+    variants: t.Array(
+      t.Object({ format: t.Union([t.Literal('avif'), t.Literal('webp')]), width: t.Integer() }, closed),
+    ),
+    focalPoint: t.Union([t.Object({ x: t.Number(), y: t.Number() }, closed), t.Null()]),
+    credit: t.Null(),
+  },
+  closed,
+);
+// The Accounts native discovery type owns these fields; no public profile fetch is performed by the feed.
+export const FeedAccountSummarySchema = t.Unsafe<AccountDiscoverySummary>(
+  t.Object(
+    {
+      id: uuid,
+      accountKind: t.Union([t.Literal('actor'), t.Literal('organization')]),
+      handle: nullable,
+      displayName: nullable,
+      automated: t.Boolean(),
+      operatorId: t.Union([uuid, t.Null()]),
+      avatar: t.Union([avatar, t.Null()]),
+      verifiedAgent: t.Union([t.Object({ id: uuid, label: t.String(), type: t.String() }, closed), t.Null()]),
+    },
+    closed,
+  ),
+);
+export const FeedAuthorSchema = t.Unsafe<Pick<AccountDiscoverySummary, 'displayName' | 'handle' | 'avatar'>>(
+  t.Object({ displayName: nullable, handle: nullable, avatar: t.Union([avatar, t.Null()]) }, closed),
+);
 
 export const FeedReviewTargetSchema = t.Union([
   t.Object(

@@ -6,7 +6,7 @@ import listRelationReplacements from './relation-context-replacements.sql';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
-import { statementAudience } from './statement-disclosure.ts';
+import { statementAudience } from './statement-reader.ts';
 import { writeFacts } from './write-facts.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { StaleEditorialHeadError } from './contract/definition-values.ts';

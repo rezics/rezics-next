@@ -6,7 +6,7 @@ import { prepareManuscriptOpening, prepareManuscriptTarget } from './manuscript-
 import { validManuscriptSelection, type ManuscriptMediaSelection } from './manuscript-media-selection.ts';
 import type { MediaDependencies } from './media.ts';
 import type { ReadContext } from './model.ts';
-import { ContentNotFoundError } from './reads.ts';
+import { ContentNotFoundError } from './read-errors.ts';
 
 type Image = Readonly<{
   media_id: string;

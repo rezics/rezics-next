@@ -22,12 +22,8 @@ import {
   type IdentityAdmissionSource,
 } from './identity-adapters/identity-epoch-binding.ts';
 import type { NativeIdentityAdmission, NativeIdentityCapabilities } from './identity-adapter-port.ts';
-import {
-  assertIdentityGenerationCapacity,
-  retainedIdentityReclaimJob,
-  stepIdentityGenerationReclaim,
-} from './identity-generation-reclaim.ts';
-import { assertIdentityTerminalGroupsOpen } from './identity-terminal-closure.ts';
+import { retainedIdentityReclaimJob, stepIdentityGenerationReclaim } from './identity-generation-reclaim.ts';
+import { assertIdentityGenerationCapacity, assertIdentityTerminalGroupsOpen } from './identity-epoch-guards.ts';
 import sourcePoints from './identity-epoch-read-sources.sql';
 import publishedSource from './identity-epoch-admission-published-source.sql';
 import handoff from './identity-epoch-admission-handoff.sql';
@@ -60,7 +56,7 @@ import canonicalize from 'canonicalize';
 import type { CommandTransaction } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { readIdentityEpochCutover } from './identity-epoch-bootstrap.ts';
+import { readIdentityEpochCutover } from './identity-epoch-cutover.ts';
 import { currentNativeIdentityBirths } from './identity-epoch-bootstrap-native-birth.ts';
 import { IDENTITY_EPOCH_ADMITTED } from './events.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';

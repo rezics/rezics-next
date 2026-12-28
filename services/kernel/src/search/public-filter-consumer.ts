@@ -840,7 +840,6 @@ import {
 } from './public-filter-preparation-segment.ts';
 import {
   createPublicFilterCustody,
-  publicFilterRegistrationIdentity,
   closeFencedBookLease,
   stepRetainedObservationErasure,
   retireServingPitClaim,
@@ -853,6 +852,7 @@ import {
   withDiscoveryRepairCustody,
   withPublicFilterRepairAllowance,
 } from './public-filter-custody.ts';
+import { publicFilterRegistrationIdentity } from './public-filter-registration.ts';
 import type {
   RetainedRepairSettlement,
   RetainedRepairPage,

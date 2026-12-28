@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { errorText, isLocal, isServer, readLibrary, useLibrary } from './library';
 import { Workspace } from './Workspace';
+import { WorkspaceAccount } from './WorkspaceAccount';
 import './style.css';
 
 const container = document.getElementById('root')!;
@@ -38,6 +39,16 @@ async function start() {
     return;
   }
   const noteId = /^#note=([a-f\d-]{36})$/.exec(route)?.[1];
+  const accountId = /^#research=([a-f\d-]{36})$/.exec(route)?.[1];
+  if (accountId) {
+    const { NoteTab } = await import('./NoteTab');
+    root.render(
+      <WorkspaceAccount>
+        <NoteTab id={accountId} personal />
+      </WorkspaceAccount>,
+    );
+    return;
+  }
   if (noteId) {
     const { NoteTab } = await import('./NoteTab');
     root.render(<NoteTab id={noteId} />);

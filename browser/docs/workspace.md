@@ -6,6 +6,13 @@ without an account or model. The switcher creates, renames, selects and removes 
 Switching keeps open tabs in place and remembers the section last visited for each workspace in this page.
 A workspace shares the profile’s cookies and grants. Use a separate browser profile for a separate identity.
 
+## Link a REZICS account
+
+Choose **Sign in → Use REZICS account** in a regular window to bring [saved research notes](notes.md#use-your-notes-in-another-browser)
+and [site sets](layouts.md#keep-a-site-set-in-your-account) to another linked browser.
+Use the same button to check sync, pause or disconnect. Local workspaces stay separate.
+Choose **This workspace** in Notes for local writing, file imports and older notes.
+
 ## Start a project
 
 1. Create a workspace from the header. Pin a site, choose a local file or save a server. On Home,
@@ -13,18 +20,18 @@ A workspace shares the profile’s cookies and grants. Use a separate browser pr
    folder, or moves its contents up one level when removing it. Use **Move to folder** in a link menu
    or drag the link onto a folder. Drag to the heading to return it to the top level. These actions
    organize saved links. They never move files on disk.
-2. Use **Split tabs** or choose **Split with…** from a tab menu. Place a research note beside a source.
+2. Use **Split tabs** or choose **Split with…** from a tab menu. Place a local research note beside a source.
    Create a named layout to reopen a selection after a restart. Review it before opening. File links wait
    for a read action and servers wait for a connection. Unsaved live tab assignments expire on restart.
 3. Return to **Notes** to find the note by text or reference. In the
    [side panel](agents.md#ask-about-open-pages), choose **Tabs & links** to switch workspaces,
-   filter destinations or return to an open tab alongside a site.
+   select account or workspace notes, filter destinations or return to an open tab alongside a site.
 4. Removing a workspace deletes its local notes, layouts, links, folders, workflows and followed lists.
    Its open tabs remain accessible in the first remaining workspace. Files on disk stay intact.
 
 ## Using the workspace
 
-- Select **Find in workspace** or press `/` with focus in the page. Search covers commands, workspace names and the selected workspace’s tabs in this window, links, folder paths, notes and layouts. Match a site by title, host or path. **Switch to tab** activates an existing tab. **Open new tab** reopens the saved site, even if a matching tab is open. Use the arrow keys and Enter to choose a result or Escape to dismiss. To leave the workspace, explicitly select **Open address** or **Search the web**. Type `>` to hide both options.
+- Select **Find in workspace** or press `/` with focus in the page. Search covers commands, workspace names and the selected workspace’s tabs in this window, links, folder paths and layouts, plus notes from the library selected in Notes. Match a site by title, host or path. **Switch to tab** activates an existing tab. **Open new tab** reopens the saved site, even if a matching tab is open. Use the arrow keys and Enter to choose a result or Escape to dismiss. To leave the workspace, explicitly select **Open address** or **Search the web**. Type `>` to hide both options.
 - On Home, select **Ask REZICS** to draft a question about open tabs. To use the keyboard, type `>ask What changed between these reports?` in workspace search and press Enter. This opens the [reader](agents.md#ask-about-open-pages) without searching the web or calling a model. Choose your source tabs and review the text before sending.
 - Pin a site from Home or star an open tab. The form omits query strings and fragments when prefilling from a tab. Save only public links. The Tabs view lists this workspace’s tabs in the current window. Use **Bring a tab here** to move one from another workspace. Pinning a browser tab and saving a site are separate operations. **Close tab** leaves saved links intact. **Remove link** leaves open tabs intact.
 - With several tabs open, choose **Save tabs** beside **Open tabs**. Review the addresses before saving them in the current workspace. The list is fixed until you close the dialog. Only public HTTP or HTTPS links belong here. Workspace omits tab titles, query strings, fragments, sign-in details and internal pages. It combines matching addresses and skips existing pins. No tab closes.
@@ -33,8 +40,8 @@ A workspace shares the profile’s cookies and grants. Use a separate browser pr
 - Choose a file or directory to open a read-only tab. The profile keeps a handle in IndexedDB. Chromium may require another access grant after a restart. The viewer renders text and common raster images, with text limited to the first MiB. HTML and scripts stay inert. From a root viewer choose **Edit saved link**, or edit it in Files. Choose a replacement of the same kind and review the selection before **Replace link**. This keeps the display name unless edited. It creates a new local identifier in the same list position. The old address stops resolving and other open tabs stay on the original selection. A concurrent rename pauses replacement. **Use updated name** keeps the selected location for review. Removal or replacement elsewhere invalidates the draft. No files are moved or written. Platforms without the File System Access pickers can preview individual files for the life of the tab.
 - Under Servers, choose a [remote protocol](remote.md) and save its destination. Opening a link shows the connection form on supported systems or the saved address on other devices. A person must confirm the session or system client handoff there.
 - Use Agents to ask about open pages. On desktop, connect to the local bridge, review task requests, stop a task or take over its tab. Browser site grants persist independently of a task. Review or revoke them in [Site access](agents.md) beside Ask about your tabs.
-- **Passwords**, **Authenticator** and **REZICS Account** open separate destinations in Vault. Each shortcut returns to the matching tab in this window when available.
-- In **Find in workspace**, search for **password manager** or **verification codes**. Search also works when the header is too narrow for the Authenticator button. Unlock Vault to see codes. Workspace does not receive codes, credentials or account tokens.
+- **Passwords**, **Authenticator** and **Vault account** open separate destinations in Vault. Find **Vault account** in the workspace switcher or search. Each shortcut returns to the matching tab in this window when available.
+- In **Find in workspace**, search for **password manager** or **verification codes**. Search also works when the header is too narrow for the Authenticator button. Unlock Vault to see codes. Vault keeps its codes, credentials and account tokens separate from Workspace.
 
 ## Optional Vault snapshots
 

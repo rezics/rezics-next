@@ -17,7 +17,7 @@ import type { NativeCollectionWork } from '../library/collection-source-work.ts'
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeKey } from './identity-scope-types.ts';
-import { identityScopeAddress } from './identity-scoped-observations.ts';
+import { identityScopeAddress } from './identity-scope-address.ts';
 import {
   activeIdentitySourceConsumerMaintenance,
   identitySourceConsumerLibraryWork,

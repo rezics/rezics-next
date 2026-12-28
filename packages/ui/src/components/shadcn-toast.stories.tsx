@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Toaster, createToastManager, toast, useToastManager } from '@rezics/ui/shadcn/toast';
+import { createToastManager, useToastManager } from '@rezics/ui/shadcn/toast';
+import { Toaster, toast } from '@rezics/ui/toaster';
 import { undoToast } from './undo-toast.tsx';
 import { settled, withSurface } from '../stories/support.tsx';
 

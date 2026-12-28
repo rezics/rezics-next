@@ -54,7 +54,7 @@ function useOpenTargets() {
   return { open, partial, busy };
 }
 
-function OpeningOrder({
+export function OpeningOrder({
   items,
   split,
   remove,
@@ -106,16 +106,18 @@ function tabDetail(tab: chrome.tabs.Tab) {
   return 'Tab ' + (tab.index + 1) + ' · ' + source;
 }
 
-function Choices<T extends Target>({
+export function Choices<T extends Target>({
   targets,
   selected,
   toggle,
   pair = false,
+  sites = false,
 }: {
   targets: T[];
   selected: T[];
   toggle: (item: T, checked: boolean) => void;
   pair?: boolean;
+  sites?: boolean;
 }) {
   const [query, search] = useState('');
   const term = query.trim().toLowerCase();
@@ -139,7 +141,7 @@ function Choices<T extends Target>({
           value={query}
           onChange={(event) => search(event.target.value)}
           aria-label="Filter choices"
-          placeholder={pair ? 'Find a tab, link or note' : 'Find a saved link or note'}
+          placeholder={sites ? 'Find a public site' : pair ? 'Find a tab, link or note' : 'Find a saved link or note'}
         />
       )}
       {!visible.length && term && <p role="status">No matches. Try a different name or address.</p>}
@@ -724,7 +726,9 @@ export function RestoreLayout({ space, layout, tabs, close }: WindowProps & { la
 }
 
 type Action =
-  { kind: 'split' | 'tabs' | 'find' } | { kind: 'edit'; layout?: Layout } | { kind: 'remove' | 'open'; layout: Layout };
+  | { kind: 'split' | 'tabs' | 'find' }
+  | { kind: 'edit'; layout?: Layout }
+  | { kind: 'remove' | 'open'; layout: Layout };
 
 export function Layouts({ space, tabs }: WindowProps) {
   const [action, setAction] = useState<Action>();

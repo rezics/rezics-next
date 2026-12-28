@@ -130,9 +130,11 @@ export function ClipSource({ item }: { item: SavedClip }) {
     <div className="clip-source">
       <h1 dir="auto">{item.title.trim() || 'Untitled clip'}</h1>
       <small>{[item.site.trim(), item.author, item.published].filter(Boolean).join(' · ')}</small>
-      <a href={item.url} dir="ltr" target="_blank" rel="noreferrer noopener">
-        {item.url} <ArrowUpRight aria-label="Open source" />
-      </a>
+      {item.url && (
+        <a href={item.url} dir="ltr" target="_blank" rel="noreferrer noopener">
+          {item.url} <ArrowUpRight aria-label="Open source" />
+        </a>
+      )}
     </div>
   );
 }
@@ -143,6 +145,7 @@ export function Reader({
   initialStart,
   refresh,
   saveMarks,
+  saveSeparate,
   saveDraft,
   busy,
   error,
@@ -155,9 +158,10 @@ export function Reader({
   item: SavedClip;
   webOrigin: string;
   initialStart?: number;
-  refresh: (item: SavedClip) => void;
+  refresh?: (item: SavedClip) => void;
   saveMarks: (marks: Highlight[]) => Promise<boolean>;
-  saveDraft: (highlightDraft?: Highlight) => Promise<void>;
+  saveSeparate?: (marks: Highlight[]) => Promise<boolean>;
+  saveDraft?: (highlightDraft?: Highlight) => Promise<void>;
   busy: boolean;
   error: string;
   back: () => void;
@@ -243,7 +247,7 @@ export function Reader({
     editMark(marks.find((saved) => saved.start === range.start && saved.end === range.end) ?? range);
   }
 
-  if (copying)
+  if (copying && refresh)
     return (
       <HighlightCopy
         item={item}
@@ -277,6 +281,16 @@ export function Reader({
     return (
       <HighlightEditor
         initial={draft}
+        saveSeparate={
+          saveSeparate
+            ? async (next) => {
+                if (await saveSeparate(next)) {
+                  editMark(undefined);
+                  go({ part: location(parts, draft.start).part, start: draft.start });
+                }
+              }
+            : undefined
+        }
         pending={highlightDraft}
         saveDraft={saveDraft}
         marks={marks}
@@ -532,7 +546,7 @@ export function Reader({
         <aside className="clip-marks" ref={list} tabIndex={-1} aria-label="Highlights in this clip">
           <h2>Highlights{marks.length ? ' · ' + marks.length : ''}</h2>
           {!marks.length && <p>Select words and choose Highlight, or choose Highlight first to pick a line.</p>}
-          {!!marks.length && (
+          {!!item.url && !!marks.length && (
             <Button
               size="sm"
               variant="outline"

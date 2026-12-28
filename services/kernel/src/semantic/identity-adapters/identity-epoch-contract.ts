@@ -54,6 +54,8 @@ import {
 import { IdentityEpochStoreError } from '../contract/identity-errors.ts';
 import { IDENTITY_EPOCH_HOME_AVAILABLE } from '../events.ts';
 
+export { serializeIdentityValue };
+
 export type ReviewedPersonSource = {
   source: 'bangumi' | 'vndb' | 'bangumi_cross_media' | 'vndb_cross_media';
   externalId: string;

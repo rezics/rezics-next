@@ -28,7 +28,7 @@ import {
   withIdentitySourceConsumerMaintenance,
 } from '../semantic/identity-source-consumer-maintenance.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import { admitSearchTurn, runSearchTurn } from './generations.ts';
+import { admitSearchTurn, runSearchTurn } from './search-turn.ts';
 import { searchIdentityWriterChanged } from './identity-epoch-participant-events.ts';
 import { readSearchWriterPhysicalTarget } from './identity-epoch-participant-physical.ts';
 import stepSql from './identity-epoch-participant-step.sql';

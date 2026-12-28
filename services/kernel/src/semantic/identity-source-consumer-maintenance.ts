@@ -646,13 +646,13 @@ export async function readIdentitySourceOriginalCostDisposition() {
     IDENTITY_SOURCE_LOCAL_CALLS: IDENTITY_SOURCE_LOCAL_CALLSGetter,
     IDENTITY_HISTORY_ORIGINAL_SOURCE_DECLARATION: IDENTITY_HISTORY_ORIGINAL_SOURCE_DECLARATIONGetter,
     IDENTITY_SOURCE_WIDER_COMMAND_REQUIREMENTS,
-  } = await import('./identity-source-consumer-custody.ts');
+  } = await import('./identity-source-consumer-cost.ts');
   const IDENTITY_SOURCE_HISTORY_GUARD_DECLARATION = IDENTITY_SOURCE_HISTORY_GUARD_DECLARATIONGetter();
   const IDENTITY_SOURCE_LOCAL_READ_DECLARATIONS = IDENTITY_SOURCE_LOCAL_READ_DECLARATIONSGetter();
   const IDENTITY_SOURCE_LOCAL_MUTATION_COMPONENTS = IDENTITY_SOURCE_LOCAL_MUTATION_COMPONENTSGetter();
   const IDENTITY_SOURCE_LOCAL_CALLS = IDENTITY_SOURCE_LOCAL_CALLSGetter();
   const sourceDeclaration = IDENTITY_HISTORY_ORIGINAL_SOURCE_DECLARATIONGetter();
-  const { scopeConsumerFootprint } = await import('./identity-scoped-observations.ts');
+  const { scopeConsumerFootprint } = await import('./identity-scope-consumer-cost.ts');
   const history = historyComposition();
   const participants = await import('./identity-epoch-participant-cost.ts');
   const runtime = identitySourceConsumerRuntime();

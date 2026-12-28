@@ -1,4 +1,4 @@
-import { validateRealmClaimInput, validateRealmClaimRead, type RealmClaimSnapshot } from './realm-claim';
+import { uuid, validateRealmClaimInput, validateRealmClaimRead, type RealmClaimSnapshot } from './realm-claim-input';
 import type { RealmClaimCallerLifetime } from './realm-claim-caller-lifetime';
 
 type RealmClaimStatusIdentity = Readonly<{
@@ -36,7 +36,6 @@ export type RealmClaimStatusAdapter = {
   read: (input: RealmClaimStatusInput) => Promise<RealmClaimStatusRead>;
   withdraw?: (input: RealmClaimWithdrawalInput) => Promise<RealmClaimWithdrawalResult>;
 };
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const date = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
 
 export function validateRealmClaimStatusRead(input: RealmClaimStatusInput): RealmClaimStatusInput {

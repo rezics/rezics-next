@@ -5,6 +5,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { AccountLibrary } from './account-library';
 import { errorText, type Workspace } from './library';
 import { downloadNotes, noteFileLimit, readNoteFile, restoreNotes, reviewNotes, textFileIssue } from './note-files';
 import { noteDisplay, noteMatch, openNote, type ResearchNote } from './note-library';
@@ -156,18 +157,22 @@ function FileList({
 
 export function NoteFiles({
   space,
+  personal,
   importing,
   close,
   onImport,
 }: {
   space: Workspace;
+  personal?: AccountLibrary;
   importing: boolean;
   close: () => void;
   onImport: () => void;
 }) {
   const [trigger] = useState(() => document.activeElement);
   const [open, setOpen] = useState(true);
-  const [snapshot] = useState(space);
+  const [snapshot] = useState(() =>
+    personal ? { ...space, name: 'your REZICS account', notes: personal.notes } : space,
+  );
   const [saved] = useState(() => (importing ? [] : (snapshot.notes ?? []).toSorted((a, b) => b.updated - a.updated)));
   const [file, setFile] = useState<{ name: string; plain: boolean; notes: FileReview }>();
   const [copyId, setCopyId] = useState<string>();
@@ -237,6 +242,7 @@ export function NoteFiles({
           saved.filter((_, i) => selected.has(i)),
           backup,
           controller.signal,
+          personal?.account,
         );
         setResult(
           single && !backup

@@ -16,7 +16,7 @@ alone does not say which version the reader intended.
 
 ## The unit of choice
 
-The first sync is deliberate on each device. Keep the question, schedule,
+Signed-in readers can pause the deck separately on each device. Keep the question, schedule,
 optional log, sets and saved pause in [one deck](../../../apps/web/src/library/continue/study-sync.ts).
 A deletion can then retire a membership and skip a paused question in the same
 transaction. Merge independent card edits against the last common version.
@@ -26,7 +26,7 @@ whole-deck choice explicit. Never send the passage used as an answer.
 [Personal notes](../../../apps/web/src/library/continue/stored-notes.ts)
 need a smaller choice. A reader can keep the account wording on one bookmark
 without replacing an unrelated observation on an ordered pair. Give each
-its own record and keep the two opt-ins separate.
+its own record and keep the two sync controls separate.
 
 ## Observed in Web Library
 

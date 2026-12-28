@@ -8,7 +8,8 @@ import {
 } from '../command/command.ts';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { InvalidMediaClaimError, MediaUnavailableError, type MediaDependencies } from './media.ts';
+import { InvalidMediaClaimError, MediaUnavailableError } from './media-errors.ts';
+import type { MediaDependencies } from './media.ts';
 import { commandAccessContext, shareAdmittedAccount } from './access-port.ts';
 import { prepareManuscriptOwner } from './manuscript-authority.ts';
 import { ContentNotFoundError } from './read-errors.ts';

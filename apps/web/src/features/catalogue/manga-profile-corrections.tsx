@@ -26,7 +26,7 @@ import { correctionInspectionAvailability, correctionProperty } from './statemen
 import { EditorFailure } from './statement-editor-view';
 import { isMangaType, mangaGroups } from './manga-profile';
 import { CatalogueCurrentReading, useCurrentReadingActive } from './editor-lifetime';
-import { mangaGroupLabels, type MangaReady } from './manga-profile-view';
+import { mangaGroupLabels, type MangaReady } from './manga-profile-presentation';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { classificationFields } from './character-profile-classification';
 import {

@@ -39,6 +39,13 @@ import type {
 import type { NativeSourceIdentity } from './native-source-custody.ts';
 import type { WorkAllowance, WorkReceipt } from './contract/work-dimensions.ts';
 
+export {
+  foreignLibraryDriverManifest,
+  readForeignLibraryDriverManifest,
+  recordForeignLibraryDriverEffect,
+  type ForeignLibraryDriverManifest,
+} from '../library/identity-foreign-driver-manifest.ts';
+
 export type LibraryScopeEffectsKey = Readonly<{
   job: IdentityJobRef;
   sourceIdentity: NativeSourceIdentity;

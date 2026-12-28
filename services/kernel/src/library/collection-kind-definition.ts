@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { commandTime } from '../command/command.ts';
 import type { OperationalTransaction } from '../command/operational.ts';
 import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
+import { identityScopeAddress } from '../semantic/identity-scope-closure.ts';
 import {
   holdCommittedIdentityScopeReceipt,
   isHeldCommittedIdentityScopeReceipt,
@@ -18,8 +18,8 @@ import { COLLECTION_KIND_INPUT_TERMS, invokeCollectionKindInput } from './collec
 import {
   currentCollectionKindInputAdmission,
   type CollectionKindPreparationLocator,
-  type CollectionKindWorkDefinition,
-} from './collection-kind-work-admission.ts';
+} from './collection-kind-admission.ts';
+import type { CollectionKindWorkDefinition } from './collection-kind-work-admission.ts';
 import readDefinition from './collection-kind-definition.sql';
 
 type Row = NonNullable<(typeof readDefinition)['~reylo']['element']>;

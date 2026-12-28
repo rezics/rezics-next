@@ -20,4 +20,5 @@ export type {
   IdentityRatingReviewUnavailableReason,
   IdentityRepairEvidence,
 } from './identity-epoch-read.ts';
+export { pageLibraryIdentityEpochChanges } from './library-changes.ts';
 export { readOriginalSubjectTypes } from './original-subject-types.ts';

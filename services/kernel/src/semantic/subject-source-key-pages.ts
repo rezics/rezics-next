@@ -21,7 +21,7 @@ import { mintReadTime } from '../command/command.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { globalReadEligibility } from './eligibility.ts';
-import { readIdentityEpochCutover } from './identity-epoch-bootstrap.ts';
+import { readIdentityEpochCutover } from './identity-epoch-cutover.ts';
 import ownerStatement from './subject-source-key-pages-owner.sql';
 import pageStatement from './subject-source-key-pages-read.sql';
 

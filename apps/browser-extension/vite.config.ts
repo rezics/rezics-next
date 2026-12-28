@@ -1,3 +1,4 @@
+import { connectManifestKey } from '@rezics/account-sync/identity';
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import { extensionArtwork, extensionIcons } from '@rezics/brand-tools';
@@ -28,6 +29,7 @@ export default defineConfig({
       async generateBundle() {
         const manifest = {
           manifest_version: 3,
+          key: connectManifestKey,
           version: app.version,
           name: 'REZICS Connect',
           minimum_chrome_version: '138',

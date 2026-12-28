@@ -9,11 +9,11 @@ and custody rules.
 
 ## Sync across devices
 
-In **Settings → Account**, [choose the features](../../../../docs/accounts/device-sync.md) allowed
-to sync for this account in this browser. [Save and sync](../account-sync/selection.tsx)
-starts the chosen features here. [Load each adapter](../account-sync/registry.ts) only
-on request. Each result opens its ordinary controls for conflicts, pause and erasure.
-Count completed passes separately from permissions. A checked box alone cannot confirm a save.
+In **Settings → Account**, [review automatic sync](../../../../docs/accounts/device-sync.md).
+The [selection](../account-sync/selection.tsx) starts enabled for each account in
+this browser. Pause all or change a category immediately. **Sync now** checks all
+enabled features. Each result opens its ordinary controls for conflicts, pause
+and erasure. Count completed passes separately from enabled categories.
 
 ## Contribution progress and daily activity
 

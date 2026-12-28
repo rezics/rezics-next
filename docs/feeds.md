@@ -134,12 +134,11 @@ reloads and resubscription in this browser until site data is cleared.
 A storage failure offers recovery without reporting an empty queue. No stored text,
 time, credential or authority travels with a mark.
 
-**Use a second device.** In Reading queue, enable account sync for read marks
-on each device that should participate. This includes existing marks from this
-account. Open the queue on the second device to pick up changes. A read mark
+**Use a second device.** Reading queue syncs this account’s read marks
+by default. Use its control to pause or resume on a device. Open the queue on the second device to pick up changes. A read mark
 can also carry the reviewed version into **Changed**. **Mark unread** removes
 the mark. Sync leaves stars, saved places, searches and **Up next** alone.
-Without consent or access to private application data, keep using the local copy.
+While paused or without access to private application data, keep using the local copy.
 Clearing site data removes that copy. Earlier marks stored without an account
 index become eligible only as the same reader encounters those openings again.
 [How the Web queue attributes marks](../apps/web/src/feeds/README.md#syncing-author-updates-marks)
@@ -180,10 +179,10 @@ subject to current access.
 [Why review a page and keep stars separately?](research/product-visits/authorqueue.md)
 
 **Keep a reading list across devices.** Select **Starred** in Reading queue or
-open a subscribed author’s archive. Turn on sync for stars on each device.
-This permission covers saved references, including earlier ones when the
-reader opens them again. Turn on sync for read marks separately. Removing
-a star leaves the read mark and saved place alone.
+open a subscribed author’s archive. Starred references sync by default,
+including earlier ones when the same reader opens them again. You can
+pause stars separately from read marks. Removing a star leaves the read mark
+and saved place alone.
 
 An opening outside the latest five cannot be recovered from a fingerprint alone.
 Keep the author and thread IDs and save time, without a title, name or excerpt.

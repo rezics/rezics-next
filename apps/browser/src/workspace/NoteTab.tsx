@@ -8,6 +8,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowUpRight, Paperclip, Search, Unlink, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, useDraftWarning } from './common';
+import { AccountEntry, useShelf } from './WorkspaceAccount';
+import { accountReferences, accountNote, openAccountSource, saveAccountNote } from './account-library';
 import { NoteReview } from './NoteReview';
 import { readNoteReview, type Review } from './note-review';
 import { SavedTabs } from './SavedTabs';
@@ -25,7 +27,14 @@ import {
 
 type Draft = { spaceId: string; original: ResearchNote; value: ResearchNote };
 
-export function NoteTab({ id }: { id: string }) {
+export function NoteTab({ id, personal = false }: { id: string; personal?: boolean }) {
+  const { personal: libraryAccount } = useShelf();
+  // A tab can survive a sign-out. Retain its draft, but never render or retarget it under a different account.
+  const [bound, bind] = useState(libraryAccount?.owner);
+  const account = personal && libraryAccount?.owner === bound ? libraryAccount?.account : undefined;
+  useEffect(() => {
+    if (personal && libraryAccount && !bound) bind(libraryAccount.owner);
+  }, [bound, libraryAccount, personal]);
   const { library, error } = useLibrary();
   const body = useRef<HTMLTextAreaElement>(null);
   const [noteId, setNoteId] = useState(id);
@@ -40,18 +49,31 @@ export function NoteTab({ id }: { id: string }) {
   const [dialog, show] = useState<'add' | 'discard' | 'find' | Reference>();
   const heading = useRef<HTMLHeadingElement>(null);
   const openError = useRef<HTMLParagraphElement>(null);
-  const space = library?.spaces.find((s) =>
-    draft ? s.id === draft.spaceId : s.notes?.some((note) => note.id === noteId),
-  );
   const active = library?.spaces.find((s) => s.id === library.current);
+  const space = personal
+    ? active
+    : library?.spaces.find((s) => (draft ? s.id === draft.spaceId : s.notes?.some((note) => note.id === noteId)));
   const canFind = space && space.id === active?.id && !!space.layouts?.length && !pending;
-  const current = space?.notes?.find((note) => note.id === noteId);
+  const current = personal
+    ? account
+      ? libraryAccount?.notes.find((n) => n.id === noteId)
+      : undefined
+    : space?.notes?.find((note) => note.id === noteId);
   const note = draft?.value ?? current;
-  const stale = draft && current?.updated !== draft.original.updated;
+  const original = draft?.original;
+  const stale = useMemo(
+    () =>
+      !!original &&
+      (personal ? !current || accountNote(current) !== accountNote(original) : current?.updated !== original.updated),
+    [original, current, personal],
+  );
   const dirty = !!draft;
   const empty = note && !hasNoteContent(note);
   const canSave = !!draft && !!space && !pending && !empty;
-  const links = useMemo(() => noteReferences(space, note?.references), [space, note?.references]);
+  const links = useMemo(
+    () => (personal ? accountReferences(note?.references ?? [], space) : noteReferences(space, note?.references)),
+    [personal, space, note?.references],
+  );
   const available = useMemo(() => {
     const attached = new Set(note?.references);
     return [...links.values()].filter((link) => link.item && !attached.has(link.id));
@@ -70,8 +92,10 @@ export function NoteTab({ id }: { id: string }) {
   }, [dialog, space, active]);
 
   useEffect(() => {
-    document.title = (current ? noteDisplay(current).title : 'Research note') + ' · REZICS Browser';
-  }, [current]);
+    // Browser tab history is shared by this profile, even after disconnect.
+    document.title =
+      (personal ? 'Account note' : current ? noteDisplay(current).title : 'Research note') + ' · REZICS Browser';
+  }, [current, personal]);
 
   useDraftWarning(dirty);
 
@@ -103,7 +127,15 @@ export function NoteTab({ id }: { id: string }) {
     setOperation('reading');
     report('');
     try {
-      setReview(await readNoteReview(space, draft.value));
+      if (account) {
+        const ids = [...new Set([...current.references, ...draft.value.references])];
+        setReview({
+          observed: space,
+          spaceName: 'Account notes',
+          saved: current,
+          links: [...accountReferences(ids).values()],
+        });
+      } else setReview(await readNoteReview(space, draft.value));
     } catch (e) {
       report(errorText(e));
     } finally {
@@ -116,9 +148,12 @@ export function NoteTab({ id }: { id: string }) {
     setOperation('saving');
     report('');
     try {
-      const saved = await saveNote(space.id, draft.value, stale ? undefined : draft.original);
+      const saved = account
+        ? await saveAccountNote(account, draft.value, stale ? undefined : draft.original)
+        : await saveNote(space.id, draft.value, stale ? undefined : draft.original);
       if (saved !== noteId) {
-        if (location.hash === '#note=' + noteId) history.replaceState(history.state, '', '#note=' + saved);
+        const route = personal ? '#research=' : '#note=';
+        if (location.hash === route + noteId) history.replaceState(history.state, '', route + saved);
         setNoteId(saved);
       }
       edit(undefined);
@@ -129,9 +164,31 @@ export function NoteTab({ id }: { id: string }) {
     }
   }
 
+  if (personal && !account)
+    return (
+      <main className="work">
+        <div className="section-head">
+          <h1>Account note</h1>
+          <AccountEntry />
+        </div>
+        <p role="status">
+          Use the original REZICS account to open this note. Keep the tab open to retain any unsaved writing.
+        </p>
+        <a
+          className="inline-flex min-h-11 items-center font-medium"
+          href="./index.html?section=knowledge"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open Notes in a new tab <ArrowUpRight className="ms-1 size-4" />
+        </a>
+      </main>
+    );
+
   if (review && draft) {
     return (
       <NoteReview
+        account={account}
         original={draft.original}
         draft={draft.value}
         review={review}
@@ -167,7 +224,7 @@ export function NoteTab({ id }: { id: string }) {
           context={
             <a
               className="inline-flex min-h-11 min-w-0 items-center gap-2 font-semibold"
-              href="./index.html?section=knowledge"
+              href={'./index.html?section=knowledge&library=' + (personal ? 'account' : 'workspace')}
               onClick={(event) => {
                 if (!dirty || event.metaKey || event.ctrlKey || event.shiftKey) return;
                 event.preventDefault();
@@ -178,7 +235,7 @@ export function NoteTab({ id }: { id: string }) {
               <span className="min-w-0">
                 Notes
                 <small className="block truncate">
-                  <bdi>{active?.name}</bdi>
+                  <bdi>{personal ? 'REZICS account' : active?.name}</bdi>
                 </small>
               </span>
             </a>
@@ -193,7 +250,11 @@ export function NoteTab({ id }: { id: string }) {
                     ? 'Saving…'
                     : dirty
                       ? 'Unsaved'
-                      : 'Saved on this device'}
+                      : account
+                        ? account.status === 'current'
+                          ? 'Synced'
+                          : 'Saved locally'
+                        : 'Saved on this device'}
               </small>
               {draft && (
                 <Button variant="ghost" className="ui-control" disabled={pending} onClick={() => show('discard')}>
@@ -208,8 +269,10 @@ export function NoteTab({ id }: { id: string }) {
               >
                 {stale && space ? 'Save a copy' : 'Save'}
               </Button>
+              {account && <AccountEntry compact />}
             </div>
           )}
+          {account && !note && <AccountEntry compact />}
         </ActionBar>
       </header>
       {space && active && active.id !== space.id && (
@@ -230,7 +293,7 @@ export function NoteTab({ id }: { id: string }) {
             {!space
               ? 'This workspace was removed. Copy your draft before leaving this tab.'
               : current
-                ? 'Another tab saved changes. Review both versions to update this note.'
+                ? 'This note changed. Review both versions to update it.'
                 : 'This note was deleted. Save a copy to keep your draft.'}
           </span>
           {current && (
@@ -309,9 +372,13 @@ export function NoteTab({ id }: { id: string }) {
             </div>
             {!note.references.length && (
               <p>
-                {available.length
-                  ? 'Collect saved links from this workspace.'
-                  : 'Save a site, file or server in this workspace to link it here.'}
+                {personal
+                  ? available.length
+                    ? 'Choose public sites saved in this workspace. Their names and addresses travel with the note.'
+                    : 'Pin a public HTTPS site in this workspace to add a reference.'
+                  : available.length
+                    ? 'Collect saved links from this workspace.'
+                    : 'Save a site, file or server in this workspace to link it here.'}
               </p>
             )}
             <ul className="rows">
@@ -327,7 +394,8 @@ export function NoteTab({ id }: { id: string }) {
                         onClick={async () => {
                           setOpenFailure(undefined);
                           try {
-                            await openReference(space.id, link);
+                            if (account) await openAccountSource(space.id, link);
+                            else await openReference(space.id, link);
                           } catch (e) {
                             setOpenFailure({ id: linkId, message: errorText(e) });
                           }
@@ -368,6 +436,8 @@ export function NoteTab({ id }: { id: string }) {
           )}
           {dialog === 'add' && space && (
             <AddReferences
+              key={space.id}
+              portable={personal}
               spaceId={space.id}
               links={links}
               available={available}
@@ -388,7 +458,7 @@ export function NoteTab({ id }: { id: string }) {
               }}
               disabled={changedReference}
               save={async () => {
-                await checkReferences(space.id, [dialog]);
+                if (!personal) await checkReferences(space.id, [dialog]);
                 setOpenFailure(undefined);
                 change({ references: note.references.filter((id) => id !== dialog.id) });
               }}
