@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BookChapterAddress } from '../../books/reader/source';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -10,6 +10,7 @@ import { chapterMarks, chapterMarkScope, chapterMarkTarget, type ChapterMark } f
 type Admission = 'ready' | 'changed' | 'denied' | 'not-found' | 'unavailable';
 type Props = {
   address: BookChapterAddress;
+  title: string;
   subjectId: string;
   viewer: string;
   locale: Locale;
@@ -25,14 +26,18 @@ export function ChapterReadMark(props: Props) {
   return <Mark {...props} />;
 }
 
-function Mark({ address, subjectId, viewer, locale, isCurrent, refresh, verify }: Props) {
+function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, verify }: Props) {
   const options = { locale };
   const request = useRef<AbortController | null>(null);
-  const [mark, setMark] = useState<ChapterMark | 'storage' | Exclude<Admission, 'ready'>>();
+  const [mark, setMark] = useState<ChapterMark | 'storage' | 'unavailable' | 'stale'>();
   const [pending, setPending] = useState(false);
   const { publication, selection } = address;
-  const scope = chapterMarkScope(viewer, subjectId, publication.id, selection.bodyLanguage);
-  const chapter = chapterMarkTarget(selection);
+  const description = useId();
+  const scope = useMemo(
+    () => chapterMarkScope(viewer, subjectId, publication.id, selection.bodyLanguage),
+    [viewer, subjectId, publication.id, selection.bodyLanguage],
+  );
+  const chapter = useMemo(() => chapterMarkTarget(selection), [selection]);
 
   useLayoutEffect(() => {
     const load = async () => {
@@ -60,9 +65,9 @@ function Mark({ address, subjectId, viewer, locale, isCurrent, refresh, verify }
       window.removeEventListener('pagehide', retire);
       window.removeEventListener('pageshow', restore);
     };
-  }, [address, subjectId, viewer, isCurrent]);
+  }, [scope, chapter, isCurrent]);
 
-  const stale = mark === 'changed' || mark === 'denied' || mark === 'not-found';
+  const stale = mark === 'stale';
   const retry = mark === 'storage' || mark === 'unavailable';
   async function act() {
     if (!mark || request.current || !isCurrent()) return;
@@ -74,7 +79,8 @@ function Mark({ address, subjectId, viewer, locale, isCurrent, refresh, verify }
     try {
       const result = await verify(controller.signal);
       if (!current()) return;
-      if (result !== 'ready') return setMark(result);
+      // A fresh changed body is actionable. A changed admission retires the action.
+      if (result !== 'ready') return setMark(result === 'unavailable' ? 'unavailable' : 'stale');
       // Recovery observes the committed record first. Never replay an uncertain toggle.
       const change = retry ? undefined : { chapter, read: mark !== 'read', current };
       const marks = await chapterMarks(scope, [chapter], controller.signal, change);
@@ -92,12 +98,32 @@ function Mark({ address, subjectId, viewer, locale, isCurrent, refresh, verify }
   if (!mark) return null;
   return (
     <div
-      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm wrap-anywhere"
+      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm wrap-anywhere"
       data-reading-pending={pending}
     >
+      <div id={description} className="grid min-w-0 gap-0.5">
+        <bdi className="font-medium">{title}</bdi>
+        <span role="status" className="text-muted-foreground">
+          {pending ? (
+            m.gapedition_checking({}, options)
+          ) : stale ? (
+            m.readmark_stale({}, options)
+          ) : mark === 'storage' ? (
+            m.chapterqueue_storage({}, options)
+          ) : mark === 'unavailable' ? (
+            m.readmark_unavailable({}, options)
+          ) : (
+            <>
+              {mark === 'changed' && <strong>{m.chapterqueue_changed({}, options)} · </strong>}
+              {m.readmark_hint({}, options)}
+            </>
+          )}
+        </span>
+      </div>
       <Button
         variant={mark === 'read' ? 'secondary' : 'outline'}
-        className="ui-control max-w-full whitespace-normal"
+        className="ui-control h-auto max-w-full whitespace-normal"
+        aria-describedby={description}
         aria-disabled={pending}
         aria-pressed={retry || stale ? undefined : mark === 'read'}
         onClick={act}
@@ -115,22 +141,6 @@ function Mark({ address, subjectId, viewer, locale, isCurrent, refresh, verify }
           m.readmark_action({}, options)
         )}
       </Button>
-      <span role="status" className="text-muted-foreground">
-        {pending ? (
-          m.gapedition_checking({}, options)
-        ) : stale ? (
-          m.readmark_stale({}, options)
-        ) : mark === 'storage' ? (
-          m.chapterqueue_storage({}, options)
-        ) : mark === 'unavailable' ? (
-          m.readmark_unavailable({}, options)
-        ) : (
-          <>
-            {mark === 'changed' && <strong>{m.chapterqueue_changed({}, options)} · </strong>}
-            {m.readmark_hint({}, options)}
-          </>
-        )}
-      </span>
     </div>
   );
 }

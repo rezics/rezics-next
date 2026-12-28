@@ -639,6 +639,7 @@ export function HostedBookCheckpoint({
                   viewer={viewer}
                   locale={locale}
                   address={page.address}
+                  title={page.title}
                   isCurrent={owner.current}
                   refresh={reload}
                   verify={(signal) =>
