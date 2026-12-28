@@ -60,8 +60,10 @@ writes visible with the original request and last observation. Announce a confir
 Keep **Book discussion**, **Source post**, share and report after the chapter steps. Library progress appears there
 only for an available action or recovery. Starting a session is explicit.
 
-Opening a panel uses the bar's space and leaves reading controls mounted. Escape returns focus to the
-disclosure without erasing drafts. Closing Tools suspends chapter search and closes nested panels.
+Chapter context and Tools open below the bar. Only the panel scrolls. Opening either leaves the bar,
+its other actions and the article in place. Each expandable tool has its own row. Escape returns focus
+to its trigger without erasing drafts. Closing Tools suspends chapter search and closes nested panels.
+When a match or quotation is near the chapter start, Tools shortens so that the selected line stays visible.
 Reopening a bookmark list rechecks its source. Account bookmarks group this chapter separately from other
 bookmarks in the edition. Device bookmarks describe this book on this device.
 

@@ -1,4 +1,5 @@
 import { BookmarkPassage, usePassageDraft } from './passage-bookmark-draft';
+import { revealReadingTool } from './reader-workspace';
 import { PassageBookmarkRow } from './passage-bookmark-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Bookmark } from 'lucide-react';
@@ -300,7 +301,7 @@ export function AccountPassageBookmarks({
       ref={controls}
       data-bookmarks=""
       data-reading-pending={!!(name || retryIntent)}
-      className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
+      className="bg-background [&>summary]:px-2 [&>summary]:no-underline"
       onToggle={(event) => {
         if (event.target !== event.currentTarget) return;
 
@@ -312,22 +313,23 @@ export function AccountPassageBookmarks({
         <span className="flex min-w-0 items-center gap-2">
           <Bookmark aria-hidden="true" className="size-4 shrink-0" />
           <span className="min-w-0">{m.book_reader_bookmarks({}, options)}</span>
-          <bdi
-            className="hidden min-w-0 truncate font-normal text-muted-foreground group-open/disclosure:block"
-            title={title}
-          >
-            {title}
-          </bdi>
         </span>
       }
     >
       <div aria-busy={busy} className="grid min-w-0 grid-cols-1 gap-2">
+        <bdi className="min-w-0 truncate text-sm font-medium" title={title}>
+          {title}
+        </bdi>
         {observation ? (
           <>
             {!observation.rows.length ? elsewhere : null}
             <p className="text-sm text-muted-foreground">{m.rw_reader_account_scope({}, options)}</p>
             <BookmarkPassage draft={draft} locale={locale} busy={busy} />
-            <form className="flex flex-wrap items-end gap-2" onSubmit={save}>
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onFocus={(event) => revealReadingTool(event.currentTarget)}
+              onSubmit={save}
+            >
               <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
                 {m.book_reader_bookmarks_name({}, options)}
                 <Input

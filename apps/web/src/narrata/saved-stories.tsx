@@ -276,7 +276,7 @@ export function SavedStories({ locale, preview, source, current, onRetire }: Pro
         preview && 'md:col-span-full',
       )}
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="grid min-w-0 grid-cols-1 gap-2">
         {preview ? (
           <ContentSectionTitleLink
             id="saved-stories-heading"
@@ -292,7 +292,7 @@ export function SavedStories({ locale, preview, source, current, onRetire }: Pro
         )}
         {!preview && page && page.items.length > 0 && (
           <Button
-            className="ui-control h-auto whitespace-normal"
+            className="ui-control h-auto w-full justify-between whitespace-normal"
             variant="outline"
             type="button"
             aria-expanded={showManagement}

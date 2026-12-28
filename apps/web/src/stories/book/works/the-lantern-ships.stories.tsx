@@ -485,18 +485,21 @@ export const ExtraWithBoth: Story = {
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await page.findByRole('textbox', { name: m.book_catalogue_jump() });
     await userEvent.click(trigger);
+    const search = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.book_chapter_search_open() }),
+    );
     const locale = getLocale();
     const extra = chapterKinds.find(({ member }) => member === 'extra')!;
-    await userEvent.click(page.getByRole('button', { name: m.book_chapter_search_kind() }));
-    await userEvent.click(await page.findByRole('button', { name: extra.labels[locale]! }));
-    await userEvent.click(page.getByRole('button', { name: m.subject_characters() }));
+    await userEvent.click(await search.findByRole('button', { name: m.book_chapter_search_kind() }));
+    await userEvent.click(await search.findByRole('button', { name: extra.labels[locale]! }));
+    await userEvent.click(search.getByRole('button', { name: m.subject_characters() }));
     for (const character of [longSerial.keeper, longSerial.pilot]) {
       const name = classicSummary(character, locale).label.value;
-      await userEvent.click(await page.findByRole('button', { name }));
+      await userEvent.click(await search.findByRole('button', { name }));
     }
-    await expect(page.queryByText('The returning captain')).toBeNull();
-    await userEvent.click(page.getByRole('checkbox', { name: m.book_chapter_search_all() }));
-    await userEvent.click(page.getByRole('button', { name: m.search_submit() }));
+    await expect(search.queryByText('The returning captain')).toBeNull();
+    await userEvent.click(search.getByRole('checkbox', { name: m.book_chapter_search_all() }));
+    await userEvent.click(search.getByRole('button', { name: m.search_submit() }));
     const matches = () => canvasElement.querySelectorAll<HTMLAnchorElement>('[data-slot="chapter-search-results"] a');
     await waitFor(() => expect(matches()).toHaveLength(1));
     await expect(matches()[0]).toHaveTextContent('1600');

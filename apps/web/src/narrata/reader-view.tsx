@@ -1,8 +1,8 @@
 import { cn } from '@rezics/ui/utils';
 import { BookOpen, Check } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { bookDisplayAttributes, BookDisplaySettings, useBookDisplay } from '../books/reader/display-settings';
-import { dismissReadingDisclosure } from '../books/reader/reader-workspace';
+import { dismissOtherReadingPanel, dismissReadingDisclosure } from '../books/reader/reader-workspace';
 import { ReadingLink } from '../books/reader/reading-link';
 import { StoryAccountActions } from './account-actions';
 import { ReadingFlow } from './reading-flow';
@@ -28,6 +28,7 @@ export function NarrataReaderView({
   const { locale } = session.scope;
   const copy = narrataReaderCopy(locale);
   const display = useBookDisplay();
+  const groupName = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const recovery = useRef<HTMLDivElement>(null);
   const disabled = !!busy || !!refresh;
@@ -46,10 +47,25 @@ export function NarrataReaderView({
   const { chapter, timeline } = reading;
   const key = reading.step + '/' + (chapter.language ?? '');
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-6 sm:gap-8">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2" onKeyDown={dismissReadingDisclosure}>
-        <ReadingLanguage key={key} session={session} reading={reading} disabled={disabled} select={selectLanguage} />
-        <BookDisplaySettings {...display} locale={locale} />
+    <div
+      className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-6 sm:gap-8"
+      onClickCapture={dismissOtherReadingPanel}
+      onFocusCapture={dismissOtherReadingPanel}
+    >
+      <div
+        data-reading-bar=""
+        className="relative z-10 flex min-w-0 flex-wrap items-center justify-between gap-x-2"
+        onKeyDown={dismissReadingDisclosure}
+      >
+        <ReadingLanguage
+          groupName={groupName}
+          key={key}
+          session={session}
+          reading={reading}
+          disabled={disabled}
+          select={selectLanguage}
+        />
+        <BookDisplaySettings groupName={groupName} {...display} locale={locale} />
       </div>
       <StoryAccountActions session={session} onClose={() => heading.current?.focus()} />
       <div

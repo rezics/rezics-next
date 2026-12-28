@@ -1,9 +1,9 @@
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDown, Download, Ellipsis } from 'lucide-react';
+import { ChevronDown, Download } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { DownloadActions } from './download-actions';
+import { DownloadActions, DownloadMenu } from './download-actions';
 import { downloadChoices } from './download-choices';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
@@ -154,33 +154,24 @@ export function DownloadedBookChapters({
                       </span>
                     </a>
                     {typeof bridge.removeExactChapter === 'function' ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-11"
-                        aria-label={m.library_copy_more_actions({}, options)}
-                        aria-describedby={linkId}
-                        aria-expanded={actions === chapter.href}
-                        aria-disabled={removing}
-                        onClick={() => {
-                          if (!removing) setActions(actions === chapter.href ? undefined : chapter.href);
-                        }}
+                      <DownloadMenu
+                        chapter={chapter}
+                        locale={locale}
+                        describedBy={linkId}
+                        open={actions === chapter.href}
+                        removing={removing}
+                        onOpenChange={(open) => setActions(open ? chapter.href : undefined)}
                       >
-                        <Ellipsis aria-hidden="true" />
-                      </Button>
-                    ) : null}
-                    {actions === chapter.href ? (
-                      <div className="col-span-full flex flex-wrap items-center justify-end gap-2">
                         <DownloadActions
                           bridge={bridge}
                           chapter={chapter}
                           locale={locale}
-                          describedBy={linkId}
                           onBusy={setRemoving}
-                          onFocusAfterRemoval={() => (title.current ?? summary.current)?.focus()}
+                          onFocusAfterRemoval={() =>
+                            requestAnimationFrame(() => (title.current ?? summary.current)?.focus())
+                          }
                         />
-                      </div>
+                      </DownloadMenu>
                     ) : null}
                   </li>
                 );
@@ -229,7 +220,7 @@ export function DownloadedBookChapters({
     <details
       data-slot="downloaded-chapters"
       open={expanded}
-      className="group/downloads mx-auto min-w-0 max-w-3xl border-b"
+      className="group/downloads mx-auto w-full min-w-0 max-w-3xl border-b"
       onToggle={(event) => {
         if (event.target !== event.currentTarget) return;
         const open = event.currentTarget.open;

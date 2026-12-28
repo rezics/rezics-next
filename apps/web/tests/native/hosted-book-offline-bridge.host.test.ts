@@ -132,9 +132,10 @@ nativeTest(
       expect(await localChapter.getAttribute('aria-current')).toBe('page');
       expect(await localChapter.getAttribute('href')).toBe(fixture.href);
       await library.getByRole('button', { name: 'More actions' }).click();
-      const remove = library.getByRole('button', { name: 'Remove download', exact: true });
+      const actions = page.getByRole('dialog', { name: 'More actions' });
+      const remove = actions.getByRole('button', { name: 'Remove download', exact: true });
       await remove.click();
-      const review = library.getByRole('group', { name: fixture.chapterTitle });
+      const review = actions.getByRole('group', { name: fixture.chapterTitle });
       await review.getByText(/for everyone using this site/).waitFor();
       await review.getByRole('button', { name: 'Cancel' }).press('Escape');
       expect(await remove.evaluate((element) => element === document.activeElement)).toBe(true);

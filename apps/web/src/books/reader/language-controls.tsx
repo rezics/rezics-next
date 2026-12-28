@@ -49,7 +49,7 @@ export function BookLanguageControls({
       key={JSON.stringify(page.address)}
       data-slot="book-language-controls"
       data-reading-pending={state.state === 'selecting'}
-      className="group/languages min-w-0 open:basis-full open:pb-3"
+      className="group/languages min-w-0 open:pb-3"
       onToggle={(event) => {
         if (event.currentTarget.open && state.state === 'idle') void visit.load(null);
       }}
@@ -59,16 +59,16 @@ export function BookLanguageControls({
         className="ui-control-sm flex min-w-8 w-fit items-center gap-2 px-2 text-sm font-medium no-underline hover:bg-muted"
       >
         <Languages aria-hidden="true" className="size-4 shrink-0" />
-        <span>{m.book_reader_language_heading({}, options)}</span>
-        {differentChoice ? (
-          <span className="min-w-0 font-normal">
-            {reading} · {m.arc_language_preferred({ language: name(differentChoice) }, options)}
-          </span>
-        ) : (
-          <bdi className="min-w-0 font-normal text-muted-foreground">
-            {reading}
-          </bdi>
-        )}
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-start">
+          <span>{m.book_reader_language_heading({}, options)}</span>
+          {differentChoice ? (
+            <span className="min-w-0 font-normal">
+              {reading} · {m.arc_language_preferred({ language: name(differentChoice) }, options)}
+            </span>
+          ) : (
+            <bdi className="min-w-0 font-normal text-muted-foreground">{reading}</bdi>
+          )}
+        </span>
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/languages:rotate-180" />
       </NativeDisclosureSummary>
       <div className="min-w-0 space-y-3 border-t px-2 pt-3 wrap-anywhere" aria-busy={busy}>
@@ -97,7 +97,13 @@ export function BookLanguageControls({
         {state.state === 'unavailable' ? (
           <div className="space-y-2">
             <p role="status">{m.book_reader_language_unavailable({}, options)}</p>
-            <Button size="sm" type="button" variant="outline" className={control} onClick={() => void visit.load(state.cursor)}>
+            <Button
+              size="sm"
+              type="button"
+              variant="outline"
+              className={control}
+              onClick={() => void visit.load(state.cursor)}
+            >
               {m.book_reader_language_retry({}, options)}
             </Button>
           </div>
@@ -134,7 +140,13 @@ export function BookLanguageControls({
           </ul>
         ) : null}
         {state.state === 'ready' && state.nextCursor ? (
-          <Button size="sm" type="button" variant="outline" className={control} onClick={() => void visit.load(state.nextCursor)}>
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            className={control}
+            onClick={() => void visit.load(state.nextCursor)}
+          >
             {m.book_reader_language_more({}, options)}
           </Button>
         ) : null}
