@@ -2461,7 +2461,8 @@
         "apps/web/src/library/fic/entry-copy.ts",
         "apps/web/src/library/fic/discovery/entry.ts",
         "apps/web/src/library/fic/community/href.tsx",
-        "apps/web/src/library/fic/community/moderation.tsx"
+        "apps/web/src/library/fic/community/moderation.tsx",
+        "apps/web/src/library/reading-text-preview.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
