@@ -1,9 +1,8 @@
 import { readAgentPage } from '../features/pages/agent-actions';
 import { PublicRealmsRoute } from '../accounts/public-profile/realm-windows/route';
 import { PublicAccountState } from '../accounts/public-profile/view';
-import { useProfileCollectionReturn } from '../accounts/public-profile/collection-windows/return';
-import { useEffect } from 'react';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { usePublicProfileReturn } from '../accounts/public-profile/collection-windows/return';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
@@ -20,7 +19,11 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { validatePublicOrigin } from '../shell/origin';
 import { projectShareCardPage } from '../media/share-card-page';
-import { profileActivityAddress } from '../accounts/public-profile/activity-search/model';
+import {
+  accountViewCursor,
+  readAccountViewSearch,
+  type AccountViewSearch,
+} from '../accounts/public-profile/view-selection';
 import {
   forwardContributionWindow,
   retireContributionWindow,
@@ -53,26 +56,6 @@ const viewLabel = {
   details: () => m.subject_details(),
 };
 
-type AccountViewSearch = {
-  cursor?: string;
-  q?: string | string[];
-  activity?: string | string[];
-  order?: 'oldest';
-  searchCursor?: string | string[];
-};
-
-function activityField(value: unknown): string | string[] | undefined {
-  if (typeof value === 'string') return value.slice(0, 4097);
-  if (Array.isArray(value) && value.length > 1 && value.every((item) => typeof item === 'string'))
-    return value.slice(0, 2).map((item) => item.slice(0, 4097));
-}
-
-function accountViewCursor(view: string, search: string, cursor: string | undefined) {
-  return (view === 'posts' || view === 'discussion') && profileActivityAddress(view, search).active
-    ? undefined
-    : cursor;
-}
-
 export const Route = createFileRoute('/@{$handle}_/$view')({
   staticData: { publicCache: true, readingWindowSearch: /^(cursor|order|q|activity|searchCursor)$/ },
   gcTime: 0,
@@ -80,16 +63,7 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
   remountDeps: ({ params, search }) =>
     params.view === 'collections' ? null : params.view === 'realms' ? search.cursor : undefined,
   shouldReload: ({ params }) => (params.view === 'realms' ? true : undefined),
-  validateSearch: (search: Record<string, unknown>): AccountViewSearch => ({
-    ...(search.order === 'oldest' ? { order: 'oldest' as const } : {}),
-    ...(typeof search.cursor === 'string' && search.cursor.length <= 4096 ? { cursor: search.cursor } : {}),
-    ...Object.fromEntries(
-      (['q', 'activity', 'searchCursor'] as const).flatMap((name) => {
-        const value = activityField(search[name]);
-        return value === undefined ? [] : [[name, value]];
-      }),
-    ),
-  }),
+  validateSearch: readAccountViewSearch,
   loaderDeps: ({ search }): AccountViewSearch => ({
     ...(search.order ? { order: search.order } : {}),
     ...(search.cursor === undefined ? {} : { cursor: search.cursor }),
@@ -190,7 +164,6 @@ function NamedAccountViewRoute({
   const address = new URL(loaded.address, 'https://rezics.invalid');
   const searchStr = loaded.querySearch;
   const cursor = accountViewCursor(view, searchStr, suppliedCursor);
-  const queryClient = useQueryClient();
   const query = agentViewQuery(handle, locale, view, cursor, searchStr);
   const { data, dataUpdatedAt } = useSuspenseQuery({
     ...query,
@@ -198,15 +171,7 @@ function NamedAccountViewRoute({
       ? { refetchOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false }
       : {}),
   });
-  const queryIdentity = JSON.stringify(query.queryKey);
-  const withdrawal = useProfileCollectionReturn(queryIdentity);
-  useEffect(() => {
-    if (!['collections', 'discussion', 'posts', 'reviews'].includes(view)) return;
-    // Cursor coordinates survive; predecessor response bodies do not become a second page cache.
-    return () => {
-      queryClient.removeQueries({ queryKey: JSON.parse(queryIdentity), exact: true });
-    };
-  }, [queryClient, queryIdentity, view]);
+  const withdrawal = usePublicProfileReturn(query.queryKey, view);
   const reading = useProfileReading({
     handle,
     locale,

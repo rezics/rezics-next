@@ -7,8 +7,10 @@ import { useStaffDuty } from '../staff/workspace';
 import { routedId } from './reference';
 
 export function InterventionReturn({ accountId }: { accountId: string }) {
-  const staff = useStaffDuty('accounts') && routedId(accountId);
-  const path = staff ? '/platform/staff' : routedId(accountId) ? (`/accounts/${accountId}` as const) : '/accounts';
+  const accountsDuty = useStaffDuty('accounts');
+  const validId = routedId(accountId);
+  const staff = accountsDuty && validId;
+  const path = staff ? '/platform/staff' : validId ? (`/accounts/${accountId}` as const) : '/accounts';
   const search = staff ? { view: 'accounts' as const, q: accountId } : undefined;
   return (
     <ShellPathLink

@@ -1,18 +1,19 @@
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 type Withdrawal = { state: 'preparing' } | { state: 'unavailable'; retry: () => void };
 
 /** The overview and the named window can both outlive their public listing in browser history. */
-export function useProfileCollectionReturn(queryIdentity: string | undefined) {
+export function usePublicProfileReturn(key: readonly (string | null)[], view?: string) {
+  // The route recreates the public key on render. Keep the same visit until its coordinates change.
+  const queryIdentity = JSON.stringify(key);
   const router = useRouter();
   const client = useQueryClient();
   const [withdrawal, setWithdrawal] = useState<Withdrawal>();
   useLayoutEffect(() => {
     setWithdrawal(undefined);
-    if (!queryIdentity) return;
     const queryKey: QueryKey = JSON.parse(queryIdentity);
     let revision = 0;
     const withhold = () => {
@@ -59,5 +60,12 @@ export function useProfileCollectionReturn(queryIdentity: string | undefined) {
       window.removeEventListener('pageshow', show);
     };
   }, [client, queryIdentity, router]);
+  useEffect(() => {
+    if (view !== 'collections' && view !== 'discussion' && view !== 'posts' && view !== 'reviews') return;
+    // Cursor coordinates survive. Predecessor response bodies must leave the cache on departure.
+    return () => {
+      client.removeQueries({ queryKey: JSON.parse(queryIdentity), exact: true });
+    };
+  }, [client, queryIdentity, view]);
   return withdrawal;
 }

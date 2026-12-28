@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { PublicAccountState } from '../accounts/public-profile/view';
-import { useProfileCollectionReturn } from '../accounts/public-profile/collection-windows/return';
+import { usePublicProfileReturn } from '../accounts/public-profile/collection-windows/return';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
@@ -79,7 +79,7 @@ function AgentRoute() {
   const { searchStr, publicHref } = useLocation();
   const query = agentPageQuery(handle, locale, searchStr);
   const { data, dataUpdatedAt } = useSuspenseQuery(query);
-  const withdrawal = useProfileCollectionReturn(JSON.stringify(query.queryKey));
+  const withdrawal = usePublicProfileReturn(query.queryKey);
   const reading = useProfileReading({
     handle,
     locale,
