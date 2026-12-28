@@ -364,9 +364,16 @@ positive page or two increasing page numbers up to six digits each.
 Use a full note at the first eligible occurrence of each ID. Suggest a
 short note only after that position. Keep a full note when another credited
 book has the same main title and matching or uncertain family names. Never
-split a display name to infer a surname. Keep title edits, short names and
-form choices local to one passage preview. Author and location corrections
-use the existing fresh check. Reordering or expiry retires all choices.
+split a display name to infer a surname. Check a supplied short byline
+against the credited names in order. Preserve structured family names,
+including particles. Check for conflicts with other reviewed titles too.
+
+[Reuse reviewed wording](../research/product-visits/repeatcite.md) only on
+explicit request. Within one checked preview, keep a full title and a
+separate short title and name per exact Subject ID. Apply and clear them
+independently. Leave other edits local to one note. Resolve form, credits,
+location and imprint anew at each position. Rechecking, changing the list,
+closing or expiry discards all wording. Keep it out of saved projects.
 
 Scan at most twelve checked entries per preview. Bound the plain equivalent
 to 8 KiB and offer both text and HTML with only the title italicized. Never
