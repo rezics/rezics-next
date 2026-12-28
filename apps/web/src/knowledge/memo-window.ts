@@ -27,10 +27,12 @@ export function useMemoWindow(
   useEffect(() => {
     const visit = new AbortController();
     controller.current = visit;
+    const { alsoTag, ...filters } = request.filters;
+    const required = kind === 'search' ? alsoTag?.toLowerCase() : undefined;
     const list: MemoList = historyId
       ? { kind: 'history', memoId: historyId }
       : kind === 'search'
-        ? { kind, filters: request.filters }
+        ? { kind, filters }
         : { kind: kind === 'trashed' ? 'trashed' : 'active' };
     let position = last.current?.request === request ? last.current.position : request;
     let examined = position.resume?.examined ?? 0;
@@ -60,7 +62,11 @@ export function useMemoWindow(
         if (!scan) return show(page);
         if (page.next && (!page.examined || seen.has(page.next))) return show('stale');
         examined += page.examined ?? 0;
-        if (page.items.length || !page.next || step === limit) return show({ ...page, examined });
+        // Only admitted summaries reach this point. A full native page can still have zero matches.
+        const items = required
+          ? page.items.filter((item) => 'tags' in item && item.tags.some((tag) => tag.toLowerCase() === required))
+          : page.items;
+        if (items.length || !page.next || step === limit) return show({ ...page, items, examined });
         position = {
           ...request,
           resume: { cursor: page.next, examined, windows: (position.resume?.windows ?? 0) + 1 },

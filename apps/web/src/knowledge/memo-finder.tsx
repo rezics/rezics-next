@@ -8,7 +8,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { productName } from '../shell/product-navigation';
 import { m } from '../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
-import { memoTag, validMemoTag, type MemoFilters } from './memo';
+import { memoTag, validMemoTag } from './memo';
+import type { MemoCriteria } from './memo-return';
 import { MemoTagChoices, type TagReader } from './memo-tag-choices';
 import { knowledgeControl } from './workspace';
 import { day, midnight } from './memo-days';
@@ -22,8 +23,8 @@ export function MemoFinder({
   tagReader,
   revision,
 }: {
-  filters: MemoFilters;
-  apply: (filters: MemoFilters) => void;
+  filters: MemoCriteria;
+  apply: (filters: MemoCriteria) => void;
   embedded: boolean;
   journal?: 'day' | 'week' | undefined;
   current: () => boolean;
@@ -79,7 +80,9 @@ export function MemoFinder({
         : filters.until
           ? m.notes_workspace_through() + ' ' + day(filters.until, -1)
           : '';
-  const criteria = [filters.q, filters.tag, dates, filters.pinned, filters.tasks, oldest].filter(Boolean).length;
+  const criteria = [filters.q, filters.tag, filters.alsoTag, dates, filters.pinned, filters.tasks, oldest].filter(
+    Boolean,
+  ).length;
   const tasks = {
     open: m.notes_tasks_open(),
     done: m.notes_tasks_done(),
@@ -92,11 +95,11 @@ export function MemoFinder({
     toggle.current?.focus();
   };
   const root = useRef<HTMLDivElement>(null);
-  function clear(keys?: (keyof MemoFilters)[]) {
+  function clear(keys?: (keyof MemoCriteria)[]) {
     close();
     const query = root.current?.querySelector<HTMLInputElement>('input[data-criteria=q]');
     if (query && (!keys || keys.includes('q'))) query.value = '';
-    const next: MemoFilters = keys ? { ...filters } : {};
+    const next: MemoCriteria = keys ? { ...filters } : {};
     for (const key of keys ?? []) delete next[key];
     apply(next);
   }
@@ -105,22 +108,26 @@ export function MemoFinder({
     setExpanded(false);
     setComposing(false);
     setError('');
-  }, [filters.tag]);
+  }, [filters.tag, filters.alsoTag]);
   const submit = (chosen?: string) => {
     if (!current()) return;
     const field = (name: string) =>
       root.current?.querySelector<HTMLInputElement>(`input[data-criteria=${name}]`)?.value;
     const q = String(field('q') ?? filters.q ?? '').trim();
     const tag = chosen ?? memoTag(String(field('tag') ?? filters.tag ?? ''));
+    const alsoTag = memoTag(field('also') ?? filters.alsoTag ?? '');
     const from = String(field('from') ?? day(filters.from));
     const to = String(field('to') ?? day(filters.until, -1));
-    if (tag && !validMemoTag(tag)) return setError(m.notes_workspace_tag_error());
+    if ((tag && !validMemoTag(tag)) || (alsoTag && !validMemoTag(alsoTag)))
+      return setError(m.notes_workspace_tag_error());
+    if (alsoTag && (!tag || tag.toLowerCase() === alsoTag.toLowerCase())) return setError(m.notes_filter_distinct());
     if ((from && to && from > to) || root.current?.querySelector('input[type=date]:invalid'))
       return setError(m.notes_workspace_date_error());
     close();
     apply({
       ...(q ? { q } : {}),
       ...(tag ? { tag } : {}),
+      ...(alsoTag ? { alsoTag } : {}),
       ...(from ? { from: midnight(from) } : {}),
       ...(to ? { until: midnight(to, true) } : {}),
       ...(filters.pinned ? { pinned: true } : {}),
@@ -237,7 +244,7 @@ export function MemoFinder({
       )}
       {!journal && expanded && (
         <div
-          key={JSON.stringify([filters.tag, filters.from, filters.until])}
+          key={JSON.stringify([filters.tag, filters.alsoTag, filters.from, filters.until])}
           className="grid min-w-0 gap-3 rounded-xl bg-muted/50 p-3 text-sm"
           onKeyDown={(event) => {
             if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
@@ -271,6 +278,19 @@ export function MemoFinder({
                 submit(label);
               }}
             />
+          )}
+          {(!embedded || filters.alsoTag) && (
+            <label className="grid gap-1">
+              {m.notes_filter_also()}
+              <Input
+                data-criteria="also"
+                maxLength={96}
+                defaultValue={filters.alsoTag}
+                placeholder={m.notes_filter_exact()}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
           )}
           <div className="flex flex-wrap gap-2">
             <label className="grid min-w-0 flex-auto gap-1">
@@ -308,7 +328,16 @@ export function MemoFinder({
       {criteria > 0 && (
         <div className="flex flex-wrap items-center gap-1 px-1 text-sm">
           {filters.tasks && <FilterChip label={tasks[filters.tasks]} clear={() => clear(['tasks'])} />}
-          {filters.tag && <FilterChip label={'#' + filters.tag} clear={() => clear(['tag'])} />}
+          {filters.tag && (
+            <FilterChip
+              label={'#' + filters.tag}
+              action={filters.alsoTag ? m.notes_filter_both_clear() : undefined}
+              clear={() => clear(['tag', 'alsoTag'])}
+            />
+          )}
+          {filters.alsoTag && (
+            <FilterChip label={m.notes_filter_also() + ' #' + filters.alsoTag} clear={() => clear(['alsoTag'])} />
+          )}
           {filters.q && <FilterChip label={filters.q} clear={() => clear(['q'])} />}
           {dates && <FilterChip label={dates} clear={() => clear(['from', 'until'])} />}
           {criteria > 1 && (
@@ -323,13 +352,14 @@ export function MemoFinder({
   );
 }
 
-function FilterChip({ label, clear }: { label: string; clear: () => void }) {
+function FilterChip({ label, clear, action }: { label: string; clear: () => void; action?: string | undefined }) {
   return (
     <Button
       type="button"
       variant="secondary"
       className={knowledgeControl}
-      aria-label={m.notes_filter_clear({ label })}
+      aria-label={action ?? m.notes_filter_clear({ label })}
+      title={action}
       onClick={clear}
     >
       <bdi className="min-w-0 [overflow-wrap:anywhere]">{label}</bdi>
