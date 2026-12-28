@@ -26,6 +26,20 @@ Each call reads one page and leaves progress untouched.
   `versionSubjectId`, revision, units and exact recorded position. A merged Subject or different
   edition can have a distinct stored ID. Never infer an unread chapter or substitute zero for a missing value.
 
+## Compare a linked reader
+
+These tools exist only on a separate, owner-approved reader host. A link selects one edition,
+session and measure. It can read Audiobookshelf or a Kobo Utilities position already saved
+in a local calibre library. The last reading time can predate activity on the device.
+Never ask for a local path, provider token, command or export.
+
+- On request call `reader_sync_status` then `reader_sync_preview` with `{}` to compare the
+  two values. Report the source time, saved value and proposed value in the agreed unit.
+- To update the linked reading when authorized, use `reader_sync_step` once with `{}`.
+  Stop on a review request. Only the owner may approve a correction, new link or policy.
+- For an interrupted update, consult status and respect `retryAt` before requesting
+  `reader_sync_retry` with `{}`. Keep the original link. A reading position never proves a finish.
+
 ## Choose a book or compare editions
 
 Call `library_books` with `{"language":"en"}` for one page of books in Everything. Add an exact

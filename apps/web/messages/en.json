@@ -11542,7 +11542,7 @@
   "library_audio_match": "Check that this file belongs to this edition.",
   "library_audio_reader": "Active sessions, audiobook time and percent",
   "library_audio_same": "Already up to date.",
-  "library_audio_source": "Choose one Audiobookshelf progress file or Readium Locator (JSON, up to 64 KiB). The file stays on this device.",
+  "library_audio_source": "Choose a local JSON file from Audiobookshelf or Readium Locator (64 KiB max), or one calibre book with Kobo Utilities progress (16 KiB max). The file stays here.",
   "library_audio_use": "Use these values in my draft",
   "library_progress_measure_absent": "Not recorded",
   "library_progress_measure_advanced": "Add {step} to {unit}",

@@ -11542,7 +11542,7 @@
   "library_audio_match": "請確認檔案是否屬於這個版本。",
   "library_audio_reader": "進行中的閱讀、有聲書播放時間和百分比",
   "library_audio_same": "已是最新進度。",
-  "library_audio_source": "選取一個 Audiobookshelf 進度檔案或 Readium Locator（JSON，上限 64 KiB）。檔案只在這部裝置處理。",
+  "library_audio_source": "只在本機讀取 JSON。Audiobookshelf、Readium Locator 上限 64 KiB，Kobo Utilities 存入 calibre 的單本進度上限 16 KiB。",
   "library_audio_use": "將這些值填入草稿",
   "library_progress_measure_absent": "未記錄",
   "library_progress_measure_advanced": "將{unit}增加 {step}",

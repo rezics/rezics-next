@@ -11542,7 +11542,7 @@
   "library_audio_match": "この版のファイルかどうかを確認してください。",
   "library_audio_reader": "進行中のセッション・再生時間・進捗率",
   "library_audio_same": "すでに最新です。",
-  "library_audio_source": "Audiobookshelf の進捗ファイルか Readium Locator を1件選択してください（JSON、64 KiB まで）。ファイルは端末内で処理します。",
+  "library_audio_source": "JSON ファイルは端末内で処理します。Audiobookshelf、Readium Locator は 64 KiB、Kobo Utilities で calibre に保存した1冊分の進捗は 16 KiB までです。",
   "library_audio_use": "この値を下書きに反映",
   "library_progress_measure_absent": "未記録",
   "library_progress_measure_advanced": "「{unit}」に {step} を足す",

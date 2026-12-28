@@ -75,7 +75,9 @@ audiobook time. Enter `1:05:30` for one hour, five minutes and thirty seconds.
 For a saved edition, open **Update progress → Use a reader file**. Choose an
 [Audiobookshelf progress file or Readium Locator](../../library/reader-position.md). Check
 the edition and both positions before putting changes in your draft. Cancel to keep your saved
-position. The file stays on your device. With Kobo, enter the displayed percent manually.
+position. The file stays on your device. With [Kobo Utilities and calibre](../../library/reader-position.md#kobo-through-calibre),
+you can also transfer one saved percentage, or let a personal agent check it on request.
+Without that local setup, enter the percent shown on the reader.
 
 ## Finish a book or log an earlier read
 

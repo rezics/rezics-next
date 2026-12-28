@@ -12,6 +12,7 @@ import type { KernelClient } from '../index.ts';
 import { decodeKernelFailure, parseRetryAfterDeadline } from '../problem.ts';
 import { closed, command, dispatcher, id, result, tool, type AgentOptions } from './runtime.ts';
 import { readAudiobookshelf } from './audiobookshelf.ts';
+import { readCalibrePosition, type CalibreReader } from './calibre.ts';
 import {
   changed,
   checkpoint,
@@ -25,6 +26,7 @@ import {
   type Link,
 } from './reader-sync-checkpoint.ts';
 
+export { CALIBRE_ROW_LIMIT_BYTES, validateCalibreBinding, type CalibreBinding } from './calibre.ts';
 export { revokeReaderSync, type ReaderSyncStore, type ReaderSyncSelection } from './reader-sync-checkpoint.ts';
 
 export type ReaderSyncHost = {
@@ -32,10 +34,12 @@ export type ReaderSyncHost = {
   store: ReaderSyncStore;
   access: 'read' | 'draft';
   token: NonNullable<AgentOptions['token']>;
-  audiobookshelfToken: string;
   signal?: AbortSignal;
   fetch?: typeof fetch;
-};
+} & (
+  | { audiobookshelfToken: string; readCalibre?: never }
+  | { readCalibre: CalibreReader; audiobookshelfToken?: never }
+);
 
 type Reading = {
   subjectId: string;
@@ -115,8 +119,8 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
     signal = new AbortController().signal,
     fetch: transport = globalThis.fetch,
   } = options;
-  if (!token || !audiobookshelfToken || (access !== 'read' && access !== 'draft'))
-    invalid('Configure a reader host with both accounts and read or draft access.');
+  if (!token || (access !== 'read' && access !== 'draft'))
+    invalid('Configure the reader account and read or draft access.');
   let version = -1;
   let kernel: KernelClient;
 
@@ -129,6 +133,19 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
     guard();
     return transport(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal });
   }) as typeof fetch;
+
+  function bindSource(source: ReaderSyncSelection['source']) {
+    const { readCalibre } = options;
+    if ('kind' in source) {
+      if (typeof readCalibre !== 'function' || audiobookshelfToken !== undefined)
+        invalid('Configure only a local calibre reader for this source.');
+      return () => readCalibrePosition(source, readCalibre, signal);
+    }
+    if (typeof audiobookshelfToken !== 'string' || !audiobookshelfToken || readCalibre !== undefined)
+      invalid('Configure only an Audiobookshelf credential for this source.');
+    return () => readAudiobookshelf(source, audiobookshelfToken, signal, guarded);
+  }
+  const readSource = bindSource(target.source);
 
   // Check the subject of every replacement credential before sending it. Only Kernel verifies and authorizes it.
   async function credential() {
@@ -187,7 +204,7 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
     )
       invalid('Read the original, current session before continuing.');
     guard();
-    const { position, updatedAt } = await readAudiobookshelf(target.source, audiobookshelfToken, signal, guarded);
+    const { position, updatedAt } = await readSource();
     guard();
     const review = reviewReaderPosition(position, session, {
       sessionId: target.sessionId,
@@ -206,7 +223,7 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
     return { subjectId: session.subjectId, versionSubjectId: session.versionSubjectId, change: review.change, point };
   }
 
-  // Host-only enrollment. The caller has separately consented to previewing both private accounts.
+  // Host-only enrollment. The caller has separately consented to previewing the selected source and session.
   function enroll(approve: Approval<Reading, 'forward' | 'review' | 'cancel'>) {
     draft();
     return run(async (link) => {
@@ -376,7 +393,7 @@ export function createReaderSyncHost(options: ReaderSyncHost) {
         ),
         tool(
           'reader_sync_preview',
-          'Compare the selected Audiobookshelf position with the current edition and measure. No write.',
+          'Compare the selected reader position with the current edition and measure. No write.',
           none,
           preview,
           'private',

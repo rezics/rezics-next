@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   createReaderSyncHost,
   revokeReaderSync,
+  type CalibreBinding,
   type ReaderSyncHost,
   type ReaderSyncSelection,
   type ReaderSyncStore,
@@ -89,22 +90,28 @@ function setup(unit: 'percent' | 'second' = 'second') {
     session.revision++;
     return Response.json({ progressSession: session });
   }) as typeof fetch;
-  function open(options: Partial<ReaderSyncHost> = {}) {
-    return createReaderSyncHost({
-      selection,
-      store,
-      access: 'draft',
-      token,
-      audiobookshelfToken: 'private',
-      fetch: fetcher,
-      ...options,
-    });
+  const connection = { store, access: 'draft' as const, token, fetch: fetcher };
+  function open(options: Partial<Pick<ReaderSyncHost, 'selection' | 'access' | 'token'>> = {}) {
+    return createReaderSyncHost({ ...connection, selection, audiobookshelfToken: 'private', ...options });
   }
   const move = (time: number) => {
     source.currentTime = time;
     source.lastUpdate++;
   };
-  return { open, selection, store, calls, writes, behavior, source, session, measure, elapsedBackoff, move };
+  return {
+    open,
+    connection,
+    selection,
+    store,
+    calls,
+    writes,
+    behavior,
+    source,
+    session,
+    measure,
+    elapsedBackoff,
+    move,
+  };
 }
 
 test('the owner binds one device and edition before a private tool can read a position', async () => {
@@ -275,4 +282,87 @@ test('revocation during a write remembers the outstanding effect and a late repl
   expect(f.store.load().value).toEqual({ revoked: true, outstanding: true });
   await expect(f.open().retry()).rejects.toThrow();
   expect(f.writes).toHaveLength(1);
+});
+
+function calibre() {
+  const f = setup('percent');
+  const source: CalibreBinding = {
+    kind: 'calibre',
+    library: '/private/Reading Shelf',
+    bookId: 42,
+    bookUuid: crypto.randomUUID(),
+    percentField: 'read_pct',
+    updatedField: 'read_date',
+  };
+  const row = { id: 42, uuid: source.bookUuid, '*read_pct': 0, '*read_date': '2026-02-01T01:30:00.123456+01:30' };
+  const selection = { ...f.selection, source };
+  const options = { ...f.connection, selection, readCalibre: async () => JSON.stringify([row]) };
+  return { ...f, options, row };
+}
+
+test('calibre keeps zero and the original timestamp and retries only the same approved percent command', async () => {
+  const f = calibre();
+  f.measure.amount = '0';
+  const host = createReaderSyncHost(f.options);
+  expect(await host.enroll(() => 'forward')).toMatchObject({ reviewRequired: false });
+  f.row['*read_pct'] = 12;
+  f.row['*read_date'] = '2026-02-01T00:00:00.123Z';
+  const view = await host.agent.call('reader_sync_preview', {});
+  expect(view).toMatchObject({
+    reason: 'older_or_replaced_source',
+    updatedAt: Date.UTC(2026, 1, 1, 0, 0, 0, 123),
+    previous: { source: '0' },
+  });
+  expect(JSON.stringify(view)).not.toContain(f.options.selection.source.library);
+  f.row['*read_date'] = '2026-02-01T00:00:00.124000+00:00';
+  f.behavior.reply = () => {
+    throw new Error();
+  };
+  expect(await host.agent.call('reader_sync_step', {})).toMatchObject({ state: 'pending' });
+  const original = f.writes[0]!;
+  expect(original.body).toEqual({ revision: 1, measureId: 'percent', amount: '12' });
+  delete f.behavior.reply;
+  f.elapsedBackoff();
+  const reopened = createReaderSyncHost(f.options);
+  expect(await reopened.agent.call('reader_sync_retry', {})).toMatchObject({ state: 'recorded' });
+  expect(f.writes).toEqual([original, original]);
+  expect(f.calls.every((url) => url.startsWith(f.selection.origin + '/v1/progressSessions/'))).toBe(true);
+});
+
+test('a calibre link rejects a replaced item, remapping, provider mixing and private diagnostics', async () => {
+  const f = calibre();
+  const { selection } = f.options;
+  const { source } = selection;
+  const select = (change: Partial<CalibreBinding>) =>
+    createReaderSyncHost({ ...f.options, selection: { ...selection, source: { ...source, ...change } } });
+  expect(() => select({ percentField: source.updatedField })).toThrow();
+  expect(() => select({ library: 'https://other.test' })).toThrow();
+  expect(() => createReaderSyncHost({ ...f.options, selection: { ...selection, unit: 'second' } })).toThrow();
+  const mixed = { ...f.options };
+  Object.assign(mixed, { audiobookshelfToken: 'private' });
+  expect(() => createReaderSyncHost(mixed)).toThrow();
+
+  const host = createReaderSyncHost(f.options);
+  await host.enroll(() => 'forward');
+  const count = f.calls.length;
+  for (const change of [{ library: '/other' }, { percentField: 'other' }, { updatedField: 'other' }])
+    await expect(select(change).preview()).rejects.toThrow();
+  expect(f.calls).toHaveLength(count);
+  for (const change of [{ id: 43 }, { uuid: crypto.randomUUID() }, { title: 'private' }]) {
+    const replaced = createReaderSyncHost({
+      ...f.options,
+      readCalibre: async () => JSON.stringify([{ ...f.row, ...change }]),
+    });
+    await expect(replaced.preview()).rejects.toThrow();
+  }
+  const failed = createReaderSyncHost({
+    ...f.options,
+    readCalibre: async (book) => {
+      throw new Error(book.library);
+    },
+  });
+  const error = await failed.agent.call('reader_sync_preview', {}).catch((cause: unknown) => cause);
+  expect(error).toBeInstanceOf(Error);
+  expect(String(error) + JSON.stringify(error)).not.toContain(source.library);
+  expect(f.writes).toHaveLength(0);
 });

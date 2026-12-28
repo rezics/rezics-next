@@ -34,6 +34,23 @@ test('a single Readium locator supplies only the publication fraction and omits 
   expect(parseReaderPosition(JSON.stringify({ ...locator, title: '雪'.repeat(22_000) }))).toBeNull();
 });
 
+test('a single calibre row carries a Kobo percentage, never elapsed time or a second book', () => {
+  const row = {
+    id: 42,
+    uuid: 'a0167035-018c-4aa1-b153-7333afbf7065',
+    '*koboreadpct': 57,
+    '*kobolastread': '2026-12-20T20:40:00+00:00',
+  };
+  expect(parseReaderPosition(JSON.stringify([row]))).toEqual({
+    source: 'calibre',
+    reference: '42 · ' + row.uuid,
+    percent: '57',
+    updatedAt: '2026-12-20T20:40:00.000Z',
+  });
+  for (const data of [[row, row], [{ ...row, title: 'Private' }], [{ ...row, '*kobolastread': 'None' }]])
+    expect(parseReaderPosition(JSON.stringify(data))).toBeNull();
+});
+
 test('Audiobookshelf keeps elapsed time separate from percent and rejects episodes and invalid offsets', () => {
   expect(parseReaderPosition(JSON.stringify(media))).toEqual({
     source: 'Audiobookshelf',

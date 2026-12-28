@@ -1,10 +1,11 @@
+import { parseCalibrePosition } from './calibre-position.ts';
 import { acceptsProfileDecimal, exactProgressDecimalIssue, type ProgressDecimalRules } from './decimal.ts';
 import type { ProgressScalarMeasure } from './values.ts';
 
 export const READ_POSITION_LIMIT_BYTES = 64 * 1024;
 
 export type ReaderPosition = Readonly<{
-  source: 'Readium' | 'Audiobookshelf';
+  source: 'Readium' | 'Audiobookshelf' | 'calibre';
   reference: string;
   updatedAt: string | null;
   percent: string;
@@ -22,8 +23,9 @@ function percent(value: unknown): string | null {
 
 /** Read a single local snapshot. Never resolve a resource URL or retain it, excerpts or credentials. */
 export function parseReaderPosition(text: string): ReaderPosition | null {
-  if (text.length > READ_POSITION_LIMIT_BYTES || new TextEncoder().encode(text).length > READ_POSITION_LIMIT_BYTES)
-    return null;
+  if (text.length > READ_POSITION_LIMIT_BYTES) return null;
+  if (text.trimStart().startsWith('[')) return parseCalibrePosition(text);
+  if (new TextEncoder().encode(text).length > READ_POSITION_LIMIT_BYTES) return null;
   let data: unknown;
   try {
     data = JSON.parse(text);

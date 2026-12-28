@@ -11542,7 +11542,7 @@
   "library_audio_match": "이 판본의 파일인지 확인하세요.",
   "library_audio_reader": "진행 중인 세션, 오디오북 재생 시간 및 백분율",
   "library_audio_same": "이미 최신 상태입니다.",
-  "library_audio_source": "Audiobookshelf 진행 파일 또는 Readium Locator 하나를 선택하세요(JSON, 최대 64 KiB). 파일은 이 기기에만 남습니다.",
+  "library_audio_source": "JSON 파일을 이 기기에서만 읽습니다. Audiobookshelf 또는 Readium Locator는 최대 64 KiB, Kobo Utilities로 calibre에 저장한 책 한 권의 진행 기록은 최대 16 KiB입니다.",
   "library_audio_use": "초안에 이 값 사용",
   "library_progress_measure_absent": "기록되지 않음",
   "library_progress_measure_advanced": "{unit}에 {step} 더하기",

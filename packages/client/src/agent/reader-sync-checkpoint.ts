@@ -3,6 +3,7 @@ import { Value } from 'typebox/value';
 import { exactProgressDecimalIssue } from '@rezics/progress';
 import { AgentError, closed, id } from './runtime.ts';
 import { validateAudiobookshelfBinding } from './audiobookshelf.ts';
+import { calibreBinding, validateCalibreBinding } from './calibre.ts';
 
 /** One durable, host-private row. A successful compare-and-swap advances its version by one. */
 export interface ReaderSyncStore {
@@ -22,7 +23,7 @@ const selection = t.Object(
     sessionId: id,
     editionId: id,
     unit: t.Union([t.Literal('second'), t.Literal('percent')]),
-    source: t.Object({ origin, userId: providerId, libraryItemId: providerId }, closed),
+    source: t.Union([t.Object({ origin, userId: providerId, libraryItemId: providerId }, closed), calibreBinding]),
   },
   closed,
 );
@@ -66,18 +67,35 @@ export function invalid(message: string, code = 'reader_selection', next = 'chec
   throw new AgentError(message, { code, next });
 }
 export function validateSelection(value: unknown): asserts value is ReaderSyncSelection {
-  if (
-    !Value.Check(selection, value) ||
-    !validateAudiobookshelfBinding(value.source) ||
-    value.origin === value.source.origin
-  )
-    invalid('Choose an exact device, account, separate server origins, item, edition, session and supported unit.');
+  if (!Value.Check(selection, value)) invalid('Choose an exact device, account, source, edition, session and unit.');
+  const { source } = value;
+  if ('kind' in source) {
+    if (value.unit !== 'percent' || !validateCalibreBinding(source))
+      invalid('Choose one local calibre book, two distinct custom columns and a percent measure.');
+  } else if (!validateAudiobookshelfBinding(source) || value.origin === source.origin) {
+    invalid('Choose separate server origins and an exact Audiobookshelf account and item.');
+  }
   try {
     if (new URL(value.origin).origin === value.origin) return;
   } catch {
     /* Reject noncanonical origins below. */
   }
   invalid('Check the Kernel origin.');
+}
+
+function sameSource(a: ReaderSyncSelection['source'], b: ReaderSyncSelection['source']) {
+  if ('kind' in a || 'kind' in b) {
+    return (
+      'kind' in a &&
+      'kind' in b &&
+      a.library === b.library &&
+      a.bookId === b.bookId &&
+      a.bookUuid === b.bookUuid &&
+      a.percentField === b.percentField &&
+      a.updatedField === b.updatedField
+    );
+  }
+  return a.origin === b.origin && a.libraryItemId === b.libraryItemId && a.userId === b.userId;
 }
 
 function sameSelection(a: ReaderSyncSelection, b: ReaderSyncSelection) {
@@ -88,9 +106,7 @@ function sameSelection(a: ReaderSyncSelection, b: ReaderSyncSelection) {
     a.editionId === b.editionId &&
     a.sessionId === b.sessionId &&
     a.unit === b.unit &&
-    a.source.origin === b.source.origin &&
-    a.source.libraryItemId === b.source.libraryItemId &&
-    a.source.userId === b.source.userId
+    sameSource(a.source, b.source)
   );
 }
 
