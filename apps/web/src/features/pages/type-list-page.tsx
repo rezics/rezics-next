@@ -17,7 +17,7 @@ import type { SubjectPageData } from './subject';
 import { PageData } from './data';
 import { TypeList } from './type-list';
 import { subjectPageMessages } from './route-support';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
 type ConfiguredListProps = {
   list: string;

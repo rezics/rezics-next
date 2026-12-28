@@ -15,7 +15,7 @@ import { useListReaderAdmission, type ListReaderSession } from './list-reader-ad
 import { admitMemberPage, admitMemberSection } from './member-page-admission';
 import { createMemberPageProgress, memberPageCursor } from './member-page-progress';
 import { admitMemberRetry, memberRetryAt } from './member-retry-admission';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
 const emptySection: Section = { ok: false };
 const memberWindowSize = 24;

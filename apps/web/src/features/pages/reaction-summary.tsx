@@ -1,6 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { OverviewContext } from './overview-context';
 import { nativeReactionSummaryPage, plannedReactionRead, subjectReactionKinds } from './reaction-page-admission';
 import { useContext } from 'react';

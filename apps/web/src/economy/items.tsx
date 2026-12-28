@@ -1,7 +1,7 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { useRetryWait } from '../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { m } from '../paraglide/messages.js';
 import { economyHref, marketPages, type MarketSearch } from './address';
 import { assetAmount, formatEconomyAmount } from './amount';

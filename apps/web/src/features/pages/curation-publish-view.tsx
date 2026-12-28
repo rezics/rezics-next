@@ -15,7 +15,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { languageName } from '../../subject/language';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { presentationMessageOptions } from './curate-view-editor-messages';
 import { useCurationPublicationFocus } from './curation-publication-focus';
 import {

@@ -18,7 +18,7 @@ same named list snaps horizontally below the grid breakpoint and becomes a grid 
 container has a keyboard tab stop at the narrow width. Dedicated full lists use the regular cover grid.
 
 Native response admission retains the absolute minimum delay from the shared [Retry-After parser](../../kernel/retry-after.ts).
-The [wait hook](../../kernel/use-retry-wait.ts) enables manual actions when the delay passes. The selected
+The [wait hook](../../../../../packages/ui/src/hooks/use-retry-wait.tsx) enables manual actions when the delay passes. The selected
 Realm list still binds Retry, its exact cursor and focus to the current reader and visit.
 
 ## Composed member continuation

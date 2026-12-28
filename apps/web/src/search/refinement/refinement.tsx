@@ -13,7 +13,7 @@ import { XIcon } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { assetValueLabel } from '../../features/catalogue/asset-codes';
 import { localizedLabel } from '../results';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { FacetContinuationLedger, MAX_CACHED_FACET_PROPERTIES } from './facet-continuation';
 import { refinementHref, type RefinementConditions, type RefinementData, type RefinementProperty } from './model';
 import { PropertyPicker } from './property-picker';

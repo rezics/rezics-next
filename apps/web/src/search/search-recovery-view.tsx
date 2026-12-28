@@ -5,7 +5,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import { discoveryCollectionHref } from './discovery-public-links';
 import type { SearchRecoveryState } from './search-recovery';
-import { useRetryWait } from '../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
 type MessageOptions = { locale: (typeof locales)[number] };
 

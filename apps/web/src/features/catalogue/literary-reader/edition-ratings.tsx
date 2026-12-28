@@ -3,7 +3,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { useRetryWait } from '../../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { m } from '../../../paraglide/messages.js';
 import { voteDisplayNumber } from '../../../ratings/question-contract';
 import { useSession } from '../../../session/query';

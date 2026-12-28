@@ -3,6 +3,7 @@
 import type { ComboboxRootActions } from '@base-ui/react/combobox';
 import { XIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { useRetryWait } from '../hooks/use-retry-wait.tsx';
 import { identifierPreview, identityPeers, ShortIdentifier, shortenIdentifier } from './short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from '@rezics/ui/shadcn/combobox';
@@ -46,7 +47,7 @@ export type EntityPickerPageSearch = (
   cursor?: string,
 ) => Promise<{ items: readonly EntityPickerSubject[]; next: string | null }>;
 
-/** Suggest as the person types. A scoped provider can also supply a complete search. */
+/** Suggest as the person types. Either read may throw an Error with an absolute retryAt in milliseconds. */
 export type EntityPickerSearch = {
   (text: string, signal: AbortSignal): Promise<readonly EntityPickerSubject[]>;
   page?: EntityPickerPageSearch;
@@ -94,6 +95,7 @@ type Phase = 'idle' | 'searching' | 'done' | 'failed';
 
 interface Results {
   phase: Phase;
+  retryAt?: number;
   /** The text the results answer, trimmed. */
   query: string;
   items: readonly EntityPickerSubject[];
@@ -352,7 +354,12 @@ export function EntityPicker({
       if (pending.current !== invocation || isDisabled) return;
       const request = new AbortController();
       invocation.request = request;
-      const complete = (phase: 'done' | 'failed', items: readonly EntityPickerSubject[], next?: string | null) => {
+      const complete = (
+        phase: 'done' | 'failed',
+        items: readonly EntityPickerSubject[],
+        next?: string | null,
+        retryAt?: number,
+      ) => {
         if (pending.current !== invocation || request.signal.aborted) return;
         pending.current = null;
         if (listRef.current) listRef.current.scrollTop = 0;
@@ -361,6 +368,7 @@ export function EntityPicker({
           query,
           items,
           ...(page && { page, next: next ?? null }),
+          ...(retryAt !== undefined && { retryAt }),
           multiple: invocation.multiple,
           selectionKey: invocation.selectionKey,
         });
@@ -373,7 +381,15 @@ export function EntityPicker({
         if (next !== null && (!next || page.cursors.includes(next))) throw new Error('Invalid continuation.');
         complete('done', items, next);
       };
-      void read().catch(() => complete('failed', []));
+      void read().catch((error: unknown) => {
+        const at = error instanceof Error && 'retryAt' in error ? error.retryAt : undefined;
+        complete(
+          'failed',
+          [],
+          undefined,
+          typeof at === 'number' && Number.isFinite(new Date(at).getTime()) ? at : undefined,
+        );
+      });
     }, wait);
   };
 
@@ -412,6 +428,7 @@ export function EntityPicker({
   const resultRatio = sharedRatio(currentResults.items);
   const selectedRatio = sharedRatio(selected);
   const busy = currentResults.phase === 'searching';
+  const retryWaiting = useRetryWait(currentResults.phase === 'failed' ? currentResults.retryAt : undefined);
   const { page, next } = currentResults;
   const paged = !!page && (page.number > 1 || !!next);
   const suggestions = typeof search === 'function';
@@ -661,7 +678,16 @@ export function EntityPicker({
               {page && paged && !busy && <span className="block">{t.page.replace('{page}', String(page.number))}</span>}
             </span>
             {currentResults.phase === 'failed' && !isDisabled ? (
-              <Button type="button" variant="outline" size="sm" className="ui-control-sm" onClick={() => move(page)}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="ui-control-sm"
+                disabled={retryWaiting}
+                onClick={() => {
+                  if (!retryWaiting) move(page);
+                }}
+              >
                 {t.retry}
               </Button>
             ) : null}
