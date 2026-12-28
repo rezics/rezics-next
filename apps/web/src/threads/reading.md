@@ -206,8 +206,12 @@ Opening the chooser or changing its page reads the exact Post revision and curre
 once publicly and again for a signed-in reader, under one eight-second deadline. Only IDs
 present on that revision, the discussion and its opening in both reads qualify. A valid
 origin may reorder them. The native limit is 128. Resolve four original public Subject
-previews per window. Report missing labels, redirects and failed reads without substituting
-another identity. Retire the chooser with its reader and visit.
+previews per window. These ordered IDs support a direct page jump with
+[CataloguePageNavigation](../search/catalogue-page-navigation.tsx). Returning to a kept
+entry uses its position in that list. A jump rechecks the ordered IDs before reading
+the destination, without fetching intervening previews. Report missing labels, redirects
+and failed reads without substituting another identity. Retire the chooser with its
+reader and visit.
 
 [Same-title editions](../../../../docs/research/product-visits/correctionchoice.md)
 can differ even when their previews agree. Opening one row repeats the association
@@ -223,14 +227,22 @@ keep the first original ID and observed revision in this open chooser. The secon
 selection and either **Edit** repeat admission and read both distinct originals
 in parallel under one deadline. Show only public Global editions. Use the
 existing reply excerpt when available and keep its exact link separate from the
-five catalogue fields. A page count must be a positive whole number with unit `1`
-and no uncertainty bounds. Ambiguous readings stay unknown.
+six catalogue fields. A page count must be a positive whole number with unit `1`
+and no uncertainty bounds. Publisher and format use labels in that record’s own read.
+
+For [shared ISBNs](../../../../docs/research/product-visits/replypairs.md), use the
+catalogue’s ISBN normalization to flag an equal valid number while preserving both
+original readings. Never collapse the two IDs. Show **Multiple statements** only when
+all top-ranked statements for the field pass the public reading checks. A missing or
+withheld reading stays **Unknown**. Mark the starting entry only when the supplied
+origin matches an eligible ID. A shared title or an ISBN never establishes origin.
 
 A different record revision or displayed reading at edit time cancels navigation
-and presents the fresh pair. Another explicit choice is required. Failed reads
-remove the pair and can retry. A changed association on inspection clears both
-choices. A withdrawn reply clears the picker results. **Change editions** returns
-to the second row and keeps the first ID. Closing ends the comparison.
+and presents the fresh pair. Another explicit choice is required. A temporary failure
+hides the pair and allows retry. Losing an original or changing the eligible list
+retires both choices. Retry from the first window. A withdrawn reply clears the
+picker results. **Change editions** refreshes the second row’s window and keeps
+the first ID if still eligible. Closing ends the comparison.
 
 Only the target and Post/revision identity travel to the Global facts editor. It rechecks
 the association on entry and once before sealing any new included proposals that cite this

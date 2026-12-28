@@ -91,13 +91,17 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
     if (page?.key === key && restoreFocus.current) {
       const target = choices.current?.querySelector<HTMLElement>(restoreFocus.current);
       restoreFocus.current = undefined;
-      (target ?? choices.current?.querySelector<HTMLElement>('li :is(a,button), button:enabled'))?.focus();
+      (
+        target ??
+        choices.current?.querySelector<HTMLElement>('li :is(a,button)') ??
+        choices.current?.querySelector<HTMLElement>('button:enabled')
+      )?.focus();
     }
   }, [key, page, expanded, kept]);
   function navigate(next: number, target?: string) {
     if (!active()) return;
     if (page?.state === 'ready') previousIds.current = page.ids;
-    restoreFocus.current = target ? '[data-edition="' + target + '"]' : 'li :is(a,button), button:enabled';
+    restoreFocus.current = target ? '[data-edition="' + target + '"]' : 'li :is(a,button)';
     expand(undefined);
     if (next === start) retry(attempt + 1);
     else setStart(next);
@@ -315,9 +319,7 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
             type="button"
             className="ui-control"
             variant="outline"
-            onClick={() => {
-              navigate(page.state === 'ready' || page.state === 'failed' ? start : 0);
-            }}
+            onClick={() => navigate(page.state === 'ready' || page.state === 'failed' ? start : 0)}
           >
             {m.subject_view_retry()}
           </Button>

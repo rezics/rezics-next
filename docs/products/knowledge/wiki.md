@@ -34,17 +34,23 @@ Choose the entry the evidence describes. For books with the same title, expand
 **Edition details** and compare the format, publication date, language and ISBN
 with your copy. Choose **Edit this edition** if you recognize the printing.
 
-For a closer look, choose **Keep for comparison**. Find the other printing
-on any page and select **Compare editions** in its row. The reply
-may count a map that the catalogue omits. Check the ISBN and imprint before
-using its page count. Bold values highlight differences. **Unknown**
-means the catalogue supplied no single clear value. Use **Sources** under
-either column or open the reply version in a separate tab.
+For a closer look, choose **Keep for comparison**. Jump to the other printing’s
+page and select **Compare editions** in its row. On a phone, use the dots between
+page numbers to enter a distant page. **Back to kept edition** takes you to the
+first selection. **Starting entry** marks the entry you came from, even if you
+chose it second.
+
+Bold values highlight differences. If the same ISBN appears on two records,
+check the format, publisher and date against the imprint. The reply may count
+a map that the catalogue omits. **Multiple statements** means you need to inspect
+the individual claims. **Unknown** means no clear value is available here. Open
+**Sources** under either column or the reply version in a separate tab.
 
 Choose **Change editions** to keep the first printing and try another, or
 **Clear** in the list to start over. **Edit** under either printing takes the
 same reply version to that entry. Check both columns again if the records
-change. Closing the picker clears the comparison.
+change. If the list changes or an original entry becomes unavailable, reload
+the choices and select again. Closing the picker clears the comparison.
 
 Edit a fact and cite your evidence, such as the publisher’s imprint. **Cite this reply
 version** adds a separate link to the public reply. It copies no text. Use **Open this reply version** to read it
