@@ -47,6 +47,16 @@ export class ProblemError extends Error {
   }
 }
 
+// The owner sent a write but lost the response. Only that transport knows
+// whether a caller must reuse the same key until the effect is confirmed.
+let lostReply: ProblemError | undefined;
+export function lostCommandReplyError(): ProblemError {
+  return lostReply ??= new ProblemError('internal_error');
+}
+export function isLostCommandReply(error: unknown): boolean {
+  return lostReply !== undefined && error === lostReply;
+}
+
 export type AdmissionRefusalDetails = Readonly<{
   lane: 'normal' | 'reserved' | 'bearer';
   stage: 'entry' | 'return' | 'capacity_check' | 'owner_readiness' | 'continuation';

@@ -5,7 +5,7 @@ import { ConfigError } from '../database/config-error.ts';
 import { isEconomyBookId } from '../economy/contract.ts';
 import type { InferenceMeter, InferencePageRequest, InferencePolicy } from '../economy/inference.ts';
 import { pageInference, quoteInference, reserveInference, settleInference } from '../economy/storage/inference.ts';
-import { ProblemError } from '../http/problem-error.ts';
+import { lostCommandReplyError, ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/contract.ts';
 import { createNativeEconomyDatabase } from './economy.ts';
 
@@ -116,9 +116,17 @@ export function createNativeInferenceMeter(pool: Pool, policy: Owner & Inference
     ...createInferenceHistory(pool, config),
     quote: (input) => run(input, 'account', (tx, request) => quoteInference(tx, config, request)),
     async reserve(input) {
-      const result = await run(input, 'account', (tx, request) =>
-        reserveInference(tx, config, request, receiptKeysFor(pool)),
-      );
+      // Once the reservation is ready for COMMIT a transport failure no longer
+      // proves rollback. Keep the caller on the same quote and idempotency key.
+      let prepared = false;
+      const result = await run(input, 'account', async (tx, request) => {
+        const decision = await reserveInference(tx, config, request, receiptKeysFor(pool));
+        prepared = typeof decision !== 'string';
+        return decision;
+      }).catch((error: unknown) => {
+        if (prepared) throw lostCommandReplyError();
+        throw error;
+      });
       if (result === 'declined_limit') throw new ProblemError('conflict', { detail: 'Daily spending limit reached.' });
       if (result === 'declined_balance')
         throw new ProblemError('conflict', { detail: 'Insufficient available balance.' });
