@@ -1216,7 +1216,10 @@
         "services/kernel/src/library/contract/members-preparation.ts",
         "services/kernel/src/library/contract/semantic-observation.ts",
         "services/kernel/src/library/contract/hosted-reading.ts",
-        "services/kernel/src/library/geo-subscription-events.ts"
+        "services/kernel/src/library/geo-subscription-events.ts",
+        "services/kernel/src/library/contract/identity-admitted-directory-bounds.ts",
+        "services/kernel/src/library/contract/collection-page-limits.ts",
+        "services/kernel/src/library/contract/presentation.ts"
       ],
       "allowedDependencies": ["operations-resource", "progress-contract"],
       "capabilities": []
@@ -1237,7 +1240,8 @@
       "paths": ["services/kernel/src/library/application/**"],
       "publicEntries": [
         "services/kernel/src/library/application/index.ts",
-        "services/kernel/src/library/application/members-preparation.ts"
+        "services/kernel/src/library/application/members-preparation.ts",
+        "services/kernel/src/library/application/presentation-bounds.ts"
       ],
       "allowedDependencies": ["kernel-library-contract", "kernel-library-core", "operations-resource"],
       "capabilities": ["library-use-cases"]
@@ -1295,7 +1299,11 @@
         "services/kernel/src/library/hosted-reading-bind.ts",
         "services/kernel/src/library/footprint-progress-link.ts",
         "services/kernel/src/library/reading-signals-routes.ts",
-        "services/kernel/src/library/fic-routes.ts"
+        "services/kernel/src/library/fic-routes.ts",
+        "services/kernel/src/library/identity-operation-cost.ts",
+        "services/kernel/src/library/identity-receiving-plan.ts",
+        "services/kernel/src/library/identity-receiving-work.ts",
+        "services/kernel/src/library/native-public-output-cost.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -1424,7 +1432,11 @@
         "services/kernel/src/search/native-bindings.ts",
         "services/kernel/src/search/native-ports.ts",
         "services/kernel/src/search/template-metadata.ts",
-        "services/kernel/src/search/scope-runtime.ts"
+        "services/kernel/src/search/scope-runtime.ts",
+        "services/kernel/src/search/scope-work.ts",
+        "services/kernel/src/search/scope-source.ts",
+        "services/kernel/src/search/scope-admission.ts",
+        "services/kernel/src/search/subject-candidates.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -2908,7 +2920,12 @@
         "apps/web/src/search/header-search/suggestion-page.ts",
         "apps/web/src/search/picker-admission.ts",
         "apps/web/src/features/pages/recorded-book-length.tsx",
-        "apps/web/src/features/pages/relation-item-identity.ts"
+        "apps/web/src/features/pages/relation-item-identity.ts",
+        "apps/web/src/features/pages/home-feed-read.ts",
+        "apps/web/src/features/pages/home-feed-kinds.ts",
+        "apps/web/src/features/pages/views.ts",
+        "apps/web/src/features/pages/profile-relation-windows.ts",
+        "apps/web/src/features/pages/list-view.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -3685,7 +3702,15 @@
         "apps/web/src/features/catalogue/subject-notes.tsx",
         "apps/web/src/features/catalogue/subject-resource-links.tsx",
         "apps/web/src/features/catalogue/work-names/entry.tsx",
-        "apps/web/src/subject/candidate-review.tsx"
+        "apps/web/src/subject/candidate-review.tsx",
+        "apps/web/src/features/catalogue/asset-grid.ts",
+        "apps/web/src/features/catalogue/divided-sheet.ts",
+        "apps/web/src/features/catalogue/asset-measurement.ts",
+        "apps/web/src/features/catalogue/asset-specifications.ts",
+        "apps/web/src/features/catalogue/local-file-digest.ts",
+        "apps/web/src/features/catalogue/file-digest-value.tsx",
+        "apps/web/src/zones/feed-lists.ts",
+        "apps/web/src/zones/term-identity.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -3723,6 +3748,7 @@
         "apps/web/src/features/catalogue/source-concept-explorer/session.tsx",
         "apps/web/src/features/catalogue/source-observation/action.ts",
         "apps/web/src/features/catalogue/source-updates-actions.ts",
+        "apps/web/src/features/catalogue/specialist-visit.tsx",
         "apps/web/src/features/catalogue/statement-consent-actions.ts",
         "apps/web/src/features/catalogue/statement-consent-view.tsx",
         "apps/web/src/features/catalogue/statement-editor-actions.ts",
@@ -4202,7 +4228,13 @@
         "apps/web/src/shell/workspace-section.tsx",
         "apps/web/src/staff/audit/data.ts",
         "apps/web/src/staff/navigation.tsx",
-        "apps/web/src/subject/artwork-controls.tsx"
+        "apps/web/src/subject/artwork-controls.tsx",
+        "apps/web/src/features/feed/home-feed.tsx",
+        "apps/web/src/feeds/book-discovery.tsx",
+        "apps/web/src/feeds/pinned-book-plans.ts",
+        "apps/web/src/feeds/search-editor.tsx",
+        "apps/web/src/feeds/topic-action.tsx",
+        "apps/web/src/feeds/topic-selection.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
