@@ -1,3 +1,4 @@
+import { ficSourceLink } from '@rezics/operations/fic-source';
 import {
   captureSource,
   clip,
@@ -11,8 +12,44 @@ import {
 const changed = 'The source tab changed. Open Connect from the intended tab and try again.';
 const denied = 'Open Connect from the toolbar on this page to allow access. Browser and store pages cannot be clipped.';
 
-async function currentTab(tabId?: number) {
+async function activeTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+
+export type FicTab =
+  | { kind: 'ready'; tabId: number; windowId: number; source: string }
+  | { kind: 'unavailable' | 'changed' | 'invalid' };
+
+/** Keep both Connect's source restrictions and Fic's direct-link rules. Never clean an ineligible URL. */
+export function ficTab(
+  tab: Pick<chrome.tabs.Tab, 'id' | 'windowId' | 'url' | 'pendingUrl' | 'status'> | undefined,
+  expected?: number,
+): FicTab {
+  if (!tab || tab.id === undefined || !tab.url) return { kind: 'unavailable' };
+  if (tab.pendingUrl || tab.status === 'loading' || (expected !== undefined && expected !== tab.id))
+    return { kind: 'changed' };
+  const source = ficSourceLink(tab.url);
+  if (!source) return { kind: 'invalid' };
+  try {
+    captureSource(source);
+    return { kind: 'ready', tabId: tab.id, windowId: tab.windowId, source };
+  } catch {
+    return { kind: 'invalid' };
+  }
+}
+
+// This action only queries activeTab. It never enters the page capture or script execution path.
+export async function readFicTab(expected?: number): Promise<FicTab> {
+  try {
+    return ficTab(await activeTab(), expected);
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+async function currentTab(tabId?: number) {
+  const tab = await activeTab();
   if (!tab || tab.id === undefined || (tabId !== undefined && tab.id !== tabId) || tab.pendingUrl) throw Error(changed);
   if (!tab.url) throw Error(denied);
   return { windowId: tab.windowId, tabId: tab.id, url: captureSource(tab.url) };

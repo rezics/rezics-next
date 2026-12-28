@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CaptureMode } from '@rezics/web-clipper';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowRight, BookOpen, Highlighter, PanelsTopLeft, Quote } from 'lucide-react';
+import { ArrowRight, BookOpen, Highlighter, Link2, PanelsTopLeft, Quote } from 'lucide-react';
 import type { Intent } from '../connect';
+import type { FicTab } from './browser';
+import { readingLocale } from './reading-locale';
 import { useCapture } from './services';
+import { FicTransfer } from './fic-transfer';
+import { ficLabels } from './fic-labels';
 import { Editor } from './editor';
 import { draft, type SavedClip } from './saved';
 import { Saved } from './list';
@@ -15,6 +19,7 @@ import './styles.css';
 type View = 'new' | 'saved' | 'subjects';
 type Props = {
   webOrigin: string;
+  active?: boolean;
   libraryOnly?: boolean;
   initialAction?: CaptureMode | 'saved' | 'subjects';
   initialClip?: SavedClip;
@@ -26,15 +31,29 @@ const choices = [
   { mode: 'selection', icon: Highlighter, label: 'Selected passage', hint: 'Highlight text on the page first.' },
   { mode: 'article', icon: BookOpen, label: 'Article', hint: 'Keep the text and links for offline reading.' },
   { mode: 'citation', icon: Quote, label: 'Citation only', hint: 'Keep the source details without the text.' },
+  { mode: 'fic', icon: Link2, label: ficLabels.title, hint: ficLabels.hint },
   { mode: 'template', icon: PanelsTopLeft, label: 'Site template', hint: 'Choose which parts of a site to capture.' },
 ] as const;
 
-export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, request, onHandled }: Props) {
-  const { readPage } = useCapture();
+export function Capture({
+  webOrigin,
+  active = true,
+  libraryOnly,
+  initialAction,
+  initialClip,
+  request,
+  onHandled,
+}: Props) {
+  const { readPage, readFicTab } = useCapture();
   const [view, show] = useState<View>(
     libraryOnly ? 'saved' : initialAction === 'saved' || initialAction === 'subjects' ? initialAction : 'new',
   );
   const [preferred, prefer] = useState(initialAction);
+  const [fic, reviewFic] = useState<Promise<FicTab>>();
+  const linkButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!active) reviewFic(undefined);
+  }, [active]);
   const [tabId, target] = useState<number>();
   const [current, open] = useState(initialClip);
   const [highlight, jump] = useState<number>();
@@ -55,6 +74,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
   // A context-menu request chooses the next action. It cannot replace an open draft or read the page.
   useEffect(() => {
     if (!request || current || busy) return;
+    reviewFic(undefined);
     show(request.action === 'saved' ? 'saved' : 'new');
     setReturnId(undefined);
     target(request.action === 'saved' ? undefined : request.tabId);
@@ -105,6 +125,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
                   disabled={busy}
                   aria-pressed={view === id}
                   onClick={() => {
+                    reviewFic(undefined);
                     show(id);
                     setReturnId(undefined);
                     target(undefined);
@@ -146,7 +167,18 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
                   )}
                 </div>
               )}
-              {!template && (
+              {active && fic && (
+                <FicTransfer
+                  initial={fic}
+                  webOrigin={webOrigin}
+                  close={() => {
+                    reviewFic(undefined);
+                    target(undefined);
+                    requestAnimationFrame(() => linkButton.current?.focus());
+                  }}
+                />
+              )}
+              {!template && !fic && (
                 <>
                   <div>
                     <h1>Preview a clip</h1>
@@ -157,11 +189,19 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
                       <div key={mode}>
                         <div className="listing">
                           <Button
+                            ref={mode === 'fic' ? linkButton : undefined}
+                            lang={mode === 'fic' ? readingLocale : undefined}
                             className="entry clip-action"
                             variant="ghost"
                             disabled={busy}
                             data-preferred={preferred === mode}
                             onClick={() => {
+                              if (mode === 'fic') {
+                                prefer(undefined);
+                                fail('');
+                                reviewFic(readFicTab(tabId));
+                                return;
+                              }
                               prefer(mode);
                               if (mode === 'template') {
                                 configure(true);
@@ -189,7 +229,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
                   {busy && <p role="status">Reading page…</p>}
                 </>
               )}
-              <small>Connect reads the active page only when you request it.</small>
+              {!fic && <small>Connect reads the active page only when you request it.</small>}
             </section>
 
             <section className="stack" hidden={view !== 'subjects'}>

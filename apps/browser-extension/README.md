@@ -46,7 +46,7 @@ also lists this catalogue under **REZICS Browser**. Standalone links use local s
 Use fictional inputs. Each story keeps its device in memory. Reload to restore the fixture. Browser tabs,
 file choices, server connections and agent requests are simulated. The extensions record external actions
 without sending data, invoking Chrome permissions or running user scripts.
-The toolbar controls the theme and available width. Connect uses English interface copy. Its reading inbox actions and state filters
+The toolbar controls the theme and available width. Connect uses English interface copy. Its reading inbox actions, state filters and Fic link review
 follow the browser language for English, Chinese (Simplified and Traditional), Japanese, Korean,
 German, French and Spanish. Other languages fall back to English.
 
@@ -92,12 +92,42 @@ The selection bar stays above its own rows so the set directory remains usable a
 | Private authoring | [Studio delivery](src/studio.ts) and [Web import](../web/src/conversations/editor.tsx) |
 | Site adapters and anchoring | [Web clipper](../../packages/web-clipper/README.md) and [tab access](src/capture/browser.ts) |
 | Saved clips and sets | [Device store](src/capture/saved.ts), [library](src/capture/list.tsx), [review](src/capture/sets.tsx) and [export](src/capture/export.tsx) |
+| One Fic link | [Active tab](src/capture/browser.ts), [review](src/capture/fic-transfer.tsx) and [accepted addresses](../../packages/operations/src/fic-source.ts) |
 | Work discovery | [Subject lookup](src/capture/subjects.tsx), [local results](src/capture/related.tsx) and [public discussions](src/discussions.tsx) |
 
 Keep reusable data work independent of Chrome. A new provider format belongs in the archive reader or
 [Document importer](../../packages/document/src/conversation-import.ts). To recognize a work on a new
 site, add a SiteAdapter to [sources](../../packages/web-clipper/src/sources.ts). Constrain the host and
 path, return a stable identifier and cover a lookalike host. A candidate is always a reader decision.
+
+## Take a story link to Fic
+
+Follow the [reader steps](../../docs/products/applications/connect.md#take-a-story-link-to-fic)
+in the [side panel](http://127.0.0.1:6011/?path=/story/connect-fic-link--review).
+Choose **Link for Fic** and compare the download receipt with the Web address.
+In [Changed address](http://127.0.0.1:6011/?path=/story/connect-fic-link--changed-address)
+the source moves from chapter eight to nine. In **Same Link In Another Tab**
+only the tab changes. Both require a new review.
+
+The side panel asks the existing `activeTab` grant for one tab on the
+reader’s command. [`ficTab`](src/capture/browser.ts) admits the raw address
+through `ficSourceLink` and Connect’s source exclusions. Keep the normalized
+address, window and tab together in memory. Never invoke the page reader,
+strip parameters, inspect a title, contact a site or keep a clip for this action.
+
+On **Download link file** read the active tab again. Reject a change of window,
+tab or address, a pending navigation or loss of access. Leaving the review
+retires pending work. Serialize only [`ficLinkFile`](../../packages/operations/src/fic-source.ts)
+to the existing local JSON download host. Its `rezics-fic-link-v1` record
+has just a format and source. Each check examines one address of at most
+2,048 characters. Work and memory scale with that bounded address.
+Requesting a download gives no receipt for a completed browser write.
+
+**Open Fic import** uses the configured Web origin, a supported locale and
+`/collections?view=fic&task=transfer`. Opening that address cannot select a file.
+The reader chooses the download in Fic for a separate review and save.
+There is no extension store write, new host grant or background listener.
+The file survives closing Connect and must be removed independently.
 
 ## Local clip library
 

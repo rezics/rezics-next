@@ -25,6 +25,27 @@ can read saved material.
 
 Opening [Library](../personal/library.md) or a discussion leaves the clip on your device.
 
+## Take a story link to Fic
+
+1. Open the story in the intended tab. Use the Connect toolbar button and choose
+   **Web clipper → New clip → Link for Fic**. Connect checks the tab address.
+   The title, selected words and rest of the page stay out of this step.
+2. Review the whole address, including the edition and chapter. Use a public
+   HTTPS link with a path, up to 2,048 characters. If Connect declines an
+   address, open the work’s direct link and choose **Check active tab**.
+   Queries and fragments are rejected in full. Check the path for private
+   information yourself. **Back** or Escape closes the review.
+3. Choose **Download link file**. If the tab or address changed, review
+   it again first. Check your downloads for `rezics-fic-link.json`.
+   Anyone with this file can read the address. Delete copies separately.
+4. Check the REZICS destination and choose **Open Fic import**. This opens
+   **My shelf → Import and export**. Choose your file there, check the link
+   and confirm the private save in the current browser or account. You can
+   also open Fic later and choose the file yourself.
+
+The download leaves your clip library unchanged. Opening Fic sends no story
+address. Neither action posts a recommendation or records reading progress.
+
 ## Resume an article offline
 
 Check **Add to Read later** when saving an article or use the bookmark

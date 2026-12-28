@@ -17,7 +17,7 @@ export type ConnectProps = {
   section?: 'chats' | 'help' | 'clip';
   mark: string;
   library?: ComponentProps<typeof Library>;
-  capture?: Omit<ComponentProps<typeof Capture>, 'webOrigin'>;
+  capture?: Omit<ComponentProps<typeof Capture>, 'webOrigin' | 'active'>;
   openWorkspace: () => void;
   subscribe?: (receive: (intent: Intent) => void) => () => void;
 };
@@ -112,6 +112,7 @@ export function Connect({
           {!full && (
             <Capture
               {...capture}
+              active={section === 'clip'}
               libraryOnly={clipLibrary}
               webOrigin={import.meta.env.REZICS_WEB_ORIGIN}
               request={pending}
