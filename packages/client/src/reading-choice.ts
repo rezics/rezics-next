@@ -4,7 +4,6 @@ import { Value } from 'typebox/value';
 import type { KernelClient } from './index.ts';
 import { readNextPage } from './read-next.ts';
 import { readBookCandidates, readBookShelf, readSelectedBooks, type BookShelfPage } from './reading-shelf.ts';
-import { isPlatformClosedError } from './platform-closed.ts';
 import { readReadingSignals, ReadingSignalsError } from './reading-signals.ts';
 import {
   ChoiceSourceError,
@@ -134,6 +133,7 @@ export async function readReadingChoices(
   if (usesPersonalLibrary(selection) && !accountId) throw new ChoiceSourceError(401);
   signal?.throwIfAborted();
   const { books, ...continuation } = await loadBooks(client, selection, accountId, signal);
+  signal?.throwIfAborted();
   if (continuation.next && continuation.next === selection.cursor) throw new ChoiceSourceError(502);
   const result: ReadingChoicePage = {
     examinedSubjects: books.map((book) => book.subjectId),
@@ -144,19 +144,30 @@ export async function readReadingChoices(
     ...continuation,
   };
   const facts = new Map<string, ReturnType<typeof readReadingSignals>>();
+  let busy: ChoiceSourceError | undefined;
   const assessments = await Promise.all(
     books.map(async (book) => {
       signal?.throwIfAborted();
       const pending = facts.get(book.subjectId) ?? readReadingSignals(client, book.subjectId, signal);
       facts.set(book.subjectId, pending);
       const signals = await pending.catch((error: unknown) => {
-        if (isPlatformClosedError(error) || (error instanceof ReadingSignalsError && error.status === 401)) throw error;
+        signal?.throwIfAborted();
+        if (!(error instanceof ReadingSignalsError)) throw error;
+        const { status, retryAfterSeconds } = error;
+        if (status === 0 || status === 401 || status === 403) throw error;
+        // Preserve the strongest wait across this bounded batch. A busy window cannot advance the cursor.
+        if (status === 429 || status === 503) {
+          if (!busy || (retryAfterSeconds ?? 0) > (busy.retryAfterSeconds ?? 0))
+            busy = new ChoiceSourceError(status, retryAfterSeconds);
+        }
         return null;
       });
       signal?.throwIfAborted();
       return assessReadingChoice(book, signals, selection.plan);
     }),
   );
+  signal?.throwIfAborted();
+  if (busy) throw busy;
   for (const { rejected, evidence } of assessments) {
     if (rejected.length) {
       result.rejected++;

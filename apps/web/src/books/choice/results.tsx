@@ -187,7 +187,7 @@ export function PickResults({ edit, ...journey }: Journey & { edit: () => void }
     heading.current?.focus();
   }, []);
   async function more(from: Scan, throughEnd = false) {
-    if (task.current || from.ended || !initial.current.current()) return;
+    if (task.current || from.ended || (from.pausedUntil ?? 0) > Date.now() || !initial.current.current()) return;
     const controller = new AbortController();
     const { signal } = controller;
     task.current = controller;
@@ -236,8 +236,16 @@ export function PickResults({ edit, ...journey }: Journey & { edit: () => void }
     };
   }, []);
   useEffect(() => {
-    if (!scan.pausedUntil || status !== 'waiting') return;
-    const timer = setTimeout(() => setStatus('idle'), Math.max(0, scan.pausedUntil - Date.now()));
+    const deadline = scan.pausedUntil;
+    if (!deadline || status !== 'waiting') return;
+    // Keep the full native deadline even if one browser timer cannot span the wait.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const wake = () => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) setStatus('idle');
+      else timer = setTimeout(wake, Math.min(remaining, 2_147_483_647));
+    };
+    wake();
     return () => clearTimeout(timer);
   }, [scan.pausedUntil, status]);
   const names = criteria();

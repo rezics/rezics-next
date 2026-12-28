@@ -9,9 +9,13 @@ import {
 } from '@rezics/operations/reading-signals';
 import { Value } from 'typebox/value';
 import type { KernelClient } from './index.ts';
+import { decodeKernelFailure, parseRetryAfterDeadline } from './problem.ts';
 
 export class ReadingSignalsError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly retryAfterSeconds?: number,
+  ) {
     super(`Reading feedback request failed (${status}).`);
     this.name = 'ReadingSignalsError';
   }
@@ -27,8 +31,17 @@ export async function readReadingSignals(
   subjectId: string,
   signal?: AbortSignal,
 ): Promise<ReadingSignals> {
-  const { status, data } = await client.subjects({ id: subjectId }).readingSignals.get({ fetch: transport(signal) });
-  if (status !== 200) throw new ReadingSignalsError(status);
+  signal?.throwIfAborted();
+  const result = await client.subjects({ id: subjectId }).readingSignals.get({ fetch: transport(signal) });
+  signal?.throwIfAborted();
+  if (result.status !== 200) {
+    // A rejected fetch may have a synthetic 503. Only a real response can supply a retry deadline.
+    const failure = decodeKernelFailure(result);
+    const now = Date.now();
+    const at = parseRetryAfterDeadline(failure.retryAfter, now);
+    throw new ReadingSignalsError(failure.status ?? 0, at && at > now ? Math.ceil((at - now) / 1000) : undefined);
+  }
+  const { data } = result;
   if (!Value.Check(ReadingSignalsSchema, data) || data.subjectId !== subjectId) throw new ReadingSignalsError(502);
   return data;
 }
