@@ -3,7 +3,7 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { readCalendarDate, type CalendarDate } from '@rezics/filter';
 import { languageName } from '../../../subject/language';
-import { spoilerLevel, type Stmt } from '../../pages/reading-values';
+import { isRecord, spoilerLevel, type Stmt } from '../../pages/reading-values';
 import { encodedBytes } from '../release-fidelity/encoding';
 import { isA, selectedStatements } from '../release-fidelity/model';
 
@@ -19,14 +19,14 @@ export const softwareHistoryLimit = 20;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const maxWindowBytes = 1024 * 1024;
 const maxCursor = 4096;
-type Definitions = Pick<Release, 'types' | 'properties'>;
+export type Definitions = Pick<Release, 'types' | 'properties'>;
 type Statement = SubjectRead['subject']['statements'][string][number];
 type Subject = SubjectRead['subject'];
 type ReadOptions = { headers?: Record<string, string>; signal?: AbortSignal };
 type Text = ReturnType<typeof pickText>;
 
 export type SoftwareDestination = { id: string; label: string; lang?: string };
-const releaseLinks = [
+export const releaseLinks = [
   ['rezics:releaseNotes', 'rezics:DocumentWork'],
   ['rezics:distributedOn', 'rezics:Platform'],
   ['rezics:hasFile', 'schema:MediaObject'],
@@ -41,6 +41,8 @@ export type ReleaseLinks = {
   label: Text;
   targets: ReleaseDestination[];
   partial: boolean;
+  /** A public preview cannot settle whether this property has further targets. */
+  browse?: boolean;
 };
 type Source = { hash: string; url: string; revision?: string };
 export type SoftwareFact = { id: string; value: Statement['value']; sources: Source[] };
@@ -128,7 +130,7 @@ function fact(statement: Statement): SoftwareFact {
   };
 }
 
-function listing(row: Statement, definitions: Definitions, related: SubjectRead['related'], locale: string) {
+export function listing(row: Stmt, definitions: Definitions, related: Record<string, unknown>, locale: string) {
   const admitted = definitions.properties['rezics:distributedOn']!.qualifiers;
   return ['rezics:market', 'schema:inLanguage', 'rezics:platformItemId'].flatMap((id) => {
     const field = definitions.properties[id];
@@ -149,9 +151,16 @@ function listing(row: Statement, definitions: Definitions, related: SubjectRead[
     const label = pickText(field.labels, locale);
     if (id === 'rezics:market') {
       const market = uuid.test(raw) ? related[raw] : undefined;
-      if (!market?.type || market.redirect || !field.targets?.some((type) => isA(definitions, market.type!, type)))
+      if (
+        !isRecord(market) ||
+        market.redirect ||
+        !isRecord(market.labels) ||
+        Object.values(market.labels).some((name) => typeof name !== 'string')
+      )
         return [];
-      const value = pickText(market.labels, locale);
+      const type = market.type;
+      if (typeof type !== 'string' || !field.targets?.some((base) => isA(definitions, type, base))) return [];
+      const value = pickText(market.labels as Record<string, string>, locale);
       return value.text ? [{ label, value }] : [];
     }
     const name = id === 'schema:inLanguage' ? languageName(raw, locale) : undefined;
@@ -186,7 +195,9 @@ function linkedSubjects(
       JSON.stringify([row.value, key && row.qualifiers.find((part) => part.property.id === key)?.value]),
     );
     const targets = new Map<string, ReleaseDestination>();
-    let partial = (subject.relationCounts?.[property] ?? 0) > values.length;
+    const count = subject.relationCounts?.[property];
+    const browse = count === undefined || count > values.length;
+    let partial = false;
     for (const slot of slots.values()) {
       for (const row of selectedStatements(slot)) {
         if (row.property.id !== property || row.property.data_type !== field.datatype || spoilerLevel(row) > spoiler)
@@ -214,8 +225,8 @@ function linkedSubjects(
           });
       }
     }
-    return targets.size || partial
-      ? [{ property, label: pickText(field.labels, locale), targets: [...targets.values()], partial }]
+    return targets.size || partial || browse
+      ? [{ property, label: pickText(field.labels, locale), targets: [...targets.values()], partial, browse }]
       : [];
   });
 }

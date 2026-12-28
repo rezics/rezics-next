@@ -1,3 +1,4 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { CreateSubjectLanguageRemove } from './create-subject-language-remove';
 import { CatalogueNameFields } from './catalogue-name-fields';
 import { ResourceDetails } from '../../resource-details';
@@ -218,11 +219,10 @@ function CharacterItemValue({
               : []
         }
         src={coverSrc}
-        search={async (text, signal) => {
-          const entries = await search(text, signal);
+        search={mapPicker(search, (entries) => {
           const targets = definition?.targets ?? [];
           return targets.length ? entries.filter((item) => item.types.some((type) => targets.includes(type))) : entries;
-        }}
+        })}
         onValueChange={(items) => {
           change({ type: 'value', content: items[0]?.id ?? '' });
           setPicked(items);

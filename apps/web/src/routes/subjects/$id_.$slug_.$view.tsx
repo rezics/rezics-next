@@ -9,7 +9,9 @@ import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/
 import { useSubjectPersonalReader } from '../../features/pages/subject-personal-reader';
 import { isView, literaryReaderType, type PageContinuation, type View } from '@rezics/composition';
 import { useQuery } from '@tanstack/react-query';
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
+import { RatingControlContext } from '../../features/pages/subject-ratings-view';
+import { workQuestionDomain } from '../../features/pages/work-question-vote';
 import { useReaderVisit } from '../../reader/lifetime';
 import { ReadingUpdateContext, bookReviewWindowSearch } from '../../shell/reading-continuity';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
@@ -587,12 +589,17 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
     browserSession,
   );
   const currentReader = useSubjectReaderRefresh(initialReader, readerKey);
+  const ratingAdmission = useOperationAdmission('rating.vote_get');
+  const domain = view === 'reviews' && !page.account && frame.id === page.subject
+    ? workQuestionDomain(frame.type, frame.summary?.types) : undefined;
+  const [ratingSubject, readRating] = useState<string>();
   const personal = useSubjectPersonalReader({
     subjectId: page.subject!,
     locale: getLocale(),
     view,
     session: browserSession,
     enabled: currentReader,
+    includeOwnRating: !!domain && ratingSubject === frame.id && ratingAdmission === 'available',
   });
   const reader = personal.reader;
   const location = useLocation();
@@ -702,6 +709,16 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       {...(nonce !== undefined ? { nonce } : {})}
       renderJsonLd={false}
     />
+  );
+  if (domain) return (
+    <RatingControlContext.Provider value={{
+      subjectId: frame.id, locale, returnTo: currentHref, session: browserSession.state,
+      own: personal.ownRating,
+      ...(personal.binding ? { binding: personal.binding } : {}),
+      reviews: { domain, readOverall: () => readRating(frame.id) },
+    }}>
+      {content}
+    </RatingControlContext.Provider>
   );
   if (view !== 'details') return content;
   return (

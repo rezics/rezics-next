@@ -1,4 +1,5 @@
-import { distinguishTargets, type ScopedTargetSearch } from './credit-fields';
+import { mapPicker } from '../../search/picker-suggestions';
+import { distinguishTargets, scopedChoices, type ScopedTargetSearch } from './credit-fields';
 import { firstStatementControl } from './statement-focus';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -349,7 +350,13 @@ export function MangaInitialField({
                   >
                     <p>{m.curation_remove_title({ template: name(part.property.id) }, o)}</p>
                     <div className="flex flex-wrap gap-3">
-                      <Button className="ui-control" type="button" autoFocus disabled={disabled} onClick={() => removeQualifier(index)}>
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        autoFocus
+                        disabled={disabled}
+                        onClick={() => removeQualifier(index)}
+                      >
                         {m.contribution_confirm({}, o)}
                       </Button>
                       <Button
@@ -513,22 +520,18 @@ function PickedTarget({
       disabled={disabled}
       value={picked}
       src={coverSrc}
-      search={async (query, signal) =>
-        distinguishTargets(
-          (
-            await search(
-              query,
-              signal,
-              mangaWork ? ['schema:ComicSeries'] : read.release.properties[part.property.id]?.targets,
-            )
-          ).filter((entry) =>
-            entry.types.some(
-              (type) =>
-                mangaTarget(read.release, part.property.id, type) && (!mangaWork || type === 'schema:ComicSeries'),
+      search={mapPicker(
+        scopedChoices(search, mangaWork ? ['schema:ComicSeries'] : read.release.properties[part.property.id]?.targets),
+        (items) =>
+          distinguishTargets(
+            items.filter((entry) =>
+              entry.types.some(
+                (type) =>
+                  mangaTarget(read.release, part.property.id, type) && (!mangaWork || type === 'schema:ComicSeries'),
+              ),
             ),
           ),
-        )
-      }
+      )}
       onValueChange={(items) => {
         onChange({ type: 'value', content: items[0]?.id ?? '' }, items);
       }}
@@ -639,10 +642,23 @@ export function MangaRowRemove({
         >
           <p>{m.candidate_confirm_title({ action: label }, o)}</p>
           <div className="flex flex-wrap gap-2">
-            <Button className="ui-control" ref={cancel} type="button" variant="outline" disabled={disabled} onClick={dismiss}>
+            <Button
+              className="ui-control"
+              ref={cancel}
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              onClick={dismiss}
+            >
               {m.candidate_cancel({}, o)}
             </Button>
-            <Button className="ui-control" type="button" variant="destructive" disabled={disabled} onClick={() => remove(choice)}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="destructive"
+              disabled={disabled}
+              onClick={() => remove(choice)}
+            >
               {label}
             </Button>
           </div>

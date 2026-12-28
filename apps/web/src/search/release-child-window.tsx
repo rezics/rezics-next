@@ -14,8 +14,8 @@ import {
   type ReleaseSearchGroup,
 } from './release-search-query';
 import type { ParsedReleaseSearch } from './release-search';
+import { rememberCursor, seenCursor, type CursorHistory } from './visited-pages';
 
-const cursorHistoryLimit = 12;
 type ChildOwner = ReturnType<typeof useReleaseChildOwner>;
 
 /** Search owns the address; Web owns reader replacement. Retired visits never revive on A/B/A. */
@@ -66,8 +66,8 @@ type View = {
   // null means the native preview; [] is a legitimate sparse accepted window.
   children: Extract<ReleaseSearchChildrenState, { status: 'ready' }>['page']['children'] | null;
   next: string | null;
-  history: string[];
-  halted?: 'cycle' | 'ceiling';
+  history?: CursorHistory | undefined;
+  cycle?: boolean;
 };
 
 export function ReleaseChildWindow({
@@ -85,7 +85,7 @@ export function ReleaseChildWindow({
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<View>({ status: 'idle', children: null, next: group.next, history: [] });
+  const [view, setView] = useState<View>({ status: 'idle', children: null, next: group.next });
   const pending = useRef<AbortController | null>(null);
   const region = useRef<HTMLDetailsElement>(null);
   const action = useRef<HTMLButtonElement>(null);
@@ -93,7 +93,7 @@ export function ReleaseChildWindow({
   const visible = owner.read.current();
   const children = visible ? (view.children ?? group.releases) : [];
   const blocked = ['restart', 'denied', 'invalid', 'unsupported'].includes(view.status);
-  const canContinue = visible && parsed && !parsed.invalid.length && !blocked && !view.halted && view.next !== null;
+  const canContinue = visible && parsed && !parsed.invalid.length && !blocked && !view.cycle && view.next !== null;
   const current = (request: AbortController) => owner.mounted && owner.read.current() && !request.signal.aborted;
 
   useLayoutEffect(() => {
@@ -142,17 +142,15 @@ export function ReleaseChildWindow({
     if (pending.current !== request) return;
     if (!current(request)) return;
     if (result.status === 'ready' || result.status === 'preparing') {
-      const history = view.history.includes(token) ? view.history : [...view.history, token];
       const next = result.page.next;
-      // A preparing response may lawfully retry its own token. A ready page must progress.
-      const cycle = next !== null && history.includes(next) && !(result.status === 'preparing' && next === token);
-      const halted = cycle ? 'cycle' : next !== null && history.length >= cursorHistoryLimit ? 'ceiling' : undefined;
+      // A preparing response can ask for the same token again without consuming it.
+      const waiting = result.status === 'preparing' && next === token;
       setView({
         status: result.status,
         children: result.status === 'ready' ? result.page.children : view.children,
         next,
-        history,
-        ...(halted ? { halted } : {}),
+        history: waiting ? view.history : rememberCursor(view.history, token),
+        cycle: !waiting && next !== null && (next === token || seenCursor(view.history, next)),
       });
     } else {
       const withhold = ['restart', 'denied', 'invalid', 'unsupported'].includes(result.status);
@@ -203,7 +201,7 @@ export function ReleaseChildWindow({
             {discoveryMessage(view.status, locale)}
           </p>
         )}
-        {view.halted && <p role="status">{m.release_search_child_restart_needed({}, options)}</p>}
+        {view.cycle && <p role="status">{m.release_search_child_restart_needed({}, options)}</p>}
         {(view.status === 'idle' || view.status === 'ready') && view.next === null && (
           <p role="status" className="text-sm text-muted-foreground">
             {m.release_search_child_terminal({}, options)}

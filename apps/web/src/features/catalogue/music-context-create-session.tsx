@@ -1,6 +1,6 @@
 import type { EditCreateTerm } from './create-terms-review';
 import { useCreationHost } from './creation-host/use-creation-host';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PageHeading } from '../../shell/page-heading';
@@ -12,7 +12,7 @@ import { editorRequest } from './editor-request';
 import { CreateSubjectForm, type CreateFormTransport } from './create-subject-form';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
 import type { InitialSubject } from './create-subject';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { createCatalogueMusicContext, loadMusicContextCreate } from './music-context-create-actions';
 import {
   musicContextCreateControl,
@@ -43,10 +43,7 @@ function MusicContextCreateSessionLive({
   transport?: CreateFormTransport;
 }) {
   const { state } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   const host = useCreationHost<MusicContextCreateFact, ReturnType<typeof musicContextCreateHolders>>({
     initial,
     locale,

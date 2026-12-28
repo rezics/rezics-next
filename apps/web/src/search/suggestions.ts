@@ -6,6 +6,7 @@ import type { SessionEnv } from '../session/client';
 import { parseNativeSuggestionPage } from './header-search/suggestion-page';
 import { validSuggestionText } from './typeahead';
 import type { SubjectHit } from './results.tsx';
+import { conditionTypeExtends } from './condition-concept-model';
 import { parseSearchResourceScope } from './advanced-scope';
 
 type Suggested = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$suggest']['get']>>['data']>;
@@ -79,18 +80,6 @@ function admittedConditionTargets(filter: string): string[] {
   return typeClause.type.in as string[];
 }
 
-function typeMatchesTarget(
-  release: { types: Record<string, { bases?: readonly string[] }> },
-  type: string,
-  target: string,
-  visited = new Set<string>(),
-): boolean {
-  if (type === target) return true;
-  if (visited.has(type)) return false;
-  visited.add(type);
-  return (release.types[type]?.bases ?? []).some((base) => typeMatchesTarget(release, base, target, visited));
-}
-
 export function validateSuggestQuery(query: SuggestQuery): SuggestQuery {
   if (
     !validSuggestionText(query.q) ||
@@ -127,8 +116,8 @@ export async function readSubjectSuggestions(
     fetch: { signal },
   });
   signal.throwIfAborted();
-  if (result.error) {
-    const body = result.error.value as { code?: unknown };
+  if (result.error || result.status !== 200) {
+    const body = result.error?.value as { code?: unknown } | undefined;
     const failure = problem(
       result.status,
       typeof body?.code === 'string' ? body.code : 'dependency_unavailable',
@@ -156,18 +145,9 @@ export type SuggestionResult = Omit<Suggested, 'subjects'> & {
   types: Record<string, Record<string, string>>;
 };
 
-export async function suggestSubjects(
-  query: string,
-  request: Request,
-  requestedLocale?: string,
-): Promise<SuggestionResult> {
-  const { kernelClient, requestLocale } = await import('../kernel/client.ts');
-  const { readRelease } = await import('../subject/definitions.ts');
-  const { viewerCredential } = await import('../session/request.ts');
-  const locale = requestedLocale ?? new URL(request.url).searchParams.get('locale') ?? requestLocale(request);
-  const languages = requestLanguages(locale ?? 'en');
-  const rawLimit = new URL(request.url).searchParams.get('limit');
-  const searchParams = new URL(request.url).searchParams;
+function suggestionParameters(query: string, searchParams: URLSearchParams, locale: string) {
+  const languages = requestLanguages(locale);
+  const rawLimit = searchParams.get('limit');
   const filters = searchParams.getAll('filter');
   if (filters.length > 1) throw problem(400, 'invalid_request', 'Use one complete search filter');
   const pickers = searchParams.getAll('picker');
@@ -178,14 +158,27 @@ export async function suggestSubjects(
   if (releases.length > 1 || (releases.length === 1 && !releases[0]))
     throw problem(400, 'invalid_request', 'Use one definitions release');
   const languagesParam = searchParams.getAll('language');
-  const parameters = validateSuggestQuery({
+  return validateSuggestQuery({
     q: query,
     limit: rawLimit === null ? SUGGESTION_LIMIT : /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN,
     languages: languagesParam.length ? languagesParam : languages,
-    ...(filters.length ? { filter: filters[0] } : {}),
+    ...(filters.length ? { filter: filters[0]! } : {}),
     ...(picker ? { picker } : {}),
-    ...(releases.length ? { release: releases[0] } : {}),
+    ...(releases.length ? { release: releases[0]! } : {}),
   });
+}
+
+export async function suggestSubjects(
+  query: string,
+  request: Request,
+  requestedLocale?: string,
+): Promise<SuggestionResult> {
+  const { kernelClient, requestLocale } = await import('../kernel/client.ts');
+  const { readRelease } = await import('../subject/definitions.ts');
+  const { viewerCredential } = await import('../session/request.ts');
+  const params = new URL(request.url).searchParams;
+  const locale = requestedLocale ?? params.get('locale') ?? requestLocale(request) ?? 'en';
+  const parameters = suggestionParameters(query, params, locale);
   // The release is cached by digest; a failed read leaves the suggestions without type names.
   const [result, release] = await Promise.all([
     readSubjectSuggestions(kernelClient(locale), parameters, viewerCredential(request), request.signal),
@@ -245,7 +238,10 @@ export async function readConditionEntityLabel(id: string, request: Request): Pr
   }
   const subject = result.data?.subject;
   if (!subject || subject.id.toLowerCase() !== id.toLowerCase()) return { state: 'withheld', id };
-  if (!targets.some((target) => typeMatchesTarget(release, subject.type, target))) return { state: 'withheld', id };
+  if (!Object.hasOwn(release.types, subject.type))
+    throw problem(409, 'search_restart_required', 'Search definitions changed');
+  if (!targets.some((target) => conditionTypeExtends(release.types, subject.type, target)))
+    return { state: 'withheld', id };
   return {
     state: 'ready',
     id,
@@ -278,6 +274,32 @@ export async function suggestionResponse(
     const searchParams = new URL(request.url).searchParams;
     const conceptIds = searchParams.getAll('concept');
     const entityIds = searchParams.getAll('id');
+    if (searchParams.has('match') || searchParams.has('page') || searchParams.has('cursor')) {
+      const id = searchParams.get('match');
+      const cursor = searchParams.get('cursor');
+      if (
+        conceptIds.length ||
+        entityIds.length ||
+        searchParams.has('limit') ||
+        ['q', 'match', 'page', 'cursor', 'locale'].some((key) => searchParams.getAll(key).length > 1) ||
+        (id !== null
+          ? !subjectIdPattern.test(id) || searchParams.has('q') || searchParams.has('page') || cursor !== null
+          : searchParams.get('page') !== '1' || !searchParams.get('q')?.trim())
+      )
+        return invalidEntityRead();
+      const { kernelClient, requestLocale } = await import('../kernel/client.ts');
+      const { readRelease } = await import('../subject/definitions.ts');
+      const { readPickerMatches } = await import('./picker-reads');
+      const locale = searchParams.get('locale') ?? requestLocale(request) ?? 'en';
+      const parameters = suggestionParameters(id ?? searchParams.get('q')!, searchParams, locale);
+      const page = await readPickerMatches(
+        kernelClient(locale, viewerCredential(request) ?? undefined),
+        parameters,
+        { locale, signal: request.signal, id: id?.toLowerCase(), cursor: cursor ?? undefined },
+        readRelease,
+      );
+      return privateNoStore(Response.json(page));
+    }
     if (searchParams.has('picker') && (conceptIds.length || entityIds.length))
       throw problem(400, 'invalid_request', 'Use a picker only for suggestions');
     if (conceptIds.length) {

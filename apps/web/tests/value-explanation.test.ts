@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { valueExplanationFixture, valueCursor, valueLastCursor } from '../src/kernel/fake/value-explanation';
 import { readValueExplanation, type ValueRead } from '../src/features/catalogue/value-explanation';
+import { readClassificationSource } from '../src/features/pages/subject-classification-window';
 import { resolveValueEvidence, valueEvidenceHref } from '../src/features/catalogue/value-evidence';
 import { explainSubjectSources } from '../src/features/catalogue/subject-sources';
 import { m } from '../src/paraglide/messages.js';
@@ -13,6 +14,48 @@ import type { NativeRevisionDetail } from '../src/features/catalogue/subject-cha
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ValueExplanationPage } = await import('../src/features/catalogue/value-explanation-page');
 const html = (result: ValueRead) => renderToStaticMarkup(createElement(ValueExplanationPage, { result, locale: 'en' }));
+
+test('later classification inspection rechecks one native window and keeps only the exact original statement', async () => {
+  const { selected, address } = valueExplanationFixture();
+  const property = 'schema:keywords';
+  const target = '00000000-0000-8000-8000-000000000112';
+  selected.property = { id: property, data_type: 'wikibase-item' };
+  selected.value = { type: 'value', content: target };
+  const other = '00000000-0000-8000-8000-000000000115';
+  const calls: Request[] = [];
+  const client = createKernelClient('https://native-value.test', {
+    fetch: (async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      calls.push(request);
+      return Response.json({
+        relations: [
+          { statement: { ...selected, id: other }, target, related: { [other]: { type: 'skos:Concept' } } },
+          {
+            statement: selected,
+            target,
+            related: {
+              [target]: { type: 'skos:Concept', label: { language: 'en', value: 'Later meaning' } },
+            },
+          },
+        ],
+        next: 'never drain',
+      });
+    }) as typeof fetch,
+  });
+  const source = await readClassificationSource(
+    client,
+    { ...address, property, relationCursor: valueCursor },
+    { authorization: 'Bearer value-viewer' },
+  );
+  expect(calls).toHaveLength(1);
+  const url = new URL(calls[0]!.url);
+  expect(url.pathname).toBe(`/v1/subjects/${address.id}/relations`);
+  expect(url.searchParams.get('cursor')).toBe(valueCursor);
+  expect(url.searchParams.get('context')).toBe(address.context);
+  expect(calls[0]!.headers.get('authorization')).toBe('Bearer value-viewer');
+  expect(source?.selected.id).toBe(address.statement);
+  expect(source?.related).toEqual({ [target]: { type: 'skos:Concept', labels: { en: 'Later meaning' } } });
+});
 
 test('a voice credit without a known Character still has a reviewable target slot', async () => {
   const fixture = valueExplanationFixture();

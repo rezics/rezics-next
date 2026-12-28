@@ -116,8 +116,9 @@ A continuation must never reuse an old count as fresh evidence.
 
 Web keeps eight initial options and one replaceable continuation window. Submit selected IDs
 once even off-window. Preserve choices on a cycle, duplicate page or exhaustion and offer a
-return to the accepted initial directory. A local restart cannot renew the mounted query's
-limit of 32 successful continuation reads. Changing the query retires prior count and cursor work.
+return to the accepted initial directory. Continue through every page of the
+[configured directory](../../apps/web/src/search/results.md#exact-kinds-and-metadata).
+Changing the query retires prior count and cursor work.
 
 ## Implementation status and native acceptance prerequisites
 

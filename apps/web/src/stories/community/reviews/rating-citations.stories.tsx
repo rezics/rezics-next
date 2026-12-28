@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BOOK_REVIEW_QUESTION_ID, PAGE_GLOBAL_CONTEXT, reviewTagIds, rankReviewThemes } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { documentText, fromPlainText, subjectDefinition, subjectExtension, normalizeDocument } from '@rezics/document';
-import { env } from '../../../../.storybook/cloudflare-workers';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import accountRecording from '../../../kernel/recorded/accounts.json';
 import realmRecording from '../../../kernel/recorded/realm.json';
@@ -14,7 +13,12 @@ import { newGameReviewId, prepareGameShowcase } from '../../../kernel/fake/game-
 import { game, gameSummary } from '../../../kernel/fixtures/game-showcase';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { authoredReadingPage, prepareLinkedDiscussion } from '../../../kernel/fake/thread-reading-page';
-import { communityCurrentEntry, communityThreadPage } from '../../../kernel/fake/subject-community';
+import { communityCurrentEntry, communityThread, communityThreadPage } from '../../../kernel/fake/subject-community';
+import {
+  bookFixtureReviewQuery,
+  bookFixtureSort,
+  matchingBookReviews,
+} from '../../../kernel/fake/book-review-fixtures';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { recordedUnits } from '../../../threads/review-rating-display';
@@ -77,10 +81,10 @@ const manyRealms = [
     name: realmNames[index % realmNames.length] + ' ' + (index + 1),
   })),
 ];
-const manyQuestions = Array.from({ length: directorySize }, (_, index) => ({
+const manyQuestions = Array.from({ length: 3 * directoryPageSize + 1 }, (_, index) => ({
   id: directoryId(1000 + index),
   label: questionNames[index % questionNames.length] + ' ' + (index + 1),
-  grain: 'work',
+  grain: index >= 2 * directoryPageSize && index < 3 * directoryPageSize ? 'release' : 'work',
   scale,
   lifecycle: { state: 'active', revision: 1 },
   revision: 1,
@@ -88,7 +92,9 @@ const manyQuestions = Array.from({ length: directorySize }, (_, index) => ({
 
 function fixtureDirectoryPage<Row>(rows: Row[], search: URLSearchParams, directory: string) {
   const cursor = search.get('cursor');
-  const match = cursor === null ? null : new RegExp('^' + directory + '/([1-9][0-9]*)[+]==$').exec(cursor);
+  const match = cursor?.startsWith(directory + '/')
+    ? /^([1-9][0-9]*)[+]==$/.exec(cursor.slice(directory.length + 1))
+    : null;
   const offset = match ? Number(match[1]) : 0;
   if (cursor !== null && (!match || offset >= rows.length || offset % directoryPageSize !== 0)) return null;
   const end = offset + directoryPageSize;
@@ -132,11 +138,16 @@ const standardQuestion = {
 const recordedRating = { questionId: BOOK_REVIEW_QUESTION_ID, units: 14, revision: 2 };
 const laterRating = { ...recordedRating, units: 17, revision: 3 };
 
-function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = 'default') {
-  const large = scenario === 'large';
+let refusedLabel = false;
+
+function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' | 'filtered' | 'refused' = 'default') {
+  const refused = scenario === 'refused';
+  const filtered = scenario === 'filtered' || refused;
+  refusedLabel = false;
+  const large = scenario === 'large' || filtered;
   const themes = scenario === 'themes';
   const changed = scenario === 'changed' || large;
-  const openingScores = changed ? [recordedRating, citations[1]!] : [...citations];
+  const openingScores = changed ? [recordedRating, citations[filtered ? 0 : 1]!] : [...citations];
   let author = themeExamples.slice(0, 2);
   let version = 0;
   revision = undefined;
@@ -145,7 +156,7 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
   if (base.firstPost.availability !== 'available') throw new Error('Expected an available recorded opening post');
   const thread = {
     ...base,
-    placeId: PAGE_GLOBAL_CONTEXT,
+    placeId: filtered ? questions[1].realmId : PAGE_GLOBAL_CONTEXT,
     title: reviewTitle,
     kind: 'review' as const,
     subjectIds: [workId],
@@ -183,11 +194,24 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
     revision: 1,
     realmId: row.realmId,
   });
-  const config = env as { WORK_RATING_SOURCES?: string };
-  const priorConfig = config.WORK_RATING_SOURCES;
-  config.WORK_RATING_SOURCES = JSON.stringify({
-    questions: Object.fromEntries(questions.map((q) => [q.realmId, q.id])),
+  const workQuestion = (row: (typeof questions)[number]) => ({
+    ...currentQuestion(row),
+    grain: 'work',
+    meaning: row.id === questions[0].id ? 'How believable is the lead character’s change?' : row.label,
+    lifecycle: { state: 'active', revision: 1 },
   });
+  const first = workQuestion(questions[0]);
+  // The saved answer shares its caption with a different question on the final Realm page.
+  const guildQuestions = [
+    ...Array.from({ length: directoryPageSize }, (_, index) => ({
+      ...first,
+      id: directoryId(4000 + index),
+      label: 'Character arc ' + String(index + 1).padStart(2, '0'),
+      meaning: 'How effective is this arc?',
+    })),
+    { ...first, id: '019384da-715a-7000-8000-000000000001', meaning: 'How convincing is the supporting cast?' },
+    first,
+  ];
   const reader = {
     id: reviewer,
     displayName: reviewerIdentity.displayName,
@@ -230,9 +254,34 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
     if (request.method === 'GET') {
       if (
         pathname === `/v1/subjects/${workId}/threads` &&
-        searchParams.get('place') === PAGE_GLOBAL_CONTEXT &&
+        searchParams.get('place') === thread.placeId &&
         searchParams.get('kind') === 'review'
       ) {
+        if (filtered) {
+          const reviewQuery = bookFixtureReviewQuery('review', searchParams);
+          const sort = bookFixtureSort(searchParams);
+          const row = communityThread('review', false, subject);
+          const published = {
+            ...row,
+            ...thread,
+            firstPost: { ...row.firstPost, ...thread.firstPost },
+          };
+          const rows = matchingBookReviews([published], reviewQuery, sort);
+          return Response.json({
+            ...communityThreadPage(
+              'review',
+              subject,
+              rows,
+              null,
+              thread.placeId,
+              communityCurrentEntry('review', subject, thread.placeId, 'denied'),
+              questions[1].realmLabel,
+            ),
+            reviewQuery,
+            sort,
+            reviewTotal: { state: 'exact', value: rows.length },
+          });
+        }
         const ids = reviewTagIds(
           author.map((tag) => tag.id),
           automatic().map((tag) => tag.id),
@@ -281,7 +330,24 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
         });
       if (pathname === `/v1/threads/${thread.id}/watch`) return Response.json({ watching: false });
       if (pathname === '/v1/rating-questions') {
-        const page = fixtureDirectoryPage(large ? manyQuestions : [], searchParams, 'questions');
+        const realm = searchParams.get('realm');
+        if (realm === first.realmId && (refused || !request.headers.has('authorization')))
+          return Response.json({ code: 'forbidden' }, { status: 403 });
+        const prefix = searchParams.get('prefix')?.normalize('NFKC').toLowerCase() ?? '';
+        if ((realm && searchParams.get('grain') !== 'work') || (!realm && (prefix || searchParams.has('grain'))))
+          return new Response(null, { status: 400 });
+        const pool = realm
+          ? large && realm === first.realmId
+            ? guildQuestions
+            : questions.filter((row) => row.realmId === realm).map(workQuestion)
+          : large
+            ? manyQuestions
+            : [];
+        const page = fixtureDirectoryPage(
+          pool.filter(({ label }) => label.toLowerCase().startsWith(prefix)),
+          searchParams,
+          realm ? 'questions-' + realm + '-' + encodeURIComponent(prefix) : 'questions',
+        );
         return page
           ? Response.json({ ratingQuestions: page.rows, next: page.next })
           : new Response(null, { status: 400 });
@@ -301,13 +367,19 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
         return Response.json({ realm: { ...realmRecording.realm, realmId: realm.realmId, title: realm.realmLabel } });
       if (changed && pathname === `/v1/rating-questions/${BOOK_REVIEW_QUESTION_ID}`)
         return Response.json(standardQuestion);
-      const question = questions.find((item) => pathname === `/v1/rating-questions/${item.id}`);
-      if (question)
-        return Response.json({
-          ...currentQuestion(question),
-          grain: 'work',
-          lifecycle: { state: 'active', revision: 1 },
-        });
+      const byId = ({ id }: { id: string }) => pathname === `/v1/rating-questions/${id}`;
+      const global = large && manyQuestions.find(byId);
+      if (global) return Response.json(global);
+      // A readable criterion still has a name when no opening has cited it.
+      const question = (large && guildQuestions.find(byId)) || questions.map(workQuestion).find(byId);
+      if (question) {
+        // The review response was admitted before access to the question's current label changed.
+        if (refused || !request.headers.has('authorization')) {
+          refusedLabel = true;
+          return Response.json({ code: 'forbidden' }, { status: 403 });
+        }
+        return Response.json(question);
+      }
       if (pathname.startsWith(`/v1/subjects/${workId}/ratings/`) && pathname.endsWith('/vote')) {
         const answers = changed ? [laterRating, ...citations] : citations;
         const vote = answers.find((row) => pathname === `/v1/subjects/${workId}/ratings/${row.questionId}/vote`);
@@ -347,7 +419,7 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
               state: 'available',
               subject: {
                 id: workId,
-                kind: 'book',
+                kind: subjectRecording.subject.type,
                 label: { value: subjectRecording.subject.labels.en, language: 'en' },
               },
             },
@@ -390,23 +462,30 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
   return () => {
     if (globalThis.fetch === recorded) globalThis.fetch = previous;
     releaseReplies();
-    if (priorConfig === undefined) delete config.WORK_RATING_SOURCES;
-    else config.WORK_RATING_SOURCES = priorConfig;
   };
 }
 
 const fixtures = {
   default: installFixture,
   large: () => installFixture('large'),
+  filtered: () => installFixture('filtered'),
+  refused: () => installFixture('refused'),
   themes: () => installFixture('themes'),
   changed: () => installFixture('changed'),
 };
 
 function ReviewStory({ edit, scenario = 'default' }: { edit?: boolean; scenario?: keyof typeof fixtures }) {
   const locale = getLocale();
-  const entry = edit
-    ? threadLocation(locale, { id: threadRecording.thread.id, title: reviewTitle })
-    : `/${locale}/subjects/${workId}/publish/${PAGE_GLOBAL_CONTEXT}/review`;
+  const entry =
+    scenario === 'filtered' || scenario === 'refused'
+      ? subjectViewHref(subject, locale, 'reviews') +
+        '?reviewPlace=' +
+        questions[1].realmId +
+        '&ratingQuestionId=' +
+        questions[0].id
+      : edit
+        ? threadLocation(locale, { id: threadRecording.thread.id, title: reviewTitle })
+        : `/${locale}/subjects/${workId}/publish/${PAGE_GLOBAL_CONTEXT}/review`;
   return (
     <PageStory
       visitor="Signed In"
@@ -665,7 +744,12 @@ export const LargeRatingDirectories: Story = {
     await editOpening(canvasElement);
     const draft = await canvas.findByRole('group', { name: m.review_rating_draft() });
     await userEvent.click(within(draft).getByRole('button', { name: m.review_rating_choose() }));
-    await within(draft).findByRole('combobox', { name: m.home_question_label() });
+    await chooseSelectOptionByName(
+      within(draft).getByRole('combobox', { name: m.review_rating_source() }),
+      questions[0].realmLabel,
+    );
+    const controls = await within(draft).findByRole('group', { name: m.home_question_label() });
+    await within(controls).findByRole('button', { name: m.threads_next_page() });
     await canvasElement.ownerDocument.fonts.ready;
     draft.scrollIntoView({ block: 'center', behavior: 'instant' });
   },
@@ -685,7 +769,7 @@ export const LargeRatingDirectoryPagination: Story = {
       await userEvent.click(trigger);
       const list = within(await within(canvasElement.ownerDocument.body).findByRole('listbox'));
       const option = await list.findByRole('option', { name: label });
-      await expect(list.getAllByRole('option')).toHaveLength(size);
+      await waitFor(() => expect(list.getAllByRole('option')).toHaveLength(size));
       return { list, option };
     };
     const firstPage = directoryPageSize + 1;
@@ -700,9 +784,17 @@ export const LargeRatingDirectoryPagination: Story = {
     await waitFor(() => expect(question).toHaveFocus());
     await expect(question).toHaveTextContent(firstQuestion.label);
 
+    // Page three contains only release questions. Keep the pinned work question and the way forward.
+    await userEvent.click(questionControls.getByRole('button', { name: m.threads_next_page() }));
+    await openOptions(question, firstQuestion.label, 2);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(questionControls.getByRole('button', { name: m.threads_next_page() }));
+    await openOptions(question, manyQuestions.at(-1)!.label, 3);
+    await userEvent.keyboard('{Escape}');
+
     const realms = await openOptions(source, firstRealm.name, firstPage);
     await userEvent.click(realms.option);
-    await view.findByText(questions[0].label, { exact: true });
+    await view.findByRole('search', { name: m.rating_personal_prefix() });
     const sourceControls = within(view.getByRole('group', { name: m.review_rating_source() }));
     await userEvent.click(sourceControls.getByRole('button', { name: m.threads_next_page() }));
     const moreRealms = await openOptions(source, manyRealms[directoryPageSize]!.name, firstPage + 1);
@@ -714,5 +806,86 @@ export const LargeRatingDirectoryPagination: Story = {
     await userEvent.click(sourceControls.getByRole('button', { name: m.public_account_previous_page() }));
     await openOptions(source, manyRealms[1]!.name, firstPage);
     await userEvent.keyboard('{Escape}');
+
+    // Moving the membership cursor must not change the pinned question source.
+    const guild = within(await view.findByRole('group', { name: m.home_question_label() }));
+    await userEvent.click(await guild.findByRole('button', { name: m.threads_next_page() }));
+    const pick = view.getByRole('combobox', { name: m.home_question_label() });
+    await chooseSelectOptionByName(pick, /supporting cast/);
+    await expect(await view.findByText(m.library_my_ratings_review_missing())).toBeVisible();
+    const search = view.getByRole('textbox', { name: m.rating_personal_prefix() });
+    await userEvent.type(search, 'Character de{Enter}');
+    await chooseSelectOptionByName(view.getByRole('combobox', { name: m.home_question_label() }), /lead character/);
+    await userEvent.click(await view.findByRole('button', { name: m.review_rating_cite({ units: '8/10' }) }));
+    await expect(selectedRow(canvasElement, questions[0].label).getByText('8/10')).toBeVisible();
+  },
+};
+
+export const SecondaryRealmCriterion: Story = {
+  name: 'A review citing another community’s question',
+  render: () => <ReviewStory scenario="filtered" />,
+  play: async ({ canvasElement }) => {
+    await waitFor(
+      () => {
+        const active = canvasElement.querySelector('[data-review-criterion]');
+        expect(active).toHaveTextContent(questions[0].label);
+        expect(active).toHaveTextContent(/lead character/);
+      },
+      { timeout: 10_000 },
+    );
+    const result = await within(canvasElement).findByRole('link', { name: reviewTitle });
+    await expect(result.closest('article')!).toHaveTextContent(recordedUnits(questions[0].units, getLocale()));
+  },
+};
+
+export const EmptySecondaryCriterion: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory scenario="filtered" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chip = () => canvasElement.querySelector<HTMLAnchorElement>('[data-review-criterion]')!;
+    async function choose(meaning: RegExp) {
+      const summary = canvasElement.querySelector<HTMLElement>('[data-review-criteria]')!;
+      await userEvent.click(summary);
+      const filters = within(summary.closest('details')!);
+      const search = await filters.findByRole('textbox', { name: m.rating_personal_prefix() });
+      await userEvent.clear(search);
+      await userEvent.type(search, 'Character de{Enter}');
+      // Both options have the same label and scale. Choose by meaning within the directory.
+      await filters.findByRole('link', { name: /supporting cast/ });
+      await filters.findByRole('link', { name: /lead character/ });
+      await userEvent.click(filters.getByRole('link', { name: meaning }));
+      await waitFor(() => {
+        expect(chip()).toHaveTextContent(meaning);
+        expect(chip()).toHaveTextContent(questions[0].realmLabel);
+        expect(chip().search).toContain('reviewPlace=' + questions[1].realmId);
+      });
+    }
+    await waitFor(() => expect(chip()).toHaveTextContent(/lead character/), { timeout: 10_000 });
+    await choose(/supporting cast/);
+    await expect(canvas.queryByRole('link', { name: reviewTitle })).toBeNull();
+    await choose(/lead character/);
+    const result = await canvas.findByRole('link', { name: reviewTitle });
+    await expect(result.closest('article')!).toHaveTextContent(recordedUnits(questions[0].units, getLocale()));
+  },
+};
+
+export const RefusedSecondaryCriterion: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory scenario="refused" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(refusedLabel).toBe(true), { timeout: 10_000 });
+    const result = await canvas.findByRole('link', { name: reviewTitle });
+    await expect(result.closest('article')!).toHaveTextContent(recordedUnits(questions[0].units, getLocale()));
+    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-review-criteria]')!);
+    await canvas.findByRole('link', { name: manyQuestions[0]!.label });
+    const clear = canvasElement.querySelector<HTMLAnchorElement>('[data-review-criterion]')!;
+    await expect(clear).toHaveTextContent(m.subject_book_review_filtered());
+    await expect(clear.search).not.toContain('ratingQuestionId');
+    await expect(clear.search).toContain('reviewPlace=' + questions[1].realmId);
+    await expect(canvasElement).not.toHaveTextContent(questions[0].label);
+    await expect(canvasElement).not.toHaveTextContent(questions[0].realmLabel);
+    await expect(canvasElement).not.toHaveTextContent(/lead character/);
   },
 };

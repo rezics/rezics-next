@@ -1,7 +1,9 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
 import {
   creditLabel,
   distinguishTargets,
+  scopedChoices,
   TargetDistinction,
   roleFirst,
   type ScopedTargetSearch,
@@ -1286,14 +1288,10 @@ function AlbumInitialField({
   };
   const editValue = (value: StatementInput['value'], items?: EntityPickerSubject[]) =>
     edit((latest) => (latest.value === statement.value ? { ...latest, value } : undefined), items);
-  const targetSearch =
-    (property: string): EntityPickerSearch =>
-    async (text, signal) =>
-      distinguishTargets(
-        (await search(text, signal, release.properties[property]?.targets)).filter((item) =>
-          albumTarget(release, property, item.types),
-        ),
-      );
+  const targetSearch = (property: string): EntityPickerSearch =>
+    mapPicker(scopedChoices(search, release.properties[property]?.targets), (items) =>
+      distinguishTargets(items.filter((item) => albumTarget(release, property, item.types))),
+    );
   return (
     <fieldset ref={section} id={`album-row-${row.id}`} tabIndex={-1} disabled={disabled} className="min-w-0">
       <legend className="sr-only">{heading}</legend>

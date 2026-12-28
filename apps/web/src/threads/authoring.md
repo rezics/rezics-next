@@ -109,9 +109,11 @@ supplies no suggestion. A question filter stays on the return even when the auth
 ordinary discussion.
 
 Offer this only to the personal author of a new Realm discussion. Read the directory
-with the same viewer and filter, omitting all cursors. The linked view needs a readable opening
-for the exact ID and type. The managed view verifies the explicit Subject even if no opening
-matches every condition. Check again on selection. Discard a late result after a change of
+with the same viewer and filter. Start without return cursors. The linked view needs a readable opening
+for the exact ID and type. If the first twelve associations yield no readable opening, offer another
+bounded read whenever `nextThreadCursor` is present. Keep only that visit's position and recheck the
+same window on selection. Retry a failed read in place and restart an expired position. The managed
+view verifies the explicit Subject even if no opening matches every condition. Discard a late result after a change of
 reader, role, draft mode, filing or selected Subjects. A refusal or redirect offers a jump to the
 ordinary subject search. Never substitute a same-name match or infer manager approval.
 
@@ -209,11 +211,23 @@ results in the writing flow so the publication bar leaves the choices accessible
 shows the chosen names. Authors can inspect and change their choices in **Edit** after publication.
 The work's list shows [theme counts](../../../../docs/catalogue/community.md#review-themes).
 
-**Other ratings** offers saved answers from Global or a joined Realm. Choosing a source keeps the
-publication destination unchanged. Open the source picker immediately after its trigger so the next Tab
-reaches the choices even with other citations in the draft. Show the chosen question, available Realm name
-and score once. Return focus to the selection on add and to the picker on removal. Preserve the combined
-five-answer limit and each custom question's scale.
+**Other ratings** offers saved answers from Global or a joined Realm. Changing the rating source keeps
+the publication destination unchanged. Open the source picker immediately after its trigger so the next
+Tab reaches the choices even with other citations in the draft.
+
+Write and Edit use the [same directory](./review-questions.ts) as the full Reviews filter. Use the exact
+Subject type from the opening or its [admitted review target](./thread-page-view.tsx) to distinguish
+work and release questions. In a Realm, search the beginning of the question name or browse its active
+questions. Global pages can contain several grains. Keep Next available even when the current page has
+no eligible question. A different source or committed prefix starts at the beginning. Keep an explicit
+choice in view when turning pages. Use wording, scale and a short reference to distinguish duplicate names.
+
+Read the author's answer only for the chosen question and exact Subject. Add it only after the author
+chooses to cite it. Show the chosen question, available Realm name and score once. Return focus to the
+selection on add and to the picker on removal. Preserve the combined five-answer limit and each custom
+question's scale. The [public filter](../features/pages/subject-review-criteria.tsx) uses the list's
+audience to recover its exact question, including a secondary citation from another Realm. That read
+requires no private answer and cannot establish a historical scale.
 
 When [editing an existing review](../stories/community/reviews/rating-citations.stories.tsx), the opening
 shows its published citations above the draft. Keep a custom citation's recorded units while its question,
@@ -301,8 +315,8 @@ Explicit focus requests still follow the active target and yield to later keyboa
 
 In the opening Post menu, choose **Edit** and expand **Linked subjects**. Remove a link by its numbered
 position or add a Subject from search. Undo restores the original position. For a replacement, remove the old
-link and choose the new one. The new link goes after the retained originals. The fixed primary counts toward
-128. A confirmed opening without a primary can be cleared by removing every link.
+link and choose the new one. The new link goes after the retained originals. The fixed primary counts toward 128.
+A confirmed opening without a primary can be cleared by removing every link.
 
 The [editor](opening-links.tsx) reads eight positions at a time. Keep names, type labels and distinctions
 only for disclosed originals. A missing or redirected Subject keeps its numbered position and can be removed

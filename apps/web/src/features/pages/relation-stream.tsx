@@ -1007,11 +1007,7 @@ function StreamState({
           data-slot="relation-stream-end"
           className="rounded-sm text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
-          {stopped === 'cycle'
-            ? m.relation_window_cycle({}, options)
-            : stopped === 'limit'
-              ? m.relation_window_limit({}, options)
-              : m.subject_relation_end({ label: title }, options)}
+          {stopped ? m.relation_window_cycle({}, options) : m.subject_relation_end({ label: title }, options)}
         </p>
       )}
       {visibleError && (

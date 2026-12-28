@@ -2,11 +2,7 @@ import type { SubjectRead } from '@rezics/client';
 import {
   planReads,
   platformRegistry,
-  projectCreditDirectory,
-  selectSubjectStream,
-  singleCreditStream,
-  relatedWorkDirectory,
-  subjectStreams,
+  projectSubjectStreams,
   type CompositionDocument,
   type PageContext,
   type View,
@@ -24,19 +20,10 @@ export function createShowcaseSubjectPlan(release: Release, digest: string) {
     context: PageContext,
     stream?: string,
   ) => {
-    const requested = stream ?? context.continuation?.node;
-    const document = projectCreditDirectory(template, item, requested);
-    const streams =
+    const { document, streams } =
       view === 'overview'
-        ? undefined
-        : selectSubjectStream(
-            subjectStreams(document, context),
-            stream,
-            context.continuation?.node,
-            item.relationCounts,
-            singleCreditStream(document),
-            relatedWorkDirectory(document),
-          );
+        ? { document: template, streams: undefined }
+        : projectSubjectStreams(template, { ...context, stream }, item, release.types[item.type]?.properties);
     const selectedNode = streams?.selected ?? context.continuation?.node;
     const plan = planReads(platformRegistry, document, { ...context, stream: selectedNode });
     const directions: ReleasedRelationDirectionResult[] = [];

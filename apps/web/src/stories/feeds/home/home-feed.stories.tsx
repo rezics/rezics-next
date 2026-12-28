@@ -864,7 +864,7 @@ export const QuestionChoicesNextPage: Story = {
     docs: {
       description: {
         story:
-          'Select the first question and open the next directory page. The first selection stays visible until you choose the second question. Choose All questions to return to the unfiltered Home feed.',
+          'Choose a question on the next page, go back to the first page with that selection intact and choose the earlier question again. All questions restores the unfiltered Home feed.',
       },
     },
   },
@@ -892,6 +892,12 @@ export const QuestionChoicesNextPage: Story = {
     await expect(
       dialog.queryByRole('button', { name: m.refinement_remove({ value: firstQuestion.label }) }),
     ).toBeNull();
+    await userEvent.click(within(questions).getByRole('button', { name: m.library_collections_first_page() }));
+    await waitFor(() => expect(next).toBeEnabled());
+    await expect(select).toHaveTextContent(secondQuestion.label);
+    await expect(await chip(secondQuestion.label)).toBeVisible();
+    await chooseSelectOptionByName(select, firstQuestion.label);
+    await expect(await chip(firstQuestion.label)).toBeVisible();
     await waitFor(() =>
       expect(context.canvasElement.querySelector('[data-home-feed-state="ready"][aria-busy="false"]')).not.toBeNull(),
     );

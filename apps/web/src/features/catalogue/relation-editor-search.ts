@@ -1,11 +1,11 @@
-import { useCallback } from 'react';
+import { useMemo } from 'react';
 import { pickText } from '@rezics/composition';
 import type { FilterDocument } from '@rezics/filter';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { metaText } from '@rezics/ui/meta-line';
 import type { SuggestionResult } from '../../search/suggestions';
 import { coverOf, coverSubject } from '../../media/summary';
-import { pickerSuggestionRequest } from '../../search/picker-suggestions';
+import { canSearchAll, pickerSearch, readPickerResults, type PickerWindow } from '../../search/picker-suggestions';
 import { hitYear } from '../../search/results';
 
 function bookDetail(subject: SuggestionResult['subjects'][number], title: string) {
@@ -19,25 +19,24 @@ function bookDetail(subject: SuggestionResult['subjects'][number], title: string
   return note && note !== title ? note : undefined;
 }
 
-/** The existing public suggestion BFF supplies summaries in one response. Native proposal validation owns targets. */
-export async function relationTargetSearch(
+type Target = FilterDocument | 'work' | 'publicationBook';
+
+/** Native proposal validation still owns targets. A chooser reads only the requested page. */
+async function relationChoices(
   text: string,
   signal: AbortSignal,
   locale: string,
-  target?: FilterDocument | 'work' | 'publicationBook',
-): Promise<EntityPickerSubject[]> {
-  signal.throwIfAborted();
-  const request = pickerSuggestionRequest(
+  target?: Target,
+  page?: PickerWindow,
+) {
+  const result = await readPickerResults(
     text,
+    signal,
     locale,
     target === 'publicationBook' ? { type: { in: ['schema:Book'] } } : target,
+    page,
   );
-  if (!request) return [];
-  const response = await fetch(request.href, { signal });
-  if (!response.ok) throw new Error('Suggestions unavailable');
-  const result = (await response.json()) as SuggestionResult;
-  signal.throwIfAborted();
-  return result.subjects.filter(request.matches).map((subject) => {
+  const items: EntityPickerSubject[] = result.subjects.map((subject) => {
     const title = pickText(subject.labels, locale).text;
     const detail = target === 'publicationBook' && bookDetail(subject, title);
     return {
@@ -53,13 +52,25 @@ export async function relationTargetSearch(
       cover: coverOf(subject.summary),
     };
   });
+  return { items, next: result.next };
 }
 
-/** Apply the field's scope before the bounded suggestion page is selected. */
+export function relationPicker(locale: string, target?: Target) {
+  return pickerSearch((text, signal, page) => relationChoices(text, signal, locale, target, page));
+}
+
+/** Bind a released field before selection of both the quick and the full search window. */
 export function useCatalogueTargetSearch(locale: string) {
-  return useCallback(
-    (text: string, signal: AbortSignal, targets?: readonly string[]) =>
-      relationTargetSearch(text, signal, locale, targets?.length ? { type: { in: [...targets] } } : undefined),
-    [locale],
-  );
+  return useMemo(() => {
+    const field = (targets?: readonly string[]) =>
+      relationPicker(locale, targets?.length ? { type: { in: [...targets] } } : undefined);
+    return Object.assign(
+      (text: string, signal: AbortSignal, targets?: readonly string[]) => field(targets)(text, signal),
+      {
+        canSearchAll,
+        page: (text: string, signal: AbortSignal, cursor?: string, targets?: readonly string[]) =>
+          field(targets).page(text, signal, cursor),
+      },
+    );
+  }, [locale]);
 }

@@ -3,6 +3,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { useId, useState } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
+import { mapPicker } from '../search/picker-suggestions';
 import { searchContentSubjects } from './content-subject-search';
 import { discussionSubjectLimit } from './publication-scope';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
@@ -47,8 +48,7 @@ function DiscussionSubjectsVisit({ inputId, value, onValueChange, disabled = fal
         label={m.thread_discussion_subjects()}
         search={
           requiredSubjectId
-            ? async (text, signal) =>
-                (await searchContentSubjects(text, signal)).filter(({ id }) => id !== requiredSubjectId)
+            ? mapPicker(searchContentSubjects, (items) => items.filter(({ id }) => id !== requiredSubjectId))
             : searchContentSubjects
         }
         src={coverSrc}

@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { env } from '../../../../.storybook/cloudflare-workers';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
-import { ratingCounts } from '../../../features/pages/rating-counts';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import {
   bookReviewTitles,
@@ -17,6 +16,7 @@ import { atlasEditorial, bookId } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { recordedUnits } from '../../../threads/review-rating-display';
+import { firstClub, lastClub, lastQuestion } from '../../support/book-rating-directory';
 import { bookShelfState } from '../../support/book-shelf';
 import { BookStory, atView, bookReady, historyTo, openReadingStatus, visit } from '../../support/book-showcase-story';
 import { ClassicBookStory, classicBookReady } from '../../support/classic-book-story';
@@ -446,40 +446,170 @@ function narrationSource() {
   };
 }
 
+type RatingStoryContext = { canvasElement: HTMLElement };
+
+async function openAdvanced(context: RatingStoryContext) {
+  await atView(context, 'reviews');
+  const scope = within(context.canvasElement);
+  const trigger = await scope.findByRole('button', { name: m.work_rating_advanced() }, { timeout: 10000 });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  trigger.focus();
+  await userEvent.keyboard('{Enter}');
+  const panel = await scope.findByRole('region', { name: m.work_rating_advanced() });
+  const picker = within(panel);
+  await picker.findByRole('button', { name: (name) => name.startsWith(firstClub) });
+  return { picker, panel, trigger };
+}
+
+async function seekCommunity(context: RatingStoryContext) {
+  const controls = await openAdvanced(context);
+  const { picker } = controls;
+  await userEvent.type(picker.getByRole('textbox', { name: m.work_rating_lookup() }), '10000{Enter}');
+  const last = await picker.findByRole('button', { name: (name) => name.includes(lastClub) });
+  return { ...controls, last };
+}
+
+async function seekQuestion(context: RatingStoryContext) {
+  const controls = await seekCommunity(context);
+  await userEvent.click(controls.last);
+  const { picker } = controls;
+  const input = await picker.findByRole('textbox', { name: m.rating_personal_prefix() });
+  await userEvent.type(input, 'Voice 10000{Enter}');
+  const target = await picker.findByRole('button', { name: (name) => name.includes(lastQuestion) });
+  return { ...controls, target };
+}
+
+export const AdvancedRatings: Story = {
+  name: 'Advanced ratings · browse communities from Reviews',
+  render: () => <BookStory view="reviews" state="rating-directory" />,
+  play: async (context) => {
+    const { picker } = await openAdvanced(context);
+    await expect(picker.getAllByRole('listitem')).toHaveLength(20);
+    await expect(picker.queryByRole('tab')).toBeNull();
+    await expect(picker.queryByRole('heading', { name: m.work_rating_questions() })).toBeNull();
+  },
+};
+
+export const ManyRatingGroups: Story = {
+  ...AdvancedRatings,
+  name: 'Find the last of 10,000 reading groups',
+  play: async (context) => {
+    const { last } = await seekCommunity(context);
+    await expect(last).toBeVisible();
+  },
+};
+
+export const ManyRatingQuestions: Story = {
+  ...AdvancedRatings,
+  name: 'Find one of 10,000 rating questions by title',
+  play: async (context) => {
+    const { target } = await seekQuestion(context);
+    await expect(target).toHaveTextContent('0–4');
+  },
+};
+
+export const LateAnswer: Story = {
+  ...AdvancedRatings,
+  name: 'Interaction · answer the last question and return to both searches',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    const { picker, target, last, trigger } = await seekQuestion(context);
+    target.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = within(
+      await within(context.canvasElement.ownerDocument.body).findByRole('dialog', { name: lastQuestion }),
+    );
+    const slider = await dialog.findByRole('slider');
+    slider.focus();
+    await userEvent.keyboard('{Home}');
+    await expect(slider).toHaveAttribute('aria-valuetext', '0 / 4');
+    await userEvent.click(dialog.getByRole('button', { name: m.subject_rating_control_save() }));
+    await picker.findByText(m.work_rating_saved({ score: '0 / 4' }), { exact: false });
+    await userEvent.click(picker.getByRole('button', { name: m.work_rating_back_questions() }));
+    await waitFor(() => expect(target).toHaveFocus());
+    await expect(picker.getByRole('textbox', { name: m.rating_personal_prefix() })).toHaveValue('Voice 10000');
+    await userEvent.click(picker.getByRole('button', { name: m.work_rating_back_groups() }));
+    await waitFor(() => expect(last).toHaveFocus());
+    await expect(picker.getByRole('textbox', { name: m.work_rating_lookup() })).toHaveValue('10000');
+    await userEvent.click(trigger);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
 export const NarrationRating: Story = {
-  name: 'From the book cover to a community rating question',
+  name: 'One optional question on Overview',
   beforeEach: narrationSource,
   render: () => <BookStory state="narration" />,
   play: async (context) => {
     await bookReady(context);
-    await coverActions(context).findByRole('button', { name: m.work_rating_questions() });
-    await coverActions(context).findByText(bookRatingText(8.5, getLocale(), true));
+    const canvas = within(context.canvasElement);
+    await canvas.findByText(narrationQuestion.label);
+    await expect(context.canvasElement.querySelectorAll('[data-slot="work-rating-question"]')).toHaveLength(1);
+    await expect(canvas.queryByRole('button', { name: m.work_rating_advanced() })).toBeNull();
+    await coverActions(context).findByText(bookRatingText(8.5, getLocale()));
+    await context.canvasElement.ownerDocument.fonts.ready;
+    canvas.getByText(narrationQuestion.label).scrollIntoView({ block: 'center', behavior: 'instant' });
   },
 };
 
-async function openNarration(context: { canvasElement: HTMLElement }) {
+export const SkipNarration: Story = {
+  ...NarrationRating,
+  name: 'Interaction · skip the invitation and keep the ordinary rating',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await bookReady(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.work_rating_skip() }));
+    await expect(canvas.queryByText(narrationQuestion.label)).toBeNull();
+    await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale()))).toBeVisible();
+    await expect(context.canvasElement.querySelector('[data-slot="work-ratings"]')).toBeVisible();
+    const link = await canvas.findByRole('link', { name: m.work_rating_advanced() });
+    await expect(link.getAttribute('href')).toMatch(/\/reviews#advanced-ratings$/);
+    await userEvent.click(link);
+    await atView(context, 'reviews');
+    await expect(await canvas.findByRole('region', { name: m.work_rating_advanced() })).toBeVisible();
+  },
+};
+
+async function openNarration(context: RatingStoryContext) {
   const { canvasElement } = context;
-  const trigger = await within(canvasElement).findByRole('button', {
-    name: (name) => name.includes(narrationQuestion.label),
-  });
-  trigger.focus();
-  await userEvent.keyboard('{Enter}');
-  const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-    name: narrationQuestion.label,
-  });
+  const canvas = within(canvasElement);
+  const dialogScope = within(canvasElement.ownerDocument.body);
+  const answer = () => canvasElement.querySelector<HTMLButtonElement>('[data-slot="work-question-answer"] button');
+  const ready = answer();
+  if (!ready && canvas.queryByRole('button', { name: m.work_rating_advanced() })) {
+    const { picker } = await openAdvanced(context);
+    await userEvent.click(picker.getByRole('button', { name: (name) => name.startsWith(firstClub) }));
+    const question = await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
+    question.focus();
+    await userEvent.keyboard('{Enter}');
+  } else {
+    const target =
+      ready ?? (await canvas.findByRole('button', { name: (name) => name.includes(narrationQuestion.label) }));
+    target.focus();
+    await userEvent.keyboard('{Enter}');
+  }
+  const dialog = await dialogScope.findByRole('dialog', { name: narrationQuestion.label });
   const editor = within(dialog);
-  await editor.findByRole('radio', { name: '0' });
-  return { trigger, editor };
+  await editor.findByRole('slider');
+  return { trigger: answer()!, editor };
+}
+
+async function chooseNarration(editor: Awaited<ReturnType<typeof openNarration>>['editor'], units: 0 | 3 | 4) {
+  const slider = editor.getByRole('slider');
+  slider.focus();
+  await userEvent.keyboard(units === 0 ? '{Home}' : units === 4 ? '{End}' : '{End}{ArrowLeft}');
+  await expect(slider).toHaveAttribute('aria-valuenow', String(units));
 }
 
 export const AnswerNarration: Story = {
   name: 'Rate how distinct the two narrators sound',
-  beforeEach: narrationSource,
-  render: () => <BookStory state="narration" />,
+  render: () => <BookStory view="reviews" state="narration" />,
   play: async (context) => {
-    await bookReady(context);
+    await atView(context, 'reviews');
+    await within(context.canvasElement).findByRole('button', { name: m.work_rating_advanced() }, { timeout: 10000 });
     const { editor } = await openNarration(context);
-    await expect(editor.queryByRole('radio', { checked: true })).toBeNull();
+    await expect(editor.getByRole('slider')).toHaveAttribute('aria-valuetext', m.subject_rating_control_unrated());
   },
 };
 
@@ -487,13 +617,14 @@ export const SavedNarration: Story = {
   ...AnswerNarration,
   name: 'Compare a private narration answer with the overall rating',
   play: async (context) => {
-    await bookReady(context);
+    await atView(context, 'reviews');
+    await within(context.canvasElement).findByRole('button', { name: m.work_rating_advanced() }, { timeout: 10000 });
     const { trigger, editor } = await openNarration(context);
-    await userEvent.click(editor.getByText('3'));
+    await chooseNarration(editor, 3);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
-    const section = trigger.closest<HTMLElement>('[data-slot="work-ratings"]')!;
+    const section = trigger.closest<HTMLElement>('[data-slot="advanced-ratings"]')!;
     await waitFor(() => expect(trigger).toHaveTextContent(m.work_rating_edit()));
-    await within(section).findByText(bookRatingText(8.5, getLocale()));
+    await within(section).findByText(bookRatingText(8.5, getLocale(), true));
     await context.canvasElement.ownerDocument.fonts.ready;
     section.scrollIntoView({ block: 'center', behavior: 'instant' });
   },
@@ -502,43 +633,35 @@ export const SavedNarration: Story = {
 export const NarrationAnswer: Story = {
   name: 'Interaction · save, edit and clear a storytelling answer without replacing the work rating',
   tags: ['!dev', 'interaction'],
-  beforeEach: narrationSource,
-  render: () => <BookStory state="narration" />,
+  render: () => <BookStory view="reviews" state="narration" />,
   play: async (context) => {
-    await bookReady(context);
+    await atView(context, 'reviews');
+    await within(context.canvasElement).findByRole('button', { name: m.work_rating_advanced() }, { timeout: 10000 });
     const saved = bookRatingText(8.5, getLocale(), true);
-    const jump = await coverActions(context).findByRole('button', { name: m.work_rating_questions() });
-    await visit(context, 'contents');
-    jump.focus();
-    await userEvent.keyboard('{Enter}');
-    const heading = await within(context.canvasElement).findByRole('heading', { name: narrationQuestion.label });
-    await waitFor(() => expect(heading).toHaveFocus());
     const { trigger, editor } = await openNarration(context);
     const question = trigger.closest<HTMLElement>('[data-slot="work-rating-question"]')!;
     const row = within(question);
-    await expect(editor.queryByRole('radio', { checked: true })).toBeNull();
+    await expect(editor.getByRole('slider')).toHaveAttribute('aria-valuetext', m.subject_rating_control_unrated());
     const save = async (dialog: typeof editor, score: number) => {
       await userEvent.click(dialog.getByRole('button', { name: m.subject_rating_control_save() }));
       await waitFor(() => expect(trigger).toHaveFocus());
       await expect(trigger).toHaveTextContent(m.work_rating_edit());
       await expect(row.getByRole('status')).toHaveTextContent(`${score} / 4`);
       await expect(row.getByRole('status')).toHaveTextContent(m.library_visibility_private());
-      await expect(question).toHaveTextContent(ratingCounts(getLocale()).total(0));
-      await expect(coverActions(context).getByText(saved)).toBeVisible();
+      await expect(question).toHaveTextContent(m.work_rating_group_pending());
+      await expect(within(context.canvasElement).getByText(saved)).toBeVisible();
     };
-    editor.getByRole('radio', { name: '2' }).focus();
-    await userEvent.keyboard('{ArrowRight}');
-    await expect(editor.getByRole('radio', { name: '3' })).toBeChecked();
+    await chooseNarration(editor, 3);
     await save(editor, 3);
     const cancelled = await openNarration(context);
-    await userEvent.click(cancelled.editor.getByText('0'));
+    await chooseNarration(cancelled.editor, 0);
     await expect(cancelled.editor.getByText(/3 \/ 4/)).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toHaveFocus());
     await expect(row.getByRole('status')).toHaveTextContent('3 / 4');
     const edit = await openNarration(context);
-    await expect(edit.editor.getByRole('radio', { name: '3' })).toBeChecked();
-    await userEvent.click(edit.editor.getByText('0'));
+    await expect(edit.editor.getByRole('slider')).toHaveAttribute('aria-valuenow', '3');
+    await chooseNarration(edit.editor, 0);
     await save(edit.editor, 0);
     const clear = await openNarration(context);
     await userEvent.click(clear.editor.getByRole('button', { name: m.subject_rating_control_clear() }));
@@ -546,23 +669,24 @@ export const NarrationAnswer: Story = {
     await userEvent.click(clear.editor.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
     await waitFor(() => expect(trigger).toHaveFocus());
     await expect(trigger).toHaveTextContent(m.work_rating_answer());
-    await visit(context, 'editions');
-    await visit(context, 'overview');
-    await expect(await coverActions(context).findByText(saved)).toBeVisible();
+    await expect(within(context.canvasElement).getByText(saved)).toBeVisible();
     const fresh = await openNarration(context);
-    await expect(fresh.editor.queryByRole('radio', { checked: true })).toBeNull();
+    await expect(fresh.editor.getByRole('slider')).toHaveAttribute(
+      'aria-valuetext',
+      m.subject_rating_control_unrated(),
+    );
   },
 };
 
 export const StaleNarrationAnswer: Story = {
   name: 'Interaction · compare another tab’s public zero before saving a new private answer',
   tags: ['!dev', 'interaction'],
-  beforeEach: narrationSource,
-  render: () => <BookStory state="narration" />,
+  render: () => <BookStory view="reviews" state="narration" />,
   play: async (context) => {
-    await bookReady(context);
+    await atView(context, 'reviews');
+    await within(context.canvasElement).findByRole('button', { name: m.work_rating_advanced() }, { timeout: 10000 });
     const { trigger, editor } = await openNarration(context);
-    await userEvent.click(editor.getByText('4'));
+    await chooseNarration(editor, 4);
     const other = changeBookRatingElsewhere(narrationQuestion.id, 0);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     await expect(await editor.findByRole('button', { name: m.rating_conflict_reload() })).toHaveFocus();
@@ -578,19 +702,19 @@ export const StaleNarrationAnswer: Story = {
     await expect(other.writes[1]!.key).not.toBe(other.writes[0]!.key);
     await expect(other.current()).toMatchObject({ revision: 2, units: 4, audience: 'private' });
     await expect(trigger).toHaveAccessibleDescription(/4 \/ 4/);
-    await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
+    await expect(within(context.canvasElement).getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
     const reopened = await openNarration(context);
-    await expect(reopened.editor.getByRole('radio', { name: '4' })).toBeChecked();
+    await expect(reopened.editor.getByRole('slider')).toHaveAttribute('aria-valuenow', '4');
   },
 };
 
 export const StaleNarrationClear: Story = {
   name: 'Interaction · a newer community zero requires a fresh decision to clear',
   tags: ['!dev', 'interaction'],
-  beforeEach: narrationSource,
-  render: () => <BookStory state="narration" />,
+  render: () => <BookStory view="reviews" state="narration" />,
   play: async (context) => {
-    await bookReady(context);
+    await atView(context, 'reviews');
+    await within(context.canvasElement).findByRole('button', { name: m.work_rating_advanced() }, { timeout: 10000 });
     changeBookRatingElsewhere(narrationQuestion.id, 3);
     const { editor, trigger } = await openNarration(context);
     const clear = () => userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_clear() }));
@@ -612,7 +736,7 @@ export const StaleNarrationClear: Story = {
     await expect(other.writes[1]!.key).not.toBe(other.writes[0]!.key);
     await expect(other.current()).toBeUndefined();
     await expect(trigger).toHaveTextContent(m.work_rating_answer());
-    await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
+    await expect(within(context.canvasElement).getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
   },
 };
 
@@ -642,7 +766,7 @@ export const ReassignedNarration: Story = {
   play: async (context) => {
     await bookReady(context);
     const { editor } = await openNarration(context);
-    await userEvent.click(editor.getByText('3'));
+    await chooseNarration(editor, 3);
     (env as { WORK_RATING_SOURCES?: string }).WORK_RATING_SOURCES = '{}';
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_reload() }));
@@ -651,7 +775,7 @@ export const ReassignedNarration: Story = {
     await expect(editor.queryByRole('button', { name: m.subject_rating_control_save() })).toBeNull();
     await userEvent.click(editor.getByRole('button', { name: m.rating_conflict_review() }));
     await waitFor(() => expect(context.canvasElement.querySelector('[data-slot="work-question-answer"]')).toBeNull());
-    await expect(coverActions(context).queryByRole('button', { name: m.work_rating_questions() })).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-slot="work-rating-question"]')).toBeNull();
     await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale()))).toBeVisible();
   },
 };
@@ -659,12 +783,12 @@ export const ReassignedNarration: Story = {
 export const ChangedScaleAfterInterruption: Story = {
   name: 'Interaction · a new scale cannot settle a lost acknowledgement',
   tags: ['!dev', 'interaction'],
-  beforeEach: narrationSource,
-  render: () => <BookStory state="narration-uncertain" />,
+  render: () => <BookStory view="reviews" state="narration-uncertain" />,
   play: async (context) => {
-    await bookReady(context);
+    await atView(context, 'reviews');
+    await within(context.canvasElement).findByRole('button', { name: m.work_rating_advanced() }, { timeout: 10000 });
     const { editor } = await openNarration(context);
-    await userEvent.click(editor.getByText('4'));
+    await chooseNarration(editor, 4);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     const retry = await editor.findByRole('button', { name: m.subject_rating_control_retry_save() });
     replaceNarrationScale();
@@ -681,12 +805,12 @@ export const ChangedScaleAfterInterruption: Story = {
 
 export const InterruptedNarrationRating: Story = {
   name: 'A storytelling rating with a lost acknowledgement',
-  beforeEach: narrationSource,
-  render: () => <BookStory state="narration-uncertain" />,
+  render: () => <BookStory view="reviews" state="narration-uncertain" />,
   play: async (context) => {
-    await bookReady(context);
+    await atView(context, 'reviews');
+    await within(context.canvasElement).findByRole('button', { name: m.work_rating_advanced() }, { timeout: 10000 });
     const { editor } = await openNarration(context);
-    await userEvent.click(editor.getByText('0'));
+    await chooseNarration(editor, 0);
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     await userEvent.click(await editor.findByRole('button', { name: m.subject_rating_control_read_current() }));
     await expect(await editor.findByText(m.subject_rating_control_read_separate())).toBeVisible();

@@ -5,21 +5,24 @@ import { activeRealmQuestion, workRealmId } from '../../ratings/work-sources-con
 import { createOwnVoteClient } from '../../ratings/own-votes/transport';
 import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from '../../session/expected-reader';
 import type { SessionEnv } from '../../session/client';
-import { readQuestionDirectory } from './home-feed-questions';
+import { QUESTION_CURSOR_LIMIT, readQuestionDirectory } from './home-feed-questions';
 import type { RatingQuestion } from '../../ratings/question-contract';
 
-type DirectoryRequest = ExpectedReader & { realmId: string; cursor: string | null };
+type DirectoryRequest = ExpectedReader & { realmId: string; cursor: string | null; prefix: string };
 type Page = { rows: RatingQuestion[]; name: string; next: string | null };
 
 /** The Realm may contain questions for several kinds of release. A reader must choose the actual question. */
 async function releaseQuestions(
   client: KernelClient,
   authorization: string,
-  { realmId, cursor }: DirectoryRequest,
+  { realmId, cursor, prefix }: DirectoryRequest,
   signal: AbortSignal,
 ): Promise<Page> {
   const [directory, source] = await Promise.all([
-    readQuestionDirectory(client, cursor ?? undefined, authorization, signal, realmId),
+    readQuestionDirectory(client, cursor ?? undefined, authorization, signal, realmId, {
+      grain: 'release',
+      ...(prefix ? { prefix } : {}),
+    }),
     client
       .realms({ realmId })
       .get({ headers: { authorization }, fetch: { signal, cache: 'no-store', redirect: 'manual' } }),
@@ -46,7 +49,13 @@ export const readReleaseQuestions = createServerFn({ method: 'POST' })
     if (
       !validExpectedReader(input) ||
       !workRealmId(input.realmId) ||
-      (input.cursor !== null && (typeof input.cursor !== 'string' || !input.cursor || input.cursor.length > 32768))
+      typeof input.prefix !== 'string' ||
+      input.prefix.length > 128 ||
+      input.prefix.includes('\0') ||
+      [...input.prefix].length > 64 ||
+      [...input.prefix.normalize('NFKC')].length > 64 ||
+      (input.cursor !== null &&
+        (typeof input.cursor !== 'string' || !input.cursor || input.cursor.length > QUESTION_CURSOR_LIMIT))
     )
       throw new Error('Invalid release question selection');
     return input;

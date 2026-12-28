@@ -16,7 +16,7 @@ import { CharacterRelationshipsEntry } from '../catalogue/character-relationship
 import { CharacterRelationshipsGroups } from './character-relationships';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
 import type { CharacterRelationshipsRead } from '../catalogue/character-relationships/reading';
-import { useWorkTagAssessment } from './subject-classification-assessment-view';
+import { ClassificationReaderContext, useWorkTagAssessment } from './subject-classification-assessment-view';
 import { renderWorkTagReading } from './subject-page-composition';
 import type { WorkTagReadingProps } from './semantic-render-port';
 
@@ -245,8 +245,16 @@ export function SubjectExploreSlot({
 }
 
 export function SubjectConceptTags(props: WorkTagReadingProps) {
+  const reader = useContext(ClassificationReaderContext);
   const assessment = useWorkTagAssessment(props);
-  return renderWorkTagReading({ ...props, assessment });
+  const preparing = reader?.session === 'unknown' || (reader?.session === 'signed-in' && !reader.reader);
+  return renderWorkTagReading({
+    ...props,
+    // Resolve a return only after the route has observed its reader and spoiler preference.
+    currentHref: props.standalone && preparing ? undefined : props.currentHref,
+    viewer: reader?.session === 'signed-in' ? (reader.reader ?? undefined) : undefined,
+    assessment,
+  });
 }
 
 /** Named public Knowledge contribution region; discovery owns its native reads. */

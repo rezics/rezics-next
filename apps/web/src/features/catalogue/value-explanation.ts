@@ -12,6 +12,7 @@ import type { ChangeDetail, DetailRead } from './subject-changes';
 import { referenceId as uuid } from '../../subject/pasted-reference';
 import { valueRequest, type ValueAddress, type ValueRequest } from './value-address';
 import { valueLink } from './value-link';
+import { readClassificationSource } from '../pages/subject-classification-window';
 export { valueRequest, type ValueAddress, type ValueRequest } from './value-address';
 
 type Statement = SubjectRead['subject']['statements'][string][number];
@@ -63,6 +64,9 @@ export function selectedStatement(subject: SubjectRead['subject'], address: Valu
   const selected = statements.find(
     (statement) => statement.id === address.statement && statement.property.id === address.property,
   );
+  // A preferred assertion for a different classification target cannot displace this target's selected value.
+  if (subject.relationCounts && relationHasTargetSlot(address.property, { group: 'classification' }))
+    return selected?.rank === 'deprecated' ? undefined : selected;
   return selected && bestRank(statements).includes(selected) ? selected : undefined;
 }
 
@@ -177,7 +181,11 @@ export async function readValueExplanation(
       related,
       labels: {},
     };
-    const selected = selectedStatement(subject, input);
+    const session = new Headers(current.headers).get('rezics-session-token') ?? input.session;
+    const boundHeaders = { ...headers, ...(session ? { 'rezics-session-token': session } : {}) };
+    const source = input.relationCursor ? await readClassificationSource(client, input, boundHeaders) : undefined;
+    if (input.relationCursor && !source) return { kind: 'unavailable' };
+    const selected = source?.selected ?? selectedStatement(subject, input);
     if (!selected) {
       page.absence = subject.resolution[input.property] ?? 'not-selected';
       return { kind: 'ready', page };
@@ -189,10 +197,9 @@ export async function readValueExplanation(
       return { kind: 'ready', page };
     }
     page.statement = selected;
+    if (source) page.related = { ...related, ...source.related };
     // No document point reads or parser: only the current response's authorized representation is eligible.
     page.documents = Reflect.get(current.data, 'documents');
-    const session = new Headers(current.headers).get('rezics-session-token') ?? input.session;
-    const boundHeaders = { ...headers, ...(session ? { 'rezics-session-token': session } : {}) };
     // Keep the printing and share link on the same independently confirmed public statement.
     async function lookUpPublicFact(selected: Statement) {
       if (subject.context !== candidateContext) return;

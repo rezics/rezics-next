@@ -795,8 +795,9 @@ async function readPlacedReviews(
       const question = result.status === 'ready' ? result.question : undefined;
       region.editionQuestion =
         question &&
-        (activeRealmQuestion(question, visit.place, 'release') ||
-          (question.realmId === undefined && question.grain === 'work'))
+        (question.realmId
+          ? activeRealmQuestion(question, question.realmId, 'release')
+          : question.grain === 'work' || question.grain === 'release')
           ? question
           : null;
     }

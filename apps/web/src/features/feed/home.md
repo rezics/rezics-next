@@ -234,6 +234,8 @@ or mismatched header leaves the public owner link usable and the follow state un
 Home and Following share a compact toolbar. Kind, exact-address Realm and question share the existing
 [selection surface](README.md#home-selection-context) and one mounted selector tree. Selected labels survive
 closing the dialog. Keep a single interactive selection list in the open dialog or below the closed toolbar.
+The [type directory](../pages/home-feed-kinds.ts) replaces one page per request. **First page** returns
+from any later page without changing the selection. Repeated types or cursors require a fresh start.
 The phone sheet makes the background inert. Closing returns focus to the opener in the toolbar or the sparse result. If
 that result disappears, the toolbar opener takes its place. Long choices wrap inside the selector.
 A refusal stays with its selector. The public catalogue fallback applies only to unfiltered initial Discovery.

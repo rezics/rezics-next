@@ -12,6 +12,7 @@ import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { csrfHeaders } from '../../../session/browser-state';
 import { useSession } from '../../../session/query';
+import { mapPicker } from '../../../search/picker-suggestions';
 import { searchSubjectChoices } from '../../../subject/choice-search';
 import { contentSubjectPreset } from '../../../threads/content-subject-search';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
@@ -208,12 +209,9 @@ export function comparisonChoices(
   exclude: string[],
   search: EntityPickerSearch = searchSubjectChoices,
 ): EntityPickerSearch {
-  return async (text, signal) => {
-    const items = await search(text, signal);
-    return current()
-      ? distinguishTargets(items.filter((item) => !exclude.includes(item.id) && subjectId.test(item.id)))
-      : [];
-  };
+  return mapPicker(search, (items) =>
+    current() ? distinguishTargets(items.filter((item) => !exclude.includes(item.id) && subjectId.test(item.id))) : [],
+  );
 }
 
 function Selection(props: ComparisonProps & { current: () => boolean }) {

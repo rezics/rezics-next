@@ -1,7 +1,9 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FilterDocument, FilterStatement } from '@rezics/filter';
 import { CheckIcon } from 'lucide-react';
+import { canSearchAll } from './picker-suggestions';
+import { PickerNavigation, type PickerPosition } from './picker-navigation';
 import type { BookTagDraft } from './book-tag-draft';
 import type { BookTag } from './book-criteria-model';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -22,6 +24,7 @@ import {
 } from './condition-concept';
 
 type ConceptFilterDocument = { statement: Extract<FilterStatement, { in: readonly string[] }> };
+type SearchWindow = PickerPosition & { owner: string };
 type SearchView =
   | Readonly<{ owner: string; phase: 'loading'; retryable: boolean }>
   | Readonly<{ owner: string; phase: 'settled'; result: ConditionConceptSuggestions }>;
@@ -39,6 +42,32 @@ function ownsFocusOrLostTrigger(from: HTMLElement): boolean {
   return active === from || (!from.isConnected && (active === document.body || active === document.documentElement));
 }
 
+/** Only move the local filter panel. Its scroll padding reserves the sticky action row. */
+function revealInPanel(
+  item: HTMLElement,
+  { center, keepVisible }: { center?: boolean; keepVisible?: HTMLElement } = {},
+) {
+  const view = item.ownerDocument.defaultView;
+  if (!view) return false;
+  for (let panel = item.parentElement; panel && panel !== item.ownerDocument.body; panel = panel.parentElement) {
+    const style = view.getComputedStyle(panel);
+    if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') continue;
+    const bounds = item.getBoundingClientRect();
+    const frame = panel.getBoundingClientRect();
+    const top = frame.top + (Number.parseFloat(style.scrollPaddingTop) || 0);
+    const bottom = frame.bottom - (Number.parseFloat(style.scrollPaddingBottom) || 0);
+    if (keepVisible) {
+      // Make room for the first suggestion only as far as the active field permits.
+      const space = keepVisible.getBoundingClientRect().top - top;
+      if (bounds.bottom > bottom && space > 0) panel.scrollTop += Math.min(bounds.bottom - bottom, space);
+    } else if (center || bounds.bottom > bottom || bounds.top < top) {
+      panel.scrollTop += (bounds.top + bounds.bottom - top - bottom) / 2;
+    }
+    return true;
+  }
+  return false;
+}
+
 type Props = {
   value: FilterDocument;
   lookup: ConditionConceptLookup;
@@ -47,6 +76,7 @@ type Props = {
   preventImplicitSubmit?: ((event: KeyboardEvent<HTMLElement>) => void) | undefined;
   onChange(value: FilterDocument): void;
   tagDraft?: BookTagDraft & {
+    tagOnly: boolean;
     matching(tag: Omit<BookTag, 'excluded'>): BookTag | undefined;
     add(tag: BookTag & { label: string; schemeLabel?: string | undefined }): void;
   };
@@ -104,8 +134,12 @@ function ConceptPicker({
   const resultsId = `${id}-concept-results`;
   const pending = tagDraft?.pending;
   const bookPicker = !!tagDraft;
-  const [open, setOpen] = useState(!!pending);
+  const tagOnly = tagDraft?.tagOnly;
+  const [editingCondition, setEditingCondition] = useState(false);
+  const open = tagDraft?.active ?? editingCondition;
   const [query, setQuery] = useState('');
+  const [composing, setComposing] = useState(false);
+  const [windowState, setWindowState] = useState<SearchWindow>();
   const [queryEpoch, setQueryEpoch] = useState(0);
   const queryEpochRef = useRef(0);
   const [searchAttempt, setSearchAttempt] = useState(0);
@@ -122,6 +156,7 @@ function ConceptPicker({
   const schemeSelect = useRef<HTMLButtonElement>(null);
   const searchStatusElement = useRef<HTMLParagraphElement>(null);
   const referenceStatusElement = useRef<HTMLParagraphElement>(null);
+  const searchGroup = useRef<HTMLDivElement>(null);
   const resultsElement = useRef<HTMLUListElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const [searchView, setSearchView] = useState<SearchView>();
@@ -165,11 +200,13 @@ function ConceptPicker({
   const currentSearchOwner = useRef('');
   const currentReferenceOwner = useRef('');
   const targetId = choice?.id ?? existingId;
-  const makeSearchOwner = (text: string, epoch: number, attempt: number) =>
-    JSON.stringify([lookupIdentity, text, epoch, attempt]);
+  const queryOwner = JSON.stringify([lookupIdentity, query, queryEpoch, visitEpoch]);
+  const page = windowState?.owner === queryOwner ? windowState : undefined;
+  const makeSearchOwner = (attempt: number, position: SearchWindow | undefined) =>
+    JSON.stringify([queryOwner, attempt, position ? (position.cursor ?? null) : false]);
   const makeReferenceOwner = (target: string | undefined, isOpen: boolean, visit: number, attempt: number) =>
     JSON.stringify([lookupIdentity, target ?? null, isOpen, visit, attempt]);
-  const nextSearchOwner = makeSearchOwner(query, queryEpoch, searchAttempt);
+  const nextSearchOwner = makeSearchOwner(searchAttempt, page);
   const nextReferenceOwner = makeReferenceOwner(targetId, open, visitEpoch, referenceAttempt);
   currentSearchOwner.current = nextSearchOwner;
   currentReferenceOwner.current = nextReferenceOwner;
@@ -182,6 +219,8 @@ function ConceptPicker({
     (choice) => [choice.label],
   );
   const searchLoading = currentSearchView?.phase === 'loading';
+  const nextPage = searchResult?.status === 'ready' ? searchResult.next : undefined;
+  const showSearchAll = !pending && !composing && canSearchAll(query);
   const currentReferenceView = referenceView?.owner === nextReferenceOwner ? referenceView : undefined;
   const reference =
     currentReferenceView?.phase === 'settled'
@@ -256,6 +295,8 @@ function ConceptPicker({
     return next;
   };
   const close = () => {
+    setWindowState(undefined);
+    setComposing(false);
     if (tagDraft) setQuery('');
     tagDraft?.setPending(undefined);
     const visit = moveVisit();
@@ -269,7 +310,7 @@ function ConceptPicker({
     setChoiceState(undefined);
     setSchemeState({ owner: selectionOwner, value: currentMeaning?.scheme ?? '' });
     setModeState({ owner: selectionOwner, value: matchMode(currentMeaning) });
-    setOpen(false);
+    setEditingCondition(false);
   };
   const toggle = () => {
     if (open) {
@@ -284,7 +325,8 @@ function ConceptPicker({
     setChoiceState(undefined);
     setSchemeState({ owner: selectionOwner, value: currentMeaning?.scheme ?? '' });
     setModeState({ owner: selectionOwner, value: matchMode(currentMeaning) });
-    setOpen(true);
+    if (tagDraft) tagDraft.begin();
+    else setEditingCondition(true);
   };
   const pick = (next: ConditionConceptChoice, from: HTMLElement) => {
     const sameIdentity = (choice?.id ?? existingId) === next.id;
@@ -294,10 +336,14 @@ function ConceptPicker({
     referenceRun.current += 1;
     if (tagDraft) {
       setQuery('');
+      setWindowState(undefined);
       const code = shortenIdentifier(next.id, peers.get(next.id));
-      const name =
-        !next.label || next.label === next.id ? code : peers.has(next.id) ? next.label + ' · ' + code : next.label;
-      tagDraft.setPending({ choice: next, name, scheme: '', includeChildren: false });
+      const hint = peers.has(next.id) || page ? code : undefined;
+      const name = !next.label || next.label === next.id ? code : hint ? next.label + ' · ' + hint : next.label;
+      // Keep focus inside the sheet while the clicked row is replaced by the decision.
+      from = tagDraft.group.current ?? from;
+      from.focus({ preventScroll: true });
+      tagDraft.setPending({ choice: next, name, ...(hint && { hint }), scheme: '', includeChildren: false });
     } else {
       setChoiceState({ owner: selectionOwner, value: next });
       if (!sameIdentity) {
@@ -311,17 +357,21 @@ function ConceptPicker({
     setReferenceView(loading);
     focusIntent.current = { kind: 'reference', owner, from };
   };
-  const retrySearch = (from: HTMLElement) => {
-    if (searchRetryPending || (searchResult?.status !== 'preparing' && searchResult?.status !== 'unavailable')) return;
+  const requestSearch = (from: HTMLElement, position: SearchWindow | undefined, retryable = false) => {
+    if (disabled || searchLoading) return;
+    // The page button may disappear before the read settles. Keep focus inside the panel meanwhile.
+    const anchor = searchGroup.current ?? from;
+    anchor.focus({ preventScroll: true });
+    setWindowState(position);
     const attempt = searchAttemptRef.current + 1;
     searchAttemptRef.current = attempt;
     searchRun.current += 1;
-    const owner = makeSearchOwner(query, queryEpoch, attempt);
-    const loading: SearchView = { owner, phase: 'loading', retryable: true };
+    const owner = makeSearchOwner(attempt, position);
+    const loading: SearchView = { owner, phase: 'loading', retryable };
     searchViewRef.current = loading;
     setSearchView(loading);
     setSearchAttempt(attempt);
-    focusIntent.current = { kind: 'search', owner, from };
+    focusIntent.current = { kind: 'search', owner, from: anchor };
   };
   const retryReference = (from: HTMLElement) => {
     if (
@@ -354,7 +404,7 @@ function ConceptPicker({
   );
 
   useEffect(() => {
-    if (!open || !lookup.enabled || !lookup.filter || query.trim().length < 2) return;
+    if (!open || composing || !lookup.enabled || !lookup.filter || !query.trim()) return;
     if (searchViewRef.current?.owner === nextSearchOwner && searchViewRef.current.phase === 'settled') return;
     const controller = new AbortController();
     let active = true;
@@ -366,7 +416,7 @@ function ConceptPicker({
     const loading: SearchView = { owner: nextSearchOwner, phase: 'loading', retryable };
     searchViewRef.current = loading;
     setSearchView(loading);
-    void searchConditionConcepts(query, locale, controller.signal, requestLookup).then((result) => {
+    void searchConditionConcepts(query, locale, controller.signal, requestLookup, page).then((result) => {
       if (
         active &&
         !controller.signal.aborted &&
@@ -382,7 +432,7 @@ function ConceptPicker({
       active = false;
       controller.abort();
     };
-  }, [open, lookup.enabled, lookup.filter, query, locale, requestLookup, nextSearchOwner]);
+  }, [open, composing, lookup.enabled, lookup.filter, query, locale, requestLookup, nextSearchOwner, page]);
 
   const shouldReadReference =
     lookup.enabled && !!targetId && !!lookup.releaseDigest && (open || (!hasOpened.current && !!existingId));
@@ -417,17 +467,34 @@ function ConceptPicker({
     };
   }, [shouldReadReference, nextReferenceOwner, targetId, locale, requestLookup]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const intent = focusIntent.current;
-    if (!intent) return;
+    if (!intent) {
+      const input = searchInput.current;
+      if (bookPicker && !page && input && input.ownerDocument.activeElement === input) {
+        const first = resultsElement.current?.querySelector<HTMLElement>('button');
+        if (first) revealInPanel(first, { keepVisible: input });
+      }
+      return;
+    }
+    const moveFocus = (element: HTMLElement | null, center = false) => {
+      if (!element) return;
+      const inPanel = bookPicker && revealInPanel(element, { center });
+      element.focus({ preventScroll: inPanel });
+    };
     if (intent.kind === 'open') {
       if (intent.visit !== visitEpoch || !open) {
         focusIntent.current = undefined;
         return;
       }
-      searchInput.current?.focus();
-      // Leave room for the first suggestion above the sticky filter actions.
-      if (bookPicker) searchInput.current?.scrollIntoView({ block: 'center' });
+      const input = searchInput.current;
+      if (input) {
+        if (tagOnly) {
+          const panel = input.closest<HTMLElement>('[data-slot="bottom-sheet-body"]');
+          if (panel) panel.scrollTop = 0;
+        }
+        moveFocus(input, !tagOnly);
+      }
       focusIntent.current = undefined;
       return;
     }
@@ -436,7 +503,7 @@ function ConceptPicker({
         focusIntent.current = undefined;
         return;
       }
-      editButton.current?.focus();
+      moveFocus(editButton.current);
       focusIntent.current = undefined;
       return;
     }
@@ -450,9 +517,11 @@ function ConceptPicker({
         focusIntent.current = undefined;
         return;
       }
-      if (currentSearchView.result.status === 'ready' && currentSearchView.result.choices.length)
-        resultsElement.current?.focus();
-      else searchStatusElement.current?.focus();
+      const destination = resultsElement.current ?? searchStatusElement.current;
+      if (destination) {
+        destination.focus({ preventScroll: true });
+        revealInPanel(destination.querySelector<HTMLElement>('button') ?? destination);
+      }
       focusIntent.current = undefined;
       return;
     }
@@ -460,7 +529,13 @@ function ConceptPicker({
       focusIntent.current = undefined;
       return;
     }
-    if (currentReferenceView?.phase !== 'settled') return;
+    if (currentReferenceView?.phase !== 'settled') {
+      if (tagOnly && ownsFocusOrLostTrigger(intent.from)) {
+        const panel = intent.from.closest<HTMLElement>('[data-slot="bottom-sheet-body"]');
+        if (panel) panel.scrollTop = 0;
+      }
+      return;
+    }
     if (!ownsFocusOrLostTrigger(intent.from)) {
       focusIntent.current = undefined;
       return;
@@ -479,20 +554,37 @@ function ConceptPicker({
             !control.disabled &&
             ownsFocusOrLostTrigger(intent.from)
           )
-            control.focus();
+            moveFocus(control);
         });
         return () => cancelAnimationFrame(frame);
       }
-      control?.focus();
-    } else referenceStatusElement.current?.focus();
+      moveFocus(control);
+    } else moveFocus(referenceStatusElement.current);
     focusIntent.current = undefined;
-  }, [open, visitEpoch, nextSearchOwner, nextReferenceOwner, currentSearchView, currentReferenceView, bookPicker]);
+  }, [
+    open,
+    visitEpoch,
+    nextSearchOwner,
+    nextReferenceOwner,
+    currentSearchView,
+    currentReferenceView,
+    page,
+    tagOnly,
+    bookPicker,
+  ]);
 
   const addTag = (excluded: boolean) => {
     if (!tagDraft || !choice || !canApply || !selectedScheme) return;
+    const currentLabel = readyReference?.label || choice.label;
+    const label =
+      !currentLabel || currentLabel === choice.id
+        ? (pending?.name ?? shortenIdentifier(choice.id))
+        : pending?.hint
+          ? currentLabel + ' · ' + pending.hint
+          : currentLabel;
     tagDraft.add({
       id: choice.id,
-      label: readyReference?.label ?? choice.label,
+      label,
       scheme: selectedScheme.id,
       schemeLabel: selectedScheme.label,
       includeChildren: mode === 'descendants',
@@ -508,8 +600,8 @@ function ConceptPicker({
           : 'min-w-0 gap-2 rounded-md border border-border/60 p-3'
       }
       data-condition-concept
-      ref={pending ? tagDraft?.group : undefined}
-      tabIndex={pending ? -1 : undefined}
+      ref={tagDraft?.group}
+      tabIndex={tagDraft && open ? -1 : undefined}
       aria-labelledby={pending ? resultsId : undefined}
       aria-describedby={pending && message ? referenceStatusId : undefined}
     >
@@ -561,7 +653,7 @@ function ConceptPicker({
           {m.condition_concept_retry_reference({}, options)}
         </Button>
       )}
-      {!pending && (
+      {!pending && !tagOnly && (
         <Button
           ref={editButton}
           type="button"
@@ -569,7 +661,7 @@ function ConceptPicker({
           className={tagDraft ? 'ui-touch-target w-fit' : undefined}
           aria-expanded={open}
           size="sm"
-          disabled={disabled || !lookup.enabled}
+          disabled={disabled || (!lookup.enabled && !open)}
           onClick={toggle}
         >
           {tagDraft
@@ -596,20 +688,39 @@ function ConceptPicker({
         </Button>
       )}
       {open && (
-        <div className="grid min-w-0 gap-3">
+        <div
+          ref={searchGroup}
+          className="grid min-w-0 gap-3"
+          tabIndex={-1}
+          role={pending ? undefined : 'group'}
+          aria-label={pending ? undefined : m.condition_concept_results({}, options)}
+          aria-busy={searchLoading || undefined}
+        >
           {!pending && (
             <Field>
-              <FieldLabel htmlFor={searchInputId}>
-                {tagDraft ? m.search_book_find_tag({}, options) : m.condition_concept_search({}, options)}
-              </FieldLabel>
+              {tagOnly ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <FieldLabel htmlFor={searchInputId}>{m.search_book_find_tag({}, options)}</FieldLabel>
+                  <Button type="button" variant="ghost" size="sm" className="ui-touch-target" onClick={close}>
+                    {m.condition_concept_cancel({}, options)}
+                  </Button>
+                </div>
+              ) : (
+                <FieldLabel htmlFor={searchInputId}>
+                  {tagDraft ? m.search_book_find_tag({}, options) : m.condition_concept_search({}, options)}
+                </FieldLabel>
+              )}
               <Input
                 ref={searchInput}
                 id={searchInputId}
                 value={query}
+                onCompositionStart={() => setComposing(true)}
+                onCompositionEnd={() => setComposing(false)}
                 onChange={(event) => {
                   const epoch = queryEpochRef.current + 1;
                   queryEpochRef.current = epoch;
                   setQueryEpoch(epoch);
+                  setWindowState(undefined);
                   searchRun.current += 1;
                   if (searchViewRef.current?.phase === 'loading') {
                     searchViewRef.current = undefined;
@@ -643,10 +754,20 @@ function ConceptPicker({
               size="sm"
               disabled={disabled}
               aria-disabled={searchRetryPending || undefined}
-              onClick={(event) => retrySearch(event.currentTarget)}
+              onClick={(event) => requestSearch(event.currentTarget, page, true)}
             >
               {m.condition_concept_retry_search({}, options)}
             </Button>
+          )}
+          {showSearchAll && (page || searchResult) && (
+            <PickerNavigation
+              position={page}
+              next={nextPage}
+              section={m.condition_concept_results({}, options)}
+              locale={locale}
+              busy={disabled || searchLoading}
+              onChange={(position, from) => requestSearch(from, position && { ...position, owner: queryOwner })}
+            />
           )}
           {choices.length > 0 ? (
             <ul
@@ -654,7 +775,13 @@ function ConceptPicker({
               ref={resultsElement}
               className="grid gap-1"
               tabIndex={-1}
-              aria-label={m.condition_concept_results({}, options)}
+              aria-label={
+                page?.trail.page
+                  ? m.condition_concept_results({}, options) +
+                    ' · ' +
+                    m.library_window_number({ page: page.trail.page }, options)
+                  : m.condition_concept_results({}, options)
+              }
             >
               {choices.map((entry) => (
                 <li key={entry.id}>
@@ -668,7 +795,7 @@ function ConceptPicker({
                     disabled={disabled}
                   >
                     {entry.label && entry.label !== entry.id && <bdi>{entry.label}</bdi>}
-                    {(!entry.label || entry.label === entry.id || peers.has(entry.id)) && (
+                    {(!entry.label || entry.label === entry.id || page || peers.has(entry.id)) && (
                       <span className="text-muted-foreground">{shortenIdentifier(entry.id, peers.get(entry.id))}</span>
                     )}
                   </Button>
@@ -677,7 +804,11 @@ function ConceptPicker({
             </ul>
           ) : searchResult?.status === 'ready' ? (
             <p className="text-sm text-muted-foreground" role="status" tabIndex={-1} ref={searchStatusElement}>
-              {m.condition_concept_no_results({}, options)}
+              {nextPage
+                ? m.search_recovery_sparse({}, options)
+                : !page && showSearchAll
+                  ? m.search_no_suggestions({}, options)
+                  : m.condition_concept_no_results({}, options)}
             </p>
           ) : null}
           {(choice || existingId) && (

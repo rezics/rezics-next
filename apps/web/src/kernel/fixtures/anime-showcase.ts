@@ -23,6 +23,15 @@ export const animeCharacter = { id: animeId(20), label: 'Nagi' };
 export const animeFriend = { id: animeId(21), label: 'Toma' };
 export const animeSpecial = { id: animeId(30), label: 'A Letter to the Morning Star' };
 export const animeRealm = animeId(40);
+export const screenQuestion = {
+  id: animeId(9221),
+  revision: 1,
+  grain: 'work',
+  realmId: animeId(9220),
+  lifecycle: { state: 'active', revision: 1 },
+  label: 'How well does the animation convey movement?',
+  scale: { min: 1, max: 5, displayStep: 1 },
+} as const;
 export const animeContext = animeId(41);
 export const animeSource = 'https://blue-hour.example/observatory/catalogue';
 export const animeRelease = bundledRelease;

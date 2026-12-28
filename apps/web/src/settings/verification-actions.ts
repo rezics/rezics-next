@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../kernel/client';
+import { classifySubjectInput } from '../subject/pasted-reference';
 import { requestLanguages } from './ports/vocabulary';
 import { m } from '../paraglide/messages.js';
 import type { SessionEnv } from '../session/client';
@@ -15,6 +16,7 @@ import {
 import {
   nativeVerificationCopy,
   nativeVerificationOperations,
+  readVerificationMatch,
   verificationSubjectSearchFailure as nativeVerificationSubjectSearchFailure,
 } from './adapters/verification';
 import { truncateVerificationQuery, validateVerificationDraft } from './core/verification';
@@ -165,17 +167,30 @@ export const searchVerificationSubjects = createServerFn({ method: 'GET' })
   .validator((input: unknown) => {
     if (!input || typeof input !== 'object' || typeof (input as { query?: unknown }).query !== 'string')
       throw new Error('Invalid query');
-    return truncateVerificationQuery((input as { query: string }).query);
+    const query = (input as { query: string }).query;
+    return query.length <= 2048 ? query.trim() : '';
   })
   .handler(async ({ data: query }) => {
     setResponseHeader('cache-control', 'private, no-store');
     if (!query.trim()) return { ok: true as const, value: [] };
     try {
       const { request, authorization } = await viewer();
-      const languages = requestLanguages(requestLocale(request) ?? 'en');
-      const operations = nativeVerificationOperations(kernelClient(), authorization, languages);
+      const input = classifySubjectInput(query, new URL(request.url).origin);
+      if (input.kind === 'invalid') return { ok: true as const, value: [] };
+      const locale = requestLocale(request) ?? 'en';
+      const languages = requestLanguages(locale);
+      const client = kernelClient(locale, authorization);
       const value = await withVerificationDeadline(
-        (signal) => searchEligibleVerificationSubjects(query, operations, nativeVerificationCopy(), languages, signal),
+        (signal) =>
+          input.kind === 'exact'
+            ? readVerificationMatch(client, input.subjectId, languages, authorization, signal)
+            : searchEligibleVerificationSubjects(
+                truncateVerificationQuery(query),
+                nativeVerificationOperations(client, authorization, languages),
+                nativeVerificationCopy(),
+                languages,
+                signal,
+              ),
         request.signal,
         serverSettingsTimer(),
       );

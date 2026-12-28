@@ -1,8 +1,7 @@
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
-import { narrationQuestion } from '../../kernel/fake/book-showcase';
 import { bookContext, bookId, bookRealm } from '../../kernel/fixtures/book-showcase';
 import recordedRealm from '../../kernel/recorded/realm.json';
-import { editions, realmName } from './release-ratings';
+import { editions, realmName, releaseQuestionsPage } from './release-ratings';
 import { editionReviewRead } from './edition-reviews';
 import { reviewMembership } from './review-membership';
 
@@ -14,7 +13,6 @@ const realm = {
   address: 'tide-archive',
   summary: realmName,
 };
-const work = { ...narrationQuestion, canonicalLabel: narrationQuestion.label, labelRevision: 1 };
 const wording = { ...editions.question, canonicalLabel: editions.question.label, labelRevision: 1 };
 export const notes = {
   ...wording,
@@ -47,10 +45,7 @@ export function editionFigures() {
     if (pathname === '/v1/rating-questions' && searchParams.get('realm') === bookRealm) {
       // A lifecycle change invalidates the previously issued continuation, even if history remains readable.
       const cursor = state === 'retired' ? 'current+/=' : 'editions+/=';
-      if (!searchParams.has('cursor')) return Response.json({ ratingQuestions: [work], next: cursor });
-      if (searchParams.get('cursor') === cursor)
-        return Response.json({ ratingQuestions: state === 'retired' ? [notes] : [wording, notes], next: null });
-      return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+      return releaseQuestionsPage(searchParams, state === 'retired' ? [notes] : [wording, notes], cursor);
     }
     const question = searchParams.get('question');
     const subject = /^\/v1\/subjects\/([^/]+)\/ratings$/.exec(pathname)?.[1];

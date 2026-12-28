@@ -43,7 +43,10 @@ export function sameUse(source: ShoppingLine, row: ShoppingLine) {
 // The v2 file only describes retained uses. A matching slot alone does not establish
 // that those uses still describe the same recipe, quantities or family choices.
 export function omittedIngredients(current: Dish, saved: Dish): ShoppingLine[] | Mismatch {
-  if (!sameDishSource(current, saved)) return 'changed';
+  // A full native visit can prove additional ingredients for a saved preview. Retain every
+  // original use at its position and keep file-to-file comparisons strict.
+  const expanding = saved.partial && !current.partial;
+  if (!sameDishSource(current, expanding ? { ...saved, partial: false } : saved)) return 'changed';
 
   const seen = new Set<string>();
   for (const row of current.lines) {
@@ -80,6 +83,10 @@ export function includeOmitted(
   });
   return combineShopping(
     [],
-    dishes.map((item) => (item === saved ? { ...item, lines } : item)),
+    dishes.map((item) =>
+      item === saved
+        ? { ...item, lines, partial: item.partial && (current.partial || lines.length !== current.lines.length) }
+        : item,
+    ),
   );
 }

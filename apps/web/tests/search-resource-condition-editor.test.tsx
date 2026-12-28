@@ -84,6 +84,7 @@ test('Search submits only confirmed named resources, retaining an earlier choice
   const initial = { and: [book] } as FilterDocument;
   const labelOptions = { locale: 'en' as const };
   let authored: FilterDocument | undefined = initial;
+  const realmPages: (string | undefined)[] = [];
 
   function Harness() {
     const [value, setValue] = useState<FilterDocument | undefined>(initial);
@@ -93,8 +94,10 @@ test('Search submits only confirmed named resources, retaining an earlier choice
       locale: 'en',
       requestResources: {
         realms: {
-          async page() {
-            return { realms: [{ realmId, title: 'Civic Realm', address: null }], next: null };
+          async page(_, cursor) {
+            realmPages.push(cursor);
+            if (!cursor) return { realms: [{ realmId, title: 'Civic Realm', address: null }], next: '1' };
+            return { realms: [], next: cursor === '10' ? '8' : String(Number(cursor) + 1) };
           },
           async find(_, query) {
             return query.realmId === nextRealmId
@@ -133,6 +136,15 @@ test('Search submits only confirmed named resources, retaining an earlier choice
       added.querySelector('button:not(:disabled),input:not([type=hidden]):not(:disabled)'),
     );
     await act(async () => user.click(chooseRealm));
+    for (let i = 1; i <= 9; i++) await click(m.realms_more({}, labelOptions));
+    expect(canvas.getByRole('button', { name: m.library_collections_first_page({}, labelOptions) })).toBeTruthy();
+    await click(m.realms_more({}, labelOptions));
+    expect(canvas.getByText(m.member_window_cycle({}, labelOptions))).toBeTruthy();
+    expect(canvas.queryByRole('button', { name: m.realms_more({}, labelOptions) })).toBeNull();
+    await click(m.realm_members_previous({}, labelOptions));
+    await click(m.realms_more({}, labelOptions));
+    await click(m.library_collections_first_page({}, labelOptions));
+    expect(realmPages).toEqual([undefined, '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '9', '10', undefined]);
     await chooseSelect(canvas.getByLabelText(m.realm_picker_browse({}, labelOptions)), realmId);
     expect(authored).toEqual({ and: [book, { realm: { id: '' } }] });
     await click(m.home_realm_select({}, labelOptions));

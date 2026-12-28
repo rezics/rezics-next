@@ -117,9 +117,17 @@ function GeographyExample({
         },
       };
     },
-    async details(row, signal) {
+    async details(row, signal, zone, areaCursor) {
       if (!gate.current.granted) return { state: 'denied' };
-      return fixture.details(row, signal);
+      const result = await fixture.details(row, signal, zone, areaCursor);
+      if (!paged || !namesakes || row.subjectId !== venueSubject || result.state !== 'ready') return result;
+      const { areas, ...details } = result.data;
+      if (!areaCursor)
+        return { state: 'ready', data: { ...details, areas: areas.slice(0, 1), nextAreaCursor: 'intervening' } };
+      if (areaCursor === 'intervening')
+        return { state: 'ready', data: { ...details, areas: [], nextAreaCursor: 'metropolitan' } };
+      if (areaCursor === 'metropolitan') return { state: 'ready', data: { ...details, areas: areas.slice(1) } };
+      return { state: 'unavailable', restart: true };
     },
   }));
   const url = new URL(href, 'https://geography.example');

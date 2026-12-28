@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
 import type { Message, Page, Result } from './model';
-import { readMessagingWindowPage, type WindowPage } from './window';
+import { messagingWindowPages, readMessagingWindowPage, type WindowPage } from './window';
 
 type HistoryWindow = InfiniteData<WindowPage<Page<Message>>, string | null>;
 type ReadAfter = (conversationId: string, after: string, signal: AbortSignal) => Promise<Result<Page<Message>>>;
@@ -21,15 +21,20 @@ const historyPageSize = 50;
 const recoveryLimit = 512;
 const recoveryPageLimit = Math.ceil(recoveryLimit / historyPageSize);
 
-function historyPoint(key: QueryKey, window: HistoryWindow | undefined): MessagingHistoryPoint | undefined {
-  const conversationId = key.at(-2);
-  const membershipId = key.at(-1);
+function historyPoint(
+  prefix: QueryKey,
+  key: QueryKey,
+  window: HistoryWindow | undefined,
+): MessagingHistoryPoint | undefined {
+  const conversationId = key[prefix.length];
+  const membershipId = key[prefix.length + 1];
   const first = window?.pages[0];
   if (
     !window ||
     typeof conversationId !== 'string' ||
     typeof membershipId !== 'string' ||
-    first?.result.kind !== 'ready'
+    first?.result.kind !== 'ready' ||
+    first.cursor !== null
   )
     return;
   const messageId = first.result.data.items[0]?.id;
@@ -38,7 +43,7 @@ function historyPoint(key: QueryKey, window: HistoryWindow | undefined): Messagi
 
 export function activeMessagingHistoryPoint(cache: QueryClient, key: QueryKey): MessagingHistoryPoint | undefined {
   for (const [historyKey, window] of cache.getQueriesData<HistoryWindow>({ queryKey: key, type: 'active' })) {
-    const point = historyPoint(historyKey, window);
+    const point = historyPoint(key, historyKey, window);
     if (point) return point;
   }
 }
@@ -56,7 +61,7 @@ export async function recoverActiveMessagingHistory(
   const reconciled = new Set<string>();
   const active = cache.getQueriesData<HistoryWindow>({ queryKey: key, type: 'active' });
   for (const [historyKey, snapshot] of active) {
-    const visible = historyPoint(historyKey, snapshot);
+    const visible = historyPoint(key, historyKey, snapshot);
     if (!visible || !shouldRecover(visible.conversationId)) continue;
     const { conversationId, membershipId } = visible;
     const anchor =
@@ -65,27 +70,29 @@ export async function recoverActiveMessagingHistory(
     if (!missed || signal.aborted) continue;
     const activeQuery = cache.getQueryCache().find({ queryKey: historyKey, exact: true });
     const current = cache.getQueryData<HistoryWindow>(historyKey);
-    if (!current || current.pages[0]?.result.kind !== 'ready' || !activeQuery?.isActive()) continue;
+    // A reader that moved into older history needs a refresh at that position, never a replay to the head.
+    if (!current || !historyPoint(key, historyKey, current) || !activeQuery?.isActive()) continue;
 
-    const pages = Math.max(current.pages.length, anchor.pages + Math.ceil(missed / historyPageSize));
+    const pages = Math.min(
+      messagingWindowPages,
+      Math.max(current.pages.length, anchor.pages + Math.ceil(missed / historyPageSize)),
+    );
     await cache.cancelQueries({ queryKey: historyKey, exact: true }, { revert: false });
     if (signal.aborted) return reconciled;
     await cache.fetchInfiniteQuery({
       queryKey: historyKey,
       initialPageParam: null as string | null,
       pages,
+      maxPages: messagingWindowPages,
       staleTime: 0,
       gcTime: 0,
       retry: false,
-      queryFn: async ({ pageParam, signal: readSignal }) => {
-        const page = await readMessagingWindowPage(
+      queryFn: ({ pageParam, signal: readSignal }) =>
+        readMessagingWindowPage(
           pageParam,
           (cursor, currentSignal) => readBefore(conversationId, cursor, currentSignal),
           AbortSignal.any([signal, readSignal]),
-        );
-        if (page.result.kind === 'unavailable') throw new Error('Messaging history recovery unavailable');
-        return page;
-      },
+        ),
       getNextPageParam: (page) => (page.result.kind === 'ready' ? (page.result.data.next ?? undefined) : undefined),
     });
     reconciled.add(conversationId);

@@ -22,8 +22,27 @@ Other admitted reactions use the labelled smile-plus picker. Chips retain the te
 - `Reactions` offers upvote, downvote, like, love, laugh, insightful and sad unless the caller narrows the permitted kinds. Each reader has one slot per target. `disabled` turns the chips and the React trigger off until the page has hydrated.
 - `RatingBands` displays the admitted score ranges and counts shared by Subject reviews and the standard rating examples. Supply links for filtering only where a review destination exists. The caller owns scale, population and publication checks.
 - `RatingSummary` shows the headline population and its count. Use `wholePointBands` for the standard ten-point question. Other questions retain their own histogram. Keep other populations and imported scores separate. Below threshold, show the missing votes. An empty population has no score.
-- [StarRating](https://storybook.rezics.com/ui/?path=/story/forms-rating--quarter-stars) edits a standard work vote in quarter-stars or by typing a score. Pass the stored integer units or `null` and stage changes locally. The [Subject editor](../../../apps/web/src/features/pages/rating-control.tsx) owns the draft, audience, Save and Clear.
 - `RatingInput` is one slider over the question's scale plus a clear button. It works in displayed points and reports stored units, saves optimistically and rolls back with an announced message when saving fails.
+
+## Work ratings
+
+Use [StarRating](../src/components/star-rating.tsx) to edit one score. Pass the question label, localized
+range and step in `scaleLabel`, and the draft in stored units. Use `null` for an unanswered question.
+The [Subject editor](../../../apps/web/src/features/pages/rating-control.tsx) owns the audience, Save,
+Clear and conflict handling. Stage `onChange` locally so cancelling a numeric edit can restore the draft.
+
+- For the [standard rating](https://storybook.rezics.com/ui/?path=/story/forms-rating--quarter-stars),
+  omit `literalScale`. Each of 20 quarter-stars is half a point. A stored 17 displays as 8.5/10.
+- For a [community work question](https://storybook.rezics.com/ui/?path=/story/forms-rating--narration-stars),
+  pass its validated integer `{ min, max, displayStep }` as `literalScale`. A stored 3 on a 0–4 question
+  fills three of four stars. A stored 17 on a 0–20 question displays as 17/20. Keep the question's
+  minimum and step when selecting points, including scales that start at 1. Every positive choice
+  has equal space on the star row. A scale offering 1, 4, 7 and 10 has four whole-star targets.
+
+Hover or drag to preview. Release to choose. The leftmost 0 on a custom scale is a valid score.
+Arrow keys move one step. Home and End choose the bounds. Select the number or unrated label to
+type a score. Enter or blur accepts the nearest permitted point, rounding ties up. Escape or invalid
+input restores the previous draft.
 
 ## Deletion
 

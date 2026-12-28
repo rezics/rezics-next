@@ -1,6 +1,7 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Check, LockKeyhole, Plus, Tag, Pencil, Trash2 } from 'lucide-react';
-import { distinguishTargets, type ScopedTargetSearch } from './credit-fields';
+import { mapPicker } from '../../search/picker-suggestions';
+import { distinguishTargets, scopedChoices, type ScopedTargetSearch } from './credit-fields';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -12,6 +13,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { pageText } from '../pages/data';
+import { useClassificationBrowser } from '../pages/subject-classification-browser';
+import type { ClassificationWindow, ClassificationWindowReader } from '../pages/subject-classification-window';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
@@ -66,6 +69,7 @@ import {
 import {
   bindClassificationReview,
   selectedClassificationTarget,
+  withClassificationWindow,
   classificationAdmitted,
   classificationChanges,
   classificationConfirmable,
@@ -108,6 +112,8 @@ export type CharacterClassificationProps = {
   review: (property: string, session?: string) => CandidateTransport;
   draft?: FactDraft | undefined;
   onDraft?: (draft: FactDraft | undefined) => void;
+  readWindow?: ClassificationWindowReader | undefined;
+  onWindow?: (property: string, page: ClassificationWindow) => void;
   parentBusy?: boolean;
   reviewChangedSet?: () => void;
   distinguishProperty?: boolean;
@@ -169,6 +175,7 @@ function CharacterClassificationSetLive({
   locale,
   search,
   transport,
+  readWindow,
   review,
   handoffToken,
   openCreate,
@@ -264,6 +271,15 @@ function CharacterClassificationSetLive({
       ?.focus();
   }, [drafts, lifetime]);
   const current: FactsCurrent = overlay && overlay.ok ? overlay : read;
+  const [pages, setPages] = useState<Record<string, ClassificationWindow>>({});
+  const rememberWindow = useCallback((property: string, page: ClassificationWindow) => {
+    setPages((previous) => (previous[property] === page ? previous : { ...previous, [property]: page }));
+  }, []);
+  const observed = useRef(current.public.subject);
+  if (observed.current !== current.public.subject) {
+    observed.current = current.public.subject;
+    setPages({});
+  }
   const readFailed = overlay != null && !overlay.ok;
   const proposal = requireProfileAdvice ? correctionProposalAvailability(current.actions) : 'allowed';
   const changes = classificationChanges(drafts);
@@ -296,6 +312,7 @@ function CharacterClassificationSetLive({
   const wasVisible = useRef(visible);
   if (wasVisible.current !== visible) {
     wasVisible.current = visible;
+    if (!visible) setPages({});
     running.current = false;
     setOperation(null);
     if (!visible && requireProfileAdvice) setOverlay(null);
@@ -309,6 +326,12 @@ function CharacterClassificationSetLive({
   function assign(property: string, next: FactDraft | undefined) {
     if (!lifetime.active()) return;
     const original = drafts.find((draft) => draft.property === property);
+    if (!next && pages[property])
+      setPages((previous) => {
+        const updated = { ...previous };
+        delete updated[property];
+        return updated;
+      });
     if (
       choices[property] &&
       (next?.statement.value.type !== 'value' || next.statement.value.content !== choices[property].id)
@@ -496,6 +519,12 @@ function CharacterClassificationSetLive({
         },
       }
     : current;
+  const reviewRead = drafts.reduce((read, draft) => {
+    const page = pages[draft.property];
+    return page?.statements.some((statement) => statement.id === draft.source)
+      ? withClassificationWindow(read, draft.property, page)
+      : read;
+  }, display);
   return (
     <div ref={surface} className="min-w-0 space-y-4">
       {fields.map((property) => {
@@ -505,6 +534,8 @@ function CharacterClassificationSetLive({
             key={property}
             property={property}
             read={display}
+            readWindow={readWindow}
+            onWindow={rememberWindow}
             locale={locale}
             search={search}
             transport={transport}
@@ -587,7 +618,7 @@ function CharacterClassificationSetLive({
         drafts={drafts}
         labels={labels}
         proposalBlocked={blocked ? proposal : undefined}
-        read={display}
+        read={reviewRead}
         locale={locale}
         changedReview={changedReview}
         busy={busy}
@@ -644,8 +675,10 @@ export const CharacterClassification = catalogueEditor(CharacterClassificationLi
 
 function CharacterClassificationLive({
   property,
-  read,
+  read: supplied,
   locale,
+  readWindow,
+  onWindow,
   search,
   transport,
   review,
@@ -666,18 +699,29 @@ function CharacterClassificationLive({
   const selectedValueId = useId();
   const feedbackId = useId();
   const o = { locale: locale as never };
-  const definition = read.release.properties[property];
+  const definition = supplied.release.properties[property];
   const admitted =
     !!definition &&
     definition.datatype === 'wikibase-item' &&
     definition.relation?.group === 'classification' &&
-    !!read.release.types[read.public.subject.type]?.properties.includes(property);
-  const observation = useMemo(() => ({}), [read.release, admitted]);
+    !!supplied.release.types[supplied.public.subject.type]?.properties.includes(property);
+  const observation = useMemo(() => ({}), [supplied.release, admitted]);
+  const lifetime = useEditorLifetime();
+  const windowSource = useMemo(() => ({}), [observation, visible, lifetime.generation]);
+  // The editor's source read is public. Never upgrade it to a private selection using the proposal credential.
+  const browser = useClassificationBrowser({
+    subject: supplied.public.subject,
+    locale,
+    source: windowSource,
+    read: readWindow,
+  });
+  const canBrowse = admitted && !!definition.multivalued && !!supplied.public.subject.relationCounts;
+  const read = browser.result ? withClassificationWindow(supplied, property, browser.result) : supplied;
   const latestObservation = useRef(observation);
   latestObservation.current = observation;
   const rememberedLabel = useRef<ReturnType<typeof pageText> | undefined>(undefined);
   if (admitted) rememberedLabel.current = pageText(definition.labels, locale);
-  const selected = read.public.subject.statements[property] ?? [];
+  const selected = browser.notice ? [] : (read.public.subject.statements[property] ?? []);
   const latestRead = useRef(read);
   latestRead.current = read;
   const [source, setSource] = useState(selected.length === 1 ? selected[0]!.id : '');
@@ -833,6 +877,17 @@ function CharacterClassificationLive({
     ? pageText(definition.labels, locale)
     : (rememberedLabel.current ?? { text: property, lang: undefined });
   const current = selected.find((statement) => statement.id === draft?.source);
+  const locator = useRef<{ source: string; cursor: string | null } | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!current || !browser.result || !browser.page || !lifetime.active()) return;
+    locator.current = { source: current.id, cursor: browser.page.cursor };
+    onWindow?.(property, browser.result);
+  }, [property, current, browser.page, browser.result, lifetime, onWindow]);
+  const moveSource = (action: () => void) => {
+    if (!usable() || busy || draft) return;
+    setSource('');
+    action();
+  };
   const stage = (id: string | null, event: MouseEvent<HTMLButtonElement>) => {
     openingFocus.current?.cancel();
     if (!usable() || !admitted) return;
@@ -1037,10 +1092,21 @@ function CharacterClassificationLive({
         </div>
         {!draft && admitted ? (
           <div ref={chooser} className="flex flex-wrap items-center justify-between gap-3">
+            {canBrowse && (
+              <Button
+                className={actionClassName}
+                variant="outline"
+                disabled={busy}
+                onClick={() => moveSource(() => (browser.page ? browser.close() : browser.first(property)))}
+              >
+                {browser.page ? m.subject_connections_return({}, o) : m.classification_browse_selected({}, o)}
+              </Button>
+            )}
+            {browser.notice}
             {!!selected.length && (
               <>
                 <ClassificationSelectedValues property={property} read={read} locale={locale} />
-                {(selected.length > 1 || !sourceChoice) && (
+                {(selected.length > 1 || !sourceChoice || browser.page) && (
                   <Field className="min-w-0 flex-1 basis-full sm:basis-56">
                     <FieldLabel htmlFor={selectedValueId} className="max-w-full flex-wrap whitespace-normal">
                       {m.facts_choose_value({}, o)}
@@ -1073,25 +1139,30 @@ function CharacterClassificationLive({
                 )}
               </>
             )}
-            {!selected.length && <ClassificationSelectedValues property={property} read={read} locale={locale} />}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                className={actionClassName}
-                variant="outline"
-                data-edit-classification
-                disabled={!!selected.length && !sourceChoice}
-                onClick={(event) => stage(sourceChoice || null, event)}
-              >
-                <Pencil aria-hidden />
-                {m.facts_edit_field({}, o)}
-              </Button>
-              {definition?.multivalued && !!selected.length && (
-                <Button className={actionClassName} variant="outline" onClick={(event) => stage(null, event)}>
-                  <Plus aria-hidden />
-                  {m.facts_add_value({}, o)}
+            {!selected.length && !browser.notice && (!canBrowse || browser.result) && (
+              <ClassificationSelectedValues property={property} read={read} locale={locale} />
+            )}
+            {browser.navigation(moveSource, busy, m.facts_choose_value({}, o))}
+            {!browser.notice && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  className={actionClassName}
+                  variant="outline"
+                  data-edit-classification
+                  disabled={!!selected.length && !sourceChoice}
+                  onClick={(event) => stage(sourceChoice || null, event)}
+                >
+                  <Pencil aria-hidden />
+                  {m.facts_edit_field({}, o)}
                 </Button>
-              )}
-            </div>
+                {definition?.multivalued && !!selected.length && (
+                  <Button className={actionClassName} variant="outline" onClick={(event) => stage(null, event)}>
+                    <Plus aria-hidden />
+                    {m.facts_add_value({}, o)}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         ) : draft ? (
           <>
@@ -1102,6 +1173,18 @@ function CharacterClassificationLive({
             )}
             {admitted && !result?.ok && (
               <fieldset ref={editor} disabled={busy || factLocked(draft)} className="min-w-0 space-y-4">
+                {browser.notice}
+                {!current && !browser.notice && draft.source && locator.current?.source === draft.source && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      if (usable() && locator.current) browser.first(property, locator.current.cursor);
+                    }}
+                  >
+                    {m.classification_read_current({}, o)}
+                  </Button>
+                )}
                 {!!selected.length && !identity && (
                   <NativeDisclosure
                     className="text-sm"
@@ -1244,8 +1327,8 @@ function CharacterClassificationLive({
                                         ]
                                       : []
                                 }
-                                search={async (text, signal) => {
-                                  const matches = (await search(text, signal, definition?.targets)).filter((entry) =>
+                                search={mapPicker(scopedChoices(search, definition?.targets), (items) => {
+                                  const matches = items.filter((entry) =>
                                     entry.types.some((type) =>
                                       definition?.targets?.some(
                                         (base) => type === base || read.release.types[type]?.bases.includes(base),
@@ -1253,7 +1336,7 @@ function CharacterClassificationLive({
                                     ),
                                   );
                                   return distinguishTargets(matches);
-                                }}
+                                })}
                                 onValueChange={(items) => {
                                   if (
                                     change({

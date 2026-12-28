@@ -6,6 +6,20 @@ A reader can inspect a connection, browse a group or open a related work.
 Keep selection and return with the original source. Privacy and spoiler choices
 must stay in force on a restored view.
 
+## Unknown totals
+
+A preview with no disclosed rows can still have later entries. A pinned outgoing relation
+without an exact total needs its own complete, unfiltered zero read before the page describes
+the Subject as title-only. Keep Connections discoverable on a sparse Person and open the
+native windows only on request. A Global Package can request its existing outgoing two-level
+graph even with an empty preview. Keep its truncation notice and the preview's own version
+expressions. An empty preview alone cannot establish the graph result.
+
+The [Connections window](subject-connections-window.ts) keeps eight addresses per group.
+For an uninterrupted forward walk it also stores one cursor checkpoint per group to detect
+cycles longer than that history. Invalid continuations offer a restart for their own stream.
+Previous and direct visits reset the checkpoint so their successors can be read again.
+
 ## Work relation region returns
 
 Subject return parsing, bounds and URL composition live in the non-rendering `subject-visit-return.ts`

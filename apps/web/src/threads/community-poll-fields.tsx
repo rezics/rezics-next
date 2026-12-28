@@ -174,6 +174,10 @@ export function CommunityPollFields({
               ) : (
                 <EntityPicker
                   label={m.thread_poll_option_lookup({ number })}
+                  canSearchAll={searchContentSubjects.canSearchAll}
+                  searchPage={(text, signal, cursor) =>
+                    searchContentSubjects.page(text, signal, cursor, undefined, isEditable)
+                  }
                   search={async (text, signal) => {
                     if (!isEditable()) return [];
                     const lookup = classifySubjectInput(text, window.location.origin);

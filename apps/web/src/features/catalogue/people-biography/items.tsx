@@ -1,3 +1,4 @@
+import { mapPicker } from '../../../search/picker-suggestions';
 import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -358,8 +359,7 @@ export function PeopleSelectedItems({
                     }
                     search={
                       field.id === 'wdt:P106'
-                        ? async (text, signal) =>
-                            (await search!(text, signal)).filter((item) => item.types.includes('skos:Concept'))
+                        ? mapPicker(search!, (items) => items.filter((item) => item.types.includes('skos:Concept')))
                         : search!
                     }
                     onValueChange={(items) => {

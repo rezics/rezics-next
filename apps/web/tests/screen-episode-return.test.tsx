@@ -127,7 +127,10 @@ function Journey({ initial }: { initial: string }) {
     else if (cursor === 'failed-window' && retryCount === 0) read = { ok: false, reason: 'unavailable' };
     else read = admitted([season]);
   } else if (id === seasonId && !holdSeasonRead) {
-    read = cursor === 'season-window-two' ? admitted([episode]) : admitted([otherEpisode], 'season-window-two');
+    if (cursor?.startsWith('sparse-')) {
+      const page = Number(cursor.slice('sparse-'.length));
+      read = page === 10 ? admitted([episode], 'sparse-8') : admitted([], `sparse-${page + 1}`);
+    } else read = cursor === 'season-window-two' ? admitted([episode]) : admitted([otherEpisode], 'season-window-two');
   }
   const sourceKey = JSON.stringify([id, type, contextId, 'en', origin.pathname]);
   const pageKey = `${href}:${generation.current}`;
@@ -230,6 +233,23 @@ async function clickText(host: HTMLElement, label: string, window: Window) {
     node!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
   });
 }
+
+test('sparse season windows reach a late episode, catch a cycle and allow Previous followed by Continue', async () => {
+  const app = await mountedJourney(`/en/subjects/${seasonId}/season-one?realm=${contextId}&screenCursor=sparse-1`);
+  const { m, host, window } = app;
+  try {
+    const next = () => clickText(host, m.screen_episode_reader_continue(), window);
+    for (let page = 2; page <= 10; page++) await next();
+    expect(host.textContent).toContain('The Observatory Special');
+    expect(host.textContent).toContain(m.screen_episode_reader_cycle());
+    await clickText(host, m.screen_episode_reader_previous(), window);
+    expect(host.textContent).not.toContain('The Observatory Special');
+    await next();
+    expect(host.textContent).toContain('The Observatory Special');
+  } finally {
+    await app.cleanup();
+  }
+});
 
 test('series, season and episode return to the admitted membership and original window', async () => {
   const app = await mountedJourney();

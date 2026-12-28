@@ -61,6 +61,7 @@ function ReviewPageSearch(props: ReviewSearchProps & { subjectId: string }) {
 
 type ReviewSearchProps = {
   href: string;
+  compact?: boolean;
   region: CommunityRegion;
   summary: ReactNode;
   themes: ReactNode;
@@ -98,6 +99,7 @@ function hasStarLinks(sources: ReviewSources) {
 
 function ReviewSearch({
   href,
+  compact,
   region,
   summary,
   themes,
@@ -155,7 +157,7 @@ function ReviewSearch({
   const navigate = (destination: string) =>
     router?.navigate({ href: destination, resetScroll: false, ...reviewFilterNavigation(router) });
   const followFilter = (event: MouseEvent<HTMLAnchorElement>) => {
-    const details = event.currentTarget.closest('details');
+    const details = event.currentTarget.closest<HTMLDetailsElement>('details[data-review-filters], details[data-rating-chart]');
     followReviewLink(router, false, event, reviewFilterNavigation(router));
     if (details && event.defaultPrevented) {
       details.open = false;
@@ -167,11 +169,28 @@ function ReviewSearch({
     href: (stars) => (stars === active?.stars ? queryHref(clearStars) : starHref(stars)),
     onClick: followFilter,
   };
+  const ranges = (
+                    <ul className="mt-2 flex flex-wrap gap-x-5 text-sm [&_a]:min-h-11 [&_a[aria-current=true]]:underline">
+                      {BOOK_REVIEW_STAR_BANDS.map((stars) => (
+                        <li key={stars}>
+                          <a
+                            className={actionClass}
+                            href={starFilter.href(stars)}
+                            onClick={followFilter}
+                            aria-current={active?.stars === stars || undefined}
+                          >
+                            {bookReviewBandLabel(stars, locale)}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+  );
   const options = { locale: locale as never };
   const label = m.subject_book_review_search({}, options);
   const chart = request?.place === PAGE_GLOBAL_CONTEXT && hasStarLinks(sources);
   const ratings = request?.place === PAGE_GLOBAL_CONTEXT && (
     <ReviewRatings
+      compact={compact}
       locale={locale}
       starFilter={starFilter}
       replacesQuestion={chart && custom}
@@ -303,6 +322,7 @@ function ReviewSearch({
               )}
               {request && (
                 <details
+                  data-review-filters=""
                   className="group/criterion min-w-0 max-w-full scroll-mt-24 open:order-last open:basis-full"
                   onToggle={(event) => {
                     const details = event.currentTarget;
@@ -332,30 +352,20 @@ function ReviewSearch({
                     follow={followFilter}
                     actionClass={actionClass}
                   />
-                  {!chart && (
-                    <p className="mt-3 text-sm font-medium">
-                      {m.review_rating_overall({}, options)}
-                      {custom && (
-                        <span className="block font-normal">{m.review_rating_replace_question({}, options)}</span>
-                      )}
-                    </p>
-                  )}
-                  {!chart && (
-                    <ul className="mt-2 flex flex-wrap gap-x-5 text-sm [&_a]:min-h-11 [&_a[aria-current=true]]:underline">
-                      {BOOK_REVIEW_STAR_BANDS.map((stars) => (
-                        <li key={stars}>
-                          <a
-                            className={actionClass}
-                            href={starFilter.href(stars)}
-                            onClick={followFilter}
-                            aria-current={active?.stars === stars || undefined}
-                          >
-                            {bookReviewBandLabel(stars, locale)}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  {!chart && (custom ? (
+                    <details className="mt-2">
+                      <DisclosureSummary className="min-h-11 w-fit cursor-pointer py-2 text-sm font-medium">
+                        {m.review_rating_use_overall({}, options)}
+                      </DisclosureSummary>
+                      <p className="text-sm text-muted-foreground">{m.review_rating_replace_question({}, options)}</p>
+                      {ranges}
+                    </details>
+                  ) : (
+                    <>
+                      <p className="mt-3 text-sm font-medium">{m.review_rating_overall({}, options)}</p>
+                      {ranges}
+                    </>
+                  ))}
                 </details>
               )}
             </>

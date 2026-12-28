@@ -34,6 +34,12 @@ With no current head, only Publish here is eligible. A published work offers wit
 Historical heads lead with publication and keep remaining admitted commands under Other decisions. The Book
 editor fixes the work, offers just publication or withdrawal, and links to the Realm shelf after confirmation.
 
+**Find shelves in this partition** reads one [same-home inventory page](../../../../services/kernel/src/community/docs/book-placements.md#book-editor-same-home-placement-inventory).
+Use **Next page of shelves** even on an empty page. The last examined Realm may be concealed.
+Retry a failed page from the same private position or start again after expiry. Keep one page per
+Book, reader, credential and editor revision. Choosing a shelf always prepares that exact destination
+again. Known Realm IDs and addresses remain available independently of this list.
+
 ## Installed caller
 
 The installed generated `realms({realmId}).publications({subjectId}).preparation.get` owns the response contract. The

@@ -21,6 +21,8 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { AccountName, accountLabel } from './identity';
 import { MessageBodyField } from './conversation';
+import type { MessagingReturn } from './window';
+import { MessagingWindowReturn } from './window-return';
 import { messagingBodyLimit, type Conversation, type DirectDestination, type Member, type Recipient } from './model';
 
 type AccountMatch = Recipient & { destination?: DirectDestination };
@@ -216,6 +218,7 @@ export function MessagingStart({
   createGroup,
   invite,
   loadMore,
+  returns,
   loadingMore,
   loadError,
   existingDirect,
@@ -234,6 +237,7 @@ export function MessagingStart({
   createGroup: (title: string, recipients: readonly Recipient[]) => Promise<boolean>;
   invite: Invite;
   loadMore?: (() => void) | undefined;
+  returns?: MessagingReturn | undefined;
   loadingMore?: boolean;
   loadError?: boolean;
   existingDirect?: boolean;
@@ -421,7 +425,7 @@ export function MessagingStart({
                   </SelectContent>
                 </Select>
               </Field>
-            ) : !loadError && !loadMore ? (
+            ) : !loadError && !loadMore && !returns ? (
               <EmptyState title={copy.noGroups} density="compact" />
             ) : null
           ) : (
@@ -472,6 +476,7 @@ export function MessagingStart({
                 {working ? copy.working : isGroup ? copy.create : isInvite ? copy.inviteAction : copy.sendRequest}
               </Button>
             ) : null}
+            {isInvite && returns && <MessagingWindowReturn actions={returns} disabled={loadingMore || working} />}
             {isInvite && loadMore ? (
               <Button
                 type="button"

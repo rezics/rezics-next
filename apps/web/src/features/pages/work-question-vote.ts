@@ -17,6 +17,7 @@ import { QUESTION, isRatingQuestion, validRatingUnits, writeRatingVote, type Rat
 import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from '../../session/expected-reader';
 import type { SessionEnv } from '../../session/client';
 import type { RecordAudience } from '../../library/record-audience';
+import type { WorkRatingVisit } from './work-rating-sources';
 import { showcaseWorkKind } from './showcase-work/model';
 
 type Change = Readonly<
@@ -28,6 +29,7 @@ type Change = Readonly<
 
 export type WorkQuestionRequest = ExpectedReader & {
   releaseType?: ReleaseRatingType;
+  assigned?: true;
   subjectId: string;
   realmId: string;
   questionId: string;
@@ -50,6 +52,7 @@ function validate(input: WorkQuestionRequest) {
     !uuid.test(input.subjectId) ||
     !workRealmId(input.realmId) ||
     (input.releaseType !== undefined && !releaseRatingType(input.releaseType)) ||
+    (input.assigned !== undefined && (input.assigned !== true || input.releaseType !== undefined)) ||
     typeof input.questionId !== 'string' ||
     !uuid.test(input.questionId) ||
     input.questionId === QUESTION ||
@@ -86,11 +89,10 @@ export async function resolveWorkQuestionVote(
   signal: AbortSignal,
 ): Promise<WorkQuestionResult> {
   const { subjectId, realmId, questionId, scale, change, releaseType } = input;
-  // A release uses an explicit Realm directory selection. Never substitute the configured work question.
+  // Configuration only selects invitations. A directory choice is admitted by the current native definition.
   if (
-    releaseType === undefined
-      ? primaryWorkQuestion(workRatingAssignments(configured), realmId) !== questionId
-      : !releaseRatingType(releaseType)
+    (releaseType !== undefined && !releaseRatingType(releaseType)) ||
+    (input.assigned && primaryWorkQuestion(workRatingAssignments(configured), realmId) !== questionId)
   )
     return { kind: 'stale' };
   const options = {
@@ -158,13 +160,22 @@ export async function resolveWorkQuestionVote(
 
 /** A work question never takes the identity of an edition or episode. */
 export function workQuestionTarget(type: string | undefined, types: readonly string[] = []) {
+  return !!workQuestionDomain(type, types);
+}
+
+export function workQuestionDomain(
+  type: string | undefined,
+  types: readonly string[] = [],
+): WorkRatingVisit['domain'] | undefined {
   if (
     ratingTargetGrain(type) !== 'work' ||
     types.some((value) => value === 'bf:Instance' || value === 'schema:Episode')
   )
-    return false;
+    return;
+  if (type === 'rezics:CreativeAsset') return 'asset';
   const kind = showcaseWorkKind(type, types);
-  return type === 'rezics:CreativeAsset' || (kind !== undefined && kind !== 'book-series');
+  if (kind === 'visual-novel') return 'game';
+  if (kind === 'book' || kind === 'screen' || kind === 'game') return kind;
 }
 
 // The reader credential and the attempted private answer stay out of URLs and public query data.

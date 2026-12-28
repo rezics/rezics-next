@@ -1,3 +1,4 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { useDraftTargetReading } from './draft-target-reading';
 import { distinguishTargets } from './credit-fields';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -127,15 +128,15 @@ function GameItemControl({
                 ]
               : []
           }
-          search={async (text, signal) =>
+          search={mapPicker(search, (items) =>
             distinguishTargets(
-              (await search(text, signal)).filter((item) =>
+              items.filter((item) =>
                 item.types.some((type) =>
                   targetAdmitted ? targetAdmitted(property, type) : gameTarget(context.release, property, type),
                 ),
               ),
-            )
-          }
+            ),
+          )}
           onValueChange={(items) => {
             if (editAllowed && !editAllowed()) return;
             setPicked(items);

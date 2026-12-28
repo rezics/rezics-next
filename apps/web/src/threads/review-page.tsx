@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { firstCursorPage, nextCursorPage, type CursorPage } from '../search/visited-pages';
 
 type Cursor = string | null;
-type Address = { cursor: Cursor; predecessors: Cursor[] };
-type Page<Row> = { rows: Row[]; next: Cursor };
+type Address = readonly CursorPage[];
+type Page<Row> = { rows: Row[]; next: Cursor; incomplete?: boolean };
 type Read<Row> = (cursor: Cursor, signal: AbortSignal) => Promise<Page<Row>>;
 
-const first: Address = { cursor: null, predecessors: [] };
-const maxPredecessors = 8;
+const first = firstCursorPage();
 
 /** Retain a single admitted page while a replacement is pending or has failed. */
 export function useReviewPage<Row>(enabled: boolean, read: Read<Row>) {
@@ -21,10 +21,10 @@ export function useReviewPage<Row>(enabled: boolean, read: Read<Row>) {
   useEffect(() => {
     if (!pending) return;
     const abort = new AbortController();
-    void read(request.cursor, abort.signal).then(
+    void read(request.at(-1)?.cursor ?? null, abort.signal).then(
       (page) => {
         if (abort.signal.aborted) return;
-        if (page.next !== null && (page.next === request.cursor || request.predecessors.includes(page.next))) {
+        if (page.next !== null && (!page.next || !nextCursorPage(request, page.next))) {
           setSettled(request);
           return;
         }
@@ -40,25 +40,16 @@ export function useReviewPage<Row>(enabled: boolean, read: Read<Row>) {
 
   const address = accepted?.address ?? first;
   const next = accepted?.page.next ?? null;
-  const previous = address.predecessors.at(-1);
+  const forward = next ? nextCursorPage(address, next) : undefined;
   return {
     page: accepted?.page,
     pending,
     failed,
-    previous:
-      previous === undefined
-        ? undefined
-        : () => setRequest({ cursor: previous, predecessors: address.predecessors.slice(0, -1) }),
-    first: address.cursor === null ? undefined : () => setRequest({ ...first }),
-    next:
-      next === null
-        ? undefined
-        : () =>
-            setRequest({
-              cursor: next,
-              predecessors: [...address.predecessors, address.cursor].slice(-maxPredecessors),
-            }),
-    retry: () => setRequest({ ...request }),
+    previous: address.length > 1 ? () => setRequest(address.slice(0, -1)) : undefined,
+    // An expired continuation on the first Next still needs a route back to a fresh first page.
+    first: address.at(-1)?.cursor || (failed && request.at(-1)?.cursor) ? () => setRequest(firstCursorPage()) : undefined,
+    next: forward ? () => setRequest(forward) : undefined,
+    retry: () => setRequest([...request]),
   };
 }
 

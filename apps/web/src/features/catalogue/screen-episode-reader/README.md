@@ -55,6 +55,8 @@ The [navigation owner](navigation.ts) owns cursor, selection and bounded episode
 [session owner](../../../session/README.md) owns browser observations and address leases.
 
 Cost remains one replacing native episode page, `WORK_PARTS_PAGE_CAP`, a 1 MiB retained-page ceiling,
-an 8192-character opaque cursor and at most eight Previous addresses. Preparation adds no read, hydration,
+an 8192-character opaque cursor and eight recent addresses including the current one.
+Each address retains at most one [cycle checkpoint](../../../search/visited-pages.ts) of the same size.
+The oldest address leaves as the list advances. Preparation adds no read, hydration,
 prefetch, body copy or page scan. Current and episode regressions cover pending/ready preparation, native call
 counts, exact return admission, disclosure, Previous and later replacement; integrated execution is separate.

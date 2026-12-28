@@ -443,6 +443,7 @@ function NewThreadEditor({
       key={searchScope}
       expectedReader={lifetime.accountId}
       subjectId={subjectId}
+      subjectType={presetSubject === subjectId ? presetSubjectType : undefined}
       {...(board.realmId ? { realmId: board.realmId } : {})}
       themes={
         <ReviewThemePicker

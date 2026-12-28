@@ -1,3 +1,4 @@
+import type { WorkRatingVisit } from './work-rating-sources';
 import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
@@ -150,6 +151,7 @@ export const RatingControlContext = createContext<{
   returnTo: string;
   session: 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
   own: SubjectOwnRating | undefined;
+  reviews?: { domain: WorkRatingVisit['domain']; readOverall: () => void };
   ownRatingRetry?: OwnRatingRetry | undefined;
   binding?: SubjectPersonalLease;
   result?: SubjectRatingFormHint;

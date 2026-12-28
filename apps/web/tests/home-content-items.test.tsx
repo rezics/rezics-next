@@ -38,6 +38,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
   const root = createRoot(host as unknown as HTMLElement);
   const choices = createHomeKindChoices(async (cursor) => ({
     status: 'ready',
+    asOf: '2026-11-01T00:00:00Z',
     kinds: homeKindStoryPage(cursor),
   }));
   const mixed: HomeFeedResult = { state: 'ready', page: homeFeedStoryPage('en', true, 'mixed') };
@@ -172,6 +173,20 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     await act(async () => user.keyboard('{Enter}'));
     expect(filterButton.getAttribute('aria-expanded')).toBe('true');
     expect(selectValue(select)).toBe(kind.id);
+
+    const moveTypes = (label: string) =>
+      act(async () =>
+        user.click(
+          [...disclosure.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === label)!,
+        ),
+      );
+    await moveTypes(m.home_kinds_next());
+    expect(choices.snapshot().kinds?.next).toBeNull();
+    await moveTypes(m.library_collections_first_page());
+    expect(choices.snapshot().kinds?.values[0]?.id).toBe(kind.id);
+    expect(selectValue(select)).toBe(kind.id);
+    await moveTypes(m.home_kinds_next());
+    expect(choices.snapshot().kinds?.values[0]?.id).toBe(homeKindStoryPage('next').values[0]!.id);
 
     const partial: HomeFeedResult = { state: 'ready', page: homeFeedStoryPage('en', true, 'partial') };
     await act(async () => root.render(<ComposedHome result={partial} />));

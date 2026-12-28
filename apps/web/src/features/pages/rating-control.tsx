@@ -186,7 +186,7 @@ export function RatingControlView({
   onClear: () => void;
   nativeFallback?: boolean;
   personalQuestion?: boolean;
-  /** Only for a bounded list of points on a validated question. */
+  /** Bounded, validated points. Shared Work questions use stars, personal and release questions use radios. */
   discrete?: boolean;
   allowClear?: boolean;
   hideValue?: boolean;
@@ -202,7 +202,8 @@ export function RatingControlView({
   const [draft, setDraft] = useState<number | null>(state.kind === 'ready' ? state.units : null);
   const editing = useRef(false);
   const cover = useContext(CoverRatingContext);
-  const stars = isStarRating(question);
+  const customWork = discrete && !personalQuestion && question.grain === 'work' && question.id !== QUESTION;
+  const stars = isStarRating(question) || customWork;
   const defaultAudience = useRecordDefault('rating');
   const [initialAudience] = useState(defaultAudience);
   const savedAudience =
@@ -289,6 +290,10 @@ export function RatingControlView({
   const sliderValue =
     value ?? scale.min + Math.floor((scale.max - scale.min) / scale.displayStep / 2) * scale.displayStep;
   const displayNumber = voteDisplayNumber(locale, question);
+  const scaleLabel = m.rating_native_scale(
+    { min: displayNumber.min, max: displayNumber.max, step: displayNumber.step },
+    options,
+  );
   const display = (units: number | null) =>
     units === null
       ? m.subject_rating_control_unrated({}, options)
@@ -356,6 +361,12 @@ export function RatingControlView({
             >
               {question.label}
             </label>
+            {customWork && !hideValue && state.units !== null && !unchanged && (
+              <p className="text-sm tabular-nums">
+                {m.work_rating_saved({ score: display(state.units) }, options)} ·{' '}
+                {audienceLabel(savedAudience, options)}
+              </p>
+            )}
             <StarRating
               id={inputId}
               label={question.label}
@@ -363,10 +374,8 @@ export function RatingControlView({
               disabled={locked}
               locale={locale}
               unrated={m.subject_rating_control_unrated({}, options)}
-              scaleLabel={m.rating_native_scale(
-                { min: displayNumber.min, max: displayNumber.max, step: displayNumber.step },
-                options,
-              )}
+              scaleLabel={scaleLabel}
+              {...(customWork && { literalScale: scale })}
               onChange={choose}
             />
           </>
@@ -375,18 +384,9 @@ export function RatingControlView({
             <legend id={labelId} className="sr-only">
               {question.label}
             </legend>
-            {!hideValue && !personalQuestion && question.grain === 'work' && state.units !== null && !unchanged && (
-              <p className="text-sm tabular-nums">
-                {m.work_rating_saved({ score: display(state.units) }, options)} ·{' '}
-                {audienceLabel(savedAudience, options)}
-              </p>
-            )}
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span id={scaleId} className="text-sm text-muted-foreground tabular-nums">
-                {m.rating_native_scale(
-                  { min: displayNumber.min, max: displayNumber.max, step: displayNumber.step },
-                  options,
-                )}
+                {scaleLabel}
               </span>
               <output
                 aria-live="polite"
@@ -477,10 +477,7 @@ export function RatingControlView({
               </Slider.Control>
             </Slider.Root>
             <p id={scaleId} className="text-xs text-muted-foreground tabular-nums">
-              {m.rating_native_scale(
-                { min: displayNumber.min, max: displayNumber.max, step: displayNumber.step },
-                options,
-              )}
+              {scaleLabel}
             </p>
           </>
         )}

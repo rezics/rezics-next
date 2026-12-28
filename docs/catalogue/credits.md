@@ -20,11 +20,15 @@ current name and destination of the credited person or organization. Show a dist
 part, language, affiliated team or dates only when supplied on that statement. Never infer an employer from a
 person's biography, a dub from the work language, or a performer from a character appearance.
 
-The template declares the supported roles. Its forward directory uses the current disclosed Subject previews
-and positive relation counts to keep populated roles, retaining explicit node and continuation requests.
-Missing counts are unknown. No role scan or per-person read is needed. A healthy empty overview omits the
-Credits entry. A direct visit with no results gives one page-level message. Hide a completed empty first
-window and its directory link. A cursor, a page still catching up, a positive count, a protected row or a read
+The template declares the supported roles. Keep the overview compact. When an empty preview lacks a
+count, keep **Credits** reachable without a total. Twelve unavailable people can precede a readable
+thirteenth credit. Confirmed empty previews can still omit the link.
+
+The [directory](../../packages/composition/components.md) initially reads roles with disclosed previews
+or positive counts. Open **Role** to choose another configured role for this Type. A role link does
+not imply a credit. The choice reads that role's first page and retains the existing Context. A direct
+visit with no results gives one page-level message. Hide a completed empty first window and its directory
+link. A cursor, a page still catching up, a positive count, a protected row or a read
 failure retains its own continuation, disclosure or recovery. Editing still offers admitted roles with no rows.
 
 Keep the Credits heading and one compact order selector. Each role gets a separated row with its

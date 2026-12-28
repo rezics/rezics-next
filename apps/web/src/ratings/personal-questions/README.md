@@ -31,6 +31,17 @@ selection. To refresh a live ranking after edits, reopen the question from the b
 the current destination, its own score, change time and original reference. Rating has no historical
 title to offer. A series can retain a previously valid answer after a type correction.
 
+## Find a question on a book
+
+The [book dialog](../../features/pages/personal-questions.tsx) starts with a single page of questions
+and their answers on this book. With directory access, search by the beginning of a question name.
+The private directory returns only definitions for the selected state. Choose one by its meaning and
+reference to read that exact answer on this book. Going back reads the same filtered page again.
+Changing between active and retired questions keeps the prefix and starts from the beginning.
+Clearing the search restores the book's answer list. A reader without directory access can still
+browse the book's own questions when admitted. [The book example](../../stories/book/works/personal-rating-search.stories.tsx)
+uses two identical names on separate pages and a saved zero on the second page.
+
 ## A saved change after a book merges
 
 A reader can open a book, start adding a criterion and finish after the book has merged.

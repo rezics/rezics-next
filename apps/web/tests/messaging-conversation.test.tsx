@@ -68,6 +68,72 @@ test('a lost decision response requires a status read and never replays the deci
   }
 });
 
+test('a deep conversation directory advances, retries and refreshes without replaying its prefix', async () => {
+  const dom = installPostReadingDom();
+  const { createRoot } = await import('react-dom/client');
+  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { useMessagingWindow } = await import('../src/messaging/window');
+  const cache = new QueryClient();
+  const root = createRoot(document.body.appendChild(document.createElement('div')));
+  const calls: (string | null)[] = [];
+  let fail = false;
+  function Directory() {
+    const pages = useMessagingWindow(['messaging', 'visit', 'list'], async (cursor) => {
+      calls.push(cursor);
+      const index = Number(cursor);
+      if (fail) return { kind: 'unavailable' as const };
+      return { kind: 'ready' as const, data: { items: [index], next: index === 6 ? null : String(index + 1) } };
+    });
+    reader = pages;
+    return null;
+  }
+  let reader: ReturnType<typeof useMessagingWindow<{ items: number[]; next: string | null }>>;
+  const rows = () => reader.data.flatMap((page) => page.items);
+  const settle = async (matches: () => boolean) => {
+    for (let i = 0; i < 50 && !matches(); i++)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+    expect(matches()).toBe(true);
+  };
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={cache}>
+          <Directory />
+        </QueryClientProvider>,
+      ),
+    );
+    await settle(() => rows().length === 1);
+    for (let page = 1; page <= 5; page++) {
+      await act(async () => reader.more());
+      await settle(() => rows().at(-1) === page);
+    }
+    expect(rows()).toEqual([2, 3, 4, 5]);
+    fail = true;
+    await act(async () => reader.more());
+    await settle(() => reader.olderError);
+    expect(rows()).toEqual([2, 3, 4, 5]);
+    fail = false;
+    await act(async () => reader.more());
+    await settle(() => !reader.hasMore);
+    expect(rows()).toEqual([3, 4, 5, 6]);
+    calls.length = 0;
+    await act(async () => {
+      await reader.refresh();
+    });
+    expect(calls).toEqual(['3', '4', '5', '6']);
+    await act(async () => reader.returns!.newer!());
+    await settle(() => rows()[0] === 2);
+    await act(async () => reader.returns!.latest());
+    await settle(() => rows()[0] === 0);
+  } finally {
+    await act(async () => root.unmount());
+    cache.clear();
+    await dom.restore();
+  }
+});
+
 const history: ChatHistoryProps = {
   conversationId: 'thread',
   viewerAccountId: 'reader',

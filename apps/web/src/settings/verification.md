@@ -40,6 +40,11 @@ identity, recovery and term selection in the [verification core](verification-co
 search operation. Use the supplied `SettingsAmbient` clock, identity and timer
 for recovery. A suggestion retry belongs to this Settings visit.
 
+Search by name or paste a Subject ID or site link. Use the identifier beside each name to
+distinguish people and organizations with the same label. Only the exact Person and Organization
+types can pass [Semantic verification](../../../../services/kernel/src/semantic/docs/agents.md).
+An inherited type alone cannot satisfy the account agent's matching-kind requirement.
+
 Use a subject name only when the returned ID matches the request. Without a readable name,
 show the short ID from the application beside its catalogue link. Refreshing the application
 checks the private decision. An approved applicant can
@@ -60,8 +65,8 @@ Approval alone does not establish a current public link.
 
 ### Cost: admitted Subject suggestion
 
-- Touches: one `GET /v1/subjects:suggest` at limit 8 for the current 100-code-unit term, then one active-definition digest and one matching release read only when that page is nonempty. Ineligible types are dropped in memory. A newer term aborts the previous search.
-- Bound: at most one in-flight suggestion read, at most eight returned subjects, no shared cache across sessions. Empty native pages skip eligibility. Unavailable eligibility is a retryable failure, never an empty catalogue.
+- Name lookup applies the two allowed types in `GET /v1/subjects:suggest` before the eight-result limit. Send at most 64 complete code points from the 100-code-unit field. A nonempty page requires one active digest and matching release read. Empty suggestions describe this prefix only.
+- A pasted link is parsed locally. Its ID uses the same authenticated client for the active release, Search admission and one exact Subject read. Refuse redirects, changed identity and types outside the predicate. A newer term cancels the previous lookup. Keep one active request and up to eight results without a shared session cache.
 - Growth check: Search Suggest (`test/search/service.test.ts` “typeahead suggests only subjects that pass the final check”; `test/search/disclosure.test.ts` “partitions are read once each with bounded concurrency”; `test/semantic/growth-search-source.test.ts` Source snapshot bounds). Eligibility uses Semantic `test/semantic/growth-definitions.test.ts` “Active definition lookup stays within its bound as D grows” and “Definition read stays within its bound as D grows”. Settings adds no Settings-owned native growth suite.
 
 ### Cost: request and withdraw commands

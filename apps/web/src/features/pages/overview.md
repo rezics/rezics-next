@@ -65,15 +65,20 @@ to the first page with the same filters on continuation. Keep the Global chart i
 On Back from a review in either Overview or Reviews, restore the matching row's title or untitled link.
 If it disappeared or became ambiguous, return to the section heading.
 
-The [score comparison](../../../../../docs/catalogue/scores.md#scores-on-pages) reads the standard Work
-question for Global, the configured media Realm and up to three admitted Realm choices. A selected
-figure owns its own distribution. Expanded comparison and personal controls retain their existing providers.
+[Overview](work-ratings.tsx) leads with the standard Work question. A Realm visit can show
+that Realm's admitted overall figure. Keep the short review preview and a route to Reviews.
+[Advanced ratings](advanced-ratings.tsx) on Reviews opens on demand. The first visit reads one
+directory page or the current Realm. Choosing a community reads its overall result and the first
+eligible question page. Only the selected question needs an aggregate and personal answer.
+Compare the same overall scale with Global. Keep the public review filters independent of voting.
 
 `WORK_RATING_SOURCES` is an optional Web binding. Its `press` object maps a domain to a Realm UUID.
-Its `questions` object maps a Realm UUID to an additional active Work question owned by that Realm.
-Candidate sources come from the route and a bounded subscription read. Only current native question,
-Realm and aggregate responses supply scores. A separately authorized Realm name can still link to
-reviews without a score. Viewer replacement retires results and outstanding reads.
+Its `questions` object can nominate one additional Work question per Realm for the optional invitation.
+Use one draw per visit. Start in the current Realm, otherwise sample the first twenty follows and
+the configured press. With no nomination, sample up to twenty active Work questions there.
+A refused or empty choice needs no replacement. [Discovery](work-rating-directory.ts) has its own
+current-reader checks, search, exact addresses and continuation independent of that sample.
+Keep the last choice and query on return. Retire work and answers when the viewer changes.
 
 ### Read a complete page in context
 
@@ -134,11 +139,11 @@ a Book stages the change until the reader saves. A script-free form offers expli
 the existing audience or defaulting a new score to private. Retrying an uncertain command reuses the
 original audience and key. Reviews continue to cite only an explicitly selected answer.
 
-The [community question](work-question-answer.tsx) opens from its disclosed source in
-[WorkRatings](work-ratings.tsx). The [source read](work-rating-sources-read.ts) requires a separately
-disclosed Realm label even at zero votes. Only opening the question requests a personal answer.
-The [command](work-question-vote.ts) checks the configured Realm, active work definition, exact work
-and current reader before using the ordinary native vote and [original-pair readback](../../ratings/own-votes/readback.ts).
+The [community question](work-question-answer.tsx) opens from Reviews or an invitation.
+The [source read](work-rating-sources-read.ts) requires a separately disclosed Realm label even at
+zero votes. The [command](work-question-vote.ts) checks the active definition, Realm, exact work
+and current reader before using the native vote and [original-pair readback](../../ratings/own-votes/readback.ts).
+Only an invitation tied to a configured nomination needs to recheck that nomination.
 The standard observation header and script-free cover form stay specific to the standard question.
 See [the two-question book example](../../stories/book/works/ratings-and-reviews.stories.tsx)
 and [source and target cases](../../../tests/work-rating-sources.test.ts).

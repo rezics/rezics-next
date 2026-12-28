@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { followListQuery, getFollowList } from '../../library/follow-transport';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
-import type { RatingQuestion } from '../../ratings/question-contract';
+import { readQuestionDirectory } from './home-feed-questions';
 import { QUESTION } from '../../ratings/question-ids';
 import {
   activeWorkQuestion,
@@ -11,17 +11,22 @@ import {
   workRealmId,
 } from '../../ratings/work-sources-config';
 import type { WorkRatingInput } from './work-rating-sources-actions';
-import type { WorkRatingSource, WorkRatingSources } from './work-rating-sources';
+import type { WorkRatingSources } from './work-rating-sources';
 import { readPreparedRatingPopulations } from './subject-rating-populations';
 import { isRatingQuestion, preparedRatingReader } from './subject-ratings';
 
 type RatingEnv = Partial<SessionEnv> & { WORK_RATING_SOURCES?: string };
 
-async function followedRealms(client: KernelClient, authorization: string, signal: AbortSignal): Promise<string[]> {
+export async function followedRealmPage(
+  client: KernelClient,
+  authorization: string,
+  signal: AbortSignal,
+  cursor?: string,
+) {
   try {
-    const page = await getFollowList(client, authorization, followListQuery(undefined, 20, 'realm'), signal);
-    if (page.status !== 200 || !page.data || !('follows' in page.data)) return [];
-    return page.data.follows.flatMap((edge) => {
+    const page = await getFollowList(client, authorization, followListQuery(cursor, 20, 'realm'), signal);
+    if (page.status !== 200 || !page.data || !('follows' in page.data) || page.data.follows.length > 20) return null;
+    const ids = page.data.follows.flatMap((edge) => {
       if (
         edge.state !== 'following' ||
         edge.targetType !== 'realm' ||
@@ -35,9 +40,10 @@ async function followedRealms(client: KernelClient, authorization: string, signa
       const id = workRealmId(edge.destination.realmId);
       return id ? [id] : [];
     });
+    return { ids: [...new Set(ids)], next: page.data.next ?? null };
   } catch {
     signal.throwIfAborted();
-    return [];
+    return null;
   }
 }
 
@@ -57,81 +63,83 @@ export async function readFeaturedWorkRatings(
   if (reader !== input.expectedReader) return null;
   const configured = workRatingAssignments(env.WORK_RATING_SOURCES);
   const pressId = workRealmId(configured.press?.[input.domain]);
-  const followed = authorization ? await followedRealms(client, authorization, signal) : [];
-  signal.throwIfAborted();
-  const candidates = [...new Set([input.realm, ...followed])]
-    .filter((id): id is string => !!id && id !== pressId)
-    .slice(0, 6);
-  const groups = new Map<string, string[]>();
-  const ids = pressId ? [pressId, ...candidates] : candidates;
-  if (ids.length) groups.set(QUESTION, ids);
-  for (const id of ids) {
-    const question = primaryWorkQuestion(configured, id);
-    if (!question || question === QUESTION) continue;
-    const group = groups.get(question) ?? [];
-    group.push(id);
-    groups.set(question, group);
-  }
-  const sources = new Map<string, WorkRatingSource>();
-  const questions = new Map<string, WorkRatingSource>();
-  const places = new Map<string, { id: string; name: string }>();
+  const sources: WorkRatingSources = { subjectId: input.subjectId };
   const headers = authorization ? { authorization } : {};
-  await Promise.all(
-    [...groups].map(async ([questionId, selected]) => {
-      try {
-        const [metadata, populations] = await Promise.all([
-          client['rating-questions']({ questionId })
-            .get({ headers, fetch: { signal } })
-            .catch(() => null),
-          readPreparedRatingPopulations(
-            client,
-            request,
-            { id: input.subjectId, locale: input.locale, expectedReader: reader, question: questionId, selected },
-            reader,
-            authorization,
-          ),
-        ]);
-        signal.throwIfAborted();
-        if (populations.result.kind !== 'ready') return;
-        // These names come from authorized Realm reads, even when there are no ratings.
-        if (questionId === QUESTION)
-          for (const { id, name } of populations.result.value.items) places.set(id, { id, name });
-        if (metadata?.status !== 200 || !isRatingQuestion(metadata.data, questionId) || metadata.data.grain !== 'work')
-          return;
-        const question: RatingQuestion = metadata.data;
-        if (question.lifecycle?.state === 'retired') return;
-        for (const item of populations.result.value.items) {
-          if (question.id !== QUESTION && (question.realmId !== item.id || question.lifecycle?.state !== 'active'))
-            continue;
-          const answerable = activeWorkQuestion(question, item.id);
-          // A disclosed question can receive its first answer. Population labels were authorized separately.
-          if (item.figure.kind !== 'ready' || (!answerable && item.figure.value.count === 0)) continue;
-          const figure = item.figure.value;
-          if (figure.mean !== undefined && (figure.mean < question.scale.min || figure.mean > question.scale.max))
-            continue;
-          (questionId === QUESTION ? sources : questions).set(item.id, {
-            id: item.id,
-            name: item.name,
-            question,
-            figure,
-            ...(answerable ? { answerTarget: input.subjectId } : {}),
-          });
-        }
-      } catch {
-        signal.throwIfAborted();
-      }
-    }),
-  );
-  const visible = candidates.filter((id) => sources.has(id) || questions.has(id)).slice(0, 3);
-  if (pressId) visible.push(pressId);
-  return {
-    subjectId: input.subjectId,
-    questions: visible.flatMap((id) => questions.get(id) ?? []),
-    places: ids
-      .filter((id) => !sources.has(id) && !questions.has(id))
-      .flatMap((id) => places.get(id) ?? [])
-      .slice(0, 3),
-    press: pressId ? (sources.get(pressId) ?? null) : null,
-    realms: visible.flatMap((id) => (id === pressId ? [] : (sources.get(id) ?? []))),
+  const population = async (id: string, question: string) => {
+    const { result } = await readPreparedRatingPopulations(
+      client,
+      request,
+      { id: input.subjectId, locale: input.locale, expectedReader: reader, question, selected: [id] },
+      reader,
+      authorization,
+    );
+    return result.kind === 'ready' ? result.value.items.find((item) => item.id === id) : undefined;
   };
+
+  async function context(id: string) {
+    const [item, definition] = await Promise.all([
+      population(id, QUESTION),
+      client['rating-questions']({ questionId: QUESTION })
+        .get({ headers, fetch: { signal } })
+        .catch(() => null),
+    ]);
+    if (!item) return;
+    sources.place = { id, name: item.name };
+    if (
+      item.figure.kind !== 'ready' ||
+      !item.figure.value.count ||
+      definition?.status !== 200 ||
+      !isRatingQuestion(definition.data) ||
+      definition.data.grain !== 'work' ||
+      definition.data.lifecycle?.state === 'retired'
+    )
+      return;
+    sources.contextual = { id, name: item.name, figure: item.figure.value, question: definition.data };
+  }
+
+  async function invitation() {
+    // Sample a bounded source window before hydration. The Reviews directory owns complete discovery.
+    const followed = authorization && !input.realm ? await followedRealmPage(client, authorization, signal) : null;
+    const pool = input.realm ? [input.realm] : [...new Set([...(followed?.ids ?? []), ...(pressId ? [pressId] : [])])];
+    const position = input.draw * pool.length;
+    const id = pool[Math.floor(position)];
+    if (!id) return;
+    const assigned = primaryWorkQuestion(configured, id);
+    if (!assigned) return;
+    const pick = async () => {
+      if (assigned !== QUESTION) {
+        const definition = await client['rating-questions']({ questionId: assigned }).get({
+          headers,
+          fetch: { signal },
+        });
+        return definition.status === 200 && isRatingQuestion(definition.data, assigned) ? definition.data : undefined;
+      }
+      const result = await readQuestionDirectory(client, undefined, authorization ?? undefined, signal, id, {
+        grain: 'work',
+      });
+      if (result.status !== 'ready') return;
+      const available = result.page.ratingQuestions.filter((row) => activeWorkQuestion(row, id));
+      return available[Math.floor((position % 1) * available.length)];
+    };
+    const question = await pick();
+    if (!question || !activeWorkQuestion(question, id)) return;
+    const item = await population(id, question.id);
+    if (item?.figure.kind !== 'ready') return;
+    const figure = item.figure.value;
+    if (figure.mean !== undefined && (figure.mean < question.scale.min || figure.mean > question.scale.max)) return;
+    sources.prompt = {
+      id,
+      name: item.name,
+      question,
+      figure,
+      answerTarget: input.subjectId,
+      ...(assigned !== QUESTION ? { assigned: true } : {}),
+    };
+  }
+  await Promise.all([
+    input.realm ? context(input.realm) : undefined,
+    invitation().catch(() => signal.throwIfAborted()),
+  ]);
+  signal.throwIfAborted();
+  return sources;
 }

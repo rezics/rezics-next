@@ -9,6 +9,8 @@ import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { XIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { locales } from '../paraglide/runtime.js';
+import { ResourceDetails } from '../resource-details';
+import { IdentifierDetail } from '../resource-identifier';
 import { useSubjectLabels, type Labels } from '../subject/public-labels';
 import { bookCountNumber } from '../subject/book-length';
 import type { BookTagDraft } from './book-tag-draft';
@@ -127,19 +129,21 @@ export function useBookTagLabels(tags: readonly BookTag[], enabled: boolean) {
 }
 
 export function MoreFilters({
+  hidden,
   compact,
   reveal,
   options,
   children,
 }: {
   compact: boolean;
+  hidden?: boolean;
   reveal: boolean;
   options: Options;
   children: ReactNode;
 }) {
   if (!compact) return children;
   return (
-    <details open={reveal} className="min-w-0 border-t border-border/60 pt-2">
+    <details hidden={hidden} open={reveal} className="min-w-0 border-t border-border/60 pt-2">
       <NativeDisclosureSummary className="ui-touch-target cursor-pointer content-center text-sm font-medium">
         {m.search_book_other_filters({}, options)}
       </NativeDisclosureSummary>
@@ -284,6 +288,7 @@ function CountRange({
 }
 
 type BookTagCriteriaProps = {
+  tagOnly?: boolean;
   tagDraft: BookTagDraft;
   condition: FilterDocument | undefined;
   lookup: ConditionConceptLookup;
@@ -294,6 +299,7 @@ type BookTagCriteriaProps = {
 };
 
 export function BookTagCriteria({
+  tagOnly = false,
   tagDraft,
   condition,
   lookup,
@@ -304,32 +310,69 @@ export function BookTagCriteria({
 }: BookTagCriteriaProps) {
   const selection = bookConditions(condition);
   const label = tagLabels(selection.tags, labels, options);
+  // A revisited filter has no candidate list. Inspect only the names disclosed for this public search.
+  const inspectable = lookup.enabled && !lookup.blocked ? selection.tags.filter(({ id }) => labels.has(id)) : [];
 
   return (
     <div className="min-w-0 space-y-2">
-      <h3 className="text-sm font-medium">{m.search_book_tags({}, options)}</h3>
-      <p className="text-xs leading-relaxed text-muted-foreground">{m.search_book_tags_help({}, options)}</p>
-      {selection.tags.length > 0 && (
-        <ul className="flex min-w-0 flex-wrap gap-1.5">
-          {selection.tags.map((tag) => {
-            const value = label(tag);
-            return (
-              <li key={tag.index} className="min-w-0 max-w-full">
-                <Button
-                  type="button"
-                  variant={tag.excluded ? 'outline' : 'secondary'}
-                  size="sm"
-                  className="ui-touch-target h-auto max-w-full whitespace-normal text-start"
-                  aria-label={m.refinement_remove({ value }, options)}
-                  onClick={() => onCondition(selection.without(tag.index))}
-                >
-                  <span className="min-w-0 wrap-anywhere">{value}</span>
-                  <XIcon aria-hidden="true" />
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+      {!tagOnly && (
+        <>
+          <h3 className="text-sm font-medium">{m.search_book_tags({}, options)}</h3>
+          <p className="text-xs leading-relaxed text-muted-foreground">{m.search_book_tags_help({}, options)}</p>
+        </>
+      )}
+      {!tagOnly && selection.tags.length > 0 && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <ul role="list" className="contents">
+            {selection.tags.map((tag) => {
+              const value = label(tag);
+              return (
+                <li key={tag.index} className="min-w-0 max-w-full">
+                  <Button
+                    type="button"
+                    variant={tag.excluded ? 'outline' : 'secondary'}
+                    size="sm"
+                    className="ui-touch-target h-auto max-w-full whitespace-normal text-start"
+                    aria-label={m.refinement_remove({ value }, options)}
+                    onClick={() => onCondition(selection.without(tag.index))}
+                  >
+                    <span className="min-w-0 wrap-anywhere">{value}</span>
+                    <XIcon aria-hidden="true" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+          {inspectable.length > 0 && (
+            <ResourceDetails
+              label={m.subject_details({}, options) + ' · ' + m.search_book_tags({}, options)}
+              locale={options.locale}
+            >
+              {inspectable.map((tag) => {
+                const title = label(tag);
+                return (
+                  <section key={tag.index} aria-label={title} className="min-w-0 space-y-2">
+                    <h3 className="font-medium wrap-anywhere">{title}</h3>
+                    <dl className="min-w-0 space-y-1 text-sm">
+                      <IdentifierDetail
+                        label={m.bd_names_concept({}, options)}
+                        value={tag.id}
+                        locale={options.locale}
+                      />
+                      {labels.has(tag.scheme) && (
+                        <IdentifierDetail
+                          label={m.condition_concept_scheme({}, options)}
+                          value={tag.scheme}
+                          locale={options.locale}
+                        />
+                      )}
+                    </dl>
+                  </section>
+                );
+              })}
+            </ResourceDetails>
+          )}
+        </div>
       )}
       <ConditionConceptPicker
         value={{ statement: { property: bookKeywords, in: [] } }}
@@ -340,6 +383,7 @@ export function BookTagCriteria({
         onChange={onCondition}
         tagDraft={{
           ...tagDraft,
+          tagOnly,
           matching: selection.matching,
           add(tag) {
             const selected = new Set(selection.tags.flatMap(({ id, scheme }) => [id, scheme]));
@@ -370,16 +414,16 @@ export function BookCriteria({
   onRange(property: BookCount, value: RangeDraft): void;
   accessHint: boolean;
 }) {
-  const { options } = tagProps;
+  const { options, tagOnly } = tagProps;
   const columns =
     counts.includes(bookCharacters) && characterUnits(bookCharacters, options)
       ? '@min-[21rem]/length:grid-cols-[6.25rem_repeat(2,minmax(0,1fr))_auto]'
       : '@min-[21rem]/length:grid-cols-[minmax(0,0.85fr)_repeat(2,minmax(0,1fr))_auto]';
   return (
     <section className="min-w-0 space-y-4" data-book-criteria aria-label={m.books_catalogue_title({}, options)}>
-      {accessHint && <p className="text-sm text-muted-foreground">{m.search_book_access({}, options)}</p>}
+      {accessHint && !tagOnly && <p className="text-sm text-muted-foreground">{m.search_book_access({}, options)}</p>}
       {counts.length > 0 && (
-        <div className="@container/length" role="group" aria-label={m.search_book_counts({}, options)}>
+        <div hidden={tagOnly} className="@container/length" role="group" aria-label={m.search_book_counts({}, options)}>
           <div className={`grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))_auto] gap-x-1.5 gap-y-2 ${columns}`}>
             <span className="hidden text-sm font-medium wrap-anywhere @min-[21rem]/length:block">
               {m.search_book_counts({}, options)}

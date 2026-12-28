@@ -328,6 +328,84 @@ describe('Search Concept conditions', () => {
     expect(responses).toHaveLength(0);
   });
 
+  it('continues a one-character search past eight namesakes and retries the requested page before selection', async () => {
+    const choices = Array.from({ length: 9 }, (_, index) => ({
+      id: '018f0000-0000-7000-8001-00000000000' + (index + 1),
+      type: 'app:Genre',
+      labels: { en: '猫' },
+      summary: null,
+    }));
+    const last = choices[8]!;
+    const types = { 'app:Genre': { en: 'Genre' } };
+    const reads: URLSearchParams[] = [];
+    let preparing = true;
+    const fetcher: typeof fetch = async (input) => {
+      const params = new URL(String(input), 'https://search.test').searchParams;
+      reads.push(params);
+      if (params.has('concept'))
+        return Response.json({
+          status: 'ready',
+          id: last.id,
+          label: '猫',
+          schemes: [{ id: schemeId, label: 'Settings' }],
+        });
+      if (params.has('match')) return Response.json({ subjects: [last], types, next: null });
+      if (!params.has('page'))
+        return Response.json({
+          subjects: choices.slice(0, 8),
+          types,
+          as_of: '2026-11-05T00:00:00.000Z',
+        });
+      if (!params.has('cursor')) return Response.json({ subjects: choices.slice(0, 8), types, next: 'more-cats' });
+      if (preparing) {
+        preparing = false;
+        return Response.json({ code: 'index_not_ready' }, { status: 503 });
+      }
+      return Response.json({ subjects: [last], types, next: null });
+    };
+    await mountedConceptForm(fetcher, async (host, render) => {
+      await render(createElement(ConceptForm, { onApplied() {}, onSubmit() {} }));
+      await clickButton(host, 'Add Concept');
+      await changeInput(host, '猫');
+      await settle(host);
+      expect(host.querySelectorAll('ul li')).toHaveLength(8);
+      expect(host.ownerDocument.activeElement === host.querySelector('input')).toBe(true);
+      expect(reads).toHaveLength(1);
+      await clickButton(host, m.condition_concept_browse());
+      await settle(host);
+      expect(host.ownerDocument.activeElement === host.querySelector('ul[tabindex]')).toBe(true);
+      await act(async () => {
+        const next = host.querySelector<HTMLButtonElement>('button[title="' + m.prq_next() + '"]')!;
+        next.focus();
+        next.click();
+      });
+      await settle(host);
+      expect(host.textContent).toContain(m.condition_concept_search_preparing());
+      await clickButton(host, 'Retry Concept search');
+      await settle(host);
+      expect(reads.map((params) => params.get('cursor'))).toEqual([null, null, 'more-cats', 'more-cats']);
+      expect(
+        reads.every(
+          (params) =>
+            params.get('q') === '猫' &&
+            params.get('filter') === retryLookup.filter &&
+            params.get('digest') === retryLookup.releaseDigest,
+        ),
+      ).toBe(true);
+      expect(host.ownerDocument.activeElement === host.querySelector('ul[tabindex]')).toBe(true);
+      expect(host.querySelector('ul[tabindex]')?.textContent).toContain('009');
+      await clickButton(host, '猫');
+      await settle(host);
+      expect(reads.at(-1)?.get('concept')).toBe(last.id);
+      await changeInput(host, '/en/subjects/' + last.id + '/cat?draft=private');
+      await settle(host);
+      const exact = reads.at(-1)!;
+      expect(exact.get('match')).toBe(last.id);
+      expect(exact.has('q')).toBe(false);
+      expect(exact.toString()).not.toContain('private');
+    });
+  });
+
   it('recovers the mounted query and exact Concept reads without changing the query or selected identity', async () => {
     let queryReads = 0;
     let referenceReads = 0;

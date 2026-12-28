@@ -29,10 +29,16 @@ const introductions = [
 const as_of = '2026-12-19T00:00:00Z';
 const scheme = { id: '018f0000-0000-7000-8000-000000000011', label: 'Themes' };
 const setting = { id: '018f0000-0000-7000-8000-000000000012', label: 'Settings' };
+const namesakes = Array.from({ length: 9 }, (_, index) => ({
+  id: '018f0000-0000-7000-8001-00000000000' + (index + 1),
+  label: '猫',
+  schemes: [index === 8 ? setting : scheme],
+}));
 const tags = [
   { id: '018f0000-0000-7000-8000-000000000021', label: 'Journeys', schemes: [scheme] },
   { id: '018f0000-0000-7000-8000-000000000022', label: 'Deserts', schemes: [scheme, setting] },
   { id: '018f0000-0000-7000-8000-000000000023', label: 'Friendship', schemes: [scheme] },
+  ...namesakes,
 ];
 
 /** A plain title finds two namesakes. Combined filters reach a terminal empty page. */
@@ -51,15 +57,22 @@ function prepareBooks(changeDuringPreview = false) {
       const concept = tags.find(({ id }) => id === url.searchParams.get('concept'));
       if (concept) return Response.json({ status: 'ready', ...concept });
       const query = url.searchParams.get('q')?.toLowerCase() ?? '';
-      const subjects = tags
-        .filter(({ label }) => label.toLowerCase().includes(query))
-        .map(({ id, label }) => ({
-          id,
-          type: 'skos:Concept',
-          labels: { en: label },
-          summary: null,
-        }));
-      return Response.json({ subjects, as_of, types: { 'skos:Concept': { en: 'Tag' } } });
+      const match = url.searchParams.get('match');
+      const paged = url.searchParams.has('page');
+      const offset = url.searchParams.get('cursor') === 'more-cats' ? 8 : 0;
+      const matching = tags.filter(({ id, label }) => (match ? id === match : label.toLowerCase().includes(query)));
+      const subjects = matching.slice(offset, offset + 8).map(({ id, label }) => ({
+        id,
+        type: 'skos:Concept',
+        labels: { en: label },
+        summary: null,
+      }));
+      const types = { 'skos:Concept': { en: 'Tag' } };
+      return Response.json(
+        paged || match
+          ? { subjects, next: offset + 8 < matching.length ? 'more-cats' : null, types }
+          : { subjects, as_of, types },
+      );
     }
     if (url.origin === storyKernelOrigin) {
       if (url.pathname === '/v1/hostedCatalogues/openings' && request.method === 'GET') {
@@ -149,7 +162,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open Length & tags or choose Edit search in Search options. In Chinese, select 万字 or 萬字 and enter 80 and 120.5 for 800,000 to 1,205,000 characters. Try Journeys, Friendship and Deserts. Deserts has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
+          'Open Length & tags or choose Edit search in Search options. In Chinese, select 万字 or 萬字 and enter 80 and 120.5 for 800,000 to 1,205,000 characters. Try Journeys, Friendship and Deserts. Enter 猫 and choose Search all matches, then Next to find the ninth tag in Settings. Paste 018f0000-0000-7000-8001-000000000009 to reach it directly. Deserts has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
       },
     },
   },
@@ -186,6 +199,96 @@ export const Namesakes: Story = {
     await expect(page.getByRole('button', { name: m.search_edit_criteria() })).toBeVisible();
     await expect(page.getByText(m.search_analysis())).toBeVisible();
     await userEvent.click(options);
+  },
+};
+
+export const NinthTag: Story = {
+  render: () => <NamesakeResults />,
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const filters = await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+    await userEvent.click(filters);
+    const minimum = await page.findByRole('textbox', { name: m.search_book_words() + ' · ' + m.search_book_min() });
+    await userEvent.type(minimum, '250');
+    const book = within(minimum.closest<HTMLElement>('[data-book-criteria]')!);
+    const add = () => book.getByRole('button', { name: m.search_book_add_tag() });
+    await userEvent.click(add());
+    const input = await book.findByRole('textbox', { name: m.search_book_find_tag() });
+    const sheet = input.closest('[data-slot="bottom-sheet-body"]');
+    await expect(input).toHaveFocus();
+    if (sheet) await expect(minimum).not.toBeVisible();
+    await userEvent.type(input, '猫');
+    const results = m.condition_concept_results();
+    const quick = await book.findByRole('list', { name: results });
+    const choices = within(quick).getAllByRole('button');
+    await expect(choices).toHaveLength(8);
+    await expect(input).toHaveFocus();
+    if (sheet) {
+      const first = choices[0]!.getBoundingClientRect();
+      await expect(first.top).toBeGreaterThanOrEqual(sheet.getBoundingClientRect().top);
+      await expect(first.bottom).toBeLessThanOrEqual(sheet.getBoundingClientRect().bottom);
+    }
+    await userEvent.click(book.getByRole('button', { name: m.condition_concept_browse() }));
+    const next = await book.findByRole('button', { name: m.library_window_number({ page: 2 }) + ' · ' + results });
+    await userEvent.click(next);
+    const ninth = await book.findByRole('button', { name: /000009/ });
+    await expect(ninth.closest('ul')).toHaveFocus();
+    await userEvent.click(ninth);
+    const scheme = await book.findByRole('combobox', { name: m.condition_concept_scheme() });
+    await waitFor(() => expect(scheme).toHaveFocus());
+    await userEvent.click(book.getByRole('button', { name: m.search_book_require() }));
+    await expect(add()).toHaveFocus();
+    await expect(minimum).toHaveValue('250');
+    const required = () => book.getByRole('button', { name: /000009.*Settings/ });
+    await expect(required()).toBeVisible();
+    await userEvent.click(add());
+    await userEvent.click(book.getByRole('button', { name: m.condition_concept_cancel() }));
+    await expect(add()).toHaveFocus();
+    await userEvent.click(add());
+    await userEvent.type(book.getByRole('textbox', { name: m.search_book_find_tag() }), 'Journeys');
+    await userEvent.click(await book.findByRole('button', { name: 'Journeys' }));
+    await userEvent.click(book.getByRole('button', { name: m.search_book_cancel_tag() }));
+    await expect(add()).toHaveFocus();
+    await expect(required()).toBeVisible();
+    await expect(minimum).toHaveValue('250');
+  },
+};
+
+export const RevisitNinthTag: Story = {
+  render: () => {
+    const search = new URLSearchParams({
+      q: 'The Lantern Ferry',
+      type: 'schema:Book',
+      'r.schema:wordCount': JSON.stringify({ type: 'quantity', unit: '1', gte: '250' }),
+      condition: JSON.stringify({
+        statement: { property: 'schema:keywords', in: [namesakes[8]!.id], concept: { scheme: setting.id } },
+      }),
+    });
+    return (
+      <PageStory prepareSessionOnEntry visitor="Signed Out" path={'/search?' + search} prepareFixture={prepareBooks} />
+    );
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const title = m.search_book_tag_required({ tag: '猫 · Settings' });
+    const current = await page.findByRole('list', { name: filterApplicationCopy(getLocale()).current });
+    await waitFor(() => expect(current).toHaveTextContent(title));
+    await userEvent.click(page.getByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) }));
+    const chip = await page.findByRole('button', { name: m.refinement_remove({ value: title }) });
+    const editor = chip.closest<HTMLElement>('[data-book-criteria]')!;
+    const label = m.subject_details() + ' · ' + m.search_book_tags();
+    const trigger = within(editor).getByRole('button', { name: label });
+    await expect(editor).not.toHaveTextContent(namesakes[8]!.id);
+    const details = await openResourceDetails(editor, label);
+    const tag = within(await details.findByRole('region', { name: title }));
+    await expect(tag.getByText(namesakes[8]!.id, { selector: 'code' })).toBeVisible();
+    await expect(tag.getByText(setting.id, { selector: 'code' })).toBeVisible();
+    await userEvent.click(details.getByRole('button', { name: m.post_sections_close() }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(chip).toBeVisible();
+    await expect(
+      within(editor).getByRole('textbox', { name: m.search_book_words() + ' · ' + m.search_book_min() }),
+    ).toHaveValue('250');
   },
 };
 
@@ -306,9 +409,12 @@ export const ReviewBeforeChangingExclusion: Story = {
     const original = router.state.location.publicHref;
     await userEvent.click(filters);
     await userEvent.click(await page.findByRole('button', { name: m.search_book_add_tag() }));
-    await userEvent.type(await page.findByRole('textbox', { name: m.search_book_find_tag() }), 'Deserts');
+    const input = await page.findByRole('textbox', { name: m.search_book_find_tag() });
+    const sheet = input.closest('[data-slot="bottom-sheet-body"]');
+    await userEvent.type(input, 'Deserts');
     const apply = filterApplicationCopy(getLocale()).apply;
-    await expect(page.getByRole('button', { name: apply })).toBeEnabled();
+    if (sheet) await expect(page.queryByRole('button', { name: apply })).toBeNull();
+    else await expect(page.getByRole('button', { name: apply })).toBeEnabled();
     await userEvent.click(await page.findByRole('button', { name: 'Deserts' }));
     const scheme = await page.findByRole('combobox', { name: m.condition_concept_scheme() });
     await waitFor(() => expect(scheme).toBeEnabled());
@@ -318,8 +424,12 @@ export const ReviewBeforeChangingExclusion: Story = {
     const tag = 'Deserts';
     const group = page.getByRole('group', { name: m.search_book_tag_question({ tag }) });
     await expect(within(group).getByRole('button', { name: m.search_book_exclude(), pressed: true })).toBeEnabled();
-    await userEvent.click(page.getByRole('button', { name: m.search_book_finish_tag({ tag }) }));
-    await expect(group).toHaveFocus();
+    const review = m.search_book_finish_tag({ tag });
+    if (sheet) await expect(page.queryByRole('button', { name: review })).toBeNull();
+    else {
+      await userEvent.click(page.getByRole('button', { name: review }));
+      await expect(group).toHaveFocus();
+    }
     await expect(router.state.location.publicHref).toBe(original);
     await userEvent.click(within(group).getByRole('button', { name: m.search_book_require() }));
     await userEvent.click(page.getByRole('button', { name: apply }));

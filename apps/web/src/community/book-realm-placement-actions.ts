@@ -5,10 +5,12 @@ import * as v from 'valibot';
 import { acceptLanguage, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { readBookRealmHome } from './book-realm-placement-read';
+import { bookRealmHomeCursor, readBookRealmHome } from './book-realm-placement-read';
 
 export const readBookRealmHomePlacements = createServerFn({ method: 'GET' })
-  .validator((data: unknown) => v.parse(v.strictObject({ work: v.pipe(v.string(), v.uuid()) }), data))
+  .validator((data: unknown) =>
+    v.parse(v.strictObject({ work: v.pipe(v.string(), v.uuid()), cursor: v.optional(bookRealmHomeCursor) }), data),
+  )
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
@@ -23,5 +25,6 @@ export const readBookRealmHomePlacements = createServerFn({ method: 'GET' })
       sessionSubject(request),
       locale === undefined ? undefined : acceptLanguage(locale),
       request.signal,
+      data.cursor,
     );
   });

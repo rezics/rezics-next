@@ -5,7 +5,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { coverSrc } from '../media/cover-src';
-import { contentSubjectPreset, searchContentSubjects } from '../threads/content-subject-search';
+import { contentSubjectPreset, contentSubjectSearch } from '../threads/content-subject-search';
 import { useSubjectLabels } from './common';
 
 export function TextField({
@@ -99,7 +99,8 @@ export function Subjects({
         value={ids.map(
           (id) => hints.find((hint) => hint.id === id) ?? contentSubjectPreset(id, labels.get(id) ?? label),
         )}
-        search={(text, signal) => searchContentSubjects(text, signal, type)}
+        key={type}
+        search={contentSubjectSearch(type)}
         onValueChange={(next) => {
           if (next.length <= 64) {
             setHints(next);

@@ -1,3 +1,4 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { CatalogueNameFields } from './catalogue-name-fields';
 import { CorrectionEntry } from './correction-entry';
 import { CreateSubjectActions } from './create-subject-layout';
@@ -16,7 +17,8 @@ import { WorkIdentity } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { ShoppingWorkspace } from './recipe-shopping-departure';
-import { RecipeCookingList } from './recipe-cooking-list';
+import { IngredientName, RecipeCookingList } from './recipe-cooking-list';
+import { materialPreviewComplete, materialProperty, withRecipeMaterials, type RetiredRecipe } from './recipe-materials';
 import { RecipeVisitNotice } from './recipe-current-visit-view';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { hasDocumentContent } from '@rezics/document';
@@ -290,7 +292,10 @@ function RecipeEditorLive({
   if (query.data?.ok && matchesIdentity(query.data))
     retainedRead.current = { id, locale, generation: lifetime.generation, value: query.data };
   const draftRead = retainedRead.current?.value;
-  const read =
+  const [retired, setRetired] = useState<{ epoch: number; reason: RetiredRecipe }>();
+  const retirement = retired?.epoch === readEpoch ? retired.reason : undefined;
+  const initialReading =
+    !retirement &&
     readEpoch === readEpochRef.current &&
     admittedReadEpoch.current === readEpoch &&
     !query.isFetching &&
@@ -299,8 +304,13 @@ function RecipeEditorLive({
     matchesIdentity(query.data)
       ? query.data
       : undefined;
+  const [ingredients, setIngredients] = useState<{ source: Ready; epoch: number; applied: Ready; serial: number }>();
+  const working =
+    ingredients && ingredients.source === initialReading && ingredients.epoch === readEpoch ? ingredients : undefined;
+  const read = working?.applied ?? initialReading;
   const isReadEpochCurrent = (epoch: number) => epoch === readEpochRef.current;
-  const readUnavailable = query.isError || (!!query.data && (!query.data.ok || !matchesIdentity(query.data)));
+  const readUnavailable =
+    !!retirement || query.isError || (!!query.data && (!query.data.ok || !matchesIdentity(query.data)));
   const termsId = useId();
   const nextTermId = useRef(1);
   const focusAddedLanguage = useSpecialistLanguageAddFocus();
@@ -957,13 +967,15 @@ function RecipeEditorLive({
           {(query.isPending || query.isFetching) && <p role="status">{m.candidate_loading({}, o)}</p>}
           {readUnavailable && (
             <div ref={unavailableReading} tabIndex={-1} className="space-y-3">
-              {query.data && !query.data.ok && query.data.reason === 'unsupported-context' ? (
+              {retirement === 'changed' ? (
+                <p role="alert">{m.recipe_materials_changed({}, o)}</p>
+              ) : query.data && !query.data.ok && query.data.reason === 'unsupported-context' ? (
                 <RecipeVisitNotice
                   locale={locale}
                   sourceHref={sourceHref}
                   globalHref={sourceHref ? `${sourceHref.split('?')[0]}/recipe?context=${candidateContext}` : undefined}
                 />
-              ) : query.data && !query.data.ok && query.data.reason === 'concealed' ? (
+              ) : retirement === 'concealed' || (query.data && !query.data.ok && query.data.reason === 'concealed') ? (
                 <p role="alert">{m.catalogue_create_concealed({}, o)}</p>
               ) : (
                 <EditorFailure locale={locale} reason="unavailable" />
@@ -1138,7 +1150,85 @@ function RecipeEditorLive({
                 </ContentItemHeading>
                 <RecipeCookingList
                   readMethod={transport.readMethod}
-                  key={JSON.stringify([id, context, locale, lifetime.generation, readEpoch, query.dataUpdatedAt])}
+                  key={JSON.stringify([
+                    id,
+                    context,
+                    locale,
+                    lifetime.generation,
+                    readEpoch,
+                    query.dataUpdatedAt,
+                    working?.serial,
+                  ])}
+                  materials={
+                    initialReading?.public &&
+                    transport.readMaterials &&
+                    !materialPreviewComplete(initialReading, initialReading.public) &&
+                    !read.materialSelection?.complete
+                      ? {
+                          recipe: initialReading.public,
+                          locale,
+                          read: transport.readMaterials,
+                          render: (source, related) => (
+                            <NativeDisclosure
+                              label={
+                                <span className="inline-flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 text-base">
+                                  <CandidateValue
+                                    snak={source}
+                                    related={related}
+                                    locale={locale}
+                                    link={IngredientName}
+                                  />
+                                  {source.qualifiers
+                                    .filter((part) => part.property.id === 'wdt:P1114')
+                                    .map((part, i) => (
+                                      <span key={i} className="font-normal tabular-nums">
+                                        <CandidateValue
+                                          snak={part}
+                                          related={related}
+                                          locale={locale}
+                                          link={IngredientName}
+                                        />
+                                      </span>
+                                    ))}
+                                </span>
+                              }
+                            >
+                              <RecipeOccurrenceValue
+                                source={source}
+                                related={related}
+                                release={read.release}
+                                locale={locale}
+                              />
+                            </NativeDisclosure>
+                          ),
+                          retire: (reason) => {
+                            if (
+                              !lifetime.active() ||
+                              !isReadEpochCurrent(readEpoch) ||
+                              fieldAdmission.current.read !== read
+                            )
+                              return;
+                            readFocus.current = { epoch: readEpoch, active: lifetime.active };
+                            setIngredients(undefined);
+                            setRetired({ epoch: readEpoch, reason });
+                          },
+                          apply: (selection) => {
+                            if (
+                              !lifetime.active() ||
+                              !isReadEpochCurrent(readEpoch) ||
+                              fieldAdmission.current.read !== read
+                            )
+                              return;
+                            setIngredients({
+                              source: initialReading,
+                              epoch: readEpoch,
+                              applied: withRecipeMaterials(initialReading, selection),
+                              serial: (working?.serial ?? 0) + 1,
+                            });
+                          },
+                        }
+                      : undefined
+                  }
                   read={read}
                   locale={locale}
                   showOriginal={(statement) => {
@@ -1166,7 +1256,12 @@ function RecipeEditorLive({
                         </ContentItemHeading>
                         <div className="min-w-0 space-y-4">
                           {!releasedRecipe.subject.statements[field]?.length && (
-                            <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {field === materialProperty &&
+                              !(read.materialSelection?.complete ?? materialPreviewComplete(read, releasedRecipe))
+                                ? m.recipe_cook_partial({}, o)
+                                : m.facts_no_value({}, o)}
+                            </p>
                           )}
                           {(releasedRecipe.subject.statements[field] ?? []).map((source) => {
                             const gated = spoilerLevel(source) > defaultReader.spoilerLevel;
@@ -1624,11 +1719,9 @@ function RecipeItemPart({
       disabled={disabled}
       label={pickText(release.properties[property]?.labels ?? {}, locale).text || property}
       value={selected}
-      search={async (text, signal) =>
-        (await search(text, signal)).filter((entry) =>
-          entry.types.some((type) => recipeTarget(release, property, type)),
-        )
-      }
+      search={mapPicker(search, (items) =>
+        items.filter((entry) => entry.types.some((type) => recipeTarget(release, property, type))),
+      )}
       src={coverSrc}
       onValueChange={(items) => {
         setPicked(items);
@@ -2012,11 +2105,9 @@ function RecipeFieldLive({
                             ]
                           : []
                     }
-                    search={async (text, signal) =>
-                      (await search(text, signal)).filter((entry) =>
-                        entry.types.some((type) => recipeTarget(read.release, property, type)),
-                      )
-                    }
+                    search={mapPicker(search, (items) =>
+                      items.filter((entry) => entry.types.some((type) => recipeTarget(read.release, property, type))),
+                    )}
                     src={coverSrc}
                     onValueChange={(items) => {
                       if (

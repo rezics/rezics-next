@@ -165,11 +165,15 @@ or [three printings on two pages](../../../stories/book/works/edition-return.sto
 
 With two current `bf:Instance` columns, a signed-in reader can open [Ratings](edition-ratings.tsx)
 in Details. Use the current Realm or choose one joined Realm, then choose one active Release question
-by its meaning. Keep Next available on pages with no Release questions. Both columns use that exact
-question ID, its literal scale and only that Realm's member population. A reader decides whether the
+by its meaning. The [question picker](../../pages/release-question-choices.tsx) also serves individual
+editions and software versions. Ask for the Release grain and an optional literal name prefix on each
+page. Changing the prefix resets the selection. Keep Next available on empty pages with a continuation
+and offer First page even after a continuation fails. Both columns use that exact question ID, its
+literal scale and only that Realm's member population. A reader decides whether the
 question fits both editions. The comparison grants no reading or voting rights.
 
-Reconfirm the active definition on selection, refresh and retry. Each edition needs its own disclosed
+Reconfirm the active definition using the same Realm, prefix and page on selection, refresh and retry.
+Each edition needs its own disclosed
 population and [admitted aggregate](../../pages/subject-rating-populations.ts). A zero average differs
 from zero ratings, an unmet threshold and an updating figure. Retry a temporary failure in its column.
 Refresh both to see applied withdrawals. They can update at different times. Losing the question or

@@ -7,7 +7,17 @@ import {
   otherWorkId,
   characterId,
 } from '../src/features/catalogue/story-arc-reader/examples';
-import { arcStreams } from '../src/features/catalogue/story-arc-reader/model';
+import { arcOverviewMode, arcStreams } from '../src/features/catalogue/story-arc-reader/model';
+
+test('only an admitted work can discover arcs without a preview or public count', () => {
+  const { release } = arcExample();
+  const subject = { type: 'wd:Q689445', statements: {}, relationCounts: {} };
+  expect(arcOverviewMode(subject, release, 'en')).toBe('discover');
+  expect(arcOverviewMode({ ...subject, relationCounts: { 'rezics:storyArc': 0 } }, release, 'en')).toBeUndefined();
+  expect(arcOverviewMode(subject, undefined, 'en')).toBeUndefined();
+  delete release.properties['rezics:storyArc'];
+  expect(arcOverviewMode(subject, release, 'en')).toBeUndefined();
+});
 
 test('directed arc memberships retain native order, distinct slots, qualifiers and sources without target hydration', async () => {
   const fixture = arcExample();

@@ -55,9 +55,16 @@ function journey(pair: typeof editions, interrupt = false): Story {
         await expect(slot).toHaveTextContent(pair.distinctions[index]!);
         await chooseSelectValue(await area.findByRole('combobox', { name: m.review_rating_source() }), bookRealm);
         if (interrupt) await userEvent.click(await area.findByRole('button', { name: m.threads_next_page() }));
+        else {
+          const search = await area.findByRole('textbox', { name: m.rating_personal_prefix() });
+          await userEvent.type(search, 'How %{Enter}');
+          await expect(await area.findByText(m.rating_personal_no_match())).toBeVisible();
+          await userEvent.clear(search);
+          await userEvent.type(search, 'How rel{Enter}');
+        }
         await chooseSelectOptionByName(
           await area.findByRole('combobox', { name: m.home_question_label() }),
-          pair === editions ? pair.question.label + ' · ' + pair.question.meaning : pair.question.label,
+          pair === editions ? /wording/ : /unexpected shutdowns/,
         );
         const trigger = await area.findByRole('button', { name: (name) => name.includes(pair.question.label) });
         await userEvent.click(trigger);
