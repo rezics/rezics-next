@@ -64,8 +64,9 @@ A [memo tag](../product-visits/tagdesk.md) can identify a survey even if
 the label never appears in the text. [Replace an exact tag](../product-visits/tagbatch.md)
 on selected reports across pages. If a reply goes missing, retry that save.
 If someone edited the report, review its latest version first.
-Try a [tag and an uncertain date](../../../ref/web/memo-entry.md) together.
-Remove the date and [take one paragraph to a notebook](../product-visits/passmemo.md).
+Add [an uncertain date](../../../ref/web/memo-entry.md) to a phrase and a tag.
+If the list empties, remove just the date. Can you still see both conditions
+and your unfinished sentence? [Take one paragraph to a notebook](../product-visits/passmemo.md).
 Which of two identical memos reopens after you save the paragraph?
 
 While writing, [set a new memo aside](../product-visits/memoreturn.md)
@@ -106,6 +107,10 @@ revisions and [copy the link with the notebook](../product-visits/seriesreader.m
 Does **Next note** open September’s correction? Does **Previous note**
 return to the lower gauge? After revising the order, try leaving before
 copying it. **Stay** keeps it open. After **Leave**, Back opens the old link.
+
+On the second page of the [Zone directory](../product-visits/zonevisit.md),
+open a field guide. Press Back, then Enter. Did you reopen the guide or
+the site’s home? What should happen if the owner removes just that page?
 
 For a [guide site](../product-visits/zoneanchors.md), change a bus stop heading
 and save. Choose **Check all pages as a guest**, then **Review guide links**.
@@ -149,6 +154,9 @@ to Japanese. Choose **Apply filters to next page**, then [compare three printing
 Lin’s serial opens immediately. Chen’s 2014 hardback has no confirmed chapter.
 If the class needs Chen’s translation, which ISBN would you take to the library?
 Open the serial and choose **Change editions**. Which page comes back?
+Now choose topics in **Books → Discover** and open a saved chapter with
+**Continue**. What does [**Back to Books**](../product-visits/booksexit.md)
+restore? Which choices travel with a chapter link sent to a classmate?
 
 In **Compare → Chapters**, select 2 in one edition and [both entries
 numbered 3](../product-visits/editiondesk.md) in the other. Hold 2 steady
@@ -198,6 +206,9 @@ time? A saved position in another occurrence of the chapter should stay put.
   Check **Sources** before choosing **Edit this edition**. Changing the target
   should leave the cited reply version alone. How would you justify the
   correction if that reply became unavailable?
+- Follow the [second director’s credit](../product-visits/correctioncontext.md)
+  to its source. Open Global separately. If the current listing already
+  credits both directors correctly, how do you get back to the disputed view?
 - In a [Realm forum](../communities/forum-replacement.md), choose **Bugs**,
   the opening Subject *Japanese paperback* and **Questions only**. Search
   for a missing map. On a [complete empty result](../product-visits/realmquestion.md),
@@ -214,6 +225,9 @@ time? A saved position in another occurrence of the chapter should stay put.
   [review](../../products/community/reviews.md) into [moderation](../../products/community/moderation.md).
   Check the exact content reported, who can still see it and whether a personal mute
   survives the moderator's decision.
+- Two [reading circles](../product-visits/realmdestination.md) share a name.
+  In **Change destination**, compare their addresses or IDs. Who could read
+  the published review? What if you want to quote your score from one circle in Global?
 - In **My ratings**, choose a saved answer and [a review quoting an earlier score](../product-visits/reviewcopy.md).
   Remove a protected review. Use **Select all text** and copy the preview.
   Which score did you quote? Does **Your reviews** also find unrated writing?
@@ -228,8 +242,9 @@ time? A saved position in another occurrence of the chapter should stay put.
 - The [Mastodon profile](https://docs.joinmastodon.org/user/profile/) can label an
   automated account. The [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28)
   describes the tools a client can invoke. An [automated author](../../products/platform/automated-accounts.md)
-  needs a visible operator. A private [agent](../../products/platform/agents.md) needs
-  a bounded choice of material. Check both when a human publishes selected output.
+  needs a visible operator. Start from Atlas Editors and review [a new digest](../product-visits/accountdecision.md).
+  Who should appear as operator if the digest is your own? What material
+  should a private [agent](../../products/platform/agents.md) be able to read?
 
 ## Keep local work intact
 
@@ -330,7 +345,10 @@ The loan receipt identifies the reminder to remove. A saved reading plan
 can identify the deadline to move. Neither can tell the reader what a
 second calendar did with Monday’s files.
 
-Check [the book’s ISBN](../product-visits/shelfscan.md) again. Which copy came back?
+Check [the book’s ISBN](../product-visits/shelfscan.md) again. River lent you
+the cloth copy and borrowed your paperback. When the paperback comes back,
+which [loan reminder](../product-visits/loandirection.md) should you keep?
+
 [Check the north shelf](../product-visits/inventorywalk.md). Mark the blue copy
 **Seen here** and skip the pencilled one. If it moves while you pause, check its
 location before continuing. Now [cross an empty page](../product-visits/shelfcontinuity.md)

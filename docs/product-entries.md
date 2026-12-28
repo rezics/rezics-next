@@ -142,8 +142,9 @@ A working example gives no estimate of catalogue coverage, demand or release rea
 | [Study cards](../apps/web/src/library/continue/study.md#choose-cards) | Choose questions across releases. Turn on the [review log](../apps/web/src/library/continue/study.md#review-log), grade due cards and practice misses from the last seven days | Practice keeps due dates. The last 256 grades stay in this browser. [Deck transfers](../apps/web/src/library/continue/study.md#transfer-cards) carry counts and schedules for the same account. Answers require source access |
 | [Team knowledge](knowledge/access.md#before-the-notebook-owner-leaves) | Before leaving, give one approved manual to a direct editor. Ask them to save and reopen an update in their own notebook | Both accounts need access in this test-only pilot. Child pages, history and grants stay with the original |
 
-When signed in to Notes, [set one draft aside](products/personal/knowledge.md#check-another-memo-while-writing)
-to check another memo. Use **Switch drafts** to edit both. Save each before
+When signed in to Notes, [choose a tag](products/personal/knowledge.md#find-a-thought-again)
+to narrow the list while writing. [Set one draft aside](products/personal/knowledge.md#check-another-memo-while-writing)
+to open another memo. Use **Switch drafts** to edit both. Save each before
 leaving or reloading. If a reply goes missing, [keep a text copy](products/personal/knowledge.md#keep-a-copy-when-a-memo-wont-save)
 and retry that save. For a longer piece, [send a selected passage](research/product-visits/passmemo.md)
 from a saved memo into an unshared notebook draft.
@@ -175,7 +176,7 @@ and recover eligible plain text. The unencrypted file cannot confirm a save.
 | [Books](book-discovery.md) | On a Work, [keep up to three editions](../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions) across pages in one tab. Compare translator and ISBN, then check **Reading options** for one printing | A page with no matches can lead to another page. Check reading access separately for each printing |
 | [Edition comparison](products/knowledge/analytics.md#compare-two-entries) | In **Chapters**, [select up to four entries per edition](../apps/web/src/features/catalogue/README.md#following-a-split-chapter). Switch between two chapters numbered 3. Compare records or check for readable text | The selection lasts for this visit. Numbers alone cannot identify a passage. Reading requires access |
 | [Citations](products/knowledge/cite.md#choose-the-printing-and-passage) | Choose a printing and page from [Zotero CSL-JSON](products/knowledge/cite.md#bring-books-back-from-zotero) or [RIS](products/knowledge/cite.md#check-a-library-ris-export). Copy a [Chicago print book note](products/knowledge/cite.md#paste-a-chicago-book-note) or [Pandoc citation](products/knowledge/cite.md#write-with-pandoc-and-biblatex) | One ISBN can match several printings. Keep chapter credits in the citation manager. Recheck pasted notes after reordering |
-| [Personal shelves](library/loans.md#taking-due-dates-to-a-personal-calendar) | [Check an ISBN](library/copies.md#check-a-book-by-isbn), then [check the shelf](library/copies.md#check-a-shelf) by binding and Copy ID. Export up to 100 loan dates | Shelf marks last for one page in the open view. Finding a lent copy calls for a loan review. Update calendar events yourself |
+| [Personal shelves](library/loans.md#taking-due-dates-to-a-personal-calendar) | [Look up an ISBN](library/copies.md#check-a-book-by-isbn), then [check the shelf](library/copies.md#check-a-shelf) by binding and Copy ID. Confirm [who lent the copy](library/loans.md#installed-web-journey) before recording a return | Count up to 20 pages at a time. Recheck changed copies. Leaving clears marks. Finding a lent copy leaves its loan open. Export up to 100 dates and update calendar events yourself |
 | [Continue reading](../apps/web/src/books/reader/progress.md#reread-without-moving-a-saved-passage) | [Find a repeated phrase](../apps/web/src/books/reader/reading.md#find-in-chapter) and choose **Back to reading**. Try a newer release or [catch up on skipped chapters](../apps/web/src/library/continue/chapter-queue.md) without moving your saved passage | Find covers visible chapter text. Closing the search leaves you at the match. Read marks stay in this browser for each exact text |
 | [Reading guides](products/personal/collections.md) | Adapt up to ten readings, including repeats. [Review guide changes](library/collections.md#select-from-another-public-collection) from the private copy and save a new list | The source must still be public. Notes follow the original occurrences. Recreated readings start blank |
 | [Ranking](products/community/boards.md) | [Keep an editable board](products/community/boards.md#keep-an-editable-copy), [compare it later](products/community/boards.md#revisit-a-ranking-after-reading-more), revise one placement and review the pairs. For a challenge, [compare up to 16 answer files](products/community/boards.md#compare-a-groups-answers) | Adding a book can shift every rank without reversing a pair. A tie differs from a skipped choice. Files cannot identify voters |
@@ -183,7 +184,11 @@ and recover eligible plain text. The unencrypted file cannot confirm a save.
 | [Questions](catalogue/community.md#subject-discussion-and-questions) | Open **Accepted answer** from an edition’s Questions. Compare the chosen version with the reply in its thread. Return to the same list | New places disable [acceptance](products/community/posts.md#accept-a-reply) by default. Where enabled, the author or a moderator chooses. Readers still need access |
 | [Corrections](products/knowledge/wiki.md#follow-up-on-a-helpful-reply) | From a public reply, choose **Propose a Wiki correction**. Check **Edition details** and [compare both printings](research/product-visits/printingpair.md) before choosing one. Cite the reply version if relevant | Sign in to propose a supported change. Accepting an answer leaves catalogue facts alone. Wiki review and display are separate decisions |
 
-A [mixed list in a Zone](book-discovery.md#choosing-a-printing-in-a-zone)
+On the built-in **Books → Discover** page, apply topics and open a saved
+chapter with **Continue**.
+[Back to Books](../apps/web/src/books/catalogue/README.md#discovery-and-reading)
+reopens those choices in the same tab. A shared chapter link leaves out
+your filters and saved place. A [mixed list in a Zone](book-discovery.md#choosing-a-printing-in-a-zone)
 can return you to the same occurrence. The theme grants no source access.
 Check the printing and chapter when a follow covers several editions.
 
@@ -192,6 +197,10 @@ for up to 100 selected entries. Check IDs and private columns. The CSV
 omits ratings and reading history. [Goodreads transfer](library/README.md#ownership-and-behavior-contracts)
 is planned for later. Where enabled, [resume with the current CSV and private JSON](library/import-goodreads.md#save-and-resume)
 on the same account. Reconfirm up to eight statuses per batch.
+
+When [writing a review](../apps/web/src/threads/authoring.md#writing-a-work-review),
+use **Change destination** to choose where to publish. To cite your score
+from another Realm, use **Other ratings**. **Show in review** reveals even a private score.
 
 In **Library → My ratings**, [choose up to twelve ratings and reviews](products/community/reviews.md#take-a-copy).
 **Your reviews** includes unrated writing. Check for private answers and protected
@@ -213,6 +222,9 @@ use **Select all text** and copy it yourself. Both omit replies and marked spoil
 | [Forums](research/communities/forum-replacement.md) | Filter a Realm by section and opening Subject. From a [complete empty result](realm-classification.md#start-from-an-empty-selection), start a question about that Subject. Return to the filters | Public filters require an enabled directory. [Protected filters](realm-classification.md#change-a-classification) need separate access. The form rechecks posting rights and filing choices |
 | [Feeds](feeds.md#reading-queue) | [Search for a phrase](feeds.md#search-subscribed-posts) in titles and visible opening posts from up to 16 subscribed authors. [Star a letter](feeds.md#starred-posts) and find it again after marking it read | Check for another page after no matches. Unavailable authors leave gaps. This browser keeps marks for this account separately from the saved place |
 
+In the [Zone directory](zones.md#public-directory), choose the title for the site
+or a section for its guide. Filtering by site language cannot guarantee a translation.
+
 In Studio, choose [**From file**](../apps/web/src/studio/manuscript-workspace.md#start-from-a-file)
 in **New book** or **New chapter** before writing in the body. Check both
 ends of one Markdown or plain text passage for private notes.
@@ -228,6 +240,10 @@ Before updating an author page, reopen the [profile draft](../apps/web/src/setti
 on the same account. The file includes saved links and up to five proposed links.
 Replacing a notebook link leaves old copies of the address intact.
 
+For an [automated digest](products/platform/automated-accounts.md#create-a-bot-identity),
+sign in as a person. Check the new handle and public operator in REZICS Account.
+The new account inherits no publishing rights.
+
 ### Follow the evidence across media
 
 | Direction | First useful visit | What stays separate |
@@ -242,6 +258,10 @@ Replacing a notebook link leaves old copies of the address intact.
 | [Visual novels](catalogue/games.md#choose-a-release-for-a-language-or-patch) | Compare two translation packages for the same release, including a choice from another page | The publisher still has to confirm the exact build and region. A listed language says nothing about translation quality |
 | [Paper trails](products/personal/knowledge.md#follow-the-evidence) | Check a DOI or versioned arXiv link externally. Paste a public note link or find a publication by Subject with Search access. Follow a reference and choose **Compare citation** | An external ID cannot select a REZICS revision. A newer result alone cannot establish a retraction |
 | [Recipes](catalogue/recipes.md#shop-for-several-dishes) | [Combine exact amounts](catalogue/recipes.md#review-a-shopping-total) in one unit across up to eight dishes. Keep garnish separate. [Save a cooking step](catalogue/recipes.md#follow-the-method) in this tab | Amounts cover the whole dish. Rescaling clears affected checks. The tab recalls one step in the same version. Choose servings again |
+
+Compare a [selected film credit](catalogue/screen.md#screen-correction-visit-and-return)
+and its source with Global before proposing a correction. From a [manga volume](catalogue/book-editing.md#manga-correction-public-origin),
+identify the credit yourself. Opening Global grants no editing rights.
 
 ### Choose a client
 
