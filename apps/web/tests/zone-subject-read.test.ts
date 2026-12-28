@@ -3,7 +3,8 @@ import { createKernelClient, withPlatformClosedRecognition } from '@rezics/clien
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-const { readZonePage, readZonePageForRoute, validateZonePageInput } = await import('../src/zones/zone-read');
+const { readZonePage } = await import('../src/zones/read-page');
+const { readZonePageForRoute, validateZonePageInput } = await import('../src/zones/zone-read');
 
 const zoneId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11';
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
