@@ -36,6 +36,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { GeoBasemapViewport } from '../../geo/geo-basemap';
 import type { GeoMapCamera, GeoMapViewport } from './map-canvas';
 import { AreaSubscriptionLink, GeoResultList, layerLabel } from './results';
+import { nearbyPage, type Nearby } from './nearby';
 import { readGeoSearchVisit } from './search-handoff';
 import {
   cameraForGeometry,
@@ -63,8 +64,8 @@ import { useScopedGeoClusters } from './use-scoped-geo-clusters';
 const MapCanvas = lazy(() => import('./map-canvas'));
 const radii = [1, 5, 25, 50] as const;
 type Radius = (typeof radii)[number];
-type Visit = { key: string; scope: string; applied: GeoQuery; nearby: Radius | false; cursors: readonly string[] };
-type Result = Visit & ({ state: 'ready'; page: GeoPage; nearbySelection?: string } | { state: 'unavailable' });
+type Visit = { key: string; scope: string; applied: GeoQuery; nearby: Nearby | false; cursors: readonly string[] };
+type Result = Visit & ({ state: 'ready'; page: GeoPage } | { state: 'unavailable'; restart?: boolean });
 type Basemap = Awaited<ReturnType<GeoReaderPort['basemap']>>;
 const unstyledMap: Basemap = { version: 8, sources: {}, layers: [] };
 
@@ -199,12 +200,12 @@ export function GeographyWorkspace({
       : undefined;
   const replacing = !!visible && visible.key !== queryKey;
   const page = visible?.state === 'ready' ? visible.page : undefined;
-  const selected =
-    visible?.state === 'ready' && visible.nearby
-      ? visible.page.items.find((row) => row.id === visible.nearbySelection)
-      : search.selected
-        ? page?.items.find((row) => row.id === search.selected)
-        : page?.items.find((row) => row.subjectId === (subject ?? area));
+  const nearby = visible?.nearby ?? false;
+  const selected = nearby
+    ? page?.items.find((row) => row.id === nearby.selection)
+    : search.selected
+      ? page?.items.find((row) => row.id === search.selected)
+      : page?.items.find((row) => row.subjectId === (subject ?? area));
   const activeArea = !fixedScope && !visible?.nearby ? visible?.applied.search.area : undefined;
   const [busy, setBusy] = useState(false);
   useLoadingFeedback((busy || replacing) && !!page);
@@ -279,7 +280,7 @@ export function GeographyWorkspace({
       activeSearch.current = controller;
       setBusy(true);
       setLocationError(false);
-      if (visit.nearby) setTemporaryCamera(undefined);
+
       try {
         const answer = await port.query(request, controller.signal);
         if (controller.signal.aborted) return;
@@ -287,15 +288,31 @@ export function GeographyWorkspace({
           setResult(undefined);
           onDenied();
         } else if (answer.state === 'ready') {
-          // Nearby does not retain the device center or a cursor bound to it.
-          const page = visit.nearby ? { items: answer.data.items, next: null } : answer.data;
-          setResult({ ...visit, state: 'ready', page });
+          const page = answer.data;
+          if (visit.nearby && visit.nearby.kind === 'device') {
+            // Only the fact that more results exist may outlive this one-shot query.
+            setResult({
+              ...visit,
+              nearby: { ...visit.nearby, partial: !!page.next },
+              state: 'ready',
+              page: { items: page.items, next: null },
+            });
+          } else if (
+            visit.nearby &&
+            page.next &&
+            (page.next === request.cursor || visit.nearby.previous.some((step) => step.cursor === page.next))
+          ) {
+            setResult({ ...visit, state: 'unavailable', restart: true });
+            return;
+          } else {
+            setResult({ ...visit, state: 'ready', page });
+          }
           if (visit.nearby && page.items.length) {
             const camera = cameraForGeometry(page.items.map(({ geometry }) => geometry));
             setTemporaryCamera({ key: visit.key, camera });
           }
         } else {
-          setResult({ ...visit, state: 'unavailable' });
+          setResult({ ...visit, state: 'unavailable', restart: !!answer.restart });
         }
       } catch {
         if (!controller.signal.aborted) setResult({ ...visit, state: 'unavailable' });
@@ -470,7 +487,8 @@ export function GeographyWorkspace({
       search.selected === arrival &&
       !visible.nearby &&
       (active === document.body || (active?.id === 'main-content' && active.contains(target)));
-    if (selected.id !== focusSelection.current && !returning) return;
+    const resumed = visible.nearby && visible.nearby.kind === 'map' && active?.id === resultsId;
+    if (selected.id !== focusSelection.current && !returning && !resumed) return;
     focusSelection.current = undefined;
     target.focus({ preventScroll: true });
     // Give the newly opened actions room above phone navigation, after route scroll restoration.
@@ -478,22 +496,37 @@ export function GeographyWorkspace({
       if (document.activeElement === target) target.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [replacing, search.selected, selected, visible]);
+  }, [replacing, resultsId, search.selected, selected, visible]);
 
   function selectPlacement(id: string) {
     if (busy || replacing) return;
-    if (visible?.nearby && visible.state === 'ready') setResult({ ...visible, nearbySelection: id });
+    if (visible?.nearby && visible.state === 'ready')
+      setResult({ ...visible, nearby: { ...visible.nearby, selection: id } });
     else onSearch(geoSearch({ ...search, selected: id }), true);
   }
 
-  function searchNearby(center: GeoPoint) {
+  function readCenter(position: Extract<Nearby, { kind: 'map' }>) {
+    const { search, window, cursor } = position;
+    document.getElementById(resultsId)?.focus();
+    void load(
+      { search, window, ...(cursor ? { cursor } : {}) },
+      { key: queryKey, scope, applied: query, nearby: position, cursors: [] },
+    );
+  }
+
+  function searchNearby(center: GeoPoint, origin: 'map' | 'device') {
     if (searchVisit || fixedScope) return;
     setClipboard(undefined);
-    const request: GeoQuery = {
-      search: geoSearch({ q, layer }),
-      window: { kind: 'radius', center, radiusMeters: radius * 1_000 },
-    };
-    void load(request, { key: queryKey, scope, applied: query, nearby: radius, cursors: [] });
+    const search = geoSearch({ q, layer });
+    const window = { kind: 'radius' as const, center, radiusMeters: radius * 1_000 };
+    if (origin === 'map') {
+      readCenter({ kind: 'map', window, search, number: 1, previous: [] });
+    } else {
+      void load(
+        { search, window },
+        { key: queryKey, scope, applied: query, nearby: { kind: 'device', radius, partial: false }, cursors: [] },
+      );
+    }
   }
 
   function requestDeviceLocation() {
@@ -518,7 +551,7 @@ export function GeographyWorkspace({
         ({ coords }) => {
           if (activeGeolocation.current !== gesture) return;
           activeGeolocation.current = undefined;
-          searchNearby([coords.longitude, coords.latitude]);
+          searchNearby([coords.longitude, coords.latitude], 'device');
         },
         failed,
         { maximumAge: 0, timeout: 10_000, enableHighAccuracy: false },
@@ -796,7 +829,7 @@ export function GeographyWorkspace({
                     type="button"
                     variant="ghost"
                     disabled={busy}
-                    onClick={() => searchNearby([viewport.camera.longitude, viewport.camera.latitude])}
+                    onClick={() => searchNearby([viewport.camera.longitude, viewport.camera.latitude], 'map')}
                   >
                     {m.geography_near_map_center({}, localized)}
                   </Button>
@@ -824,9 +857,17 @@ export function GeographyWorkspace({
           unavailable={visible?.state === 'unavailable'}
           cursors={visible?.cursors ?? []}
           busy={busy || replacing}
-          nearby={visible?.nearby ?? false}
+          nearby={nearby}
+          restart={visible?.state === 'unavailable' && !!visible.restart}
+          onNearbyPage={(action) => {
+            if (!nearby || nearby.kind !== 'map' || busy || replacing) return;
+            const position = nearbyPage(nearby, action, page?.next);
+            if (position) readCenter(position);
+          }}
           selected={selected}
-          selectionMissing={Boolean(search.selected && page && !selected && !visible?.nearby && !busy && !replacing)}
+          selectionMissing={Boolean(
+            (nearby ? nearby.selection : search.selected) && page && !selected && !busy && !replacing,
+          )}
           port={port}
           zone={zone}
           onDenied={onDenied}
