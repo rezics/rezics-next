@@ -26,7 +26,7 @@ Closing, leaving or changing readers drops the result.
 
 Compare visible original text by saved block identity and relative order. Index the two bounded
 documents once. Exclude spoiler runs before counting changes. Omit footnote definitions, formatting,
-link destinations and media. Render one pair at a time with a limited excerpt around the first change.
+link destinations and media. Render one pair at a time with an excerpt of up to 420 UTF-16 units per side.
 Word alignment stops above 8,192 code units per middle span, 1,024 tokens per side or 65,536 table
 cells. The excerpts remain readable without highlighting. Open the exact sides for the whole passage.
 
@@ -37,6 +37,31 @@ revision and security revision. Only that observation can distinguish a cleared 
 still selected but concealed.
 Keep selection IDs and writer advice on the server. **Check again** starts a fresh read. No atomic snapshot or
 continuous freshness is promised. See the [printing example](../../../../docs/research/product-visits/answerchange.md).
+
+### Find a passage in the comparison
+
+**Find in both revisions** searches visible original text in the admitted pair. Submit a single-line
+literal of up to 128 UTF-16 units. Match without case distinctions. Count non-overlapping occurrences
+within visible runs, in recorded block order, recorded side first within a pair, then current-only
+blocks. Shared wording counts once per occurrence on each side. An identical block needs only its
+two positions in the comparison response. Use the recorded projection for both sides. Never join
+through spoiler or atomic boundaries, even when the reader has revealed a spoiler elsewhere.
+
+Enter and Shift+Enter move forward and back with wraparound. The first submission scans the two
+bounded texts once. Retain the first match in each matching side of a block and every 64th match
+thereafter. Binary search and replay at most 64 matches to locate a result. Changing the input clears
+the old hit. Escape closes search and returns to its opener and the prior difference.
+
+A highlighted match identifies one side. Underlining identifies changed words. **Show edits in this
+block** opens the matching or next edit, or the last edit when the hit follows all of them. Use the
+edit arrows within a block and the difference controls between blocks. When alignment exceeds the
+existing limits, search still works. A unique nearby literal can locate context on the opposite side
+without word highlighting. Otherwise use the exact links to check the passage.
+
+Search and edit state stay local to the open comparison. Checking again discards the query,
+coordinates and paired excerpts before the new read. Losing the pin or reader invalidates the whole
+comparison. No query enters a URL, history read, saved preference or citation. See the
+[second page count](../../../../docs/research/product-visits/answerfind.md).
 
 ## Disclosure and lifetime
 
