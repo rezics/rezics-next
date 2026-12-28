@@ -7,7 +7,7 @@ import { duplicate, sourceHref, type Source } from './evidence';
 export type WorkingComparison = { claim: string; conclusion: string; sources: Source[] };
 
 // Allow for escaping every character of the writing and four individually encoded addresses.
-const byteLimit = 80 * 1024;
+export const workingFileLimit = 80 * 1024;
 const format = 'rezics-research-v1';
 const writing = (limit: number) => v.pipe(v.string(), v.maxLength(limit), v.regex(/^[^\u0000\r]*$/u));
 const file = v.strictObject({
@@ -26,8 +26,8 @@ const file = v.strictObject({
   ),
 });
 
-function decode(bytes: Uint8Array, locale: string): WorkingComparison {
-  const input = v.parse(file, parseCatalogueJson(bytes, byteLimit), { abortEarly: true });
+export function decodeWorkingFile(bytes: Uint8Array, locale: string): WorkingComparison {
+  const input = v.parse(file, parseCatalogueJson(bytes, workingFileLimit), { abortEarly: true });
   const { claim, conclusion } = input;
   const sources: Source[] = [];
   for (const { path, comment, finding } of input.sources) {
@@ -41,8 +41,8 @@ function decode(bytes: Uint8Array, locale: string): WorkingComparison {
 }
 
 export async function readWorkingFile(input: File, locale: string) {
-  if (input.size > byteLimit) throw new Error('Research file too large');
-  return decode(new Uint8Array(await input.arrayBuffer()), locale);
+  if (input.size > workingFileLimit) throw new Error('Research file too large');
+  return decodeWorkingFile(new Uint8Array(await input.arrayBuffer()), locale);
 }
 
 export function workingFile({ claim, conclusion, sources }: WorkingComparison, locale: string) {
@@ -54,7 +54,7 @@ export function workingFile({ claim, conclusion, sources }: WorkingComparison, l
     }));
     const text = JSON.stringify({ format, claim, conclusion, sources: rows }, null, 2);
     const bytes = new TextEncoder().encode(text);
-    decode(bytes, locale);
+    decodeWorkingFile(bytes, locale);
     return {
       state: 'ready' as const,
       bytes,

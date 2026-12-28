@@ -302,7 +302,8 @@ After changing a source or passage, choose **Check versions and review**. Select
 choose **Copy source link** to keep the whole comparison. If you leave with changes outside that
 link, choose **Stay** to return to them. Copying part of the list leaves the rest on this page.
 Private writing still needs its own save, even after copying every source.
-Use a [private working file](#resume-an-unfinished-comparison) to return before finishing the review.
+Keep a [project on this device](#keep-projects-on-this-device) to return tomorrow, or carry a
+[private working file](#resume-an-unfinished-comparison) to another browser.
 
 In **Public citation list**, choose what to take away without changing the comparison. An explicit
 selection follows the exact addresses through edits. A different passage requires its own selection.
@@ -347,9 +348,9 @@ These cues come from the note and its reference list. Inspecting the target stil
 Only the researcher’s writing, the selected judgments and the managed citations enter the draft.
 Public text previews, resolved titles and the comparison link stay out of it. Choose an unshared
 notebook and confirm its location before saving. The first save checks the notebook again under
-the same lock as access changes. Its normal review, command and readback rules apply. Without a working
-file, unsaved writing stays in this visit. Use **Your notebooks** to reopen the notebook,
-revise an interpretation or review publication.
+the same lock as access changes. Its normal review, command and readback rules apply.
+Outside a named project, writing stays in this visit unless you keep a working file.
+Use **Your notebooks** to reopen the notebook, revise an interpretation or review publication.
 
 [Installed examples](../stories/content/knowledge/research.stories.tsx) cover direct entry, a signed-in
 comparison, a corrected paper, a removed passage and failed current and exact reads. Before version
@@ -405,6 +406,47 @@ If the target has changed or access fails, the source stays in place with a warn
 unavailable previous version retains its address and private writing without an excerpt or
 restore action. A failed check refreshes up to four active readings and clears public selection.
 
+### Keep projects on this device
+
+In **Projects on this device**, choose **Save as project** to name the comparison
+in front of you, or **New blank project** to start a separate investigation. Guests
+can write a claim, assess sources and record reasons and a conclusion inside a
+local project. Notebook, report and private working file permissions still apply.
+[Compare two estimates and start a second investigation](../../../../docs/research/product-visits/researchprojects.md).
+
+Use a trusted browser profile. Anyone using it while signed out can see the guest
+shelf. Each signed-in account has its own local shelf. Signing in leaves the guest
+projects there. These copies stay in this browser, are unencrypted and disappear
+when you clear site data. An unknown session cannot open either shelf.
+
+1. Naming a project starts automatic saving. Wait for **Saved on this device**
+   before leaving. The active project keeps your question, ordered exact links,
+   assessments, reasons and conclusion. Undo history and inactive versions last
+   only for this visit. **Save a copy** starts an independent line of work.
+2. **Close project** returns to an unnamed comparison. To return later, open
+   **Projects on this device**. Find the name among recent edits or search a
+   longer list. **Open and check sources** reads the exact publications again
+   without credentials. Cancel a switch to keep unsaved edits. Reopening never
+   selects public citations. Read each **Previous assessment** and judge the
+   source again. An unavailable reading keeps its position and your reasoning
+   without the source text. Retry the original address or remove it.
+3. If a new source cannot be verified, automatic saving pauses. Retry or remove
+   that source. If another tab changed the project, keep your edits under a new
+   name with **Save a copy**, or reopen the latest version and explicitly discard
+   your edits. If browser storage fails, keep the page open and try again.
+4. **Rename** changes the active project's name. **Delete project** requires
+   confirmation and removes that local copy permanently. Publications and
+   other projects remain intact.
+
+The [local store](research/project-store.ts) reads one directory of up to 32 names
+of at most 64 characters per viewer. Each entry includes a stable ID, version, time
+and source count. Only opening an entry loads its separate validated working file
+(up to 80 KiB or an empty project) and requests up to four exact readings. Fetched
+text, publication titles, session data and public choices are excluded. The
+[editor](research/project-save.ts) keeps one write in flight, coalesces subsequent
+edits and compares versions inside the same IndexedDB transaction as the write.
+Closing the visit retires pending work. An unnamed comparison never autosaves.
+
 ### Resume an unfinished comparison
 
 With private note writing access, open **Private working file** from comparison or review.
@@ -458,7 +500,9 @@ available local readings once more, at most four reads together. Each body is bo
 2 MiB. A new failure or changed disclosure cancels the batch. If only a file reading changed,
 check the file again in the same dialog. If a local reading changed, return to the comparison
 with its old judgment shown as a previous assessment. Closing
-the preview retires pending results. No automatic storage or background refresh follows.
+the preview retires pending results. Adding sources to a named project saves the updated
+comparison there. Replacing from a file leaves the old project on the shelf and opens an
+unnamed comparison. Name it explicitly to start automatic saving.
 
 ### Add a section to an existing note
 
