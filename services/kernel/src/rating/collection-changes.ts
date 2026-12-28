@@ -3,7 +3,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import readChanges from './collection-changes.sql';
-import { ratingQuestionIdentity } from './question-directory.ts';
+import { ratingQuestionIdentity } from './question-view.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
 type Input = Readonly<{

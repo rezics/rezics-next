@@ -106,7 +106,7 @@ import { readPublicCollectionMembers } from './public-collection-members.ts';
 import { grantCapable } from './account-grant.ts';
 import { readCollectionPreviews, type CollectionPreview } from './collection-preview.ts';
 import { createCollectionPreviewPreparation, type PreviewPreparationDependencies } from './collection-preview-work.ts';
-import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { ViewerPersonalActionsReader, ViewerPersonalActionsPage } from './viewer-personal-actions.ts';
 import { readSubjectSummaryObservation } from '../semantic/summaries.ts';
 import { MAX_VIEWER_FACTS_ROWS } from './viewer-facts-schema.ts';

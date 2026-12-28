@@ -4,8 +4,9 @@ import { reviewTagIds } from '@rezics/composition';
 import { citationFields, revisionCitations, type StoredReviewCitations } from './review-citations.ts';
 import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { ratingQuestionView, readVisibleRatingQuestion } from '../rating/question-directory.ts';
-import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
+import { readVisibleRatingQuestion } from '../rating/index.ts';
+import { ratingQuestionView } from '../rating/question-view.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { createHash } from 'node:crypto';
 import {
   bindRealmSubjectReadWork,

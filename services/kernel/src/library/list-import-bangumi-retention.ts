@@ -10,7 +10,7 @@ import { requireRoute } from './collection-command-work.ts';
 import { entryPersonalAnnotationRequestInput, entryPersonalSourceObservationRequestInput } from './entry-personal.ts';
 import type { EntryImportMetadataConfirmation, EntryImportMetadataReview } from './list-import-entry-metadata.ts';
 import type { BangumiChoice } from './list-import-bangumi-model.ts';
-import type { PreparedPutVote } from '../rating/votes.ts';
+import type { PreparedPutVote } from '../rating/provider-votes.ts';
 
 export const BANGUMI_RETENTION_SWEEP_WORKFLOW = 'library.bangumiRetentionSweep';
 export const BANGUMI_RETENTION_SCHEDULE = 'library.bangumiRetention.every-10-minutes';

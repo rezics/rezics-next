@@ -31,19 +31,10 @@ import type { IdentityMapping } from '../semantic/identity-adapters/identity-epo
 
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import {
-  ratingQuestionView,
-  requireGlobalQuestionRead,
-  requireRealmQuestionRead,
-  type RatingQuestionView,
-} from './question-directory.ts';
-import {
-  prepareVoteTarget,
-  RatingQuestionNotFoundError,
-  type VoteAudience,
-  VOTE_SCOPE,
-  VoteInvalidError,
-} from './votes.ts';
+import { requireGlobalQuestionRead, requireRealmQuestionRead } from './question-directory.ts';
+import { ratingQuestionView, type RatingQuestionView } from './question-view.ts';
+import { prepareVoteTarget, type VoteAudience } from './votes.ts';
+import { RatingQuestionNotFoundError, VOTE_SCOPE, VoteInvalidError } from './own-votes-review.ts';
 import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import selectAudiencePage from './own-votes-audience-page.sql';
 import selectPage from './own-votes-page.sql';

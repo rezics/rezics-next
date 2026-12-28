@@ -1,12 +1,23 @@
 import type { PoolClient } from 'pg';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 import { checkedRatingQuestionScale } from './question-scale.ts';
-import type { ShelfScoreQuestion } from '../library/shelf-contract.ts';
 import { ShelfReadUnavailableError } from './dependencies.ts';
 
+export type PersonalScoreQuestion = {
+  id: string;
+  meaning: string | null;
+  revision: number;
+  grain: string;
+  minimumUnits: number;
+  maximumUnits: number;
+  stepUnits: number;
+  lifecycleState: string;
+  lifecycleRevision: number;
+};
+
 /** Shared native meaning for shelf ordering and the independent viewer-facts consumer. */
-export async function readPersonalScoreQuestion(client: Pick<PoolClient, 'query'>): Promise<ShelfScoreQuestion> {
-  const { rows } = await client.query<ShelfScoreQuestion>(
+export async function readPersonalScoreQuestion(client: Pick<PoolClient, 'query'>): Promise<PersonalScoreQuestion> {
+  const { rows } = await client.query<PersonalScoreQuestion>(
     `SELECT q.id,q.meaning,q.revision,q.grain,q.minimum_units AS "minimumUnits",
       q.maximum_units AS "maximumUnits",q.step_units AS "stepUnits",
       COALESCE(l.state,'active') AS "lifecycleState",COALESCE(l.revision,1) AS "lifecycleRevision"
@@ -26,7 +37,7 @@ export async function readPersonalScoreQuestion(client: Pick<PoolClient, 'query'
  */
 export type PersonalScoreCurrentness = (
   client: Pick<PoolClient, 'query'>,
-  owner: { route: number; accountId: string; question: ShelfScoreQuestion },
+  owner: { route: number; accountId: string; question: PersonalScoreQuestion },
 ) => Promise<{ status: 'current'; version: string } | { status: 'pending' | 'unavailable'; reason: string }>;
 
 export const unavailablePersonalScoreCurrentness: PersonalScoreCurrentness = async () => ({

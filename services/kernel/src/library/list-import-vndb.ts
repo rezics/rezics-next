@@ -11,17 +11,19 @@ import type { AccountActor, Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf } from '../route/route.ts';
 import {
-  createVoteCommands,
-  STANDARD_QUESTION_ID,
+  createProviderVoteCommands,
+  type PreparedPutVote,
+  type RatingQuestion,
+  type VoteCommandAdmission,
+  type VoteReview,
+} from '../rating/provider-votes.ts';
+import {
   RatingQuestionNotFoundError,
   VoteReviewStaleError,
   VoteReviewUnavailableError,
-  type RatingQuestion,
-  type VoteReview,
   type VoteReviewGuard,
-  type VoteCommandAdmission,
-  type PreparedPutVote,
-} from '../rating/votes.ts';
+} from '../rating/own-votes-review.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
 import { LibraryNotFoundError, requireRoute } from './collection-command-work.ts';
@@ -448,7 +450,7 @@ export function createVndbImport(config: Config) {
   const { pool, access } = config;
   const runner = createLibraryCommandRunner(config),
     entries = createEntryCommands(config),
-    votes = createVoteCommands(config),
+    votes = createProviderVoteCommands(config),
     sessions = createSessionCommands(config);
   const personalEntries = createEntryPersonalCommands(config);
   function owner(actor: Actor): AccountActor {

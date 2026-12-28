@@ -9,7 +9,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
-import { createVoteCommands } from '../rating/votes.ts';
+import { createProviderVoteCommands } from '../rating/provider-votes.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -122,7 +122,7 @@ export function bangumiImportRoutes(
     return createBangumiImport({
       ...deps,
       access,
-      votes: createVoteCommands({ pool: deps.pool, access, clock: deps.clock }),
+      votes: createProviderVoteCommands({ pool: deps.pool, access, clock: deps.clock }),
     });
   };
   return app

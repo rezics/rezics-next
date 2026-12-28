@@ -48,15 +48,13 @@ import type {
   RealmRankScoredCanonicalPage,
 } from './realm-rank-canonical-order.ts';
 import {
-  ratingQuestionIdentity,
-  ratingQuestionView,
   readVisibleRatingQuestion,
   readStandardDefinition,
   requireGlobalQuestionRead,
   realmRankQuestionEligible,
   type QuestionMetadata,
-  type RatingQuestionView,
 } from './question-directory.ts';
+import { ratingQuestionIdentity, ratingQuestionView, type RatingQuestionView } from './question-view.ts';
 
 export type { RealmRankFigureScope } from './realm-rank-figures.ts';
 export type {

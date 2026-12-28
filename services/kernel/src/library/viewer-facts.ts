@@ -9,14 +9,16 @@ import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { readVisibleRatingQuestion, ratingQuestionIdentity, ratingQuestionView } from '../rating/question-directory.ts';
+import { readVisibleRatingQuestion } from '../rating/index.ts';
+import { ratingQuestionIdentity, ratingQuestionView } from '../rating/question-view.ts';
 import {
   createOwnCountedVoteReader,
   type OwnCountedVotePreparation,
   type OwnCountedVoteReadResult,
   type OwnCountedVoteRequest,
-} from '../rating/register.ts';
-import { STANDARD_QUESTION_ID, VOTE_SCOPE } from '../rating/votes.ts';
+} from '../rating/own-votes-counted.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
+import { VOTE_SCOPE } from '../rating/own-votes-review.ts';
 import type { IdentityMapping } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { observeIdentityMappingsForRecheck, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
 import { isCompletedBookState, readBookProfilePin, type BookProfilePin } from './viewer-book-completion.ts';

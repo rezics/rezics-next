@@ -31,7 +31,7 @@ export {
 } from './contract/index.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { ShelfTitleSource } from './shelf-title-source.ts';
-import type { PersonalScoreCurrentness } from '../rating/personal-score.ts';
+import type { PersonalScoreCurrentness, PersonalScoreQuestion } from '../rating/personal-score.ts';
 import { createShelfTypeKeys as nativeShelfTypeKeys } from './shelf-type-dictionary.ts';
 import { type ShelfTypeKeysOptions } from './shelf-type-keys.ts';
 import { createShelfCounters as nativeShelfCounters } from './shelf-counters.ts';
@@ -100,22 +100,11 @@ export type ShelfEntry = {
   priority?: number | null;
 };
 
-export type ShelfScoreQuestion = {
-  id: string;
-  meaning: string | null;
-  revision: number;
-  grain: string;
-  minimumUnits: number;
-  maximumUnits: number;
-  stepUnits: number;
-  lifecycleState: string;
-  lifecycleRevision: number;
-};
 export type ShelfPage = {
   navigation?: { page: number; pages: number; through: number };
   entries: ShelfEntry[];
   next: string | null;
-  scoreQuestion?: ShelfScoreQuestion;
+  scoreQuestion?: PersonalScoreQuestion;
 };
 
 export type ShelfTab = LegacyEntryState | 'all' | 'collections';

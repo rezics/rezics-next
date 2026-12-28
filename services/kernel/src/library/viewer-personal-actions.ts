@@ -10,7 +10,7 @@ import type {
 } from '../access/viewer-actions.ts';
 import { readViewerActions } from './access-port.ts';
 import { GrantDeniedError } from '../access/contract/errors.ts';
-import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { routeOf } from '../route/route.ts';
 import type {
   ViewerFactsPage,

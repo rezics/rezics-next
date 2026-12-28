@@ -22,7 +22,7 @@ import readPriorEpoch from './population-prior-epoch-read.sql';
 import readPriorQuestion from './question-read.sql';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import { ratingQuestionIdentity } from './question-directory.ts';
+import { ratingQuestionIdentity } from './question-view.ts';
 import writePriorEpoch from './population-prior-epoch-upsert.sql';
 import enqueuePriorRepublish from './population-prior-republish-enqueue.sql';
 import readNextPriorRepublish from './population-prior-republish-next.sql';

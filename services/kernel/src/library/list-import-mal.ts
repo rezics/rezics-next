@@ -27,18 +27,20 @@ import type { Entry } from './entry-model.ts';
 import { readLibraryProfileSourceObservation } from './profile-source.ts';
 import { MAL_LIMITS, parseMal, type MalRow } from './list-import-mal-parser.ts';
 import {
-  createVoteCommands,
-  RatingQuestionNotFoundError,
-  RatingQuestionRetiredError,
-  STANDARD_QUESTION_ID,
-  VoteReviewStaleError,
-  VoteReviewUnavailableError,
+  createProviderVoteCommands,
   type PreparedPutVote,
   type RatingQuestion,
   type VoteCommandAdmission,
   type VoteReview,
+} from '../rating/provider-votes.ts';
+import {
+  RatingQuestionNotFoundError,
+  RatingQuestionRetiredError,
+  VoteReviewStaleError,
+  VoteReviewUnavailableError,
   type VoteReviewGuard,
-} from '../rating/votes.ts';
+} from '../rating/own-votes-review.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { VoteObservation } from '../rating/index.ts';
 import { createPersonalLabelCommands } from './label-commands.ts';
 import { createLabelAssignmentCommands } from './label-assignment-commands.ts';
@@ -297,10 +299,6 @@ type DateIntent = {
   patch: ProgressSessionJournalPatch | null;
   outcome?: MalDateOutcome;
 };
-type NativeVotes = Pick<
-  ReturnType<typeof createVoteCommands>,
-  'readVoteReview' | 'readRatingQuestion' | 'putVoteOutcome' | 'preparePutVote' | 'reconcilePutVote' | 'readOwnVote'
->;
 type Dependencies = {
   pool: Pool;
   access: Access;
@@ -308,7 +306,7 @@ type Dependencies = {
   routeKey: Uint8Array;
   journal: ReturnType<typeof createSessionCommands>;
   clock?: KernelClock;
-  votes?: NativeVotes;
+  votes?: ReturnType<typeof createProviderVoteCommands>;
 };
 const hash = (value: unknown) => createHash('sha256').update(canonicalize(value)!).digest('hex');
 const missing = () => new ProblemError('not_found');
@@ -549,7 +547,7 @@ export function createMalImport(deps: Dependencies) {
     runner = createLibraryCommandRunner(deps),
     entries = createEntryCommands(deps),
     sessions = journal,
-    votes = deps.votes ?? createVoteCommands(deps);
+    votes = deps.votes ?? createProviderVoteCommands(deps);
   const labels = createPersonalLabelCommands(deps),
     assignments = createLabelAssignmentCommands(deps),
     personalEntries = createEntryPersonalCommands(deps);

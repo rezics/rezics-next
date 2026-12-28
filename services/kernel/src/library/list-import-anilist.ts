@@ -47,19 +47,22 @@ import {
   type ImportDateSessionIdentity,
 } from './import-consumption.ts';
 import {
-  createVoteCommands,
-  prepareVoteTarget,
-  RatingQuestionNotFoundError,
-  RatingQuestionRetiredError,
-  STANDARD_QUESTION_ID,
+  createProviderVoteCommands,
+  requireProviderVoteTarget,
   type PreparedPutVote,
   type RatingQuestion,
   type VoteCommandAdmission,
-  type VoteReviewGuard,
   type VoteReviewCurrentVote,
+  type ReviewedVoteCommands as NativeVotes,
+} from '../rating/provider-votes.ts';
+import {
+  RatingQuestionNotFoundError,
+  RatingQuestionRetiredError,
   VoteReviewStaleError,
   VoteReviewUnavailableError,
-} from '../rating/votes.ts';
+  type VoteReviewGuard,
+} from '../rating/own-votes-review.ts';
+import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { VoteObservation } from '../rating/index.ts';
 import {
   ENTRY_IMPORT_METADATA_LIMITS,
@@ -95,10 +98,6 @@ import {
   type ProgressSourceValue,
 } from './list-import-progress-adoption.ts';
 
-type NativeVotes = Pick<
-  ReturnType<typeof createVoteCommands>,
-  'readVoteReview' | 'readRatingQuestion' | 'putVoteOutcome' | 'preparePutVote' | 'reconcilePutVote'
->;
 type Dependencies = {
   pool: Pool;
   access: Access;
@@ -424,7 +423,7 @@ export function createAniListImport(deps: Dependencies) {
   const entries = createEntryCommands(deps);
   const personalEntries = createEntryPersonalCommands(deps);
   const sessions = createSessionCommands(deps);
-  const votes = deps.votes ?? createVoteCommands({ pool, access, ...(clock === undefined ? {} : { clock }) });
+  const votes = deps.votes ?? createProviderVoteCommands({ pool, access, ...(clock === undefined ? {} : { clock }) });
   async function readScoreQuestion(actor: Actor) {
     try {
       return nativeQuestion(await votes.readRatingQuestion(actor, STANDARD_QUESTION_ID));
@@ -1271,7 +1270,7 @@ export function createAniListImport(deps: Dependencies) {
       }
       // Current native exposure is required even before replaying an importer result.
       if (reviewed.score)
-        await prepareVoteTarget(
+        await requireProviderVoteTarget(
           deps,
           actor,
           {
