@@ -1,6 +1,7 @@
+import { SEARCH_CURSOR_LIMIT } from '../visited-pages';
+
 /** Addresses only: never persist rows, labels, totals or viewer advice. */
 export const SEARCH_WINDOW_LIMIT = 12;
-export const SEARCH_CURSOR_LIMIT = 4864;
 export const SEARCH_ADDRESS_LIMIT = 131072;
 export const SEARCH_WINDOW_STATE = 'rezicsSearchWindows';
 

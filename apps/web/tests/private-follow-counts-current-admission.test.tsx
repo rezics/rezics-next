@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:
 import { createKernelClient } from '@rezics/client';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
-import type { FollowCountsPage, FollowCountsSearch, FollowCountsViewer } from '../src/library/private-follow-counts';
+import type { FollowCountsSearch } from '../src/library/follow-count-address';
+import type { FollowCountsPage, FollowCountsViewer } from '../src/library/private-follow-counts';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 

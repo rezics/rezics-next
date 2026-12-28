@@ -13,7 +13,8 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 const { GameWork } = await import('../src/features/catalogue/game-reader/view');
-const { GameLeadFacts, GamePublication } = await import('../src/features/catalogue/game-reader/reading/presentation');
+const { GameLeadFacts } = await import('../src/features/catalogue/game-reader/reading/lead');
+const { GamePublication } = await import('../src/features/catalogue/game-reader/reading/presentation');
 const { isolatedWorkReading } = await import('../src/features/catalogue/work-reading-port');
 const { m } = await import('../src/paraglide/messages.js');
 

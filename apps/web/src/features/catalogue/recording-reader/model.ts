@@ -2,8 +2,7 @@ import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import type { ProfileBound } from '../../pages/page-model';
-
-export const recordingType = 'schema:MusicRecording';
+import { recordingType } from '../contract/media-types';
 
 export type RecordingReaderState = 'ready' | 'empty' | 'loading' | 'unsupported' | 'unavailable' | 'invalid';
 export type RecordingGroup = 'details' | 'contributions' | 'associations';

@@ -9,7 +9,6 @@ import { m } from '../../../../paraglide/messages.js';
 import { subjectHref } from '../../../../subject/subject-href';
 import { countFromLinks } from '../../../count';
 import { WorkConnections } from '../../../pages/subject-page-application';
-import { useSubjectCommunityReading } from '../../../pages/subject-community-lifetime';
 import { OverviewHeading, OverviewSectionCount } from '../../../pages/overview-section';
 import { SpoilerBlur } from '../../../pages/values';
 import { candidateContext } from '../../candidate-context';
@@ -26,10 +25,9 @@ import {
   type Membership,
 } from '../contents';
 import type { GameReaderReady } from '../model';
-import { GameExternalLinks } from './external';
 import { GameAddonCursor, gameOrigin, gameReturnAt, gameVisit, useGameReturnFocus } from './navigation';
 
-type Props = {
+export type GameContentProps = {
   page: GameReaderReady;
   locale: string;
   realm?: string | undefined;
@@ -311,7 +309,7 @@ export function GameContent({
   preview,
   href,
   children,
-}: Props & { children?: ReactNode; preview?: boolean; href?: string | undefined }) {
+}: GameContentProps & { children?: ReactNode; preview?: boolean; href?: string | undefined }) {
   const { subject } = page.public;
   const label = pickText(subject.labels, locale).text;
   const { id, context, type } = subject;
@@ -357,44 +355,6 @@ export function GameContent({
             />
           ) : null,
         )}
-    </div>
-  );
-}
-
-export function GameContents({
-  source,
-  reader,
-  children,
-  ...props
-}: Props & { source: object; reader: string | null; children: ReactNode }) {
-  const { page, locale, realm, spoiler } = props;
-  const { subject, related } = page.public;
-  const reading = useSubjectCommunityReading({
-    source,
-    reader,
-    spoiler,
-    descriptor: JSON.stringify([
-      subject.id,
-      subject.context,
-      subject.release,
-      subject.revision,
-      page.digest,
-      realm,
-      locale,
-    ]),
-  });
-  if (!reading.available || !page.admitted || page.public.account) return children;
-  return (
-    <div key={reading.key} className="group/game-contents min-w-0 max-w-3xl space-y-6">
-      <GameExternalLinks
-        subject={subject}
-        locale={locale}
-        fields={page.destinationFields ?? []}
-        current={reading.isCurrent}
-        contents={{ spoiler, related }}
-      >
-        <GameContent {...props}>{children}</GameContent>
-      </GameExternalLinks>
     </div>
   );
 }

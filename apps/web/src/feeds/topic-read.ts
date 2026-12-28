@@ -2,10 +2,13 @@ import type { KernelClient } from '@rezics/client';
 import { isBookList, parseListSelection, pickText, planReads, platformRegistry } from '@rezics/composition';
 import { zoneLists, zoneListName } from '../zones/feed-lists';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
-import { isCatalogueHit, readDiscovery, type CatalogueSearchPage } from '../search/discovery';
-import { bookCatalogueSearchRequest, discoveryRequest } from '../search/search-request';
+import {
+  bookPreviewHit,
+  readBookCataloguePreview,
+  readFilteredBookPreview,
+  type BookPreviewFacts,
+} from '../search/book-preview';
 import { parseRetryAfterDeadline } from '../kernel/retry-after';
-import { readSearchOutcome } from '../search/search-recovery';
 import { facetRequest, readFacetPage } from '../search/refinement/request';
 import type { SearchLoaderDeps } from '../search/search-params';
 import { interestLabel, topicSelection, zoneListSelection, type TopicZone } from './topic-selection';
@@ -139,9 +142,7 @@ export async function readTopic(
   return readFilteredBooks(reader, bookSearch(terms, locale, cursor));
 }
 
-type Facts = CatalogueSearchPage['subjects'][number]['facts'];
-
-function authorCredit(facts: Facts, locale: string) {
+function authorCredit(facts: BookPreviewFacts, locale: string) {
   const names = (facts?.['schema:author'] ?? []).flatMap((fact) => {
     if (fact.kind !== 'item') return [];
     const name = pickText(fact.labels, locale).text;
@@ -165,10 +166,9 @@ async function readFilteredBooks(
   { locale, client, authorization, signal }: Reader,
   state: SearchLoaderDeps,
 ): Promise<TopicPage> {
-  const request = discoveryRequest(state, [locale]);
   let retryAt: number | undefined;
   let limited = false;
-  const { discovery } = await readDiscovery({ ...request, spoilerThreshold: 0 }, async (body) => {
+  const { discovery } = await readFilteredBookPreview(state, locale, async (body) => {
     const response = await client.subjects.$search.post(body, {
       ...(authorization ? { headers: { authorization } } : {}),
       fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
@@ -195,14 +195,9 @@ async function readFilteredBooks(
     }
   }
   const books: TopicBook[] = [];
-  for (const hit of discovery.page.hits) {
-    if (
-      !isCatalogueHit(hit) ||
-      hit.key.kind !== 'schema:Book' ||
-      hit.key.id !== hit.summary.value.id ||
-      hit.summary.value.type !== 'schema:Book'
-    )
-      return { state: 'unavailable' };
+  for (const candidate of discovery.page.hits) {
+    const hit = bookPreviewHit(candidate);
+    if (!hit) return { state: 'unavailable' };
     const summary = hit.summary.value;
     books.push({
       id: summary.id,
@@ -224,10 +219,11 @@ export async function readCataloguePreview(
   const { client, locale, signal } = reader;
   const state = catalogueSearch(query, language);
   if (query.kind !== 'all' && query.kind !== 'text') return readFilteredBooks(reader, state);
-  const request = bookCatalogueSearchRequest({ ...state, cursor }, [locale])!;
-  // The opaque cursor continues the opening order for this visit. Literal searches keep native relevance.
-  const outcome = await readSearchOutcome(
-    query.kind === 'all' ? { ...request, bookPreviewDay: query.bookPreviewDay } : request,
+  const outcome = await readBookCataloguePreview(
+    state,
+    locale,
+    cursor,
+    query,
     (body) =>
       client.subjects.$search.post(body, {
         fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },

@@ -6,7 +6,7 @@ import type { SessionEnv } from '../session/client';
 import { parseNativeSuggestionPage } from './header-search/suggestion-page';
 import { validSuggestionText } from './contracts/suggestion-prefix';
 import type { SubjectHit } from './results.tsx';
-import { conditionTypeExtends } from './condition-concept-model';
+import { conditionTypeExtends } from './condition-targets';
 import { parseSearchResourceScope } from './advanced-scope';
 
 type Suggested = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$suggest']['get']>>['data']>;

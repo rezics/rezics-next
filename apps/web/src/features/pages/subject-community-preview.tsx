@@ -1,6 +1,6 @@
 import { CircleCheckIcon } from 'lucide-react';
 import { useAnswerOpening } from '../../threads/answer-origin';
-import { acceptedAnswerLabel } from '../../threads/accepted-answer-card';
+import { acceptedAnswerLabels } from '../../threads/accepted-answer-labels';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { RecordedVote } from '../../threads/recorded-vote';
 import { m } from '../../paraglide/messages.js';
@@ -87,7 +87,7 @@ export function SubjectCommunityPreview({
             }}
           >
             <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
-            {acceptedAnswerLabel(locale)}
+            {acceptedAnswerLabels(locale).heading}
           </a>
           {answer.excerpt ? (
             <p className="max-w-[65ch]">

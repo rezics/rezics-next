@@ -7,7 +7,6 @@ import { confirmAccountPreferenceVersion } from '../editor/preference-version';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { settingsCommandKeyHeader } from '../settings/command-headers';
 
 export type { SidebarSettings };
 type SidebarSnapshot = { subject: string; settings: SidebarSettings | null; editable: boolean; version: string };
@@ -83,7 +82,7 @@ export const saveSidebarSettings = createServerFn({ method: 'POST' })
     const write = (version: string) => {
       const body = { expectedVersion: Number.parseInt(version, 10), sidebar: data.settings };
       return owner.preferences.patch(body, {
-        headers: { 'idempotency-key': settingsCommandKeyHeader(crypto.randomUUID()) },
+        headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
         fetch: { signal: owner.signal },
       });
     };

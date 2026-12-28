@@ -10,10 +10,10 @@ import {
   storyArcSiblingId,
   storyArcCreatedId,
 } from '../src/kernel/fake/catalogue-story-arc-profile';
+import { storyArcType } from '../src/features/catalogue/contract/media-types';
 import {
   storyArcFacts,
   storyArcRelations,
-  storyArcType,
   storyArcProperty,
   storyArcWork,
   type StoryArcTransport,

@@ -295,7 +295,7 @@ export type NativeThreadSearchMetadata = Readonly<{
   openingRevisionId: string | null;
 }>;
 type NativeDisclosed = PostEntry | ThreadView | NativeDraftMetadata | NativePostMetadata | NativeThreadSearchMetadata;
-export type { Actor };
+export type { Actor, ReadContext, ReviewVoteCitation };
 
 type Kind = 'board' | 'thread' | 'post' | 'revision';
 type Row = {

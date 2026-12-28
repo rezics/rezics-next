@@ -18,7 +18,7 @@ import { subjectBody } from '../../pages/subject-read';
 import { literaryFocusId } from '../literary-visit/navigation';
 import { literaryGrain, type LiteraryRow } from './model';
 import { literaryAddress, literaryDestination } from './navigation';
-import { useRelatedBookOpen } from './overview';
+import { useRelatedBookOpen } from './related-visit';
 import { LiteraryStatus } from './sections';
 
 /** Reuse the Series entry so the next Back reaches its original Search result. */

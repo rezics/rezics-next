@@ -2,7 +2,7 @@ import { createFilterConstruction, type FilterDocument, type FilterRange } from 
 import { catalogueIsbn } from '../books/catalogue/isbn-intake';
 import type { ConditionMetadata } from './contracts/condition-metadata';
 import type { CatalogueSearchPage } from './discovery';
-import { conditionConceptProperty } from './condition-concept-model';
+import { conditionConceptProperty } from './condition-targets';
 import { usesQueryTextOperators } from './query-text-operators';
 import { isBookCatalogueSearch } from './search-request';
 import type { SearchLoaderDeps } from './search-params';

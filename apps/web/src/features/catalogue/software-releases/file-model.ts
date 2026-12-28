@@ -1,9 +1,9 @@
-import { PAGE_GLOBAL_CONTEXT, pickText, type SelectedContext } from '@rezics/composition';
+import { pickText } from '@rezics/composition';
 import { typeExtends } from '@rezics/definitions/contract';
 import { catalogueFileSources } from '@rezics/distribution/catalogue-files';
 import type { Reader } from '../../../subject/reader';
 import type { SubjectPageData } from '../../pages/page-model';
-import { isRecord, spoilerLevel, type Snak, type Subject } from '../../pages/shared';
+import { isRecord, spoilerLevel, type Snak } from '../../pages/shared';
 import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata';
 import type { ConnectionVisit } from '../../pages/subject-connections-window';
 import { publicPublicationStatements } from '../../pages/publication-statements';
@@ -18,71 +18,17 @@ import {
   releaseOfSoftware,
   softwareReleaseDate,
   softwareVersion,
-  softwareReadingKind,
   type ReleaseDestination,
   type ReleaseLinks,
   type Definitions,
 } from './model';
+import { fileContext, sameContext } from './file-context';
+import { releaseFileScope, type FileScope } from './file-scope';
 
-export type FileScope = {
-  id: string;
-  revision: Subject['revision'];
-  release: string;
-  context: SelectedContext;
-  reader: Reader;
-  requestedReader: string | null;
-  board: string | undefined;
-};
 const media = 'schema:MediaObject';
 export const fileStream = 'out:rezics:hasFile';
 export type ReleaseBrowser = { scope: FileScope; definitions: Definitions };
 export type ReleaseStream = { property: ReleaseLinks['property']; definitions: Definitions; locale: string };
-
-/** Plain Global pages omit the selection. The actual Subject or relation read must still name Global. */
-function fileContext(
-  selected: SelectedContext | undefined,
-  id: string | undefined,
-  realm?: string,
-): SelectedContext | undefined {
-  if (selected === undefined) {
-    if (realm === undefined && id === PAGE_GLOBAL_CONTEXT) return { id, population: { kind: 'global' } };
-    return;
-  }
-  if (!id || selected.id !== id || (selected.population.kind === 'realm' && selected.population.id !== realm)) return;
-  return selected;
-}
-
-export function releaseFileScope(
-  page: SubjectPageData,
-  read: ReturnType<typeof subjectBody>,
-  reader: Reader,
-  kind: 'application' | 'release' = 'release',
-): FileScope | undefined {
-  if (!read || page.account || read.account || page.subject !== read.subject.id) return;
-  const { subject } = read;
-  const definitions = subjectCatalogueTagDefinitions(subject, page.catalogue);
-  if (!definitions || softwareReadingKind(definitions, subject.type) !== kind) return;
-  const context = fileContext(page.context, subject.context, subjectPageRealm(page));
-  if (!context) return;
-  return {
-    id: subject.id,
-    revision: subject.revision,
-    release: subject.release,
-    context,
-    reader,
-    requestedReader: page.requestedReader ?? null,
-    board: page.requestedBoard,
-  };
-}
-
-function sameContext(expected: SelectedContext, actual: SelectedContext | undefined) {
-  return (
-    actual?.id === expected.id &&
-    (expected.population.kind === 'global'
-      ? actual.population.kind === 'global'
-      : actual.population.kind === 'realm' && actual.population.id === expected.population.id)
-  );
-}
 
 /** Keep release projections and the public statements that substantiate them under the same reader. */
 export function releaseEvidence(

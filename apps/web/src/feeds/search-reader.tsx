@@ -6,13 +6,11 @@ import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from '
 import { requestLanguages } from '../kernel/languages';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { discoveryKey } from '../search/discovery';
-import { useDiscoveryPersonalResults } from '../search/discovery-personal-host';
+import { searchFeedRowIds, useSearchFeedDiscovery } from '../search/feed-discovery';
 import { discoverySearchHref, type SearchLoaderDeps } from '../search/search-params';
 import type { SearchPageData } from '../search/search';
 import { readSearchResults, searchApplication } from '../search/search-query-options';
 import { SearchResultsRegion } from '../search/search-regions/results';
-import { discoveryRequest } from '../search/search-request';
 import { searchSessionOwner } from '../search/search-session-owner';
 import { resultIdentity, uniqueResultLink } from '../search/search-window/result-return';
 import { useCollectionVisit } from '../search/use-collection-visit';
@@ -31,12 +29,6 @@ import { readSearchFeedQuery, type SearchFeed } from './search-query';
 
 const operations = ['follow.list'] as const;
 const returns = new WeakMap<AnyRouter, { key: string; owner: string; position: Position }>();
-
-function rowIds(page: SearchPageData) {
-  return page.discovery?.status === 'ready'
-    ? page.discovery.page.hits.map(discoveryKey)
-    : (page.result?.subjects.map((subject) => subject.id) ?? []);
-}
 
 function refused(page: SearchPageData) {
   return (
@@ -99,14 +91,7 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
     : query.isError
       ? searchApplication.unavailablePage(params)
       : (query.data ?? searchApplication.loadingPage(params));
-  const personal = useDiscoveryPersonalResults({
-    source: source.discovery,
-    request: source.discovery && discoveryRequest(params, requestLanguages(locale)),
-    locale,
-    returnTo: path,
-    enabled:
-      current && !params.geo && !params.ratingPopulation && !!source.discovery && source.recovery?.status === 'ready',
-  });
+  const personal = useSearchFeedDiscovery({ source, params, locale, returnTo: path, current, requestLanguages });
   const data = personal.state ? { ...source, discovery: personal.state } : source;
   const ready = current && data.recovery?.status === 'ready' && (!data.discovery || data.discovery.status === 'ready');
   const busy = query.isFetching;
@@ -126,13 +111,13 @@ function Results({ feed, state }: { feed: SearchFeed; state: SearchLoaderDeps })
     ready,
     busy,
     move,
-    ids: rowIds(data),
+    ids: searchFeedRowIds(data),
     rowAttribute: 'data-search-hit',
     returning: !!resume,
     denied: refused(data),
     async readHead(signal) {
       const head = await read(state, signal);
-      return refused(head) ? 'denied' : head.recovery?.status === 'ready' ? rowIds(head) : undefined;
+      return refused(head) ? 'denied' : head.recovery?.status === 'ready' ? searchFeedRowIds(head) : undefined;
     },
     onRefused: () => retire(true),
   });

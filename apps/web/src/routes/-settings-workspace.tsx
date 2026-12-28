@@ -4,10 +4,11 @@ import { m } from '../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import type { HeaderSearchPreset } from '../search/header-search/types';
 import { matchingSections } from '../settings/section-finder';
-import type { SettingsWorkspaceProps } from '../settings/sections-navigation';
 import { SettingsPageView } from '../settings/settings-page';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
+
+type SettingsWorkspaceProps = ComponentProps<NonNullable<ComponentProps<typeof SettingsPageView>['Workspace']>>;
 
 /** The guarded route and connected examples use one shell placement and the same private finder. */
 export function SettingsWorkspacePage(props: Omit<ComponentProps<typeof SettingsPageView>, 'Workspace'>) {

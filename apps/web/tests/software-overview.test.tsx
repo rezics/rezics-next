@@ -8,9 +8,9 @@ import {
   fileStream,
   fileWindow,
   pairedRelease,
-  releaseFileScope,
   technicalFacts,
 } from '../src/features/catalogue/software-releases/file-model';
+import { releaseFileScope } from '../src/features/catalogue/software-releases/file-scope';
 import {
   projectSoftwareFacts,
   projectSoftwareReleaseHistory,

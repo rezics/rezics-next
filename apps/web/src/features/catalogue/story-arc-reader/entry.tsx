@@ -1,7 +1,7 @@
 import { loadArcReader } from './actions';
 import { StoryArcReader } from './view';
 import { arcOverviewMode, type ArcTransport } from './model';
-import { storyArcType } from '../story-arc-profile';
+import { storyArcType } from '../contract/media-types';
 
 const transport: ArcTransport = (data) => loadArcReader({ data });
 

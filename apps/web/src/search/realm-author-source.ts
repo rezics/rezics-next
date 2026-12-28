@@ -1,7 +1,7 @@
 import { selectExactAccount } from '../kernel/mentions';
 import type { KernelClient } from '@rezics/client';
 import { checkDocument } from '@rezics/document';
-import { replyParentExcerpt } from '../threads/reply-parent-read';
+import { replyParentExcerpt } from '../threads/reply-parent-excerpt';
 import { threadLocation } from '../threads/thread-href';
 
 import { type RealmAuthorFields, type RealmAuthorResult, realmIdPattern } from './realm-author';

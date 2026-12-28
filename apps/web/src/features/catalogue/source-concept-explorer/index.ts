@@ -5,7 +5,7 @@ import { facetProperties, readNativeSpoilerLevel, type FilterRelease } from '@re
 import { spoilerLevel } from '../../pages/shared';
 import { personEvidenceFits } from '../person-reader/model';
 import { candidateFailure, type CandidateFailure } from '../../../subject/candidates';
-import { conditionConceptSuggestionFilter } from '../../../search/condition-concept-model';
+import { conditionConceptSuggestionFilter } from '../../../search/condition-targets';
 import { conditionMetadata, type ConditionMetadata } from '../../../search/condition-editor-model';
 import {
   emptyMembership,

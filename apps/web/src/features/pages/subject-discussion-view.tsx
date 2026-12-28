@@ -15,7 +15,7 @@ import { CircleHelp, ListFilter, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
 import { SelectionSearch } from '../../threads/selection-search';
-import { searchSubject } from '../../threads/board-selection-search';
+import { subjectSelectionSearch } from '../../threads/subject-selection-search';
 import { DiscussionActivity, replyLabel } from '../../threads/discussion-activity';
 import { subjectDiscussionSelectionFromParams, subjectReplyStatuses } from '../../threads/subject-discussion-selection';
 import { DiscussionUnread } from '../../threads/discussion-unread';
@@ -883,16 +883,7 @@ export function SubjectDiscussionView({
                   ? repliesReturn(visitHref, threadId)
                   : discussionReturn(row);
               }}
-              read={(request) =>
-                searchSubject({
-                  ...request,
-                  data: {
-                    ...request.data,
-                    subjectId,
-                    selection,
-                  },
-                })
-              }
+              read={subjectSelectionSearch(subjectId, selection)}
               viewerId={rowActions.reader}
               locale={locale}
               isCurrent={rowActions.origin.isCurrent}

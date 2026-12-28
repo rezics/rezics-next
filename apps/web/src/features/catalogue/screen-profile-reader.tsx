@@ -29,7 +29,8 @@ import { AssertionName, AssertionReading, currentFieldLabel, statementNumber } f
 import { CorrectionContext } from './correction-context';
 import { ScreenProfileEntry } from './screen-profile-entry';
 import { catalogueEntries } from './catalogue-entry';
-import { isScreenType, screenReaderVisit, type ScreenReaderVisit } from './screen-profile';
+import { isScreenType } from './contract/media-types';
+import { screenReaderVisit, type ScreenReaderVisit } from './screen-profile';
 import { screenGroupLabel } from './screen-profile-fields';
 import type { ScreenGroup } from './screen-profile';
 import { browserObservation } from '../../session';

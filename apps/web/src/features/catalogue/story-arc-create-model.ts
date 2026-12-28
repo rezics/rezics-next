@@ -4,7 +4,7 @@ import { controlId, presentStatementViolations } from './statement-validation-pr
 import { statementHolderKey } from './statement-editor-view';
 import { creationStatement, editableScalar, type SnakInput, type StatementInput } from './statement-editor';
 import { definitionText } from './definition-guide';
-import { storyArcType } from './story-arc-profile';
+import { storyArcType } from './contract/media-types';
 import type { InitialSubject } from './create-subject';
 
 export type StoryArcFactDraft = { id: string; property: string; statement: StatementInput };

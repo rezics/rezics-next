@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { followCountsSearch } from '../../library/private-follow-counts';
+import { followCountsSearch } from '../../library/follow-count-address';
 import { PrivateFollowCountsPage } from '../../library/private-follow-counts-page';
 import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';

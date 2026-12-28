@@ -7,7 +7,7 @@ import { spoilerLevel } from '../pages/shared';
 import { OverviewContext } from '../pages/overview-context';
 import { releaseUuid } from './release-fidelity/model';
 import type { PartRow, PartStream } from './work-parts';
-import { recordingType } from './recording-reader/model';
+import { recordingType } from './contract/media-types';
 import published from './public-recordings.json';
 
 type Track = { recording: string; occurrence: string; title: string };

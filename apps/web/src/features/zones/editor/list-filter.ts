@@ -1,7 +1,7 @@
 import { parsePublicPageFilter, pickText, typeListFilter } from '@rezics/composition';
 import { facetProperties, FILTER_LIMITS, validateFilter, type FilterDocument } from '@rezics/filter';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { conditionTypeExtends } from '../../../search/condition-concept-model';
+import { conditionTypeExtends } from '../../../search/condition-targets';
 import { conditionChoiceLabels, type ConditionMetadata } from '../../../search/condition-editor-model';
 import { isZoneSubjectId } from '../../../zones/destinations';
 

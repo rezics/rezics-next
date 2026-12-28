@@ -3,7 +3,6 @@ import { pickerInput, type PickerWindow } from './picker-suggestions';
 import { validSuggestionText } from './contracts/suggestion-prefix';
 import { parsePickerPage, parseSuggestionPage } from './header-search/suggestion-page';
 import {
-  conditionConceptReferenceFor,
   conditionConceptRetryAdvice,
   parseConditionConceptReference,
   type ConditionConceptChoice,
@@ -11,7 +10,6 @@ import {
   type ConditionConceptReference,
 } from './condition-concept-model';
 
-export { conditionConceptReferenceFor, parseConditionConceptReference };
 export type { ConditionConceptChoice, ConditionConceptLookup, ConditionConceptReference };
 
 export type ConditionConceptSuggestions = Readonly<
@@ -147,8 +145,4 @@ export async function readConditionConceptReference(
       return { status: 'unavailable', id };
     throw error;
   }
-}
-
-export function conceptChoiceLabel(choice: ConditionConceptChoice | undefined, fallback: string): string {
-  return choice?.label || fallback;
 }

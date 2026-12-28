@@ -1,5 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
-import type { ContentReadDependencies } from '../content/reads.ts';
+import type { ContentReadDependencies, ReadContext } from '../content/reads.ts';
 import type {
   ReviewDiscoveryCount as NativeReviewDiscoveryCount,
   ReviewDiscoverySource as NativeReviewDiscoverySource,
@@ -9,7 +9,6 @@ import {
   REVIEW_DISCOVERY_READ_LIMIT as CONTENT_REVIEW_READ_LIMIT,
   createReviewDiscoverySource as createContentReviewDiscoverySource,
 } from './native-bindings.ts';
-import type { ReadContext } from '../content/model.ts';
 import { FEED_EXCERPT_LIMIT } from '../content/feed-summary.ts';
 import type { DiscoveryOwnerMetadataSummary, DiscoveryReadContext } from './discovery.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';

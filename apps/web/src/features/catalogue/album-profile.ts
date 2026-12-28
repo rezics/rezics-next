@@ -16,9 +16,9 @@ import type { CreateAuthority } from './identity-intake';
 import { createSubjectRecord } from './create-subject-request';
 import { correctionProperty, type StatementInput } from './statement-editor';
 import type { EditorRead } from './statement-editor';
-
-export const albumType = 'schema:MusicAlbum';
+import { albumType } from './contract/media-types';
 import { albumUuid } from './contract/album';
+
 export type AlbumItem = InitialSubject & { statements: Record<string, StatementInput[]> };
 export type AlbumCommand = { item: AlbumItem; key: string };
 export type AlbumRead =

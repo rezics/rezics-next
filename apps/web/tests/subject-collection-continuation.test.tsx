@@ -19,17 +19,18 @@ import zhHant from '../messages/zh-Hant.json';
 import { createKernelClient } from '@rezics/client';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed.ts';
 import {
-  collectionPageWork,
-  collectionWorkWithinBound,
-  firstCollectionVisit,
   isCuratedWriteDestination,
-  nextCollectionVisit,
-  previousCollectionVisit,
   projectChooserPage,
   publicCountOf,
   replaceCollectionPage,
   SUBJECT_COLLECTION_PAGE_LIMIT,
-} from '../src/library/subject-collection-journey';
+} from '../src/library/subject-collection-journey/model';
+import {
+  firstCollectionVisit,
+  nextCollectionVisit,
+  previousCollectionVisit,
+} from '../src/library/subject-collection-journey/visit';
+import { collectionPageWork, collectionWorkWithinBound } from '../src/library/subject-collection-journey/cost';
 import { loadSubjectLibraryCollections, loadSubjectPublicCollections } from '../src/library/subject-slot';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';

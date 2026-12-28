@@ -31,14 +31,8 @@ import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { CreateSubjectLanguageRemove } from './create-subject-language-remove';
 import { useSpecialistLanguageAddFocus } from './specialist-language-add-focus';
-import {
-  albumDraft,
-  albumFields,
-  albumTarget,
-  albumType,
-  type AlbumCommand,
-  type AlbumTransport,
-} from './album-profile';
+import { albumType } from './contract/media-types';
+import { albumDraft, albumFields, albumTarget, type AlbumCommand, type AlbumTransport } from './album-profile';
 import type { CreateFailure, CreateResult, TermDraft } from './create-subject';
 import { isAllowedCreateAuthority, observedCreateAuthority, type CreateAuthority } from './identity-intake';
 import { CreateAuthorityStatus } from './identity-intake-view';

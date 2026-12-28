@@ -940,7 +940,6 @@
         "services/kernel/src/content/declared-catalogue.ts",
         "services/kernel/src/content/http.ts",
         "services/kernel/src/content/post-benefit.ts",
-        "services/kernel/src/content/report-locator-events.ts",
         "services/kernel/src/content/register.ts",
         "services/kernel/src/content/review-discovery.ts",
         "services/kernel/src/content/access-capabilities.ts",
@@ -949,7 +948,6 @@
         "services/kernel/src/content/adapters/subject-document.ts",
         "services/kernel/src/content/adapters/bind.ts",
         "services/kernel/src/content/adapters/ambient.ts",
-        "services/kernel/src/content/hosted-catalogue-subject.ts",
         "services/kernel/src/content/cover-reference.ts",
         "services/kernel/src/content/cover-reference-read.ts",
         "services/kernel/src/content/imported-contract.ts",
@@ -961,7 +959,14 @@
         "services/kernel/src/content/read-cover-reference.sql",
         "services/kernel/src/content/read-source-fences.sql",
         "services/kernel/src/content/realm-community.ts",
-        "services/kernel/src/content/source-fences.ts"
+        "services/kernel/src/content/source-fences.ts",
+        "services/kernel/src/content/author-contribution-text.ts",
+        "services/kernel/src/content/author-item-candidates.ts",
+        "services/kernel/src/content/chapter-discovery.ts",
+        "services/kernel/src/content/hosted-chapter-purchase-evidence.ts",
+        "services/kernel/src/content/protected-work-reading.ts",
+        "services/kernel/src/content/public-opening-publication.ts",
+        "services/kernel/src/content/review-discovery-events.ts"
       ],
       "allowedDependencies": [
         "benchmark-reports",
@@ -1011,6 +1016,7 @@
         "services/kernel/src/content/realm-discussion-home.ts",
         "services/kernel/src/content/runtime.ts",
         "services/kernel/src/content/setup.ts",
+        "services/kernel/src/content/shelf-title-provenance.ts",
         "services/kernel/src/content/turnstile.ts",
         "services/kernel/src/content/zone-presentation-media.ts"
       ]
@@ -2134,7 +2140,9 @@
         "services/kernel/src/request/post-history-phase.ts",
         "services/kernel/src/events/effect-workflow-id.ts",
         "services/kernel/src/database/bounded-read-window.ts",
-        "services/kernel/src/tokens/record-window.ts"
+        "services/kernel/src/tokens/record-window.ts",
+        "services/kernel/src/application-data/access.ts",
+        "services/kernel/src/work/author-erasure-execution.ts"
       ],
       "allowedDependencies": [
         "kernel-inference-provider",
@@ -2637,7 +2645,23 @@
         "apps/web/src/library/save-link.ts",
         "apps/web/src/library/read-query.ts",
         "apps/web/src/library/read-result.ts",
-        "apps/web/src/library/subject-summary.ts"
+        "apps/web/src/library/subject-summary.ts",
+        "apps/web/src/library/follow-count-address.ts",
+        "apps/web/src/library/private-follow-counts-link.ts",
+        "apps/web/src/library/target-follow-count.ts",
+        "apps/web/src/library/asset-shelf.ts",
+        "apps/web/src/library/label-undo-revision.ts",
+        "apps/web/src/library/subject-collection-journey/visit.ts",
+        "apps/web/src/library/subject-slot-view.tsx",
+        "apps/web/src/library/account-follow-target.ts",
+        "apps/web/src/library/calendar-day-field.tsx",
+        "apps/web/src/library/section-heading.tsx",
+        "apps/web/src/library/entry-title.ts",
+        "apps/web/src/library/subject-entry-state-review/edition-result.tsx",
+        "apps/web/src/library/follow-action.tsx",
+        "apps/web/src/library/mine-following-intent.ts",
+        "apps/web/src/library/navigation.ts",
+        "apps/web/src/library/record-visit.ts"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
@@ -2677,7 +2701,9 @@
         "apps/web/src/library/personal-mal-import/page.tsx",
         "apps/web/src/library/save-link-facts.ts",
         "apps/web/src/library/save-link-target.ts",
-        "apps/web/src/library/showcase-import-return/address.ts"
+        "apps/web/src/library/showcase-import-return/address.ts",
+        "apps/web/src/library/following-kind-navigation/labels.ts",
+        "apps/web/src/library/personal-tool-return.tsx"
       ],
       "allowedDependencies": [
         "browser-reader-lifetime",
@@ -2976,7 +3002,24 @@
         "apps/web/src/features/pages/public-rating-line.tsx",
         "apps/web/src/features/pages/type-list-context.ts",
         "apps/web/src/features/pages/type-list.tsx",
-        "apps/web/src/features/pages/sources-section.tsx"
+        "apps/web/src/features/pages/sources-section.tsx",
+        "apps/web/src/search/book-preview.ts",
+        "apps/web/src/search/condition-concept.ts",
+        "apps/web/src/search/condition-entity.ts",
+        "apps/web/src/search/condition-targets.ts",
+        "apps/web/src/search/feed-discovery.ts",
+        "apps/web/src/search/header-search/criteria-query.ts",
+        "apps/web/src/search/header-search/filter-region.tsx",
+        "apps/web/src/search/public-collection-directory/server.ts",
+        "apps/web/src/search/query-text-operators.ts",
+        "apps/web/src/search/realm-author.ts",
+        "apps/web/src/search/realm-catalogue-handoff.ts",
+        "apps/web/src/search/realm-directory-return.ts",
+        "apps/web/src/search/realm-discovery.tsx",
+        "apps/web/src/search/search-regions/results.tsx",
+        "apps/web/src/search/search-text-meaning.tsx",
+        "apps/web/src/search/search-window/result-return.ts",
+        "apps/web/src/search/use-collection-visit.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -3247,7 +3290,6 @@
         "apps/web/src/inbox/index.ts",
         "apps/web/src/inbox/watched-replies.ts",
         "apps/web/src/settings/auth-management.ts",
-        "apps/web/src/settings/index.ts",
         "apps/web/src/search/operator-preference.ts",
         "apps/web/src/settings/ai-display.ts",
         "apps/web/src/settings/preferences.ts",
@@ -3281,12 +3323,21 @@
         "apps/web/src/settings/reading-preferences.ts",
         "apps/web/src/settings/managed-read-deadline.ts",
         "apps/web/src/settings/verification-evidence.tsx",
-        "apps/web/src/settings/ports/navigation-draft.ts"
+        "apps/web/src/settings/ports/navigation-draft.ts",
+        "apps/web/src/inbox/achievement-return.ts",
+        "apps/web/src/settings/actions.server.ts",
+        "apps/web/src/settings/adapters/shell.ts"
       ],
       "compositionEntries": [
         "apps/web/src/inbox/inbox-notice-detail-page.tsx",
         "apps/web/src/inbox/inbox-page.tsx",
-        "apps/web/src/settings/adapters/accounts-browser.tsx"
+        "apps/web/src/inbox/inbox-post-return.tsx",
+        "apps/web/src/inbox/inbox-read.ts",
+        "apps/web/src/inbox/route-search.ts",
+        "apps/web/src/settings/adapters/accounts-browser.tsx",
+        "apps/web/src/settings/privacy-navigation.ts",
+        "apps/web/src/settings/section-finder.tsx",
+        "apps/web/src/settings/settings-page.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -3515,7 +3566,24 @@
         "apps/web/src/community/realm-discovery/index.ts",
         "apps/web/src/community/realm-discovery/source.ts",
         "apps/web/src/community/realm-management/address.ts",
-        "apps/web/src/community/realm-publication-actions.ts"
+        "apps/web/src/community/realm-publication-actions.ts",
+        "apps/web/src/threads/accepted-answer-labels.ts",
+        "apps/web/src/threads/accepted-answer-preview.ts",
+        "apps/web/src/threads/byline.tsx",
+        "apps/web/src/threads/discussion-activity.tsx",
+        "apps/web/src/threads/discussion-row-actions.tsx",
+        "apps/web/src/threads/discussion-unread.tsx",
+        "apps/web/src/threads/document-image-credit-text.tsx",
+        "apps/web/src/threads/document-image-gallery.ts",
+        "apps/web/src/threads/post-author-follow.tsx",
+        "apps/web/src/threads/post-history.tsx",
+        "apps/web/src/threads/post-photo-source.ts",
+        "apps/web/src/threads/reading-body.tsx",
+        "apps/web/src/threads/review-rating-display.ts",
+        "apps/web/src/threads/selection-search.tsx",
+        "apps/web/src/threads/subject-selection-search.ts",
+        "apps/web/src/threads/watch-action.tsx",
+        "apps/web/src/threads/zone-image-upload.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-lifecycle-input.ts",
@@ -3567,9 +3635,12 @@
         "apps/web/src/threads/exact-revision-view.tsx",
         "apps/web/src/threads/global-discussions.tsx",
         "apps/web/src/threads/like-records.tsx",
+        "apps/web/src/threads/new-thread-composition.tsx",
         "apps/web/src/threads/publication-discussions.ts",
+        "apps/web/src/threads/subject-boards/board-source.ts",
         "apps/web/src/threads/thread-head.ts",
         "apps/web/src/threads/thread-page-caller.tsx",
+        "apps/web/src/threads/thread-page-error.tsx",
         "apps/web/src/threads/thread-page-view.tsx"
       ],
       "allowedDependencies": [
@@ -3806,7 +3877,21 @@
         "apps/web/src/features/catalogue/file-digest-value.tsx",
         "apps/web/src/zones/feed-lists.ts",
         "apps/web/src/zones/term-identity.tsx",
-        "apps/web/src/features/catalogue/subject-artwork/preview-source.tsx"
+        "apps/web/src/features/catalogue/subject-artwork/preview-source.tsx",
+        "apps/web/src/features/catalogue/contract/media-types.ts",
+        "apps/web/src/features/catalogue/game-reader/reading/arc-visit.ts",
+        "apps/web/src/features/catalogue/game-reader/reading/gallery.tsx",
+        "apps/web/src/features/catalogue/literary-reader/edition-citation.ts",
+        "apps/web/src/features/catalogue/literary-reader/related-visit.ts",
+        "apps/web/src/features/catalogue/manga-reader/types.ts",
+        "apps/web/src/features/catalogue/music-location-reader/event-places.tsx",
+        "apps/web/src/features/catalogue/screen-episode-reader/navigation.ts",
+        "apps/web/src/features/catalogue/software-overview/model.ts",
+        "apps/web/src/features/catalogue/software-overview/view.tsx",
+        "apps/web/src/features/catalogue/software-releases/file-scope.ts",
+        "apps/web/src/features/catalogue/software-releases/return.tsx",
+        "apps/web/src/features/catalogue/software-releases/view.tsx",
+        "apps/web/src/features/catalogue/story-arc-reader/navigation.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

@@ -20,8 +20,8 @@ import { assertPublicCacheReadAllowed } from '../security/page-cache';
 import { libraryFullQuery } from './read-query';
 import { readLibraryResult, StaleCursorError } from './read-result';
 import { readSubjectLabelAssignments, type SubjectLabel } from './subject-label-results';
+import { collectionCursor } from './subject-collection-journey/cursor';
 import {
-  collectionCursor,
   collectionReadFailure,
   projectChooserPage,
   projectPublicPage,
@@ -30,7 +30,7 @@ import {
   type ChooserCollectionRow,
   type ExactPublicCount,
   type PublicCollectionRow,
-} from './subject-collection-journey';
+} from './subject-collection-journey/model';
 
 export type { LibraryEntryStateWrite };
 export type LibraryEntryStateRead = string;

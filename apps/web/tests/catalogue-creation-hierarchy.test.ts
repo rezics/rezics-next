@@ -40,7 +40,7 @@ test('A contributor can choose every standalone creator before starting a draft 
   const { catalogueIntakeFixture } =
     await import('../src/stories/catalogue/changes-and-corrections/catalogue-create-fixture');
   const { storyArcProfileFixture, storyArcCreatedId } = await import('../src/kernel/fake/catalogue-story-arc-profile');
-  const { storyArcType } = await import('../src/features/catalogue/story-arc-profile');
+  const { storyArcType } = await import('../src/features/catalogue/contract/media-types');
   const { m } = await import('../src/paraglide/messages.js');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const host = window.document.createElement('div');

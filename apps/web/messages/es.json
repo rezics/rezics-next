@@ -8008,6 +8008,7 @@
   "knowledge_successor_send": "Entregar este manual",
   "knowledge_successor_stale": "Puede que el acceso o el original hayan cambiado. Vuelve a abrir el manual y compruébalo.",
   "knowledge_successor_wait": "Descarga solicitada. Envía el archivo en privado a este editor. Pídele que elija «Aceptar un manual» aquí y devuelva el acuse tras guardar una actualización.",
+  "knowledge_table_record_updated": "Actualizado",
   "knowledge_table_repeated_rows": "Filas con valores repetidos",
   "knowledge_table_repeated_scope": "Cada grupo cuenta todas las filas con el mismo texto no vacío, incluida la primera. Se distinguen mayúsculas y espacios.",
   "knowledge_transfer_cancel": "Cancelar copia",

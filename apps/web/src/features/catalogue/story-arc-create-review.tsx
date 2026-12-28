@@ -6,7 +6,7 @@ import { PartValue, type StatementFieldsRead } from './statement-editor-view';
 import { definitionText } from './definition-guide';
 import type { Release } from '@rezics/definitions';
 import type { StoryArcInitialItem, StoryArcPreparedIdentity } from './story-arc-create-model';
-import { storyArcType } from './story-arc-profile';
+import { storyArcType } from './contract/media-types';
 
 const action = 'ui-control';
 

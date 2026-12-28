@@ -224,35 +224,23 @@ export function armInboxReturn(
   });
 }
 
-export function inboxPostOrigin(router: object, location: ReturnLocation) {
+/** Only the departed phase can authorize a return from a destination. */
+export function departedInboxReturn(router: object) {
   const receipt = slots.get(router)?.receipt;
-  if (
-    receipt?.phase !== 'departed' ||
-    !receipt.postEntry ||
-    receipt.postEntry !== entryKey(location) ||
-    !receipt.owner.isCurrent()
-  )
-    return null;
-  return receipt.source === 'detail' ? 'detail' : 'inbox';
+  return receipt?.phase === 'departed' ? receipt : null;
 }
 
-export function canReturnFromAchievement(router: object, key: string | undefined) {
-  const receipt = slots.get(router)?.receipt;
-  return (
-    !!key &&
-    receipt?.phase === 'departed' &&
-    receipt.source === 'achievements' &&
-    receipt.achievementEntry === key &&
-    receipt.owner.isCurrent()
-  );
+export function inboxPostOrigin(router: object, location: ReturnLocation) {
+  const receipt = departedInboxReturn(router);
+  if (!receipt?.postEntry || receipt.postEntry !== entryKey(location) || !receipt.owner.isCurrent()) return null;
+  return receipt.source === 'detail' ? 'detail' : 'inbox';
 }
 
 /** Only an uninterrupted visit from this exact Inbox window can use its private history entry. */
 export function canReturnFromNotice(router: object, noticeId: string, address: InboxPageQuery) {
-  const receipt = slots.get(router)?.receipt;
+  const receipt = departedInboxReturn(router);
   return (
-    receipt?.phase === 'departed' &&
-    receipt.source === 'detail' &&
+    receipt?.source === 'detail' &&
     receipt.noticeId === noticeId &&
     receipt.selection === address.selection &&
     receipt.kind === address.kind &&
