@@ -7,7 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { findAccountChoice, type AccountChoice } from './account-choice';
 import { accountSelector } from './identity-lookup';
-import { reviewWithin } from './resource-access/request';
+import { readWithin } from './management/read-deadline';
 
 export type { AccountChoice };
 
@@ -49,6 +49,19 @@ type Props = {
   lookup?: (input: string, signal: AbortSignal) => Promise<AccountChoice | null>;
   missing?: string;
 };
+
+/** Bound a picker or audit lookup to the caller. A resource may supply its own narrower reader. */
+export function lookupAccountChoice(
+  viewer: string | null,
+  input: string,
+  caller: AbortSignal,
+  lookup?: Props['lookup'],
+) {
+  return readWithin(
+    (signal) => (lookup ? lookup(input, signal) : findAccountChoice({ data: { viewer, input }, signal })),
+    caller,
+  );
+}
 
 export function AccountPicker(props: Props) {
   return <ExactAccountField key={JSON.stringify([props.viewer, props.name, props.kind])} {...props} />;
@@ -119,11 +132,7 @@ function ExactAccountField({
     setError('');
     const group = field.current?.closest('[role=group]');
     try {
-      const account = await reviewWithin(
-        (signal) =>
-          lookup ? lookup(input.trim(), signal) : findAccountChoice({ data: { viewer, input: input.trim() }, signal }),
-        request.signal,
-      );
+      const account = await lookupAccountChoice(viewer, input.trim(), request.signal, lookup);
       if (request.signal.aborted) return;
       if (!account || (kind && kind !== account.kind)) return setError(missing ?? m.access_lookup_failed());
       if (current.current.exclude.includes(account.id)) return setError(m.messaging_start_already_selected());

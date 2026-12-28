@@ -1,5 +1,5 @@
 import type { PublishingAs } from '@rezics/client';
-import { routedId } from '../identity-lookup';
+import { routedId } from '../reference';
 import { parseReference, referenceText, type Invitation } from './contract';
 
 export type SavedInvitation = PublishingAs & { name: string };

@@ -5,7 +5,7 @@ import * as v from 'valibot';
 import { kernelClient } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { routedId } from '../identity-lookup';
+import { routedId } from '../reference';
 import { readWithin } from '../management/read-deadline';
 import type { Request, Response } from './contract';
 import { publishingRequest } from './native';

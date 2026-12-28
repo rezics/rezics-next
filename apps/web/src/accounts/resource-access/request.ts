@@ -1,9 +1,8 @@
-import { readWithin } from '../management/read-deadline';
+import { accountReadTimeout, readWithin } from '../management/read-deadline';
 import type { AccessState, Identity, WriteResult } from './data';
 import type { TransferResult } from './owner-transfer';
 
-// Match account management. Bound headers AND decoding, even if a transport ignores abort.
-export const ACCESS_WAIT_MS = 10_000;
+export const ACCESS_WAIT_MS = accountReadTimeout;
 export const reviewWithin = <T>(read: (signal: AbortSignal) => Promise<T>, caller?: AbortSignal) =>
   readWithin(read, caller, ACCESS_WAIT_MS);
 

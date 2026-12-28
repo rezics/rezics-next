@@ -1,6 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { withVerificationDeadline } from '../../account-verification/deadline';
+import { withReviewDeadline } from '../../settings/managed-read-deadline';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { moderationDirectoryPage } from '../../moderation/workbench-queue/directory';
 import { nativeModerationDirectory } from '../../moderation/workbench-queue/native-directory';
@@ -36,7 +36,7 @@ async function directoryDuty(
   const unavailable = { state: 'unavailable' } as const;
   const denied = { state: 'denied' } as const;
   try {
-    const response = await withVerificationDeadline(
+    const response = await withReviewDeadline(
       (deadline) => nativeModerationDirectory(client, authorization, deadline)({ limit: 20 }),
       signal,
     );
@@ -75,7 +75,7 @@ async function moderationDuty(
   if (directory.catalogue.state === 'permitted') return directory;
   const started = Date.now();
   try {
-    const result = await withVerificationDeadline(
+    const result = await withReviewDeadline(
       (deadline) =>
         client.catalogue.reports.get({
           headers: { authorization },
@@ -103,7 +103,7 @@ async function verificationDuty(
 ): Promise<StaffDuties['verification']> {
   const started = Date.now();
   try {
-    const result = await withVerificationDeadline(
+    const result = await withReviewDeadline(
       (deadline) =>
         client['verification-requests'].get({
           headers: { authorization },
@@ -140,7 +140,7 @@ async function exposureDuty(
 ): Promise<StaffDuties['exposure']> {
   const validUntil = Date.now() + shortObservationLifetime;
   try {
-    const page = await withVerificationDeadline(
+    const page = await withReviewDeadline(
       (deadline) => readCurrentExposure(client, authorization, { limit: 1 }, deadline),
       signal,
     );
@@ -160,7 +160,7 @@ async function globalDuties(client: KernelClient, authorization: string, signal:
   const id = PAGE_GLOBAL_CONTEXT;
   const validUntil = Date.now() + shortObservationLifetime;
   try {
-    const result = await withVerificationDeadline(
+    const result = await withReviewDeadline(
       (deadline) =>
         client.viewerActions.post(
           { resources: [{ type, id }] },

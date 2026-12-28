@@ -5,7 +5,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter } from '@tanstack/react-router';
 import { useId, useState } from 'react';
-import { routedId } from '../accounts/identity-lookup';
+import { routedId } from '../accounts/reference';
 import { RealmPicker, type RealmChoice } from '../community/realm-picker';
 import { CollectionPicker, type CollectionChoice } from '../library/collections/collection-picker';
 import { m } from '../paraglide/messages.js';

@@ -1,8 +1,10 @@
+export const accountReadTimeout = 10_000;
+
 /** Keep the deadline through body decoding, even when a transport ignores cancellation. */
 export async function readWithin<T>(
   read: (signal: AbortSignal) => Promise<T>,
-  caller: AbortSignal | undefined,
-  milliseconds: number,
+  caller?: AbortSignal,
+  milliseconds = accountReadTimeout,
 ): Promise<T> {
   const controller = new AbortController();
   const cancel = () => controller.abort(caller?.reason);

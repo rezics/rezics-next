@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { readerSessionSource, sessionStateSnapshot, type ReaderSessionSource } from '../../reader/lifetime';
 import { sessionQuery, useSession } from '../../session/query';
-import { routedId } from '../resource-access/data';
+import { routedId } from '../reference';
 import { readAccountErasure } from './actions';
 import { ErasureProgressView } from './view';
 import { ErasureReader } from './reader';

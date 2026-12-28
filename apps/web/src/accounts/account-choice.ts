@@ -4,13 +4,9 @@ import { env } from 'cloudflare:workers';
 import { kernelClient, type SessionEnv } from '../kernel/client';
 import { accountSelector, resolveAccount, routedId } from './identity-lookup';
 import { boundViewer } from './profile-editor/request';
+import type { AccountIdentity as AccountChoice } from './reference';
 
-export type AccountChoice = {
-  id: string;
-  kind: 'actor' | 'organization';
-  displayName: string | null;
-  handle: string | null;
-};
+export type { AccountChoice };
 
 // A public identity is only a selection. Each grant still checks its own audience and authority.
 export const findAccountChoice = createServerFn({ method: 'GET' })
