@@ -117,9 +117,17 @@ test('reduction replays the acknowledged ordinal page and only its authorized wr
     expect(page.next).toMatch(/^\d+$/);
     // A returned boundary cannot skip an owner that has not acknowledged.
     await expect(readPage(page.next!)).rejects.toThrow();
-    await expect(pool.query("UPDATE auth_consent SET traversal_ordinal=0 WHERE account_id='z-first'")).rejects.toThrow(
+    await expect(
+      pool.query("UPDATE auth_consent SET traversal_ordinal=0 WHERE account_id='z-first'"),
+    ).rejects.toMatchObject({
+      code: '428C9',
+    });
+    await expect(pool.query(`UPDATE "user" SET traversal_ordinal=DEFAULT WHERE id='z-first'`)).rejects.toThrow(
       'Auth traversal ordinal is immutable',
     );
+    await expect(
+      pool.query("UPDATE auth_consent SET traversal_ordinal=DEFAULT WHERE account_id='z-first'"),
+    ).rejects.toThrow('Auth traversal ordinal is immutable');
     expect(await acknowledgeDeleted('z-first')).toBe(true);
     // The original step may run again after committing its owner and losing the reply.
     expect(await readPage('')).toEqual({ items: [], next: page.next });

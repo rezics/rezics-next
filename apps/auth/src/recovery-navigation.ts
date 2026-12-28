@@ -1,3 +1,4 @@
+import { signInPageQueryFits } from '@rezics/auth-contract';
 import { websiteOriginFields } from '../../../packages/auth-contract/src/website-origins.ts';
 
 export type RecoveryContinuation = 'website';
@@ -39,7 +40,7 @@ export function websiteOrigins(configured: string | undefined): string[] {
 
 /** Match an installed callback exactly. No request value supplies a navigation origin. */
 export function websiteSignInRequest(query: string, configured: string | undefined) {
-  if (query.length > 4096) return undefined;
+  if (!signInPageQueryFits(query)) return undefined;
   const fields = new URLSearchParams(query);
   const callback = fields.get('redirect_uri');
   const origin = websiteOrigins(configured).find((site) => callback === `${site}/auth/callback`);

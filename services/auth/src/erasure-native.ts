@@ -9,7 +9,7 @@ import {
   NATIVE_CLIENT_CONSENT_PHASE,
   NATIVE_CLIENT_PHASE_END,
   NATIVE_PHASE_END,
-  requireNativePhaseVersion,
+  lockNativeErasureFrontier,
   requireNativeCursor,
 } from './erasure-phases.ts';
 import { NATIVE_CREATION_PARTY_PRODUCERS } from './creation-party-context.ts';
@@ -289,8 +289,7 @@ async function transaction<T>(pool: Pool, action: (connection: PoolClient) => Pr
   const connection = await pool.connect();
   try {
     await connection.query('BEGIN');
-    await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', ['auth-kind-consent-frontier']);
-    await requireNativePhaseVersion(connection);
+    await lockNativeErasureFrontier(connection);
     const result = await action(connection);
     await connection.query('COMMIT');
     return result;

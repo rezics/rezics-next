@@ -171,6 +171,12 @@ export async function requireNativePhaseVersion(client: PoolClient): Promise<voi
   await client.query("SELECT set_config('auth.native_phase_worker','3',true)");
 }
 
+/** Both live and restored erasure writers take the Kind frontier before the per-account lock. */
+export async function lockNativeErasureFrontier(client: PoolClient): Promise<void> {
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', ['auth-kind-consent-frontier']);
+  await requireNativePhaseVersion(client);
+}
+
 export function nativePhaseComplete(cursor: { native_phase_version: number; phase: number }): boolean {
   return cursor.native_phase_version === NATIVE_PHASE_VERSION && cursor.phase === NATIVE_PHASE_END;
 }
