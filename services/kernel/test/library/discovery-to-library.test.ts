@@ -10,10 +10,11 @@ function status(response: HttpResponse, expected: number, step: string) {
 
 test('a Book chosen from a search continuation keeps its exact identity through detail, private save, and removal', async () => {
   // The initial Subject generation must publish inside this journey's existing deadline.
+  const coldPublicationDeadline = Date.now() + 160_000;
   const world = await createReleasedLibraryPopulation({
     version: 1,
     search: 'native',
-    coldPublicationDeadline: Date.now() + 160_000,
+    coldPublicationDeadline,
   });
   try {
     // Two identically named Books force the client to carry the returned subject identity, not a title guess.
@@ -27,7 +28,7 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     ].sort((a, b) => a.id.localeCompare(b.id));
     const namesake = twins[0]!;
     const book = twins[1]!;
-    await world.base.adopt(namesake, discoveryStatement('schema:author', otherAuthor.id));
+    const otherCredit = await world.base.adopt(namesake, discoveryStatement('schema:author', otherAuthor.id));
     const credit = await world.base.adopt(book, discoveryStatement('schema:author', author.id));
     await world.base.catchUp([otherAuthor, author, namesake, book]);
     const query = {
@@ -52,18 +53,39 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     const [selected] = second.subjects as { base: { url: { id: string } } }[];
     if (!selected) throw new Error('Expected the selected Book on the second page');
 
-    // Leave room for both results so an ignored author filter cannot pass by truncation.
-    const byAuthor = status(
-      await world.request('anonymous', 'POST', '/v1/subjects:search', {
+    const otherDetail = status(
+      await world.request('anonymous', 'GET', `/v1/subjects/${namesake.id}`),
+      200,
+      'Check the competing author on the first Book',
+    );
+    expect(otherDetail.subject).toMatchObject({
+      id: namesake.id,
+      statements: { 'schema:author': [{ id: otherCredit.candidate, value: { type: 'value', content: otherAuthor.id } }] },
+    });
+
+    // Title visibility can precede relation readiness. Keep both results in range if the predicate is ignored.
+    const findByAuthor = () =>
+      world.request('anonymous', 'POST', '/v1/subjects:search', {
         ...query,
         filter: { and: [query.filter, { statement: { property: 'schema:author', in: [author.id] } }] },
         limit: 2,
-      }),
-      200,
-      'Find the same Book by title and author',
-    );
+      });
+    let response = await findByAuthor();
+    let retries = 0;
+    while (response.status === 503 && response.body.code === 'index_not_ready' && response.body.retryable === true) {
+      expect(response.headers.get('retry-after')).toBe('1');
+      if (Date.now() + 1_000 >= coldPublicationDeadline) break;
+      await Bun.sleep(1_000);
+      if (Date.now() >= coldPublicationDeadline) break;
+      retries++;
+      response = await findByAuthor();
+    }
+    console.info('Book author filter readiness retries', retries);
+    const byAuthor = status(response, 200, 'Find the same Book by title and author');
     expect(byAuthor.subjects).toHaveLength(1);
-    expect(byAuthor.subjects).toMatchObject([{ id: selected.base.url.id, base: { url: { id: book.id } } }]);
+    expect(byAuthor.subjects).toMatchObject([
+      { id: selected.base.url.id, base: { url: { id: book.id }, title: { value: title, language: 'en' } } },
+    ]);
 
     const subjectRoute = `/v1/subjects/${selected.base.url.id}`;
     const detail = status(await world.request('alice', 'GET', subjectRoute), 200, 'Open exactly the selected Book');
