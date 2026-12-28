@@ -1,0 +1,85 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "type": "text",
+      "name": "Folder"
+    },
+    {
+      "key": "p2",
+      "type": "text",
+      "name": "Filename"
+    },
+    {
+      "key": "p3",
+      "type": "count",
+      "name": "Bytes"
+    }
+  ],
+  "views": [
+    {
+      "name": "Whole order",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Mira only",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p1": "Mira"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Missing names",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p1": "missing",
+          "p2": "missing"
+        },
+        "anyMissing": true
+      }
+    },
+    {
+      "name": "Zero bytes",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p3": 0
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ]
+}

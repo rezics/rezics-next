@@ -4,10 +4,11 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
 import { kernelClient } from '../kernel/client';
+import { routedIdSchema } from '../kernel/routed-id';
 import type { SessionEnv } from '../session/client';
 import { discussionReaderSession } from './discussion-reader-session';
 
-const id = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
+const id = routedIdSchema();
 const version = v.nullable(v.pipe(v.string(), v.uuid()));
 const reason = v.nullable(v.picklist(['off_topic', 'safety', 'concluded']));
 const reader = v.strictObject({ threadId: id, viewerId: v.nullable(id) });

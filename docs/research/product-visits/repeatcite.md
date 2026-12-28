@@ -73,6 +73,26 @@ check starts over.
 The [writer’s guide](../../products/knowledge/cite.md#reuse-a-title-and-name-across-book-notes)
 explains the preview lifetime and clearing controls.
 
+## When a dot has two jobs
+
+[A Hong Kong library guide](https://evs.edu.hk/sites/evs/files/web/Library/Zotero/Zotero%20%E6%A8%A1%E6%9D%BF%E7%9A%84%E6%87%89%E7%94%A8%E8%AA%AA%E6%98%8E.pdf#page=2)
+asks writers using its template to check later notes for transliterated names.
+[Hitotsubashi's journal instructions](https://gensha.hit-u.ac.jp/alumni/documents/bulletin-guideline/2025_sup.pdf#page=6)
+include a Japanese middle dot in names written in katakana. Each describes its
+own conventions. Cite's output here is an English Chicago 18 book note.
+
+In **Shorten two credited names with different word order**, try 梅爾 and
+德·梅爾 for the first surname. Both occur in the credit. The printed names
+alone cannot settle that choice. The exercise uses 德·梅爾 and カネダ. The first dot in
+艾拉·德·梅爾 separates the given name from the family name. The second belongs
+in the family name. The other writer's name starts with the surname.
+
+The paired byline initially failed the short note check. After accepting the printed
+boundaries, reuse carries those choices from 45–46 to 50. In the bibliography,
+enter the first writer's exact parts and leave カネダ・アキ intact. Omitting
+德 or changing the inner dot to a period fails the full credit check. Confirm
+each writer's preferred form separately.
+
 ## When reuse would mislead
 
 The hardback needs a separate credit check. Supplying the same author

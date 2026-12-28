@@ -274,6 +274,12 @@ surname. For two authors, keep the printed order and join the names with
 make up a family name. For a missing or incorrect credit, correct the source
 selection or the authors you added.
 
+For names printed with a middle dot, check which parts belong together. Suppose
+the two credits are 艾拉·德·梅爾 and カネダ・アキ. If the family names are
+德·梅爾 and カネダ, enter `德·梅爾 and カネダ`. Keep the dot inside the first
+surname. Cite can check that the words appear in order. You decide where each
+name begins and ends.
+
 Choose **Reuse for this edition** on the short note too. A citation such as
 van der Meer, *Borrowed Days*, 45–46 becomes van der Meer, *Borrowed Days*, 50
 when you choose page 50. Switch to **Use full note** to check the title
@@ -304,7 +310,8 @@ give you two entries, one for each edition. Page numbers stay in **Notes**.
    in **Notes** carries over. You can change it here just for the bibliography.
 3. For a name in one field, enter the exact parts. For example, enter
    *van der Meer* as the family name and *Evelyn* as the given name.
-   Choose **Keep as written** for a group, a single name or a name already
+   For 艾拉·德·梅爾, enter 德·梅爾 and 艾拉. The first entry will start with
+   德·梅爾, 艾拉. Choose **Keep as written** for a group, a single name or a name already
    printed in family-first order. For two authors, check the order on the book.
 4. Read the alphabetical preview. Choose **Copy bibliography** and paste it
    under your own heading. If copying fails, select the preview and copy it

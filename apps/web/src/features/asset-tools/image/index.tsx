@@ -10,19 +10,20 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../../shell/local-download';
 import type { PreviewReference } from '../catalogue';
-import { SheetDetails } from './sheet-details';
+import { CellPosition, SheetDetails } from './sheet-details';
 import { cellRect, previewSettings, sheetComparison, type ImageSettings } from './sheet';
 import { demoSettings, readRaster, releaseRaster, type Raster } from './source';
 import { checker, isolateChannel, Viewport, type Channel } from './viewport';
 
 type Props = {
   locale: string;
+  side?: 'A' | 'B' | undefined;
   file: File | null;
   settings?: ImageSettings | undefined;
   reference?: PreviewReference | undefined;
 };
 
-export default function ImageTool({ locale, file, settings, reference }: Props) {
+export default function ImageTool({ locale, file, settings, reference, side }: Props) {
   const o = { locale: locale as never };
   const [result, setResult] = useState<Raster | 'error' | null>(null);
   useEffect(() => {
@@ -62,6 +63,7 @@ export default function ImageTool({ locale, file, settings, reference }: Props) 
   return (
     <Editor
       locale={locale}
+      side={side}
       source={result}
       file={file}
       settings={file ? settings : demoSettings}
@@ -149,7 +151,7 @@ function NumberControl({
   );
 }
 
-function Editor({ locale, source, settings, file, reference }: Props & { source: Raster }) {
+function Editor({ locale, source, settings, file, reference, side }: Props & { source: Raster }) {
   const record = reference?.tool === 'image' ? reference : undefined;
   const o = { locale: locale as never };
   const [grid, setGrid] = useState(() => previewSettings(source, settings, record));
@@ -241,7 +243,7 @@ function Editor({ locale, source, settings, file, reference }: Props & { source:
           return;
         }
         try {
-          downloadLocalBlob(blob, 'frame-' + (frame + 1) + '.png');
+          downloadLocalBlob(blob, (side ? side + '-' : '') + 'frame-' + (frame + 1) + '.png');
           setDownload('ready');
         } catch {
           setDownload('error');
@@ -338,15 +340,16 @@ function Editor({ locale, source, settings, file, reference }: Props & { source:
                 change={(fps) => setGrid({ ...grid, fps })}
               />
             </div>
-            <div className="flex flex-wrap justify-between gap-2 text-sm tabular-nums">
-              <span id={frameLabel}>
-                {m.asset_media_cell({}, o)} {frame + 1}/{cells}
-              </span>
-              {rowStart === undefined && frame >= loopLength && <span>{m.asset_media_outside({}, o)}</span>}
-              <span dir="ltr">
-                {cell.width} × {cell.height} px
-              </span>
-            </div>
+            <CellPosition
+              locale={locale}
+              frame={frame}
+              cells={cells}
+              cell={cell}
+              outside={rowStart === undefined && frame >= loopLength}
+              frameLabel={frameLabel}
+              pause={() => setPlaying(false)}
+              select={select}
+            />
             {cells > 1 && (
               <Slider
                 value={[frame + 1]}

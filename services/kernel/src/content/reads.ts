@@ -51,7 +51,7 @@ import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts
 import { createReadEligibilityWork } from './read-eligibility-access-work.ts';
 import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';
-import { measurePostHistoryPhase as measureHistory } from '../request/post-history-timing.ts';
+import { measurePostHistoryPhase as measureHistory } from '../request/post-history-phase.ts';
 import { prepareSiblingPosts, withPostListing } from './post-preparation.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import { prepareEditionSubject, type EditionSourceAuthorization } from './edition-subject.ts';

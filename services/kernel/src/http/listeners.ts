@@ -127,7 +127,7 @@ export function readHttpAddress(env: NodeJS.ProcessEnv) {
   return { hostname, port, ...(normalQueueLimit === undefined ? {} : { normalQueueLimit }) };
 }
 
-export function requireSearchBudget(permits: number, bearer: number, search: number, listeners = 1) {
+function requireSearchBudget(permits: number, bearer: number, search: number, listeners = 1) {
   if (!Number.isSafeInteger(search) || search < listeners || permits - search < listeners)
     throw new ConfigError('KERNEL_HTTP_SEARCH_PERMITS');
   if (bearer < 2 * listeners) throw new ConfigError('KERNEL_HTTP_BEARER_PERMITS');

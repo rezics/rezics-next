@@ -72,7 +72,7 @@ The command does not reorganize a directory.
 and [another revises between readers](https://www.reddit.com/r/selfpublish/comments/1i6g0na).
 [BetaBooks](https://betabooks.co/pricing) already includes feedback triage and discussion
 for one book and up to three readers free.
-An indie author can send [individual review copies](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter)
+An indie author can send [individual review copies](../../products/creation/studio.md#check-a-returned-chapter)
 privately through an agreed channel. In the [feedback table](../../../examples/opportunities/beta-notes.research-table.json)
 keep separate rows per scene, version and reader code. When readers received the same
 version, review both returns before saving edits. A return for an older saved version is
@@ -80,8 +80,9 @@ version, review both returns before saving edits. A return for an older saved ve
 manually after checking the new paragraph. A fingerprint cannot identify the reviewer.
 
 Compare with the free plan on [two versions and one paragraph that moved](../product-visits/opportunitytrials.md#check-a-late-correction).
-Does the author discover the
-old suggestion before applying it and reopen unresolved feedback for the next round?
+Does the author catch the old suggestion before applying it and reopen unresolved
+feedback for the next round? [StoryOrigin](https://storyoriginapp.com/features/gather-beta-reader-feedback)
+already sorts feedback by version and reader. Try Studio when copies return as local files.
 If recruiting readers or controlling distribution dominates, this is the wrong product.
 
 ### Proof just the chapters that changed
@@ -191,9 +192,10 @@ The quick outline stops at 256 headings. Keep a separate check of the final publ
 **Direct.** A [serial author](https://mypage.syosetu.com/mypageblog/view/userid/1248483/blogkey/3764308/)
 describes reports mixed across works and episodes. [Narō's report tool](https://syosetu.com/helpcenter/helppage/helppageid/109)
 lets authors apply corrections individually. For a private proofreader, send a
-[copy of one saved chapter](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter).
+[copy of one saved chapter](../../products/creation/studio.md#check-a-returned-chapter).
 Have the reader edit three different plain paragraphs. Accept two, keep the third speaker's
-dialect intact and preview the saved chapter. Return a copy of a different episode with the
+dialect intact and preview the saved chapter. [Check surrounding lines](../product-visits/reviewmarks.md#which-of-two-identical-corrections)
+before accepting a repeated correction. Return a copy of a different episode with the
 same title. Reject it. This exchange does not collect public typo reports. Stay with the
 serial platform if a public inbox is the job.
 
@@ -266,3 +268,23 @@ Choose **Review backup → Restore in editor**. Check both title and emphasis be
 Repeat after advancing the saved revision. The backup should now be read-only.
 Prefer **Save draft** for ordinary work. The file excludes links and media and has a
 1 MiB limit.
+
+## Place one essay in two collections
+
+### Withdraw a contribution from one anthology
+
+**Direct.** A [2021 Chinese call for essays](https://www.chinawriter.com.cn/n1/2021/0219/c403988-32032113.html)
+described an annual selection of about 100,000 characters and payment on inclusion.
+For a separate rehearsal use an author managing both Books, with permission for
+both uses. Recheck the actual agreements before any submission.
+
+In each eligible Book in Studio, [choose the same saved discussion draft](../../../apps/web/src/studio/works.md#saved-account-draft-picker-for-books)
+and place its opening as a chapter. As its author, [grant permission](../../../apps/web/src/studio/manuscript-workspace.md#reusing-a-post)
+for that exact private revision in each Book. Edit the original. A later draft
+does not replace either selected version. Replies stay out.
+
+Revoke only for the first Book. Check a [dependent earlier release](../../../services/kernel/src/content/hosted-source-access.md#check-the-current-reader)
+there and the still-authorised chapter in the second. Revocation can block the next
+read. It cannot retrieve exported copies or settle publishing rights. For a single
+essay's edit history [ordinary post revisions](https://wordpress.com/support/page-post-revisions/)
+may suffice.

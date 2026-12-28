@@ -4,7 +4,7 @@ import { BOUND_AXES, isBound, sumBounds, withinCeiling } from '@rezics/bounds';
 import type { NativeOrdinalKey, RawOrdinalCollectionPrefix } from '../../src/library/contract/index.ts';
 import type { LeafOptions } from '../../src/semantic/scope-leaf-evidence.ts';
 import { createIdentityScopedObservations } from '../../src/semantic/identity-scoped-observations.ts';
-import type { IdentityScopedObservations } from '../../src/semantic/identity-scope-types.ts';
+import type { IdentityScopedObservations } from '../../src/semantic/index.ts';
 import { ScopeWork, scopeAllowance, zeroScopeWork, evaluateScopeSubjects } from '../../src/search/scope-execution.ts';
 import { compileCurrentOwnerFilter } from '../../src/search/current-filter-plan.ts';
 import { createSearchScopeSource } from '../../src/search/scope-source.ts';

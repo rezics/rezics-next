@@ -3,7 +3,7 @@
 A club host needs to decide where two editions should stop. A student needs to reconstruct
 which answer influenced a paragraph. Try each task with a few entries before building an
 integration. These [Research tables](../../docs/knowledge/research-table.md) have
-four editable properties and saved views. Only Bingo preloads rows, one per square.
+up to four editable properties and saved views. Only Bingo preloads rows, one per square.
 No account, public catalogue entry or particular source site is needed to open a file.
 
 ## Open a starter
@@ -27,6 +27,7 @@ property for your own decision. The example files are in English in every locale
 | [Terms](terms.research-table.json) | Enter the original name in Title, its first occurrence in Source or page and the reason for the chosen translation in Finding. | Compare repeated names by language. **Before handoff** flags incomplete entries. Check **Exceptions** before replacing a name in another volume. |
 | [Pressings](pressings.research-table.json) | Give each copy of the same pressing the same Title. Identify the edition in Source or page. Enter a distinct copy code, your own disc and sleeve observations and a decision. | In **Side by side**, compare a scratched disc in a clean sleeve with the reverse. Check **Missing observations** before choosing. Recheck the codes on the records yourself. The sheet never edits your Library. |
 | [Illustrations](illustrations.research-table.json) | Use an image code in Title and a private quote reference in Source or page. Enter production and use fees on separate rows. Use one currency, one consistent code per supplier and a count of cents. | Put zero for a waived fee. Leave a pending amount empty. In **Awaiting a price**, follow up on blanks. In [Totals](../../docs/knowledge/research-table.md#reconcile-totals) on **All fees**, summarize cents by supplier. A price settles no rights. |
+| [Delivery](delivery.research-table.json) | Enter one promised file. Put the expression in Title and leave Bytes empty until a list comes back. | [Check two equal counts](#check-an-illustration-delivery). A repeated filename in a different folder can be correct. A file of zero bytes still has a name. |
 | [Discovery trial](trial.research-table.json) | Name one recurring job. Record the public evidence in Source or page, then its date, the obstacle, the exact REZICS action and what would disprove the fit in Finding. | Use **Try existing** before adding a tool. In **Counterexamples**, look for users who chose the previous method on a second visit. Keep private research out of the public index. |
 
 **Before leaving**, save a file or choose a [storage location](../../docs/knowledge/research-table.md#keep-a-working-table).
@@ -34,6 +35,151 @@ A temporary table can disappear on reload. Anyone with the file or access to the
 may see your entries. A view hides rows on screen only. A full backup keeps all of them.
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
+
+## Hand over the second meeting
+
+A substitute host needs the new date and two stopping points. A private
+question in **Finding** should stay with the first host. This example needs
+only a temporary table. The [group trial](../../docs/research/product-visits/opportunitytrials.md#change-the-date-and-the-host)
+also checks the actual copies and permissions.
+
+1. Open [Club](club.research-table.json). Choose **Import rows → Choose CSV file**.
+   Use the [two meetings](club.csv), check the seven column assignments and
+   choose **Preview → Add records**. The first meeting ended with the last train
+   leaving in chapter 4 of Blue and chapter 6 of Gold.
+2. For the second meeting the bell rings twice at the end of Blue chapter 5.
+   In Gold the bell rings on page 67 of chapter 7 and the next scene starts
+   on page 68. The meeting moves to 21 March. **Before sharing** finds only #4.
+   Set **Stop after** to `Page 67 · The bell rings twice` and **Meeting day** to
+   `2027-03-21`. Apply the edit. The view is empty. Is it safe to announce?
+3. In **Next meetings**, check #3. Blue still says 14 March. Set it to 21 March.
+   Check that both earlier rows still say 7 March. A missing-field filter cannot
+   find a date that looks complete but disagrees with another edition.
+4. Check #3 and #4 and choose [Export CSV](../../docs/knowledge/research-table.md#send-selected-columns).
+   Keep Title, remove Year and add Source or page, Meeting day, Edition and
+   Stop after. **Preview CSV** should show two rows and five columns.
+   Check the downloaded file for the string `Private`. It should be absent.
+   A full table file includes those questions.
+
+Give the substitute just those two lines. Ask when to meet and whether page 68
+belongs in this week's reading. Check any group calendar separately. A change in
+this table cannot update an earlier invitation.
+
+## Check an illustration delivery
+
+Mira and Nao each need six expressions. Both lists have twelve lines of data.
+Keep your working table private. These files contain invented names and counts.
+
+1. Open [Delivery](delivery.research-table.json). In **Import rows → Choose CSV file**,
+   bring in the [request](delivery-requested.csv). Leave **Append as new records**
+   selected, check Title, Folder and Filename, then **Preview → Add records**.
+   **Mira only** shows six rows. Keep that view open.
+2. Import the [return](delivery-received.csv). Under **Match by**, choose Folder
+   (column 3). Under **Also match by**, choose Filename (column 1). Map Bytes
+   to column 2. **Preview** compares the whole order. Five rows offer updates.
+   The two Mira entries for `smile.png` disagree on size and both are blocked.
+   The other five unmatched entries lack a Title for adding records.
+3. Expand **Absent from CSV**. Check #3, #5, #9, #10 and #11. Ask whether
+   `Laugh.png` should have been `laugh.png` and whether a preview was intentional.
+   Under **Missing key in table**, #12 has no filename. Ask what Nao's Surprise
+   should be called before deciding whether it arrived.
+4. Select only the Bytes change for CSV 4. Choose **Review changes → Apply
+   selected changes**. In **Zero bytes**, open Mira's Wink. The filename
+   matched but the reported size is zero. Request a replacement. On the next
+   return check again against the original agreement.
+
+The table reads the lists alone. Open the actual files separately to check
+which expression they show, their revision and whether they work.
+
+## Check two matching corrections
+
+You can try the table alone. Open [Beta notes](beta-notes.research-table.json).
+Choose **Import rows → Choose CSV file**, preview [the three decisions](beta-notes.csv)
+and add them once. **Compare readers** puts the two West gate entries together.
+**After editing** leaves only A's concern about the deck. The decision on B's line
+does not settle A's question. A file saved here does not include the manuscript.
+
+To try the corrections too, use a new private chapter in
+[Studio](../../docs/products/creation/studio.md#check-a-returned-chapter).
+Keep each line as one plain paragraph.
+
+> Mina waited beside the east gate.
+>
+> Two lamps were still on.
+>
+> At midnight the ferry entered the fog.
+>
+> Two lamps were still on.
+>
+> She locked the west gate.
+
+1. Save and download a **Chapter review copy** for A. Keep this original. In a
+   duplicate, replace only the text after [4] with “Two lamps still lit the deck.”
+2. In Studio, swap the last two paragraphs. Save and download another copy for B.
+   In a duplicate, replace the words after both [2] and [5] with
+   “Two lamps still lit the west gate.” Keep all headers, numbers and line breaks.
+3. Compare B's return first. Check **Context in the original review copy**. Leave
+   [2] alone. Choose [5], apply and check that the east gate still has the original
+   sentence. Save once. Compare A's return. Expect a different chapter or version warning.
+4. Check the first save in **Version history**. The passage preceded the lock there.
+   In your own table put the exact revision from each download screen in **Manuscript
+   version** instead of the sample labels Copy 1 and Copy 2. Select the short revision
+   to copy its full ID. Keep that record private. The visible title and time can match.
+5. Keep the deck question open for [the author's next visit](../../docs/research/product-visits/opportunitytrials.md#check-a-late-correction).
+   If you have no evidence for the location, ask the author. The table cannot decide it.
+
+## Recover two answers to the same prompt
+
+Use [three invented conversations](assignment.json) in
+[Dialogue](../../docs/products/personal/conversations.md#import-a-private-copy).
+You can do this signed out. The input contains extra replies and a question that must
+stay out of the handouts. Keep it separate. The tool label, dates and assignments are fictional.
+
+1. Open **Chart A · Count**. Choose **Select all messages → Review TXT → Choose exchanges**.
+   Select #1 + #2 and review the two messages again. Check the file before using
+   **Download TXT**. Save it as `sheet-17.txt`. The reply says six more people signed in.
+2. Close the preview. Choose **All conversations → Discard changes**. This keeps the other
+   conversations available. In **Chart B · Change**, repeat with #1 + #3. Save as `sheet-04.txt`.
+   The reply says 25%. In each saved file, the answer is **#2**.
+3. Return to **Discussion · Cause**. Leave only **Include #2** checked. Use **Review TXT**.
+   The reply is now **#1** and the previous message is marked **[omitted]**. Save as
+   `sheet-23.txt`. Check for the word `Private` in all three files. It should be absent.
+4. Open [AI use](ai-use.research-table.json) in a temporary table. Choose **Import rows →
+   Choose CSV file** and [three sample decisions](assignment.csv). Preview and add once.
+   In **By use**, find one used answer, one revision and one rejection. Check the filenames
+   against the ones you kept. The separate reading status has no bearing on the decision.
+5. **Review missing details** returns no rows. Every field it checks has a value.
+   Open `sheet-23.txt` anyway. Can you recover the question from this file? Could the counts
+   tell you why attendance changed?
+
+For [the delayed comparison](../../docs/research/product-visits/opportunitytrials.md#retrieve-an-answer-a-week-later),
+let the tutor try the three approved TXT files before showing the decisions. The CSV gives
+away the answers. The table does not check the files, link them automatically or certify a
+submission. Use a separate approved process when the course needs the entire history.
+
+## Check the source of a translation
+
+In guest [Dialogue](../../docs/products/personal/conversations.md#compare-two-exports),
+choose [one](translation/translation-1.md), [two](translation/translation-2.md)
+and [three](translation/translation-3.md) together as raw Markdown files. These
+fictional samples have the same title. Each alternates an English passage under
+`## Human Source` with a Chinese rendering under a coded human name. The numbers
+in the interface follow import order. Confirm the speaker in each reading.
+
+1. Search **visible message text** for `就收了`. Compare message #4 in the first
+   two samples. Both sources say *night ferry*. One rendering keeps the name 夜渡船.
+   The other uses 末班船, the last boat. Check the opening in #2 before deciding
+   whether the change loses something.
+2. Choose **Back**, remove the second choice and choose the third sample's #4.
+   Four o'clock and five o'clock now disagree. Choose **Show prompt changes**.
+   Both numbers switch to #3. The English passage itself changed from *four*
+   to *five*. Ask for the agreed source before requesting a correction.
+3. Clear the checkbox. **Return to result** on the third copy leads back to the
+   selected answer. Record the term decision separately in [Terms](terms.research-table.json).
+
+For a [second commission](../../docs/research/opportunities/publishing.md#compare-sample-translations-of-the-same-passage)
+let another editor try to find the mismatched source without the answer key.
+Only use material you are allowed to handle. Prepare any required blinding separately.
 
 ## Check a review promise
 
@@ -152,6 +298,13 @@ or the domain of its first public reference. Use the source path to check the ci
 and follow the actual product guide. The page number and row
 numbers belong to this snapshot. To keep your own decisions, use a separate trial table.
 
+For a [product decision](../../docs/research/index/switching.md), put `--ideas` after
+`catalogue.ts`. **By next step** groups the proposals. **First trials** keeps the
+order of the initial comparisons. Read one finding for the alternative, the second
+visit and a reason to stop. Follow its case links for exact actions and limits.
+Two proposals can draw on the same task. The number of links measures neither
+demand nor priority.
+
 Each page holds up to 200 jobs in topic and article order. The command reports the total
 and the next page on standard error. Use `--page 2` with a fresh output name when needed.
 The saved views work on **one file**. To find every trial when a topic crosses a page
@@ -168,6 +321,9 @@ file. The row numbers of a filtered list have no relationship to the original nu
 ```sh
 mkdir -p .temp
 bun examples/opportunities/catalogue.ts --trials > .temp/first.research-table.json
+bun examples/opportunities/catalogue.ts --ideas > .temp/ideas.research-table.json
+bun examples/opportunities/catalogue.ts --ideas --domain booth.pm > .temp/offers.research-table.json
+bun examples/opportunities/catalogue.ts --ideas --updates-since HEAD~1 > .temp/changed-ideas.research-table.json
 bun examples/opportunities/catalogue.ts --topic reading --fit Gap > .temp/reader-gaps.research-table.json
 bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .temp/kitchen.research-table.json
 bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
@@ -179,9 +335,15 @@ bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.j
 - **Plan a trial.** Use `--trials` to collect the [first comparisons](../../docs/opportunities.md#what-to-try-first)
   in priority order. Choose `--fit` with Direct, Combine, Gap or Gated. Use `--topic`
   with an [article name](../../docs/research/opportunities/reading.md) without the extension.
-  These three filters apply to jobs and run before paging. Keep them separate from `--visits`.
+  Fit and topic describe a job. A proposal can include different fits or topics.
+  Use `--ideas --trials` to read the corresponding proposals.
+- **Revisit a proposal.** With `--ideas`, `--owner` and `--since` follow direct links
+  in each proposal and in the jobs it names. For example, an owner can be one case
+  including its anchor, or the same Research table guide linked by several cases.
+  `--domain` follows the same route for public evidence. Each filter can match a
+  different part of the proposal. Check the matching pages before drawing conclusions.
 - **A feature changes.** Use a repository path, optionally with a quoted `#section`.
-  A file path matches any section in that file. Without `--visits`, only explicit
+  A file path matches any section in that file. For the default list, only explicit
   links within a job count. A link to a guide cannot detect edits in the code it describes.
 - **A public offer changes.** A domain matches any inline web citation, including
   subdomains and later citations. The table still identifies the first source.
@@ -192,7 +354,10 @@ bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.j
   addition. A first-page notice counts missing old links across the whole catalogue.
   Introductory text, ordering and priority alone do not count. In this view Change takes
   the place of the first domain. Domain filtering still reads all citations. Use this
-  comparison only with opportunities.
+  comparison with `--ideas` to find new and rewritten proposals, changes of group
+  and unchanged proposals with an added or revised **Linked case**. A proposal's own
+  change takes precedence. A file-level change elsewhere in a case article can
+  trigger `--since` while leaving this result empty.
 - **A linked file changes.** Give `--since` the local commit you last reviewed.
   The command compares the linked files against your working tree, including tracked
   changes. Stage new files before using their changes as a signal.

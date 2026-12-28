@@ -4,6 +4,7 @@ import {
   assessReadingChoice,
   mergeReadingChoices,
   previewFacts,
+  readingChoiceAlternates,
   shortlist,
   startReadingChoices,
   type ChoiceBook,
@@ -104,6 +105,26 @@ test('the inclusive limit admits the final character, and a later unstarted purc
   });
   const selected = shortlist(other, [atLimit.evidence, atLimit.evidence], 3);
   expect(selected.map((row) => row.book.subjectId)).toEqual([edition, work, imported]);
+});
+
+test('a later purchased edition leads its work while same-title alternatives cannot crowd out other works', () => {
+  const candidate = (workId: string | null, purchased: boolean) => {
+    const subjectId = crypto.randomUUID();
+    return assessReadingChoice(
+      { ...book, subjectId, workId, purchased, workTitle: workId ? book.title : null },
+      { ...signals, subjectId },
+      plan,
+    ).evidence;
+  };
+  const earlier = Array.from({ length: 5 }, () => candidate(work, false));
+  const purchase = candidate(work, true);
+  const others = [candidate(crypto.randomUUID(), false), candidate(null, false), candidate(null, false)];
+  const selected = shortlist(earlier, [purchase, ...others]);
+  expect(selected).toEqual([purchase, ...others, earlier[0]!]);
+  expect(readingChoiceAlternates(selected).get(earlier[0]!.book.subjectId)).toEqual(purchase.book);
+  expect(earlier[0]!.preferred).toEqual(['unread']);
+  const last = candidate(crypto.randomUUID(), false);
+  expect(shortlist(selected, [last])).toEqual([purchase, ...others, last]);
 });
 
 test('an owned gift and an unanswered purchase question have different outcomes under a purchase requirement', () => {

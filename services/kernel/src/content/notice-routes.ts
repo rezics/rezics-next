@@ -21,7 +21,7 @@ import {
   markNoticesSeen,
   readNoticeInboxItem,
 } from './notice-inbox.ts';
-import type { GeoNoticeDisclosure } from './notice-disclosure.ts';
+import type { GeoNoticeDisclosure } from './notices.ts';
 import { AvatarSummarySchema, strictContentSchema } from './schemas.ts';
 import {
   clearConversationNoticeMute,

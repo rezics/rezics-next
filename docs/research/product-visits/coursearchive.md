@@ -30,8 +30,10 @@ Use the [reader’s input list](../../../packages/conversation-export/README.md)
 ## Follow one answer home
 
 In the [Dialogue examples](../../../apps/web/src/stories/content/dialogue.stories.tsx),
-search the message bodies for “metres”. Compare the two results. Check the year
-before following the direction change. Return to either hit or review just the
+search the message bodies for “metres”. Compare the two results. Step from the
+distance to the direction. Choose **Show prompt changes** to see 1910 and
+1911 in the first messages. Clear it to return to east and west in the third.
+Return to either hit or review just the
 west answer. Replace the student’s name, then inspect the text file for a
 seminar handout. A private JSON copy also preserves structure and can retain a
 model label. Review both sides separately to reopen them together. Keep the

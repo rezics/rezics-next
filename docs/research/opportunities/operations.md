@@ -219,3 +219,61 @@ request and revision. **Retry the same publication** until its ID is known, then
 **Read publication status**. Wait for completion. A new selection cannot explain
 what went out. Keep the tab open if recovery storage failed. Use a manual list when
 the curator needs to inspect every item individually before anyone sees it.
+
+## Revisit a digitised collection
+
+### Read a pen stroke under a red seal
+
+**Direct.** A [Japanese transcriber](https://3rd-party.jp/about/kuzushi/) adjusted
+the colour of a page to reduce a collector's stamp. One character became clear.
+The transcription still marked the pair unresolved.
+
+Try a permitted PNG crop twice in [Images and sprites](../../products/creation/assets.md#inspect-a-local-file).
+Keep A in colour. In B choose [red](../../../apps/web/src/features/asset-tools/image/README.md)
+at 1:1. A pale page and a bright red stamp can look alike in that channel while
+dark ink stays visible. Ask a second volunteer to read the word from the original
+before seeing B. Keep uncertain readings open. This experiment cannot restore
+covered ink. Use [Photopea channels](https://www.photopea.com/learn/channels)
+for adjustments. Use another viewer for the original TIFF.
+
+### Update a catalogue term without rewriting a quotation
+
+**Direct.** [Casa de Rui Barbosa](https://www.gov.br/casaruibarbosa/pt-br/centrais-de-conteudo/minisites/memoriaescravidao/sobre_sitio/)
+describes changing the language in its collection guide. [The UK National Archives](https://cdn.nationalarchives.gov.uk/documents/cataloguing-approach-on-offensive-terminology.pdf#page=4)
+distinguishes a quoted title from an archivist's description.
+
+A researcher can [replace a tag on selected account memos](../../products/personal/knowledge.md#tag-several-memos),
+up to 20 at a time. Leave one exception out. Include another memo carrying both
+labels. Reopen it after review. The new tag should occur once and the quoted
+phrase in the body should survive. Check any issues before continuing. This changes
+personal labels only. Use [Zotero](https://www.zotero.org/support/collections_and_tags)
+for a library-wide rename.
+
+### Check whether a handle survived the smaller museum model
+
+**Direct.** [Girona](https://contractaciopublica.cat/ca/detall-publicacio/dc06f6e4-7b55-4ddb-ba51-9365404fa1ea/300592754)
+awarded €13,000 before tax for photogrammetry of 50 cinema museum objects.
+A [separate Catalan guide](https://cultura.gencat.cat/web/.content/dgpc/museus/07-colleccions/02_pla_documentacio/recursos_documentacio/Protocol_documentacio_3D_maquetat-final.pdf#page=10)
+discusses 8K textures and smaller alternatives. Neither establishes a budget for review.
+
+[Open a permitted photo and the web GLB](../../products/creation/assets.md#inspect-a-local-file).
+Match the angle by hand. Orbit to the side. Does a painted line stand in for an opening?
+Ask for a second version. Compare the two GLBs in [clay](../../../apps/web/src/features/asset-tools/model/README.md#inspect-a-model)
+from the side. Keep [glTF Viewer](https://gltf-viewer.donmccurdy.com/) if one file
+is enough. Skip unsupported encodings such as Draco, files over 32 MiB and measurement
+work. One 8192 × 8192 texture exceeds the 48 million mapped pixel limit per pane.
+
+### Tell a renamed scan from a replaced master
+
+**Direct.** The [Digital Preservation Coalition](https://www.dpconline.org/handbook/technical-solutions-and-tools/fixity-and-checksums)
+explains why an earlier checksum matters. For a still, trusted local folder,
+[index recognised files](../../../packages/distribution/LOCAL.md#index-and-refresh)
+with `sync --full`. Keep the index outside the folder. Retain a copy and the report.
+Run again after a supplier's correction. Review skipped files first.
+
+In a two-PNG rehearsal, renaming one file and overwriting the other produced one
+possible move and one changed file. The next full scan had no changes. Renaming
+both identical copies then produced two additions and two removals. Establish the
+history separately. The index holds up to 50,000 files across sources, with 128 GiB
+of recognised data per source. Reports show at most 100 examples per change.
+Use the agreed delivery process for [a complete SHA-256 list](https://contractaciopublica.cat/portal-api/descarrega-document/302830578/7E2FDBC04566BFA16DB6CF225C5F76F9#page=65).

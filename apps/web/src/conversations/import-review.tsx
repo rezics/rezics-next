@@ -19,16 +19,16 @@ import { archiveReader } from './import-read';
 import { initialMessageIds, SelectionForm } from './selection-form';
 import { Transcript } from './transcript';
 
-export function importDeparture() {
+export function importDeparture(keepImport = false) {
   const title = m.conversation_import_discard();
   const unsaved = m.conversation_import_lost();
   return {
     title,
     unsaved,
     pending: unsaved,
-    discardTitle: title,
-    discardUnsaved: unsaved,
-    discardAction: m.conversation_import_clear(),
+    discardTitle: keepImport ? m.conversation_import_discard_changes() : title,
+    discardUnsaved: keepImport ? m.conversation_import_discard_help() : unsaved,
+    discardAction: keepImport ? m.studio_workspace_discard() : m.conversation_import_clear(),
   };
 }
 
@@ -168,7 +168,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
     () => leave.current(),
     reader.stop,
     undefined,
-    importDeparture(),
+    importDeparture(!!(control || review)),
   );
   const warning = !!(item.warnings.length || item.media || warnings.length);
 

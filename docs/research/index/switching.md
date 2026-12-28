@@ -13,8 +13,8 @@ Interview them separately.
 
 These are proposals from 28 December 2026. Follow each case for the evidence of a problem,
 the smallest supported action and its access limits. The named alternatives show what
-someone could use today. Prices are advertised examples in the original units. They cover
-different bundles. We observed no switch or purchase. [Check eligibility](../../scope.md)
+someone could use today. Listed prices are asking prices. Named public awards cover the described
+services. Neither establishes a budget for REZICS. We observed no switch to REZICS. [Check eligibility](../../scope.md)
 before offering any trial.
 
 In the comparison let people use their normal assistants, chat and spreadsheets. Count
@@ -133,8 +133,9 @@ if the team already works in Twine or needs to run another engine's logic.
 Ask a producer to compare the second delivery with the brief before opening
 the game project. A [glTF viewer](https://github.com/donmccurdy/three-gltf-viewer)
 and the team's own engine are the alternatives. Check [direct joint motion](../opportunities/media.md#check-whether-an-animation-moves-the-joints)
-on two models or [the last walk direction](../opportunities/media.md#inspect-one-direction-in-a-revised-walk-cycle) on two sprite sheets.
-Try a parent-only rotation and an empty pose. Count a saved review only when
+on two models, [the last walk direction](../opportunities/media.md#inspect-one-direction-in-a-revised-walk-cycle) or [an old dialogue icon](../opportunities/media.md#check-an-old-dialogue-icon-after-extending-a-sheet)
+on two sprite sheets. Try a parent-only rotation, an empty pose and a blank
+row inserted above a referenced picture. Count a saved review only when
 the engine confirms the same finding. Never use the price of making the art
 to value a viewer.
 
@@ -157,6 +158,45 @@ page template. A second volunteer must preserve a repeated pick and remove
 a withdrawn one. Ask who would pay once for setup. Keep an automatic catalogue
 feed where available. The public export requires one complete unfiltered page
 of up to 100 entries.
+
+### Translation samples for a commissioning editor
+
+A [publisher's call](https://cucp.cuc.edu.cn/2018/0522/c4968a109346/page.htm)
+specified a rate for trial translation in 2018. Ask who covers a second review
+when the source changes. Give an editor [three anonymous returns](../opportunities/publishing.md#compare-sample-translations-of-the-same-passage)
+and the approved text. A different reviewer must find the mismatched hour and
+the real terminology question in the next set. Compare with the publisher's
+own document comparison, including preparation time. Keep its existing workflow
+if either review loses context or the trials use different passages.
+
+### Sticker checks before a second print run
+
+A [¥800 checker and guide](https://booth.pm/ja/items/9341153)
+covers more than a transparent border. Ask a circle's print coordinator
+to [locate a stray pixel](../opportunities/publishing.md#find-the-point-that-changes-a-transparent-border) in a supplied PNG before opening the printer's
+simulator. Then give them an intentional shadow. For digital stickers,
+[check a size limit](../opportunities/publishing.md#catch-oversized-stickers-before-handing-over-a-set) separately. Ask whether this avoided a resubmission.
+Stop if the artwork editor or the printer already handles both cases.
+Test a one-time purchase before considering a recurring offer.
+
+### Museum web models after a new export
+
+[Girona's 50-object contract](https://contractaciopublica.cat/ca/detall-publicacio/dc06f6e4-7b55-4ddb-ba51-9365404fa1ea/300592754)
+establishes a production budget. Ask the collection manager who accepts the
+small public copy. On the next delivery [compare the handle from the side](../opportunities/operations.md#check-whether-a-handle-survived-the-smaller-museum-model).
+If a replica goes to print, [check dimensions separately](../opportunities/media.md#check-the-scale-of-a-miniature-before-asking-for-a-quote). Count issues
+confirmed by the producer, including the cost of opening another tool.
+Keep the model editor when the exports need conversion or measurement.
+
+### Checking digitisation batches before acceptance
+
+[One Catalan archive award](https://contractaciopublica.cat/ca/detall-publicacio/8891a098-5f3b-4ae0-b6cd-961c3e27f7d9/300736619)
+lists €64,500 before tax for digitisation. Ask the supplier about rework on a
+small correction batch. [Identify the changed file](../opportunities/operations.md#tell-a-renamed-scan-from-a-replaced-master) among renames and
+[compare a permitted detail](../opportunities/operations.md#read-a-pen-stroke-under-a-red-seal) against the earlier scan. Have a second
+operator explain which change still needs a source check. Keep the delivery
+manifest and preservation system. A 50,000-file index and sampled report
+cannot cover an entire institution or prove a complete handover.
 
 ## Find an existing group
 
@@ -242,6 +282,15 @@ Give two debate partners one quotation used by both sides.
 during a challenge. Ask the coach to count successful retrievals before the
 next round as well as time spent preparing. Keep the team format if a
 citation cannot be verified without asking the original speaker.
+
+### A journal editor checking book notes
+
+[Zotero](https://www.zotero.org/) already manages live citations.
+Ask a copyeditor about their last manual correction across editions.
+[Identify a chapter in an exchange file](../opportunities/learning.md#decide-whether-an-imported-citation-names-a-whole-book) and [check a repeated translated name](../opportunities/learning.md#shorten-a-translated-byline-without-losing-its-printed-order) against the contributor's preferred short form. In the
+next article change the edition. A second editor should identify the
+page and form that need review. Stop if the journal requires a live
+citation field, an unsupported style or the author cannot confirm the name.
 
 ## Start with a guide or a file
 
@@ -348,6 +397,22 @@ that would have been missed, including time spent linking it.
 Use the existing notebook if ordinary search finds the same answer.
 Do not move a client's material just to try this.
 
+### A podcast producer checking the final cut
+
+[Audacity](https://manual.audacityteam.org/man/tracks_menu_mix.html) already mixes
+a track to mono. Give the person approving a trailer two short exports.
+[Check whether both channels are identical](../opportunities/media.md#check-a-short-stereo-export-for-identical-channels) and [listen to the transition in mono](../opportunities/media.md#hear-a-missing-transition-before-sending-a-podcast). Include two different stereo clips. Only one should lose the voice.
+Ask for a corrected export and listen again. Keep the editor if both checks
+are already part of delivery. Stop at five minutes or 32 MiB per clip.
+
+### Illustration delivery against an agreed list
+
+Start with an artist already sending a list of expressions. [A BOOTH checker](https://booth.pm/ja/items/9522748)
+offers name and size checks for ¥400. Ask the recipient to [compare two lists](../opportunities/media.md#match-a-character-art-delivery-to-the-promised-expressions)
+with identical line counts. Include one missing name and one empty file.
+When the corrected batch arrives, time the second check including list preparation.
+Choose the folder tool if it is faster. Open the images to check the actual expressions.
+
 ## When to wait
 
 An attractive comparison does not open a system or confer rights.
@@ -364,6 +429,11 @@ An attractive comparison does not open a system or confer rights.
   subscribed to a larger suite has paid for something else. Record which
   recurring failure they would fund, what a free alternative missed and who
   could authorize a trial. If nobody needs another visit, close the proposal.
+- **Read the delivery format.** A [broadcast specification](https://contractaciopublica.cat/portal-api/descarrega-document/300694707/F80A295DC807F8E0A08064E140709359#page=31)
+  asks for MP4 with visible timecodes. A short audio loop cannot deliver it.
+  [oTranscribe](https://otranscribe.com/) already provides free video playback
+  and interactive timestamps for someone doing the transcription. Keep the
+  required production workflow separate.
 - **Keep looking beyond this page.** New evidence can change the shortlist.
   [Read just the changed cases](../../../examples/opportunities/README.md#find-cases-worth-revisiting)
   and compare them with the strongest existing choice. Extend an idea here

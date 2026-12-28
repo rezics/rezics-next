@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../../paraglide/messages.js';
@@ -8,7 +9,7 @@ import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
 import { available, type Draft, type Field, type Sheet } from './csv';
 import { csvCopy } from './csv-copy';
-import { applySheet, compareSheet, type Comparison, type Decisions, type KeyFields } from './csv-match';
+import { applySheet, compareSheet, type Comparison, type Decisions, type KeyFields, type TableOnlyRow } from './csv-match';
 import { matchCopy } from './csv-match-copy';
 import { cell } from './csv-output';
 import { memoSheetCopy } from './memo-sheet-copy';
@@ -40,6 +41,10 @@ function fieldName(field: Field, copy: TableCopy) {
   return field.property ? copy.properties + ' · ' + field.label : field.label;
 }
 
+function keyName(field: Field, keys: KeyFields, copy: TableCopy) {
+  return keys.length === 1 || keys[0].label === keys[1].label ? fieldName(field, copy) : field.label;
+}
+
 export function CsvReconcile({
   table,
   copy,
@@ -65,7 +70,7 @@ export function CsvReconcile({
   const [failed, setFailed] = useState(false);
   const top = useRef<HTMLHeadingElement>(null);
   const compare = () => compareSheet(table, drafts, fields, keyFields, copy, words.line);
-  const { comparisons, absent } = compare();
+  const { comparisons, absent, incomplete } = compare();
   const selected = comparisons.filter((item) => choices.has(item.index));
   const additions = selected.filter((item) => !item.existing).length;
   const room = available(table);
@@ -158,9 +163,10 @@ export function CsvReconcile({
             <span>
               {labels.blocked} · {comparisons.filter(blocked).length}
             </span>
-            <span>
-              {memo?.absent ?? labels.absent} · {absent}
-            </span>
+            <TableOnly label={memo?.absent ?? labels.absent} rows={absent} keyFields={keyFields} copy={copy} />
+            {incomplete.length > 0 && (
+              <TableOnly label={labels.incomplete} rows={incomplete} keyFields={keyFields} copy={copy} />
+            )}
             {!!same && (
               <label className="flex min-h-11 items-center gap-2">
                 <Checkbox
@@ -267,6 +273,62 @@ function Value({ value }: { value: string }) {
   return <bdi className="whitespace-pre-wrap">{value.trim() === value ? value : JSON.stringify(value)}</bdi>;
 }
 
+function TableOnly({
+  label,
+  rows,
+  keyFields,
+  copy,
+}: {
+  label: string;
+  rows: TableOnlyRow[];
+  keyFields: KeyFields;
+  copy: TableCopy;
+}) {
+  const [page, setPage] = useState(1);
+  const list = useRef<HTMLOListElement>(null);
+  const pages = Math.ceil(rows.length / pageSize);
+  const current = Math.min(page, pages);
+  const start = (current - 1) * pageSize;
+  if (!rows.length) return <span>{label} · 0</span>;
+  return (
+    <NativeDisclosure label={label + ' · ' + rows.length} className="open:basis-full">
+      <ol ref={list} tabIndex={-1} aria-label={label} className="scroll-mt-32 divide-y divide-border">
+        {rows.slice(start, start + pageSize).map(({ row, repeated }) => (
+          <li key={row.id} className="grid gap-x-3 gap-y-1 py-2 @xl:grid-cols-3">
+            <span className="font-semibold">
+              #{row.id} · <bdi>{row.title}</bdi>
+            </span>
+            {keyFields.map((field) => (
+              <span key={field.index}>
+                <span className="text-muted-foreground">{keyName(field, keyFields, copy)} · </span>
+                <Value value={cell(row, field.target)} />
+              </span>
+            ))}
+            {repeated && <span className="col-span-full">{matchCopy[getLocale()].ambiguous}</span>}
+          </li>
+        ))}
+      </ol>
+      {pages > 1 && (
+        <CataloguePageNavigation
+          page={current}
+          pages={pages}
+          onPageChange={(next) => {
+            setPage(next);
+            list.current?.focus({ preventScroll: true });
+            list.current?.scrollIntoView({ block: 'start' });
+          }}
+          labels={{
+            navigation: label,
+            previous: m.prq_previous(),
+            next: m.prq_next(),
+            page: (number) => m.library_window_number({ page: number }),
+          }}
+        />
+      )}
+    </NativeDisclosure>
+  );
+}
+
 function ComparisonRow({
   table,
   copy,
@@ -326,9 +388,7 @@ function ComparisonRow({
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {keyFields.map((field) => (
               <p key={field.index}>
-                <span className="text-muted-foreground">
-                  {keyFields.length === 1 ? fieldName(field, copy) : field.label} ·{' '}
-                </span>
+                <span className="text-muted-foreground">{keyName(field, keyFields, copy)} · </span>
                 <Value value={draft.cells[field.index]!} />
               </p>
             ))}

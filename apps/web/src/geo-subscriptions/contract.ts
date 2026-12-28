@@ -1,12 +1,10 @@
 import * as v from 'valibot';
+import { routedIdSchema } from '../kernel/routed-id';
 
 export const GEO_SUBSCRIPTION_LIMIT = 20;
 export const GEO_SUBSCRIPTION_RADIUS_LIMIT_METERS = 100_000;
 
-export const geoSubscriptionId = v.pipe(
-  v.string(),
-  v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
-);
+export const geoSubscriptionId = routedIdSchema();
 const longitude = v.pipe(v.number(), v.finite(), v.minValue(-180), v.maxValue(180));
 const latitude = v.pipe(v.number(), v.finite(), v.minValue(-90), v.maxValue(90));
 const radius = v.pipe(v.number(), v.finite(), v.minValue(1), v.maxValue(GEO_SUBSCRIPTION_RADIUS_LIMIT_METERS));

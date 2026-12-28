@@ -8,6 +8,7 @@ import { ComparedText, comparePassages } from '../studio/manuscript-text-diff';
 import type { ArchiveAnswer, ArchivePick, PickedTurn } from './archive-answer';
 import { pickLabel, pickNumber } from './archive-picks';
 import { help, row } from './common';
+import { CheckField } from './fields';
 import { ImportWarnings } from './import-review';
 
 type Props = {
@@ -25,10 +26,9 @@ const pathLabel = (turns: number[]) => turns.map((turn) => '#' + (turn + 1)).joi
 
 // A gap is identified by how much common text precedes it. Pairing by
 // ordinal would line up a deletion with an unrelated later insertion.
-function differences(answers: Props['answers']) {
-  const [a, b] = answers;
-  const same = a.text === b.text;
-  const passages = comparePassages(a.text, b.text, getLocale());
+function differences(a: string, b: string) {
+  const same = a === b;
+  const passages = comparePassages(a, b, getLocale());
   const runs = [passages.before, passages.after];
   const gaps = new Map<number, { text: string; mark: number }[]>();
   if (!same && !passages.limited)
@@ -52,7 +52,17 @@ function differences(answers: Props['answers']) {
 
 // Scroll the two readings independently. Moving the document would hide
 // the controls or the opposite reading, especially when the columns stack.
-function AnswerBody({ runs, mark }: { runs: ReturnType<typeof comparePassages>['before']; mark: number | undefined }) {
+function ReadingBody({
+  text,
+  runs,
+  mark,
+  prompt,
+}: {
+  text: string;
+  runs: ReturnType<typeof comparePassages>['before'] | undefined;
+  mark: number | undefined;
+  prompt?: boolean;
+}) {
   const area = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = area.current;
@@ -62,8 +72,8 @@ function AnswerBody({ runs, mark }: { runs: ReturnType<typeof comparePassages>['
       box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
   }, [mark]);
   return (
-    <div ref={area} className="max-h-[45dvh] min-w-0 overflow-y-auto">
-      <ComparedText runs={runs} />
+    <div ref={area} className={'min-w-0 overflow-y-auto ' + (prompt ? 'max-h-[30dvh]' : 'max-h-[45dvh]')}>
+      <ComparedText runs={runs ?? [{ text, changed: false }]} />
     </div>
   );
 }
@@ -164,12 +174,27 @@ export function ComparisonReadings<T extends PickedTurn, A extends ArchiveAnswer
   details?: (pick: T, answer: A) => ReactNode;
   actions: (pick: T, answer: A) => ReactNode;
 }) {
-  const { same, runs, changes } = useMemo(() => differences(answers), [answers]);
-  const [change, jump] = useState(0);
-  const prompts = answers.map((answer) => answer.prompt?.text);
+  const [showPrompts, setShowPrompts] = useState(false);
+  // Moving between the two comparisons keeps each place and leaves the original review picks alone.
+  const answerPosition = useState(0);
+  const promptPosition = useState(0);
+  const a = answers[0].prompt;
+  const b = answers[1].prompt;
+  const prompts = a && b && a.text !== b.text ? ([a, b] as const) : undefined;
+  const comparingPrompts = showPrompts && prompts !== undefined;
+  const active = comparingPrompts ? prompts : answers;
+  const [change, jump] = comparingPrompts ? promptPosition : answerPosition;
+  const [left, right] = active;
+  const { same, runs, changes } = useMemo(() => differences(left.text, right.text), [left, right]);
   return (
     <>
       <div className="grid min-w-0 gap-2 rounded-xl bg-muted/60 p-3">
+        {prompts && (
+          <div className={row + ' justify-between'}>
+            <p className="text-sm">{m.conversation_pair_different()}</p>
+            <CheckField label={m.conversation_pair_prompts()} value={showPrompts} change={setShowPrompts} />
+          </div>
+        )}
         <div className={row + ' justify-between'}>
           <p className="text-sm font-medium">
             {same
@@ -210,17 +235,14 @@ export function ComparisonReadings<T extends PickedTurn, A extends ArchiveAnswer
         {changes[change] && (
           <div className={columns} role="status">
             {changes[change].map(({ text }, i) => (
-              <div key={i} className="min-w-0 text-sm">
-                <span className={help}>{pickLabel(picks[i]!)} · </span>
+              <div key={`${i}:${active[i]!.turn}:${change}`} className="max-h-[20dvh] min-w-0 overflow-y-auto text-sm">
+                <span className={help}>{pickLabel({ ...picks[i]!, turn: active[i]!.turn })} · </span>
                 <bdi className="font-semibold whitespace-pre-wrap">
                   {text ? text.trim() || JSON.stringify(text) : '—'}
                 </bdi>
               </div>
             ))}
           </div>
-        )}
-        {prompts[0] && prompts[1] && prompts[0] !== prompts[1] && (
-          <p className="text-sm">{m.conversation_pair_different()}</p>
         )}
       </div>
       <div className={columns + ' divide-y sm:divide-x sm:divide-y-0'}>
@@ -276,9 +298,12 @@ export function ComparisonReadings<T extends PickedTurn, A extends ArchiveAnswer
                   <p className={help}>
                     #{prompt.turn + 1} · <bdi>{prompt.speaker}</bdi>
                   </p>
-                  <p dir="auto" className="max-h-[30dvh] overflow-y-auto whitespace-pre-wrap">
-                    {prompt.text}
-                  </p>
+                  <ReadingBody
+                    prompt
+                    text={prompt.text}
+                    runs={comparingPrompts ? runs[i] : undefined}
+                    mark={comparingPrompts ? changes[change]?.[i]?.mark : undefined}
+                  />
                   <Evidence turn={prompt} />
                 </div>
               ) : (
@@ -299,7 +324,11 @@ export function ComparisonReadings<T extends PickedTurn, A extends ArchiveAnswer
                     {provenance === 'imported' ? m.conversation_imported() : m.conversation_declared()}
                   </p>
                 )}
-                <AnswerBody runs={runs[i]!} mark={changes[change]?.[i]?.mark} />
+                <ReadingBody
+                  text={answer.text}
+                  runs={comparingPrompts ? undefined : runs[i]}
+                  mark={comparingPrompts ? undefined : changes[change]?.[i]?.mark}
+                />
                 <Evidence turn={answer} />
               </div>
               {actions(pick, answer)}

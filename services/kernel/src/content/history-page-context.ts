@@ -3,7 +3,7 @@ import { readAccountDiscoverySummaries, readViewerActions } from './access-port.
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
-import { measurePostHistoryPhase as measureHistory } from '../request/post-history-timing.ts';
+import { measurePostHistoryPhase as measureHistory } from '../request/post-history-phase.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { readSubjectSummaryObservation, type SubjectSummary } from '../semantic/summaries.ts';
 import { readVisibleRatingQuestion, ratingQuestionView } from '../rating/question-directory.ts';

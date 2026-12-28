@@ -26,8 +26,16 @@ import {
 } from './yearly-goal.ts';
 
 const closed = { additionalProperties: false } as const;
-const goalMetric = t.Unsafe<YearlyGoalMetric>(t.Union(YEARLY_GOAL_METRICS.map((metric) => t.Literal(metric))));
-const targetAmount = t.Integer({ minimum: 1, maximum: Math.max(...Object.values(YEARLY_GOAL_LIMITS)) });
+function goalMetric() {
+  return memoizedValue(goalMetric, () =>
+    t.Unsafe<YearlyGoalMetric>(t.Union(YEARLY_GOAL_METRICS.map((metric) => t.Literal(metric)))),
+  );
+}
+function targetAmount() {
+  return memoizedValue(targetAmount, () =>
+    t.Integer({ minimum: 1, maximum: Math.max(...Object.values(YEARLY_GOAL_LIMITS)) }),
+  );
+}
 const decimal = t.String({ pattern: '^[0-9]{1,19}$' });
 const revision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
 const nullableRevision = t.Union([revision, t.Null()]);
@@ -70,11 +78,6 @@ const reportedYear = t.Object(
   },
   closed,
 );
-const target = t.Union([
-  t.Object({ state: t.Literal('none'), revision: nullableRevision }, closed),
-  t.Object({ state: t.Literal('set'), target: targetAmount, revision }, closed),
-  t.Object({ state: t.Literal('unavailable'), reason: t.Literal('not_installed') }, closed),
-]);
 const availableAction = t.Object({ allowed: t.Literal(true) }, closed);
 const action = t.Union([
   availableAction,
@@ -87,11 +90,16 @@ const action = t.Union([
   ),
 ]);
 function readResponse() {
-  return memoizedValue(readResponse, () =>
-    t.Object(
+  return memoizedValue(readResponse, () => {
+    const target = t.Union([
+      t.Object({ state: t.Literal('none'), revision: nullableRevision }, closed),
+      t.Object({ state: t.Literal('set'), target: targetAmount(), revision }, closed),
+      t.Object({ state: t.Literal('unavailable'), reason: t.Literal('not_installed') }, closed),
+    ]);
+    return t.Object(
       {
         year: t.Integer({ minimum: 1, maximum: 9999 }),
-        metric: goalMetric,
+        metric: goalMetric(),
         viewer: t.Object(
           {
             state: t.Literal('owner'),
@@ -107,16 +115,16 @@ function readResponse() {
         ]),
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 function changeResponse() {
   return memoizedValue(changeResponse, () =>
     t.Object(
       {
         year: t.Integer({ minimum: 1, maximum: 9999 }),
-        metric: goalMetric,
-        target: t.Union([targetAmount, t.Null()]),
+        metric: goalMetric(),
+        target: t.Union([targetAmount(), t.Null()]),
         revision,
       },
       closed,
@@ -218,7 +226,7 @@ export function yearlyCompletionGoalRoutes(
       '/v1/libraryYearlyCompletionGoal',
       {
         query: t.Object(
-          { year: t.Numeric({ minimum: 1, maximum: 9999, multipleOf: 1 }), metric: t.Optional(goalMetric) },
+          { year: t.Numeric({ minimum: 1, maximum: 9999, multipleOf: 1 }), metric: t.Optional(goalMetric()) },
           closed,
         ),
         transform: ({ request, set }) => {

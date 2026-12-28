@@ -89,15 +89,32 @@ function valueExports(file: string, text: string | undefined) {
   if (text === undefined) return;
   const parsed = syntaxParser().parseSync(file, text);
   if (parsed.errors.length) return;
-  const names = new Set<string>();
-  for (const statement of parsed.module.staticExports) {
-    for (const entry of statement.entries) {
+  const declarations = new Map<string, string>();
+  for (const { entries, start, end } of parsed.module.staticExports) {
+    const statement = text.slice(start, end);
+    for (const entry of entries) {
       if (entry.isType) continue;
       if (entry.importName.kind === 'AllButDefault') return;
-      if (entry.exportName.name) names.add(entry.exportName.name);
+      if (entry.exportName.name) declarations.set(entry.exportName.name, statement);
     }
   }
-  return names;
+  // Decode the AST only for a changed declaration. Several cases can share one
+  // statement, so compare each direct initializer at its own source offsets.
+  return {
+    declarations,
+    initializers() {
+      const values = new Map<string, string>();
+      for (const node of parsed.program.body) {
+        if (node.type !== 'ExportNamedDeclaration') continue;
+        const declaration = node.declaration;
+        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
+        for (const { id, init } of declaration.declarations) {
+          if (id.type === 'Identifier' && init) values.set(id.name, text.slice(init.start, init.end));
+        }
+      }
+      return values;
+    },
+  };
 }
 
 /** Compare only changed, cited inputs. A changed case warrants comparing receipts, never an automatic rerun. */
@@ -122,6 +139,7 @@ export function publishedAcceptanceAdvice(
 
   // One bounded object read for both revisions. Keep file-level advice if a
   // large publication, missing parser or uncertain syntax prevents comparison.
+  const storyEdits: string[] = [];
   const stories = [...changed].filter(([, refs]) => refs.some((ref) => ref.stories));
   if (stories.length && stories.length <= 64) {
     try {
@@ -131,13 +149,31 @@ export function publishedAcceptanceAdvice(
         const before = valueExports(file, blobs.get(base + ':' + file));
         const after = valueExports(file, blobs.get(tip + ':' + file));
         if (!before || !after) continue;
+        const candidates: { name: string; row: string }[] = [];
         for (const { inventory, stories: names } of refs) {
           for (const { name, line } of names ?? []) {
-            if (after.has(name) || !before.delete(name)) continue;
-            priority.push(`Review ${inventory}:${line} — still cites removed export ${file}#${name}`);
-            changed.delete(file);
+            const previous = before.declarations.get(name);
+            const current = after.declarations.get(name);
+            if (previous === undefined || current === previous) continue;
+            if (current === undefined) {
+              priority.push(`Review ${inventory}:${line} — still cites removed export ${file}#${name}`);
+              before.declarations.delete(name);
+              changed.delete(file);
+            } else candidates.push({ name, row: `${inventory}:${line} #${name}` });
           }
         }
+        if (!candidates.length) continue;
+        const old = before.initializers();
+        const next = after.initializers();
+        const rows = candidates
+          .filter(({ name }) => old.has(name) && next.has(name) && old.get(name) !== next.get(name))
+          .map(({ row }) => row);
+        if (!rows.length) continue;
+        const first = rows.slice(0, 2).join(', ') + (rows.length > 2 ? ` (+${rows.length - 2} more)` : '');
+        storyEdits.push(
+          `Review ${first} — initializer source changed. Check shared inputs before reuse. bun run guide --path '${file}' --all`,
+        );
+        changed.delete(file);
       }
     } catch {
       // Remaining inputs retain their receipt comparison below.
@@ -154,5 +190,5 @@ export function publishedAcceptanceAdvice(
         : `${source} changed. Compare affected observations before reusing evidence.`;
     notices.push(`Review ${inventory}:${line} — ${message}`);
   }
-  return [...priority, ...other];
+  return [...priority, ...storyEdits, ...other];
 }

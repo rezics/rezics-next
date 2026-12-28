@@ -305,7 +305,9 @@ function copyPlatformFields() {
     platformAccount: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
   };
 }
-const purchaseAnswer = t.Unsafe<CopyPurchase>({ enum: [...COPY_PURCHASE_ANSWERS] });
+function purchaseAnswer() {
+  return memoizedValue(purchaseAnswer, () => t.Unsafe<CopyPurchase>({ enum: [...COPY_PURCHASE_ANSWERS] }));
+}
 function copyFields() {
   return memoizedValue(copyFields, () => {
     // A single enum preserves the explicit clear value through OpenAPI conversion.
@@ -317,7 +319,7 @@ function copyFields() {
       status: t.Optional(statusInput()),
       location: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
       source: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
-      purchase: t.Optional(purchaseAnswer),
+      purchase: t.Optional(purchaseAnswer()),
       acquiredOn: t.Optional(nullable),
       disposedOn: t.Optional(nullable),
       note: t.Optional(t.Union([t.String({ maxLength: 1000 }), t.Null()])),
@@ -375,7 +377,7 @@ function copySchema() {
         revision,
         location: nullable,
         source: nullable,
-        purchase: purchaseAnswer,
+        purchase: purchaseAnswer(),
         acquiredOn: nullable,
         disposedOn: nullable,
         note: nullable,

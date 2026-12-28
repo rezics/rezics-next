@@ -108,7 +108,8 @@ account and token in the host. Use `library_entry:list`, `library_entry:read`, `
 with `rezics_capabilities`. The native viewer and individual gates remain authoritative.
 
 Pass the reviewed JSON example in the guide to `reading_choices`. Compare at most five matches
-and keep uncertain books separate. A missing rating, language or ending cannot be inferred
+and keep uncertain books separate. Show the best fit for each verified `book.workId` before
+adding other editions. Keep unlinked records distinct. A missing rating, language or ending cannot be inferred
 from a title. The [SDK](../../packages/client/src/reading-choice.ts) offers the same operations
 and a cancellable, fixed-memory summary of private reading patterns. To compare multiple pages,
 call `startReadingChoices()` once and pass each `readReadingChoices` result to `mergeReadingChoices`.

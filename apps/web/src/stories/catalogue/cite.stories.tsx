@@ -189,6 +189,22 @@ export const RepeatedBookNotes: Story = {
   },
 };
 
+export const TransliteratedNames: Story = {
+  name: 'Shorten two credited names with different word order',
+  play: async ({ canvasElement }) => {
+    const { id, revision } = bookEditions[3]!;
+    await openBookNotes(
+      canvasElement,
+      ['p. 10', 'pp. 45–46', 'p. 50'].map((location) => ({
+        id,
+        revision,
+        location,
+        authors: [{ literal: '艾拉·德·梅爾' }, { literal: 'カネダ・アキ' }],
+      })),
+    );
+  },
+};
+
 export const SameBookPage: Story = {
   parameters: {
     docs: {

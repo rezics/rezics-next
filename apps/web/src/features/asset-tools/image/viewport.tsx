@@ -4,6 +4,7 @@ import { ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { imageAxis, movePixel } from './axis';
+import { TransparentMargins } from './margins';
 import type { Raster } from './source';
 import { cellRect, pixelFrame, type Grid, type Pixel } from './sheet';
 
@@ -155,6 +156,20 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
   const low = Math.min(1, fit);
   return (
     <div className="min-w-0 space-y-2">
+      {!tile && !grid && (
+        <TransparentMargins
+          locale={locale}
+          source={source}
+          inspect={(pixel) => {
+            const next = Math.max(scale, 8);
+            setZoom(next);
+            inspect(pixel);
+            centre(pixel, next);
+            view.current?.focus();
+            view.current?.scrollIntoView({ block: 'center' });
+          }}
+        />
+      )}
       <div
         className="relative h-[clamp(14rem,42svh,30rem)] w-full overflow-hidden rounded-xl ring-1 ring-border"
         style={checker}

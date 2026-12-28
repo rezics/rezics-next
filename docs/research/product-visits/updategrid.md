@@ -76,3 +76,12 @@ and day in this week’s file could still match the wrong shift in the
 register. Use a stable observation code recorded on both sides or check
 the field sheets before applying a change. The local comparison cannot
 infer the missing shift.
+
+## A partial response
+
+**Absent from selection** compares against memos 2–10 alone. In this
+exercise I selected the first Fish change and followed the 193 other
+records to the last page. #198 at Point 198 was outside that selection.
+There is no evidence that the survey was skipped. **Review changes** still
+offered only memo 2 for record #1. Applying and undoing returned Fish to 2.
+Check the export and the chosen range before following up on a station.

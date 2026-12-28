@@ -1,12 +1,10 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import * as v from 'valibot';
+import { routedIdSchema } from '../kernel/routed-id';
 import { sameBookSource, type BookDocument, type StudioResult } from './contract';
 
 // Runtime response validation for the generated hosted-catalogue client routes.
-export const hostedId = v.pipe(
-  v.string(),
-  v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
-);
+export const hostedId = routedIdSchema();
 const nullableId = v.nullable(hostedId);
 export const hostedDepthLimit = 16;
 const title = v.pipe(

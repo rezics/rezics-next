@@ -2,8 +2,9 @@
 
 This framework-free package describes the operations installed by a deployment.
 The [descriptor types and validators](src/catalogue.ts) own the data contract.
-The [Kernel adapter](../../services/kernel/src/http/operation-adapter.ts) binds named schemas
-and projects native route metadata into the same catalogue at composition time.
+The [route metadata binding](../../services/kernel/src/http/route-metadata.ts) checks named schemas.
+The [Kernel adapter](../../services/kernel/src/http/operation-adapter.ts) projects native route metadata
+into the same catalogue at composition time.
 Keep each operation with its owner. Add a [pure declaration](src/declarations.ts) when
 a route needs an independent binding, and mount it with `bindOperation`.
 The adapter reads the remaining operations from the native mounts directly.

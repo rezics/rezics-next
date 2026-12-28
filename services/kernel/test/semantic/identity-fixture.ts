@@ -82,8 +82,9 @@ async function requiredExport<T>(module: string, name: string): Promise<T> {
 export const sealedIdentityReader = () =>
   requiredExport<SealedIdentityReader>('identity-maintenance', 'readSealedSubjectIdentity');
 export const terminalReader = () => requiredExport<TerminalReader>('terminal-identity', 'readTerminalSubjectIdentity');
-export const basisReader = () => requiredExport<BasisReader>('identity-basis', 'readIdentityBasis');
-export const homeReader = () => requiredExport<HomeReader>('identity-basis', 'readIdentityHome');
+export const basisReader = () =>
+  requiredExport<BasisReader>('identity-adapters/identity-epoch-read', 'readIdentityBasis');
+export const homeReader = () => requiredExport<HomeReader>('identity-adapters/identity-epoch-read', 'readIdentityHome');
 export const groupReader = () => requiredExport<GroupReader>('alias-group', 'readSubjectAliasGroup');
 export const release = { digest: bundledDigest, release: bundledRelease };
 export const globalResource = { route: 0, id: GLOBAL_CONTEXT };

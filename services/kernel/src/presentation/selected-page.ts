@@ -1,6 +1,6 @@
 import type { SelectedContext } from '@rezics/composition';
 import type { RealmDependencies } from '../community/realm.ts';
-import { readPagePublication } from '../community/publication.ts';
+import { readPagePublication } from '../community/publication-reads.ts';
 import type { SelectedPageEvidence, SelectedPageSnapshot } from './page-contract.ts';
 import type { CommunityAmbient } from '../community/index.ts';
 import { deadlineClient } from '../access/authenticate.ts';

@@ -351,7 +351,8 @@ Keep a full note when another credited book has the same main title and
 matching or uncertain family names. Never
 split a display name to infer a surname. Check a supplied short byline
 against the credited names in order. Preserve structured family names,
-including particles. Check for conflicts with other reviewed titles too.
+including particles. In a literal name a [middle dot](../research/product-visits/repeatcite.md#when-a-dot-has-two-jobs)
+can separate name parts or stay inside a surname. Check other reviewed titles for conflicts.
 
 [Reuse reviewed wording](../research/product-visits/repeatcite.md) only on
 explicit request. Within one checked preview, keep a full title and a
