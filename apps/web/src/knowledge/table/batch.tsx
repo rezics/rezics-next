@@ -12,6 +12,7 @@ import { describeView } from './controls';
 import { useTableDeparture } from './editor';
 import { propertyLabel } from './labels';
 import { FillInput, fillLabel, planFill } from './property-fill';
+import { totalsCopy } from './totals-copy';
 import { fillCopy } from './property-fill-copy';
 import { matchingRows, stages, type ResearchTable, type PropertyKey, type Study, type View } from './records';
 
@@ -131,11 +132,11 @@ export function BatchReview({
   const properties = table.properties ?? [];
   const property = properties.find((p) => p.key === field);
   const status = field === 'status' ? stages.find((stage) => stage === raw) : undefined;
-  useTableDeparture(!!raw, copy);
   const [confirmed, setConfirmed] = useState(false);
   const [page, setPage] = useState(1);
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLParagraphElement>(null);
+  useTableDeparture(!!raw, copy);
 
   // Keep the original list stable while checking and unchecking across review pages.
   const records = table.rows.filter((row) => selected.has(row.id));
@@ -237,9 +238,9 @@ export function BatchReview({
           )}
           {plan && (
             <p>
-              {words.fill} · {plan.blanks}
-              {` · ${replace ? words.replace : words.kept} · ${plan.existing}`}
-              {plan.same > 0 && ` · ${words.same} · ${plan.same}`}
+              {plan.value === undefined ? totalsCopy[getLocale()].missing : words.fill} {plan.blanks}
+              {plan.existing > 0 && ` · ${replace ? words.replace : words.kept} ${plan.existing}`}
+              {plan.same > 0 && ` · ${words.same} ${plan.same}`}
             </p>
           )}
           {status && (
@@ -289,7 +290,9 @@ export function BatchReview({
                   </p>
                 </div>
                 <span className="min-w-0">
-                  <bdi>{property ? fillLabel(property, row.answers?.[property.key]) : copy[row.status]}</bdi>
+                  <bdi className="whitespace-pre-wrap">
+                    {property ? fillLabel(property, row.answers?.[property.key]) : copy[row.status]}
+                  </bdi>
                   {!included.has(row.id) ? (
                     <span className="text-muted-foreground"> · {m.notes_import_skipped()}</span>
                   ) : (
@@ -298,7 +301,9 @@ export function BatchReview({
                         {' '}
                         →{' '}
                         <strong>
-                          <bdi>{property ? fillLabel(property, plan?.value) : label}</bdi>
+                          <bdi className="whitespace-pre-wrap">
+                            {property ? fillLabel(property, plan?.value) : label}
+                          </bdi>
                         </strong>
                       </>
                     )
@@ -340,21 +345,33 @@ export function BatchReview({
           {includeHidden[getLocale()]} · {hidden}
         </label>
       )}
-      <Button
-        className={`${knowledgeControl} max-w-full whitespace-normal`}
-        disabled={!allowed}
-        onClick={() => {
-          if (allowed) apply({ next, included, label, count: changes.size, pages: Math.ceil(after.length / pageSize) });
-        }}
-      >
-        {m.editor_apply()}
-        {label && (
-          <span className="min-w-0">
-            {' '}
-            · <bdi>{label}</bdi> × {changes.size}
-          </span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {property && plan?.value !== undefined && (
+          <p className="min-w-0">
+            <bdi>{label}</bdi> →{' '}
+            <strong className="whitespace-pre-wrap">
+              <bdi>{fillLabel(property, plan.value)}</bdi>
+            </strong>
+          </p>
         )}
-      </Button>
+        <Button
+          className={knowledgeControl}
+          disabled={!allowed}
+          onClick={() => {
+            if (allowed)
+              apply({
+                next,
+                included,
+                label: property ? `${label} · ${copy.records}` : label,
+                count: changes.size,
+                pages: Math.ceil(after.length / pageSize),
+              });
+          }}
+        >
+          {m.editor_apply()}
+          {label && ` · ${property ? copy.records : label} × ${changes.size}`}
+        </Button>
+      </div>
     </section>
   );
 }

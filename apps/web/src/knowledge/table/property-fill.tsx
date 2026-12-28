@@ -1,12 +1,12 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { answerLabel, optionLabel } from './labels';
 import { fillCopy } from './property-fill-copy';
 import { lengths, withAnswer, type Property, type Study } from './records';
 
-export function propertyValue(field: Property, raw: string) {
+function propertyValue(field: Property, raw: string) {
   switch (field.type) {
     case 'count':
       return /^\d{1,9}$/.test(raw) ? Number(raw) : undefined;
@@ -67,8 +67,10 @@ export function FillInput({ field, raw, change }: { field: Property; raw: string
   return (
     <label className="grid min-w-0 gap-1.5 text-sm font-medium">
       {label}
-      <Input
-        className="ui-control"
+      {/* Preserve pasted line breaks for validation. A single-line input would join two counts. */}
+      <Textarea
+        rows={1}
+        className="ui-control max-h-28 min-h-9 whitespace-pre-wrap rounded-2xl py-2"
         dir="auto"
         autoComplete="off"
         inputMode={number ? 'numeric' : 'text'}
