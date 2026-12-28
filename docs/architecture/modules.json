@@ -2894,12 +2894,14 @@
       "paths": [
         "apps/web/src/accounts/reference.ts",
         "apps/web/src/accounts/public-profile/handle.ts",
-        "apps/web/src/kernel/mention-handles.ts"
+        "apps/web/src/kernel/mention-handles.ts",
+        "apps/web/src/accounts/picker-contract.ts"
       ],
       "publicEntries": [
         "apps/web/src/accounts/reference.ts",
         "apps/web/src/accounts/public-profile/handle.ts",
-        "apps/web/src/kernel/mention-handles.ts"
+        "apps/web/src/kernel/mention-handles.ts",
+        "apps/web/src/accounts/picker-contract.ts"
       ],
       "allowedDependencies": [],
       "capabilities": []
@@ -3012,7 +3014,8 @@
         "apps/web/src/accounts/management/read-deadline.ts",
         "apps/web/src/accounts/resource-access/model.ts",
         "apps/web/src/accounts/resource-access/read.ts",
-        "apps/web/src/accounts/resource-access/response.ts"
+        "apps/web/src/accounts/resource-access/response.ts",
+        "apps/web/src/accounts/picker-contract.ts"
       ]
     },
     {
@@ -3075,7 +3078,8 @@
         "apps/web/src/settings/account-safety-links.ts",
         "apps/web/src/settings/notification-target.ts",
         "apps/web/src/settings/ports/session.ts",
-        "apps/web/src/settings/settings-session-owner.ts"
+        "apps/web/src/settings/settings-session-owner.ts",
+        "apps/web/src/inbox/conversation-mute-transport.ts"
       ],
       "publicEntries": [
         "apps/web/src/inbox/index.ts",
@@ -3194,7 +3198,8 @@
         "apps/web/src/moderation/**",
         "apps/web/src/media/**",
         "apps/web/src/about-post.tsx",
-        "apps/web/src/features/feed/content-preview.tsx"
+        "apps/web/src/features/feed/content-preview.tsx",
+        "apps/web/src/inbox/conversation-mute-transport.ts"
       ],
       "publicEntries": [
         "apps/web/src/threads/thread-href.ts",
@@ -3308,7 +3313,9 @@
         "apps/web/src/moderation/case-visit.ts",
         "apps/web/src/moderation/triage-model.ts",
         "apps/web/src/moderation/triage-panel.tsx",
-        "apps/web/src/moderation/workbench-triage/labels.ts"
+        "apps/web/src/moderation/workbench-triage/labels.ts",
+        "apps/web/src/inbox/conversation-mute-transport.ts",
+        "apps/web/src/threads/discussion-mute-actions.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-recovery-page.tsx",
