@@ -115,6 +115,8 @@ export function KnowledgePublicationPanel({
   const opener = useRef<{ element: HTMLElement; source: object } | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [comparison, setComparison] = useState<Review | null>(null);
+  const previewBody = useRef<HTMLDivElement>(null);
+  const returnReference = useRef<{ review: Review; id: string } | null>(null);
   const comparisonButton = useRef<HTMLButtonElement>(null);
   const previewRequest = useRef<{ source: object } | null>(null);
   const [previewState, setPreviewState] = useState<{ source: object; state: PreviewState } | null>(null);
@@ -592,6 +594,16 @@ export function KnowledgePublicationPanel({
       ? { review: currentReview, revision: publishedRevisionId, preview: operations.preview }
       : null;
   const comparing = compare && comparison === compare.review;
+  useLayoutEffect(() => {
+    const destination = returnReference.current;
+    returnReference.current = null;
+    if (!destination || destination.review !== currentReview || comparing) return;
+    const rows = previewBody.current?.querySelectorAll<HTMLElement>('[data-reference-id]');
+    const row = rows && Array.from(rows).find((item) => item.dataset.referenceId === destination.id);
+    const target = row ?? comparisonButton.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }, [comparing, currentReview]);
   const reviewSubjects = reviewDocument ? [...new Set([reviewDocument.subjectId, ...reviewDocument.subjectIds])] : [];
   const failure = !['idle', 'pending', 'acknowledged'].includes(state);
   const commandMessage =
@@ -855,8 +867,12 @@ export function KnowledgePublicationPanel({
               locale={locale}
               readPublic={operations.readPublic}
               preview={compare.preview}
-              onClose={() => {
+              onClose={(id) => {
                 setComparison(null);
+                if (id !== undefined) {
+                  returnReference.current = { review: currentReview, id };
+                  return;
+                }
                 comparisonButton.current?.focus();
                 comparisonButton.current?.scrollIntoView({ block: 'center' });
               }}
@@ -882,7 +898,7 @@ export function KnowledgePublicationPanel({
                   <p>{m.knowledge_series_withdraw({}, options)}</p>
                 </div>
               ) : (
-                <div className="min-w-0 max-w-prose border-t border-border pt-4">
+                <div ref={previewBody} className="min-w-0 max-w-prose border-t border-border pt-4">
                   <KnowledgeReferenceBody
                     openInNewTab
                     document={currentReview.document.body}
