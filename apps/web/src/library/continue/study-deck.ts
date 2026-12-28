@@ -25,6 +25,19 @@ export const studyCards = v.pipe(
   v.maxLength(cardLimit),
   v.check((cards) => new Set(cards.map(({ target }) => passageId(target))).size === cards.length),
 );
+export const setLimit = 16;
+export const setNameLimit = 64;
+export function setNameKey(name: string) {
+  return name.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
+}
+
+const studySet = v.strictObject({
+  name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(setNameLimit)),
+  keys: v.pipe(v.array(v.string()), v.maxLength(cardLimit)),
+  retired: v.pipe(count, v.maxValue(cardLimit)),
+});
+export type StudySet = v.InferOutput<typeof studySet>;
+
 export const logLimit = 256;
 const grades = ['again', 'good', 'easy'] as const;
 const decision = v.strictObject({
@@ -37,13 +50,23 @@ const deck = v.pipe(
   v.strictObject({
     version: v.nullable(v.pipe(v.string(), v.uuid())),
     cards: studyCards,
+    sets: v.exactOptional(v.pipe(v.array(studySet), v.maxLength(setLimit))),
     // Absent until this reader opts in. An empty array means recording is on.
     log: v.exactOptional(v.pipe(v.array(decision), v.maxLength(logLimit))),
   }),
-  v.check(({ cards, log }) => {
-    if (!log) return true;
+  v.check(({ cards, log, sets = [] }) => {
+    if (new Set(sets.map((set) => setNameKey(set.name))).size !== sets.length) return false;
     const keys = new Set(cards.map(({ target }) => passageId(target)));
-    return log.every(({ key }) => keys.has(key));
+    return (
+      (!log || log.every(({ key }) => keys.has(key))) &&
+      sets.every(
+        (set) =>
+          set.keys.length + set.retired <= cardLimit &&
+          set.keys.length + set.retired > 0 &&
+          new Set(set.keys).size === set.keys.length &&
+          set.keys.every((key) => keys.has(key)),
+      )
+    );
   }),
 );
 export type Deck = v.InferOutput<typeof deck>;

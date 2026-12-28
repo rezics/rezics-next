@@ -14,13 +14,22 @@ import {
 } from './study-practice';
 import { StudySelection, StudyHint } from './study-selection';
 import { StudyTransfer } from './study-transfer';
-import { changedDeck, type StudyChange } from './study-log';
+import { changedDeck, editStudySet, type StudyChange } from './study-log';
 import { StudyHolds } from './study-holds';
 import { StudyLog } from './study-log-view';
 import { StudyNavigation } from './study-navigation';
 import { StudyQuestion, StudySource, StudyRatings, studyReference } from './study-content';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
-import { cardLimit, newCard, passageId, promptLimit, studyDeck, type Deck, type StudyCard } from './study-deck';
+import {
+  cardLimit,
+  newCard,
+  passageId,
+  promptLimit,
+  studyDeck,
+  type Deck,
+  type StudyCard,
+  type StudySet,
+} from './study-deck';
 
 export type StudyAction = (target: PassageKey) => ReactNode;
 type Props = {
@@ -234,7 +243,7 @@ export function useStudyCards({
     void reveal(target);
   }
 
-  async function write(next: Deck) {
+  async function accessDeck(next?: Deck) {
     const signal = lifetime.current?.signal;
     if (!signal || signal.aborted || !reader || !deck || busy) return;
     setSaving(true);
@@ -246,21 +255,33 @@ export function useStudyCards({
       setStorage(result.state);
       return false;
     }
+    if (!next && result.deck.version !== deck.version) {
+      focus.current = true;
+      setStorage('conflict');
+      return false;
+    }
     setStorage(undefined);
-    setDeck({ ...result.deck, cards: result.deck.cards.sort(byDue) });
+    if (next) setDeck({ ...result.deck, cards: result.deck.cards.sort(byDue) });
+    return true;
+  }
+
+  async function saveSet(original: string | undefined, next?: StudySet) {
+    if (!deck || !(await accessDeck(editStudySet(deck, original, next)))) return false;
+    if (undo) setUndo({ ...undo, deck: editStudySet(undo.deck, original, next, undo.imported) });
     return true;
   }
 
   async function record(enabled: boolean) {
-    if (!deck || !(await write({ version: deck.version, cards, ...(enabled && { log: [] }) }))) return;
-    // Undo may restore a card but must never restore erased history or change the preference.
-    if (undo)
-      setUndo({ ...undo, deck: { version: undo.deck.version, cards: undo.deck.cards, ...(enabled && { log: [] }) } });
+    function update({ log: _log, ...rest }: Deck): Deck {
+      return enabled ? { ...rest, log: [] } : rest;
+    }
+    if (!deck || !(await accessDeck(update(deck)))) return;
+    if (undo) setUndo({ ...undo, deck: update(undo.deck) });
     focus.current = true;
   }
 
   async function commit(next: StudyCard[], target?: PassageKey, restore?: PassageKey, change?: StudyChange) {
-    if (!deck || !(await write(changedDeck(deck, next, change)))) return;
+    if (!deck || !(await accessDeck(changedDeck(deck, next, change)))) return;
     const imported = change && 'imported' in change ? change.imported : undefined;
     if (held.size) {
       // A replaced question from a file can reuse the key. Don't transfer a hold across replacement or its undo.
@@ -456,6 +477,8 @@ export function useStudyCards({
               <StudySelection
                 cards={cards}
                 held={held}
+                sets={deck.sets ?? []}
+                save={saveSet}
                 initial={practice?.selection?.keys}
                 locale={locale}
                 now={now}
@@ -463,7 +486,9 @@ export function useStudyCards({
                 request={request}
                 denied={denied}
                 cancel={cancel}
-                start={move}
+                start={async (round) => {
+                  if (await accessDeck()) move(round);
+                }}
               />
             ) : mode === 'transfer' && reader ? (
               <StudyTransfer
@@ -689,7 +714,7 @@ export function useStudyCards({
             )}
             {!practice && !draft && mode === 'review' && (
               <div className="flex flex-wrap items-center gap-2">
-                {cards.length > 0 && (
+                {(cards.length > 0 || !!deck.sets?.length) && (
                   <Button variant="outline" disabled={busy || conflict} onClick={choose}>
                     {m.study_set_choose()}
                   </Button>
