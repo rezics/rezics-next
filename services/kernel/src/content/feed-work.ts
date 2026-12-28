@@ -31,10 +31,21 @@ import { readRealmCategoryCandidates } from './realm-category-match.ts';
 // Fanout and backfill may run before the cold Follow sweep covers their inverse.
 // Retry the same idempotent page. Absence, bad cursors and permanent failures retain their own handling.
 export const FOLLOW_ACTIVITY_PAGE_RETRIES = Object.freeze({
-  ...COMMAND_STEP_RETRIES,
+  get retriesAllowed(): typeof COMMAND_STEP_RETRIES.retriesAllowed {
+    return COMMAND_STEP_RETRIES.retriesAllowed;
+  },
+  get intervalSeconds(): typeof COMMAND_STEP_RETRIES.intervalSeconds {
+    return COMMAND_STEP_RETRIES.intervalSeconds;
+  },
+  get backoffRate(): typeof COMMAND_STEP_RETRIES.backoffRate {
+    return COMMAND_STEP_RETRIES.backoffRate;
+  },
+  get maxAttempts(): typeof COMMAND_STEP_RETRIES.maxAttempts {
+    return COMMAND_STEP_RETRIES.maxAttempts;
+  },
   shouldRetry: (error: unknown) =>
     error instanceof FollowCountUnavailableError || COMMAND_STEP_RETRIES.shouldRetry(error),
-});
+} satisfies typeof COMMAND_STEP_RETRIES);
 
 export const FEED_FANOUT_WORKFLOW = 'content.feedFanout';
 const cleanupWorkflow = 'content.feedRetention';

@@ -1,6 +1,7 @@
 import { serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
 import { Compile } from 'typebox/compile';
+import { memoizedValue } from '../memoized.ts';
 import { routeOf } from '../route/route.ts';
 import { DocumentTooLargeError, InvalidDocumentError, isRoutableSubjectId, isSpdxLicense } from './document.ts';
 import { KNOWLEDGE_ANCESTOR_LIMIT } from './knowledge-model.ts';
@@ -24,22 +25,31 @@ const emptyDigest = '0'.repeat(64);
 const digestFieldBytes = Buffer.byteLength(',"sha256":"' + emptyDigest + '"');
 const invalidStorageText = /[\u0000\uD800-\uDFFF]/u;
 
-export const KnowledgeNotebookBackupSchema = t.Object(
-  {
-    version: t.Literal('knowledge-notebook-backup-v1'),
-    title: t.String({ minLength: 1, maxLength: 256 }),
-    subjectId: id,
-    documents: t.Array(
-      t.Object(
-        { placementId: id, parentPlacementId: t.Union([id, t.Null()]), document: KnowledgeExportSchema },
-        closed,
+export function notebookBackupContract() {
+  return memoizedValue(notebookBackupContract, buildNotebookBackupContract);
+}
+
+function buildNotebookBackupContract() {
+  const KnowledgeNotebookBackupSchema = t.Object(
+    {
+      version: t.Literal('knowledge-notebook-backup-v1'),
+      title: t.String({ minLength: 1, maxLength: 256 }),
+      subjectId: id,
+      documents: t.Array(
+        t.Object(
+          { placementId: id, parentPlacementId: t.Union([id, t.Null()]), document: KnowledgeExportSchema },
+          closed,
+        ),
+        { maxItems: KNOWLEDGE_BACKUP_DOCUMENT_LIMIT },
       ),
-      { maxItems: KNOWLEDGE_BACKUP_DOCUMENT_LIMIT },
-    ),
-    sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
-  },
-  closed,
-);
+      sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
+    },
+    closed,
+  );
+
+  const backupValidator = Compile(KnowledgeNotebookBackupSchema);
+  return { KnowledgeNotebookBackupSchema, backupValidator };
+}
 
 export type KnowledgeNotebookBackup = Readonly<{
   version: 'knowledge-notebook-backup-v1';
@@ -52,8 +62,6 @@ export type KnowledgeNotebookBackup = Readonly<{
   }>[];
   sha256: string;
 }>;
-
-const backupValidator = Compile(KnowledgeNotebookBackupSchema);
 
 function validTitle(title: string): boolean {
   return !!title.trim() && !invalidStorageText.test(title);
@@ -142,13 +150,15 @@ export function makeKnowledgeNotebookBackup(
 ): KnowledgeNotebookBackup {
   const payload = { ...input, version: 'knowledge-notebook-backup-v1' as const };
   const backup = { ...payload, sha256: emptyDigest };
-  if (!backupValidator.Check(backup)) throw new InvalidDocumentError('Invalid knowledge notebook backup');
+  if (!notebookBackupContract().backupValidator.Check(backup))
+    throw new InvalidDocumentError('Invalid knowledge notebook backup');
   validateBackupContents(backup);
   return { ...payload, sha256: backupDigest(payload) };
 }
 
 export function parseKnowledgeNotebookBackup(value: unknown): KnowledgeNotebookBackup {
-  if (!backupValidator.Check(value)) throw new InvalidDocumentError('Invalid knowledge notebook backup');
+  if (!notebookBackupContract().backupValidator.Check(value))
+    throw new InvalidDocumentError('Invalid knowledge notebook backup');
   const backup = value as KnowledgeNotebookBackup;
   validateBackupContents(backup);
   const { sha256, ...payload } = backup;

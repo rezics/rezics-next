@@ -23,11 +23,7 @@ import {
   type ClassificationDependencies,
 } from './classification-evidence.ts';
 import { openingTerm, selection } from './classification-reader.ts';
-import {
-  DISCUSSION_VIEW_LIMIT,
-  DiscussionViewChangeSchema,
-  type DiscussionViewChange,
-} from './discussion-view-schemas.ts';
+import { DISCUSSION_VIEW_LIMIT, discussionViewSchemas, type DiscussionViewChange } from './discussion-view-schemas.ts';
 import { enrollmentKeys, selectionSubjects, viewSignals } from './discussion-view-selection.ts';
 import { storedViews } from './discussion-view-store.ts';
 import { lockErasureFence } from './erasure-fence.ts';
@@ -115,7 +111,7 @@ export async function changeDiscussionView(
   const { deadline } = context;
   const owner = watchOwner(actor, accountId);
   const change = structuredClone(input);
-  if (!Value.Check(DiscussionViewChangeSchema, change)) invalid();
+  if (!Value.Check(discussionViewSchemas().DiscussionViewChangeSchema, change)) invalid();
   if (change.viewId && routeOf(change.viewId) !== owner.route) throw new ProblemError('not_found');
   if (change.action === 'save') {
     const { name, expectedRevision, viewId } = change;

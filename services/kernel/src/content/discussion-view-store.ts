@@ -2,16 +2,13 @@ import { Value } from 'typebox/value';
 import type { AccessClient } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import {
-  DISCUSSION_VIEW_LIMIT,
-  DiscussionViewSelectionSchema,
-  type DiscussionView,
-} from './discussion-view-schemas.ts';
+import { DISCUSSION_VIEW_LIMIT, discussionViewSchemas, type DiscussionView } from './discussion-view-schemas.ts';
 import inventory from './discussion-view-list.sql';
 import erase from './discussion-view-erase.sql';
 
 export function storedSelection(value: unknown) {
-  if (!Value.Check(DiscussionViewSelectionSchema, value)) throw new ProblemError('dependency_unavailable');
+  if (!Value.Check(discussionViewSchemas().DiscussionViewSelectionSchema, value))
+    throw new ProblemError('dependency_unavailable');
   return value;
 }
 
