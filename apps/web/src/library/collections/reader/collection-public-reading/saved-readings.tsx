@@ -9,11 +9,13 @@ import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import { readingDate } from '../../reading-schedule';
 import { readGuideDeadline } from './guide-start-query';
 import type { Deadline } from './reading-plan';
+import { PreparationIntake, PreparationDownload } from './session-file-review';
 import { ForgetSession } from './session-preparation';
 import { savedSessions, sessionKey, type SessionNote } from './session-notes';
 
 export function SavedReadings({ collectionId }: { collectionId?: string }) {
   const [rows, setRows] = useState<SessionNote[]>([]);
+  const [revision, refresh] = useState(0);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string>();
   const heading = useRef<HTMLElement>(null);
@@ -32,70 +34,78 @@ export function SavedReadings({ collectionId }: { collectionId?: string }) {
       window.removeEventListener('storage', read);
       window.removeEventListener('pageshow', read);
     };
-  }, [collectionId, open]);
-  if (!rows.length) return null;
+  }, [collectionId, open, revision]);
+  const intake = (
+    <PreparationIntake key={collectionId} collectionId={collectionId} saved={() => refresh((v) => v + 1)} />
+  );
   const peers = identityPeers(
     rows,
     (row) => row.id,
     (row) => [row.guide, row.title, row.chapter, row.day],
   );
   return (
-    <details
-      className="min-w-0 max-w-prose text-sm"
-      data-saved-readings
-      onToggle={(event) => {
-        if (event.currentTarget !== event.target) return;
-        setOpen(event.currentTarget.open);
-        setSelected(undefined);
-      }}
-    >
-      <LibraryDisclosureSummary ref={heading} className="font-medium">
-        {m.collection_session_list({ count: rows.length })}
-      </LibraryDisclosureSummary>
-      {open && (
-        <>
-          <p className="mb-2 text-muted-foreground">{m.collection_session_scope()}</p>
-          <ol className="divide-y border-y">
-            {rows.map((row) => (
-              <li key={sessionKey(row)} className="py-2 wrap-anywhere">
-                <details
-                  name="saved-reading"
-                  onToggle={(event) => {
-                    const key = sessionKey(row);
-                    if (event.currentTarget.open) setSelected(key);
-                    else setSelected((current) => (current === key ? undefined : current));
-                  }}
-                >
-                  <LibraryDisclosureSummary>
-                    <span className="grid min-w-0 gap-1 text-start">
-                      <span className="font-semibold">
-                        {readingDate(row.day, getLocale())} · {row.chapter}
-                      </span>
-                      <span>
-                        {row.title} · {row.guide}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {row.finished ? m.collection_session_finished() : m.collection_session_todo()}
-                      </span>
-                    </span>
-                  </LibraryDisclosureSummary>
-                  {selected === sessionKey(row) && (
-                    <ReadingCheck
-                      row={row}
-                      forgotten={() => {
-                        heading.current?.focus();
-                        setRows(rows.filter((item) => item !== row));
+    <>
+      {rows.length > 0 && (
+        <details
+          className="min-w-0 max-w-prose text-sm"
+          data-saved-readings
+          onToggle={(event) => {
+            if (event.currentTarget !== event.target) return;
+            setOpen(event.currentTarget.open);
+            setSelected(undefined);
+          }}
+        >
+          <LibraryDisclosureSummary ref={heading} className="font-medium">
+            {m.collection_session_list({ count: rows.length })}
+          </LibraryDisclosureSummary>
+          {open && (
+            <>
+              <p className="mb-2 text-muted-foreground">{m.collection_session_scope()}</p>
+              <ol className="divide-y border-y">
+                {rows.map((row) => (
+                  <li key={sessionKey(row)} className="py-2 wrap-anywhere">
+                    <details
+                      name="saved-reading"
+                      onToggle={(event) => {
+                        if (event.currentTarget !== event.target) return;
+                        const key = sessionKey(row);
+                        if (event.currentTarget.open) setSelected(key);
+                        else setSelected((current) => (current === key ? undefined : current));
                       }}
-                    />
-                  )}
-                </details>
-                {peers.has(row.id) && <ResourceIdentifier value={row.id} peers={peers.get(row.id)} />}
-              </li>
-            ))}
-          </ol>
-        </>
+                    >
+                      <LibraryDisclosureSummary>
+                        <span className="grid min-w-0 gap-1 text-start">
+                          <span className="font-semibold">
+                            {readingDate(row.day, getLocale())} · {row.chapter}
+                          </span>
+                          <span>
+                            {row.title} · {row.guide}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {row.finished ? m.collection_session_finished() : m.collection_session_todo()}
+                          </span>
+                        </span>
+                      </LibraryDisclosureSummary>
+                      {selected === sessionKey(row) && (
+                        <ReadingCheck
+                          row={row}
+                          forgotten={() => {
+                            heading.current?.focus();
+                            setRows(rows.filter((item) => item !== row));
+                          }}
+                        />
+                      )}
+                    </details>
+                    {peers.has(row.id) && <ResourceIdentifier value={row.id} peers={peers.get(row.id)} />}
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </details>
       )}
-    </details>
+      {intake}
+    </>
   );
 }
 
@@ -161,6 +171,7 @@ function ReadingCheck({ row, forgotten }: { row: SessionNote; forgotten: () => v
         )}
         <ForgetSession row={row} forgotten={forgotten} />
       </div>
+      <PreparationDownload row={row} />
     </div>
   );
 }

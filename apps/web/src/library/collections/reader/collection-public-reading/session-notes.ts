@@ -3,7 +3,7 @@ import { deadlineSchema } from './reading-plan';
 
 const storageKey = 'rezics:club-readings:1';
 export const questionLimit = 500;
-const note = v.strictObject({
+export const sessionNote = v.strictObject({
   ...deadlineSchema.entries,
   collectionId: v.pipe(v.string(), v.uuid()),
   guide: v.pipe(v.string(), v.maxLength(4096)),
@@ -11,9 +11,9 @@ const note = v.strictObject({
   finished: v.boolean(),
   question: v.pipe(v.string(), v.maxLength(questionLimit)),
 });
-const entries = v.pipe(v.array(note), v.maxLength(12));
+const entries = v.pipe(v.array(sessionNote), v.maxLength(12));
 
-export type SessionNote = v.InferOutput<typeof note>;
+export type SessionNote = v.InferOutput<typeof sessionNote>;
 export type Session = Omit<SessionNote, 'finished' | 'question'>;
 
 export function sessionKey(row: Session) {
