@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { RatingRecoveryView, type RatingAnswerRecovery } from '../../ratings/answer-recovery';
-import { RatingConflictView, ratingDraftKey, type RatingConflict } from '../../ratings/rating-conflict';
+import { RatingConflictView, ratingDraftKey, type RatingConflict } from './rating-conflict';
 import { NoScriptForm, RatingControlView, type RatingControlState } from './rating-control-view';
 import type { QuestionBoundRatingInput, SubjectRatingFormHint } from './rating-actions';
 import { CoverRating } from './cover-rating';
