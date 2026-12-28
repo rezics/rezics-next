@@ -306,3 +306,20 @@ owned notebooks. Have the author reopen the right wording after an edit.
 [Find page](../../knowledge/outline.md#find-a-live-page-by-title) helps when only the title
 is known. Search reads current saved text. Media, local drafts and earlier revisions need
 another route. Keep the operating system's search for a collection of local files.
+
+## Review a short journal index
+
+### Keep recurring article titles in different issues
+
+**Direct.** [An editor reports identical article titles across issues](https://forums.zotero.org/discussion/123761/zotero-mislabels-same-title-articles-as-duplicates-a-cv-fix).
+[Airtable](https://support.airtable.com/articles/2534579068-dedupe-extension) can match
+multiple fields. For a small [CSV](../../knowledge/research-table.md#bring-in-a-spreadsheet)
+from one journal, put the title in Title and a complete volume and issue code in one
+text property. Keep the page in Source.
+
+In [Totals](../../knowledge/research-table.md#find-repeated-text), compare Title alone with
+Title plus issue. Inspect blank issues separately. Bring back next month's recurring
+column and an actual second entry in the old issue. Both old records should be available
+to inspect. Compare pages and credited authors before changing either. Even the same
+title in one issue could belong to two reviewers. Use the journal's citation manager
+for full references. Keep the original when this check takes longer than sorting it.

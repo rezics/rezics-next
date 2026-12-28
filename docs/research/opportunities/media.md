@@ -393,3 +393,52 @@ Search a reply, open each match and compare the preceding answers.
 Try the same reply on two paths next week. Keep the list if three earlier
 decisions cannot distinguish them. Search skips inaccessible transitions
 and cannot find arbitrary prose.
+
+## At the next small press fair
+
+### Check an unlisted zine before buying again
+
+**Direct.** A [collector](https://note.com/leekmikan/n/nd7ae942ef67a) found six duplicates
+among 172 books. Entering the collection into a CSV took about four hours. Some titles
+were hard to read from the covers and many books lacked online records. [Another attendee](https://note.com/akurusan/n/n5676de64eb4f)
+describes skipping a book by mistake as well as buying one twice.
+
+Open the [fair example](../../../examples/opportunities/README.md#before-a-small-press-fair).
+Keep one row for each copy and each possible purchase. Use [Totals](../../knowledge/research-table.md#find-repeated-text)
+with Title and Circle. Check the entire result before looking at a single stand.
+Nine rows share titles. Only four have both values in common. Two lack the imprint.
+Compare the printing and the intended recipient before deciding.
+
+At the next event check a reissue, a friend’s request and a renamed circle. Count false
+alarms and missed repeats against the original CSV. A new alias still needs a person.
+Use a [purpose-built library](https://play.google.com/store/apps/details?hl=ja&id=com.yt8492.doujinshimanager)
+when cover images or more than 200 records matter. A negative result covers this table only.
+
+### Find the copy still missing its inserts
+
+**Combine.** [Collectors want a list of missing parts](https://www.reddit.com/r/gamecollecting/comments/febc07).
+One [Dreamcast collector](https://www.reddit.com/r/dreamcast/comments/rgrq3q) wanted the paper
+spine strips. [Game Collection Master](https://booth.pm/ja/items/9329812) advertises a
+¥980 spreadsheet recording boxes, manuals and strips.
+
+On an admitted edition, [record the copy and its location](../../products/personal/library.md#record-something-you-have).
+For a small parts hunt, use the copy code as Title in a [private table](../../knowledge/research-table.md#ask-a-question-about-each-source).
+Put the release in Source. Add one choice per part with Present, Missing and Unverified.
+Filter by missing manual and open the exact Copy before ordering. Return to the table
+by hand when it arrives. An [insert might never have been supplied](https://www.reddit.com/r/SegaSaturn/comments/15bf0vr).
+Check two regional issues. Stay with the collector's existing sheet if the second entry adds work.
+
+### Locate the badge that is still available to trade
+
+**Direct.** [A collector's account](https://note.com/oshi_money/n/n04b06a33e05d) describes the
+usefulness of recording trades. [Oshibana](https://note.com/oshibana0487/n/nff81c20ea1a3)
+already distinguishes items available to give away. A [¥980 listing](https://booth.pm/ja/items/9225979)
+includes recording a partial disposal.
+
+Try one row per physical badge. Put the print run in Title, the exact tray in Source and
+a private copy code in a text property. Add a choice for Keep, Offered, Promised or Gone.
+[Save a filtered view](../../knowledge/research-table.md#compare-and-return)
+for Offered. Promise one of three to someone. Use another tray for the second copy and
+verify only the remaining offer before the next meeting. A total alone can double-promise
+one copy. Keep names, contacts and addresses outside the table. Use the existing gallery
+when a photograph is the only way to distinguish print runs. No marketplace is involved.
