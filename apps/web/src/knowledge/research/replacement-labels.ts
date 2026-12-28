@@ -6,12 +6,12 @@ export const replacementLabels = {
     previous: 'Review previous version',
     earlier: 'Previously selected',
     active: 'In this comparison',
-    scope: 'Keep this position. You can revisit only the last version you replace here, until you leave.',
+    scope: 'This position keeps one previous link and its notes until you leave.',
     reassess: 'Your notes stay with each version. Choose a new assessment after switching.',
     replace: 'Use this version',
     whole: 'Use whole version',
     restore: 'Restore previous version',
-    failed: 'No replacement made. Review the sources again before continuing.',
+    failed: 'No replacement made. Couldn’t confirm the version. Check versions again.',
     file: 'The file excludes replaced versions and their notes.',
   },
   'zh-Hans': {
@@ -24,7 +24,7 @@ export const replacementLabels = {
     replace: '使用此版本',
     whole: '使用此版本全文',
     restore: '恢复上次所选版本',
-    failed: '未替换。请重新核对来源再继续。',
+    failed: '无法确认版本，未替换。请重新核对版本。',
     file: '文件不含已替换的版本及其笔记。',
   },
   'zh-Hant': {
@@ -37,7 +37,7 @@ export const replacementLabels = {
     replace: '使用此版本',
     whole: '使用此版本全文',
     restore: '還原上次所選版本',
-    failed: '未替換。請重新核對來源再繼續。',
+    failed: '無法確認版本，未替換。請重新核對版本。',
     file: '檔案不含已替換的版本及其筆記。',
   },
   ja: {
@@ -50,7 +50,7 @@ export const replacementLabels = {
     replace: 'この版を使う',
     whole: 'この版の全文を使う',
     restore: '前に選んだ版に戻す',
-    failed: '差し替えませんでした。資料を再確認してください。',
+    failed: '版を確認できなかったため、差し替えませんでした。版をもう一度確認してください。',
     file: '差し替え前の版とそのメモはファイルに含まれません。',
   },
   ko: {
@@ -63,7 +63,7 @@ export const replacementLabels = {
     replace: '이 버전 사용',
     whole: '이 버전 전체 사용',
     restore: '이전에 선택한 버전 복원',
-    failed: '교체하지 않았습니다. 출처를 다시 검토한 후 계속하세요.',
+    failed: '버전을 확인할 수 없어 교체하지 않았습니다. 버전을 다시 확인하세요.',
     file: '교체된 버전과 해당 메모는 파일에서 제외됩니다.',
   },
   de: {
@@ -77,7 +77,7 @@ export const replacementLabels = {
     replace: 'Diese Fassung verwenden',
     whole: 'Ganze Fassung verwenden',
     restore: 'Vorige Fassung wiederherstellen',
-    failed: 'Keine Änderung. Prüfen Sie die Quellen erneut.',
+    failed: 'Die Fassung ließ sich nicht bestätigen. Keine Änderung. Prüfen Sie die Fassungen erneut.',
     file: 'Ersetzte Fassungen und ihre Notizen fehlen in der Datei.',
   },
   fr: {
@@ -91,7 +91,7 @@ export const replacementLabels = {
     replace: 'Utiliser cette version',
     whole: 'Utiliser la version intégrale',
     restore: 'Rétablir la version précédente',
-    failed: 'Aucun remplacement. Vérifiez les sources avant de continuer.',
+    failed: 'Version non confirmée. Aucun remplacement. Vérifiez à nouveau les versions.',
     file: 'Le fichier exclut les versions remplacées et leurs notes.',
   },
   es: {
@@ -105,7 +105,7 @@ export const replacementLabels = {
     replace: 'Usar esta versión',
     whole: 'Usar la versión completa',
     restore: 'Restaurar la versión anterior',
-    failed: 'No se ha hecho el cambio. Revisa las fuentes antes de continuar.',
+    failed: 'No se pudo confirmar la versión y no se hizo el cambio. Vuelve a comprobar las versiones.',
     file: 'El archivo excluye las versiones sustituidas y sus notas.',
   },
 } satisfies Record<Locale, Record<string, string>>;

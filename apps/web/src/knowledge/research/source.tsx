@@ -152,6 +152,7 @@ export function SourcePassage({
 }
 
 type Props = VersionProps & {
+  failedSwitch: boolean;
   writable: boolean;
   onRemove: () => void;
   onRetry: () => void;
@@ -160,7 +161,16 @@ type Props = VersionProps & {
   onComment: (text: string) => void;
 };
 
-export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess, onComment, ...trail }: Props) {
+export function ResearchSource({
+  failedSwitch,
+  writable,
+  onRemove,
+  onRetry,
+  onSelect,
+  onAssess,
+  onComment,
+  ...trail
+}: Props) {
   const { sources, number, revisionPeers, version, onAdd } = trail;
   const source = sources[number - 1]!;
   const review = version !== undefined;
@@ -227,6 +237,11 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
           )}
         </div>
       </header>
+      {failedSwitch && (
+        <p role="alert" className="text-sm font-medium">
+          {replacementLabels[getLocale()].failed}
+        </p>
+      )}
       {source.failure && (
         <div className="space-y-2">
           <p className="text-sm">
