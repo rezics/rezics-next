@@ -4,13 +4,9 @@ import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import {
-  createOwnCountedVoteReader,
-  observePublicFigureViews,
-  readPublicFigureViews,
-  STANDARD_RATING_MEASUREMENT,
-} from '../rating/index.ts';
+import { createOwnCountedVoteReader, STANDARD_RATING_MEASUREMENT } from '../rating/own-votes-counted.ts';
 import { VOTE_SCOPE, VoteReviewUnavailableError } from '../rating/own-votes-review.ts';
+import { observePublicFigureViews, readPublicFigureViews } from '../rating/public-figure-views.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 

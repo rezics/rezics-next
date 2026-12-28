@@ -7,7 +7,7 @@ import { prepareEditionSource } from './reads.ts';
 import { editionSnapshot, withEditionReadTime } from './edition-store.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import type { ReadContext } from './model.ts';
-import { contentPostBenefitForPost } from '../access/authenticated-benefit.ts';
+import { contentPostBenefitForPost } from '../access/content-benefit.ts';
 import type { ContentPostSaleAuthority, ContentPostSaleDependencies } from './post-benefit.ts';
 import sourceRead from './post-benefit-source.sql';
 

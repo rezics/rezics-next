@@ -192,14 +192,25 @@ test('an ordinary edit reports new private imports and code outside production r
       ],
     }),
   );
-  for (const name of ['old', 'read', 'bind'])
+  for (const name of ['old', 'read', 'bind', 'retired'])
     writeFileSync(join(f.work, peer, name + '.tsx'), 'export type Item = string;');
   git(f.work, 'add', peer);
   mkdirSync(join(f.work, 'apps/web/scripts'), { recursive: true });
   f.commit(f.work, 'apps/web/scripts/shared.ts', 'export const name = "shared";');
   f.commit(f.work, 'apps/web/scripts/names.json', '[]');
   const old = "import 'peer/old';";
-  const base = f.commit(f.work, page, old);
+  const retired = `type import "peer/retired" #1 => ${peer}/retired.tsx`;
+  const exceptions = [`value import "peer/old" #1 => ${peer}/old.tsx`, retired].map((edge) => ({
+    rule: 'rule 2',
+    file: page,
+    edge,
+  }));
+  f.commit(
+    f.work,
+    'docs/architecture/boundary-baseline.json',
+    JSON.stringify({ version: 1, modules: { web: { owner: 'web', reason: 'existing', violations: exceptions } } }),
+  );
+  const base = f.commit(f.work, page, old + "\nimport type { Item } from 'peer/retired';");
   git(f.work, 'push', 'origin', 'HEAD:dev');
   git(f.root, 'merge', '--ff-only', base);
   writeFileSync(join(f.root, config), '{}');
@@ -219,6 +230,7 @@ test('an ordinary edit reports new private imports and code outside production r
   expect(result.message).toContain(`Review ${page}:3 — web -> peer via ${peer}/bind.tsx (private entry)`);
   expect(result.message).not.toContain(peer + '/read.tsx');
   expect(result.message).not.toContain(peer + '/old.tsx');
+  expect(result.message).toContain(`boundary-baseline.json for ${page} — ${retired}`);
   expect(result.message).toContain(page + ':4 — apps/web/scripts/shared.ts is outside production roots');
   expect(result.message).not.toContain('names.json');
   expect(readFileSync(join(f.root, config), 'utf8')).toBe('{}');

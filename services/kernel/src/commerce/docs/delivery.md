@@ -39,7 +39,7 @@ publisher, moderator, imported author field or ordinary grant cannot establish a
 metadata is a declared licence, not an exclusive rights claim. Commerce does not implement that verifier.
 
 The canonical closed benefit type is `ContentEditionBenefit` in
-[Accounts](../../access/authenticated-benefit.ts); [model](../model.ts) re-exports it. Commerce's captured DTO is:
+[Accounts](../../access/content-benefit.ts). The [Commerce model](../model.ts) re-exports it for the captured DTO.
 
 ```ts
 type CapturedContentEdition = Readonly<{
@@ -128,7 +128,7 @@ its original binding; partial-refund and terminal account/receipt/admission rule
 
 The selected benefit is Content's immutable `content.edition`, action `edition:read`, bound to its native
 `resource {route,id}` and `version {revisionId,sha256}`. Commerce imports the canonical
-`ContentEditionBenefit` and `ContentEditionBuyerFactReader` from Access's `authenticated-benefit.ts`.
+`ContentEditionBenefit` and `ContentEditionBuyerFactReader` from Access's `content-benefit.ts`.
 The capture producer's `content_edition` JSONB is immutable across offer, order and entitlement; SQL NULL
 means UNKNOWN historical mapping and never supplies an edition fact. Current sale authority and final source
 availability remain Content's independent responsibility. Confirm [public discovery](discovery.md)

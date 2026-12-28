@@ -4,7 +4,7 @@ import {
   contentPostBenefitBinding,
   copyContentEditionBenefit,
   copyContentPostBenefit,
-} from '../access/authenticated-benefit.ts';
+} from '../access/content-benefit.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import type { AccountActor } from '../request/access.ts';
 import { newId, routeOf } from '../route/route.ts';

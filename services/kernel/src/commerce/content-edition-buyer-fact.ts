@@ -1,10 +1,10 @@
 import type { Pool } from 'pg';
+import { createContentEditionBuyerFact } from '../access/authenticated-benefit.ts';
 import {
-  createContentEditionBuyerFact,
-  copyContentEditionBenefit,
   contentEditionBenefitBinding,
+  copyContentEditionBenefit,
   type ContentEditionBuyerFactReader,
-} from '../access/authenticated-benefit.ts';
+} from '../access/content-benefit.ts';
 import { readAccount } from '../access/account-data.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { KernelClock } from '../clock.ts';
@@ -16,7 +16,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeCapturedContentEdition } from './benefit.ts';
 import lookup from './content-edition-buyer-fact.sql';
 
-export type { ContentEditionBuyerFactReader } from '../access/authenticated-benefit.ts';
+export type { ContentEditionBuyerFactReader };
 
 /** Native current buyer-home reader; no Content callback or retained permission evidence. */
 export function createContentEditionBuyerFactReader(config: {

@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import type { Access } from '../request/access.ts';
 import type { ReadContext } from './model.ts';
-import type { ContentPostBenefit } from '../access/authenticated-benefit.ts';
+import type { ContentPostBenefit } from '../access/content-benefit.ts';
 
 export type ContentPostSaleAuthority = Readonly<{
   benefit: ContentPostBenefit;

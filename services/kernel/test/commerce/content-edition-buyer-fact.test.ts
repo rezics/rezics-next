@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
-import { matchesContentEditionBuyerFact, type ContentEditionBenefit } from '../../src/access/authenticated-benefit.ts';
+import { matchesContentEditionBuyerFact } from '../../src/access/authenticated-benefit.ts';
+import type { ContentEditionBenefit } from '../../src/access/content-benefit.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { mintReadTime, releaseOperationalTime, type AuthoritativeTime } from '../../src/command/command.ts';
 import { createContentEditionBuyerFactReader } from '../../src/commerce/content-edition-buyer-fact.ts';
