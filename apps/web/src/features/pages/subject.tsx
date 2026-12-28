@@ -18,9 +18,8 @@ import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-en
 import { GameOverview } from './work-reading-binding';
 import { gameReleaseType } from '../catalogue/work-release-cards';
 import { GameReleasePackages } from '../catalogue/game-reader/reading/lead';
-import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
+import { GameContents, GameReleaseLinks } from '../catalogue/game-reader/entry';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
-import { GameContents } from '../catalogue/game-reader/reading/contents';
 import { AboutPost, AboutPostProvider, ReviewSummarySelection } from '../../about-post';
 import { subjectIntroduction } from '../../subject/about-selection';
 import { originalLanguage } from '../../subject/language';

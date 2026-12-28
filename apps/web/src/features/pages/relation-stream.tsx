@@ -13,7 +13,7 @@ import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigat
 import { sessionQuery } from '../../session/query';
 import { isRecord } from './shared';
 import { CoverList, isExactEdition } from './cover-list';
-import { useGameArcVisit } from '../catalogue/game-reader/reading/navigation';
+import { useGameArcVisit } from '../catalogue/game-reader/reading/arc-visit';
 import { storyArcType } from '../catalogue/story-arc-profile';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { useEditionFilters } from '../catalogue/edition-filters';
