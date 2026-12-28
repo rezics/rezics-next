@@ -1,28 +1,12 @@
 import { expect, test } from 'bun:test';
-import { fromPlainText, serializeDocument } from '@rezics/document';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
-import { nativeOperator } from './support/native-system.ts';
+import { documentParagraphs, fromPlainText, serializeDocument } from '@rezics/document';
+import { hostedReadingFixture } from '../library/support/hosted-reading-fixture.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 
-// Given a creator, a separate signed-in reader, and a guest.
-// When the creator registers a Book, inserts a draft chapter, publishes a disclosed translation,
-// and the reader saves the exact release, the same reader can resume it independently of the editor.
-// Then later source edits never replace the saved bytes, and revocation preserves the address without the body.
-test('Book author publishes a translated chapter and a different reader resumes the exact release over HTTP', async () => {
-  const f = await hostedChaptersFixture();
+test('Book readers keep their checkpoint when consent for a translated Post is revoked', async () => {
+  const f = await hostedReadingFixture();
   try {
     const { native } = f;
-    const exposure = await native.system.kernel.handle(
-      new Request('https://content.test/v1/platform/exposure/reading_progress:open', {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${nativeOperator(native.system).bearer}`,
-          'idempotency-key': JSON.stringify(crypto.randomUUID()),
-        },
-      }),
-    );
-    expect(exposure.status, await exposure.text()).toBe(200);
-
     const createdBook = await native.command('/v1/subjects', {
       type: 'schema:Book',
       labels: { en: 'The River and the Beacon', 'zh-Hans': '河与灯塔' },
@@ -37,7 +21,7 @@ test('Book author publishes a translated chapter and a different reader resumes 
     await f.projectSubjectThread(catalogue.id);
 
     const english = f.target(await native.thread('published', fromPlainText('The river met the sea.')));
-    const translated = fromPlainText('河流汇入大海。');
+    const translated = fromPlainText('渡轮靠岸了。\n河流汇入大海。');
     const source = await native.thread('draft', translated);
     const chinese = f.target(source);
     const occurrenceId = f.newOccurrenceIdFor(catalogueId);
@@ -82,6 +66,7 @@ test('Book author publishes a translated chapter and a different reader resumes 
     expect(before.status, JSON.stringify(before.value)).toBe(200);
     expect(before.value.items).toEqual([]);
 
+    // The author allows this private revision in this Book only.
     const consent = await native.command(
       `/v1/posts/${chinese.postId}:issueRevisionDisclosure`,
       { catalogueId, target: chinese },
@@ -98,23 +83,27 @@ test('Book author publishes a translated chapter and a different reader resumes 
       expect.objectContaining({ catalogueId, revisionId: publication.revisionId, kind: 'publication' }),
     );
 
-    const chapter = await native.call(
-      'GET',
-      `${occurrencePath}/body?kind=publication&revisionId=${publication.revisionId}&language=zh-Hans`,
-      undefined,
-      guest,
-    );
+    const exact = new URLSearchParams({
+      kind: 'publication',
+      revisionId: publication.revisionId,
+      language: 'zh-Hans',
+      targetPostId: chinese.postId,
+      targetRevisionId: chinese.revisionId,
+      targetSha256: chinese.sha256,
+    });
+    const open = () => native.call('GET', `${occurrencePath}/body?${exact}`, undefined, guest);
+    const chapter = await open();
     expect(chapter.status, JSON.stringify(chapter.value)).toBe(200);
     const canonicalBytes = Buffer.from(serializeDocument(translated), 'utf8').toString('base64');
     expect(chapter.value).toMatchObject({
       selectedLanguage: 'zh-Hans',
-      occurrence: { target: chinese },
+      occurrence: { occurrenceId, title: '渡轮', target: chinese },
       document: { sha256: chinese.sha256, canonicalBytes },
     });
     expect((await native.call('GET', `/v1/posts/${chinese.postId}`, undefined, guest)).status).toBe(404);
 
+    // The signed-in reader saves a real paragraph of the disclosed translation.
     const address = {
-      subjectId,
       catalogueId,
       publicationRevisionId: publication.revisionId,
       occurrenceId,
@@ -122,21 +111,20 @@ test('Book author publishes a translated chapter and a different reader resumes 
       targetPostId: chapter.value.occurrence.target.postId,
       targetRevisionId: chapter.value.occurrence.target.revisionId,
       targetSha256: chapter.value.document.sha256,
-      documentPosition: { blockId: 'translated-opening', offset: 3 },
+      documentPosition: { blockId: documentParagraphs(translated)[1]!.id, offset: 3 },
     };
     const saveKey = crypto.randomUUID();
     const save = () =>
       native.call(
         'PUT',
         '/v1/libraryHostedReading',
-        { ...address, expectedRevision: null },
+        { subjectId, ...address, expectedRevision: null },
         { ...reader, key: saveKey },
       );
     const saved = await save();
     expect(saved.status, JSON.stringify(saved.value)).toBe(200);
-    const { subjectId: _subject, ...storedAddress } = address;
-    expect(saved.value.address).toEqual(storedAddress);
-    expect((await save()).value).toEqual(saved.value);
+    expect(saved.value).toMatchObject({ subjectId, address, revision: expect.any(String) });
+    expect(await save()).toEqual(saved);
     const checkpoint = `/v1/libraryHostedReading?subjectId=${subjectId}`;
     const authorRead = await native.call('GET', checkpoint);
     expect(authorRead.status).toBe(200);
@@ -149,7 +137,7 @@ test('Book author publishes a translated chapter and a different reader resumes 
     expect(reopened.status, JSON.stringify(reopened.value)).toBe(200);
     expect(reopened.value).toMatchObject({
       state: 'saved',
-      address: storedAddress,
+      ...saved.value,
       resume: {
         availability: 'available',
         bodyLanguage: 'zh-Hans',
@@ -157,19 +145,25 @@ test('Book author publishes a translated chapter and a different reader resumes 
         document: { sha256: chinese.sha256, canonicalBytes },
       },
     });
+    // Revocation closes both exact reads while the English chapter remains readable.
     await native.command(
       `/v1/posts/${chinese.postId}:revokeRevisionDisclosure`,
       { disclosureId: consent.disclosureId, catalogueId, target: chinese },
       200,
     );
+    expect(await open()).toMatchObject({
+      status: 200,
+      value: { selectedLanguage: null, occurrence: { availability: 'unavailable' }, document: null },
+    });
+    const fallback = await native.call('GET', `${occurrencePath}/body?kind=publication`, undefined, guest);
+    expect(fallback.value).toMatchObject({ selectedLanguage: 'en', occurrence: { target: english } });
     const revoked = await native.call('GET', checkpoint, undefined, reader);
     expect(revoked.status, JSON.stringify(revoked.value)).toBe(200);
-    expect(revoked.value).toMatchObject({
+    expect(revoked.value).toEqual({
       state: 'saved',
-      address: storedAddress,
-      resume: { availability: 'unavailable', occurrenceId },
+      ...saved.value,
+      resume: { availability: 'unavailable', occurrenceId, kind: 'chapter' },
     });
-    expect(revoked.value.resume).not.toHaveProperty('document');
   } finally {
     await f.close();
   }
