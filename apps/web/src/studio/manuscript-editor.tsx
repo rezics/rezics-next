@@ -64,7 +64,8 @@ import { ManuscriptIntake } from './manuscript-intake-view';
 import { ManuscriptPaste } from './manuscript-editor-paste';
 import type { ManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptSubjects } from './manuscript-editor-subjects';
-import { ManuscriptRecovery } from './manuscript-editor-recovery';
+import { returnCopy } from './manuscript-return-copy';
+import { ManuscriptRecovery, type ChapterDecision } from './manuscript-editor-recovery';
 import { manuscriptImagesAvailable, manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
 import {
   exactTarget,
@@ -223,6 +224,10 @@ function Editor({
   const [positionMissing, setPositionMissing] = useState(false);
   const [missed, setMissed] = useState(false);
   const [kept, setKept] = useState(false);
+  const [decision, setDecision] = useState<ChapterDecision>();
+  useLayoutEffect(() => {
+    if (decision && decision.staged !== state) setDecision(undefined);
+  }, [decision, state]);
   const keptNotice = useRef<HTMLParagraphElement>(null);
   const desk = writingDeskCopy[locale];
   useLayoutEffect(() => {
@@ -831,13 +836,30 @@ function Editor({
           tabIndex={-1}
           className="studio-stack scroll-mt-20 rounded-md focus-visible:outline-offset-4"
         >
-          <ManuscriptRecovery visit={visit} state={state} binding={binding} onKeep={() => setKept(true)} />
+          <ManuscriptRecovery
+            visit={visit}
+            state={state}
+            binding={binding}
+            onKeep={(result) => {
+              setDecision(result);
+              setKept(true);
+            }}
+          />
           {editLatest}
         </div>
       ) : null}
       {kept && dirty && !error && (
         <p tabIndex={-1} ref={keptNotice} role="status" className="studio-help">
-          {desk.kept}
+          {decision?.staged === state ? (
+            <>
+              {returnCopy[locale].applied}{' '}
+              <Button type="button" variant="outline" className="ui-control" onClick={decision.undo}>
+                {m.editor_undo({}, options)}
+              </Button>
+            </>
+          ) : (
+            desk.kept
+          )}
         </p>
       )}
       {editable ? (

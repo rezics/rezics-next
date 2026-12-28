@@ -1,3 +1,6 @@
+import { ChapterChanges } from './chapter-edits-view';
+import { chapterEditsCopy } from './chapter-edits-copy';
+import type { Side } from './chapter-edits';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ManuscriptComparison } from './manuscript-editor-comparison';
 import { ManuscriptReadOnly } from './manuscript-editor-history';
@@ -19,6 +22,9 @@ import { WritingRepairNotice, writingActionClass } from '../threads/portable-wri
 import { currentClipboard, writeCodeToClipboard } from '../threads/wide-document-copy';
 import type { ManuscriptBinding, ManuscriptEditorVisit } from './manuscript-editor-visit';
 
+type Comparison = NonNullable<Awaited<ReturnType<ManuscriptEditorVisit['compareLatest']>>>;
+export type ChapterDecision = NonNullable<Awaited<ReturnType<Comparison['keepWorking']>>>;
+
 type Result =
   | { kind: 'pending' }
   | { kind: 'error'; message: string }
@@ -35,10 +41,14 @@ export function ManuscriptRecovery({
   visit: ManuscriptEditorVisit;
   state: ReturnType<ManuscriptEditorVisit['snapshot']>;
   binding: ManuscriptBinding;
-  onKeep: () => void;
+  onKeep: (decision?: ChapterDecision) => void;
 }) {
   const { locale } = binding;
   const options = { locale };
+  const edits = chapterEditsCopy(locale);
+  const chapter = visit.selection.kind === 'chapter';
+  const [stage, setStage] = useState<'ready' | 'reading' | 'expired'>('ready');
+  const trigger = useRef<HTMLButtonElement>(null);
   const copyDesk = writingDeskCopy[locale];
   const conflict = state.error?.kind === 'stale';
   const [comparison, setComparison] = useState<Awaited<ReturnType<typeof visit.compareLatest>> | 'loading'>();
@@ -46,6 +56,7 @@ export function ManuscriptRecovery({
   const latest = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState(false);
   useLayoutEffect(() => {
+    setStage('ready');
     setComparison(undefined);
     setPreview(false);
     return () => request.current?.abort();
@@ -72,6 +83,21 @@ export function ManuscriptRecovery({
       field.current?.select();
     }
   }, [result]);
+
+  function cancel() {
+    request.current?.abort();
+    setComparison(undefined);
+    setPreview(false);
+    setStage('ready');
+    requestAnimationFrame(() => trigger.current?.focus());
+  }
+  async function apply(choices?: ReadonlyMap<number, Side>) {
+    if (!comparison || comparison === 'loading' || stage !== 'ready' || !current()) return;
+    setStage('reading');
+    const receipt = await (choices ? comparison.apply(choices) : comparison.keepWorking());
+    if (receipt && visit.isCurrent() && visit.snapshot() === receipt.staged) onKeep(choices ? receipt : undefined);
+    else if (current() && !request.current?.signal.aborted) setStage('expired');
+  }
 
   async function copy(format: 'text' | 'json') {
     if (!current() || snapshot === 'pending' || result?.kind === 'pending') return;
@@ -119,8 +145,24 @@ export function ManuscriptRecovery({
             className="studio-stack scroll-mt-24 rounded-lg border p-4"
             data-private-writing
           >
-            <h3>{m.studio_revision_current({}, options)}</h3>
-            <ManuscriptComparison source={working} head={comparison.latest} locale={locale} current={current} />
+            {comparison.changes ? (
+              <ChapterChanges
+                changes={comparison.changes}
+                base={state.saved}
+                latest={comparison.latest}
+                locale={locale}
+                disabled={stage !== 'ready'}
+                apply={(choices) => void apply(choices)}
+              />
+            ) : (
+              <>
+                <h3>{m.studio_revision_current({}, options)}</h3>
+                {chapter && <p>{edits.unsafe}</p>}
+                <ManuscriptComparison source={working} head={comparison.latest} locale={locale} current={current} />
+              </>
+            )}
+            {stage === 'reading' && <p role="status">{m.studio_workspace_reading_version({}, options)}</p>}
+            {stage === 'expired' && <p role="alert">{edits.expired}</p>}
             <NativeDisclosure
               label={m.studio_workspace_preview({}, options)}
               onToggle={(event) => setPreview(event.currentTarget.open)}
@@ -131,28 +173,34 @@ export function ManuscriptRecovery({
                 </div>
               )}
             </NativeDisclosure>
-            <p>{copyDesk.replace}</p>
+            {chapter ? (
+              <NativeDisclosure label={edits.manual}>
+                <p>{copyDesk.replace}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control h-auto whitespace-normal"
+                  disabled={stage !== 'ready'}
+                  onClick={() => void apply()}
+                >
+                  {copyDesk.keep}
+                </Button>
+              </NativeDisclosure>
+            ) : (
+              <p>{copyDesk.replace}</p>
+            )}
             <div className="studio-action-row">
-              <Button
-                type="button"
-                className="ui-control whitespace-normal"
-                onClick={() => {
-                  if (!current()) return;
-                  comparison.keepWorking();
-                  onKeep();
-                }}
-              >
-                {copyDesk.keep}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="ui-control"
-                onClick={() => {
-                  setComparison(undefined);
-                  setPreview(false);
-                }}
-              >
+              {!chapter && (
+                <Button
+                  type="button"
+                  className="ui-control whitespace-normal"
+                  disabled={stage !== 'ready'}
+                  onClick={() => void apply()}
+                >
+                  {copyDesk.keep}
+                </Button>
+              )}
+              <Button type="button" variant="ghost" className="ui-control" onClick={cancel}>
                 {m.action_cancel({}, options)}
               </Button>
             </div>
@@ -162,6 +210,7 @@ export function ManuscriptRecovery({
             <Button
               type="button"
               className="ui-control"
+              ref={trigger}
               disabled={comparison === 'loading'}
               onClick={() => {
                 if (!current()) return;

@@ -1,3 +1,4 @@
+import { chapterEdits, type Side } from './chapter-edits';
 import { fromPlainText, hasDocumentContent, type DocumentNode } from '@rezics/document';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
@@ -585,12 +586,57 @@ export class ManuscriptEditorVisit {
     const latest = result.value;
     // A missing title requires the separate erased-title review in a freshly opened editor.
     if (latest.revisionId === saved.revisionId || !latest.title) return null;
+    const chapter = this.selection.kind === 'chapter' ? this.selection : null;
+    const plan = chapter && !snapshot.copiedFrom ? chapterEdits(saved, snapshot.working, latest) : null;
+    const stage = async (working: ManuscriptInput) => {
+      if (!active() || this.command) return;
+      if (chapter) {
+        const read = AbortSignal.any([signal, this.signal]);
+        const owner = await this.owner(saved.catalogueId, read).catch(() => null);
+        if (!active()) return;
+        if (!owner?.ok) {
+          if (owner && (owner.error.kind === 'denied' || owner.error.kind === 'withdrawn')) this.dispose();
+          return;
+        }
+        if (
+          chapter.placement &&
+          (this.appendedHead ?? chapter.placement.revisionId) !== owner.value.item.headRevisionId
+        )
+          return;
+        const fresh = await this.head(saved.catalogueId, saved.documentId, read).catch(() => null);
+        if (!active()) return;
+        if (!fresh?.ok) {
+          if (fresh && (fresh.error.kind === 'denied' || fresh.error.kind === 'withdrawn')) this.dispose();
+          return;
+        }
+        if (
+          !sameHostedTarget(latest, fresh.value) ||
+          latest.title !== fresh.value.title ||
+          latest.licence !== fresh.value.licence ||
+          JSON.stringify(latest.subjectIds) !== JSON.stringify(fresh.value.subjectIds)
+        )
+          return;
+      }
+      const previous = this.receipt;
+      this.receipt = null;
+      this.update({ saved: latest, working, error: null, acknowledged: false, openingResult: null });
+      const staged = this.state;
+      return {
+        staged,
+        undo: () => {
+          if (!this.isCurrent() || this.state !== staged) return;
+          this.receipt = previous;
+          this.update(snapshot);
+        },
+      };
+    };
     return {
       latest,
-      keepWorking: () => {
-        if (!active()) return;
-        this.receipt = null;
-        this.update({ saved: latest, error: null, acknowledged: false, openingResult: null });
+      keepWorking: () => stage(snapshot.working),
+      changes: plan?.changes,
+      apply: (choices: ReadonlyMap<number, Side>) => {
+        const combined = plan?.combine(choices);
+        return combined ? stage(combined) : null;
       },
     };
   };
