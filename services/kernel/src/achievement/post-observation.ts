@@ -1,4 +1,4 @@
-import { admitWorkEventEnvelope } from '../content/core/work-source.ts';
+import { admitWorkEventEnvelope } from '../content/core/index.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/contract.ts';
 import type { AchievementEvidence, AchievementEvidenceResult } from './contract.ts';
