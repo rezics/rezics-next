@@ -15,7 +15,7 @@ import { PreferencesScript } from '../shell/preferences-script';
 import { nativeSearchComposition, retireNativeSearchComposition } from '../search/header-search/native-entry';
 import { getLocale } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/app-shell';
-import { NotFoundPage } from '../shell/shell';
+import { NotFoundPage } from '../shell/route-state';
 import { ClosedErrorPage, ClosedPage } from '../shell/closed.tsx';
 import { errorPageHead, moduleLoadFailure, routeFailure } from '../shell/error-state';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';

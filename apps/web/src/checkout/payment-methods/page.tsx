@@ -27,7 +27,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
 import { PendingPage } from '../../shell/pending';
-import { ErrorPage, NotFoundPage } from '../../shell/shell';
+import { ErrorPage, NotFoundPage } from '../../shell/route-state';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from '../buyer-current-origin';
 import {
   changePaymentMethods,
