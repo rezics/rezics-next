@@ -12348,7 +12348,7 @@
   "library_walk_recheck": "請重新查看後續頁面以納入統計。",
   "library_walk_resume": "繼續盤點",
   "library_walk_review": "檢視並暫停",
-  "library_walk_scope": "依確切位置盤點自己擁有的實體複本。離開後會清除標記。暫停後可選擇要移動的複本。",
+  "library_walk_scope": "依確切位置盤點自己擁有的實體複本。暫停後可儲存觀察紀錄或選擇要移動的複本。離開後會清除本次統計。",
   "library_walk_skip": "已略過",
   "library_walk_stalled": "下一頁與先前的頁面重複。計數不完整。",
   "library_walk_start": "開始盤點",

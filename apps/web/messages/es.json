@@ -12348,7 +12348,7 @@
   "library_walk_recheck": "Vuelve a las páginas siguientes para incluirlas de nuevo.",
   "library_walk_resume": "Reanudar revisión",
   "library_walk_review": "Revisar y pausar",
-  "library_walk_scope": "Revisa tus ejemplares físicos en una ubicación exacta. Las marcas se borran al salir. Haz una pausa para elegir qué ejemplares mover.",
+  "library_walk_scope": "Revisa tus ejemplares físicos en una ubicación exacta. Haz una pausa para guardar observaciones o elegir qué ejemplares mover. Al salir se borra el recuento.",
   "library_walk_skip": "Omitido",
   "library_walk_stalled": "La página siguiente repite una anterior. El recuento es parcial.",
   "library_walk_start": "Empezar revisión",

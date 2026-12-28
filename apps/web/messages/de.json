@@ -12348,7 +12348,7 @@
   "library_walk_recheck": "Spätere Seiten erneut öffnen, um sie mitzuzählen.",
   "library_walk_resume": "Fortsetzen",
   "library_walk_review": "Prüfen und pausieren",
-  "library_walk_scope": "Prüfe eigene physische Exemplare an einem exakten Standort. Beim Verlassen verfallen die Markierungen. Pausiere, um Exemplare zum Verschieben auszuwählen.",
+  "library_walk_scope": "Prüfe eigene physische Exemplare an einem exakten Standort. Pausiere, um Beobachtungen zu speichern oder Exemplare zum Verschieben auszuwählen. Beim Verlassen endet die Zählung.",
   "library_walk_skip": "Übersprungen",
   "library_walk_stalled": "Die nächste Seite wiederholt eine frühere Seite. Die Zählung ist unvollständig.",
   "library_walk_start": "Prüfung starten",
