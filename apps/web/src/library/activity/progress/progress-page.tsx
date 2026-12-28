@@ -606,7 +606,7 @@ export function CurrentViewerProgressIndexPage({
       sourceRead: JSON.stringify(queryKey),
       keyboard,
     });
-    const targetWindow = client.setQueryData(windowKey, staged);
+    const targetWindow = client.setQueryData<ProgressIndexWindowState>(windowKey, staged);
     dates?.stage(targetWindow?.staged);
     renderWindows((value) => value + 1);
     const search = {
@@ -1014,6 +1014,7 @@ function ProgressIndexPageContent({
     )
       return;
     row.focus();
+    if (row.hasAttribute('data-returned-viewing')) row.scrollIntoView({ block: 'center' });
   }, [authority, focusOnBrowserReturn, loading, page.cursorRestarted, returnSelection, selectedReturnRow]);
 
   useEffect(() => {
@@ -2186,6 +2187,7 @@ function SessionRow({
     sourcePage.subjectId === session.subjectId &&
     session.subject?.type === 'schema:Movie' &&
     session.subject.id === session.subjectId;
+  const returnedViewing = viewing && returnFocus && sourcePage.state === 'completed';
   const cut =
     viewing && session.versionSubject && session.versionSubject.id === session.versionSubjectId
       ? displayLibraryTitle(session.versionSubject.label, getLocale())
@@ -2229,7 +2231,12 @@ function SessionRow({
       })}
       {...(record.lang ? { titleLang: record.lang } : {})}
       headingLevel={3}
-      className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      data-returned-viewing={returnedViewing ? '' : undefined}
+      className={
+        returnedViewing
+          ? 'focus:outline-2 focus:outline-offset-2 focus:outline-ring'
+          : 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      }
       {...(readable && session.allowedActions?.open.allowed !== false
         ? { href: `/${getLocale()}/library/progress/${encodeURIComponent(session.id)}` }
         : {})}
