@@ -796,8 +796,12 @@
 
   /* Base UI omits the visible overlay for nested dialogs. Stack the child portal
      as a unit so its dismissal backdrop also sits above the parent's controls. */
-  [data-slot='dialog-portal'] > [data-slot='dialog-content'] {
-    &[data-nested-dialog-open]:has(~ [data-slot='dialog-portal']) {
+  [data-slot='dialog-portal'] > [data-slot='dialog-content'],
+  [data-slot='sheet-portal'] > [data-slot='sheet-content'],
+  [data-slot='drawer-portal'] > [data-slot='drawer-viewport'] {
+    &:is([data-nested-dialog-open], [aria-hidden='true']):has(
+        ~ [data-slot='dialog-portal'] > [data-slot='dialog-content'][data-nested]
+      ) {
       opacity: 0.25;
     }
 

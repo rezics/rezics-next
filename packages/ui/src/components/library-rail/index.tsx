@@ -95,10 +95,14 @@ export function LibraryRailGroup(
   const { expanded = false, onExpandedChange, disclosureLabel, render, children } = props;
   const host = useRef<HTMLElement>(null);
   const focusMembers = useRef(false);
+  const returnToGroup = useRef(false);
   const opener = useRef<HTMLButtonElement | null>(null);
   // Closing a group above the new one can otherwise scroll its own disclosure out of sight.
   useLayoutEffect(() => {
-    if (expanded) opener.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (expanded) {
+      returnToGroup.current = false;
+      opener.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     opener.current = null;
   }, [expanded]);
   const toggle = onExpandedChange && {
@@ -138,8 +142,9 @@ export function LibraryRailGroup(
       <section ref={host} data-slot="library-rail-group" className={cn('min-w-0 font-medium', props.className)}>
         <Popover
           open={expanded}
-          onOpenChange={(open) => {
+          onOpenChange={(open, details) => {
             focusMembers.current = open;
+            returnToGroup.current = !open && (details.reason === 'escape-key' || details.reason === 'close-press');
             onExpandedChange(open);
           }}
           triggerId={id}
@@ -150,6 +155,8 @@ export function LibraryRailGroup(
           <LocalPopoverContent
             container={host}
             anchor={host}
+            // A member selection can retire the entire rail sheet. Its destination owns focus.
+            finalFocus={() => returnToGroup.current}
             initialFocus={() => {
               // On return from inspection the caller restores the exact occurrence.
               const requested = focusMembers.current;

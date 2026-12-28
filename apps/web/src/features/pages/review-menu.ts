@@ -9,12 +9,9 @@ export function useReviewMenuHost() {
     if (!dialog) return;
     const leave = (event: FocusEvent) => {
       const next = event.relatedTarget;
-      if (
-        next instanceof HTMLElement &&
-        next.matches('input, textarea, button, a[href], [contenteditable=true]') &&
-        next.getAttribute('aria-controls') !== dialog.id &&
-        !dialog.contains(next)
-      )
+      // A nested picker can own focus in a portal outside this DOM subtree.
+      // Menu handles normal outside presses. Only intercept the search shortcut.
+      if (next instanceof HTMLElement && next.closest('[data-header-search]') && !dialog.contains(next))
         dismissMenuForNavigation(host.current);
     };
     dialog.addEventListener('focusout', leave);

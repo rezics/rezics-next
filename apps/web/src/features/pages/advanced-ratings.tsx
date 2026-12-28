@@ -109,7 +109,11 @@ export function AdvancedRatings({ header, linked, children, control, visit, titl
         onOpenChange={(next) => (next ? show() : dismiss())}
         className="top-0 right-0 left-auto flex h-dvh max-h-dvh translate-x-0 translate-y-0 flex-col gap-4 rounded-none p-5 sm:max-w-[29rem]"
       >
-        <div data-slot="advanced-ratings" className="min-w-0 text-sm max-md:min-h-[calc(85dvh-9rem)]" ref={directory}>
+        <div
+          data-slot="advanced-ratings"
+          className="min-w-0 text-sm [--rating-directory-height:max(17rem,85dvh-13rem-env(safe-area-inset-bottom,0px))] max-md:min-h-[calc(85dvh-9rem)] md:[--rating-directory-height:max(20rem,100dvh-9rem)]"
+          ref={directory}
+        >
           <div hidden={!!question}>
             <Tabs
               value={mode}
@@ -260,8 +264,8 @@ function CommunityRatings({
     if (active) focusSelection(changeSource.current);
   }, []);
   return (
-    <div className="min-w-0 space-y-4" data-slot="rating-community">
-      <div className="min-w-0 wrap-anywhere">
+    <div className="flex max-h-[var(--rating-directory-height)] min-w-0 flex-col gap-4" data-slot="rating-community">
+      <div className="min-w-0 shrink-0 wrap-anywhere">
         <Button type="button" variant="ghost" ref={changeSource} className="-ms-2 mb-1 min-h-10 px-2" onClick={change}>
           <ArrowLeft data-icon="inline-start" aria-hidden className="rtl:rotate-180" />
           {m.work_rating_back_groups()}

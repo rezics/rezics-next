@@ -439,7 +439,7 @@ function ReviewSearch({
 }
 
 const panelClass = 'min-w-0 px-1 md:pointer-fine:overflow-y-auto md:pointer-fine:overscroll-contain';
-const tabClass = 'h-auto min-h-11 min-w-0 px-1 whitespace-normal wrap-anywhere after:bottom-0';
+const tabClass = 'h-auto min-h-11 min-w-0 flex-auto px-1 whitespace-normal wrap-anywhere after:bottom-0';
 
 function ReviewFilterPanel({
   label,
@@ -457,9 +457,16 @@ function ReviewFilterPanel({
   const host = useReviewMenuHost();
   const options = { locale: locale as never };
   return (
-    <div ref={host} data-review-filters="" className="w-[30rem] max-w-full min-w-0">
+    <div
+      ref={host}
+      data-review-filters=""
+      className="flex w-[30rem] max-w-full min-w-0 flex-col [--filter-height:clamp(19rem,85dvh-7rem,36rem)] md:pointer-fine:[--filter-height:max(12rem,50dvh-4rem)]"
+    >
       {theme || ranges ? (
-        <Tabs defaultValue="question" className="min-w-0 md:pointer-fine:max-h-[max(12rem,calc(50dvh-4rem))]">
+        <Tabs
+          defaultValue="question"
+          className="max-h-[var(--filter-height)] min-w-0 has-[[data-rating-directory=community]]:min-h-[var(--filter-height)]"
+        >
           <TabsList
             aria-label={label}
             variant="line"
@@ -479,7 +486,11 @@ function ReviewFilterPanel({
               </TabsTrigger>
             )}
           </TabsList>
-          <TabsContent value="question" keepMounted className={panelClass}>
+          <TabsContent
+            value="question"
+            keepMounted
+            className={cn(panelClass, 'flex min-h-0 flex-auto flex-col overflow-y-auto hidden:hidden')}
+          >
             {children}
           </TabsContent>
           {theme && (

@@ -128,8 +128,8 @@ function ScopedPicker<T extends Named, P extends WindowPage, Q>({
   }
   return (
     <div className="grid min-w-0 gap-3" role="group" aria-labelledby={id}>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <div className="min-w-0 grow wrap-anywhere">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="min-w-0 grow basis-24 wrap-anywhere">
           <p id={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium'}>
             {label}
           </p>
@@ -161,7 +161,13 @@ function ScopedPicker<T extends Named, P extends WindowPage, Q>({
           </DialogContent>
         </Dialog>
         {selected && (
-          <Button type="button" className="ui-control" variant="ghost" disabled={disabled} onClick={() => choose(null)}>
+          <Button
+            type="button"
+            className="ui-control h-auto max-w-full whitespace-normal"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => choose(null)}
+          >
             {messages.clear}
           </Button>
         )}

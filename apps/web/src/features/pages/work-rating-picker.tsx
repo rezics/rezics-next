@@ -1,11 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { ScrollArea } from '@rezics/ui/shadcn/scroll-area';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { realmPickerQuery } from '../../community/realm-picker';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
-import { ReviewPageControls, useReviewPage } from '../../threads/review-page';
+import { useReviewPage } from '../../threads/review-page';
+import { RatingChoiceList } from './rating-choice-list';
 import { DirectorySearchField } from './work-question-search';
 import {
   readWorkCommunities,
@@ -23,6 +23,10 @@ type Picker<Row> = {
   visible: boolean;
   choose: (row: Row) => void;
 };
+
+// The title, subject and tabs stay above both directories. Wrapped source controls
+// reduce the space for rows, leaving the pager inside the phone sheet.
+const directoryClass = 'flex max-h-[var(--rating-directory-height)] min-h-0 min-w-0 flex-col gap-2';
 
 /** The search, navigation and last chosen row survive a trip into a result. Only the admitted window scrolls. */
 function Results<Row>({
@@ -42,41 +46,25 @@ function Results<Row>({
   id: (row: Row) => string;
   render: (rows: Row[]) => (row: Row) => ReactNode;
 }) {
-  const { page, ...controls } = useReviewPage(visible, read);
-  const list = useRef<HTMLUListElement>(null);
-  const last = useRef<HTMLButtonElement>(null);
-  const pager = useRef<HTMLDivElement>(null);
-  const turning = useRef(false);
-  useLayoutEffect(() => {
-    if (!visible || controls.pending || !(page || controls.failed)) return;
-    const target =
-      last.current ??
-      (turning.current
-        ? controls.failed
-          ? pager.current?.querySelector('button')
-          : (list.current?.querySelector('button') ?? list.current)
-        : null);
-    last.current = null;
-    turning.current = false;
-    if (target) {
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: 'nearest' });
-    }
-  }, [page, visible, controls.pending, controls.failed]);
+  const directory = useReviewPage(visible, read);
+  const { page, failed, pending } = directory;
   const rows = page?.rows ?? [];
   const rowContent = render(rows);
   return (
-    <div className="min-w-0 space-y-2">
-      {!controls.failed && page && (
-        <ScrollArea className="max-h-[clamp(10rem,85dvh-19rem,25rem)] min-w-0 md:max-h-[min(56dvh,30rem)] data-overflow-y-end:mask-b-from-[calc(100%-2rem)] data-overflow-y-start:mask-t-from-[calc(100%-1.5rem)] focus-within:mask-none *:data-[slot=scroll-area-viewport]:max-h-[inherit] *:data-[slot=scroll-area-viewport]:overscroll-contain">
-          <ul
-            ref={list}
-            aria-label={title}
-            tabIndex={-1}
-            aria-busy={controls.pending}
-            data-slot="rating-choices"
-            className="min-w-0 divide-y pe-2 outline-none"
-          >
+    <div className="flex min-h-0 min-w-0 flex-col gap-2">
+      <RatingChoiceList
+        visible={visible}
+        label={title}
+        directory={directory}
+        className="min-h-0 max-h-[25rem] has-[li+li]:min-h-24 md:max-h-[min(56dvh,30rem)]"
+        note={
+          !failed &&
+          page?.incomplete &&
+          rows.length > 0 && <p className="text-sm text-muted-foreground">{m.work_rating_directory_partial()}</p>
+        }
+      >
+        {!failed && page && (
+          <>
             {rows.length === 0 && (
               <li role="status" className="py-2 text-sm text-muted-foreground">
                 {page.next
@@ -91,10 +79,9 @@ function Results<Row>({
                 <button
                   type="button"
                   className="group flex min-h-12 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg px-1 py-3 text-start wrap-anywhere hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                  aria-disabled={controls.pending || undefined}
-                  onClick={(event) => {
-                    if (controls.pending) return;
-                    last.current = event.currentTarget;
+                  aria-disabled={pending || undefined}
+                  onClick={() => {
+                    if (pending) return;
                     choose(row);
                   }}
                 >
@@ -106,20 +93,9 @@ function Results<Row>({
                 </button>
               </li>
             ))}
-          </ul>
-        </ScrollArea>
-      )}
-      {!controls.failed && page?.incomplete && rows.length > 0 && (
-        <p className="text-sm text-muted-foreground">{m.work_rating_directory_partial()}</p>
-      )}
-      <div
-        ref={pager}
-        onClickCapture={() => {
-          turning.current = true;
-        }}
-      >
-        <ReviewPageControls {...controls} label={title} />
-      </div>
+          </>
+        )}
+      </RatingChoiceList>
     </div>
   );
 }
@@ -151,14 +127,14 @@ export function CommunityPicker({ visit, visible, choose }: Picker<CommunityChoi
   );
   const modes: [Source, string][] = [['rated', m.work_rating_rated()]];
   if (expectedReader !== null) modes.push(['following', m.work_rating_following()], ['mine', m.realms_heading()]);
-  const title = text ? m.realm_picker_browse() : modes.find(([key]) => source === key)![1];
+  const title = text ? m.realm_resource_label() : modes.find(([key]) => source === key)![1];
   return (
-    <div hidden={!visible} className="min-w-0 space-y-2" data-slot="rating-communities">
+    <div hidden={!visible} className={directoryClass} data-slot="rating-communities">
       <DirectorySearchField label={m.work_rating_lookup()} value={text} submit={submit} />
       {text || modes.length === 1 ? (
         <p className="text-sm font-medium text-muted-foreground">{title}</p>
       ) : (
-        <div className="flex flex-wrap gap-1" role="group" aria-label={m.work_rating_source()}>
+        <div className="flex shrink-0 flex-wrap gap-1" role="group" aria-label={m.work_rating_source()}>
           {modes.map(([id, label]) => (
             <button
               key={id}
@@ -188,13 +164,13 @@ export function CommunityPicker({ visit, visible, choose }: Picker<CommunityChoi
           );
           return (group) => {
             const namesakes = peers.get(group.id);
-            const address = namesakes || query.source === 'exact' ? group.address : undefined;
+            const address = namesakes ? group.address : undefined;
             return (
               <span className="min-w-0 space-y-1">
                 <span className="block text-base font-semibold leading-snug">
                   <bdi>{group.name}</bdi>
                   {address ? (
-                    <bdi dir="ltr" className="ms-2 text-sm font-normal text-muted-foreground">
+                    <bdi dir="ltr" className="ms-2 inline-block max-w-full text-sm font-normal text-muted-foreground">
                       r/{address}
                     </bdi>
                   ) : (
@@ -243,7 +219,7 @@ export function WorkQuestionPicker({
   );
   const number = new Intl.NumberFormat(locale);
   return (
-    <div hidden={!visible} data-slot="rating-questions" className="min-w-0 space-y-2">
+    <div hidden={!visible} data-slot="rating-questions" className={directoryClass}>
       {community && <h4 className="font-medium">{m.work_rating_questions()}</h4>}
       <DirectorySearchField label={m.work_rating_prefix()} value={prefix} submit={submit} prefix />
       <Results

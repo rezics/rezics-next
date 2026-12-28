@@ -887,6 +887,11 @@ export const LargeRatingDirectoryPagination: Story = {
 export const FindReviewTheme: Story = {
   name: 'Find a theme beyond the six leading Concepts',
   render: () => <ReviewStory scenario="discover" />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-review-theme]')).toHaveLength(6), {
+      timeout: 10_000,
+    });
+  },
   parameters: {
     docs: {
       description: {
@@ -926,6 +931,34 @@ async function openReviewFilters(canvasElement: HTMLElement) {
   const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name });
   return within(dialog);
 }
+
+export const ChangeQuestionSource: Story = {
+  name: 'Interaction · change the question source without leaving Filters',
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory scenario="discover" />,
+  play: async ({ canvasElement }) => {
+    const trigger = await within(canvasElement).findByRole('button', { name: m.search_filters() }, { timeout: 10_000 });
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-review-criterion]')).toHaveTextContent(questions[0].label),
+    );
+    const filters = await openReviewFilters(canvasElement);
+    const change = await filters.findByRole('button', { name: m.realm_publication_change() });
+    await userEvent.click(change);
+    const source = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.review_rating_source() }),
+    );
+    await chooseSelectOptionByName(
+      await source.findByRole('combobox', { name: m.realms_heading() }),
+      questions[1].realmLabel,
+    );
+    await userEvent.click(await source.findByRole('button', { name: m.home_realm_select() }));
+    await expect(await filters.findByRole('link', { name: new RegExp(questions[1].label) })).toBeVisible();
+    await waitFor(() => expect(change).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(canvasElement.querySelector('[data-review-criterion]')).toHaveTextContent(questions[0].label);
+  },
+};
 
 async function openThemeSearch(canvasElement: HTMLElement) {
   const panel = await openReviewFilters(canvasElement);
