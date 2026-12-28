@@ -8,6 +8,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowUpRight, Paperclip, Search, Unlink, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, useDraftWarning } from './common';
+import { NoteReview } from './NoteReview';
+import { readNoteReview, type Review } from './note-review';
 import { SavedTabs } from './SavedTabs';
 import { errorText, useLibrary } from './library';
 import { AddReferences, ReferenceLabel } from './NoteReferences';
@@ -28,7 +30,10 @@ export function NoteTab({ id }: { id: string }) {
   const body = useRef<HTMLTextAreaElement>(null);
   const [noteId, setNoteId] = useState(id);
   const [draft, edit] = useState<Draft>();
-  const [pending, setPending] = useState(false);
+  const [review, setReview] = useState<Review>();
+  const reviewTrigger = useRef<HTMLButtonElement>(null);
+  const [operation, setOperation] = useState<'saving' | 'reading'>();
+  const pending = !!operation;
   const [failure, report] = useState('');
   const [openFailure, setOpenFailure] = useState<{ id: string; message: string }>();
   const [dialog, show] = useState<'add' | 'discard' | 'find' | Reference>();
@@ -71,7 +76,7 @@ export function NoteTab({ id }: { id: string }) {
 
   const saveFailure = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (failure && document.activeElement === document.body) saveFailure.current?.focus();
+    if (failure) saveFailure.current?.focus();
   }, [failure]);
 
   function change(patch: Partial<Pick<ResearchNote, 'name' | 'body' | 'references'>>) {
@@ -87,9 +92,22 @@ export function NoteTab({ id }: { id: string }) {
     edit(same && !stale ? undefined : { spaceId: space.id, original, value });
   }
 
+  async function beginReview() {
+    if (!draft || !current || pending) return;
+    setOperation('reading');
+    report('');
+    try {
+      setReview(await readNoteReview(draft.spaceId, draft.value));
+    } catch (e) {
+      report(errorText(e));
+    } finally {
+      setOperation(undefined);
+    }
+  }
+
   async function save() {
     if (!canSave) return;
-    setPending(true);
+    setOperation('saving');
     report('');
     try {
       const saved = await saveNote(space.id, draft.value, stale ? undefined : draft.original);
@@ -101,8 +119,25 @@ export function NoteTab({ id }: { id: string }) {
     } catch (e) {
       report(errorText(e));
     } finally {
-      setPending(false);
+      setOperation(undefined);
     }
+  }
+
+  if (review && draft) {
+    return (
+      <NoteReview
+        original={draft.original}
+        draft={draft.value}
+        review={review}
+        space={space}
+        current={current}
+        close={(saved) => {
+          setReview(undefined);
+          if (saved) edit(undefined);
+          requestAnimationFrame(() => (reviewTrigger.current ?? body.current)?.focus());
+        }}
+      />
+    );
   }
 
   return (
@@ -117,7 +152,8 @@ export function NoteTab({ id }: { id: string }) {
         }
         if (event.key.toLowerCase() !== 's') return;
         event.preventDefault();
-        if (!stale) void save();
+        if (stale) void beginReview();
+        else void save();
       }}
     >
       <header className="mb-3 border-b pb-3">
@@ -145,13 +181,26 @@ export function NoteTab({ id }: { id: string }) {
         >
           {note && (
             <div className="actions ms-auto justify-end">
-              <small role="status">{pending ? 'Saving…' : dirty ? 'Unsaved' : 'Saved on this device'}</small>
+              <small role="status">
+                {operation === 'reading'
+                  ? 'Reading…'
+                  : pending
+                    ? 'Saving…'
+                    : dirty
+                      ? 'Unsaved'
+                      : 'Saved on this device'}
+              </small>
               {draft && (
                 <Button variant="ghost" className="ui-control" disabled={pending} onClick={() => show('discard')}>
                   Discard
                 </Button>
               )}
-              <Button className="ui-control" disabled={!canSave} onClick={save}>
+              <Button
+                variant={stale && current ? 'outline' : 'default'}
+                className="ui-control"
+                disabled={!canSave}
+                onClick={save}
+              >
                 {stale && space ? 'Save a copy' : 'Save'}
               </Button>
             </div>
@@ -171,13 +220,27 @@ export function NoteTab({ id }: { id: string }) {
       )}
       {library && !note && <p role="alert">This note was removed or is unavailable in this profile.</p>}
       {stale && (
-        <p className="mb-4 rounded-lg bg-muted p-3" role="status">
-          {!space
-            ? 'This workspace was removed. Copy your draft before leaving this tab.'
-            : current
-              ? 'Another tab edited this note. Save your draft separately or discard it to see the latest version.'
-              : 'This note was deleted. Save a copy to keep your draft.'}
-        </p>
+        <div className="actions mb-4 justify-between rounded-lg bg-muted p-3">
+          <span role="status">
+            {!space
+              ? 'This workspace was removed. Copy your draft before leaving this tab.'
+              : current
+                ? 'Another tab saved changes. Review both versions to update this note.'
+                : 'This note was deleted. Save a copy to keep your draft.'}
+          </span>
+          {current && (
+            <Button
+              className="ui-control"
+              ref={reviewTrigger}
+              disabled={pending}
+              onClick={beginReview}
+              aria-keyshortcuts="Control+S Meta+S"
+              title="Review changes (Ctrl or Command + S)"
+            >
+              Review changes
+            </Button>
+          )}
+        </div>
       )}
       {note && (
         <div className="grid grid-cols-1 gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-9">
