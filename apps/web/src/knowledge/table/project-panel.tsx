@@ -67,6 +67,10 @@ export function ProjectPanel({
   const limit = target === 'device' ? nameLimit : 80;
   const title = action?.kind === 'leave' ? copy.leave : action ? words[action.kind] : '';
   const visibility = visitor ? words.visitor : words.member;
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const remember = (event: React.FocusEvent<HTMLButtonElement>) => {
+    opener.current = event.currentTarget;
+  };
   const homeButton = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => () => work.current?.abort(), []);
@@ -164,7 +168,7 @@ export function ProjectPanel({
               <RefreshCw aria-hidden />
             </Button>
             {library.can('create') && (
-              <Button className={control} disabled={busy} onClick={() => prompt({ kind: 'create' })}>
+              <Button className={control} disabled={busy} onFocus={remember} onClick={() => prompt({ kind: 'create' })}>
                 <Plus aria-hidden />
                 {words.create}
               </Button>
@@ -250,6 +254,7 @@ export function ProjectPanel({
                                   variant="ghost"
                                   className={control}
                                   disabled={busy}
+                                  onFocus={remember}
                                   aria-label={item.name + ' · ' + m.knowledge_navigation_more()}
                                 >
                                   <Ellipsis aria-hidden />
@@ -312,18 +317,29 @@ export function ProjectPanel({
             className={control}
             variant="outline"
             disabled={save.saving || busy}
+            onFocus={remember}
             onClick={() => (dirty ? prompt({ kind: 'leave' }) : enter(location))}
           >
             <ArrowLeft aria-hidden />
             {words.home}
           </Button>
           {(!initial || location === 'account' || save.error || !save.writable) && (
-            <Button className={control} disabled={save.saving} onClick={() => prompt({ kind: 'rescue' }, 'device')}>
+            <Button
+              className={control}
+              disabled={save.saving}
+              onFocus={remember}
+              onClick={() => prompt({ kind: 'rescue' }, 'device')}
+            >
               {words.keep}
             </Button>
           )}
           {libraries.account?.can('create') && (!initial || location === 'device' || save.error || !save.writable) && (
-            <Button className={control} disabled={save.saving} onClick={() => prompt({ kind: 'rescue' }, 'account')}>
+            <Button
+              className={control}
+              disabled={save.saving}
+              onFocus={remember}
+              onClick={() => prompt({ kind: 'rescue' }, 'account')}
+            >
               {words.upload}
             </Button>
           )}
@@ -337,6 +353,7 @@ export function ProjectPanel({
         title={title}
         description={null}
         closeLabel={m.editor_workbench_close()}
+        finalFocus={() => (opener.current?.isConnected ? opener.current : (homeButton.current ?? false))}
       >
         {action && (
           <form
