@@ -30,8 +30,8 @@ const messages = {
     restart: '從第一頁重新整理',
     viewReceipt: '查看回執',
     dueThrough: '最晚到期日',
-    noMatches: '沒有符合這些條件的借閱紀錄。',
-    invalid: '無法使用這個篩選連結，未載入任何借閱紀錄。',
+    noMatches: '沒有符合這些條件的借還紀錄。',
+    invalid: '無法使用這個篩選連結，未載入任何借還紀錄。',
   },
   'zh-Hans': {
     overdue: '仅逾期',
@@ -47,8 +47,8 @@ const messages = {
     restart: '从第一页刷新',
     viewReceipt: '查看回执',
     dueThrough: '最晚到期日',
-    noMatches: '没有符合这些条件的借阅记录。',
-    invalid: '无法使用此筛选链接，未加载任何借阅记录。',
+    noMatches: '没有符合这些条件的借还记录。',
+    invalid: '无法使用此筛选链接，未加载任何借还记录。',
   },
   ja: {
     overdue: '期限切れのみ',
