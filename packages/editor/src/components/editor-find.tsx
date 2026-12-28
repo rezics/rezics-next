@@ -234,25 +234,27 @@ export type EditorFindHandle = {
 };
 
 function selectedMatch(matches: readonly EditorFindMatch[], { from, to }: { from: number; to: number }) {
-  return from === to ? 0 : Math.max(0, matches.findIndex((match) => match.from === from && match.to === to));
+  if (from === to) return 0;
+  const selected = matches.findIndex((match) => match.from === from && match.to === to);
+  return Math.max(0, selected);
 }
 
 function selectMatch(editor: Editor, matches: readonly EditorFindMatch[], current: number) {
   const { from, to } = matches[current]!;
   const { doc, tr } = editor.state;
-  editor.view.dispatch(
-    tr.setSelection(TextSelection.create(doc, from, to)).setMeta(searchKey, { matches, current }),
-  );
+  editor.view.dispatch(tr.setSelection(TextSelection.create(doc, from, to)).setMeta(searchKey, { matches, current }));
 
   // ProseMirror ignores scrollToSelection while the Find field owns DOM focus.
   // Target the inline decoration, even in a paragraph taller than the viewport.
   if (editor.isDestroyed || editor.state.doc !== doc) return;
-  const target = editor.view.dom.querySelector('.editor-find-current');
+  const surface = editor.view.dom;
+  const target = surface.querySelector('.editor-find-current');
   if (!target) return;
   const { left, right, top, bottom, height } = target.getBoundingClientRect();
   const page = target.ownerDocument;
   const context = Math.min(height * 2, page.documentElement.clientHeight / 5);
-  const visible = (x: number, y: number) => target.contains(page.elementFromPoint(x, y));
+  // A hit at the edge of an inline box can belong to its paragraph.
+  const visible = (x: number, y: number) => surface.contains(page.elementFromPoint(x, y));
   if (
     top < context ||
     bottom > page.documentElement.clientHeight - context ||
@@ -310,7 +312,7 @@ export function EditorFind({
       const { doc, selection } = current.state;
       return { doc, from: selection.from, to: selection.to };
     },
-    equalityFn: (a, b) => a.doc === b?.doc && a.from === b.from && a.to === b.to,
+    equalityFn: (a, b) => b !== null && a.doc === b.doc && a.from === b.from && a.to === b.to,
   });
   const deferredDoc = useDeferredValue(doc);
   const deferredQuery = useDeferredValue(query);
@@ -337,12 +339,37 @@ export function EditorFind({
     }
     editor.view.dispatch(editor.state.tr.setMeta(searchKey, { matches: result.matches, current: index }));
   }, [editor, deferredDoc, deferredQuery, query, result, index, isCurrent]);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Scrolling cannot uncover the first line when the page is already at the top.
+    // Keep the panel near that line, including after reopening a selected match.
+    const selected = result.matches[index];
+    if (pending || !selected || editor.isDestroyed || !isCurrent()) return;
+    if (selected.from !== from || selected.to !== to) return;
+    const panel = search.current?.closest<HTMLElement>('.editor-navigation-panel');
+    const target = editor.view.dom.querySelector('.editor-find-current');
+    if (!panel || !target) return;
+    const text = target.getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    if (text.bottom <= box.top) return;
+    if (text.top >= box.bottom || text.left >= box.right || text.right <= box.left) {
+      panel.style.insetBlockStart = '';
+      panel.style.maxBlockSize = '';
+    } else {
+      const offset = `min(${Math.ceil(text.bottom + text.height * 2)}px, 50dvh)`;
+      panel.style.insetBlockStart = offset;
+      panel.style.maxBlockSize = `calc(100dvh - ${offset} - 1rem)`;
+    }
+  }, [editor, result, index, from, to, pending, isCurrent, showReplacement, optionsOpen]);
+  useEffect(() => {
+    const panel = search.current?.closest<HTMLElement>('.editor-navigation-panel');
+    return () => {
+      if (panel) {
+        panel.style.insetBlockStart = '';
+        panel.style.maxBlockSize = '';
+      }
       if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(searchKey, { matches: [], current: 0 }));
-    },
-    [editor],
-  );
+    };
+  }, [editor]);
 
   const liveResult = () =>
     editor.state.doc === deferredDoc && query === deferredQuery
@@ -388,6 +415,8 @@ export function EditorFind({
     if (changed) {
       if (!all) afterReplace.current = editor.state.selection;
       editor.view.dispatch(closeHistory(editor.state.tr));
+      // A successful edit may disable the button that invoked it. Keep Escape in Find.
+      if (isCurrent()) replacementInput.current?.focus({ preventScroll: true });
     }
     return changed;
   };
@@ -430,7 +459,7 @@ export function EditorFind({
       aria-label={labels.find}
       className="flex min-w-0 flex-col gap-2 rounded-lg bg-popover p-2 text-popover-foreground"
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || editor.view.composing) return;
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || editor.view.composing) return;
         if (event.key === 'Escape') {
           event.preventDefault();
           close();
@@ -453,7 +482,7 @@ export function EditorFind({
             afterReplace.current = null;
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
               event.preventDefault();
               next(event.shiftKey);
             }
@@ -554,7 +583,13 @@ export function EditorFind({
             aria-describedby={descriptionId}
             onChange={(event) => setReplacement(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.nativeEvent.isComposing || editor.view.composing) return;
+              if (
+                event.key !== 'Enter' ||
+                event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229 ||
+                editor.view.composing
+              )
+                return;
               event.preventDefault();
               replace();
             }}

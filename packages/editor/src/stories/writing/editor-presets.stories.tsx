@@ -55,3 +55,29 @@ export const ReadOnly: Story = {
   name: 'Read-only',
   args: { preset: 'writing', readOnly: true },
 };
+
+const survey = fromPlainText(
+  [
+    'First report. The beacon marked the eastern edge of the channel.',
+    ...Array.from(
+      { length: 26 },
+      (_, reading) =>
+        `14 May, ${String(6 + Math.floor(reading / 2)).padStart(2, '0')}:${reading % 2 ? '30' : '00'} · ` +
+        `Water level ${(2 + Math.cos(reading / 4)).toFixed(2)} m above chart datum. Read at the north pier.`,
+    ),
+    'Correction. The beacon stood on the western bank.',
+    'The keeper drew its position on the survey map.',
+    'The map shows a second beacon beyond the breakwater.',
+  ].join('\n\n'),
+  'blocks',
+);
+
+export const FindInSurvey: Story = {
+  name: 'Find in a long survey',
+  args: { preset: 'writing', initialDocument: survey },
+};
+
+export const FindInReadOnlySurvey: Story = {
+  name: 'Find in a read-only survey',
+  args: { preset: 'writing', initialDocument: survey, readOnly: true },
+};
