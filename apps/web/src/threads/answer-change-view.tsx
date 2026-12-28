@@ -51,7 +51,7 @@ export function AnswerChangeView({
     if (!result || result === 'loading') return;
     status.current?.focus({ preventScroll: true });
     const section = panel.current;
-    if (section && section.offsetHeight < window.innerHeight - 192) section.scrollIntoView({ block: 'nearest' });
+    if (section && section.offsetHeight < window.innerHeight - 160) section.scrollIntoView({ block: 'nearest' });
     else status.current?.scrollIntoView({ block: 'start' });
   }, [result, index]);
   if (failure) throw failure;
@@ -96,7 +96,7 @@ export function AnswerChangeView({
   const pair = ready?.changes[index];
   const text = pair && comparePassages(pair.left?.block ?? '', pair.right?.block ?? '', locale, true, 420);
   return (
-    <div ref={panel} className="min-w-0 scroll-my-24 space-y-2 text-sm">
+    <div ref={panel} className="min-w-0 scroll-my-20 space-y-2 text-sm">
       <Button
         ref={trigger}
         type="button"
