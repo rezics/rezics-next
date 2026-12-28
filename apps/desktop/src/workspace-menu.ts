@@ -1,23 +1,23 @@
 import { desktopPaths } from '../../../packages/operations/src/entries.ts';
 import { isSubjectLocale, isTrustedNavigation, launchLinkFromArguments, type LaunchRoute } from './protocol';
 
-function destination<Key extends keyof typeof desktopPaths>(key: Key, label: string) {
-  return { key, label, path: desktopPaths[key] } as const;
+function destination<Key extends keyof typeof desktopPaths>(key: Key, accessKey: string, shortcutName: string) {
+  return { key, accessKey, shortcutName, path: desktopPaths[key] } as const;
 }
 
-const directory = destination('products', 'All &Products');
+const directory = destination('products', 'P', 'All Products');
 
-// Native order and access keys belong to this menu.
+// Keep file names and Windows access keys stable across UI languages.
 export const workspaces = [
-  destination('knowledge', 'Notes (&Knowledge)'),
-  destination('studio', '&Studio'),
-  destination('conversations', 'Dialogue (&Conversations)'),
-  destination('research', 'R&esearch'),
-  destination('compare', 'Co&mpare'),
-  destination('cite', 'C&ite'),
-  destination('lists', '&Lists'),
-  destination('rank', 'Rank (&Boards)'),
-  destination('worlds', '&Worlds'),
+  destination('knowledge', 'K', 'Notes (Knowledge)'),
+  destination('studio', 'S', 'Studio'),
+  destination('conversations', 'C', 'Dialogue (Conversations)'),
+  destination('research', 'E', 'Research'),
+  destination('compare', 'M', 'Compare'),
+  destination('cite', 'I', 'Cite'),
+  destination('lists', 'L', 'Lists'),
+  destination('rank', 'B', 'Rank (Boards)'),
+  destination('worlds', 'W', 'Worlds'),
 ] as const;
 
 export type WorkspaceKey = (typeof workspaces)[number]['key'];
@@ -44,10 +44,6 @@ export function workspaceUrl(webOrigin: string, path: Destination['path'], local
 export function workspaceAt(webOrigin: string, url: string) {
   const locale = workspaceLocale(webOrigin, url);
   return destinations.find(({ path }) => workspaceUrl(webOrigin, path, locale) === url);
-}
-
-export function workspaceName(workspace: Destination) {
-  return workspace.label.replace('&', '');
 }
 
 // Windows forwards Chromium switches even on an ordinary second launch.

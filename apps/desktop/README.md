@@ -15,6 +15,14 @@ new window and startup choices. Only a supported language from the configured We
 carries over. Independent windows share the guarded Web session and can outlive their
 source. Web owns sign-in and return.
 
+[Native labels](src/native-words.ts) follow the focused window. Keep product names aligned
+with [Web navigation](../web/src/shell/product-navigation.ts) and resolve dialogs for their
+owning window. An exact Website locale or the local chapter’s interface locale wins. An
+unprefixed Website page falls back to the first system language at launch, then English.
+Auth never sets a language. Keep this display choice separate from workspace URLs, Windows
+access keys, file names and saved startup settings. The local shell receives only the
+language tag alongside its existing display state. It never reads a page title to name a product.
+
 On cold launch, a workspace argument or an explicit shared link takes priority over **Workspace → At Startup**.
 The optional choice stores only a key from the workspace table and an optional locale in the
 site profile. It takes priority over reading recovery and leaves that checkpoint available.

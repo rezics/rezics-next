@@ -1,3 +1,5 @@
+import type { DesktopLanguage } from './native-words';
+
 export const shellScheme = 'rezics-desktop-shell';
 export const shellOrigin = `${shellScheme}://app`;
 export const shellUrl = `${shellOrigin}/`;
@@ -11,6 +13,7 @@ export const shellStateChannel = 'rezics-desktop:shell-state';
 
 export type ShellState = {
   webOrigin: string;
+  locale?: DesktopLanguage;
   entry: boolean;
   recovery: boolean;
   canGoBack: boolean;

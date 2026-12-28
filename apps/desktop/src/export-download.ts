@@ -123,7 +123,11 @@ function textExportOnPage(webOrigin: string, page: string, filename: string) {
 }
 
 /** Only offer recovery for a known Web action on its own product page. */
-export function browserExportHelp(webOrigin: string, page: string, download: ExportDownload) {
+export function browserExportHelp(
+  webOrigin: string,
+  page: string,
+  download: ExportDownload,
+): 'notebook' | 'bibliography' | 'csv' | undefined {
   if (!isWebBlob(webOrigin, download)) return;
   const url = URL.parse(page);
   if (!url || url.origin !== webOrigin) return;
@@ -133,17 +137,11 @@ export function browserExportHelp(webOrigin: string, page: string, download: Exp
     const locale = workspaceLocale(webOrigin, page);
     const path = locale ? url.pathname.slice(locale.length + 1) : url.pathname;
     if (!notebookOutline.test(path)) return;
-    return {
-      message: 'Desktop can’t download this notebook ZIP.',
-      detail: 'Choose View Markdown. For each page, choose Select all text and copy it to a private file.',
-    };
+    return 'notebook';
   }
   const workspace = workspaceAt(webOrigin, url.origin + url.pathname.replace(/\/$/u, ''))?.key;
   if (workspace === 'cite' && mediaType === 'text/plain' && filename === 'bibliography.bib') {
-    return {
-      message: 'Desktop can’t download this bibliography format.',
-      detail: 'Copy the bibliography here, or choose Save project and open it in Cite in your browser to download it.',
-    };
+    return 'bibliography';
   }
   if (
     workspace === 'knowledge' &&
@@ -151,10 +149,6 @@ export function browserExportHelp(webOrigin: string, page: string, download: Exp
     mediaType === 'text/csv' &&
     /^research-(?:records|template)-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.csv$/u.test(filename)
   ) {
-    return {
-      message: 'Desktop can’t download the CSV.',
-      detail:
-        'Choose Keep a copy to save the entire table privately. Open that copy in Research table in your browser and choose Export CSV.',
-    };
+    return 'csv';
   }
 }
