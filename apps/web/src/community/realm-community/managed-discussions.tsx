@@ -55,7 +55,7 @@ import {
 } from './managed-address';
 import { DiscussionViews } from './discussion-views';
 import type { RealmDiscussionAccess } from '../realm-home-actions';
-import { ManagedEmpty } from './managed-empty';
+import { ManagedStart } from './managed-start';
 import { ManagedSearch } from './managed-search';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
 import { readManagedClassifications } from './managed-transport';
@@ -509,19 +509,18 @@ function Results({
             );
           })}
         </FeedRows>
-      ) : (
-        <ManagedEmpty
-          realm={realm}
-          discussion={discussion}
-          page={page}
-          query={query}
-          labels={labels}
-          locale={locale}
-          origin={origin}
-          current={current}
-          replies={replies}
-        />
-      )}
+      ) : null}
+      <ManagedStart
+        realm={realm}
+        discussion={discussion}
+        page={page}
+        query={query}
+        labels={labels}
+        locale={locale}
+        origin={origin}
+        current={current}
+        replies={replies}
+      />
       {cursor || page.nextCursor ? (
         <nav className="flex flex-wrap gap-2" aria-label={m.board_threads_heading()}>
           {cursor ? (
