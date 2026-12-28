@@ -11329,6 +11329,7 @@
   "library_passage_note_find": "段落のメモを検索",
   "library_passage_note_scope": "このブラウザーで、このアカウントだけが使えるメモです。保存してもブックマーク名や読書レポートは変わりません。",
   "library_passage_note_saved": "このブラウザーに保存しました",
+  "library_passage_note_discard": "このメモの未保存の変更を破棄しますか？",
   "library_passage_note_delete": "このブラウザーからメモを削除しますか？ブックマークは残ります。",
   "library_passage_note_conflict": "別のタブでメモが変更されました。編集内容をコピーしてから開き直してください。",
   "library_passage_note_storage": "メモを読み込めません。ブラウザーのストレージを確認してください。",

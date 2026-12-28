@@ -11329,6 +11329,7 @@
   "library_passage_note_find": "Buscar una nota de pasaje",
   "library_passage_note_scope": "Solo para esta cuenta en este navegador. El nombre del marcador y el informe de lectura no cambian al guardar.",
   "library_passage_note_saved": "Guardada en este navegador",
+  "library_passage_note_discard": "¿Descartar los cambios sin guardar de esta nota?",
   "library_passage_note_delete": "¿Eliminar esta nota del navegador? Se conserva el marcador.",
   "library_passage_note_conflict": "La nota cambió en otra pestaña. Copia tus cambios antes de volver a abrirla.",
   "library_passage_note_storage": "No se puede acceder a las notas. Revisa el almacenamiento del navegador.",

@@ -11329,6 +11329,7 @@
   "library_passage_note_find": "Find a passage note",
   "library_passage_note_scope": "Private to this account in this browser. Saving leaves the bookmark name and your reading report unchanged.",
   "library_passage_note_saved": "Saved in this browser",
+  "library_passage_note_discard": "Discard your unsaved changes to this note?",
   "library_passage_note_delete": "Delete this note from this browser? The bookmark stays.",
   "library_passage_note_conflict": "This note changed in another tab. Copy your edits before reopening it.",
   "library_passage_note_storage": "Can’t access passage notes. Check browser storage.",

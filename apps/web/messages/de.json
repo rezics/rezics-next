@@ -11329,6 +11329,7 @@
   "library_passage_note_find": "Notiz zur Textstelle suchen",
   "library_passage_note_scope": "Privat für dieses Konto in diesem Browser. Der Name des Lesezeichens und dein Lesebericht bleiben unverändert.",
   "library_passage_note_saved": "In diesem Browser gespeichert",
+  "library_passage_note_discard": "Ungespeicherte Änderungen an dieser Notiz verwerfen?",
   "library_passage_note_delete": "Diese Notiz aus diesem Browser löschen? Das Lesezeichen bleibt erhalten.",
   "library_passage_note_conflict": "Diese Notiz wurde in einem anderen Tab geändert. Kopiere deine Änderungen vor dem erneuten Öffnen.",
   "library_passage_note_storage": "Kein Zugriff auf die Notizen. Prüfe den Browserspeicher.",

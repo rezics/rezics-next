@@ -45,7 +45,8 @@ export async function checkNote(place: NotePlace, request: NoteRequest, signal: 
   }
   if (
     !samePassageChapter(place.address, result.address) ||
-    result.position?.bookmark !== target.blockId ||
+    !result.position ||
+    result.position.bookmark !== target.blockId ||
     result.address.documentPosition.blockId !== target.blockId
   )
     return 'changed' as const;

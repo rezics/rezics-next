@@ -75,7 +75,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
   useLayoutEffect(() => {
     if (!place || busy) return;
     const frame = requestAnimationFrame(() => {
-      const target = panel.current?.querySelector('textarea:not(:disabled)') ?? panel.current;
+      const target = panel.current?.querySelector<HTMLElement>(confirm ? 'button' : 'textarea') ?? panel.current;
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'nearest' });
     });
@@ -85,6 +85,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
   function close() {
     operation.current?.abort();
     setPlace(undefined);
+    setBusy(false);
     setDraft(undefined);
     setConfirm(undefined);
     setFailure(undefined);
@@ -93,6 +94,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
 
   function dismiss() {
     if (busy && check) return;
+    if (confirm) return setConfirm(undefined);
     if (editing && draft !== (saved?.text ?? '')) return setConfirm('discard');
     close();
   }
@@ -137,6 +139,16 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
     if (!place || !reader || !signal || signal.aborted || busy) return;
     setBusy(true);
     setFailure(undefined);
+    // As in the directory, a new focus or action cancels a pending jump.
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+    };
+    if (action === 'read') {
+      window.addEventListener('blur', cancel);
+      document.addEventListener('pointerdown', cancel, true);
+      document.addEventListener('focusin', cancel);
+    }
     try {
       if (action === 'delete') {
         const access = await request({ kind: 'list' }, signal);
@@ -150,7 +162,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
         setCheck(next);
         if (typeof next === 'string') return;
         if (action === 'read') {
-          if (!(await read(place)) && !signal.aborted) setCheck('unavailable');
+          if (!cancelled && !(await read(place)) && !signal.aborted) setCheck('unavailable');
           return;
         }
       }
@@ -167,8 +179,23 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
       if (action === 'delete') return close();
       setDraft(undefined);
     } finally {
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('focusin', cancel);
       if (!signal.aborted) setBusy(false);
     }
+  }
+
+  function status() {
+    if (busy) return m.library_passage_loading();
+    if (failure === 'conflict') return m.library_passage_note_conflict();
+    if (failure === 'full') return m.library_passage_note_full({ limit: noteLimit });
+    if (failure) return m.library_passage_note_storage();
+    if (check === 'missing') return m.library_passage_missing();
+    if (check === 'withheld') return m.library_passage_notebook_target_unavailable();
+    if (check === 'changed') return m.library_report_changed();
+    if (check === 'unavailable') return m.library_passage_error();
+    if (saved && !editing) return m.library_passage_note_saved();
   }
 
   const find = m.library_passage_note_find();
@@ -266,25 +293,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
             <ComparisonReference target={noteTarget(place)} peers={peers} />
           </div>
           <p role="status" className="empty:hidden">
-            {busy
-              ? m.library_passage_loading()
-              : failure === 'conflict'
-                ? m.library_passage_note_conflict()
-                : failure === 'full'
-                  ? m.library_passage_note_full({ limit: noteLimit })
-                  : failure
-                    ? storage
-                    : check === 'missing'
-                      ? m.library_passage_missing()
-                      : check === 'withheld'
-                        ? m.library_passage_notebook_target_unavailable()
-                        : check === 'changed'
-                          ? m.library_report_changed()
-                          : check === 'unavailable'
-                            ? m.library_passage_error()
-                            : saved && !editing
-                              ? m.library_passage_note_saved()
-                              : null}
+            {status()}
           </p>
           {editing ? (
             <label className="block space-y-2">
@@ -314,7 +323,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
           )}
           {confirm && (
             <p role="alert">
-              {confirm === 'delete' ? m.library_passage_note_delete() : m.library_annotation_discard_title()}
+              {confirm === 'delete' ? m.library_passage_note_delete() : m.library_passage_note_discard()}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -326,7 +335,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
                 <Button
                   className="ui-control"
                   variant="destructive"
-                  disabled={busy || failure === 'conflict'}
+                  disabled={busy || (confirm === 'delete' && failure === 'conflict')}
                   onClick={() => (confirm === 'delete' ? void commit('delete') : close())}
                 >
                   {confirm === 'delete' ? m.library_copy_delete() : m.library_annotation_confirm_discard()}
