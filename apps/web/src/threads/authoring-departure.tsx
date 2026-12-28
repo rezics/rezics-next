@@ -246,6 +246,12 @@ export class AuthoringDepartureState {
 
 const DepartureContext = createContext<AuthoringDepartureState | null>(null);
 
+// Retiring an editor can remove the focused field or dialog. Resume at the notice
+// without taking focus from a different control or activating Reload on Enter.
+function focusSessionNotice(notice: HTMLParagraphElement | null) {
+  if (notice && notice.ownerDocument.activeElement === notice.ownerDocument.body) notice.focus();
+}
+
 /** Use one page owner for sibling reply and inline-edit composers. */
 export function AuthoringDepartureProvider({
   children,
@@ -334,7 +340,11 @@ export function AuthoringDepartureProvider({
           role="alert"
           className="mx-auto grid min-w-0 max-w-2xl grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-card p-5 text-start text-foreground sm:p-6"
         >
-          <p className="min-w-0 text-base leading-relaxed [overflow-wrap:anywhere]">
+          <p
+            ref={focusSessionNotice}
+            tabIndex={-1}
+            className="min-w-0 rounded-md text-base leading-relaxed [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
             {m.thread_authoring_session_changed()}
           </p>
           <Button
