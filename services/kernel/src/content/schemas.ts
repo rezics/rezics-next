@@ -3,12 +3,8 @@ import { InitialClassification } from './discussion-classification.ts';
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
 import { CommunityPollInputSchema } from './community-poll-schemas.ts';
-import {
-  REVIEW_TAG_LIMIT,
-  REVIEW_THEME_LIMIT,
-  SUBJECT_REVIEW_TITLE_LIMIT,
-  type ZONE_IMAGE_PURPOSES,
-} from '@rezics/composition';
+import { REVIEW_TAG_LIMIT, REVIEW_THEME_LIMIT, SUBJECT_REVIEW_TITLE_LIMIT } from '@rezics/composition';
+import { ZONE_IMAGE_PURPOSES } from '@rezics/composition/zone-media';
 import {
   MediaImportRequestSchema,
   MediaImportAcceptedSchema,
@@ -18,7 +14,7 @@ import {
   checkMediaImportStatus,
 } from '@rezics/definitions/media-import';
 import { translationLimit } from './post-languages.ts';
-import type { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
+import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language-limits';
 import { DocumentSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
 import type { Static, TSchema, TProperties } from 'typebox';
@@ -222,8 +218,6 @@ const reportCreationTarget = t.Object(
   },
   closed,
 );
-// Directly consumed schemas keep their value identity. The package literal types fix their wire constraints.
-const languageKeyLength: typeof MAX_LANGUAGE_KEY_LENGTH = 63;
 const reportInput = {
   target: reportTarget,
   ruleRef,
@@ -235,7 +229,7 @@ const reportInput = {
         sha256: t.String({ pattern: '^[a-f0-9]{64}$' }),
         publicationId: t.Optional(ContentIdSchema),
         occurrenceId: t.Optional(ContentIdSchema),
-        language: t.Optional(t.String({ minLength: 1, maxLength: languageKeyLength })),
+        language: t.Optional(t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH })),
       },
       closed,
     ),
@@ -519,7 +513,7 @@ function item() {
   }));
 }
 
-const postLanguage = t.String({ minLength: 1, maxLength: languageKeyLength });
+const postLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
 const translationPin = { language: postLanguage, revisionId: ContentIdSchema, sourceRevisionId: ContentIdSchema };
 const translationTitle = t.Optional(t.String({ minLength: 1, maxLength: 1024 }));
 
@@ -2034,7 +2028,7 @@ const manuscriptTarget = {
   revisionId: ContentIdSchema,
   sha256: mediaDigest,
 };
-const manuscriptLanguage = t.String({ minLength: 1, maxLength: languageKeyLength });
+const manuscriptLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
 const manuscriptMediaSelection = t.Union([
   t.Object(manuscriptTarget, closed),
   t.Object(
@@ -2131,8 +2125,7 @@ const mediaReservationFields = {
   byteCount: mediaLength,
   sha256: t.Optional(mediaDigest),
 };
-const zonePurposes: typeof ZONE_IMAGE_PURPOSES = ['zone-avatar', 'zone-header-artwork'];
-const zoneImagePurposes = [t.Literal(zonePurposes[0]), t.Literal(zonePurposes[1])] as const;
+const zoneImagePurposes = [t.Literal(ZONE_IMAGE_PURPOSES[0]), t.Literal(ZONE_IMAGE_PURPOSES[1])] as const;
 export const MediaReservationInputSchema = t.Union([
   t.Object(
     {
