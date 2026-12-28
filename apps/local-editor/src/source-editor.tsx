@@ -20,6 +20,7 @@ import { markdownBuffer, markdownSource, reviewTransaction } from './markdown-bu
 import { exchanged, movePlace, sceneHistory } from './scene-history.ts';
 import { MoveDialog } from './move-dialog.tsx';
 import type { MoveRequest } from './scene-move.ts';
+import { JumpHistory } from './jump-history.tsx';
 import { FindDialog } from './find-dialog.tsx';
 import { sourceWrapping } from './source-wrapping.ts';
 import { lineAnchor, type ManuscriptNavigation, type Place, type PreviewPosition } from './manuscript-navigation.ts';
@@ -35,6 +36,7 @@ function keepNavigationLocal(event: MouseEvent<HTMLElement>) {
 export type ManuscriptControls = {
   focusOutline: () => void;
   focusView: () => void;
+  rememberPreview: () => void;
   covered: () => boolean;
   revealLine: (line: number) => void;
   apply: (draft: ReviewedDraft) => boolean;
@@ -47,6 +49,7 @@ export function SourceEditor({
   navigation,
   present,
   finding,
+  historyOpen,
   move,
   onMove,
   cancelDialog,
@@ -59,6 +62,7 @@ export function SourceEditor({
   navigation: ManuscriptNavigation;
   present: (mode: 'source' | 'preview') => void;
   finding: boolean;
+  historyOpen: boolean;
   move?: MoveRequest;
   onMove: (request: MoveRequest) => void;
   cancelDialog: () => void;
@@ -153,6 +157,7 @@ export function SourceEditor({
       scroll: visible ? { snapshot: view.scrollSnapshot(), width, height } : undefined,
       preview: preview
         ? {
+            ...position,
             at: position?.at ?? view.state.doc.lineAt(view.state.selection.main.head).from,
             previous: position?.previous ?? false,
             scrollTop: panel.current?.clientHeight ? panel.current.scrollTop : (position?.scrollTop ?? 0),
@@ -190,9 +195,9 @@ export function SourceEditor({
     jump(EditorSelection.single(lineAnchor(view.state.doc, number)), heading);
   }
 
-  function go(direction: 'back' | 'forward') {
+  function go(direction: 'back' | 'forward', steps = 1) {
     if (!view || view.state.readOnly || view.composing) return;
-    const destination = navigation.go(direction, here(view));
+    const destination = navigation.go(direction, here(view), steps);
     if (destination) visit(view, destination);
   }
 
@@ -213,6 +218,11 @@ export function SourceEditor({
     apply,
     focusOutline: () => outline.current?.focus(),
     focusView,
+    rememberPreview: () => {
+      if (!view) return;
+      const position = here(view).preview;
+      if (position) setTarget({ doc: view.state.doc, position });
+    },
     covered,
     revealLine,
     go,
@@ -246,6 +256,9 @@ export function SourceEditor({
             visit(view, { selection: view.state.selection });
           }}
         />
+      )}
+      {historyOpen && view && (
+        <JumpHistory doc={view.state.doc} navigation={navigation} onJump={go} onCancel={cancelDialog} />
       )}
       {finding && view && (
         <FindDialog
@@ -286,10 +299,6 @@ export function SourceEditor({
               className="preview"
               tabIndex={0}
               aria-label="Markdown preview"
-              onScroll={({ currentTarget }) => {
-                // The compact outline hides this panel and reports zero for scrollTop.
-                if (reading.current && currentTarget.clientHeight) reading.current.scrollTop = currentTarget.scrollTop;
-              }}
               onClick={keepNavigationLocal}
               onAuxClick={keepNavigationLocal}
               onContextMenu={keepNavigationLocal}

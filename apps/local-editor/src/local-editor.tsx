@@ -9,6 +9,7 @@ import {
   Eye,
   FilePlus2,
   FolderOpen,
+  History,
   ListTree,
   Pencil,
   SavePen,
@@ -54,7 +55,7 @@ function describeFailure({ operation, reason }: LocalFailure): string {
   }
 }
 
-type Dialog = 'new' | 'open' | 'close' | 'find' | 'proof' | { move: MoveRequest } | FileComparison;
+type Dialog = 'new' | 'open' | 'close' | 'history' | 'find' | 'proof' | { move: MoveRequest } | FileComparison;
 const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: EditorFilePort }) {
@@ -84,6 +85,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
   }
 
   function show(mode: 'source' | 'preview') {
+    if (mode === 'source') manuscript.current?.rememberPreview();
     present(mode);
     manuscript.current?.focusView();
   }
@@ -136,6 +138,11 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       if (event.defaultPrevented || event.isComposing || event.altKey || (!event.ctrlKey && !event.metaKey)) return;
       const { dialog, session } = state.current;
       const key = event.key.toLowerCase();
+      if (key === 'j' && event.shiftKey && (isMac ? event.metaKey : event.ctrlKey)) {
+        event.preventDefault();
+        if (!event.repeat && !dialog && !session.pending) setDialog('history');
+        return;
+      }
       const proof = key === 'p' && event.shiftKey;
       if ((proof || (key === 'f' && !event.shiftKey)) && (isMac ? event.metaKey : event.ctrlKey)) {
         event.preventDefault();
@@ -247,6 +254,19 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                   onClick={() => manuscript.current?.go('forward')}
                 >
                   <ArrowRight aria-hidden />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ui-touch-target"
+                  aria-label="Jump history"
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts={isMac ? 'Meta+Shift+J' : 'Control+Shift+J'}
+                  title={isMac ? 'Jump history (⇧⌘J)' : 'Jump history (Ctrl+Shift+J)'}
+                  disabled={busy}
+                  onClick={() => setDialog('history')}
+                >
+                  <History aria-hidden />
                 </Button>
               </div>
               <h1 className="min-w-0 flex-1 truncate text-base font-semibold lg:flex-initial" title={session.name}>
@@ -414,6 +434,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
         navigation={navigation}
         present={present}
         finding={dialog === 'find'}
+        historyOpen={dialog === 'history'}
         move={dialog && typeof dialog === 'object' && 'move' in dialog ? dialog.move : undefined}
         onMove={(move) => setDialog({ move })}
         cancelDialog={() => setDialog(null)}
