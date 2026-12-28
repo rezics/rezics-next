@@ -6431,6 +6431,8 @@
   "game_reader_package_match": "ゲームのバージョン {version} は要件を満たします",
   "game_reader_package_mismatch": "ゲームのバージョン {version} は要件を満たしません",
   "game_reader_package_next": "このページまたは別のページでもう一つパッケージを選んでください。",
+  "game_reader_package_prerequisite_changed": "開いた要件は変更されたか、表示できなくなりました。",
+  "game_reader_package_prerequisite_missing": "必要な項目の一部を表示できません。",
   "game_reader_package_remove": "比較から外す",
   "game_reader_package_shared": "同じ言語の記載があるパッケージ",
   "game_reader_package_uncertain": "ゲームのバージョンが要件を満たすか不明です",

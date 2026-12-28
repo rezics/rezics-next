@@ -6431,6 +6431,8 @@
   "game_reader_package_match": "Spielversion {version} erfüllt die Anforderung",
   "game_reader_package_mismatch": "Spielversion {version} erfüllt die Anforderung nicht",
   "game_reader_package_next": "Wähle hier oder auf einer anderen Seite ein weiteres Paket.",
+  "game_reader_package_prerequisite_changed": "Die aufgerufene Anforderung hat sich geändert oder ist nicht mehr verfügbar.",
+  "game_reader_package_prerequisite_missing": "Ein benötigter Eintrag ist nicht verfügbar.",
   "game_reader_package_remove": "Aus dem Vergleich entfernen",
   "game_reader_package_shared": "Auch hier aufgeführt",
   "game_reader_package_uncertain": "Abgleich der Spielversion nicht möglich",

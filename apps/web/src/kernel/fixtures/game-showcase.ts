@@ -1209,7 +1209,13 @@ const releasePackages = [
     gameStatement('rezics:requires', letterReleases[0]!.id, [gameSnak('rezics:versionConstraint', '>=1.1')]),
     gameStatement('rezics:requires', gameId(547), [gameSnak('rezics:versionConstraint', '4.0')]),
   ]),
-  subject(547, 'rezics:Package', 'Parallel text runtime', [gameStatement('rezics:packageKind', 'runtime')]),
+  subject(
+    547,
+    'rezics:Package',
+    'Parallel text runtime',
+    [gameStatement('rezics:packageKind', 'runtime')],
+    'Jade Ferry edition for parallel text.',
+  ),
   subject(548, 'rezics:Package', 'Letters · Community translation', [
     { ...gameStatement('rezics:packageKind', 'language-pack'), references: [] },
     gameStatement('rezics:requires', letterReleases[0]!.id),
@@ -1226,7 +1232,26 @@ const releasePackages = [
     gameStatement('rezics:packageKind', 'mod'),
     gameStatement('rezics:requires', gameReleases[0]!.id),
   ]),
+  subject(
+    549,
+    'rezics:Package',
+    'Parallel text runtime',
+    [gameStatement('rezics:packageKind', 'runtime')],
+    'North Quay edition for parallel text.',
+  ),
 ];
+
+// Identical public names and constraints at opposite ends of the Linux package list.
+for (const [owner, target] of [
+  [550, 549],
+  [570, 547],
+] as const) {
+  releasePackages
+    .find((item) => item.id === gameId(owner))!
+    .statements['rezics:requires']!.push(
+      gameStatement('rezics:requires', gameId(target), [gameSnak('rezics:versionConstraint', '4.0')]),
+    );
+}
 
 for (const item of [...letterReleases, ...releasePackages]) {
   const release = item.type === 'wd:Q20631656';
