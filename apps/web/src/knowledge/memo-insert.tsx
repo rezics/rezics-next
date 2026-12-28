@@ -2,7 +2,7 @@ import type { DocumentSnapshot } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ArrowLeft, NotebookPen } from 'lucide-react';
+import { ArrowLeft, Check, NotebookPen } from 'lucide-react';
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { KnowledgeAuthoringDestination } from './authoring';
@@ -23,6 +23,7 @@ type Props = {
   detail?: string | undefined;
   subjectIds: readonly string[];
   lastMemoId?: string;
+  draft?: DocumentSnapshot;
   disabled?: boolean;
   insert: (body: DocumentSnapshot, receipt: MemoReceipt) => void | 'draft' | 'large';
   retire: () => void;
@@ -30,7 +31,8 @@ type Props = {
 
 export function InsertSavedMemo(props: Props) {
   const [open, setOpen] = useState(false);
-  const [added, setAdded] = useState(false);
+  const [addedId, setAddedId] = useState<string>();
+  const added = !!addedId && props.draft?.doc.content?.at(-1)?.attrs?.id === addedId;
   const [position, remember] = useState<MemoPosition>();
   const opener = useRef<HTMLButtonElement>(null);
   const title = props.lastMemoId
@@ -49,16 +51,16 @@ export function InsertSavedMemo(props: Props) {
         disabled={props.disabled}
         onClick={() => {
           if (!props.reader.current()) return;
-          setAdded(false);
+          setAddedId(undefined);
           setOpen(true);
         }}
       >
-        <NotebookPen aria-hidden />
+        {added ? <Check aria-hidden /> : <NotebookPen aria-hidden />}
         {title}
       </Button>
-      {added && (
-        <span role="status" className="text-sm text-muted-foreground">
-          {m.knowledge_memo_append_added()}
+      {props.lastMemoId && (
+        <span role="status" className="sr-only text-sm text-muted-foreground md:not-sr-only">
+          {added ? m.knowledge_memo_append_added() : ''}
         </span>
       )}
       <ResponsiveDialog
@@ -75,9 +77,10 @@ export function InsertSavedMemo(props: Props) {
             {...props}
             position={position}
             remember={remember}
-            appended={() => {
+            appended={(passage) => {
               setOpen(false);
-              setAdded(true);
+              const id = passage.doc.content?.at(-1)?.attrs?.id;
+              if (typeof id === 'string') setAddedId(id);
             }}
           />
         )}
@@ -102,7 +105,7 @@ function SavedMemoReview({
 }: Props & {
   position: MemoPosition | undefined;
   remember: (position: MemoPosition) => void;
-  appended: () => void;
+  appended: (passage: DocumentSnapshot) => void;
 }) {
   const [browse, setBrowse] = useState(!passage);
   const [row, setRow] = useState<MemoReceipt | undefined>(passage?.receipt);
@@ -190,7 +193,7 @@ function SavedMemoReview({
     if (!body) return setError('large');
     const result = insert(body, selected);
     if (result) return setError(result);
-    if (lastMemoId) appended();
+    if (lastMemoId) appended(body);
   }
 
   return (
