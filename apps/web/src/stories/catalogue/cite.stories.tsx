@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
-import { projectFile } from '../../features/catalogue/cite/project';
+import { projectFile, type Row } from '../../features/catalogue/cite/project';
 import { citationFinder } from '../../features/catalogue/cite/find';
 import { projectSource } from '../../features/catalogue/cite/source';
 import { CiteWorkspace } from '../../features/catalogue/cite/workspace';
@@ -136,13 +136,33 @@ export const RepeatedBookNotes: Story = {
         authors: [{ literal: 'Evelyn van der Meer' }],
       }),
     );
-    const file = projectFile([...rows, { id: hardback.id, revision: hardback.revision, location: 'p. 10' }], false);
-    const canvas = within(canvasElement);
-    await userEvent.upload(
-      canvasElement.querySelector<HTMLInputElement>('input[type=file][accept=".json,application/json"]')!,
-      new File([file], 'notes.rezics.json', { type: 'application/json' }),
-    );
-    await userEvent.click(await canvas.findByRole('button', { name: m.cite_export() }));
-    await userEvent.click(await canvas.findByRole('tab', { name: 'Chicago' }));
+    await openBookNotes(canvasElement, [...rows, { id: hardback.id, revision: hardback.revision, location: 'p. 10' }]);
   },
 };
+
+export const SameBookPage: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A writer has already cited the paperback in full. Return to page 10 later in the paper without adding another passage.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const { id, revision } = bookEditions[3]!;
+    await openBookNotes(canvasElement, [
+      { id, revision, location: 'p. 10', authors: [{ given: 'Evelyn', family: 'van der Meer' }] },
+    ]);
+  },
+};
+
+async function openBookNotes(canvasElement: HTMLElement, rows: Row[]) {
+  const canvas = within(canvasElement);
+  await userEvent.upload(
+    canvasElement.querySelector<HTMLInputElement>('input[type=file][accept=".json,application/json"]')!,
+    new File([projectFile(rows, false)], 'notes.rezics.json', { type: 'application/json' }),
+  );
+  await userEvent.click(await canvas.findByRole('button', { name: m.cite_export() }));
+  await userEvent.click(await canvas.findByRole('tab', { name: 'Chicago' }));
+}

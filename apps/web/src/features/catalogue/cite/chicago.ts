@@ -6,7 +6,7 @@ export type CheckedBibliography = NonNullable<ReturnType<typeof renderBibliograp
 export type NoteParts = { before: string; title: string; after: string };
 export type Wording = { title: string; shortAuthor?: string };
 export type EditionWording = { full?: Wording; short?: Wording };
-export type NoteOptions = Partial<Wording> & { full?: boolean };
+export type NoteOptions = Partial<Wording> & { full?: boolean; priorFullNote?: boolean };
 
 function names({ authors, source }: Book): Author[] {
   return authors ?? (source.csl?.type === 'book' ? source.csl.author : undefined) ?? [];
@@ -115,20 +115,19 @@ export function chicagoNote(
       title ? [mainTitle(title)] : [],
     );
   };
-  const rivals = repeated
-    ? checked.sources
-        .filter(
-          (other) =>
-            other.source.id !== source.id &&
-            other.source.csl?.type === 'book' &&
-            names(other).length > 0 &&
-            (same(byline(other, true), surname) || !structured || names(other).some((a) => 'literal' in a)),
-        )
-        .flatMap(titles)
-    : [];
+  // The first listed passage can also appear later in the manuscript.
+  const rivals = checked.sources
+    .filter(
+      (other) =>
+        other.source.id !== source.id &&
+        other.source.csl?.type === 'book' &&
+        names(other).length > 0 &&
+        (same(byline(other, true), surname) || !structured || names(other).some((a) => 'literal' in a)),
+    )
+    .flatMap(titles);
   const conflicts = (title: string) => rivals.some((other) => same(other, title));
   const ambiguous = [source.title, saved?.full?.title].some((t) => t && conflicts(mainTitle(t)));
-  const short = repeated && !ambiguous && !options.full;
+  const short = (repeated || options.priorFullNote === true) && !ambiguous && !options.full;
   const wording = short ? saved?.short : saved?.full;
   const who = short ? (structured ? surname : line(options.shortAuthor ?? wording?.shortAuthor ?? '')) : author;
   const title = line(
