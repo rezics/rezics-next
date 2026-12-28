@@ -97,3 +97,16 @@ export const replaceInput = v.strictObject({
     ),
   ),
 });
+
+export const planListInput = v.strictObject({
+  viewer: identity.viewer,
+  title: v.pipe(v.string(), v.maxLength(200)),
+  cursor: v.nullable(v.pipe(v.string(), v.nonEmpty(), v.maxLength(4096))),
+});
+export const planDestinationInput = v.strictObject({ viewer: identity.viewer, collectionId: id });
+export const appendInput = v.strictObject({
+  ...identity,
+  collectionId: id,
+  revision: v.pipe(revision, v.minValue(1)),
+  entry: v.strictObject({ subjectId: id, destination }),
+});

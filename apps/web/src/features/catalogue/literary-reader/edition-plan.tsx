@@ -186,6 +186,17 @@ function Review({
           locale={locale}
           title={books.map((book) => book.label).join(' / ')}
           beforeHandoff={verify}
+          comparison={{
+            labels: order.map((index) => {
+              const item = entries[index]!;
+              return [item.edition, item.row.position, item.row.label].filter(Boolean).join(' · ');
+            }),
+            // A failed refresh must not unmount an in-progress append or lose a pending receipt.
+            verify: async () => {
+              const fresh = await readEditionPlan(books, points, locale, new AbortController().signal);
+              return JSON.stringify(fresh) === JSON.stringify(entries);
+            },
+          }}
           stops={order.map((index) => {
             const item = entries[index]!;
             return {

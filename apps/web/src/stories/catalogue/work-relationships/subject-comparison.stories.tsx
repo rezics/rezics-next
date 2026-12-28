@@ -16,7 +16,7 @@ import { subjectHref } from '../../../subject/subject-href';
 import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import { classifySubjectInput } from '../../../subject/pasted-reference';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { prepareChapterPlans } from '../../../kernel/fake/a-chapter-plans';
+import { prepareChapterPlans, prepareExistingPlan } from '../../../kernel/fake/a-chapter-plans';
 import { interruptEditionContents } from '../../../kernel/fake/chapter-search';
 import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { longSerial, prepareLongSerial } from '../../../kernel/fixtures/classic-books';
@@ -427,6 +427,24 @@ export const ChapterSelection: Story = {
   name: 'Translations · compare one chapter with both entries numbered 3 as a member',
   render: () => editionContents(prepareComparisonPlan, 'Signed In'),
 };
+
+function extendPlan(scenario: Parameters<typeof prepareExistingPlan>[0]): Story {
+  function prepare() {
+    const requests = prepareStoryServerRequests();
+    const close = prepareClassicBookFixture();
+    const release = prepareExistingPlan(scenario, catalogueContributor);
+    return () => {
+      release();
+      close();
+      requests();
+    };
+  }
+  return { render: () => editionContents(prepare, 'Signed In') };
+}
+
+export const ExtendPrivatePlan = extendPlan('ready');
+export const InterruptedAppend = extendPlan('lost');
+export const ChangedDuringAppend = extendPlan('stale');
 
 export const OpenEditionPlan: Story = {
   name: 'Reading plan · reopen a downloaded Lantern Ships plan in Lists',

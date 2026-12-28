@@ -239,7 +239,7 @@ function validCollectionRevision(revision: number) {
   return Number.isSafeInteger(revision) && revision >= 1 && revision <= 2_147_483_647;
 }
 
-function memberReceipt(
+export function memberReceipt(
   result: LibraryFailure & { response?: Response },
   id: string,
   previousRevision?: number,
