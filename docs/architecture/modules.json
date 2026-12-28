@@ -3039,7 +3039,8 @@
         "apps/web/src/search/search-window/result-return.ts",
         "apps/web/src/search/use-collection-visit.ts",
         "apps/web/src/features/pages/relation-history-selection.tsx",
-        "apps/web/src/features/pages/work-question-domain.ts"
+        "apps/web/src/features/pages/work-question-domain.ts",
+        "apps/web/src/features/pages/book-order-labels.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -3933,7 +3934,8 @@
         "apps/web/src/zones/read-page.ts",
         "apps/web/src/features/catalogue/cited-fact.ts",
         "apps/web/src/features/catalogue/realm-source-choice.ts",
-        "apps/web/src/features/catalogue/source-fact-reading.tsx"
+        "apps/web/src/features/catalogue/source-fact-reading.tsx",
+        "apps/web/src/zones/book-editorial-registration.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -4493,7 +4495,8 @@
         "apps/web/src/shell/reading-tools.tsx",
         "apps/web/src/shell/secondary-navigation.tsx",
         "apps/web/src/subject/book-count-properties.ts",
-        "apps/web/src/subject/relation-summary.ts"
+        "apps/web/src/subject/relation-summary.ts",
+        "apps/web/src/knowledge/subject-discovery.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

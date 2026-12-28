@@ -8,7 +8,7 @@ selection must not become current simply because the same URL reappears.
 
 ## Route responsibilities
 
-The public Subject route loads the [Knowledge discovery panel](../../knowledge/discovery-panel.tsx)
+The public Subject route loads the [Knowledge discovery slot](../../knowledge/subject-discovery.tsx)
 directly. Its query admission, original visit and return link stay with Knowledge. Private document
 authoring belongs to the workspace. [Candidate review](./subject-candidate-curation.tsx) keeps its
 current reader and contribution transport on the Subject. Visitors and members share the proposal heading, entry
