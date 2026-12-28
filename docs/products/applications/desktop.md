@@ -167,6 +167,19 @@ leaving the page. If you cancel, request the file again.
 For a research CSV, use **Keep a copy** first. The JSON includes the whole table, even rows
 outside the filter. Open it in a browser and choose **Export CSV**.
 
+## Take dates and a reading list with you
+
+In [Loans → Calendar](../../library/loans.md#taking-due-dates-to-a-personal-calendar),
+check each loan reference even when the dates match. In [Reading dates](../../library/collections.md#a-calendar-for-selected-readings),
+use **Review plan** for several readings. The first date names the file.
+For a Realm, include the meetings you want in the agenda on **About**.
+Save the `.ics` file and choose a private calendar when importing it. If a due date
+or meeting changes, check the earlier entry yourself. The file cannot update it.
+
+Choose **Download Markdown** for a [complete public list](../../library/portability.md#collection-exports)
+when you want title links without notes. In Research use the public citation list
+to keep the precise revisions and locations. Check the saved file before leaving.
+
 ## Save a text file
 
 Keep the window active until **Save** opens. Choose a private folder and check the file
