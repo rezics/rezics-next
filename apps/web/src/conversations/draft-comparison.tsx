@@ -66,22 +66,27 @@ async function recheck(accountId: string, pick: DraftPick, signal: AbortSignal):
 type Problem = { pick: DraftPick; reason: Failure };
 type Review = { picks: DraftPick[]; answers?: [Reading, Reading]; problems?: Problem[] };
 
-export function RemoveChoice({ pick, remove }: { pick: DraftPick; remove: () => void }) {
+export function RemoveChoice({ pick, remove, paired }: { pick: DraftPick; remove: () => void; paired?: boolean }) {
   const label = choiceLabel(pick) + ' · ' + pick.title + ' · “' + pick.phrase + '”';
   return (
     <Button
       type="button"
-      className="ui-control min-w-0 max-w-full shrink"
+      className={
+        'ui-control min-w-0 max-w-full shrink' +
+        (paired ? ' max-sm:h-auto max-sm:w-full max-sm:justify-between max-sm:px-3 max-sm:py-1.5' : '')
+      }
       variant="secondary"
       aria-label={m.library_copy_compare_remove() + ' · ' + label}
       title={label}
       onClick={remove}
     >
-      <span className="shrink-0">
-        {pickNumber(pick)} · #{pick.turn + 1}
-        {pick.total > 1 && ' · ' + (pick.occurrence + 1) + '/' + pick.total}
+      <span className={'flex min-w-0 gap-x-1.5' + (paired ? ' max-sm:flex-col max-sm:items-start' : '')}>
+        <span className="max-w-full truncate">
+          {pickNumber(pick)} · #{pick.turn + 1}
+          {pick.total > 1 && ' · ' + (pick.occurrence + 1) + '/' + pick.total}
+        </span>
+        <bdi className="min-w-0 max-w-36 truncate max-sm:max-w-full">“{pick.phrase}”</bdi>
       </span>
-      <bdi className="max-w-36 truncate">“{pick.phrase}”</bdi>
       <X aria-hidden />
     </Button>
   );
@@ -107,6 +112,7 @@ export function DraftChoices({
   const controller = useRef<AbortController | null>(null);
   const destination = useRef<{ pick: DraftPick; excerpt?: MatchExcerpt } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const restoreTrigger = useRef(false);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
     if (picks.length === 2) trigger.current?.focus({ preventScroll: true });
@@ -139,21 +145,28 @@ export function DraftChoices({
   }
   function close() {
     controller.current?.abort();
+    // The dialog may resolve focus after its completion callback releases the excerpt.
+    restoreTrigger.current = !destination.current;
     setOpen(false);
   }
   return (
     <>
       {!!picks.length && (
-        <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-background py-2">
+        <div
+          className={
+            'sticky top-[var(--shell-header-height,0px)] z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-background py-2' +
+            (picks.length === 2 ? ' max-sm:grid max-sm:grid-cols-2 max-sm:gap-2' : '')
+          }
+        >
           {picks.map((pick) => (
-            <RemoveChoice key={pick.draftId} pick={pick} remove={() => remove(pick)} />
+            <RemoveChoice paired={picks.length === 2} key={pick.draftId} pick={pick} remove={() => remove(pick)} />
           ))}
           {picks.length === 1 ? (
             <p role="status" className={help}>
               {m.conversation_lookup_choose()}
             </p>
           ) : (
-            <Button type="button" ref={trigger} onClick={compare}>
+            <Button className="max-sm:col-span-2" type="button" ref={trigger} onClick={compare}>
               <GitCompare aria-hidden />
               {m.conversation_lookup_compare()}
             </Button>
@@ -170,7 +183,7 @@ export function DraftChoices({
           onOpenChange={(visible) => {
             if (!visible) close();
           }}
-          finalFocus={() => (destination.current ? false : (trigger.current ?? false))}
+          finalFocus={() => (restoreTrigger.current ? (trigger.current ?? false) : false)}
           onOpenChangeComplete={(visible) => {
             if (visible) return;
             controller.current = null;
