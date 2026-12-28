@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { editionCorrectionSummary } from '../subject/reader';
+import { subjectHref } from '../subject/subject-href';
 import { exactRevisionHref, replySelector } from './exact-revision-href';
 import { checkReplyEvidence, type ReplyEdition, type ReplyEvidence } from './reply-evidence';
 
