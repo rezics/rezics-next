@@ -14,7 +14,6 @@ mock.module('../src/library/follow-actions', () => ({
     targetId: data.targetId,
     edge: { state: 'ready', following: false },
   }),
-  readFollowState: async () => ({ state: 'unavailable' }),
   setFollow: async ({ data }: { data: FollowWriteInput }) => {
     writes.push(data);
     return { ok: false, reason: 'unavailable' };

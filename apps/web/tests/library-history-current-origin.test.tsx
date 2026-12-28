@@ -50,9 +50,6 @@ mock.module('../src/library/activity/logs/logs-server', () => ({
   },
 }));
 mock.module('../src/library/follow-actions', () => ({
-  readFollowState: () => {
-    throw new Error('Production must use the same-reader viewer envelope');
-  },
   readCurrentFollowState: ({ data }: { data: { targetId: string } }) => {
     const call = { ...deferred<CurrentFollowState>(), targetId: data.targetId };
     edges.push(call);
@@ -70,7 +67,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
 const { createRoot } = await import('react-dom/client');
 const { CurrentViewerMineFollowingPage } = await import('../src/library/mine-following-page');
 const { MyLogsCurrentViewer } = await import('../src/library/activity/logs/my-logs-page');
-const { FollowTargetControl, followStateQuery } = await import('../src/library/follow-target-control');
+const { FollowTargetControl, followStateKey } = await import('../src/library/follow-target-control');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
@@ -471,7 +468,7 @@ test('observed suspended address/target ABA cannot revive retained callers or po
   expect(freshEdge).not.toBe(oldEdge);
   await settle(oldEdge, { subject: 'A', targetId, edge: { state: 'ready', following: true } });
   await settle(oldWrite, { ok: true, following: false });
-  expect(client.getQueryData(followStateQuery('A', targetId).queryKey)).toBeUndefined();
+  expect(client.getQueryData(followStateKey('A', targetId))).toBeUndefined();
   await settle(freshEdge, { subject: 'A', targetId, edge: { state: 'ready', following: true } });
   expect(host.textContent).toContain(m.library_following());
 });

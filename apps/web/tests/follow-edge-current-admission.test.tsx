@@ -36,7 +36,6 @@ mock.module('../src/kernel/exposure', () => ({
   operationIsAdmitted: (operation: string, grants: string[]) => grants.includes(operation),
 }));
 mock.module('../src/library/follow-actions', () => ({
-  readFollowState: async () => ({ state: 'unavailable' }),
   readCurrentFollowState: ({ data }: { data: { targetId: string } }) => {
     if (actualRead) return actualRead(data.targetId);
     const call = { ...deferred<CurrentFollowState>(), targetId: data.targetId };
@@ -70,7 +69,7 @@ function installViewer(identity: ReturnType<typeof viewer>) {
 }
 const { loadCurrentFollowState } = await import('../src/library/follow-records');
 const { prepareSession } = await import('../src/session/request');
-const { FollowTargetControl, followStateQuery } = await import('../src/library/follow-target-control');
+const { FollowTargetControl, followStateKey } = await import('../src/library/follow-target-control');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const previousLocale = getLocale();
@@ -248,10 +247,10 @@ test('the mounted control rejects replacement credentials even for an actually a
   expect(calls).toHaveLength(1);
   expect(host.textContent).toContain(m.library_follow_unavailable());
   expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.library_follow())).toBe(false);
-  expect(client.getQueryData(followStateQuery('alice', firstTarget).queryKey)).toBeUndefined();
+  expect(client.getQueryData(followStateKey('alice', firstTarget))).toBeUndefined();
   await click(m.library_follow_unfollow());
   await settle(writes[0]!, { ok: true, following: false });
-  expect(client.getQueryData(followStateQuery('alice', firstTarget).queryKey)).toBeUndefined();
+  expect(client.getQueryData(followStateKey('alice', firstTarget))).toBeUndefined();
   expect(host.textContent).toContain(m.library_follow_unavailable());
   await replace(() => installViewer(viewer('bob')));
   expect(calls).toHaveLength(2);
@@ -260,7 +259,7 @@ test('the mounted control rejects replacement credentials even for an actually a
 });
 
 test('read admission ABA retires accepted data and old result/error/finally without blocking a fresh read', async () => {
-  client.setQueryData(followStateQuery('alice', firstTarget).queryKey, { state: 'ready', following: true });
+  client.setQueryData(followStateKey('alice', firstTarget), { state: 'ready', following: true });
   await paint();
   expect(reads).toHaveLength(1);
   expect(host.textContent).not.toContain(m.library_following());
@@ -349,13 +348,13 @@ test('closed or revoked read admission retains independently admitted DELETE and
   });
   expect(reads).toHaveLength(2);
   await settle(writes[0]!, { ok: true, following: false });
-  expect(client.getQueryData(followStateQuery('alice', firstTarget).queryKey)).toBeUndefined();
+  expect(client.getQueryData(followStateKey('alice', firstTarget))).toBeUndefined();
   expect(host.textContent).not.toContain(m.library_following());
   await settle(reads[1]!, page());
   expect(button(m.library_follow_unfollow()).disabled).toBe(false);
   await click(m.library_follow_unfollow());
   await settle(writes[1]!, { ok: true, following: false });
-  expect(client.getQueryData(followStateQuery('alice', firstTarget).queryKey)).toEqual({
+  expect(client.getQueryData(followStateKey('alice', firstTarget))).toEqual({
     state: 'ready',
     following: false,
   });
@@ -394,7 +393,7 @@ test('supplied edges do no reads and uncertain retry retains exact intent throug
   expect(oldRemoved).toBe(0);
   expect(currentRemoved).toBe(1);
   expect(reads).toHaveLength(0);
-  expect(client.getQueryData(followStateQuery('alice', firstTarget).queryKey)).toEqual({
+  expect(client.getQueryData(followStateKey('alice', firstTarget))).toEqual({
     state: 'ready',
     following: false,
   });

@@ -36,11 +36,6 @@ mock.module('../src/library/follow-actions', () => ({
       edge,
     }));
   },
-  readFollowState: ({ data }: { data: { targetId: string } }) => {
-    const call = { ...deferred<FollowState>(), targetId: data.targetId };
-    reads.push(call);
-    return call.promise;
-  },
   setFollow: ({ data, headers }: { data: FollowWriteInput; headers: Record<string, string> }) => {
     const call = { ...deferred<FollowWriteResult>(), input: data, csrfToken: headers['X-CSRF-Token']! };
     writes.push(call);
@@ -53,7 +48,7 @@ const { QueryClient } = await import('@tanstack/react-query');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const viewerExposure = await import('../src/kernel/viewer-exposure');
 const { browserObservation } = await import('../src/reader/lifetime/index');
-const { FollowTargetControl, followStateQuery } = await import('../src/library/follow-target-control');
+const { FollowTargetControl, followStateKey } = await import('../src/library/follow-target-control');
 const { FollowControl } = await import('../src/library/follow-control');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -115,7 +110,7 @@ const settle = <T,>(call: ReturnType<typeof deferred<T>>, value: T) =>
     await tick();
   });
 const cached = (subject = 'viewer-one', targetId = firstTarget) =>
-  client.getQueryData(followStateQuery(subject, targetId).queryKey);
+  client.getQueryData(followStateKey(subject, targetId));
 const observedCache = (subject: string, targetId = firstTarget) =>
   client
     .getQueriesData<FollowState>({ queryKey: ['follow-state', subject, targetId] })

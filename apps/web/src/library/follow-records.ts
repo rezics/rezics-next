@@ -42,21 +42,6 @@ export async function loadCurrentFollowState(
   }
 }
 
-export async function loadFollowState(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  targetId: string,
-): Promise<FollowState> {
-  try {
-    if (await prepareSession(request, sessionEnv)) return { state: 'signed-out' };
-    const authorization = viewerCredential(request);
-    return authorization ? readFollowRecord(client, targetId, authorization) : { state: 'signed-out' };
-  } catch {
-    return { state: 'unavailable' };
-  }
-}
-
 /** DELETE retains the supplied own-edge identity and never probes target readability first. */
 export async function writeFollowRecord(
   client: KernelClient,

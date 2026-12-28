@@ -7,7 +7,7 @@ import type { SessionStore } from '../src/session/store';
 
 import { loadMineFollowingPage, unfollowFollow } from '../src/library/mine-following';
 import type { MineFollowingPage } from '../src/library/mine-following';
-import { loadFollowState, writeFollowRecord, type FollowWriteInput } from '../src/library/follow-records';
+import { loadCurrentFollowState, writeFollowRecord, type FollowWriteInput } from '../src/library/follow-records';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -291,8 +291,8 @@ test('Following management has a genuine discovery destination after the last un
   const originalFollowActions = { ...(await import('../src/library/follow-actions')) };
   mock.module('../src/library/follow-actions', () => ({
     ...originalFollowActions,
-    readFollowState: ({ data }: { data: { targetId: string } }) =>
-      loadFollowState(client, pageRequest('/en/library/following'), env, data.targetId),
+    readCurrentFollowState: ({ data }: { data: { targetId: string } }) =>
+      loadCurrentFollowState(client, pageRequest('/en/library/following'), env, data.targetId),
     setFollow: ({ data, headers }: { data: FollowWriteInput; headers: Record<string, string> }) => {
       expect(headers['X-CSRF-Token']).toBe(csrfToken);
       return writeFollowRecord(client, pageRequest('/en/library/following', 'POST', true), env, data);
