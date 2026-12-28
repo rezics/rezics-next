@@ -9,7 +9,7 @@ test('protocol retention registers and dispatches one bounded batch through the 
     import assert from 'node:assert/strict';
     import { DBOS } from '@dbos-inc/dbos-sdk';
     import { Pool } from 'pg';
-    import { composeWork } from '../kernel/src/work/registry.ts';
+    import { composeWork } from '../kernel/src/composition/work.ts';
     import { createWorkClient } from '../kernel/src/work/client.ts';
     import { websiteMaintenanceModule, WEBSITE_MAINTENANCE_WORKFLOW } from './src/website-maintenance.ts';
     import { pruneExpiredProtocolState } from './src/protocol-maintenance.ts';

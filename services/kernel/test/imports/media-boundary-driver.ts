@@ -26,7 +26,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { DBOSExecutor } from '@dbos-inc/dbos-sdk/internal/dbos-executor';
 import { globalParams } from '@dbos-inc/dbos-sdk/internal/utils';
 import { wfQueueRunner, type WorkflowQueue } from '@dbos-inc/dbos-sdk/internal/wfqueue';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { contentWorkWorkflowId } from '../../src/content/work-contract.ts';
 import { withConnection } from '../../src/database/pool.ts';

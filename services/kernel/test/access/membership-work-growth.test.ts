@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { createMembershipWorkPorts, enqueueMembership, registerAccounts } from '../../src/access/membership-work.ts';
 import { createLifecycleInternals, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { derivedId, newId, routeOf } from '../../src/route/route.ts';

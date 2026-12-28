@@ -16,7 +16,7 @@ import { effectWorkflowId, relayEffects } from '../../src/events/effects.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { LOCATOR_EFFECTS_QUEUE, WORK_QUEUES } from '../../src/work/queues.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 
 const locatorEffect = 'test_erasure_locator';

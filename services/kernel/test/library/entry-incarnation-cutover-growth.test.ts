@@ -10,7 +10,7 @@ import {
 } from '../../src/library/work-module.ts';
 import { ENTRY_RETENTION_SCHEDULE } from '../../src/library/entry-due-work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { accountToken } from '../support/admitted-access.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import {

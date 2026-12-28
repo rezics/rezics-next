@@ -20,7 +20,7 @@ import { problemResponse } from '../../src/http/problem.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { KERNEL_WORK_MODULES } from '../support/default-work-modules.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { projectBatch } from '../../src/events/log.ts';
 import { deletePersona } from '../support/account-deletion.ts';

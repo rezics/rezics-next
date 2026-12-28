@@ -18,7 +18,8 @@ import { effectsRelay, effectWorkflowId, type Effect } from '../../src/events/ef
 import { BATCH_ENVELOPES, readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork, type WorkModule } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
+import type { WorkModule } from '../../src/work/registry.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';

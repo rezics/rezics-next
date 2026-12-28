@@ -252,16 +252,6 @@ export type RoutePort = {
   partitionOf(route: number): number;
 };
 
-export type AuthorizationPort = {
-  create(deps: {
-    pool: WorkPool;
-    client: WorkSdkClient;
-    env: Readonly<Record<string, string | undefined>>;
-    clock: WorkClock;
-    receiptKeys?: unknown;
-  }): WorkAuthorization;
-};
-
 export type EffectsPort = {
   identityFxName: string;
   bindIdentityOriginal(effect: WorkEffect, deps: { pool: WorkPool; client: WorkSdkClient }): WorkEffect;
@@ -309,7 +299,6 @@ export type WorkApplicationPorts = {
   readonly operational: OperationalPort;
   readonly selectedAssociation: SelectedAssociationPort;
   readonly route: RoutePort;
-  readonly authorization: AuthorizationPort;
   readonly effects: EffectsPort;
   readonly historyRegistry: HistoryRegistryPort;
   readonly kindConsent: KindConsentPort;
@@ -327,7 +316,7 @@ export type WorkComposeOptions = {
   client: WorkSdkClient;
   env?: Readonly<Record<string, string | undefined>>;
   clock?: WorkClock;
-  receiptKeys?: unknown;
+  createAuthorization(): WorkAuthorization;
 };
 
 export type WorkRegistrationContext = {

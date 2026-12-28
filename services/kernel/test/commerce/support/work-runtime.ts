@@ -1,4 +1,4 @@
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { createPool } from '../../../src/database/pool.ts';
 import { createCommerceWork } from '../../../src/commerce/work.ts';

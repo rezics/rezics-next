@@ -4,7 +4,7 @@ import { createCollectionCommands } from '../../src/library/collections.ts';
 import { readCollection } from '../../src/library/collection-store.ts';
 import { pageDueMemberDeletions, type DueMemberDeletionKey } from '../../src/library/member-retention.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { libraryWorkModule } from '../../src/library/work-module.ts';
 import { accountToken } from '../support/admitted-access.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';

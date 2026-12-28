@@ -192,11 +192,6 @@ function fakePorts(overrides: Partial<WorkApplicationPorts> = {}): WorkApplicati
       routeOf: () => 0,
       partitionOf: () => 0,
     },
-    authorization: {
-      create() {
-        return { access: {}, readConsent: {} };
-      },
-    },
     effects: {
       identityFxName: 'agent_verification_reversal',
       bindIdentityOriginal(effect) {
@@ -249,7 +244,12 @@ test('Work application enqueues, registers and retires against fake ports', asyn
         },
       },
     ],
-    { databaseUrl: 'postgres://work', pool: {}, client: {} },
+    {
+      databaseUrl: 'postgres://work',
+      pool: {},
+      client: {},
+      createAuthorization: () => ({ access: {}, readConsent: {} }),
+    },
   );
   await runtime.launch();
   await runtime.shutdown();
@@ -331,7 +331,12 @@ test('Work compose refuses a duplicate module without native SDK', async () => {
   const application = createWorkApplication(fakePorts());
   const duplicate = { name: 'dup', register() {} };
   await expect(
-    application.compose([duplicate, duplicate], { databaseUrl: 'postgres://work', pool: {}, client: {} }),
+    application.compose([duplicate, duplicate], {
+      databaseUrl: 'postgres://work',
+      pool: {},
+      client: {},
+      createAuthorization: () => ({ access: {}, readConsent: {} }),
+    }),
   ).rejects.toBeInstanceOf(WorkCompositionError);
 });
 

@@ -5,7 +5,8 @@ import { systemClock, type KernelClock } from '../../src/clock.ts';
 import type { KernelDependencies } from '../../src/http/kernel.ts';
 import { readWorkerConfig, startWorker, type WorkerConfig } from '../../src/worker.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork, type WorkContext, type WorkModule, type WorkOptions } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
+import type { WorkContext, WorkModule, WorkOptions } from '../../src/work/registry.ts';
 
 test('HTTP and worker composition expose the same trusted clock type', () => {
   expectTypeOf<KernelDependencies['clock']>().toEqualTypeOf<KernelClock | undefined>();

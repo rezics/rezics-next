@@ -5,7 +5,7 @@ import { createPersonalLabelCommands } from '../../src/library/label-commands.ts
 import { purgeLabelRetentionPage } from '../../src/library/label-retention.ts';
 import { libraryWorkModule, LABEL_RETENTION_SCHEDULE } from '../../src/library/work-module.ts';
 import { ENTRY_RETENTION_SCHEDULE } from '../../src/library/entry-due-work.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';

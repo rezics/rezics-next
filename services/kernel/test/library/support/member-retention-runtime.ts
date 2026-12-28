@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createPool } from '../../../src/database/pool.ts';
 import { libraryWorkModule } from '../../../src/library/work-module.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { observeRetentionQueries } from '../entry-retention-worker-runtime.ts';
 
 // Each test owns this child and its streams. No SDK reset or unrelated executor is touched.

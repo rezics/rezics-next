@@ -9,7 +9,7 @@ import { createApp } from '../../src/http/app.ts';
 import { declareKernelWriteRates } from '../../src/http/write-rate-routes.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { commerceWorkModule } from '../../src/commerce/work-module.ts';
 import { checkGrowth, type GrowthDatabase, type GrowthReport } from '../support/growth.ts';
 import { nativeAnchorFixture, type NativeAnchorFixture } from './support/checkout-anchor.ts';

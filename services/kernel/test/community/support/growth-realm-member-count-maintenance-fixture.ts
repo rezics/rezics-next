@@ -10,7 +10,7 @@ import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { newId, partitionOf } from '../../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { openGrowthDatabase, seed, type Population } from '../../support/growth.ts';
 import { productionActions } from '../../support/production-actions.ts';
 import { createProductionAccess } from '../membership-fixture.ts';

@@ -4,7 +4,7 @@ import { installNativeHistoryPreload } from '../../src/composition/preload.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { libraryWorkModule } from '../../src/library/work-module.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { routeOf } from '../../src/route/route.ts';
 import type { DueEntryDeletionKey } from '../../src/library/entry-due-store.ts';
 import { accountToken } from '../support/admitted-access.ts';

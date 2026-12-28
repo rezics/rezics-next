@@ -3,7 +3,7 @@ import pg from 'pg';
 import { LifecycleDeniedError } from '../../../src/access/lifecycle-20261025094010-command.ts';
 import { enqueueIntent, runOperationalTransaction } from '../../../src/command/operational.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 
 const databaseUrl = process.env.DATABASE_URL!;
 const pool = new pg.Pool({ connectionString: databaseUrl });

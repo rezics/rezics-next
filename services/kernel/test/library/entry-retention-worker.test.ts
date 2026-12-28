@@ -3,7 +3,7 @@ import pg from 'pg';
 import { libraryWorkModule } from '../../src/library/work-module.ts';
 import { ENTRY_RETENTION_SCHEDULE, ENTRY_RETENTION_SWEEP_WORKFLOW } from '../../src/library/entry-due-work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { testReceiptKeys, testReceiptKeysEnv } from '../support/receipt-keys.ts';
 import {

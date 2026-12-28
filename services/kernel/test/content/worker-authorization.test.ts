@@ -17,7 +17,8 @@ import * as moderationDirectoryWork from '../../src/content/moderation-directory
 import * as reportLocatorWork from '../../src/content/report-locator-work.ts';
 import * as relays from '../../src/content/relays.ts';
 import * as work from '../../src/content/work.ts';
-import { createWorkerAuthorization, type WorkerAuthorization } from '../../src/work/authorization.ts';
+import { createWorkerAuthorization } from '../../src/work/authorization.ts';
+import type { WorkerAuthorization } from '../../src/work/registry.ts';
 import type { WorkClient } from '../../src/work/client.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkContext } from '../../src/work/registry.ts';

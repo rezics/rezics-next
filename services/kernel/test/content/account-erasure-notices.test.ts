@@ -18,7 +18,7 @@ import { eraseAccountNoticesPage } from '../../src/content/notices.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { effectsRelay } from '../../src/events/effects.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { nativeFixture } from '../access/native-account-bindings-fixture.ts';

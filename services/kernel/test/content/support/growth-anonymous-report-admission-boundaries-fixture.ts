@@ -18,7 +18,7 @@ import { createKernel } from '../../../src/http/kernel.ts';
 import { anonymousCommandTarget } from '../../../src/command/request.ts';
 import { newId, partitionOf } from '../../../src/route/route.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { openGrowthDatabase, seed, type Population, type Row } from '../../support/growth.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';

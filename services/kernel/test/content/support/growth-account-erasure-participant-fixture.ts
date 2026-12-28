@@ -23,7 +23,7 @@ import type { CloudEvent } from '../../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { accountDeletionRuntime, deletePersona, drainEffects } from '../../support/account-deletion.ts';
 import { growthWorkflowClient } from '../../support/growth-capture.ts';
 import { checkGrowth, assertGrowthAccessPaths, openGrowthDatabase, seed } from '../../support/growth.ts';
