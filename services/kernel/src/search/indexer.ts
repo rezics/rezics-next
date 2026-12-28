@@ -15,7 +15,7 @@ import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { Relay } from '../events/relays.ts';
 import { isScheduledRelay } from '../events/scheduled-checkpoints.ts';
 import type { BookBirthAdmission } from './discovery-book-dispatch.ts';
-import { settleRelayInputs } from '../events/relay-transport.ts';
+import { settleRelayInputs } from '../events/relay-inputs.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation } from './document.ts';
 import { SEARCH_IDENTITY_WRITER_CHUNK } from './contract/indexing.ts';

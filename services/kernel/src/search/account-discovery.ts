@@ -25,7 +25,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
 import { isPostgresServerError, isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
-import { awaitRelayTransport, settleRelayInputs } from '../events/relay-transport.ts';
+import { awaitRelayTransport } from '../events/relay-transport.ts';
+import { settleRelayInputs } from '../events/relay-inputs.ts';
 import { isScheduledRelay } from '../events/scheduled-checkpoints.ts';
 import { createBookIndexSourceAdmission, readCreditIndexSnapshot } from './credit-index.ts';
 import {
