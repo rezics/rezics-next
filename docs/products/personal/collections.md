@@ -121,6 +121,26 @@ Check the current reading before the meeting. If it moved, open it and save
 again to keep the new date. If the host removed it, you can still read your
 question or forget the saved reading. You can keep up to 12 across all guides.
 
+### Take a question to another browser
+
+Choose **Review a private copy** under **My progress and question**. This works
+even if all 12 slots are full. If you edited an answer or the host changed the
+assignment, choose **Use the earlier saved version** to keep the original.
+You can also open an old entry in **Saved readings** and make a copy there.
+
+Check the day, chapter and completion. **Include my question** starts off.
+Choose **Download preparation (.json)** and keep the file somewhere safe.
+Anyone with it can read its contents. Check the downloaded copy before
+forgetting a saved reading to make room. Downloading leaves your saves intact.
+
+In the other browser, choose **Open a preparation file** in Lists or the
+guide’s **Reading dates**. Choose the file and **Check current reading**.
+Compare the old and current dates. Select **Include my question** again to
+save the text on this browser. If an answer already exists for that assignment,
+you can append a new question that fits. An earlier completion does not count
+for a different chapter. If the entry is unavailable, you can still read the
+file. To send dates to the group, use the calendar download.
+
 ## Choose a list that updates itself
 
 Built-in Library views follow your records. A manual syllabus keeps the order you gave it.

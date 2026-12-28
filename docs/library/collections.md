@@ -223,6 +223,26 @@ save to accept changes. Preserve completion on a date change, clear the proposed
 checkmark for a changed chapter and keep a changed target separate. Nothing
 here writes Library progress, confirms attendance or joins a discussion.
 
+#### Carry one preparation between browsers
+
+[Review a private copy](../research/product-visits/clubcopy.md) works on the
+current draft or one earlier browser save, including a withdrawn entry.
+The [version 1 file](../../apps/web/src/library/collections/reader/collection-public-reading/session-file.ts)
+is UTF-8 JSON up to 64 KiB. It contains one saved-reading shape with the
+question omitted unless the reader opts in. Leave the host’s prompt, account,
+discussion, calendar and navigation data out. A download request never evicts
+a save or marks a draft as saved.
+
+Lists accepts a file even in an empty browser. Inside Reading dates the guide
+must match. Preview locally before checking the public guide and occurrence
+by ID. Check again before writing. Use the live typed target and current
+assignment. Stop on lost access or a different target. Review intervening
+changes to the assignment or local save. A date change can retain completion.
+A changed chapter can take only an explicitly selected question. For an existing
+save, append only a new question to the same current assignment within the
+500-character limit. Keep the local completion. Never replace another reading
+to make room. A file confers no authority and future edits do not update it.
+
 #### A calendar for selected readings
 
 In **Reading dates**, check up to 12 entries across date pages, then **Review plan**.
