@@ -12,7 +12,7 @@ import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { OverviewContext } from '../pages/overview-context';
 import { OverviewHeading } from '../pages/overview-section';
 import type { WorkConnectionsProps } from '../pages/semantic-render-port';
-import { isRecord, spoilerLevel, type Snak } from '../pages/shared';
+import { fieldLabel, isRecord, pageText, spoilerLevel, type Snak } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';
 import { loadSubjectConnections } from '../pages/subject-connections-query';
 import { connectionReturn, createConnectionWindow, type ConnectionRead } from '../pages/subject-connections-window';
@@ -55,11 +55,13 @@ function Occurrence({
   profile,
   selected,
   keep,
+  inSheet,
 }: {
   row: WorkOccurrence;
   origin: string;
   profile: Props;
   selected?: boolean;
+  inSheet?: boolean;
   keep?: { sheet: ReturnType<typeof useCueSheet>; point: CuePoint } | undefined;
 }) {
   const { locale, release, spoiler = 0 } = profile;
@@ -187,8 +189,9 @@ function Occurrence({
       </div>
     </>
   );
+  const Container = inSheet ? 'div' : 'li';
   return (
-    <li className="min-w-0 py-1">
+    <Container className="min-w-0 py-1">
       {spoilerLevel(row.statement) > spoiler ? (
         <SpoilerBlur
           defer
@@ -201,7 +204,7 @@ function Occurrence({
       ) : (
         content
       )}
-    </li>
+    </Container>
   );
 }
 
@@ -259,14 +262,16 @@ function Reading(props: Scope) {
   const here = snapshot.visit?.sections.relations;
   const page = snapshot.pages?.relations;
   const busy = snapshot.pending.size > 0 || (!snapshot.failure && !snapshot.visit);
-  const rows = here?.stream.key === selected.key ? workOccurrences(id, here) : undefined;
+  const [retiredReading, retireReading] = useState<string>();
+  const retired = !!here?.reading && here.reading === retiredReading;
+  const rows = !retired && here?.stream.key === selected.key ? workOccurrences(id, here) : undefined;
   const region = useRef<HTMLDivElement>(null);
   const restore = useRef(resume);
   const retry = useRef<HTMLButtonElement>(null);
   const cue = selected.property === 'rezics:usesMusic' && (!selected.inbound || props.scenes);
   const sheet = useCueSheet(props, !!cue);
   const failed = snapshot.failure ?? (here && !here.section.ok ? here.section.status : undefined);
-  const changed = failed === 409 || failed === 400;
+  const changed = retired || failed === 409 || failed === 400;
   const retryable = cue && !changed && !!page?.failed;
   useEffect(() => {
     const target = restore.current;
@@ -293,15 +298,33 @@ function Reading(props: Scope) {
   }, [busy, cue, here, retryable]);
   const body = here?.section.ok ? here.section.body : undefined;
   const catchingUp = isRecord(body?.freshness) && body.freshness.caught_up === false;
+  const cursor = page?.history[page.index]?.cursor;
+  // A new disclosure decision also applies to the same visible window behind the sheet.
+  const review: ConnectionRead = async (address, signal) => {
+    const request = address.selection?.relations;
+    const read = props.read ?? production;
+    if (!here?.reading || address.id !== id || request?.stream !== here.stream.key || request.cursor !== cursor)
+      return read(address, signal);
+    let current: string | undefined;
+    try {
+      const result = await read(address, signal);
+      const window = result.ok && result.id === id && result.sections.relations;
+      if (window && window.section.ok) current = window.reading;
+      return result;
+    } finally {
+      if (!signal.aborted && visit.snapshot().visit?.sections.relations === here)
+        retireReading(current === here.reading ? undefined : here.reading);
+    }
+  };
   function keep(row: WorkOccurrence) {
     if (!here?.reading || catchingUp || spoilerLevel(row.statement) > (props.spoiler ?? 0)) return;
-    const cursor = page?.history[page.index]?.cursor;
     const point = {
       holder: row.holder,
       statement: row.statement.id,
       inbound: selected.inbound,
       target: selected.inbound ? id : row.id,
       reading: here.reading,
+      page: page?.page ?? 1,
       ...(cursor && { cursor }),
     };
     if (cueFragment(point) !== '#connections') return { sheet, point };
@@ -421,17 +444,24 @@ function Reading(props: Scope) {
           <CueSheet
             scope={props}
             sheet={sheet}
-            read={props.read ?? production}
+            read={review}
             render={({ row, source }, point) => {
+              const labels = props.release?.types[source.type]?.labels;
+              const kind = labels && fieldLabel(pageText(labels, locale), locale);
               const origin = address(props, source.id, source.label) + cueFragment(point);
               return (
                 <>
-                  <a className={link + ' text-sm'} href={origin}>
-                    {source.label || m.subject_value_unlabelled({}, o)}
-                  </a>
-                  <ol>
-                    <Occurrence row={row} profile={{ ...props, ...source }} origin={origin} />
-                  </ol>
+                  <div className="flex flex-wrap items-center gap-x-3 text-sm">
+                    <a className={link} href={origin}>
+                      {source.label || m.subject_value_unlabelled({}, o)}
+                    </a>
+                    {kind && (
+                      <span className="text-muted-foreground" lang={kind.lang ?? undefined}>
+                        {kind.text}
+                      </span>
+                    )}
+                  </div>
+                  <Occurrence inSheet row={row} profile={{ ...props, ...source }} origin={origin} />
                 </>
               );
             }}
@@ -533,6 +563,7 @@ function Reading(props: Scope) {
               variant="outline"
               onClick={() => {
                 if (cue) restore.current = { stream: selected.key };
+                retireReading(undefined);
                 void visit.load('relations', { stream: selected.key });
               }}
             >

@@ -63,6 +63,30 @@ Each requested [release window](#music-edition-cost) checks a single holder and 
 against its current rows. The inverse cursor never becomes a forward cursor. Neither
 list scans other pages to find a match.
 
+## Keep a cue sheet
+
+Choose **Keep in tab** beside an occurrence in **Music used** or **Where this
+recording is used**. Open **Cue sheet** in either list to revisit up to six
+credits in selection order. Two uses of one recording stay separate. Read their
+times, versions and citations before opening either title. The sheet flags a
+shared recording ID and distinguishes different recordings with identical titles.
+A composition can stay on the sheet while the recording remains unknown.
+Open an identified recording
+to [check its releases](#trace-a-scene-to-an-edition). [Worked comparison](../research/product-visits/cuesheet.md)
+
+Opening the sheet or retrying checks each distinct selected window once, in
+sequence. The [per-window bounds](#lookup-cost) apply, with at most six reads
+and no automatic continuation. A changed page requires **Use current credit**
+for the same holder, statement and target. A missing, hidden or unreadable credit
+keeps a removable position without prior details. Retry or return to the list to
+choose a different entry. Restart the current list if its own page changed during
+review. **Remove** affects only this selection.
+
+Only explicit choices write to tab session storage, scoped by reader or guest,
+Context, Realm, language and definitions. The sheet keeps identifiers, direction,
+reading, page number and optional cursor. It stores no labels, evidence or
+spoiler reveals. If tab storage is blocked the list still works without saving changes.
+
 ## Imported albums and their editions
 
 Use the [imported profile rules](imports.md#imported-music-and-screen-profiles) to distinguish

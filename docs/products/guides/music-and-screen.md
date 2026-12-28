@@ -38,6 +38,13 @@ If the same take plays twice, you may need the next page to find the second use.
 **Return to the source page** brings you back to the recording. Expand the list
 to compare more uses. A matching track title alone cannot identify the take.
 
+## Revisit several scenes
+
+Choose **Keep in tab** beside a scene. Open **Cue sheet** from either music list
+to check up to six credits. The first and last uses of a recording can have different
+sources. Check the cut and time before opening the title you want. If a credit is
+missing, retry or remove it from the sheet. Removing it leaves the catalogue alone.
+
 ## Keep or share the connection
 
 Save the recording to a [Collection](../personal/collections.md) or

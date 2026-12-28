@@ -13153,6 +13153,7 @@
   "music_sheet_close": "Close",
   "music_sheet_current": "Use current credit",
   "music_sheet_description": "Kept in this tab. Open a recording to find its releases.",
+  "music_sheet_different": "Same title, different recording from cue {number}",
   "music_sheet_empty": "Choose “Keep in tab” beside a scene to add it here.",
   "music_sheet_full": "Remove a cue to make room for another.",
   "music_sheet_keep": "Keep in tab",

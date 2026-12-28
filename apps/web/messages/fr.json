@@ -13153,6 +13153,7 @@
   "music_sheet_close": "Fermer",
   "music_sheet_current": "Utiliser le crédit actuel",
   "music_sheet_description": "Conservée dans cet onglet. Ouvrez un enregistrement pour voir ses éditions.",
+  "music_sheet_different": "Même titre, autre enregistrement que dans la scène {number}",
   "music_sheet_empty": "Choisissez « Garder dans l’onglet » à côté d’une scène pour l’ajouter ici.",
   "music_sheet_full": "Retirez une scène pour en ajouter une autre.",
   "music_sheet_keep": "Garder dans l’onglet",
