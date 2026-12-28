@@ -3,7 +3,7 @@ import { inlineProjectionSuffixSql, inlineProjectionUnaffected, type InlineProje
 import { detailLinksUnaffected } from './link-projection-inputs.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
-import { preparePublicSubjectObservation } from '../access/anonymous-subject-read.ts';
+import { preparePublicSubjectObservation } from '../access/subject-read-observation.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { hasPretransactionReadSession, hasQueryAccounting } from '../database/pool.ts';
 import { requireLiveJob, type Admission, type JobContext } from '../http/admission.ts';

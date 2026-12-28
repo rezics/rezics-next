@@ -5,7 +5,7 @@ import { facetProperties } from '@rezics/filter';
 import type { Source } from '@rezics/definitions/bulk';
 import type { Pool, PoolClient } from 'pg';
 import { prepareReadDecisions } from '../request/access.ts';
-import { anonymousSubjectRead } from '../access/anonymous-subject-read.ts';
+import { anonymousSubjectRead } from '../access/subject-read-observation.ts';
 import { withCompiledPermissionChecks } from '../access/permission.ts';
 import type { AccessCheck } from '../access/index.ts';
 import { mintReadTime, type AuthoritativeTime, type CommandTransaction } from '../command/command.ts';

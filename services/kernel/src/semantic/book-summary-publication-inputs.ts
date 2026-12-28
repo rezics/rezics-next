@@ -4,11 +4,11 @@ import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import {
   ANONYMOUS_SUBJECT_OBSERVATION_LIMIT,
-  anonymousSubjectObservationSql,
   anonymousSubjectRead,
   type AnonymousSubjectDecision,
   type AnonymousSubjectReadObservation,
-} from '../access/anonymous-subject-read.ts';
+} from '../access/subject-read-observation.ts';
+import { anonymousSubjectObservationSql } from './anonymous-subject-observation.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import type { SourceFenceTuple } from '../content/index.ts';
 import type { AccessClient, ReadDecisionEligibility, ReadDecisions } from '../request/access.ts';
