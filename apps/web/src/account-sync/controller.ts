@@ -1,17 +1,20 @@
 import { syncAreas, type SyncArea } from '@rezics/operations/account-sync';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { browserSessionOwner, cachedBrowserSession } from '../reader/lifetime/index';
-import { journal, scope } from './journal';
-import { clearRemote, reconcile } from './reconcile';
+import { websiteTransport } from './remote';
+import type { SyncAdapter } from './types';
 import {
   ResetRequired,
   SyncAccessError,
   SyncCapacityError,
   SyncRace,
   type Decision,
-  type SyncAdapter,
+  scope,
+  journal,
+  clearRemote,
+  reconcile,
   type SyncState,
-} from './types';
+} from '@rezics/account-sync/core';
 
 const off: SyncState = { enabled: false, status: 'off', conflicts: [] };
 const listeners = new Set<() => void>();
@@ -198,12 +201,13 @@ class Controller {
       signal.throwIfAborted();
       if (!signedIn(this.owner) || !syncAllowed(this.key)) return;
       if (choice?.use === 'clear') {
-        await clearRemote(adapter, choice.cursor, signal, full);
+        await clearRemote(adapter, websiteTransport(adapter), choice.cursor, signal, full);
         if (!signal.aborted) this.enable(false);
         return;
       }
       const result = await reconcile(
         adapter,
+        websiteTransport(adapter),
         signal,
         apply,
         (cursor) => {

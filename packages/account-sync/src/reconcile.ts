@@ -1,6 +1,5 @@
 import { isSyncId, syncDocumentBytes, syncLimits, type SyncChange } from '@rezics/operations/account-sync';
 import { journal, scope } from './journal';
-import { fetchPage, sendChanges } from './remote';
 import {
   ResetRequired,
   SyncCapacityError,
@@ -10,6 +9,7 @@ import {
   type Journal,
   type Row,
   type SyncAdapter,
+  type SyncTransport,
 } from './types';
 
 function measure(value: string | null) {
@@ -21,10 +21,10 @@ function measure(value: string | null) {
 
 // No inferred deletes from incomplete pages. Every deleted key has a revision of its own.
 // A generation change is an explicit erase on another device, not a request to repopulate.
-async function receive(adapter: SyncAdapter, history: Journal, signal: AbortSignal) {
+async function receive(transport: SyncTransport, history: Journal, signal: AbortSignal) {
   let cursor = history.cursor;
   for (let i = 0; i < 132; i++) {
-    const page = await fetchPage(adapter, cursor, signal);
+    const page = await transport.read(cursor, signal);
     if (!page) {
       // Expired continuations can restart. Preserve the generation to detect a cleared account.
       if (i !== 0) throw new SyncRace();
@@ -74,6 +74,7 @@ function decision(adapter: SyncAdapter, row: Row, local: string | null, choice?:
 
 export async function reconcile(
   adapter: SyncAdapter,
+  transport: SyncTransport,
   signal: AbortSignal,
   applied: () => void,
   reviewed: (cursor: string | undefined) => void,
@@ -81,7 +82,7 @@ export async function reconcile(
 ) {
   const key = scope(adapter);
   const history = await journal(key, signal);
-  await receive(adapter, history, signal);
+  await receive(transport, history, signal);
   const { generation, cursor } = history;
   if (generation === undefined || !cursor) throw new SyncRace();
   // Even when a device cannot accept another record, a completed remote read
@@ -145,7 +146,7 @@ export async function reconcile(
       history.pending = { key: crypto.randomUUID(), changes: batch };
     await save();
     signal.throwIfAborted();
-    await sendChanges(adapter, { operation: 'save', generation, changes: batch }, history.pending.key, signal);
+    await transport.write({ operation: 'save', generation, changes: batch }, history.pending.key, signal);
     reviewed(undefined);
     for (const { id, expectedRevision, value } of batch)
       history.rows.set(id, { id, revision: expectedRevision + 1, value, base: value });
@@ -156,13 +157,19 @@ export async function reconcile(
   return { conflicts, cursor: changes.length ? undefined : cursor, changed, wrote: !!changes.length };
 }
 
-export async function clearRemote(adapter: SyncAdapter, cursor: string, signal: AbortSignal, full: boolean) {
+export async function clearRemote(
+  adapter: SyncAdapter,
+  transport: SyncTransport,
+  cursor: string,
+  signal: AbortSignal,
+  full: boolean,
+) {
   const key = scope(adapter);
   const history = await journal(key, signal);
   // A full local store may have no room to save the reviewed journal. In both
   // cases Kernel checks the signed cursor against the latest complete account set.
   if (!full && (history.cursor !== cursor || history.pending)) throw new SyncRace();
-  await sendChanges(adapter, { operation: 'clear', cursor }, crypto.randomUUID(), signal);
+  await transport.write({ operation: 'clear', cursor }, crypto.randomUUID(), signal);
   // A close between forgetting the generation and pausing could refill the account.
   localStorage.setItem(key, 'paused');
   await journal(key, signal, { stamp: history.stamp, rows: new Map() });

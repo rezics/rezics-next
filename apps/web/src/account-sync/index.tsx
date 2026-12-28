@@ -9,7 +9,8 @@ import type { SyncAdapter } from './types';
 
 export { syncChanged, useAccountSync, useSyncEnabled } from './controller';
 export { syncLimits, type SyncArea } from '@rezics/operations/account-sync';
-export { SyncCapacityError, type SyncAdapter } from './types';
+export { SyncCapacityError } from '@rezics/account-sync/core';
+export type { SyncAdapter } from './types';
 
 type Props = {
   row?: boolean;
