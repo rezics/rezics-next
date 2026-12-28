@@ -66,7 +66,7 @@ must leave the editor, selection, undo history, progress and save target with th
 The panel uses the same author, epoch and Book. It excludes the opening and current document.
 The chapter list includes unplaced drafts and translations. It makes no release or outline claim.
 
-The first missing chapter can be header 21. Each action reads one page of up to 20 headers
+The first missing chapter can be header 21. Browsing reads one page of up to 20 headers per action
 or one exact saved revision with a 20-second deadline. Keep the current chapter page address
 while reading versions, up to eight previous cursors per list and a first-page restart.
 Follow an empty page’s continuation. A changed list can reorder between reads.
@@ -83,6 +83,26 @@ when a letter repeats throughout a chapter. Text projection and storage scale wi
 chapter. Switching hits uses the offsets and can lay out that chapter again. No background
 scan, second editor, text insertion, persistent reference or change to page find is involved.
 
+### Find a passage while writing
+
+[Reference search](manuscript-reference-search.tsx) uses the [same bounded scan](#cost-and-authority)
+as the inventory below. [Read a match beside the draft](../../../../docs/research/product-visits/referencehit.md)
+without changing the active document.
+Only an explicit search or continuation scans other chapters. Drop the current document
+before reading bodies. Keep unplaced chapters and translations in the same Book.
+Results are private to the open panel. Closing search restores its title filter and list page.
+
+Opening one excerpt makes one fresh head read. Check the author, Book, document, revision,
+head and digest. Repeat the editor match at its original range. Resolve that range through
+the containing text block’s ID, check its projection against the document paragraphs and
+verify the displayed slice. This costs linear work in one chapter. Plain text can include
+captions, extra separators and expanded footnotes, so a global match number cannot locate
+the excerpt. **Results** restores the group and selected excerpt without another read.
+A changed source or range drops that group and keeps the phrase for a fresh search. A
+failed read offers retry. Denial clears the panel’s private data. **Write** returns to
+the original editor. Late results must leave focus there. Neither the search nor an excerpt
+opens a scene review or saves a draft.
+
 ## Find a passage in saved chapters
 
 A writer remembers “brass lantern” but two chapters have the same title and the phrase first
@@ -98,7 +118,7 @@ A block edge, embedded object or ruby boundary breaks a match. Excerpts can reve
 Only the active visit holds the query, search position and excerpts. Nothing enters a search
 index, URL, device preference or publication.
 
-Selecting a match opens a new read of that document. The editor checks the saved revision and
+Selecting a match from the inventory opens a new read of that document. The editor checks the saved revision and
 digest, then checks the text at the exact range before selecting it. If the draft changed,
 show the new text without selecting a guessed location. Keep the ordinary departure guard
 and conditional save. The back arrow restores the selected result. A save or conflict retires
