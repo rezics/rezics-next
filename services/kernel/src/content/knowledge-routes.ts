@@ -76,7 +76,7 @@ import {
   KnowledgeDocumentCompareSchema,
   KnowledgeDocumentCreateSchema,
   KnowledgeDocumentHistorySchema,
-  KnowledgeDocumentReviseSchema,
+  KnowledgeOwnerReviseSchema,
   KnowledgeDocumentRestoreInputSchema,
   KnowledgeDocumentRestorePreviewInputSchema,
   KnowledgeDocumentRestorePreviewSchema,
@@ -1071,10 +1071,11 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
       {
         params: idParams(),
         headers,
-        body: strictContentSchema(KnowledgeDocumentReviseSchema()),
+        body: strictContentSchema(KnowledgeOwnerReviseSchema()),
         response: {
           200: withHeaders(strictContentSchema(KnowledgeCommandResponseSchema), responseHeaders),
           ...failures(),
+          412: problemSchema('precondition_failed', { reason: t.Optional(t.Literal('notebook_shared')) }),
         },
         detail: {
           operationId: 'knowledge_document.revise',

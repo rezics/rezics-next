@@ -54,6 +54,7 @@ import { MediaUnavailableError } from './media.ts';
 import { readKnowledgePublicationPreview } from './knowledge-publication-preview.ts';
 import { knowledgeTitleKey } from './knowledge-title-key.ts';
 import invalidateTitles from './knowledge-title-invalidate.sql';
+import revisionDestination from './knowledge-revision-destination.sql';
 import siblings from './knowledge-siblings.sql';
 
 const PUBLICATION_EVENT = 'com.rezics.content.knowledge.publication.changed.v1';
@@ -1210,6 +1211,9 @@ export async function reviseKnowledgeDocument(
   input = structuredClone(input);
   const owner = await knowledgeOwner(deps.pool, documentId, context.deadline);
   if (!owner || (collaboration && owner.notebook_id !== collaboration.notebookId)) throw new KnowledgeNotFoundError();
+  const destination = input.unsharedDestination;
+  if (destination && (collaboration || destination.notebookId !== owner.notebook_id))
+    throw new KnowledgeNotFoundError();
   const base =
     collaboration?.authorization ?? (await accountUpdateAuthorization(deps, actor, owner.owner_account_id, context));
   const authorId = accountId(actor);
@@ -1245,6 +1249,21 @@ export async function reviseKnowledgeDocument(
       const row = current.rows[0];
       if (!row || row.notebook_id !== owner.notebook_id) throw new KnowledgeNotFoundError();
       if (row.head_revision_id !== input.expectedHeadRevisionId) throw new RevisionPreconditionError();
+      // The authorization fence locks the notebook before receipt lookup. Replays only
+      // acknowledge the original write. Every new guarded revision checks installed grants here.
+      if (destination) {
+        if (!(await isKnowledgeNotebookUnshared(tx, { route: owner.route, id: owner.notebook_id })))
+          throw new KnowledgeNotebookSharedError();
+        const reviewed = await nativeSourceQuery(tx, revisionDestination, {
+          route: owner.route,
+          notebook_id: owner.notebook_id,
+          document_id: documentId,
+          placement_id: destination.placementId,
+          structure_revision_id: destination.structureRevisionId,
+          metadata_revision_id: destination.metadataRevisionId,
+        });
+        if (!reviewed.matches) throw new RevisionPreconditionError();
+      }
       if (isCollaborator && document.mediaIds.length > 0) {
         const previous = await tx.query<{ media_ids: string[] }>(
           `SELECT media_ids FROM content.knowledge_revision

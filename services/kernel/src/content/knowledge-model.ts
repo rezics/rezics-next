@@ -49,7 +49,16 @@ export type KnowledgeRenameNotebookInput = Readonly<{ title: string; expectedMet
 export type KnowledgeNotebookRenameReceipt = Readonly<{ notebookId: string; metadataRevisionId: string }>;
 export type KnowledgeCreateDocumentInput = KnowledgeDocumentInput &
   Readonly<{ expectedStructureRevisionId: string; parentPlacementId: string | null; requireUnshared?: true }>;
-export type KnowledgeReviseDocumentInput = KnowledgeDocumentInput & Readonly<{ expectedHeadRevisionId: string }>;
+export type KnowledgeReviseDocumentInput = KnowledgeDocumentInput &
+  Readonly<{
+    expectedHeadRevisionId: string;
+    unsharedDestination?: Readonly<{
+      notebookId: string;
+      placementId: string;
+      structureRevisionId: string;
+      metadataRevisionId: string;
+    }>;
+  }>;
 export type KnowledgePublicationInput = Readonly<
   { expectedHeadRevisionId: string; expectedPublicationId: string | null } & (
     | { revisionId: null; previewSha256?: never }
