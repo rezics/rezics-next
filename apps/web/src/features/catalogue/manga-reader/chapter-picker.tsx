@@ -107,6 +107,8 @@ export function ChapterPicker({
       : undefined;
   const limited = earlier.length >= maxCatchUp;
   const active = !!position || !!cursor;
+  // First page clears the field. Keep it mounted while the new window loads so it retains focus.
+  const resetting = position === '' && !page;
   return (
     <div className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -155,16 +157,18 @@ export function ChapterPicker({
         />
         {unconfirmed && !language.isPending && <p role="status">{planCopy[locale].unconfirmed}</p>}
       </div>
-      {!missing && (active || page?.next) && (
+      {!missing && (active || resetting || page?.next) && (
         <div className="flex flex-wrap items-center gap-2">
           {!anchor && (
             <ChapterJump
               locale={locale}
               active={active}
+              requestedPosition={position}
+              missing={!!position && !!page && printedChapterPosition(first?.position) !== position}
               jump={(value) => {
                 select('');
                 setCursor(null);
-                setPosition(value);
+                setPosition(value ?? '');
               }}
             />
           )}
@@ -196,9 +200,6 @@ export function ChapterPicker({
         <p role="status">{m.subject_relation_loading({}, o)}</p>
       ) : (
         <>
-          {position && printedChapterPosition(rows[0]?.position) !== position && (
-            <p role="status">{m.book_catalogue_no_number({ position }, o)}</p>
-          )}
           {!rows.length && !position && (
             <p role="status">
               {page.next
