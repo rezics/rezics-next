@@ -1,6 +1,8 @@
 import { characterChaptersHref } from './chapter-link';
+import { characterTrailCopy } from '../../../books/reader/character-trail-copy';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../paraglide/messages.js';
+import type { Locale } from '../../../paraglide/runtime.js';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { valueExplanationHref } from '../value-explanation';
@@ -69,7 +71,7 @@ function CharacterWorkAppearance({
   returnWindow?: CharacterReturnWindow | undefined;
 }) {
   const { navigation, presentation } = useCharacterReadingSlots();
-  const o = { locale: value.locale as never };
+  const o = { locale: value.locale as Locale };
   const returnHref = navigation.connectionReturnHref(
     value.subject!,
     value.subjectLabel ?? value.unlabelled,
@@ -102,6 +104,12 @@ function CharacterWorkAppearance({
     !row.item.gated &&
     row.original &&
     characterChaptersHref(sources.href, row.item.type, value.subject!, value.realm);
+  const recap =
+    chapters &&
+    value.reader.spoilerLevel === 0 &&
+    row.original?.value.type === 'value' &&
+    row.original.value.content === value.subject &&
+    characterChaptersHref(sources.href, row.item.type, value.subject!, value.realm, 'recap');
   sources.pathname += '/sources';
   const notes = row.item.qualified ?? [];
   const performer = row.performer;
@@ -138,6 +146,11 @@ function CharacterWorkAppearance({
         {chapters && (
           <WorkLink className={action} href={chapters}>
             {m.book_chapter_search_appearances({}, o)}
+          </WorkLink>
+        )}
+        {recap && (
+          <WorkLink className={action} href={recap}>
+            {characterTrailCopy[o.locale].recap}
           </WorkLink>
         )}
         {row.statement ? (

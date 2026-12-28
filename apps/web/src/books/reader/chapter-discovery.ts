@@ -1,4 +1,5 @@
 import type { ChapterFacetQuery, ChapterQuery, ChapterSearchPage } from '@rezics/client/chapter-discovery';
+import { COLLECTION_PLAN_LIMIT } from '@rezics/operations/resource';
 import * as v from 'valibot';
 import { withSubjectVisitReturn } from '../../features/pages/subject-visit-return';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -28,6 +29,14 @@ const filters = v.strictObject({
   'schema:character': ids(12),
   allTags: v.boolean(),
   allCharacters: v.boolean(),
+  through: v.optional(
+    v.strictObject({
+      subject: uuid,
+      statement: uuid,
+      position: v.pipe(v.string(), v.maxLength(96), v.regex(/^-?[0-9]+(?:[.][0-9]+)?$/)),
+    }),
+  ),
+  stopNumber: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1))),
 });
 export type ChapterFilters = v.InferOutput<typeof filters>;
 export const noFilters: ChapterFilters = {
@@ -59,6 +68,9 @@ export function chapterQuery(
   const kinds = input['rezics:chapterKind'];
   const characters = input['schema:character'];
   const tags = input['schema:keywords'];
+  if (input.through) {
+    return { ...query, through: input.through, spoilerThreshold: 0, characters: { ids: characters, match: 'all' } };
+  }
   if (input.text.trim()) query.text = input.text.trim();
   if (omit !== 'rezics:chapterKind' && kinds.length) query.placementKinds = kinds;
   if (omit !== 'schema:character' && characters.length)
@@ -91,6 +103,7 @@ const visit = v.strictObject({
   cursor,
   row: v.string(),
   top: v.number(),
+  picks: v.optional(v.pipe(v.array(v.pipe(v.string(), v.maxLength(256))), v.maxLength(COLLECTION_PLAN_LIMIT))),
 });
 export type DiscoveryVisit = v.InferOutput<typeof visit>;
 const visitKey = 'rezics:book:chapter-search';
@@ -110,6 +123,7 @@ export function rememberChapterSearch(
       expires: Date.now() + 30 * 60 * 1000,
     };
     window.sessionStorage.setItem(visitKey, JSON.stringify(saved));
+    return saved;
   } catch {
     // The public address still returns to the exact catalogue placement without tab storage.
   }
@@ -143,9 +157,14 @@ export function forgetChapterSearch(visit: DiscoveryVisit | undefined) {
   }
 }
 
-export function appearanceSelection(focus?: string) {
-  const [kind, id, ...rest] = focus?.split(':') ?? [];
-  if (kind === 'appearance' && !rest.length && v.is(uuid, id)) return { ...noFilters, 'schema:character': [id] };
+export function appearanceSelection(focus?: string): (ChapterFilters & { beginRecap?: boolean }) | undefined {
+  const [kind, id, second, ...rest] = focus?.split(':') ?? [];
+  if ((kind !== 'appearance' && kind !== 'recap') || !v.is(uuid, id) || rest.length) return;
+  if (second === undefined)
+    return { ...noFilters, 'schema:character': [id], ...(kind === 'recap' ? { beginRecap: true } : {}) };
+  if (kind === 'recap') return;
+  if (v.is(uuid, second) && second !== id)
+    return { ...noFilters, 'schema:character': [id, second], allCharacters: true };
 }
 
 export function searchOccurrence(item: ChapterResult) {
@@ -163,7 +182,7 @@ export function searchOccurrence(item: ChapterResult) {
 export function resultLink(
   book: ChapterBook,
   source: ChapterQuery['scope'],
-  item: ChapterResult,
+  item: Pick<ChapterResult, 'chapter' | 'placement' | 'volume' | 'hostedHref'>,
   token: string,
   publicationCursor: string | null,
 ) {

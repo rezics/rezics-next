@@ -1,3 +1,6 @@
+import { useChapterViewer } from '../../../books/reader/catalogue-contents';
+import { SaveReadingPlan, planCopy } from '../../../library/reading-plan';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
@@ -158,6 +161,8 @@ export function EditionReference({
   const b = useChoice(sides[1]!);
   const active = [a.entry, b.entry];
   const [left, right] = active;
+  const { viewer, ready } = useChapterViewer();
+  const context = editions[0]?.book?.context;
   useEffect(() => {
     if (!router || !root.current || !visit?.selection?.reviewing || a.pending || b.pending) return;
     const container = root.current;
@@ -274,6 +279,25 @@ export function EditionReference({
           ))}
         <p className="max-w-prose text-sm text-muted-foreground">{m.subject_compare_chapter_reading({}, o)}</p>
       </div>
+      {left && right && ready && context && context === editions[1]?.book?.context && (
+        <details className="text-sm">
+          <NativeDisclosureSummary className="w-fit font-medium">
+            {planCopy[locale].plan} · {left.edition} / {right.edition}
+          </NativeDisclosureSummary>
+          <SaveReadingPlan
+            context={context}
+            viewer={viewer}
+            locale={locale}
+            title={left.edition + ' / ' + right.edition}
+            stops={[left, right].map((item) => ({
+              chapterId: item.row.id,
+              statementId: item.row.statement,
+              holderId: item.holder,
+              label: item.edition,
+            }))}
+          />
+        </details>
+      )}
     </div>
   );
 }

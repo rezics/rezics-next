@@ -1,3 +1,4 @@
+import { planPath, prepareSavedPlan } from '../../../kernel/fake/a-chapter-plans';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
@@ -51,3 +52,35 @@ export const NoCurrentReadings = guide('empty');
 export const LaterReading = guide('later');
 export const RevisionDuringConfirmation = guide('revised');
 export const InterruptedReturn = guide('lost');
+
+function preparePlanFixture() {
+  const release = prepareStoryServerRequests();
+  const clear = prepareSavedPlan();
+  return () => {
+    clear();
+    release();
+  };
+}
+
+export const MyChapterPlan: Story = {
+  render: () => (
+    <PageStory
+      path={planPath}
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={student}
+      prepareFixture={preparePlanFixture}
+    />
+  ),
+};
+export const OpenChapterPlan: Story = {
+  render: () => (
+    <PageStory
+      path="/collections?view=plan"
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={student}
+      prepareFixture={preparePlanFixture}
+    />
+  ),
+};

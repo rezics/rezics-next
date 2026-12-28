@@ -1,3 +1,5 @@
+import { printedChapterPosition } from '../../../books/reader/chapter-number';
+import { ReadingStep } from '../plan/reading';
 import { readingTarget } from '../reading-schedule';
 import { NextReading, ReadingAssignment } from './reading-schedule';
 import { MusicPlayback, PlayRecording } from '../../../features/catalogue/music-playback';
@@ -219,7 +221,23 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         (member, index) => (member.id ? `occurrence:${member.id}` : `display-only:${index}`) === selection.key,
       )
     : -1;
-  const selected = selectedIndex >= 0 ? members[selectedIndex] : undefined;
+  const [reveal, setReveal] = useState<{ members: readonly Member[]; pageKey: string }>();
+  const titles = reveal?.members === members && reveal.pageKey === pageKey;
+  // Use the same presentation for covers, search, opened details, slugs and reference copying.
+  // Keep the original window as the owner of navigation, editing and permission checks.
+  const presented = members.map((member) => {
+    if (titles || !member.subject || !member.destination) return member;
+    const position = member.destination.state === 'available' ? member.destination.position : null;
+    const label =
+      printedChapterPosition(position ?? undefined) !== undefined
+        ? m.atlas_reader_chapter({ chapter: position! })
+        : m.book_reader_chapter();
+    const visible = { ...member, subject: { ...member.subject, label, cover: null } };
+    delete visible.facts;
+    delete visible.subject.description;
+    return visible;
+  });
+  const selected = selectedIndex >= 0 ? presented[selectedIndex] : undefined;
   useLayoutEffect(() => {
     if (!selectionCurrent || !selection) return;
     // Keep the opener and the start of the inspection together above the phone navigation.
@@ -265,7 +283,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     presentationKind &&
     presentationLabel &&
     members.every(({ subject, resource }) => !resource && (!subject || subject.type === presentationKind));
-  const labels = members.map((member) => memberLabel(member, locale));
+  const labels = presented.map((member) => memberLabel(member, locale));
   const available = collectionPagePositions(
     labels.map((label) => label?.text),
     order,
@@ -335,7 +353,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   });
   const items = positions.map((index, position) => {
     const target = targets[position];
-    const member = members[index]!;
+    const member = presented[index]!;
     const subject = member.subject;
     const occurrenceHref = memberReturnHref?.(member) ?? currentHref;
     // Render-only keys never create native occurrence identity for a filtered projection.
@@ -413,6 +431,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         }
         evidence={
           <>
+            <ReadingStep member={member} />
             {target && !exactOccurrence && <ReadingAssignment key={pageKey} target={target} />}
             {member.id && <PlayRecording occurrence={member.id} />}
             {savedItem && savedItem.id === member.id ? (
@@ -481,6 +500,15 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       data-slot="collection-reading-region"
       className="min-w-0 space-y-2 [&_[data-collection-occurrence-availability]:not(:only-child):focus]:bg-accent/60"
     >
+      {members.some((member) => member.destination) && (
+        <label className="ui-touch-target flex w-fit items-center gap-2 text-sm">
+          <Checkbox
+            checked={titles}
+            onCheckedChange={(value) => setReveal(value === true ? { members, pageKey } : undefined)}
+          />
+          {m.manga_after_titles()}
+        </label>
+      )}
       {find && (
         <div data-collection-find className="flex min-w-0 items-center gap-2 border-b pb-2 text-sm">
           <div className="min-w-0 flex-1">
@@ -629,7 +657,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
               listPresentations={listPresentations}
               comparisonDefinitions={comparisonDefinitions}
               items={positions.map((index) => {
-                const member = members[index]!;
+                const member = presented[index]!;
                 return {
                   position: index + 1,
                   title: titleAt(index),

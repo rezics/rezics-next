@@ -117,7 +117,11 @@ export const previewCollectionPrivateCopy = createServerFn({ method: 'POST' })
         state: 'ready',
         preview: {
           source: { id: source.id, revision: source.revision, title: source.title },
-          members: members.map(({ id, target }) => ({ id, target })),
+          members: members.map(({ id, target, destination }) => ({
+            id,
+            target,
+            ...(destination ? { destination } : {}),
+          })),
           previewSha256,
         },
         credential,
@@ -207,10 +211,11 @@ export const readGuideReview = createServerFn({ method: 'POST' })
       )
         return { state: 'changed' };
       const { currentRevision, copiedRevision, readings, others, next } = plan.copiedFrom.review;
-      const selected = readings.map(({ current, personalNote, noteChanged, inPlan, position }) => ({
+      const selected = readings.map(({ current, personalNote, noteChanged, destinationChanged, inPlan, position }) => ({
         current: current ? collectionMemberOf(current) : null,
         personalNote,
         noteChanged,
+        destinationChanged,
         inPlan,
         position,
       }));

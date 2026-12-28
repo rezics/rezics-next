@@ -30,6 +30,10 @@ guest sign-in, it opens the picker without reading device boards. Only the admit
 accept Apply. Publication stays a separate action.
 See the [Rank guide](../../../../../docs/products/community/boards.md) and `pages-rank--` stories.
 
+The [story shortlist](../../features/catalogue/subject-comparison/endings/README.md) offers a fresh
+editable file for deliberately selected Subjects. [Unplaced entries](rank-export.ts) have fresh occurrence
+keys. Rank reads their current previews. No guide answers, labels, placements or checklists travel with them.
+
 ### Editable board files
 
 [Review board](rank-page.tsx) downloads the current board in memory, including unsaved edits.

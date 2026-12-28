@@ -4,7 +4,7 @@ import { tableFileActions } from './file-actions';
 export const csvCopy = {
   en: {
     action: tableFileActions.en.action,
-    choose: 'Choose CSV file',
+    choose: tableFileActions.en.csv,
     hint: 'Choose the extracted CSV from a Notion database or spreadsheet. Use commas and a header row. The file stays on this page.',
     limits: 'UTF-8 · 3 MiB · 32 columns · 200 records · 160 characters per header, 4,096 per cell',
     bad: 'Couldn’t read this CSV. Check the limits, quotes and column count. Include at least one record.',
@@ -22,7 +22,7 @@ export const csvCopy = {
   },
   'zh-Hans': {
     action: tableFileActions['zh-Hans'].action,
-    choose: '选择 CSV 文件',
+    choose: tableFileActions['zh-Hans'].csv,
     hint: '选择解压后的 Notion 数据库或电子表格 CSV。使用逗号分隔，首行为表头。文件只留在此页。',
     limits: 'UTF-8 · 3 MiB · 32 列 · 200 条记录 · 每个表头 160 字，每格 4096 字',
     bad: '无法读取 CSV。请检查限制、引号和列数，至少包含一条记录。',
@@ -39,7 +39,7 @@ export const csvCopy = {
   },
   'zh-Hant': {
     action: tableFileActions['zh-Hant'].action,
-    choose: '選擇 CSV 檔案',
+    choose: tableFileActions['zh-Hant'].csv,
     hint: '選擇解壓縮後的 Notion 資料庫或試算表 CSV。使用逗號分隔，首列為標題列。檔案只留在此頁。',
     limits: 'UTF-8 · 3 MiB · 32 欄 · 200 筆紀錄 · 每個欄名 160 字，每格 4096 字',
     bad: '無法讀取 CSV。請檢查限制、引號和欄數，至少包含一筆紀錄。',
@@ -56,7 +56,7 @@ export const csvCopy = {
   },
   ja: {
     action: tableFileActions.ja.action,
-    choose: 'CSV ファイルを選択',
+    choose: tableFileActions.ja.csv,
     hint: 'Notion データベースや表計算ソフトから取り出した CSV を選びます。カンマ区切りで先頭行は見出しです。ファイルはこのページ内に留まります。',
     limits: 'UTF-8 · 3 MiB · 32 列 · 200 件 · 見出し 160 文字、セル 4096 文字まで',
     bad: 'CSV を読めません。上限、引用符、列数を確認し、記録を 1 件以上含めてください。',
@@ -73,7 +73,7 @@ export const csvCopy = {
   },
   ko: {
     action: tableFileActions.ko.action,
-    choose: 'CSV 파일 선택',
+    choose: tableFileActions.ko.csv,
     hint: 'Notion 데이터베이스나 스프레드시트에서 추출한 CSV를 선택하세요. 쉼표로 구분하고 첫 행에 열 이름을 넣으세요. 파일은 이 페이지에만 남습니다.',
     limits: 'UTF-8 · 3 MiB · 열 32개 · 기록 200개 · 열 이름 160자, 셀 4096자까지',
     bad: 'CSV를 읽을 수 없습니다. 한도, 따옴표, 열 수를 확인하고 기록을 하나 이상 넣으세요.',
@@ -90,7 +90,7 @@ export const csvCopy = {
   },
   de: {
     action: tableFileActions.de.action,
-    choose: 'CSV-Datei auswählen',
+    choose: tableFileActions.de.csv,
     hint: 'Entpackte CSV aus einer Notion-Datenbank oder Tabelle wählen. Kommas und eine Kopfzeile verwenden. Die Datei bleibt auf dieser Seite.',
     limits: 'UTF-8 · 3 MiB · 32 Spalten · 200 Einträge · 160 Zeichen je Überschrift, 4.096 je Zelle',
     bad: 'CSV nicht lesbar. Grenzen, Anführungszeichen und Spaltenzahl prüfen. Mindestens ein Eintrag ist erforderlich.',
@@ -109,7 +109,7 @@ export const csvCopy = {
   },
   fr: {
     action: tableFileActions.fr.action,
-    choose: 'Choisir un fichier CSV',
+    choose: tableFileActions.fr.csv,
     hint: 'Sélectionnez le CSV extrait d’une base Notion ou d’un tableur. Utilisez des virgules et une ligne d’en-tête. Le fichier reste sur cette page.',
     limits: 'UTF-8 · 3 Mio · 32 colonnes · 200 fiches · 160 caractères par en-tête, 4 096 par cellule',
     bad: 'CSV illisible. Vérifiez les limites, les guillemets et le nombre de colonnes. Ajoutez au moins une fiche.',
@@ -127,7 +127,7 @@ export const csvCopy = {
   },
   es: {
     action: tableFileActions.es.action,
-    choose: 'Elegir archivo CSV',
+    choose: tableFileActions.es.csv,
     hint: 'Elige el CSV extraído de una base de Notion o una hoja de cálculo. Usa comas y una fila de encabezados. El archivo se queda en esta página.',
     limits: 'UTF-8 · 3 MiB · 32 columnas · 200 registros · 160 caracteres por encabezado, 4096 por celda',
     bad: 'No se pudo leer el CSV. Revisa los límites, las comillas y el número de columnas. Incluye al menos un registro.',

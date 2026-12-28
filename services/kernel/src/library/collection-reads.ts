@@ -65,7 +65,7 @@ import {
   collectionDirectoryRowPlan,
 } from './collection-directory-bounds.ts';
 import memberContext from './collection-reads-member-context.sql';
-import { readingDay, readingTarget } from '@rezics/operations/resource';
+import { readingDay, readingTarget, type CollectionReading } from '@rezics/operations/resource';
 import calendarPage from './collection-reads-calendar.sql';
 import memberPage from './collection-reads-members.sql';
 import copySelectionMembers from './collection-private-copy-selection.sql';
@@ -73,6 +73,7 @@ import {
   compareSelection,
   savedSelection,
   sourceNoteDigest,
+  sourceDestinationDigest,
   type CopyReview,
   type CopySelectionRecord,
 } from './collection-copy-review.ts';
@@ -111,7 +112,9 @@ import { specializeCollectionListPolicy } from './collection-list-policy.ts';
 import { withCollectionReadConnection, withCollectionReadSnapshot } from './collection-read-connection.ts';
 import { canManageUnavailable, discloseOccurrences, type PresentedMember } from './member-presentation.ts';
 import { memberTarget, memberResources, readableMemberTargets } from './member-target.ts';
-import { readMember } from './collection-store.ts';
+import { readCollectionReading, readingOwner } from './collection-reading.ts';
+import { discloseDestinations } from './collection-destinations.ts';
+import readingMember from './collection-reading-member.sql';
 
 type CuratorPageOptions = {
   curatorAccountId: string | null;
@@ -145,6 +148,7 @@ export type CollectionView = CollectionPresentation &
     attribution?: ContributionAttribution;
     generation?: string;
     subjectIds?: string[];
+    reading?: CollectionReading;
     copiedFrom?: { id: string; title: string; canReview?: boolean; review?: CopyReview };
   };
 
@@ -155,7 +159,7 @@ export type CuratedCollectionView = CollectionView & {
 
 export type SavedDynamicCollectionView = Omit<
   CollectionView,
-  'membershipKind' | 'memberCount' | 'orderEpoch' | 'createdAt' | 'updatedAt' | 'copiedFrom'
+  'membershipKind' | 'memberCount' | 'orderEpoch' | 'createdAt' | 'updatedAt' | 'copiedFrom' | 'reading'
 > & {
   membershipKind: 'dynamic';
   builtinKind?: BuiltinCollectionView['builtinKind'];
@@ -558,6 +562,10 @@ export function createCollectionReads(
       async (client, row, account) => ({
         row,
         origin: includeCopySource ? await readCopyOrigin(client, row, account, viewer) : null,
+        reading:
+          includeCopySource && readingOwner(viewer, row) && account
+            ? await readCollectionReading(client, row.id, account.accountId)
+            : undefined,
       }),
       observation,
     );
@@ -579,6 +587,7 @@ export function createCollectionReads(
         throw new ProblemError('dependency_unavailable');
       if (page.next === null) value.memberCount = page.members.length;
     }
+    if (value.membershipKind === 'curated' && result.reading) value.reading = result.reading;
     if (!origin || !origin.id || value.membershipKind !== 'curated') return value;
     const sourceId = origin.id;
     try {
@@ -651,6 +660,7 @@ export function createCollectionReads(
           ? await memberPage.run(client, {
               route,
               collection_id: source.id,
+              reading_account: null,
               after_ordinal_key: position?.ordinalKey ?? null,
               after_member_id: position?.memberId ?? null,
               limit: COLLECTION_COPY_LIMIT + 1,
@@ -678,6 +688,7 @@ export function createCollectionReads(
       {
         routeKey,
         languages: options.languages,
+        destinationReader: viewer,
         async revalidate() {
           const current = await loadCollection(viewer, source.id, deadline);
           if (
@@ -728,6 +739,7 @@ export function createCollectionReads(
     collectionId: string,
     input: CollectionCopySelection,
     deadline: number,
+    languages?: readonly string[],
   ): Promise<CollectionCopyPreview> {
     const route = routeOf(collectionId);
     if (route === null || !actor(viewer) || !viewer.scopes.includes('collection:read')) throw notFound();
@@ -770,6 +782,7 @@ export function createCollectionReads(
     const native = targets.filter((target) => target.family !== 'subject');
     const summaries = await memberResources(dependencies, ANONYMOUS, native, deadline);
     if (summaries.some((value) => !value)) throw notFound();
+    const available = await discloseDestinations(dependencies, ANONYMOUS, before.members, deadline, languages, viewer);
     // All source homes have been released. Recheck the exact ordered selection before sealing.
     await requireViewerRead();
     const current = await capture();
@@ -777,7 +790,13 @@ export function createCollectionReads(
       JSON.stringify([
         viewer.accountId,
         [source.id, source.revision, source.title],
-        members.map(({ id, targetFamily, targetId }) => [id, targetFamily, targetId]),
+        members.map(({ id, targetFamily, targetId, destination }) => [
+          id,
+          targetFamily,
+          targetId,
+          destination,
+          sourceDestinationDigest(id, available.get(id)),
+        ]),
       ]);
     const sealed = canonical(current);
     if (sealed !== canonical(before)) throw new ProblemError('conflict');
@@ -790,8 +809,10 @@ export function createCollectionReads(
     let nativeIndex = 0;
     const members = current.members.map((row) => {
       const target = memberTarget(row);
+      const destination = available.get(row.id);
       return {
         id: row.id,
+        ...(destination ? { destination } : {}),
         target,
         subjectId: row.subjectId,
         ...(target.family === 'subject' ? {} : { resource: summaries[nativeIndex++]! }),
@@ -1532,6 +1553,8 @@ export function createCollectionReads(
         ...(options.limit === undefined ? {} : { limit: options.limit }),
       },
       deadline,
+      'all',
+      options.languages,
     );
   }
 
@@ -1810,6 +1833,7 @@ export function createCollectionReads(
     options: { cursor?: string | null; limit?: number } = {},
     deadline: number = deadlineFor(WORK_STEP_DEADLINE_MS),
     projection: 'all' | 'subjects' = 'all',
+    languages?: readonly string[],
   ): Promise<{ members: MemberView[]; next: string | null }> {
     const page = pageRequest(options, ['cursor', 'limit']);
     const binding: CursorBinding = {
@@ -1822,6 +1846,7 @@ export function createCollectionReads(
         const route = routeOf(collectionId)!;
         const position = memberPosition(unseal(cursorToken(page.cursor), binding), route, collection.orderEpoch);
         const rows = await memberPage.run(client, {
+          reading_account: projection === 'all' ? readingOwner(viewer, collection) : null,
           route,
           collection_id: collectionId,
           after_ordinal_key: position?.ordinalKey ?? null,
@@ -1845,6 +1870,8 @@ export function createCollectionReads(
       projection === 'subjects' ? considered.filter((row) => row.targetFamily === 'subject') : considered,
       deadline,
       projection === 'all' && canManageUnavailable(viewer, collection.curatorAccountId),
+      undefined,
+      languages,
     );
     // Recheck the entire admitted prefix, including the lookahead, after resolving all targets.
     const current = await capture();
@@ -1867,6 +1894,7 @@ export function createCollectionReads(
     options: { cursor?: string | null; limit?: number } = {},
     deadline: number = deadlineFor(WORK_STEP_DEADLINE_MS),
     languages?: readonly string[],
+    destinationLanguages = languages,
   ) {
     if (!readingDay(readingFrom)) throw new ProblemError('invalid_request');
     const { cursor, limit } = pageRequest(options, ['cursor', 'limit']);
@@ -1920,6 +1948,7 @@ export function createCollectionReads(
       deadline,
       false,
       languages && routeKey ? { routeKey, languages, revalidate } : undefined,
+      destinationLanguages,
     );
     if (!languages) await revalidate();
     const last = considered.at(-1);
@@ -1940,6 +1969,7 @@ export function createCollectionReads(
     memberId: string,
     languages: readonly string[],
     deadline: number,
+    owner?: Actor,
   ) {
     const route = routeOf(collectionId);
     if (route === null || routeOf(memberId) !== route) throw notFound();
@@ -1947,18 +1977,29 @@ export function createCollectionReads(
     if (!routeKey) throw new ProblemError('dependency_unavailable');
 
     const capture = async () => {
-      const source = await withReadableCollection(ANONYMOUS, collectionId, deadline, async (client, collection) => {
-        if (!isPublicCuratedCopySource(collection)) return null;
-        const member = await readMember(client, route, collectionId, memberId);
-        return member
-          ? { collection: { id: collection.id, title: collection.title, revision: collection.revision }, member }
-          : null;
-      });
+      const source = await withReadableCollection(
+        owner ?? ANONYMOUS,
+        collectionId,
+        deadline,
+        async (client, collection) => {
+          const privateReader = owner ? readingOwner(owner, collection) : null;
+          if (owner ? !privateReader : !isPublicCuratedCopySource(collection)) return null;
+          const member = await readingMember.run(client, {
+            route,
+            collection_id: collectionId,
+            member_id: memberId,
+            reading_account: privateReader,
+          });
+          return member
+            ? { collection: { id: collection.id, title: collection.title, revision: collection.revision }, member }
+            : null;
+        },
+      );
       if (!source) throw notFound();
       return source;
     };
     const original = await capture();
-    const [member] = await discloseOccurrences(dependencies, ANONYMOUS, [original.member], deadline, false, {
+    const [member] = await discloseOccurrences(dependencies, owner ?? ANONYMOUS, [original.member], deadline, !!owner, {
       routeKey,
       languages,
       async revalidate() {
@@ -2077,7 +2118,7 @@ export function createCollectionReads(
                 AND (a.live_ordinal, a.member_id) > ($4::text COLLATE "C", $5::uuid)
               ORDER BY a.live_ordinal, a.member_id LIMIT $6
             )
-            SELECT m.member_id AS id, m.target_family AS "targetFamily", m.target_id AS "targetId", m.subject_id AS "subjectId", m.note,
+            SELECT m.member_id AS id, m.target_family AS "targetFamily", m.target_id AS "targetId", m.subject_id AS "subjectId", m.note, m.destination, NULL::text AS "readingChoice",
                    m.ordinal_key AS "ordinalKey", m.added_at::text AS "addedAt"
             FROM candidates a JOIN library.collection_member m
               ON (m.route,m.collection_id,m.member_id)=(a.route,a.collection_id,a.member_id)

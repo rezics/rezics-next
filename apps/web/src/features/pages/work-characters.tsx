@@ -4,7 +4,10 @@ import { isCastProperty } from '../../subject/cast';
 import { DetailContext } from './subject-encyclopedia';
 import { creditStreamHref } from './subject-streams';
 import { viewNavigationHref } from './view-tabs';
-import { characterReturn } from '../catalogue/game-content-visit';
+import { characterFragment, characterReturn } from '../catalogue/game-content-visit';
+import { characterChaptersHref } from '../catalogue/character-work-visit/chapter-link';
+import { relationTargetHref } from './edition-work';
+import { withSubjectVisitReturn } from './subject-visit-navigation';
 import type { Item, OverviewValue, Section } from './overview';
 import { characterHints } from './work-character-names';
 import { workCharacterRows } from './character-directory/model';
@@ -89,6 +92,13 @@ export function WorkCharacters({
   }, [routeHref, items, sameWindow, cursor]);
 
   const byStatement = new Map(items.map((item) => [item.statement, item]));
+  const work =
+    value.subject &&
+    relationTargetHref(
+      { id: value.subject, label: value.subjectLabel ?? value.unlabelled },
+      value.locale,
+      value.context,
+    );
   const characters = (level: CharacterSpoilerLevel) => {
     const rows = workCharacterRows(items, section, value, level, sameWindow ? returnTo : undefined);
     const visible = new Set(rows.map((row) => row.key));
@@ -97,7 +107,20 @@ export function WorkCharacters({
       const item = byStatement.get(row.key);
       const details = item && itemVisit?.(item)?.details;
       const hint = item && hintFor(item);
-      return { ...row, ...(hint ? { hint } : {}), ...(details ? { evidence: details } : {}) };
+      const chapters = (intent: 'appearance' | 'recap') => {
+        if (!work || !item || item.gated || (intent === 'recap' && row.level !== 0)) return;
+        const href = characterChaptersHref(work, value.subjectType, row.id, value.realm, intent);
+        return href && sameWindow && returnTo
+          ? withSubjectVisitReturn(href, returnTo.split('#')[0] + characterFragment(row.id, row.key), value.locale)
+          : href;
+      };
+      return {
+        ...row,
+        chapters: chapters('appearance'),
+        recap: chapters('recap'),
+        ...(hint ? { hint } : {}),
+        ...(details ? { evidence: details } : {}),
+      };
     });
   };
   const o = { locale: value.locale as never };

@@ -141,6 +141,13 @@ view (`shared`, `different` or `single`). A Realm reading supplies no public sha
 it inline and reject scoped, duplicate or unexpected parameters on the Global route. Picker text,
 evidence, viewer details and results stay out of this address. **Copy link** includes the selected view.
 
+### Comparing stories
+
+[Find a story for me and Routes and endings](subject-comparison/endings/README.md) start with
+`story=find` or `story=routes`. Both accept the public Subject IDs above. Omit the ordinary fact view
+and requirements on these visits. Reader-supplied guides, preferences, checklists and disclosure
+choices stay out of the address and the public comparison export.
+
 ### Choosing editions and software
 
 An edition shopper needs the right binding **and** the right translator. The differences filter
@@ -221,7 +228,9 @@ check publication and access. See the
 
 [Choices](literary-reader/edition-selection.ts) belong to this visit. They carry no assertion
 of equivalence. Editing retains the group. Clearing discards it. Keep them out of the public
-URL, Details export and Library. The existing history return keeps only coordinates and
+URL and Details export. Once both sides resolve, **Reading plan** can save the active pair
+as two [chapter placements](../../library/collections/README.md#chapter-plans) in the order
+shown. Other candidates and the comparison itself stay here. The existing history return keeps only coordinates and
 display choices for the exact session, route, ordered pair and releases. Browser Back rereads
 the pair. The [selection view](literary-reader/edition-reference.tsx) requires a current
 holder, placement statement and Chapter for every destination. Never replace a lost entry

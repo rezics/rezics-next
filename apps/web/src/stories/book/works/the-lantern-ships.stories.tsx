@@ -2,12 +2,14 @@ import { chooseSelectValue, expectSelectValue } from '../../support/select-optio
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Suspense, use } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { bodySearch, hostedBookHref, parseCanonicalChapterHref } from '../../../books/reader/address';
 import { sameSelection } from '../../../books/reader/source';
 import { chapterAddress } from '../../../books/reader/catalogue-contents';
 import { m } from '../../../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
+import { prepareChapterPlans } from '../../../kernel/fake/a-chapter-plans';
 import { prepareChapterProposals } from '../../../kernel/fake/chapter-annotations';
 import {
   afterwordManuscript,
@@ -47,18 +49,31 @@ function captureVisit(context: PageStoryContext) {
   };
 }
 
+function prepareSerial() {
+  const release = prepareStoryServerRequests();
+  const close = prepareClassicBookFixture();
+  const plans = prepareChapterPlans();
+  return () => {
+    plans();
+    close();
+    release();
+  };
+}
+
 function Serial({
   view,
   guest = false,
   removed = false,
   subject = longSerial.id,
   history = false,
+  trail,
 }: {
-  view?: 'editions' | 'overview';
+  view?: 'editions' | 'overview' | 'characters';
   guest?: boolean;
   removed?: boolean;
   subject?: string;
   history?: boolean;
+  trail?: 'pair' | 'recap' | 'pilot';
 }) {
   prepareLongSerial();
   const locale = getLocale();
@@ -75,7 +90,19 @@ function Serial({
         address(longSerial.id, 'contents', stale.toString()) + '#literary-reader',
         locale,
       )
-    : address(subject, view ?? (subject === longSerial.keeper ? 'overview' : 'contents'));
+    : trail
+      ? address(
+          subject,
+          'contents',
+          new URLSearchParams({
+            context: PAGE_GLOBAL_CONTEXT,
+            focus:
+              trail === 'recap'
+                ? 'chapter:recap:' + longSerial.keeper
+                : 'chapter:appearance:' + (trail === 'pair' ? longSerial.keeper + ':' : '') + longSerial.pilot,
+          }).toString(),
+        ) + '#literary-reader'
+      : address(subject, view ?? (subject === longSerial.keeper ? 'overview' : 'contents'));
   return (
     <PageStory
       {...(history ? { onReady: captureVisit } : {})}
@@ -83,7 +110,7 @@ function Serial({
       {...(guest
         ? { visitor: 'Signed Out' as const }
         : { visitor: 'Signed In' as const, accountId: catalogueContributor, credentialMode: 'session' as const })}
-      prepareFixture={prepareClassicBookFixture}
+      prepareFixture={prepareSerial}
       path={path}
       audienceFixture="classic"
       ratingsFixture="subject-ratings-global"
@@ -231,6 +258,28 @@ export const Editions: Story = {
 };
 export const Volumes: Story = { name: 'Chapters across volumes', render: () => <Serial subject={longSerial.series} /> };
 export const Character: Story = { name: 'Mira Vale', render: () => <Serial subject={longSerial.keeper} /> };
+export const WorkCast: Story = { name: 'Follow from the cast', render: () => <Serial view="characters" guest /> };
+export const MiraVale: Story = {
+  name: 'Follow from Mira Vale',
+  render: () => <Serial subject={longSerial.keeper} guest />,
+};
+export const CharacterTrail: Story = { name: 'Sol Reed across chapters', render: () => <Serial trail="pilot" /> };
+export const AppearingTogether: Story = {
+  name: 'Mira and Sol in the same chapter',
+  render: () => <Serial trail="pair" guest />,
+};
+export const CharacterRecap: Story = {
+  name: 'Catch up on Mira',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Try chapter 1601. Choose the first or second entry to include or exclude the interlude. The two appearances of the earlier passage are distinct places to revisit.',
+      },
+    },
+  },
+  render: () => <Serial trail="recap" guest />,
+};
 export const Removed: Story = {
   name: 'Removed placement',
   render: () => <Serial removed />,

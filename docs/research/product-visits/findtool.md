@@ -74,3 +74,16 @@ option. **看板** points to the research table in Notes. **New saved boards**
 must not combine words from two separate actions into one imaginary command.
 A matching action identifies a product. It cannot tell us that this visitor
 has a board, or give permission to open any particular board.
+
+## One JSON file can start two jobs
+
+A teacher searches for **memo JSON**. Before there was a way to bring
+template answers into a table, a search for those two words missed the
+private memo importer. Simply indexing the new command led only to the
+table. Both searches lost the original use of the file.
+
+Now choose **New memo** to bring writing back into Notes, or **Templates**
+to review the answers as table rows. Starting a table does not require
+saving any private memo. [Opening a table backup](tableout.md) is a third
+action with its own format. Try a [file with two observations at the same
+time](memosheet.md) before assuming a date identifies a row.

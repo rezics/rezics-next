@@ -5,6 +5,20 @@ export const axisLimit = { rows: 20, columns: 10 };
 export type Axis = keyof typeof axisLimit;
 export type DimensionEdit = 'append' | 'remove' | 'earlier' | 'later';
 
+export function emptyBoard(kind: SubjectBoard['kind']): SubjectBoard {
+  return {
+    kind,
+    title: '',
+    rows: [],
+    columns: [],
+    slots: [],
+    colors: [],
+    items: [],
+    style: {},
+    gap: 8,
+  };
+}
+
 export function sameTierScale(first: SubjectBoard, second: SubjectBoard) {
   return (
     first.kind === 'tier' &&

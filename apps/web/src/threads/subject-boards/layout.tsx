@@ -6,7 +6,7 @@ import { GripVertical, CheckIcon, CornerDownLeftIcon, PlusIcon } from 'lucide-re
 import { useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { BoardLabel, destinationName, Dimensions } from './layout-labels';
-import { groupedItems, placeItems, stepItems, tierPalette, type Destination } from './layout-model';
+import { emptyBoard, groupedItems, placeItems, stepItems, tierPalette, type Destination } from './layout-model';
 import { PlacementTools, TextCandidate } from './layout-tools';
 import { RankFinder } from './rank-finder';
 import { boardNames } from './model';
@@ -14,17 +14,7 @@ import { boardNames } from './model';
 export { resetBoard } from './layout-model';
 
 export function createBoard(kind: BoardLayoutKind): SubjectBoard {
-  const blank: SubjectBoard = {
-    kind,
-    title: '',
-    rows: [],
-    columns: [],
-    slots: [],
-    colors: [],
-    items: [],
-    style: {},
-    gap: 8,
-  };
+  const blank = emptyBoard(kind);
   switch (kind) {
     case 'tier':
       return { ...blank, rows: ['SS', 'S', 'A', 'B', 'C'], colors: tierPalette.slice(0, 5) };

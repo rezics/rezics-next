@@ -1,6 +1,6 @@
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { ArrowRightLeft } from 'lucide-react';
-import { useId } from 'react';
+import { lazy, Suspense, useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Dialog,
@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
 import { m } from '../../../paraglide/messages.js';
+import type { Locale } from '../../../paraglide/runtime.js';
 import { useSession } from '../../../session/query';
 import { PageHeading, ProductHeading } from '../../../shell/page-heading';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
@@ -24,7 +25,10 @@ import { ComparisonFinder } from './finder';
 import { Reload, useComparison } from './picker';
 import { RequirementsEditor } from './requirements-editor';
 import { ComparisonSetup } from './setup';
+import { storyTaskNames } from './story-names';
 import { ComparisonTable } from './table';
+
+const StoryComparison = lazy(() => import('./endings/workspace'));
 
 export { comparisonSearch } from './address';
 
@@ -95,6 +99,24 @@ function Observed({ viewer, ...props }: Props & { viewer: string | null }) {
     reader: viewer,
   });
   if (!lifetime.available) return <Reload locale={props.locale} />;
+  if (props.search.story) {
+    const { search, locale, changing, navigate } = props;
+    const pending = <p role="status">{m.candidate_loading({}, { locale: locale as never })}</p>;
+    if (changing) return pending;
+    return (
+      <Suspense fallback={pending}>
+        <StoryComparison
+          key={[lifetime.key, search.left, search.right].join('.')}
+          locale={locale as Locale}
+          owner={viewer}
+          current={lifetime.isCurrent}
+          mode={props.search.story}
+          search={search}
+          navigate={navigate}
+        />
+      </Suspense>
+    );
+  }
   return <Reading key={lifetime.key} {...props} current={lifetime.isCurrent} />;
 }
 
@@ -283,6 +305,19 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
             }
           />
         </ComparisonPanels>
+      )}
+      {(ready || (setup && !selection)) && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t pt-2">
+          {(['find', 'routes'] as const).map((story) => (
+            <a
+              key={story}
+              className="ui-touch-target inline-flex items-center text-sm font-medium text-destination underline-offset-4 hover:underline"
+              href={comparisonHref(locale, { story, ...(left && { left }), ...(right && { right }) })}
+            >
+              {storyTaskNames[locale as Locale][story]}
+            </a>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -8,6 +8,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ChapterQuerySchema, ChapterFacetQuerySchema } from '@rezics/composition/chapter-discovery';
 import { Value } from 'typebox/value';
 import { chapterWindow, linkedChapterTitle } from './catalogue-chapters';
+import { printedChapterPosition } from './chapter-number';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -171,6 +172,42 @@ export const readLinkedChapter = createServerFn({ method: 'GET' })
   });
 
 const discoveryReader = { locale: shared.locale, viewer: shared.viewer, id: v.pipe(v.string(), v.uuid()) };
+
+/** Resolve a printed stopping point without sending titles, adjacent chapters or a future cast. */
+export const readChapterStops = createServerFn({ method: 'POST' })
+  .validator((input: unknown) =>
+    v.parse(
+      v.strictObject({
+        ...discoveryReader,
+        context: v.pipe(v.string(), v.uuid()),
+        position: v.pipe(v.string(), v.maxLength(96), v.regex(/^[+-]?[0-9]+(?:[.][0-9]+)?$/)),
+        cursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(8192))),
+      }),
+      input,
+    ),
+  )
+  .handler(async ({ data }) => {
+    const reader = await preparedContentReader(data.locale, data.viewer);
+    if (reader.state !== 'prepared') return null;
+    const position = printedChapterPosition(data.position)!;
+    const page = await chapterWindow(
+      reader.client,
+      {
+        ...data,
+        inverse: false,
+        spoiler: 0,
+        seek: { position },
+      },
+      reader.signal,
+    );
+    if (!page) return null;
+    const items = page.items.flatMap((row) =>
+      printedChapterPosition(row.position) === position
+        ? [{ subject: row.id, statement: row.statement, position }]
+        : [],
+    );
+    return { items, next: items.length === page.items.length ? page.next : null };
+  });
 
 export const readChapterMatches = createServerFn({ method: 'POST', strict: false })
   .validator((value: unknown) =>

@@ -50,6 +50,14 @@ when a date cannot be emitted as a structured date.
 page), no target hydration or writes. The [reader Cost](../../apps/web/src/features/catalogue/game-reader/README.md#cost)
 bounds bytes, cursors and retained windows. Shared Subject wiring adds no View enum or route ownership.
 
+## Follow a walkthrough
+
+Open **Routes and endings** from a Global game overview or Compare. Pick the release and branch
+in a [reader’s guide](../../apps/web/src/features/catalogue/subject-comparison/endings/README.md)
+to inspect prerequisites and check off choices. Save in this browser to continue later. The guide
+uses the selected public title and reader-supplied evidence. Its checklists are independent of the
+game save, installation and Play log.
+
 ## Return to a game
 
 After tracking a game or release, follow **Play log** to its shelf. In Library choose the

@@ -57,7 +57,7 @@ evaluation. Choose comma, double quotes and text fields, with formula
 evaluation off. Do not strip the zeros or add an apostrophe to the value
 in the file. Both edits change what [Notes import](tablemove.md) reads.
 
-Open **Import CSV** in an empty research table. Check the numbered mappings
+Open **Import rows** in an empty research table. Check the numbered mappings
 before adding. The two logs now have new local numbers. Open the second,
 check its source and line break, then read the last finding on page two.
 Only the original table can still inspect the private note. To exchange

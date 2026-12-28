@@ -208,6 +208,12 @@ export function isClassicBookSubject(id: string | undefined): id is string {
   return id !== undefined && nodes.has(id);
 }
 
+/** Resolve a placement beyond the first page of a classic's table of contents. */
+export function classicChapterHolder(id: string) {
+  const item = nodes.get(id);
+  if (item?.statements['rezics:chapter']) return item;
+}
+
 export function classicSummary(id: string, locale = 'en'): Summary & { label: NonNullable<Summary['label']> } {
   const item = nodes.get(id)!;
   const book = books.get(id);
@@ -422,6 +428,12 @@ export function prepareLongSerial() {
     nodes.get(longSerial.chapter(1602))!,
     statement(longSerial.membership(witness++), 'schema:character', hidden.id, source, 2),
   );
+  // Sol's voyage crosses a trail page. Only one repeated passage lists both characters.
+  for (let number = 1611; number <= 1621; number++)
+    add(
+      nodes.get(longSerial.chapter(number))!,
+      statement(longSerial.membership(witness++), 'schema:character', pilot.id, source),
+    );
 }
 
 export function classicRelationPage(

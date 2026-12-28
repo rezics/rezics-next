@@ -17,6 +17,8 @@ const jsonExports = new Set([
   'rezics-passage-notebook.json',
   'rezics-personal-notes.json',
   'rezics-reading-status.json',
+  'rezics-reading-plan.json',
+  'rezics-ending-guide.json',
   'rezics-goodreads-progress.json',
   'bibliography.csl.json',
   'citations.rezics.json',

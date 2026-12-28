@@ -1,3 +1,5 @@
+import { ChapterDestination } from '../plan/destination';
+import { planCopy } from '../plan/copy';
 import { sameResource } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState, type Ref } from 'react';
@@ -98,6 +100,8 @@ export function GuideChoices({
                 {item.noteChanged || (draft && draft.sourceNote !== row.sourceNote) ? ' · ' + labels.updated : ''}
               </p>
             )}
+            {item?.destinationChanged && <p>{planCopy[getLocale()].change}</p>}
+            <ChapterDestination subjectId={row.target.id} destination={row.destination} />
             <CollectionNoteReader note={row.sourceNote} occurrence={occurrence} className="border-s-2 ps-3" />
           </div>
           <div className="min-w-0 space-y-1">

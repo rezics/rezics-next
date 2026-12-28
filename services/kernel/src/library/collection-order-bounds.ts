@@ -630,15 +630,18 @@ const memberEventBytes = jsonSize({
   data: { collectionId: uuid, memberId: uuid, target: widestTarget },
   id: uuid,
 });
-const httpAddBytes = jsonSize({
-  collectionId: uuid,
-  target: widestTarget,
-  note: '\0'.repeat(NOTE_LIMIT),
-  after: uuid,
-  position: 'after',
-  privateCollectionRevision: 2_147_483_647,
-  expectedVisibility: 'unlisted',
-});
+const destinationBytes = 1024;
+const httpAddBytes =
+  destinationBytes +
+  jsonSize({
+    collectionId: uuid,
+    target: widestTarget,
+    note: '\0'.repeat(NOTE_LIMIT),
+    after: uuid,
+    position: 'after',
+    privateCollectionRevision: 2_147_483_647,
+    expectedVisibility: 'unlisted',
+  });
 const httpMoveBytes = jsonSize({ collectionId: uuid, memberId: uuid, after: uuid, expectedRevision: 2_147_483_647 });
 const httpBeginBytes = jsonSize({
   collectionId: uuid,
@@ -833,7 +836,14 @@ function insertMemberCost() {
   return memoizedValue(insertMemberCost, () =>
     query(
       memberInsert.sql,
-      routeBytes + 3 * uuidBytes + widestTarget.family.length + NOTE_LIMIT * 6 + ordinalBytes() + 29 + uuidBytes,
+      routeBytes +
+        3 * uuidBytes +
+        widestTarget.family.length +
+        destinationBytes +
+        NOTE_LIMIT * 6 +
+        ordinalBytes() +
+        29 +
+        uuidBytes,
       memberResultBytes(),
       { nativeRows: 3, nativePoints: 2, witnessKeys: 1 },
     ),

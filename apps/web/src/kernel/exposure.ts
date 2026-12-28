@@ -89,6 +89,7 @@ export const operationGroups = {
   'account.collections': 'collections',
   'collection.list': 'collections',
   'collection.create': 'collections',
+  'collection.plan_preview': 'collections',
   'collection.delete': 'collections',
   'collection.get': 'collections',
   'collection.update': 'collections',

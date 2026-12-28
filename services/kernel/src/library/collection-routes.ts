@@ -1,6 +1,7 @@
 import { canManageUnavailable } from './member-presentation.ts';
 import { readableMemberTargets } from './member-target.ts';
-import type { CollectionMembership } from '@rezics/operations/resource';
+import { destinationSchema, planSchema, presentedDestinationSchema, previewPlan } from './collection-destinations.ts';
+import { COLLECTION_PLAN_LIMIT, type CollectionMembership } from '@rezics/operations/resource';
 import { isFavoriteCollection, readFavoriteCollection, type FavoriteCollectionReader } from './favorite-collection.ts';
 import { collectionTargetSchema, resourceSummarySchema } from '../resource/schemas.ts';
 import { strict } from './collection-schema-validation.ts';
@@ -143,6 +144,9 @@ const memberIds = t.Array(t.String(), {
   maxItems: 100,
   uniqueItems: true,
 });
+const readingRevision = t.Integer({ minimum: 0, maximum: 2_147_483_647 });
+const readingSchema = t.Object({ revision: readingRevision, currentMemberId: nullableString }, closed);
+const readingChoice = t.Union([t.Literal('skip'), t.Literal('done')]);
 const sharedCollectionSchema = t.Object({ id, title: t.String(), revision }, closed);
 function memberTargetSchemas() {
   return memoizedValue(memberTargetSchemas, () => ({
@@ -249,6 +253,8 @@ function occurrenceSchemas() {
       target: t.Union([target, t.Null()]),
       subjectId: t.Union([id, t.Null()]),
       resource,
+      destination: t.Optional(presentedDestinationSchema),
+      readingChoice: t.Optional(readingChoice),
       note: nullableString,
       addedAt: t.String(),
     },
@@ -276,6 +282,7 @@ function copyReviewSchema() {
             personalNote: nullableString,
             inPlan: t.Boolean(),
             noteChanged: t.Boolean(),
+            destinationChanged: t.Boolean(),
           },
           closed,
         ),
@@ -292,6 +299,7 @@ function collectionDetailSchema() {
       favoritesSchema(),
       embedded(collectionSchema(), {
         ...curatorFields,
+        reading: t.Optional(readingSchema),
         copiedFrom: t.Optional(
           t.Object(
             {
@@ -736,6 +744,8 @@ function membersHttpResponse(
         target: member.target,
         subjectId: member.subjectId,
         ...(member.resource === undefined ? {} : { resource: member.resource }),
+        ...(member.destination ? { destination: member.destination } : {}),
+        ...(member.readingChoice ? { readingChoice: member.readingChoice } : {}),
         note: member.note,
         addedAt: member.addedAt,
         ...extras,
@@ -763,10 +773,22 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
   const copyPreviewSchema = t.Object(
     {
       source: t.Object({ id, revision, title: t.String() }, closed),
-      members: t.Array(t.Object({ id, target, subjectId: t.Union([id, t.Null()]), resource }, closed), {
-        minItems: 1,
-        maxItems: COLLECTION_COPY_LIMIT,
-      }),
+      members: t.Array(
+        t.Object(
+          {
+            id,
+            target,
+            subjectId: t.Union([id, t.Null()]),
+            resource,
+            destination: t.Optional(presentedDestinationSchema),
+          },
+          closed,
+        ),
+        {
+          minItems: 1,
+          maxItems: COLLECTION_COPY_LIMIT,
+        },
+      ),
       previewSha256: copyProof,
     },
     closed,
@@ -985,6 +1007,53 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         ),
     )
     .post(
+      '/v1/collections/plan-preview',
+      {
+        body: strict(
+          t.Object(
+            {
+              plan: t.Array(
+                t.Object({ subjectId: t.String({ format: 'uuid' }), destination: destinationSchema }, closed),
+                { minItems: 1, maxItems: COLLECTION_PLAN_LIMIT },
+              ),
+            },
+            closed,
+          ),
+        ),
+        response: {
+          200: t.Object(
+            {
+              members: t.Array(t.Object({ subjectId: id, destination: presentedDestinationSchema }, closed), {
+                minItems: 1,
+                maxItems: COLLECTION_PLAN_LIMIT,
+              }),
+            },
+            closed,
+          ),
+          ...failures(),
+        },
+        detail: {
+          ...detail('collection.plan_preview', 'collection:create'),
+          'x-read-only': true,
+          'x-private-response': true,
+        },
+      },
+      async ({ actor, body, admission, job, request, set }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        if (!actor.scopes.includes('collection:create')) throw new ProblemError('forbidden');
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          previewPlan(
+            viewDependencies(),
+            actor,
+            body.plan,
+            job.deadline,
+            languageRanges(request.headers.get('accept-language')),
+          ),
+        );
+      },
+    )
+    .post(
       '/v1/collections/:collectionId/copy-preview',
       {
         params: collectionParams,
@@ -992,7 +1061,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         response: { 200: copyPreviewSchema, ...failures() },
         detail: writeDetail('collection.copy_preview', 'collection:create'),
       },
-      async ({ params, body, actor, admission, job, set }) => {
+      async ({ params, body, actor, admission, job, set, request }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
         if (!actor.scopes.includes('collection:create')) throw new ProblemError('forbidden');
         set.headers['cache-control'] = 'private, no-store';
@@ -1003,6 +1072,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
               params.collectionId,
               body,
               job.deadline,
+              languageRanges(request.headers.get('accept-language')),
             );
             return { source, members, previewSha256 };
           }),
@@ -1016,6 +1086,15 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         body: strict(
           t.Union([
             t.Object(createMetadata, closed),
+            t.Object(
+              {
+                title: createMetadata.title,
+                description: createMetadata.description,
+                visibility: t.Literal('private'),
+                plan: planSchema,
+              },
+              closed,
+            ),
             t.Object(
               {
                 title: createMetadata.title,
@@ -1600,6 +1679,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
               },
               job.deadline,
               query.view === 'FULL' ? languages : undefined,
+              languages,
             ),
           );
           return membersHttpResponse(page);
@@ -1676,7 +1756,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                   },
                   job.deadline,
                 )
-              : read().readMembers(actor, params.collectionId, basicQuery(query), job.deadline),
+              : read().readMembers(actor, params.collectionId, { ...basicQuery(query), languages }, job.deadline),
         );
         if (ownerOverlay) {
           // The same reader just finalized FULL projection and the entire original Source after the overlay.
@@ -1714,6 +1794,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
             {
               target,
               expectedVisibility: t.Optional(visibility),
+              destination: t.Optional(destinationSchema),
               note: t.Optional(nullableString),
               after: t.Optional(nullableString),
             },
@@ -1835,6 +1916,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       '/v1/collections/:collectionId/members/:memberId',
       {
         params: memberParams,
+        query: t.Object({ ownerManagement: t.Optional(t.Boolean()) }, closed),
         response: {
           200: t.Object(
             {
@@ -1847,7 +1929,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         },
         detail: { ...detail('collection_member.shared_get', 'collection:read', true), 'x-private-response': true },
       },
-      async ({ params, admission, job, request, set }) => {
+      async ({ params, query, actor, admission, job, request, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, () =>
           read().readSharedMember(
@@ -1855,6 +1937,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
             params.memberId,
             languageRanges(request.headers.get('accept-language')),
             job.deadline,
+            query.ownerManagement ? actor : undefined,
           ),
         );
       },
@@ -1992,14 +2075,44 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       {
         params: memberParams,
         headers: headers(),
-        body: strict(t.Object({ note: nullableString }, closed)),
-        response: { 200: memberResponse, ...failures() },
+        body: strict(
+          t.Union([
+            t.Object({ note: nullableString, destination: t.Optional(t.Union([destinationSchema, t.Null()])) }, closed),
+            t.Object(
+              { readingRevision, choice: t.Union([readingChoice, t.Literal('current'), t.Literal('clear')]) },
+              closed,
+            ),
+          ]),
+        ),
+        response: {
+          200: t.Object({ member: memberSchema, reading: t.Optional(readingSchema) }, closed),
+          ...failures(),
+        },
         detail: writeDetail('collection_member.update', 'collection:update'),
       },
-      async ({ params, body, headers, request, actor, admission, job, session }) => {
+      async ({ params, body, headers, request, actor, admission, job, session, set }) => {
         requireAccount(actor);
+        set.headers['cache-control'] = 'private, no-store';
         const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
         const revision = collectionMatch(request);
+        if ('choice' in body) {
+          if (revision === undefined) throw new ProblemError('invalid_request');
+          const result = await admission.run('normal', job, () =>
+            mapped(() => write().updateMemberReading(actor, params.collectionId, params.memberId, body, key, revision)),
+          );
+          session.record({ partition: result.partition, epoch: result.epoch, position: result.position });
+          const { member } = await admission.run('normal', job, () =>
+            read().readSharedMember(
+              params.collectionId,
+              params.memberId,
+              languageRanges(request.headers.get('accept-language')),
+              job.deadline,
+              actor,
+            ),
+          );
+          const { subject: _subject, facts: _facts, ...current } = member;
+          return { member: current, reading: result.value };
+        }
         const result = await admission.run('normal', job, () =>
           mapped(() => write().updateMemberNote(actor, params.collectionId, params.memberId, body, key, revision)),
         );
@@ -2008,6 +2121,8 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
           epoch: result.epoch,
           position: result.position,
         });
+        if (result.value.collectionRevision !== undefined)
+          set.headers['Library-Collection-Revision'] = String(result.value.collectionRevision);
         return { member: (await writtenMembers(actor, [result.value], job.deadline))[0]! };
       },
     )

@@ -3,6 +3,7 @@ import { cn } from '@rezics/ui/utils';
 import { Cover } from '@rezics/ui/cover';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { arcReturn, arcReturnFragment, type ArcReturn } from './navigation';
+import { characterChaptersHref } from '../character-work-visit/chapter-link';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-return';
 import { X } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
@@ -443,6 +444,12 @@ function ArcWindow({
                     <a {...props} href={destination(href, row.statementId)} onClick={admit} />
                   );
                   const inspected = selected === key;
+                  const chapters =
+                    arc &&
+                    summary?.type === 'wd:Q95074' &&
+                    row.statement.rank !== 'deprecated' &&
+                    spoilerLevel(row.statement) <= settings.spoilerLevel &&
+                    characterChaptersHref(here.href, page.subject.type, summary.id, realm);
                   const cover = summary?.cover;
                   const image =
                     cover && 'withheld' in cover && cover.withheld && settings.suitability !== 'show'
@@ -497,6 +504,16 @@ function ArcWindow({
                             image ? 'col-start-2 sm:col-start-3' : 'col-span-2 sm:col-span-1 sm:col-start-3',
                           )}
                         >
+                          {chapters && (
+                            <a
+                              className={detailAction}
+                              href={destination(chapters, row.statementId)}
+                              aria-describedby={headingId}
+                              onClick={admit}
+                            >
+                              {m.book_chapter_search_appearances({}, o)}
+                            </a>
+                          )}
                           {memberWork && (
                             <button
                               type="button"

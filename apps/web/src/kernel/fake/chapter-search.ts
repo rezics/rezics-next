@@ -1,5 +1,6 @@
 import type { ChapterQuery, ChapterFacetQuery, ChapterSearchPage } from '@rezics/client/chapter-discovery';
 import { bodySearch, hostedBookHref } from '../../books/reader/address';
+import { printedChapterPosition } from '../../books/reader/chapter-number';
 import { spoilerLevel } from '../../features/pages/shared';
 import type { FakeRoute } from '../fake-modules';
 import { classicBook, classicChapterRows, classicSummary, longSerial } from '../fixtures/classic-books';
@@ -40,7 +41,20 @@ async function records(id: string, query: ChapterQuery, request: Request) {
       ...(metadata.bodyLanguage ? { bodyLanguage: metadata.bodyLanguage } : {}),
     });
   }
-  const rows = classicChapterRows(id, scope.kind === 'volumes');
+  let rows = classicChapterRows(id, scope.kind === 'volumes');
+  const through = 'through' in query ? query.through : undefined;
+  if (through) {
+    const index = rows.findIndex(
+      ({ chapter, row, position }) =>
+        chapter.id === through.subject &&
+        row.id === through.statement &&
+        printedChapterPosition(String(position)) === printedChapterPosition(through.position) &&
+        !spoilerLevel(row),
+    );
+    if (index === -1 || scope.kind !== 'catalogue' || spoilerThreshold !== 0 || characters?.match !== 'all')
+      return null;
+    rows = rows.slice(0, index + 1).reverse();
+  }
   const matches: Match[] = [];
   for (const { holder, row, position, volume, chapter } of rows) {
     if (hostedHref && position !== 1) continue;
@@ -69,8 +83,19 @@ async function records(id: string, query: ChapterQuery, request: Request) {
     }
     const ordinal = row.qualifiers.find((part) => part.property.id === 'schema:position')?.value;
     const printed = ordinal?.type === 'value' && typeof ordinal.content === 'string' ? ordinal.content : undefined;
-    const label = classicSummary(chapter.id, locale).label;
+    const label = through ? { value: '', language: 'und' } : classicSummary(chapter.id, locale).label;
     if (query.text && !label.value.toLocaleLowerCase().includes(query.text.toLocaleLowerCase())) continue;
+    const appearances = characters?.ids.flatMap((character) => {
+      const witness = chapter.statements['schema:character']?.find(
+        (statement) =>
+          spoilerLevel(statement) <= spoilerThreshold &&
+          statement.value.type === 'value' &&
+          statement.value.content === character,
+      );
+      return witness
+        ? [{ character, holder: chapter.id, statement: witness.id, cited: !!witness.references.length }]
+        : [];
+    });
     matches.push({
       chapter: { id: chapter.id, label },
       placement: { holder, ...(printed && { position: printed }), statement: row.id },
@@ -85,7 +110,12 @@ async function records(id: string, query: ChapterQuery, request: Request) {
             },
           }
         : {}),
-      matched: { characters: cast, tags, ...(placementKind ? { placementKind } : {}) },
+      matched: {
+        characters: appearances?.map(({ character }) => character) ?? cast,
+        tags: through ? [] : tags,
+        ...(appearances?.length ? { appearances } : {}),
+        ...(placementKind && !through ? { placementKind } : {}),
+      },
     });
   }
   return matches;
@@ -117,6 +147,7 @@ export const routes: FakeRoute[] = [
         if (step >= 0 && step < cursors.length - 1) return { status: 202, preparing: true, next: cursors[step + 1]! };
       }
       const rows = await records(id, query, request);
+      if (!rows) return { status: 404, code: 'not_found' };
       const value = (id: string) => ({ id, label: classicSummary(id, query.languages[0]).label });
       if ('facets' in query)
         return {
@@ -143,7 +174,13 @@ export const routes: FakeRoute[] = [
         ...matched.tags,
         ...(matched.placementKind ? [matched.placementKind] : []),
       ]);
-      return { status: 200, items, next, labels: [...new Set(keys)].map(value), basis: 'recordedFacts' };
+      return {
+        status: 200,
+        items,
+        next,
+        labels: query.through ? [] : [...new Set(keys)].map(value),
+        basis: 'recordedFacts',
+      };
     },
   },
 ];

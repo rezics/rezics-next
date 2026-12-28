@@ -229,6 +229,34 @@ In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), 
 Sol Reed and Require all. Only placement 1600 matches. The same passage at 16 is main text. Search the
 series for extras across both volumes or try the Memory tag to exercise deferred preparation.
 
+## Character trails and catch-up
+
+Open **Character trail** in Contents or start from an admitted Character, work cast or story arc
+appearance. The work supplies the search scope. Only [current chapter evidence](../../../../../services/kernel/src/semantic/chapter-discovery.md#character-trails-and-stopping-points)
+can place that person in a chapter. Choose a second character to require both on each result. A
+shared chapter can contain separate scenes. **Evidence** opens the exact assertion for each person.
+The chapter's Discussion keeps readers' interpretations with their authors.
+
+Choose up to 13 results from the catalogue or its volumes. The [selection](character-trail.tsx)
+keeps each placement even when the same Chapter appears twice. Review and reorder the stops before
+downloading the coordinates or saving a private list. A published reading has its own revision and
+occurrence. Keep its direct link separate from a catalogue plan. A return from one result remembers
+the chosen placement keys in the same tab and rebuilds labels from current rows. If any pick is
+absent from the restored window, review again before saving.
+
+For one book or edition, **Catch me up** asks for the last printed chapter the reader finished.
+If that number occurs more than once, choose its entry in Contents order. The stop is the exact
+placement, including its statement. The [picker](subject-contents-read.ts) passes only matching
+coordinates to the browser. The recap starts at that placement and lists recorded appearances
+latest first at spoiler level zero. It omits chapter titles, profile summaries, other characters
+and unreviewed prose. It can repeat names the reader just selected. Names never enter the saved
+return. Open a chapter or its evidence deliberately to leave this view. **Return to selected chapter**
+works even when that chapter contains no matching character. Changing this stop never changes progress.
+
+In The Lantern Ships, choose Mira Vale and Sol Reed. Positions 16 and 1600 are distinct placements
+of one chapter. With Mira alone, the first 1601 stop excludes the later interlude at 1601.
+The second stop includes it. Sol Reed's trail continues onto a second page.
+
 ## Atlas references
 
 A Blocks chapter or public opening can show an Atlas beside the passage. The reference selects a released

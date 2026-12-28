@@ -89,6 +89,7 @@ export const OWNED_PHASES = [
   'collection_listing_history',
   'passage_bookmark_set',
   'passage_notebook_import',
+  'collection_reading_choice',
 ] as const;
 function childQueries(): {
   units: typeof units;
@@ -623,7 +624,12 @@ export async function purgeOwnedGraphPage(
           removed += controls;
           hasMore = controls >= 98;
         }
-        if (kind === 'collection_listing_history' || kind === 'passage_notebook_import') hasMore = removed >= 100;
+        if (
+          kind === 'collection_listing_history' ||
+          kind === 'passage_notebook_import' ||
+          kind === 'collection_reading_choice'
+        )
+          hasMore = removed >= 100;
       }
       const value = { kind, removed, parent: null, retain: false, blocked: false, ...(hasMore ? { hasMore } : {}) };
       return {

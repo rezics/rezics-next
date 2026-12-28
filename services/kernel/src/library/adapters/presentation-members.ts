@@ -1,3 +1,4 @@
+import { readingOwner } from '../collection-reading.ts';
 import { createBuiltinRuntime } from '../builtin-runtime.ts';
 import { canManageUnavailable, discloseOccurrences } from '../member-presentation.ts';
 import { withCollectionReadSnapshot } from '../collection-read-connection.ts';
@@ -111,6 +112,7 @@ export async function readNativeFullMembers(
       const rows = await memberPage.run(client, {
         route,
         collection_id: collectionId,
+        reading_account: readingOwner(actor, collection),
         after_ordinal_key: after?.ordinalKey ?? null,
         after_member_id: after?.memberId ?? null,
         limit: limit + 1,

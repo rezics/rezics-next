@@ -13,7 +13,10 @@ content, switch to the wider search.
 
 - **Writing** includes Journal, Templates, notebooks, tables and drafts.
 - **Reading** takes you to books, saved passages and loans. For study cards,
-  open **Account bookmarks**, then choose **Study cards**.
+  open **Account bookmarks**, then choose **Study cards**. Start a
+  [Reading plan](../library/collections/README.md#chapter-plans) from a work or a file.
+  **Find a story for me** and **Routes and endings** share
+  [Compare](../features/catalogue/subject-comparison/endings/README.md).
 - **Community** includes discussions, Realms and personal feeds. Open
   **Author updates** for the reading queue.
 
@@ -35,7 +38,11 @@ why two links to one tool can still describe different tasks.
 ## Open an export
 
 Choose **Imports** and type the source or format. **Escape** clears the filter.
-Open the matching tool and use the action named under the source. For a Markdown
+Open the matching tool and use the action named under the source. Several
+JSON exports lead to Notes. Choose **Open table file** for a table backup.
+For completed templates, choose **Import rows → Choose memo JSON** to
+review answers as records. To recover the memos as notes, use
+**Import & export → Import files** in Notes instead. For a Markdown
 folder, choose your notebook first. The destination handles sign-in, access,
 file review and any save. Back from a tool returns focus to its source link.
 

@@ -242,7 +242,14 @@ export function EpisodeComparison({ screen, picker }: { screen: Screen; picker: 
             <Editions
               id={row.id}
               picker={picker}
-              origin={{ caption: screen.caption, comparison: m.manga_map_from({ chapter: caption }, o), href }}
+              origin={{
+                id: screen.id,
+                statement: row.statement,
+                chapterId: row.id,
+                caption: screen.caption,
+                comparison: m.manga_map_from({ chapter: caption }, o),
+                href,
+              }}
             />
           </div>
         );

@@ -36,6 +36,10 @@ export const LIBRARY_EVENTS = {
     { additionalProperties: false },
   ),
   [PASSAGE_BOOKMARK_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
+  'com.rezics.library.collection.reading.changed.v1': Type.Object(
+    { collectionId: id },
+    { additionalProperties: false },
+  ),
   'com.rezics.library.hosted-reading.changed.v1': Type.Object(
     { subjectId: id, revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }) },
     { additionalProperties: false },

@@ -1,3 +1,5 @@
+import type { ReadingDestination } from '@rezics/operations/resource';
+import { jsonObjectParameter } from '../database/json.ts';
 import type { PoolClient } from 'pg';
 import type {
   Collection,
@@ -242,6 +244,7 @@ export async function insertMember(
     target_family: member.target.family,
     target_id: member.target.id,
     note: member.note,
+    destination: member.destination ? jsonObjectParameter(member.destination) : null,
     ordinal_key: member.ordinalKey,
     ...write(context),
   });
@@ -283,12 +286,15 @@ export async function updateMemberNote(
   memberId: string,
   note: string | null,
   context: WriteContext,
+  destination?: ReadingDestination | null,
 ): Promise<CollectionMember | null> {
   const row = await memberNote.run(client, {
     route,
     collection_id: collectionId,
     member_id: memberId,
     note,
+    set_destination: destination !== undefined,
+    destination: destination ? jsonObjectParameter(destination) : null,
     transaction_id: context.transactionId,
   });
   return row ? asMember(row as MemberResult) : null;

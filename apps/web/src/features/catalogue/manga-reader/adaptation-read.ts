@@ -154,32 +154,3 @@ export const readAdaptation = createServerFn({ method: 'POST', strict: false })
     );
     return { items, next: page.next, episode: episode && /^[0-9]+(?:[.][0-9]+)?$/.test(episode) ? episode : undefined };
   });
-
-// A summary's language describes its label. Only the selected publication can supply its languages.
-export const readPublicationLanguages = createServerFn({ method: 'POST' })
-  .validator((value: unknown) => v.parse(v.strictObject(scope), value))
-  .handler(async ({ data }) => {
-    const signal = getRequest().signal;
-    const session = await exploreContext(data.locale, data.viewer, signal);
-    if (!session) return null;
-    const result = await session.client.subjects({ id: data.id }).get({
-      query: { context: data.context, language: data.locale },
-      headers: session.authorization ? { authorization: session.authorization } : {},
-      fetch: { signal, cache: 'no-store', redirect: 'manual' },
-    });
-    const subject = result.status === 200 ? result.data?.subject : undefined;
-    if (!subject || subject.id !== data.id || subject.context !== data.context || subject.release !== data.release)
-      return null;
-    return [
-      ...new Set(
-        bestRank(subject.statements['schema:inLanguage'] ?? []).flatMap((row) => {
-          const code = text(row);
-          return spoilerLevel(row) <= data.spoiler &&
-            code &&
-            /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/.test(code)
-            ? [code]
-            : [];
-        }),
-      ),
-    ];
-  });

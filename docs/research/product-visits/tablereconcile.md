@@ -52,7 +52,7 @@ I did not operate a signed-in workspace or import personal data on these service
 
 ## Decide before changing anything
 
-In **Notes → Research table → Import CSV**, match the revised file by Source.
+In **Notes → Research table → Import rows**, match the revised file by Source.
 For `00017`, check the numbered record and retained notebook marker. On a phone
 open **Edit record** to correct an obsolete option using the current list.
 Compare 10 witnesses with 0. Select that change and the corrected choice,

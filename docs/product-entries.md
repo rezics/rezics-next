@@ -166,7 +166,7 @@ and recover eligible plain text. The unencrypted file cannot confirm a save.
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
 | [Books](book-discovery.md) | On a Work, [keep up to three editions](../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions) across pages in one tab. Compare translator and ISBN, then check **Reading options** for one printing | A page with no matches can lead to another page. Check reading access separately for each printing |
-| [Edition comparison](products/knowledge/analytics.md#compare-two-entries) | In **Chapters**, [select up to four entries per edition](../apps/web/src/features/catalogue/README.md#following-a-split-chapter). Switch between two chapters numbered 3. Compare records or check for readable text | The selection lasts for this visit. Numbers alone cannot identify a passage. Reading requires access |
+| [Edition comparison](products/knowledge/analytics.md#compare-two-entries) | In **Chapters**, [select up to four entries per edition](../apps/web/src/features/catalogue/README.md#following-a-split-chapter). Switch between two chapters numbered 3. Compare records or check for readable text | The selection lasts for this visit. Save the active pair in a [reading plan](products/personal/collections.md#pick-up-a-story-in-your-edition). Numbers alone cannot identify a passage. Reading requires access |
 | [Citations](products/knowledge/cite.md#choose-the-printing-and-passage) | Match [Zotero CSL-JSON](products/knowledge/cite.md#bring-books-back-from-zotero) or [RIS](products/knowledge/cite.md#check-a-library-ris-export) to a printing. [Combine up to 12 passages](products/knowledge/cite.md#add-passages-from-another-project) before copying [Chicago notes](products/knowledge/cite.md#paste-a-chicago-book-note) or [Pandoc citations](products/knowledge/cite.md#write-with-pandoc-and-biblatex) | An ISBN can match several printings. One byline covers the record. Keep chapter credits separately. Update pasted citations by hand |
 | [Personal shelves](library/loans.md#taking-due-dates-to-a-personal-calendar) | [Look up an ISBN](library/copies.md#check-a-book-by-isbn), then [check the shelf](library/copies.md#check-a-shelf) by binding and Copy ID. Confirm [who lent the copy](library/loans.md#installed-web-journey) before recording a return | Count up to 20 pages at a time. Recheck changed copies. Leaving clears marks. Finding a lent copy leaves its loan open. Export up to 100 dates and update calendar events yourself |
 | [Continue reading](../apps/web/src/books/reader/progress.md#reread-without-moving-a-saved-passage) | [Find a repeated phrase](../apps/web/src/books/reader/reading.md#find-in-chapter) and choose **Back to reading**. Try a newer release or [catch up on skipped chapters](../apps/web/src/library/continue/chapter-queue.md) without moving your saved passage | Find covers visible chapter text. Closing the search leaves you at the match. Read marks stay in this browser for each exact text |
@@ -247,6 +247,17 @@ sign in as a person. Check the new handle and public operator in REZICS Account.
 The new account inherits no publishing rights.
 
 ### Follow the evidence across media
+
+The same story can lead into several existing products. Start [Reading plan](products/personal/collections.md#pick-up-a-story-in-your-edition)
+at `/collections?view=plan`, choose chapters in Contents or return from the episode picker.
+Use a character trail to find an appearance or a pair, or choose a stopping point for a recap.
+Lists remembers the chosen placements. A private copy can show a changed guide without overwriting it.
+
+[Find a story for me](products/knowledge/analytics.md#check-a-story-without-opening-the-ending) and
+[Routes and endings](catalogue/games.md#follow-a-walkthrough)
+start at `/catalogue/compare?story=find` and `/catalogue/compare?story=routes`. Compare evaluates
+the reader’s selected titles and cited guides. Keep each ending’s evidence together. Choose titles
+for an unplaced Rank board independently of the private rule. A guide checklist never moves a game save.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
