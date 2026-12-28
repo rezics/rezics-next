@@ -124,7 +124,7 @@ export function CsvImport(props: Props) {
             {memo.choose}
           </Button>
           <p>{memo.hint}</p>
-          {!available(table) && <p>{memo.full}</p>}
+          {!available(table) && <p>{table.rows.length ? memo.full : copy.full}</p>}
           <p className="text-muted-foreground">{memo.limits}</p>
         </div>
       </div>
@@ -270,15 +270,8 @@ function Mapping({
               )}
             </div>
           )}
-          <p>
-            {sources && !available(table)
-              ? memo.full
-              : match || mode === 'choose'
-                ? labels.guide
-                : sources
-                  ? memo.map
-                  : words.guide}
-          </p>
+          {sources && !available(table) && <p>{memo.full}</p>}
+          <p>{mode ? labels.guide : sources ? memo.map : words.guide}</p>
           <div className="divide-y divide-border border-y border-border">
             {columns.map(({ target, name }, index) => {
               const custom = target === 'text' || target === 'count';
