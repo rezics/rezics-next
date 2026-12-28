@@ -26,16 +26,25 @@ type Cursor = string | null;
 type PageAddress = { cursor: Cursor; predecessors: readonly Cursor[] };
 const firstPage: PageAddress = { cursor: null, predecessors: [] };
 const maxPredecessors = 8;
+const searchWindow = 3;
+
+function advance({ cursor, predecessors }: PageAddress, next: string): PageAddress {
+  return { cursor: next, predecessors: [...predecessors, cursor].slice(-maxPredecessors) };
+}
 
 type Page = {
   tab: Tab;
   address: PageAddress;
   signal: AbortSignal;
-  result: Awaited<ReturnType<typeof readSavedDiscussions | typeof readTrackedDiscussions>> | { state: 'loading' };
+  result:
+    | Awaited<ReturnType<typeof readSavedDiscussions | typeof readTrackedDiscussions>>
+    | { state: 'loading'; step?: number }
+    | { state: 'stopped' };
 };
 
-type Filters = { title: string; position: SavedDiscussion['position']['state'] | null };
+type Filters = { title: string; position: SavedDiscussion['position']['state'] | 'unread' | null };
 const unfiltered: Filters = { title: '', position: null };
+const initialFilters = { saved: unfiltered, tracked: unfiltered };
 
 function displayedTitle(item: Discussion) {
   return item.title?.trim() || m.threads_untitled();
@@ -47,6 +56,16 @@ function hasUnread(item: Discussion) {
 
 function normalizedTitle(title: string) {
   return title.normalize('NFKC').toLocaleLowerCase(getLocale()).replace(/\s+/gu, ' ').trim();
+}
+
+// The title stays in the dialog. Only admitted rows from one page are searched.
+function matchingRows(items: readonly Discussion[], { title, position }: Filters) {
+  const query = normalizedTitle(title);
+  return items.filter((item) => {
+    if (position === 'unread' && !hasUnread(item)) return false;
+    if (position && position !== 'unread' && (!('position' in item) || item.position.state !== position)) return false;
+    return !query || normalizedTitle(displayedTitle(item)).includes(query);
+  });
 }
 
 type ReturnAddress = (threadId: string) =>
@@ -102,15 +121,17 @@ function SavedDiscussionsDialog({
   // Retain only the inactive tab's page address. Reopening it always makes a fresh, authorized read.
   const otherPage = useRef(firstPage);
   const [page, setPage] = useState<Page | null>(null);
-  const [filters, setFilters] = useState(unfiltered);
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [filters, setFilters] = useState(initialFilters);
+
+  function clearVisit() {
+    otherPage.current = firstPage;
+    setFilters(initialFilters);
+  }
 
   function close() {
     active.current?.abort();
     active.current = null;
-    otherPage.current = firstPage;
-    setFilters(unfiltered);
-    setUnreadOnly(false);
+    clearVisit();
     setPage(null);
   }
 
@@ -129,11 +150,16 @@ function SavedDiscussionsDialog({
     };
   }, [source]);
 
-  async function load(address: PageAddress, tab: Tab = page?.tab ?? 'saved') {
+  function stop() {
+    if (page?.result.state !== 'loading' || page.signal !== active.current?.signal || !current()) return;
+    active.current.abort();
+    content.current?.focus();
+    setPage({ ...page, result: { state: 'stopped' } });
+  }
+
+  async function load(start: PageAddress, tab: Tab = page?.tab ?? 'saved', seek = false) {
     if (!trigger.current || !current() || document.visibilityState === 'hidden') return;
     if ((page?.result.state === 'loading' && page.tab === tab) || active.current?.signal !== page?.signal) return;
-    setFilters(unfiltered);
-    setUnreadOnly(false);
     jump.current = null;
     active.current?.abort();
     active.current = new AbortController();
@@ -141,37 +167,44 @@ function SavedDiscussionsDialog({
     if (page && tab !== page.tab) otherPage.current = page.address;
     else content.current?.focus();
     if (signal.aborted || !current()) return;
-    // The private read uses POST, so the session middleware requires the current token.
-    const csrfToken = sessionCsrfToken();
-    if (!csrfToken) {
-      otherPage.current = firstPage;
-      setPage({ tab, address: firstPage, signal, result: { state: 'denied' } });
-      return;
-    }
-    // Stage coordinates only. Retry reads the same target without pushing or popping again.
-    const { cursor, predecessors } = address;
-    setPage({ tab, address, signal, result: { state: 'loading' } });
-    try {
-      const read = tab === 'saved' ? readSavedDiscussions : readTrackedDiscussions;
-      const result = await read({
-        data: { viewerId, ...(cursor ? { cursor } : {}) },
-        headers: { 'X-CSRF-Token': csrfToken },
-        signal,
-      });
-      if (signal.aborted || !current()) return;
-      if (
-        result.state === 'ready' &&
-        result.next !== null &&
-        (result.next === cursor || predecessors.includes(result.next))
-      ) {
-        setPage({ tab, address, signal, result: { state: 'unavailable' } });
+    const read = tab === 'saved' ? readSavedDiscussions : readTrackedDiscussions;
+    let address = start;
+    // Keep the address of each attempted page so Stop, Retry and Previous do not
+    // lose a sparse window or skip an unsuccessful read.
+    for (let step = 1; step <= searchWindow; step++) {
+      if (signal.aborted || !current() || document.visibilityState === 'hidden') return;
+      const csrfToken = sessionCsrfToken();
+      if (!csrfToken) {
+        clearVisit();
+        setPage({ tab, address: firstPage, signal, result: { state: 'denied' } });
         return;
       }
-      const reset = result.state === 'denied' || result.state === 'expired';
-      if (result.state === 'denied') otherPage.current = firstPage;
-      setPage({ tab, address: reset ? firstPage : address, signal, result });
-    } catch {
-      if (!signal.aborted && current()) setPage({ tab, address, signal, result: { state: 'unavailable' } });
+      const { cursor, predecessors } = address;
+      setPage({ tab, address, signal, result: seek ? { state: 'loading', step } : { state: 'loading' } });
+      try {
+        const result = await read({
+          data: { viewerId, ...(cursor ? { cursor } : {}) },
+          headers: { 'X-CSRF-Token': csrfToken },
+          signal,
+        });
+        if (signal.aborted || !current()) return;
+        if (result.state === 'ready' && result.next !== null) {
+          if (result.next === cursor || predecessors.includes(result.next)) {
+            setPage({ tab, address, signal, result: { state: 'unavailable' } });
+            return;
+          }
+          if (seek && step < searchWindow && !matchingRows(result.items, filters[tab]).length) {
+            address = advance(address, result.next);
+            continue;
+          }
+        }
+        if (result.state === 'denied') clearVisit();
+        const reset = result.state === 'denied' || result.state === 'expired';
+        setPage({ tab, address: reset ? firstPage : address, signal, result });
+      } catch {
+        if (!signal.aborted && current()) setPage({ tab, address, signal, result: { state: 'unavailable' } });
+      }
+      return;
     }
   }
 
@@ -179,52 +212,36 @@ function SavedDiscussionsDialog({
   const address = page?.address ?? firstPage;
   // null is a known first page. undefined means we reached the retained edge.
   const previous = address.predecessors.at(-1);
-  const next =
-    result?.state === 'ready' && result.next
-      ? { cursor: result.next, predecessors: [...address.predecessors, address.cursor].slice(-maxPredecessors) }
-      : null;
-  // Only filter the admitted rows. Cursor navigation always belongs to the unfiltered page.
+  const next = result?.state === 'ready' && result.next ? advance(address, result.next) : null;
   const tracked = page?.tab === 'tracked';
-  const items: Discussion[] = result?.state === 'ready' ? result.items : [];
-  const query = normalizedTitle(filters.title);
-  const filtering = Boolean(query || filters.position || unreadOnly);
-  const matches = tracked
-    ? unreadOnly
-      ? items.filter(hasUnread)
-      : [...items].sort((a, b) => Number(hasUnread(b)) - Number(hasUnread(a)))
-    : items.filter(
-        (item) =>
-          (!filters.position || ('position' in item && item.position.state === filters.position)) &&
-          (!query || normalizedTitle(displayedTitle(item)).includes(query)),
-      );
+  const selected = filters[page?.tab ?? 'saved'];
+  const filtering = Boolean(normalizedTitle(selected.title) || selected.position);
+  const items = result?.state === 'ready' ? result.items : [];
+  const matches = matchingRows(items, selected);
+  if (tracked) matches.sort((a, b) => Number(hasUnread(b)) - Number(hasUnread(a)));
+
   const panel =
     page && result ? (
       <div ref={content} tabIndex={-1} className="min-w-0 space-y-3 text-sm outline-none">
-        {items.length && tracked ? (
-          <Toggle
-            variant="outline"
-            className={choiceToggleClass}
-            pressed={unreadOnly}
-            onPressedChange={(pressed) => {
-              if (!page.signal.aborted && current()) setUnreadOnly(pressed);
-            }}
-          >
-            {m.gaptracked_filter()}
-          </Toggle>
-        ) : null}
-        {items.length && !tracked ? (
+        {result.state === 'ready' && (items.length > 0 || filtering || next || address.cursor) ? (
           <PageFilters
-            filters={filters}
-            change={(next) => {
+            tracked={tracked}
+            filters={selected}
+            change={(value) => {
               if (page.signal.aborted || !current()) return false;
-              setFilters(next);
+              setFilters((previous) => ({ ...previous, [page.tab]: value }));
               return true;
             }}
           />
         ) : null}
-        <p role="status" className={matches.length && (tracked || !filtering) ? 'sr-only' : undefined}>
+        <p role="status" className={matches.length && !filtering ? 'sr-only' : undefined}>
           {pageStatus(page, filtering ? matches.length : undefined)}
         </p>
+        {result.state === 'loading' && result.step && (
+          <Button type="button" variant="outline" className="ui-control-sm" onClick={stop}>
+            {m.thread_saved_discussions_stop()}
+          </Button>
+        )}
         {matches.length > 0 ? (
           <ul className="max-h-[45dvh] divide-y overflow-y-auto overscroll-contain">
             {matches.map((item) => (
@@ -241,10 +258,26 @@ function SavedDiscussionsDialog({
             ))}
           </ul>
         ) : null}
+        {filtering && next && (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control w-full whitespace-normal"
+            onClick={() => void load(next, page.tab, true)}
+          >
+            {m.thread_saved_discussions_seek({ limit: searchWindow })}
+          </Button>
+        )}
         {result.state !== 'loading' ? (
           <div className="flex flex-wrap gap-2">
             {(address.cursor && previous !== null) || result.state === 'expired' ? (
-              <Button type="button" size="sm" className="ui-control-sm" variant="ghost" onClick={() => void load(firstPage)}>
+              <Button
+                type="button"
+                size="sm"
+                className="ui-control-sm"
+                variant="ghost"
+                onClick={() => void load(firstPage)}
+              >
                 {m.library_collections_first_page()}
               </Button>
             ) : null}
@@ -260,12 +293,24 @@ function SavedDiscussionsDialog({
               </Button>
             ) : null}
             {result.state !== 'expired' ? (
-              <Button type="button" size="sm" className="ui-control-sm" variant="ghost" onClick={() => void load(address)}>
+              <Button
+                type="button"
+                size="sm"
+                className="ui-control-sm"
+                variant="ghost"
+                onClick={() => void load(address)}
+              >
                 {result.state === 'ready' ? m.thread_saved_discussions_refresh() : m.changes_retry()}
               </Button>
             ) : null}
             {next ? (
-              <Button type="button" size="sm" className="ui-control-sm" variant="outline" onClick={() => void load(next)}>
+              <Button
+                type="button"
+                size="sm"
+                className="ui-control-sm"
+                variant="outline"
+                onClick={() => void load(next)}
+              >
                 {m.threads_next_page()}
               </Button>
             ) : null}
@@ -328,11 +373,19 @@ function SavedDiscussionsDialog({
   );
 }
 
-function PageFilters({ filters, change }: { filters: Filters; change: (value: Filters) => boolean }) {
+function PageFilters({
+  tracked,
+  filters,
+  change,
+}: {
+  tracked: boolean;
+  filters: Filters;
+  change: (value: Filters) => boolean;
+}) {
   const id = useId();
   const search = useRef<HTMLInputElement>(null);
   return (
-    <div role="search" aria-label={m.thread_find_title()} className="space-y-2">
+    <div role="search" aria-label={tracked ? m.gaptracked_title() : m.gaptracked_places()} className="space-y-2">
       <Field className="gap-1">
         <FieldLabel htmlFor={id}>{m.thread_saved_discussions_search()}</FieldLabel>
         <Input
@@ -349,23 +402,34 @@ function PageFilters({ filters, change }: { filters: Filters; change: (value: Fi
         />
       </Field>
       <div className="flex flex-wrap items-center gap-2">
-        <ToggleGroup
-          aria-label={m.thread_saved_discussions_position()}
-          variant="outline"
-          spacing={0}
-          className={choiceGroupClass}
-          value={filters.position ? [filters.position] : []}
-          onValueChange={([value]) =>
-            change({ ...filters, position: value === 'saved' || value === 'restart' ? value : null })
-          }
-        >
-          <ToggleGroupItem value="saved" className={choiceItemClass}>
-            {m.thread_saved_discussions_resumable()}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="restart" className={choiceItemClass}>
-            {m.thread_saved_discussions_missing()}
-          </ToggleGroupItem>
-        </ToggleGroup>
+        {tracked ? (
+          <Toggle
+            variant="outline"
+            className={choiceToggleClass}
+            pressed={filters.position === 'unread'}
+            onPressedChange={(pressed) => change({ ...filters, position: pressed ? 'unread' : null })}
+          >
+            {m.gaptracked_filter()}
+          </Toggle>
+        ) : (
+          <ToggleGroup
+            aria-label={m.thread_saved_discussions_position()}
+            variant="outline"
+            spacing={0}
+            className={choiceGroupClass}
+            value={filters.position ? [filters.position] : []}
+            onValueChange={([value]) =>
+              change({ ...filters, position: value === 'saved' || value === 'restart' ? value : null })
+            }
+          >
+            <ToggleGroupItem value="saved" className={choiceItemClass}>
+              {m.thread_saved_discussions_resumable()}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="restart" className={choiceItemClass}>
+              {m.thread_saved_discussions_missing()}
+            </ToggleGroupItem>
+          </ToggleGroup>
+        )}
         {filters.title || filters.position ? (
           <Button
             variant="ghost"
@@ -387,7 +451,10 @@ function PageFilters({ filters, change }: { filters: Filters; change: (value: Fi
 function pageStatus({ tab, result, address }: Page, matches: number | undefined) {
   const tracked = tab === 'tracked';
   switch (result.state) {
+    case 'stopped':
+      return m.thread_saved_discussions_stopped();
     case 'loading':
+      if (result.step) return m.thread_saved_discussions_progress({ step: result.step, limit: searchWindow });
       return tracked ? m.gaptracked_loading() : m.thread_saved_discussions_loading();
     case 'denied':
       return m.thread_saved_discussions_denied();
@@ -397,8 +464,7 @@ function pageStatus({ tab, result, address }: Page, matches: number | undefined)
       return tracked ? m.thread_unread_failed() : m.thread_saved_discussions_unavailable();
     case 'ready':
       if (result.items.length) {
-        if (tracked) return matches === 0 ? m.thread_saved_discussions_no_matches() : m.gaptracked_loaded();
-        if (matches === undefined) return m.thread_saved_discussions_loaded();
+        if (matches === undefined) return tracked ? m.gaptracked_loaded() : m.thread_saved_discussions_loaded();
         return matches
           ? m.thread_saved_discussions_matches({ count: matches, total: result.items.length })
           : m.thread_saved_discussions_no_matches();

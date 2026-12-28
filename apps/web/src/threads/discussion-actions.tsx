@@ -43,6 +43,12 @@ export function DiscussionActions({ ready, children, ...place }: Props) {
             <Primitive.Positioner align="end" sideOffset={4} className="isolate z-50">
               <Primitive.Popup
                 aria-label={label}
+                onKeyDown={(event) => {
+                  // Responsive dialog content bubbles through this component from another portal.
+                  // Leave Escape to the active dialog and keep its return control visible.
+                  if (event.key === 'Escape' && !event.currentTarget.contains(event.target as Node))
+                    event.preventBaseUIHandler();
+                }}
                 className="ui-menu-list grid max-h-[var(--available-height)] w-max max-w-[calc(100vw-2rem)] gap-1 overflow-y-auto rounded-2xl bg-popover p-1 text-popover-foreground shadow-xl ring-1 ring-foreground/10 [&>button]:h-auto [&>button]:justify-start [&>button]:whitespace-normal [&>button]:border-transparent [&>button]:bg-transparent [&>button]:text-start [&>button]:shadow-none [&>button:hover]:bg-accent"
               >
                 <DiscussionQuestionEntry {...place} />
