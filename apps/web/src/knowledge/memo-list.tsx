@@ -33,6 +33,7 @@ import {
   type MemoPage,
   type MemoRevision,
   type MemoSummary,
+  type MemoTopic,
 } from './memo';
 import type { MemoOperations } from './memo-workspace';
 
@@ -55,42 +56,76 @@ export function MemoCaptureTimes({ memo, locale }: { memo: MemoCapture; locale: 
   );
 }
 
+export type MemoTopicVisit = { query: MemoTopic; title: string; code: string };
+
 export function MemoLinks({
+  find,
   detail,
   locale,
   remove,
 }: {
   detail: MemoDetail;
   locale: string;
+  find?: ((visit: MemoTopicVisit) => void) | undefined;
   remove?: ((index: number) => void) | undefined;
 }) {
   if (!detail.links.length) return null;
+  const peers = detail.links.flatMap((link) => (link?.search ? [link.search.original] : []));
   return (
     <ul className="divide-y divide-border text-sm">
-      {detail.links.map((item, i) => (
-        <li key={i} className="flex min-h-11 items-center justify-between gap-3">
-          {item ? (
-            <a
-              href={subjectHref({ id: item.id, label: item.title }, locale).href}
-              target="_blank"
-              rel="noreferrer"
-              className={knowledgeActionLink}
-            >
-              <bdi>{item.title}</bdi>
-            </a>
-          ) : (
-            <span className="text-muted-foreground">
-              {m.knowledge_history_reference_unavailable()} · {i + 1}
-            </span>
-          )}
-          {remove && (
-            <Button variant="ghost" className={knowledgeControl} onClick={() => remove(i)}>
-              {m.editor_unlink()}
-              <span className="sr-only"> {item?.title ?? i + 1}</span>
-            </Button>
-          )}
-        </li>
-      ))}
+      {detail.links.map((item, i) => {
+        const search = item?.search;
+        const code = search && find ? shortenIdentifier(search.original, peers) : '';
+        return (
+          <li key={i} className="flex min-h-11 flex-wrap items-center gap-x-2">
+            {item ? (
+              <a
+                href={subjectHref({ id: item.id, label: item.title }, locale).href}
+                target="_blank"
+                rel="noreferrer"
+                className={knowledgeActionLink}
+              >
+                <bdi>{item.title}</bdi>
+              </a>
+            ) : (
+              <span className="text-muted-foreground">
+                {m.knowledge_history_reference_unavailable()} · {i + 1}
+              </span>
+            )}
+            {code && <bdi className="break-all font-mono text-xs text-muted-foreground">{code}</bdi>}
+            <div className="ms-auto flex flex-wrap items-center justify-end">
+              {item && search && find && (
+                <Button
+                  variant="outline"
+                  className={knowledgeControl}
+                  onClick={() =>
+                    find({
+                      query: { memoId: detail.memoId, versionId: detail.versionId, slot: i, proof: search.proof },
+                      title: item.title,
+                      code,
+                    })
+                  }
+                >
+                  {m.notes_topic_find()}
+                  <span className="sr-only">
+                    {' '}
+                    {item.title} {code}
+                  </span>
+                </Button>
+              )}
+              {remove && (
+                <Button variant="ghost" className={knowledgeControl} onClick={() => remove(i)}>
+                  {m.editor_unlink()}
+                  <span className="sr-only">
+                    {' '}
+                    {item?.title ?? i + 1} {code}
+                  </span>
+                </Button>
+              )}
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -169,6 +204,7 @@ function MemoRowTags({
 }
 
 type ListProps = {
+  topic?: MemoTopicVisit | undefined;
   locale: string;
   operations: Pick<MemoOperations, 'current' | 'can' | 'read'>;
   list: Exclude<MemoList, { kind: 'search' }>;
@@ -193,6 +229,7 @@ type ListProps = {
 };
 
 export function MemoRows({
+  topic,
   locale,
   operations,
   list,
@@ -214,7 +251,7 @@ export function MemoRows({
   const [address, setAddress] = useState<MemoPosition>(() => initial ?? firstMemos());
   const [reload, setReload] = useState(0);
   const searchable = list.kind === 'active' && operations.can('search');
-  const filtering = searchable && Object.keys(address.filters).length > 0;
+  const filtering = searchable && (!!topic || Object.keys(address.filters).length > 0);
   const timeline = !!toggle;
   const beforeJournal = searchable && timeline ? address.beforeJournal : undefined;
   const journal = !!beforeJournal;
@@ -232,10 +269,18 @@ export function MemoRows({
   const historyId = list.kind === 'history' ? list.memoId : undefined;
   const { q, tag, alsoTag, pinned, tasks } = address.filters;
   const combined = [tag, tasks, pinned].filter((criterion) => criterion !== undefined).length > 1;
-  const scan = !journal && filtering && (!!alsoTag || ((timeline || !!picker) && (!!q || combined)));
+  const scan = !journal && filtering && (!!topic || !!alsoTag || ((timeline || !!picker) && (!!q || combined)));
   // Journal pages advance one at a time. A reader can still inspect an individual match.
   const matchQuery = timeline && searchable && canRead && !picker && !hideExcerpts ? q : undefined;
-  const { active, pause } = useMemoWindow(address, revision, operations, filtering ? 'search' : kind, historyId, scan);
+  const { active, pause } = useMemoWindow(
+    address,
+    revision,
+    operations,
+    filtering ? 'search' : kind,
+    historyId,
+    scan,
+    topic?.query,
+  );
   const position = active?.position ?? address;
   const result = active?.result;
   const page = typeof result === 'object' ? result : undefined;
@@ -250,17 +295,19 @@ export function MemoRows({
     if ((timeline || picker) && page && target && document.activeElement === target)
       target.scrollIntoView({ block: 'start' });
   }, [page, timeline, picker]);
-  const title = week
-    ? m.notes_week_choose()
-    : kind === 'history'
-      ? m.knowledge_history_heading()
-      : kind === 'trashed'
-        ? m.knowledge_memo_trash()
-        : journal
-          ? m.notes_daily_journal()
-          : filtering
-            ? m.notes_workspace_results()
-            : m.knowledge_memo_recent();
+  const title = topic
+    ? m.notes_topic_title()
+    : week
+      ? m.notes_week_choose()
+      : kind === 'history'
+        ? m.knowledge_history_heading()
+        : kind === 'trashed'
+          ? m.knowledge_memo_trash()
+          : journal
+            ? m.notes_daily_journal()
+            : filtering
+              ? m.notes_workspace_results()
+              : m.knowledge_memo_recent();
 
   function applyFilters(filters: MemoCriteria) {
     if (!journal && !week) {
@@ -350,7 +397,7 @@ export function MemoRows({
             <PenLine aria-hidden className="hidden @min-[20rem]:block" /> {m.notes_daily_write()}
           </Button>
         )}
-        {searchable && toggle && !journal && (
+        {searchable && toggle && !journal && !topic && (
           <Button
             variant="ghost"
             className={knowledgeControl + ' px-1.5'}
@@ -360,7 +407,13 @@ export function MemoRows({
             {m.notes_daily_journal()}
           </Button>
         )}
-        {toggle && !journal && (
+        {topic && (
+          <Button variant="ghost" className={knowledgeControl} onClick={toggle}>
+            <ArrowLeft aria-hidden />
+            {m.notes_topic_back()}
+          </Button>
+        )}
+        {toggle && !journal && !topic && (
           <Button variant="ghost" className={knowledgeControl + ' px-1.5'} onClick={toggle}>
             {kind === 'active' ? <Trash2 aria-hidden /> : <ArrowLeft aria-hidden />}
             {kind === 'active' ? m.knowledge_memo_trash() : m.knowledge_memo_recent()}
@@ -377,6 +430,11 @@ export function MemoRows({
           <RefreshCw aria-hidden />
         </Button>
       </div>
+      {topic && page && (
+        <p className="mb-1 text-sm [overflow-wrap:anywhere]">
+          <bdi>{topic.title}</bdi> <bdi className="font-mono text-xs text-muted-foreground">{topic.code}</bdi>
+        </p>
+      )}
       {journal && (
         <MemoJournal
           revision={revision + reload}
@@ -389,7 +447,7 @@ export function MemoRows({
           choose={(date) => change(journalDay(address, date))}
         />
       )}
-      {searchable && (
+      {searchable && !(topic && failure === 'stale') && (
         <MemoFinder
           key={journal ? 'journal' : 'archive'}
           journal={week ? 'week' : journal ? 'day' : undefined}
@@ -402,7 +460,7 @@ export function MemoRows({
         />
       )}
       {kind === 'trashed' && <p className="py-2 text-sm text-muted-foreground">{m.notes_workspace_recovery()}</p>}
-      {scan && !page && result !== 'stale' && (
+      {scan && !page && result !== 'stale' && !(topic && failure) && (
         <div className="flex flex-wrap items-center gap-x-2 py-2 text-sm">
           <p role="status" className="me-auto text-muted-foreground">
             {m.notes_find_checked({ count: active?.examined ?? 0 })}
@@ -421,7 +479,11 @@ export function MemoRows({
           )}
         </div>
       )}
-      {failure ? (
+      {topic && failure === 'stale' ? (
+        <p role="alert" className="py-3 text-sm">
+          {m.notes_topic_unavailable()}
+        </p>
+      ) : failure ? (
         <div className="flex flex-wrap items-center gap-2 py-3 text-sm">
           <p role="alert">
             {failure === 'retry'

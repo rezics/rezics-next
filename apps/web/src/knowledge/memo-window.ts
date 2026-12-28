@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { readWithin } from '../kernel/read-deadline';
-import type { MemoList, MemoPage } from './memo';
+import type { MemoList, MemoPage, MemoTopic } from './memo';
 import type { MemoPosition } from './memo-return';
 import type { MemoOperations } from './memo-workspace';
 
@@ -20,6 +20,7 @@ export function useMemoWindow(
   kind: MemoList['kind'],
   historyId: string | undefined,
   scan: boolean,
+  topic?: MemoTopic,
 ) {
   const [loaded, setLoaded] = useState<Window>();
   const last = useRef<Window | undefined>(undefined);
@@ -32,7 +33,7 @@ export function useMemoWindow(
     const list: MemoList = historyId
       ? { kind: 'history', memoId: historyId }
       : kind === 'search'
-        ? { kind, filters }
+        ? { kind, filters, ...(topic && { topic }) }
         : { kind: kind === 'trashed' ? 'trashed' : 'active' };
     let position = last.current?.request === request ? last.current.position : request;
     let examined = position.resume?.examined ?? 0;
@@ -75,7 +76,7 @@ export function useMemoWindow(
     }
     void read();
     return () => visit.abort();
-  }, [request, revision, operations, kind, historyId, scan]);
+  }, [request, revision, operations, kind, historyId, scan, topic]);
 
   const active = loaded?.request === request && loaded.revision === revision ? loaded : undefined;
   function pause() {
