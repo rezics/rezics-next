@@ -8,6 +8,7 @@ import {
   interruptSceneContinuation,
   musicSubjects,
   narrowSceneReview,
+  narrowSceneDownload,
   relocateSceneReview,
 } from '../../../kernel/fake/music-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
@@ -173,6 +174,28 @@ export const CueSheet: Story = {
       description: {
         story:
           'Keep the first two uses of Low Water in this tab. Open the cue sheet. The saved page now shows only the first use. Retry to see both times again and reopen the closing credits.',
+      },
+    },
+  },
+};
+export const CuePaper: Story = {
+  name: 'Review a cue sheet before download',
+  render: () => (
+    <PageStory
+      path={
+        subjectHref({ id: musicSubjects.recording.id, label: musicSubjects.recording.labels.en! }, getLocale()).href
+      }
+      visitor="Signed Out"
+      credentialMode="anonymous"
+      audienceFixture="music"
+      prepareFixture={narrowSceneDownload}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Keep the first two uses of Low Water. Open the sheet and preview the text. On download the second credit disappears. Accept the current first credit, preview the gap and download again.',
       },
     },
   },

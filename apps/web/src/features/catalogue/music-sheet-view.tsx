@@ -4,7 +4,8 @@ import { Check, ListPlus } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { ConnectionRead } from '../pages/subject-connections-window';
-import { recordingType } from './recording-reader/model';
+import { downloadLocalBlob } from '../../shell/local-download';
+import { cueRows, cueText } from './music-sheet-text';
 import {
   cueKey,
   reviewCues,
@@ -187,12 +188,88 @@ function Review({ scope, sheet, read, render }: Props) {
     });
     return () => controller.abort();
   }, [batch]);
-  const recordings = new Map<string, number>();
-  const titles = new Map<string, number>();
-  const missing = credits && sheet.points.some((point) => !credits.has(cueKey(point)));
+  const rows = credits && cueRows(sheet.points, credits, scope);
+  const missing = rows?.some((row) => !row.credit && !row.changed);
+  const [preview, show] = useState<string>();
+  const [message, notify] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const action = useRef<HTMLButtonElement>(null);
+  const returning = useRef<'action' | 'status' | undefined>(undefined);
+  useLayoutEffect(() => () => pending.current?.abort(), []);
+  useLayoutEffect(() => {
+    if (preview || returning.current) {
+      const focus = returning.current === 'status' ? status.current : action.current;
+      focus?.focus();
+      focus?.scrollIntoView({ block: 'nearest' });
+      returning.current = undefined;
+    }
+  }, [preview]);
+
+  function back(reason = '') {
+    pending.current?.abort();
+    pending.current = null;
+    setBusy(false);
+    returning.current = reason ? 'status' : 'action';
+    show(undefined);
+    notify(reason);
+  }
+
+  async function download() {
+    if (!preview || pending.current) return;
+    if (!sheet.current()) return back(m.music_paper_retry({}, o));
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    notify('');
+    try {
+      const checked = await reviewCues(sheet.points, scope, read, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!sheet.current() || cueText(cueRows(sheet.points, checked, scope), scope) !== preview) {
+        setCredits(checked);
+        return back(m.music_paper_retry({}, o));
+      }
+      downloadLocalBlob(new Blob([preview], { type: 'text/plain;charset=utf-8' }), 'rezics-cue-sheet.txt');
+      notify(m.music_paper_requested({}, o));
+    } catch {
+      if (!controller.signal.aborted) notify(m.music_paper_failed({}, o));
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  if (preview)
+    return (
+      <div className="min-w-0 space-y-3 wrap-anywhere" data-slot="cue-preview">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            className="ui-control"
+            ref={action}
+            aria-disabled={busy || undefined}
+            onClick={download}
+          >
+            {m.music_paper_download({}, o)}
+          </Button>
+          <Button type="button" variant="outline" className="ui-control" onClick={() => back()}>
+            {m.music_paper_back({}, o)}
+          </Button>
+        </div>
+        <div className="text-sm" role="status">
+          {busy ? m.subject_relation_loading({}, o) : message}
+        </div>
+        <pre className="font-sans text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap tabular-nums">
+          {preview}
+        </pre>
+      </div>
+    );
   return (
     <div className="min-w-0 space-y-2 wrap-anywhere" data-slot="cue-review">
       <div ref={status} tabIndex={-1} role="status" className="text-sm text-muted-foreground">
+        {message && <p className="text-foreground">{message}</p>}
         {sheet.blocked && <p>{m.music_sheet_blocked({}, o)}</p>}
         {!sheet.points.length
           ? m.music_sheet_empty({}, o)
@@ -203,42 +280,48 @@ function Review({ scope, sheet, read, render }: Props) {
               : null}
         {missing && <p>{m.music_sheet_find({}, o)}</p>}
       </div>
-      {missing && (
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          onClick={() => {
-            setCredits(undefined);
-            check({ points: sheet.points, scope, read });
-            status.current?.focus();
-          }}
-        >
-          {m.subject_section_retry({}, o)}
-        </Button>
-      )}
-      {credits && (
+      <div className="flex flex-wrap gap-2">
+        {rows?.some((row) => row.credit) && !sheet.blocked && (
+          <Button
+            type="button"
+            ref={action}
+            variant="outline"
+            className="ui-control"
+            onClick={() => {
+              if (!sheet.current()) return;
+              const text = cueText(rows, scope);
+              notify(text ? '' : m.music_paper_limit({}, o));
+              show(text);
+            }}
+          >
+            {m.music_paper_preview({}, o)}
+          </Button>
+        )}
+        {missing && (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            onClick={() => {
+              notify('');
+              setCredits(undefined);
+              check({ points: sheet.points, scope, read });
+              status.current?.focus();
+            }}
+          >
+            {m.subject_section_retry({}, o)}
+          </Button>
+        )}
+      </div>
+      {rows && (
         <ol className="divide-y divide-border">
-          {sheet.points.map((point, index) => {
-            const key = cueKey(point);
-            const credit = credits.get(key);
-            const changed = credit && credit.reading !== point.reading;
-            const recording = credit && !changed && (point.inbound || credit.row.type === recordingType);
-            const title = recording && (point.inbound ? credit.source.label : credit.row.title);
-            const earlier = recording && recordings.get(point.target);
-            const namesake = title && titles.get(title);
-            if (recording && !earlier) recordings.set(point.target, index + 1);
-            if (title && !namesake) titles.set(title, index + 1);
+          {rows.map(({ key, point, credit, number, changed, relation }, index) => {
             return (
               <li key={key} className="min-w-0 py-2">
                 <div className="flex items-center justify-between gap-x-3 text-sm">
                   <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-                    <span className="font-medium tabular-nums">{m.music_sheet_number({ number: index + 1 }, o)}</span>
-                    {earlier ? (
-                      <span className="text-muted-foreground">{m.music_sheet_repeat({ number: earlier }, o)}</span>
-                    ) : namesake ? (
-                      <span className="text-muted-foreground">{m.music_sheet_different({ number: namesake }, o)}</span>
-                    ) : null}
+                    <span className="font-medium tabular-nums">{number}</span>
+                    {relation && <span className="text-muted-foreground">{relation}</span>}
                   </span>
                   <Button
                     type="button"
@@ -256,7 +339,7 @@ function Review({ scope, sheet, read, render }: Props) {
                     <span className="sr-only"> {index + 1}</span>
                   </Button>
                 </div>
-                {!credit ? (
+                {!credit && !changed ? (
                   <p className="text-sm">{m.music_sheet_missing({}, o)}</p>
                 ) : changed ? (
                   <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -267,7 +350,7 @@ function Review({ scope, sheet, read, render }: Props) {
                       className="ui-control"
                       onClick={(event) => {
                         const row = event.currentTarget.closest('li');
-                        sheet.update(point, credit.reading);
+                        sheet.update(point, changed);
                         requestAnimationFrame(() => row?.querySelector('a')?.focus());
                       }}
                     >
@@ -275,7 +358,7 @@ function Review({ scope, sheet, read, render }: Props) {
                     </Button>
                   </div>
                 ) : (
-                  render(credit, point)
+                  credit && render(credit, point)
                 )}
               </li>
             );
