@@ -51,3 +51,15 @@ export const OneChangedSample: StoryObj<typeof meta> = {
     await userEvent.type(end, '0.5{Enter}');
   },
 };
+
+export const CallAndResponse: StoryObj<typeof meta> = {
+  name: 'Play the first four notes and leave two seconds to answer',
+  render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=audio" />,
+  play: async ({ canvas }) => {
+    const end = await canvas.findByRole('spinbutton', { name: m.asset_media_end() }, { timeout: 15_000 });
+    await userEvent.clear(end);
+    await userEvent.type(end, '2{Enter}');
+    await userEvent.click(canvas.getByRole('button', { name: m.asset_media_loop() }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: m.asset_media_gap({ seconds: '2' }) }));
+  },
+};

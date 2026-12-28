@@ -10,6 +10,25 @@ playback. Play starts at the current position or returns to the start if the end
 Loop repeats exactly the selected interval with Web Audio loop endpoints. Speed ranges from 0.25× to 2×
 and changes pitch. Gain is independent. Playback requires an explicit action.
 
+## Leave time to answer
+
+Select one sentence or musical phrase, choose **Loop**, then check **Leave … after each play**.
+The time shown is the full selection at the chosen speed. Choose **Play**. When the marker
+reaches the end, **Your turn** holds it there for the same amount of time before the next pass.
+For the [sample chime](../../../stories/catalogue/files-and-evidence/audio-channels.stories.tsx)
+set End to 2. Listen to four notes, then repeat them in the two seconds of silence.
+At half speed both intervals last four seconds and the pitch drops.
+
+Uncheck the option to return to continuous playback. During the gap, **Pause** cancels the
+next pass and **Play** starts at the beginning of the selection. Turning off **Loop** in
+the gap stops playback and clears the option. A different selection, a seek or closing the
+pane cancels pending playback. The player records nothing and never edits the file.
+
+Only one source per pane is playing or queued. The player reuses the decoded clip.
+At the end of each pass it schedules the next start on the audio clock, even if playback
+began partway through the selection. A delayed browser event can lengthen a short gap.
+Missed repeats never accumulate. Speed changes rescale the remaining gap.
+
 ## Compare channels
 
 In **Audio player**, open a local clip and read **Full decoded clip** above the waveform.

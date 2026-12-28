@@ -8,12 +8,13 @@ import { CataloguePageNavigation } from '../../search/catalogue-page-navigation'
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { describeView } from './controls';
 import type { TableCopy } from './copy';
+import { matchCopy } from './csv-match-copy';
 import { RecordEditor } from './editor';
-import { propertyLabel, optionLabel } from './labels';
+import { answerLabel, propertyLabel, optionLabel } from './labels';
 import type { ResearchTable, Study, View, Stage } from './records';
 import { totalsCopy } from './totals-copy';
 import { StudyTitle } from './views';
-import { summarizeResults, type SummaryCell, type Choice, type Measure } from './totals';
+import { groupValue, summarizeResults, type SummaryCell, type Choice, type Measure, type TextMeasure } from './totals';
 
 const size = 6;
 type Detail = { group: number; column: number; page: number; anchor?: number };
@@ -37,6 +38,7 @@ export function TotalsPanel({
 }) {
   const locale = getLocale();
   const words = totalsCopy[locale];
+  const labelsForMatch = matchCopy[locale];
   const properties = table.properties ?? [];
   const measures: Measure[] = [
     ...properties,
@@ -48,24 +50,29 @@ export function TotalsPanel({
   const [measure, setMeasure] = useState<Measure | undefined>(
     () => properties.find((p) => p.type === 'count') ?? choices[0],
   );
+  const [second, setSecond] = useState<TextMeasure>();
+  const eligible = measures.filter((p): p is TextMeasure => p.type === 'text' && p.key !== measure?.key);
   const [detail, setDetail] = useState<Detail>();
   const [editing, setEditing] = useState<Study>();
   const [edited, setEdited] = useState<number>();
   const heading = useRef<HTMLHeadingElement>(null);
   const returnCell = useRef<string>(null);
   const section = useRef<HTMLElement>(null);
-  const breakdown = summarizeResults(matches, measure, group);
+  const breakdown = summarizeResults(matches, measure, group, second);
   const number = new Intl.NumberFormat(locale);
   const describe = describeView({ ...view, board: false }, properties, copy);
   const filters = [table.views?.find((v) => v.view === view)?.name, view.text, describe.summary]
     .filter(Boolean)
     .join(' · ');
   function measureLabel(field: Measure) {
-    return field.key === 'title' || field.key === 'source' ? field.name : propertyLabel(field.name, copy);
+    if (field.key === 'title' || field.key === 'source') return field.name;
+    return field.name === labelsForMatch.single
+      ? `${copy.properties} · ${field.name}`
+      : propertyLabel(field.name, copy);
   }
   const metric = measure ? measureLabel(measure) : copy.records;
-  const key = measure?.key;
-  const property = key && key !== 'title' && key !== 'source' ? key : undefined;
+  const fields = [measure, second].filter((p): p is Property => !!p && p.key !== 'title' && p.key !== 'source');
+  const showSource = measure?.key === 'source' || second?.key === 'source';
   const grouping = group ? propertyLabel(group.name, copy) : copy.status;
   const labels = {
     records: copy.records,
@@ -195,8 +202,14 @@ export function TotalsPanel({
           </Button>
           <h3 className="font-semibold wrap-anywhere">
             {active.value !== null && <>{grouping} · </>}
-            <bdi>{groupLabel(active.value)}</bdi> · <bdi>{metric}</bdi> · {columnLabel(cell)}{' '}
-            {cell.value === null ? '—' : number.format(cell.value)}
+            <bdi>{groupLabel(active.value)}</bdi> · <bdi>{metric}</bdi>
+            {second && (
+              <>
+                {' '}
+                + <bdi>{measureLabel(second)}</bdi>
+              </>
+            )}{' '}
+            · {columnLabel(cell)} {cell.value === null ? '—' : number.format(cell.value)}
           </h3>
           <p role="status" className="text-muted-foreground">
             {records.length
@@ -204,45 +217,60 @@ export function TotalsPanel({
               : m.editor_workbench_no_matches()}
           </p>
           <ul className="divide-y divide-border border-y border-border">
-            {visible.map((row) => {
-              const answer = property && row.answers?.[property];
-              return (
-                <li
-                  key={row.id}
-                  className="grid min-w-0 items-center gap-x-4 py-2 wrap-anywhere @xl:grid-cols-[2fr_1fr_1fr]"
-                >
-                  <div className="min-w-0">
-                    <button
-                      type="button"
-                      className={`${knowledgeActionLink} scroll-my-28 text-start font-medium`}
-                      data-contributor={row.id}
-                      onClick={() => setEditing(row)}
-                    >
-                      <StudyTitle row={row} />
-                    </button>
-                    {row.source && (
-                      <p dir="auto" className="whitespace-break-spaces text-muted-foreground">
-                        {row.source}
-                      </p>
-                    )}
-                  </div>
-                  <span className="text-muted-foreground">
-                    {row.year ?? '—'} · {copy[row.status]}
-                  </span>
-                  {property && (
-                    <strong className="font-medium whitespace-break-spaces @xl:text-end">
-                      <bdi>
-                        {typeof answer === 'number'
-                          ? number.format(answer)
-                          : answer && measure?.type === 'choice'
-                            ? optionLabel(measure, answer)
-                            : (answer ?? m.subject_value_none())}
-                      </bdi>
-                    </strong>
+            {visible.map((row) => (
+              <li
+                key={row.id}
+                className="flex min-w-0 flex-wrap items-center gap-x-4 py-2 wrap-anywhere @xl:grid @xl:grid-cols-[2fr_1fr_1fr]"
+              >
+                <div className="w-full min-w-0">
+                  <button
+                    type="button"
+                    className={`${knowledgeActionLink} scroll-my-28 text-start font-medium whitespace-break-spaces`}
+                    data-contributor={row.id}
+                    onClick={() => setEditing(row)}
+                  >
+                    <StudyTitle row={row} />
+                  </button>
+                  {(row.source.trim() || showSource) && (
+                    <p dir="auto" className="whitespace-break-spaces text-muted-foreground">
+                      {row.source.trim() ? row.source : `${copy.source} · ${words.missing}`}
+                    </p>
                   )}
-                </li>
-              );
-            })}
+                </div>
+                <span className="text-muted-foreground">
+                  {measure?.type === 'text' && group && active.value === null ? (
+                    <>
+                      <bdi>{grouping}</bdi> · <bdi>{groupLabel(String(groupValue(row, group)))}</bdi>
+                    </>
+                  ) : (
+                    <>
+                      {row.year ?? '—'} · {copy[row.status]}
+                    </>
+                  )}
+                </span>
+                {!!fields.length && (
+                  <div className="@xl:text-end">
+                    {fields.map((field) => {
+                      const answer = row.answers?.[field.key];
+                      return (
+                        <p key={field.key} className="font-medium whitespace-break-spaces">
+                          {second && (
+                            <span className="text-muted-foreground">
+                              <bdi>{measureLabel(field)}</bdi> ·{' '}
+                            </span>
+                          )}
+                          {answer === undefined ? (
+                            <i className="text-muted-foreground">{words.missing}</i>
+                          ) : (
+                            <bdi>{typeof answer === 'number' ? number.format(answer) : answerLabel(field, answer)}</bdi>
+                          )}
+                        </p>
+                      );
+                    })}
+                  </div>
+                )}
+              </li>
+            ))}
           </ul>
           {pages > 1 && (
             <CataloguePageNavigation
@@ -260,7 +288,13 @@ export function TotalsPanel({
         </div>
       ) : (
         <>
-          <div className="grid gap-3 @sm:grid-cols-2">
+          <div
+            className={
+              measure?.type === 'text'
+                ? `grid items-end gap-3 @min-[21rem]:grid-cols-2 ${choices.length ? '@2xl:grid-cols-3' : ''}`
+                : 'grid gap-3 @sm:grid-cols-2'
+            }
+          >
             <ChoiceField
               wrap
               label={words.measure}
@@ -269,8 +303,23 @@ export function TotalsPanel({
                 ...measures.map((p) => ({ value: p.key, label: measureLabel(p) })),
               ]}
               value={measure?.key ?? ''}
-              onValueChange={(key) => setMeasure(measures.find((p) => p.key === key))}
+              onValueChange={(key) => {
+                setMeasure(measures.find((p) => p.key === key));
+                setSecond(undefined);
+              }}
             />
+            {measure?.type === 'text' && (
+              <ChoiceField
+                wrap
+                label={labelsForMatch.second}
+                items={[
+                  { value: '', label: labelsForMatch.single },
+                  ...eligible.map((p) => ({ value: p.key, label: measureLabel(p) })),
+                ]}
+                value={second?.key ?? ''}
+                onValueChange={(key) => setSecond(eligible.find((p) => p.key === key))}
+              />
+            )}
             {choices.length > 0 && (
               <ChoiceField
                 wrap
@@ -288,7 +337,7 @@ export function TotalsPanel({
               <p className="text-muted-foreground">
                 {words.hint}
                 {measure?.type === 'count' && ` ${words.dash}`}
-                {measure?.type === 'text' && ` ${m.knowledge_table_repeated_scope()}`}
+                {measure?.type === 'text' && ` ${second ? words.pair : m.knowledge_table_repeated_scope()}`}
               </p>
               <table className="block w-full text-start @3xl:table">
                 <thead className="sr-only @3xl:not-sr-only">

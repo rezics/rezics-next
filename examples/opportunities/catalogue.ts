@@ -1,6 +1,5 @@
 import { readdir } from 'node:fs/promises';
 import { posix } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   capacity,
@@ -11,14 +10,15 @@ import {
   type ResearchTable,
   type Study,
 } from '../../packages/definitions/src/research-table.ts';
+import { changedFiles, folder, jobSections, previousCases } from './history.ts';
 import { fileOf, productVisits, publicSources, visitLayout, type Candidate } from './visits.ts';
 
-const folder = 'docs/research/opportunities';
 const fit = ['Direct', 'Combine', 'Gap', 'Gated'];
 const { values } = parseArgs({
   options: {
     page: { type: 'string', default: '1' },
     since: { type: 'string' },
+    'updates-since': { type: 'string' },
     domain: { type: 'string' },
     owner: { type: 'string' },
     topic: { type: 'string' },
@@ -32,18 +32,12 @@ if (!Number.isSafeInteger(page) || page < 1) throw new Error('Expected --page fo
 const domain = values.domain?.toLowerCase().replace(/^www\./, '');
 if (domain !== undefined && !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain))
   throw new Error('Use a public domain such as fandomshelf.com with --domain.');
-const jobFilter = values.fit !== undefined || values.topic !== undefined || values.trials;
-if (values.visits && jobFilter) throw new Error('Use --fit, --topic and --trials only for opportunities.');
+const revision = values['updates-since'];
+const jobFilter = values.fit !== undefined || values.topic !== undefined || values.trials || revision !== undefined;
+if (values.visits && jobFilter)
+  throw new Error('Use --fit, --topic, --trials and --updates-since only for opportunities.');
 const selectedFit = fit.find((label) => label.toLowerCase() === values.fit?.toLowerCase());
 if (values.fit !== undefined && !selectedFit) throw new Error('Choose a fit from ' + fit.join(', '));
-
-function git(...args: string[]) {
-  const result = Bun.spawnSync(['git', '--no-lazy-fetch', '--literal-pathspecs', ...args], {
-    cwd: fileURLToPath(new URL('../../', import.meta.url)),
-  });
-  if (!result.success) throw new Error(result.stderr.toString().trim() || 'Could not read local Git history.');
-  return result.stdout.toString();
-}
 
 // Only compare the files a study explicitly cites. Never turn a change into a new fit automatically.
 function references(text: string) {
@@ -53,26 +47,6 @@ function references(text: string) {
     if (!path.startsWith('../')) paths.add(path);
   }
   return [...paths];
-}
-
-function changedFiles(revision: string, paths: string[]) {
-  if (!revision.trim()) throw new Error('Use a local commit or branch with --since.');
-  const base = git('rev-parse', '--verify', '--end-of-options', revision + '^{commit}').trim();
-  const changed = new Set<string>();
-  for (let i = 0; i < paths.length; i += 128) {
-    const names = git(
-      'diff',
-      '--no-renames',
-      '--no-ext-diff',
-      '--name-only',
-      '-z',
-      base,
-      '--',
-      ...paths.slice(i, i + 128),
-    );
-    for (const name of names.split('\0')) if (name) changed.add(name);
-  }
-  return changed;
 }
 
 const topics = new URL('../../' + folder + '/', import.meta.url);
@@ -95,27 +69,17 @@ for (const [, path] of shortlist.matchAll(/^\| \[[^\]]+\]\((research\/opportunit
 if (!first.size) throw new Error('Link the first trials to their studies in docs/opportunities.md');
 // Each study uses one plain H3 per job. Keep the narrative with the decision owner.
 const cases: Candidate[] = [];
+const before = revision === undefined ? undefined : previousCases(revision);
 for (const name of files) {
   const text = await Bun.file(new URL(name, topics)).text();
-  const seen = new Set<string>();
-  for (const section of text.split(/(?=^#{1,3} )/m)) {
-    if (!section.startsWith('### ')) continue;
-    const [heading, ...lines] = section.trim().split(/\r?\n/);
-    const title = heading!.slice(4).trim();
-    const body = lines.join('\n').trim();
+  for (const { title, body, path } of jobSections(name, text)) {
     const category = body.match(/^\*\*(\w+)\.\*\*\s+/);
-    const slug = title
-      .toLocaleLowerCase('en')
-      .replace(/[^\p{L}\p{N}\p{M}_ -]/gu, '')
-      .replace(/\s/g, '-');
     const sources = publicSources(body);
     const source = sources[0];
     const links = references(body);
-    if (!slug || seen.has(slug) || !category || !fit.includes(category[1]!) || !source || !links.length) {
+    if (!category || !fit.includes(category[1]!) || !source || !links.length) {
       throw new Error(`Check heading, fit, public reference and local link in ${name} · ${title}`);
     }
-    seen.add(slug);
-    const path = `${folder}/${name}#${slug}`;
     if (!listed.delete(path)) throw new Error('Add to docs/research/index/opportunities.md · ' + path);
     const priority = first.get(path);
     first.delete(path);
@@ -125,6 +89,10 @@ for (const name of files) {
       .replace(/\*\*|`/g, '')
       .replace(/([^\n])\n(?=[^\n])/g, '$1 ');
     if (finding.length > lengths.finding) throw new Error(`Shorten the finding for ${title}`);
+    const earlier = before?.get(path);
+    before?.delete(path);
+    if (earlier === title + '\n' + body) continue;
+    const change = earlier === undefined ? 'Added' : 'Revised';
     cases.push({
       links,
       sources,
@@ -135,16 +103,18 @@ for (const name of files) {
         answers: {
           p1: category[1]!,
           p2: name.slice(0, -3),
-          p3: source.hostname.replace(/^www\./, ''),
+          p3: before ? change : source.hostname.replace(/^www\./, ''),
           ...(priority ? { p4: priority } : {}),
         },
       },
     });
   }
-  if (!seen.size) throw new Error(`No opportunities in ${name}`);
 }
 if (first.size) throw new Error('Unknown trial in docs/opportunities.md · ' + [...first.keys()].join(', '));
 if (listed.size) throw new Error('Unknown opportunity in the directory · ' + [...listed].join(', '));
+if (before?.size && page === 1) {
+  console.error(`${before.size} earlier case links are absent from the full directory. Check for moves or removals.`);
+}
 const entries = values.visits ? await productVisits(cases) : cases;
 const selected = entries.filter(({ row }) => {
   if (selectedFit && row.answers?.p1 !== selectedFit) return false;
@@ -178,10 +148,13 @@ const layout = {
   properties: [
     { key: 'p1', type: 'choice', name: 'Fit', options: fit },
     { key: 'p2', type: 'text', name: 'Topic' },
-    { key: 'p3', type: 'text', name: 'First public reference' },
+    before
+      ? { key: 'p3', type: 'choice', name: 'Change', options: ['Added', 'Revised'] }
+      : { key: 'p3', type: 'text', name: 'First public reference' },
     { key: 'p4', type: 'count', name: 'Priority' },
   ],
   views: [
+    ...(before ? [{ name: 'By change', view: { ...defaultView, board: true, group: 'p3' as const } }] : []),
     { name: 'By fit', view: { ...defaultView, board: true, group: 'p1' } },
     { name: 'First trials', view: { ...defaultView, presence: { p4: 'answered' }, sort: 'p4' } },
     { name: 'By topic', view: { ...defaultView, sort: 'p2' } },

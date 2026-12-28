@@ -184,3 +184,25 @@ Revise a middle chapter, reopen each file and explicitly include the changed occ
 Check its position as well as the first and last transitions. The outline stays intact.
 Reordering removes part headings and preserves original chapter numbers. Keep the
 spreadsheet if that settles the question. Use a typeset proof for illustrated spreads.
+
+## Pack for a second convention
+
+### Decide which print size to bring back
+
+**Combine.** [One artist's convention guide](https://kimposed.com/blogs/behind-the-scenes/artist-alley-tips-for-your-first-con)
+recommends a tally by print. [GoodsBar](https://goodsbar.shop/en/resources/artist-alley-checklist/)
+includes closing stock in event preparation. [Conventory](https://www.conventory.com/)
+lists a $45 annual offer for sales and inventory tracking. A retrospective tally has a
+smaller job.
+
+Try a [private table](../../knowledge/research-table.md#ask-a-question-about-each-source)
+after the show. Enter one design and size per row. Record the event in Source and
+counts for Packed, Sold, Given away and Returned. Put exceptions in Finding. Check
+the four figures against the physical stock by hand. With twelve packed, seven sales,
+one gift and three returned, find the missing print before choosing how many to bring.
+A torn display print can explain the difference.
+
+At the next event, compare [the same size across dates](../../knowledge/research-table.md#compare-and-return).
+Check zero sales separately from missing tallies. Keep point of sale, receipts and
+stock changes with the artist's existing process. Stop if the second entry costs more
+time than reviewing that system's report.

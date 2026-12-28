@@ -77,3 +77,18 @@ page of the table before concluding a title is unique. Change one title, check
 which records still agree and undo. **Current results** compares the filtered set.
 Use the unfiltered table for a register-wide check. A group total can miss a number
 repeated in another department.
+
+## When the same station reports twice
+
+The [Airtable dedupe extension](https://support.airtable.com/articles/2534579068-dedupe-extension)
+can compare multiple fields before merging. For a survey, keep both reports.
+In **Station Days**, discard the CSV preview and check the Unpublished view.
+Summarize Station and **Also match by** Survey day. Thirteen records give no
+repeated pair. Return to Table and clear filters. Of the fourteen records,
+numbers 7 and 8 share Pier and 08. The two inlet codes have a bar in different
+fields. Joining them with a bar would have produced a false pair.
+
+The [index](../../../apps/web/src/knowledge/table/text-keys.ts) keeps the two text
+values separate for both Totals and a revised spreadsheet. Only the spreadsheet
+comparison always checks hidden records. A repeated pair there blocks an update.
+Totals lets a reader inspect the contributors and decide whether either needs editing.

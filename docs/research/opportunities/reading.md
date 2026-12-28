@@ -302,13 +302,23 @@ Do not assume a friends-only audience or list an unwanted work to get a rating c
 
 ### Track advance review commitments
 
-**Combine.** [Advance readers describe approval spreadsheets](https://www.reddit.com/r/NetGalleyCommunity/comments/1sbu3pu)
-and [ask for a better tracking process](https://www.reddit.com/r/NetGalleyCommunity/comments/1w7r3vd/tracking_your_netgalley_arcs_give_me_your_tips/).
+**Combine.** [Advance readers ask for a tracking template](https://www.reddit.com/r/NetGalleyCommunity/comments/1w7r3vd/tracking_your_netgalley_arcs_give_me_your_tips/).
+[One had 36 hours until publication](https://www.reddit.com/r/NetGalleyCommunity/comments/1ssp6wz)
+and a month until archive. [NetGalley](https://netgalley.zendesk.com/hc/en-us/articles/44391810194327-Is-there-a-deadline-to-read-and-review-books-on-NetGalley)
+distinguishes file expiry, archive and preferred posting time. It sets no general
+reading deadline. [BookSirens](https://support.booksirens.com/article/198-how-do-i-find-my-readers-review-deadlines)
+can give two readers different deadlines for the same book.
+
+Use the [review dates example](../../../examples/opportunities/README.md#check-a-review-promise).
 [Map a CSV](../../knowledge/research-table.md#bring-in-a-spreadsheet) of permitted metadata
-to one row per review with outlet, publication day, due day and stage. Use a saved view
-for missing deadlines. Keep confidential copies and drafts outside the sheet.
-Compare two weeks with the existing approval dashboard. Reject this if the reader needs
-automatic embargo checks, timed release or submission to the publisher.
+to one row per event. Separate a private feedback promise from a requested public window.
+Move one publication date. Check the original messages before changing other rows.
+Keep private correspondence, review copies and drafts out of the table.
+
+Compare two weeks with the reader's existing approval dashboard.
+[ShelfControl](https://www.shelfcontrolapp.com/) advertises tracking by format and daily
+workload. A reader managing several outlets might only need the dates.
+Stop if they need automatic scheduling, embargo checks or submission.
 
 ## Keep a place inside a chapter
 

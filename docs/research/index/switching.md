@@ -1,0 +1,371 @@
+# Which groups have a reason to switch?
+
+[Current contract](../../opportunities.md#what-to-try-first)
+
+Find someone who can show you the next decision on their calendar. Several jobs can
+support one offer. One tool can help people with entirely different budgets. At a small press fair
+the visitor decides which books to skip and the artist decides which sizes to reprint.
+Interview them separately.
+
+[First comparisons](#start-with-a-small-comparison) · [Project budgets](#check-a-project-budget)
+· [Existing groups](#find-an-existing-group) · [Guides and files](#start-with-a-guide-or-a-file)
+· [Reasons to wait](#when-to-wait)
+
+These are proposals from 28 December 2026. Follow each case for the evidence of a problem,
+the smallest supported action and its access limits. The named alternatives show what
+someone could use today. Prices are advertised examples in the original units. They cover
+different bundles. We observed no switch or purchase. [Check eligibility](../../scope.md)
+before offering any trial.
+
+In the comparison let people use their normal assistants, chat and spreadsheets. Count
+everyone's setup, corrections and handoffs. An assistant can draft a table. Can the
+next person recover the exact exception a month later? If the old method does that equally
+well, keep the [instructions](opportunities.md) and move on. Treat public discovery,
+payment and a new [product entry](../../product-entries.md#choose-the-right-owner)
+as separate decisions.
+
+## Start with a small comparison
+
+These follow the [five rehearsals](../product-visits/opportunitytrials.md). The
+[payer questions](../product-visits/opportunitytrials.md#who-would-cover-the-second-round)
+separate a participant's time from a purchasing decision.
+
+### Reading plans across editions
+
+Start with a bilingual host who already reconciles two sets of page numbers.
+[ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/) can plan by
+edition. Have a substitute host [recover a split chapter](../opportunities/reading.md#host-a-bilingual-readalong) after a date change
+while each member [keeps a question private](../opportunities/reading.md#prepare-a-question-without-sharing-progress). Ask the club which repeated
+coordination the treasurer could fund. Stop if the first plan solves it.
+Keep [calendar updates](../opportunities/reading.md#keep-a-changed-reading-date-on-a-family-calendar) with the usual calendar.
+
+### Private fan recommendations
+
+Start with two circles already using chat. [WIP Inbox](https://wipinbox.com/) offers
+a free recap. [An annual count](../opportunities/reading.md#count-a-year-of-reading-across-sites) gives little reason to migrate together.
+When both groups recommend the same version, can a reader [find the right sender](../opportunities/reading.md#pass-a-recommendation-around-a-small-circle)
+after [waiting for the right chapter](../opportunities/reading.md#hold-a-recommendation-until-the-right-chapter)? Count voluntary replies and returns
+[over four weeks](../product-visits/fic.md). If only individuals return, keep
+[the private log](../opportunities/reading.md#remember-the-fic-behind-an-old-recommendation). Stop on unexpected disclosure. [Check external permissions](../opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations)
+before any commercial discussion.
+
+### Late comments on a novel
+
+Find a freelance editor already comparing returns for an author.
+[BetaBooks](https://betabooks.co/pricing) offers three readers on one book free.
+Send different versions. Can the author [identify the old paragraph](../opportunities/creation.md#reconcile-feedback-from-several-beta-readers) before
+[accepting only the intended edits](../opportunities/creation.md#apply-only-the-proofreaders-intended-corrections)? Include the time to transcribe a late
+concern. Ask who would pay for a second editing pass. Stop if waiting to revise
+until the last response is cheaper.
+
+### The last conference slot
+
+Work with a program chair after submissions close. [Sessionize](https://sessionize.com/pricing/)
+offers qualifying community events a free platform. Keep submissions there.
+Use Rank to [distinguish a genuine split from a tie and a pass](../opportunities/communities.md#find-the-talks-that-split-a-panel). Would an event
+producer repeat the final selection meeting this way once every reviewer has
+counted their time? Drop it for panels that can decide directly from scores.
+
+### A record of AI use in an assignment
+
+Start with a writing tutor whose actual course permits the work. Compare
+[McMaster's log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook)
+with [a selected exchange and a note on its use](../opportunities/learning.md#document-ai-use-in-an-assignment). Try to find
+[the earlier reply after a question changed](../opportunities/transfers.md#find-an-answer-left-behind-on-a-different-branch) on the next assignment.
+Ask the writing centre whether the tutor saved time after student preparation.
+Keep the course form when sufficient. A transcript cannot prove who wrote the work.
+
+## Check a project budget
+
+Start with a recent correction that cost a second shift, another delivery or a reprint.
+Establish how often that happens before treating a project as a subscription.
+
+### Illustration costs and delivery
+
+Give a small press production editor two editions and three images.
+[Iowa's instructions](https://uipress.uiowa.edu/sites/uipress.uiowa.edu/files/2022-04/Permission_Log_Instructions.pdf#page=1)
+already describe a permission log. Keep the original grant and terms with the press.
+Can the editor [find the unanswered fee](../opportunities/publishing.md#separate-a-free-picture-from-an-unanswered-quote), [match the corrected description](../opportunities/publishing.md#deliver-corrected-image-descriptions-in-a-press-template)
+and [remember the museum copy](../opportunities/publishing.md#remember-which-museum-still-needs-a-publication-copy) without asking twice? Compare with the
+press workbook. Fees for sourcing or writing descriptions do not price the log.
+Keep only the template if no chase or delivery was avoided.
+
+### Audiobook retakes
+
+Ask an independent producer which pickup required a second session.
+[Pozotron](https://support.pozotron.com/helpcenter/what-is-my-best-pricing-plan-as-a-pozotron-user?hsLang=en)
+quotes $14 per finished hour for pay-as-you-go proofing.
+Use the [two local excerpts](../opportunities/publishing.md#check-a-narrators-retake-against-the-original-line) the producer already has. After a cut shifts the
+timestamp, check whether the next reviewer hears the intended line.
+Count preparation against opening the existing pickup packet. Stay with it for
+whole chapters or automatic alignment. An hour of proofing buys much more than
+one comparison.
+
+### Reuse of grant answers
+
+Ask a sole fundraiser to show how they correct this year's application after
+last year's headcount changes. [Grantable](https://grantable.co/pricing)
+offers a free plan and a $50 monthly Starter plan. In Notes [link a correction](../opportunities/learning.md#reuse-a-grant-answer-after-the-numbers-change)
+to the approved answer. Have a substitute find the current number and
+[locate affected passages](../opportunities/learning.md#find-the-bulletins-affected-by-one-correction). Include one unlinked paste. Stop if that copy
+goes out unchanged or the organization needs a team approval queue.
+
+### Spoiler review for a series atlas
+
+Start with a publisher who commissions a map per volume. [World Anvil](https://www.worldanvil.com/learn/account/list-features)
+offers maps and timelines. In Worlds, [keep the story date fixed](../opportunities/creation.md#check-a-flashback-for-early-spoilers) while
+changing what the reader has learned. Replace a drawing and [find lost markers](../opportunities/creation.md#decide-whether-to-adopt-a-redrawn-map)
+before the next review. Ask a continuity editor which extra proof they can avoid.
+Keep a separate unpublished map when secrecy matters. Reader views cannot
+withhold already released facts.
+
+### Translation checks for a branching story
+
+Give a small narrative studio one saved route. [Branchwalk](https://moraxel.itch.io/branchwalk)
+lists a download starting at $19 for Twine route sheets and calls out conditional paths
+for in-game checks. For an existing REZICS gamebook, [translate a choice](../opportunities/creation.md#translate-a-choice-without-changing-its-destination)
+then [change a condition and replay](../opportunities/creation.md#replay-a-route-after-editing-its-choices). Can a different tester identify
+the first changed decision before delivery? Keep source and testing together
+if the team already works in Twine or needs to run another engine's logic.
+
+### Review of outsourced game art
+
+Ask a producer to compare the second delivery with the brief before opening
+the game project. A [glTF viewer](https://github.com/donmccurdy/three-gltf-viewer)
+and the team's own engine are the alternatives. Check [direct joint motion](../opportunities/media.md#check-whether-an-animation-moves-the-joints)
+on two models or [the last walk direction](../opportunities/media.md#inspect-one-direction-in-a-revised-walk-cycle) on two sprite sheets.
+Try a parent-only rotation and an empty pose. Count a saved review only when
+the engine confirms the same finding. Never use the price of making the art
+to value a viewer.
+
+### Public labels for a changing exhibition
+
+A curator replacing translated room notes can start with
+[Omeka Classic](https://omeka.org/classic/docs/GettingStarted/Feature_List/)
+for an open-source exhibition platform. For a short static guide,
+[scan an old printed link](../opportunities/communities.md#keep-printed-exhibit-links-working) after a rename and [check its destination](../opportunities/operations.md#repair-a-link-whose-page-still-opens)
+after a heading moves. Ask the venue whether a seasonal update avoids reprinting.
+Keep captions on site. A phone-only exhibit or a guide exceeding 16 pages
+needs another approach.
+
+### Staff picks for a library website
+
+Ask the volunteer who edits the site each month. [Libraries Win](https://training.librarieswin.org/website-training/website-book-carousels/)
+explains an existing carousel workflow with automatic options.
+For a small static site only, try [one local list export](../opportunities/operations.md#publish-staff-picks-on-a-library-website) and a reusable
+page template. A second volunteer must preserve a repeated pick and remove
+a withdrawn one. Ask who would pay once for setup. Keep an automatic catalogue
+feed where available. The public export requires one complete unfiltered page
+of up to 100 entries.
+
+## Find an existing group
+
+Someone already runs a meeting, maintains a guide or covers a weekend shift.
+Find out who would keep the record current after that person leaves.
+
+### A support answer that survives edits
+
+Ask a volunteer who writes the weekly digest to reconstruct an accepted answer
+after its advice reverses. [Discourse](https://www.discourse.org/pricing) already
+hosts communities on free and paid plans. In an eligible Realm,
+[check what was selected](../opportunities/communities.md#check-which-advice-was-accepted), then [return to watched replies](../opportunities/communities.md#catch-up-on-watched-threads-after-a-shift).
+Would the next moderator cite the right revision and explain the change?
+Keep the current forum when normal page history suffices. Never import private
+chat to manufacture an archive.
+
+### Convention visitor instructions
+
+Start with an organizer who publishes admission rules in two languages.
+[Google Sites](https://support.google.com/sites/answer/97934?hl=en)
+can keep a draft separate. With a small Zone, [give each ticket the right queue](../opportunities/communities.md#send-a-visitor-to-the-right-queue), [remove staff-only pages](../opportunities/communities.md#keep-the-shift-handover-out-of-the-public-guide) and [keep a second volunteer's return route](../opportunities/communities.md#save-a-late-correction-without-deleting-the-new-route). Have someone unfamiliar with the venue follow the changed link.
+Use the old site if a live guide needs a review stage before edits go public.
+
+### A game night shortlist
+
+Ask a café host to keep their player-count spreadsheet.
+[TierMaker](https://tiermaker.com/about/) already offers live voting.
+For a group choosing asynchronously, [collect independent rankings](../opportunities/communities.md#choose-a-game-before-everyone-arrives)
+and remove a game when its owner cancels. Ask who would sponsor the next
+table if a pass stays distinct from a veto. Stop when one poll in the group
+chat gets them seated as quickly.
+
+### A modded game night
+
+A multiplayer host may already use [Prism Launcher](https://prismlauncher.org/)
+to keep Minecraft instances apart. Try a Windows group with two installations
+that disagree despite identical filenames. [Compare closed installations](../opportunities/media.md#match-mod-files-before-game-night)
+and [check the disabled dependency](../opportunities/media.md#find-the-disabled-fabric-dependency). Time the second setup call after
+a pack change. Stay with the current launcher if the files agree but a world
+or an override still stops play.
+
+### A score for one scene
+
+Ask a fan archivist who maintains episode credits. [MusicBrainz](https://musicbrainz.org/doc/How_to_Write_Edit_Notes)
+already has a practice of documenting edits. In a series with recorded cues,
+[check the same scene in two cuts](../opportunities/media.md#check-which-song-opened-a-particular-cut) and [check who sang on that track](../opportunities/media.md#verify-who-sang-on-a-track-from-a-group-album).
+Would another editor preserve the distinction after correcting a credit?
+Start with a contributed guide. Without reliable cue sources or a maintainer
+there is little reason to build a separate service.
+
+### A route through a series
+
+Take a club whose viewing order includes a special. Compare a
+[community continuation guide](https://www.reddit.com/r/SeireiGensouki/comments/18qjfgr)
+with [an ordered list](../opportunities/media.md#put-the-special-between-two-episodes) and [the chapters missing from the adaptation](../opportunities/reading.md#pick-up-a-manga-after-the-anime).
+Have the next member switch to a translated volume. A guide editor must be
+able to explain the gap with sources. Keep the community guide where
+coverage is thin or an anime ends differently.
+
+### A shared lending shelf
+
+A group treasurer might fund fewer lost books. [Libib](https://www.libib.com/pricing)
+offers a free personal catalogue and lists Pro at $99 a year before extra
+managers. Have the owner of the copies [check one edition](../opportunities/reading.md#distinguish-a-duplicate-from-a-second-copy) and
+[recover the one that is due](../opportunities/reading.md#get-loan-copies-back-for-the-next-meeting). Extend just one loan. Review the next
+meeting's cutoff. Do not pass a private account around. Keep the lending system
+for patron access or shared circulation records.
+
+### A campaign map between sessions
+
+Have a game master [reopen the agreed place and time](../opportunities/creation.md#send-a-game-group-back-to-a-place-at-story-time) and ask the next
+player to explain [two contradictory sightings](../opportunities/creation.md#catch-two-incompatible-sightings-in-a-story-world). Compare with
+[World Anvil maps](https://www.worldanvil.com/features/maps).
+Would the group maintain both accounts rather than deleting the rumour?
+Use only a releasable example. If a player must never see a secret or the group
+needs live tokens, leave the game on its existing platform.
+
+### A class source packet
+
+Give two debate partners one quotation used by both sides.
+[Verbatim](https://paperlessdebate.com/) is a dedicated alternative.
+[Exchange the evidence](../opportunities/learning.md#exchange-evidence-before-arguing-the-other-side), reverse roles and [recover the surrounding text](../opportunities/learning.md#answer-a-challenge-to-a-debate-quotation)
+during a challenge. Ask the coach to count successful retrievals before the
+next round as well as time spent preparing. Keep the team format if a
+citation cannot be verified without asking the original speaker.
+
+## Start with a guide or a file
+
+The smallest useful delivery may be a link, a worked example or a blank file.
+Measure the time to set up a second use. An occasional saving can justify a guide
+even when there is no buyer for a separate tool.
+
+### A buying list for small press fairs
+
+A visitor can buy a [¥150 planner](https://booth.pm/ja/items/9035814).
+Try the [fair example](../../../examples/opportunities/README.md#before-a-small-press-fair)
+when home copies and wishes fit in 200 rows. [Check the title and circle](../opportunities/media.md#check-an-unlisted-zine-before-buying-again)
+and [price the remaining priorities](../opportunities/communities.md#choose-what-to-skip-before-the-doors-open). Count the hours spent entering the shelf.
+A duplicate can be a friend's order. Keep the current catalogue or a printed list
+when preparation outweighs mistakes prevented.
+
+### A reprint decision after a fair
+
+The seller has a different decision. [Conventory](https://www.conventory.com/)
+lists $45 a year for inventory and sales. Once the till is closed,
+[reconcile a print run](../opportunities/publishing.md#decide-which-print-size-to-bring-back) against the copies brought home. A gift and a
+damaged display can explain two missing prints. Would the next order change?
+Stop if the sales system already shows the answer. This sheet cannot take payment
+or reserve stock at a second table.
+
+### A vinyl shelf with more than one copy
+
+A collector may already keep disc and sleeve observations on
+[Discogs](https://support.discogs.com/hc/en-us/articles/360014145653-How-To-Add-To-Your-Collection-On-iOS).
+[Compare physical copies](../opportunities/media.md#decide-which-duplicate-record-to-keep) of the same pressing before the next record fair.
+Take a [small local sheet](../../../examples/opportunities/pressings.research-table.json)
+if the grading fields are unavailable. Which part needs replacing? A purchase
+proves neither that the sheet added value nor that a collector would pay to switch.
+
+### Two evenings with a visual novel
+
+A walkthrough author can already publish a route on the web, as
+[Otome Kitten](https://otomekitten.com/walkthroughs/) does.
+With a compatible guide on a Windows PC, [reveal just the next choice](../opportunities/media.md#show-only-the-next-choice) and
+[remember a save for a later ending](../opportunities/media.md#remember-which-save-to-keep-for-a-later-ending). On the second evening,
+distinguish that save from the latest stopping point. If writing a guide
+again costs too much or a single line spoils a surprise, use the original.
+
+### A game for the time left tonight
+
+A player can log games in [Backloggd](https://backloggd.com/about)
+or link installed libraries in [Playnite](https://playnite.link/).
+[Shortlist releases for a short session](../opportunities/media.md#pick-a-game-for-the-machine-and-minutes-available-tonight) on one device. Choose again with
+another device tomorrow. Compare with opening the installed library.
+Keep a manual list for the estimate. Leave device detection to the launcher.
+
+### Review promises across outlets
+
+[NetGalley](https://netgalley.zendesk.com/hc/en-us/articles/44391810194327-Is-there-a-deadline-to-read-and-review-books-on-NetGalley)
+distinguishes archive and file access from suggested review timing. Ask an advance
+reader to [record an actual agreement](../opportunities/reading.md#track-advance-review-commitments) separately from those dates.
+Move publication and check which promise needs a conversation. Compare with
+[ShelfControl](https://www.shelfcontrolapp.com/) for estimating the daily workload.
+Keep the original instructions open. Drop a separate tracker if the reader uses
+one outlet or needs automatic submission.
+
+### A newsroom source check
+
+A desk editor can already save web snapshots with
+[Zotero](https://www.zotero.org/support/attaching_files). Use a permitted
+local copy to [recheck changed wording](../opportunities/learning.md#recheck-a-quote-after-an-unannounced-edit) and [find the discussion](../opportunities/learning.md#recover-a-saved-article-and-the-conversation-about-it)
+before reusing a number. Compare a second correction with the desk's own archive.
+Keep the archive for shared evidence or proof of when a page changed.
+A local excerpt alone establishes neither.
+
+### A small collection audit
+
+Give a registrar one complete list with the same number on two objects.
+[Find both references](../opportunities/operations.md#find-two-objects-assigned-the-same-number) and keep every original. At the next review
+check the institution's correction. Stay with
+[OpenRefine](https://github.com/openrefine/openrefine) when the full set
+will not fit in one 200-row table or variations in spelling matter.
+A missing match across partial files is especially costly here.
+
+### Local rehearsal between lessons
+
+A language learner can [repeat a sentence](../opportunities/learning.md#leave-room-to-repeat-one-sentence). A musician can
+[answer two bars](../opportunities/media.md#trade-two-bars-with-a-recording). Both start with a short local recording and the
+same player. [ShadowSub](https://shadowsub.com/shadowing-audio-pauser)
+offers automatic pauses free. Try the next passage without making a file.
+Keep manual selection for one exact phrase and the original speed for pitch.
+Do not fund a course platform from a successful loop.
+
+### Two shoppers with separate lists
+
+[AnyList](https://www.anylist.com/features) already shares lists free.
+The [household upgrade](https://www.anylist.com/complete) lists $14.99 a year.
+For two people shopping separately from the same starting file,
+[reconcile checked items](../opportunities/everyday.md#reconcile-shopping-done-by-two-people) and [resume cooking after an interruption](../opportunities/everyday.md#continue-a-method-after-an-interruption).
+Try an ingredient used twice. If both shoppers must see each purchase immediately,
+choose the shared list.
+
+### Evidence in a private working notebook
+
+[Obsidian](https://obsidian.md/pricing) offers free local notes.
+A project member using Notes can [reconstruct a reversal](../opportunities/learning.md#recall-why-a-supervisor-changed-direction)
+and [find one instruction](../opportunities/learning.md#find-one-instruction-across-private-project-notebooks) before the next meeting. Ask for the decision
+that would have been missed, including time spent linking it.
+Use the existing notebook if ordinary search finds the same answer.
+Do not move a client's material just to try this.
+
+## When to wait
+
+An attractive comparison does not open a system or confer rights.
+
+- **Work with a release decision first.** A [personal Goodreads transfer](../opportunities/transfers.md#rescue-the-right-reading-date-from-a-goodreads-export),
+  [screening request](../opportunities/communities.md#wait-for-the-right-screening-format), [location comparison](../opportunities/operations.md#check-which-place-a-historical-reference-describes) and [model shortlist](../opportunities/everyday.md#shortlist-a-model-release-against-several-requirements)
+  need the relevant access. A working demo of one step cannot establish access
+  for a cohort. See [scope](../../scope.md) and [the owner list](../../opportunities.md#where-to-stop).
+- **Keep public and private records distinct.** A club can write its own
+  recommendation. It cannot promise [global removal](../opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations), an
+  [exact offsite return](../opportunities/reading.md#return-to-a-paragraph-inside-a-long-offsite-fic) on a new device or synchronized external
+  calendars. Distinguish a private transfer from permission to share.
+- **Avoid a false sale.** A person who bought a book, paid an artist or
+  subscribed to a larger suite has paid for something else. Record which
+  recurring failure they would fund, what a free alternative missed and who
+  could authorize a trial. If nobody needs another visit, close the proposal.
+- **Keep looking beyond this page.** New evidence can change the shortlist.
+  [Read just the changed cases](../../../examples/opportunities/README.md#find-cases-worth-revisiting)
+  and compare them with the strongest existing choice. Extend an idea here
+  when the payer, replacement or test changes. Add another case to the
+  [directory](opportunities.md) for a different decision within the same offer.

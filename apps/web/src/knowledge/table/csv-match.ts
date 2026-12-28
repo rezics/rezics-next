@@ -2,6 +2,7 @@ import type { TableCopy } from './copy';
 import { available, convert, type Column, type Draft, type Field } from './csv';
 import { cell } from './csv-output';
 import { withAnswer, writeTable, type ResearchTable, type Study } from './records';
+import { indexKeys, type TextKey } from './text-keys';
 
 type Block = 'blank' | 'repeated' | 'ambiguous' | 'invalid' | 'needsTitle';
 
@@ -27,25 +28,8 @@ export function mappedKey(fields: Field[], first: Column['target'], second: Colu
   if (other && other.index !== primary.index) return [primary, other];
 }
 
-type Key = readonly [string, string?];
-
-function keyOf([first, second]: KeyFields, read: (field: Field) => string): Key {
+function keyOf([first, second]: KeyFields, read: (field: Field) => string): TextKey {
   return second ? [read(first), read(second)] : [read(first)];
-}
-
-// Omitted second field is a single key. A selected second field with a blank value never matches.
-// Separate maps keep even delimiter-like text literal and preserve the component order.
-function indexKeys(values: Key[]) {
-  const index = new Map<string, Map<string | undefined, number[]>>();
-  values.forEach(([first, second], position) => {
-    if (!first.trim() || (second !== undefined && !second.trim())) return;
-    const group = index.get(first) ?? new Map<string | undefined, number[]>();
-    const positions = group.get(second) ?? [];
-    positions.push(position);
-    group.set(second, positions);
-    index.set(first, group);
-  });
-  return ([first, second]: Key) => index.get(first)?.get(second);
 }
 
 // Compare the complete file, independent of filters, board position or checked records.

@@ -18,7 +18,7 @@ with material you control.
 | [Everyday use](research/index/opportunities.md#everyday-records) | [Reconcile two shopping trips](research/opportunities/everyday.md#reconcile-shopping-done-by-two-people) | Both people checked off the same ingredient for different dishes. |
 | [Transfers and recovery](research/index/opportunities.md#transfer-and-recovery) | [Take a study deck to another device](research/opportunities/transfers.md#change-browsers-without-merging-two-study-histories) | A corrected question and an earlier review schedule compete. |
 
-[A fan reading circle](#a-fan-reading-circle) · [First trials](#what-to-try-first) ·
+[Who would switch?](research/index/switching.md) · [A fan reading circle](#a-fan-reading-circle) · [First trials](#what-to-try-first) ·
 [Access limits](#where-to-stop) · [Discovery](#discovery) ·
 [Product entry plan](product-entries.md#portfolio-decisions)
 
@@ -62,8 +62,10 @@ answer different questions. None measures what this group would pay. Use the
 
 ## What to try first
 
-Prioritize a repeated error we can see over a large audience we cannot reach. The following are
-proposed comparisons. No one has agreed to buy or run them.
+Prioritize a repeated error we can see over a large audience we cannot reach. Start with
+[a group that might switch](research/index/switching.md). Check [project budgets](research/index/switching.md#check-a-project-budget)
+separately from [jobs that need just a guide](research/index/switching.md#start-with-a-guide-or-a-file).
+These are proposed comparisons. No one has agreed to buy or run them.
 
 | First participant | Why they might return or pay | Smallest useful comparison |
 | --- | --- | --- |
@@ -115,7 +117,8 @@ changes an offer or someone returns with a failed attempt. Keep one case for one
 The same job on another site often adds evidence to the first case.
 
 [Find cases worth revisiting](../examples/opportunities/README.md#find-cases-worth-revisiting)
-by topic, fit, changed file, cited domain or owner. Use `--trials` for the first comparisons
+by topic, fit, changed file, cited domain or owner. Use `--updates-since` with the last local
+revision you reviewed to read added and revised cases. Use `--trials` for the first comparisons
 across all pages. Open the separate **product visits** table to see
 which existing studies share a section, a file or no link with these cases. A missing link
 is a reason to investigate. Count a distinct job only when the person's decision differs.
