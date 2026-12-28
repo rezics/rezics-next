@@ -2848,12 +2848,14 @@
       "kind": "contract",
       "owner": "platform",
       "paths": [
+        "packages/operations/src/account-sync.ts",
         "packages/operations/src/resource.ts",
         "packages/operations/src/reading-schedule.ts",
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts"
       ],
       "publicEntries": [
+        "@rezics/operations/account-sync",
         "@rezics/operations/resource",
         "@rezics/operations/paths",
         "@rezics/operations/entries",
@@ -2887,12 +2889,13 @@
       "owner": "performance",
       "paths": ["packages/operations/src/**"],
       "excludes": [
+        "packages/operations/src/account-sync.ts",
         "packages/operations/src/resource.ts",
         "packages/operations/src/reading-schedule.ts",
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts"
       ],
-      "publicEntries": ["@rezics/operations", "@rezics/operations/account-sync", "@rezics/operations/protocol"],
+      "publicEntries": ["@rezics/operations", "@rezics/operations/protocol"],
       "allowedDependencies": [],
       "capabilities": ["operation-descriptors"]
     },
