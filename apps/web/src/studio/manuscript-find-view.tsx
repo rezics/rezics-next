@@ -82,7 +82,7 @@ export function ManuscriptFind({
       status.current?.focus({ preventScroll: true });
       status.current?.scrollIntoView({ block: 'nearest' });
     }
-    await findDraftText(results, catalogueId, binding, request.signal, current, denied, setPage, reference?.writingId);
+    await findDraftText(results, catalogueId, binding, request.signal, current, denied, setPage, reference);
     if (!request.signal.aborted && current()) setBusy(false);
   }
   const hits = page?.hits ?? [];

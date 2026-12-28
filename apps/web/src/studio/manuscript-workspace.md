@@ -209,6 +209,12 @@ Compare the highlighted excerpts and document references. Select a passage to ed
 in the current draft. The back arrow returns to your result. A single lookup ends after
 a save because the order can change.
 
+To read across ruby annotations, open another chapter and choose
+[Reference → Find in drafts](manuscript-contract.md#find-a-passage-while-writing).
+For example, search for 渡船 even if 渡 and 船 each have their own pinyin.
+**Results** returns to the selected excerpt. **Write** resumes your chapter.
+The editable search in **Chapter drafts** stops at each ruby boundary.
+
 To check a recurring name, choose **Review in order** in the first result group.
 The editor selects the first match. **Show passage** selects it again. Choose **Keep and next**
 to leave this wording in place, or type over the selection, **Save draft**, then

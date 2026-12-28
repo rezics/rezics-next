@@ -134,7 +134,7 @@ Closing Reference or losing admission clears it.
 
 Opening Recent does no reading. Choosing a row leaves any active search and requests
 one exact revision with the same deadline and admission checks as browsing. Rebuild
-the plain-text matches, preserving any original editor boundary. Require the same count,
+the plain-text matches, preserving the chosen passage’s starting offset. Require the same count,
 ordinal and offset before marking the text. Show the newer-save notice if the head
 advanced. Versions lets the writer choose the correction. Change chapter returns to
 the original list address. With no selected match the text opens at the start.
@@ -148,10 +148,16 @@ Only an explicit search or continuation scans other chapters. Drop the current d
 before reading bodies. Keep unplaced chapters and translations in the same Book.
 Results are private to the open panel. Closing search restores its title filter and list page.
 
+For this read-only search, [unwrap ruby bases](manuscript-reference-passage.ts) in one
+temporary chapter view. A phrase can span normal text and several adjacent bases within
+one block. Ruby readings stay out of the phrase. Hard breaks and embedded objects still
+separate text. Use the same view to resume at the first omitted match. Its ranges belong
+only to Reference. The editor and revision passes keep their original boundaries.
+
 Opening one excerpt makes one fresh head read. Check the author, Book, document, revision,
-head and digest. Repeat the editor match at its original range. Resolve that range through
-the containing text block’s ID, check its projection against the document paragraphs and
-verify the displayed slice. This costs linear work in one chapter. Plain text can include
+head and digest. Rebuild the reference view and repeat the match at its original range.
+Resolve the range through its text block’s ID. Check that block against the document
+paragraphs and verify the displayed slice. This costs linear work in one chapter. Plain text can include
 captions, extra separators and expanded footnotes, so a global match number cannot locate
 the excerpt. **Results** restores the group and selected excerpt without another read.
 A changed source or range drops that group and keeps the phrase for a fresh search. A

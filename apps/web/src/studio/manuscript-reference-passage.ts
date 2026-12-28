@@ -1,14 +1,26 @@
-import { documentParagraphs, schemaForProfile, type DocumentSnapshot } from '@rezics/document';
+import { documentParagraphs, schemaForProfile, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { findSnapshotPassages, type EditorPassage } from '@rezics/editor';
 
-// Match in editor coordinates first. The reader adds paragraph separators, omits ruby
-// annotations and expands some inline objects. A match ordinal in that text can differ.
+// Only Reference reads across ruby bases. Keep every other node so blocks, breaks and
+// objects still separate phrases. Offsets in this view must never select editable text.
+export function referenceSearchBody(body: DocumentSnapshot): DocumentSnapshot {
+  function unwrap(node: DocumentNode): DocumentNode {
+    if (!node.content) return node;
+    const content = node.content.flatMap((child) => (child.type === 'ruby' ? (child.content ?? []) : unwrap(child)));
+    return { ...node, content };
+  }
+  return { ...body, doc: unwrap(body.doc) };
+}
+
+// Rebuild the same range on the fresh read. Paragraph separators and expanded inline
+// objects in the displayed text can change a match ordinal.
 export function referencePassage(body: DocumentSnapshot, query: string, passage: EditorPassage) {
   const { from, to, text } = passage;
-  const hit = findSnapshotPassages(body, query, from, 1).passages[0];
+  const search = referenceSearchBody(body);
+  const hit = findSnapshotPassages(search, query, from, 1).passages[0];
   if (!hit || hit.from !== from || hit.to !== to || hit.text !== text) return null;
 
-  const doc = schemaForProfile(body.profile).nodeFromJSON(body.doc);
+  const doc = schemaForProfile(search.profile).nodeFromJSON(search.doc);
   const start = doc.resolve(from);
   let depth = start.depth;
   while (depth && !start.node(depth).isTextblock) depth--;
