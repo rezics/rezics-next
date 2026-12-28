@@ -443,16 +443,31 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
   const { locale } = application;
   const labels = realmClubLabels();
   const format = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }), [locale]);
+  const detailList = useMemo(() => new Intl.ListFormat(locale), [locale]);
   // Keep removed rows in position but exclude them from validation, dirty checks and delivery.
   const [rows, setRows] = useState(() => schedule.map(meetingDraft));
   const [removed, setRemoved] = useState<string[]>([]);
   const origin = typeof window === 'undefined' ? 'https://rezics.com' : window.location.origin;
+  const savedById = new Map(schedule.map((meeting) => [meeting.id, meeting]));
   const entries = rows.map((row) => {
     const guide = guideFromLink(row.guideLink, origin);
     const discussionThreadId = threadFromLink(row.discussionLink, origin);
     const pollThreadId = threadFromLink(row.pollLink, origin);
+    // Compare the saved destinations even if the organizer pasted a different URL for the same entry.
+    const saved = savedById.get(row.id);
+    const review: string[] = [];
+    if (saved?.edition && row.edition && saved.edition.id !== row.edition.id) {
+      if (saved.reading && validReadingAssignment(row.reading) && row.reading.trim() === saved.reading)
+        review.push(m.realm_reading_schedule_review_assignment());
+      if (guide && guide.collectionId === saved.guide?.collectionId && guide.memberId === saved.guide?.memberId)
+        review.push(m.realm_reading_schedule_review_guide());
+      if (discussionThreadId && discussionThreadId === saved.discussionThreadId)
+        review.push(m.realm_reading_schedule_review_discussion());
+      if (pollThreadId && pollThreadId === saved.pollThreadId) review.push(m.realm_reading_schedule_review_poll());
+    }
     return {
       ...row,
+      review,
       links: {
         ...(guide ? { guide } : {}),
         ...(discussionThreadId ? { discussionThreadId } : {}),
@@ -663,7 +678,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         {full && !locked ? m.rm_edit_full({ limit: maxReadingMeetings }) : null}
       </p>
       {rows.length > 0 && <p className="text-sm text-muted-foreground">{labels.audience}</p>}
-      {entries.map(({ id, date, reading, edition, references, ...addresses }) =>
+      {entries.map(({ id, date, reading, edition, references, review, ...addresses }) =>
         removed.includes(id) ? (
           <div key={id} className="flex flex-wrap items-center gap-2 border-t py-3 text-sm">
             <span id={`${heading}-removed-${id}`} className="min-w-0 wrap-anywhere">
@@ -693,7 +708,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
             <legend className="max-w-full pe-2 text-sm font-medium wrap-anywhere">
               {edition?.title || m.realm_reading_schedule_meeting()}
             </legend>
-            {!edition && schedule.some((entry) => entry.id === id && !entry.edition) && (
+            {!edition && savedById.get(id)?.edition === null && (
               <p className="text-sm sm:col-span-2">{m.realm_reading_schedule_edition_unavailable()}</p>
             )}
             {date && (
@@ -719,6 +734,13 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
               disabled={locked}
               onValueChange={(items) => change(id, { edition: items[0] ?? null })}
             />
+            <p
+              role="status"
+              aria-atomic="true"
+              className="border-s-2 border-primary/50 ps-3 text-sm text-pretty empty:sr-only sm:col-span-2"
+            >
+              {!locked && review.length > 0 && m.realm_reading_schedule_review({ details: detailList.format(review) })}
+            </p>
             <ReadingAssignment
               id={`${heading}-reading-${id}`}
               value={reading}
