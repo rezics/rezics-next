@@ -8,17 +8,20 @@ import { useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { boardNames, importBoardFile } from './model';
+import type { Answer } from './challenge-answer';
 import { deviceBoards, savedBoardLimit, type SavedBoard } from './rank-storage';
 
 const panel = 'max-h-[88dvh] overflow-auto overscroll-contain sm:max-w-lg';
 
 export function BoardFile({
   onOpen,
+  answers = false,
   compact = false,
   label = m.rank_open_file(),
   validate,
 }: {
-  onOpen: (board: SubjectBoard, filename: string) => void;
+  onOpen: (board: SubjectBoard, filename: string, answer: Answer | undefined) => void;
+  answers?: boolean;
   compact?: boolean;
   label?: string;
   validate?: (board: SubjectBoard) => string | undefined;
@@ -41,11 +44,11 @@ export function BoardFile({
           setBusy(true);
           setError(undefined);
           try {
-            const board = await importBoardFile(file);
+            const { board, answer } = await importBoardFile(file, answers);
             if (!node.isConnected) return;
             const issue = validate?.(board);
             if (issue) setError(issue);
-            else onOpen(board, file.name);
+            else onOpen(board, file.name, answer);
           } catch {
             if (node.isConnected) setError(m.rank_file_error());
           } finally {

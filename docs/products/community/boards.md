@@ -58,16 +58,21 @@ Challenge files change the entry keys. Keep the editable copy for your own revis
    repeated appearances before downloading. The file includes linked Subject IDs.
 2. Choose **Download challenge**. Each person can open this file in Rank and choose
    **Challenge** → **Rank unplaced items**. Pick which entry ranks higher or choose
-   a tier. Use **Undo choice** or **Leave unplaced**. Items in one tier tie.
-3. Review **Your answer**. To pause, choose **Use this order** and save the board.
-   Reopen it to finish the remaining entries. Only completed placements carry over.
-4. Once both people finish, choose **Download answer**. This file reveals your order
-   and unplaced entries. Neither file includes the original title, notes or styling.
-   Rank leaves exchanging files to you.
+   a tier. Items in one tier tie. Choose **Leave unplaced** to decide later or
+   **Pass** to sit out that choice. **Undo pass** puts it back in the questions.
+3. In **Your answer**, use the speech bubble beside a placement or pass to write a
+   short reason. Choose **Review answer file**. Check only the reasons you want
+   to share and choose **Download answer**. Every review starts unchecked.
+   The file reveals placements, passes and unfinished choices. Neither challenge
+   nor answer includes the original title, board notes or styling.
+4. To resume, open the answer file in Rank and choose **Challenge** before editing
+   the board. **Rank unplaced items** resumes unfinished choices. **Use this order**
+   and ordinary board saves keep placements only. Exchange files yourself.
 5. On your board, choose **Challenge** → **Compare with a friend’s file**. Expand an
    entry’s differences to see which pairs reversed or tied on one side. Only matching
-   names and Subject IDs ranked by both people count. Missing and unplaced entries
-   stay visible. Return to **Your answer** to compare another file.
+   names and Subject IDs ranked by both people count. A friend who passed on a book
+   can explain why beside it. **Not yet ranked** means the choice is still open.
+   Return to **Your answer** to compare another file.
 
 ### Revisit a ranking after reading more
 
@@ -118,8 +123,9 @@ Open a name and expand **Ranked in** for its placements. **Withdraw** leaves
 this choice out of every comparison. **Restore** on the list brings it back.
 The original files stay intact.
 
-Open an opponent to see the pair side by side. A shared tier is a
-tie. Missing, ambiguous and unplaced entries supply no preference. **Differences
+Open an opponent to see the pair side by side and read the reasons each
+included answer shared. A shared tier is a tie. Passes, unfinished choices,
+missing and ambiguous entries supply no preference. **Differences
 only** finds pairs where the answers disagree, including a tie against a
 preference. Choose **Sources** to uncheck or remove a file. **View comparison**
 returns to the same pair. Closing Challenge clears the comparison.

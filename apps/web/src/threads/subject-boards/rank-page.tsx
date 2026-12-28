@@ -22,12 +22,14 @@ import { PreviewScope, usePreviews } from './preview-scope';
 import { editableBoardFilename } from './rank-file';
 import { BoardFile, SavedBoards, SaveBoard, type SnapshotChoice } from './rank-files';
 import { RankChallenge } from './rank-challenge';
+import type { Answer } from './challenge-answer';
+import { answerCopy } from './rank-answer-copy';
 import { challengeFormat } from './challenge-model';
 import { rankTransfer } from './rank-invitation';
 import type { SavedBoard } from './rank-storage';
 import { BoardFields, useBoardEditor, useRankDeparture } from './workshop';
 
-type Start = { board: SubjectBoard; saved?: SavedBoard; resumed?: boolean };
+type Start = { board: SubjectBoard; saved?: SavedBoard; resumed?: boolean; answer?: Answer | undefined };
 const blank = (): Start => ({ board: createBoard('ranking') });
 const action = 'ui-control-sm';
 
@@ -199,7 +201,7 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
               {m.rank_challenge_action()}
             </Button>
           ) : null}
-          <BoardFile compact onOpen={(value) => open({ board: value })} />
+          <BoardFile compact answers onOpen={(board, _, answer) => open({ board, answer })} />
         </div>
       </header>
       <div className="min-w-0 space-y-2 sm:space-y-4">
@@ -279,6 +281,9 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
             </div>
           ) : null}
         </div>
+        {board === start.board && start.answer && (start.answer.passed.size > 0 || start.answer.reasons.size > 0) ? (
+          <p className="text-sm text-muted-foreground">{answerCopy().opened}</p>
+        ) : null}
         {review ? (
           <RankReview
             board={board}
@@ -304,6 +309,7 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
       </div>
       {dialog === 'challenge' || typeof dialog === 'object' ? (
         <RankChallenge
+          prior={board === start.board ? start.answer : undefined}
           board={board}
           initial={dialog === 'challenge' ? undefined : dialog}
           opener={dialog === 'challenge' ? challenge : savedOpener}

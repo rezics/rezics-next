@@ -1,9 +1,10 @@
 import type { SubjectBoard } from '@rezics/document';
 import { identity, standings, type Standing } from './challenge-model';
+import type { Answer } from './challenge-answer';
 
 export const circleFileLimit = 16;
 
-export function contribution(board: SubjectBoard, filename: string, id: number) {
+export function contribution(board: SubjectBoard, filename: string, id: number, answer?: Answer) {
   const entries = standings(board);
   const positions = new Map<string, Standing | null>();
   for (const entry of entries) {
@@ -13,7 +14,7 @@ export function contribution(board: SubjectBoard, filename: string, id: number) 
   // New challenge downloads use fresh occurrence keys. Equal preferences alone
   // cannot tell us whether someone imported the same answer twice.
   const signature = JSON.stringify([board.kind, entries.map(({ item, level }) => [item.key, identity(item), level])]);
-  return { board, filename, id, positions, signature, included: id !== 0 };
+  return { board, answer, filename, id, positions, signature, included: id !== 0 };
 }
 
 export type Contribution = ReturnType<typeof contribution>;
