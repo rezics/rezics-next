@@ -6,7 +6,13 @@ import { m } from '../paraglide/messages.js';
 import { readLauncherFile, type Review } from './launcher-file';
 import { LauncherReview } from './launcher-review';
 
-export type ImportProps = { viewer: string; csrfToken: string; disabled: boolean; reload: () => Promise<void> };
+export type ImportProps = {
+  viewer: string;
+  csrfToken: string;
+  disabled: boolean;
+  stale: boolean;
+  reload: () => Promise<void>;
+};
 
 export function LauncherImport(props: ImportProps) {
   const [file, setFile] = useState<File>();
@@ -35,6 +41,20 @@ export function LauncherImport(props: ImportProps) {
       <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium">
         {m.footprint_import_launcher()}
       </NativeDisclosureSummary>
+      {props.stale && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p role="alert">{m.footprint_run_stale()}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            disabled={props.disabled}
+            onClick={() => void props.reload()}
+          >
+            {m.footprint_run_refresh()}
+          </Button>
+        </div>
+      )}
       <div ref={input}>
         {file && typeof result === 'object' ? (
           <LauncherReview

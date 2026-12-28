@@ -6,7 +6,8 @@ import { m } from '../paraglide/messages.js';
 import { launcherTitles } from './server';
 import type { ImportProps } from './launcher-import';
 import type { Review } from './launcher-file';
-import { RunSelection, type Outcome } from './run-selection';
+import { useRunDeparture } from './run-departure';
+import { RunSelection, type Outcome, type RunCommand } from './run-selection';
 import { FootprintSubjectPicker, type ProgressPickerSubject } from './subject-picker';
 import { Pages } from './run-pages';
 
@@ -48,6 +49,17 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
   const [device, setDevice] = useState<ProgressPickerSubject[]>([]);
   const [software, setSoftware] = useState<ProgressPickerSubject[]>([]);
   const [outcomes, setOutcomes] = useState(new Map<number, Outcome>());
+  const [busy, setBusy] = useState(false);
+  const [drafts, setDrafts] = useState(new Map<string, number[]>());
+  const [requests] = useState(() => new Map<number, RunCommand>());
+  const { closeFile, prompt } = useRunDeparture(
+    props,
+    name,
+    !!(drafts.size || software.length || device.length || outcomes.size),
+    busy,
+    requests.size > 0,
+    close,
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   const focus = () => {
     heading.current?.focus({ preventScroll: true });
@@ -74,13 +86,28 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
   const locked = disabled || outcomes.size > 0;
   return (
     <section className="min-w-0 space-y-3 text-sm">
+      {prompt}
       <h2 tabIndex={-1} ref={heading} className="scroll-mt-24 text-lg font-semibold wrap-anywhere">
         {target?.title ?? name}
       </h2>
       {target ? (
         <RunSelection
           {...props}
+          title={target.title}
           targetId={target.id}
+          busy={busy}
+          setBusy={setBusy}
+          requests={requests}
+          chosen={drafts.get(target.id) ?? []}
+          choose={(update) =>
+            setDrafts((old) => {
+              const selected = update(old.get(target.id) ?? []);
+              const next = new Map(old);
+              if (selected.length) next.set(target.id, selected);
+              else next.delete(target.id);
+              return next;
+            })
+          }
           rows={review.groups.get(target.id)!}
           device={device[0]}
           software={software[0]}
@@ -96,7 +123,7 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
           <div className="flex flex-wrap items-center gap-x-4">
             <span>{m.footprint_run_titles({ count: ids.length })}</span>
             <Omissions skipped={review.skipped} />
-            <Button className="ui-control" type="button" variant="link" disabled={disabled} onClick={close}>
+            <Button className="ui-control" type="button" variant="link" disabled={disabled} onClick={closeFile}>
               {m.footprint_run_close()}
             </Button>
           </div>
@@ -151,6 +178,11 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
                             <div className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
                               <ResourceIdentifier value={id} peers={visible} />
                               <span>{m.footprint_run_count({ count: rows.length })}</span>
+                              {drafts.has(id) && (
+                                <span>
+                                  {m.library_selection_review()} · {drafts.get(id)?.length}
+                                </span>
+                              )}
                               {verified > 0 && <span>{m.footprint_run_verified({ count: verified })}</span>}
                               {attention > 0 && (
                                 <span className="font-medium text-foreground">

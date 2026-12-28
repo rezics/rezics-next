@@ -77,6 +77,21 @@ export const LauncherFile: Story = {
   ),
 };
 
+const inspectionFixture = prepareFootprints('launcher', true);
+export const InterruptedReview: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Select two Switch sessions. The first reply, first target inspection and first timeline refresh fail independently. Retry each read or save separately. Older records continue on page two.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory visitor="Signed In" path="/my/footprints" credentialMode="session" prepareFixture={inspectionFixture} />
+  ),
+};
+
 export const OvernightActivity: Story = {
   render: () => (
     <PageStory

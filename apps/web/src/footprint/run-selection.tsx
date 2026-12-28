@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { cachedBrowserSession } from '../session/browser-state';
-import { footprintTargetHref } from './target-href';
+import { RunTimeline, sameReader } from './run-timeline';
 import { importLauncherRun } from './server';
 import type { Row } from './launcher-file';
 import type { ImportProps } from './launcher-import';
@@ -14,8 +12,19 @@ import type { ProgressPickerSubject } from './subject-picker';
 import { Pages } from './run-pages';
 
 export type Outcome = Awaited<ReturnType<typeof importLauncherRun>>;
+export type RunCommand = Pick<ImportProps, 'viewer' | 'csrfToken'> & {
+  run: Row['run'];
+  deviceId?: string;
+  softwareId?: string;
+};
 type Props = ImportProps & {
+  title: string;
   targetId: string;
+  requests: Map<number, RunCommand>;
+  busy: boolean;
+  setBusy: (value: boolean) => void;
+  chosen: number[];
+  choose: (update: (old: number[]) => number[]) => void;
   rows: Row[];
   device: ProgressPickerSubject | undefined;
   software: ProgressPickerSubject | undefined;
@@ -37,7 +46,13 @@ export function RunSelection({
   csrfToken,
   disabled,
   reload,
+  title,
   targetId,
+  requests,
+  busy,
+  setBusy,
+  chosen,
+  choose,
   rows,
   device,
   software,
@@ -47,23 +62,21 @@ export function RunSelection({
 }: Props) {
   const client = useQueryClient();
   const [page, turn] = useState(() => {
+    const first = rows.findIndex((row) => chosen.includes(row.line));
+    if (first >= 0) return Math.floor(first / 12);
     const retry = rows.findIndex((row) => outcomes.get(row.line) === 'retry');
     return Math.max(0, Math.floor(retry / 12));
   });
-  const [chosen, choose] = useState<number[]>([]);
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [stale, setStale] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const current = rows.slice(page * 12, page * 12 + 12);
   const selected = current.filter((row) => chosen.includes(row.line));
   const visible = confirm ? selected : current;
   const verified = rows.filter((row) => outcomes.get(row.line) === 'verified').length;
-  const changed = rows.some((row) => outcomes.get(row.line) === 'changed');
   const available = current.filter((row) => !outcomes.has(row.line));
   const locked = disabled || busy;
-  useEffect(() => () => controller.current?.abort(), []);
+  useLayoutEffect(() => () => controller.current?.abort(), []);
   function focus() {
     requestAnimationFrame(() => {
       panel.current?.focus({ preventScroll: true });
@@ -78,38 +91,24 @@ export function RunSelection({
     let refresh = false;
     try {
       for (const row of batch) {
-        const session = cachedBrowserSession(client);
-        if (
-          request.signal.aborted ||
-          session.state !== 'signed-in' ||
-          session.subject !== viewer ||
-          session.csrfToken !== csrfToken
-        )
-          break;
-        const result = await importLauncherRun({
-          data: {
-            viewer,
-            csrfToken,
-            run: row.run,
-            ...(software && { softwareId: software.id }),
-            ...(device && { deviceId: device.id }),
-          },
-          signal: request.signal,
-        }).catch(() => 'retry' as const);
-        if (request.signal.aborted) return;
+        if (request.signal.aborted || !sameReader(client, { viewer, csrfToken })) break;
+        const data = requests.get(row.line) ?? {
+          viewer,
+          csrfToken,
+          run: row.run,
+          ...(software && { softwareId: software.id }),
+          ...(device && { deviceId: device.id }),
+        };
+        requests.set(row.line, data);
+        const result = await importLauncherRun({ data, signal: request.signal }).catch(() => 'retry' as const);
+        if (request.signal.aborted || !sameReader(client, data)) return;
+        if (result !== 'retry') requests.delete(row.line);
         report(row.line, result);
         choose((previous) => previous.filter((line) => line !== row.line));
         if (result === 'verified' || result === 'changed') refresh = true;
         else break;
       }
-      if (refresh && !request.signal.aborted) {
-        try {
-          await reload();
-          setStale(false);
-        } catch {
-          setStale(true);
-        }
-      }
+      if (refresh && !request.signal.aborted) await reload();
     } finally {
       controller.current = null;
       if (!request.signal.aborted) {
@@ -153,14 +152,8 @@ export function RunSelection({
               : m.footprint_run_verified({ count: verified })}
         </p>
       )}
-      {stale && <p role="alert">{m.footprint_unavailable()}</p>}
-      {(verified > 0 || changed) && !busy && (
-        <a
-          href={footprintTargetHref(getLocale(), targetId, 'history')}
-          className="ui-touch-target inline-flex items-center text-destination hover:underline"
-        >
-          {m.footprint_timeline()}
-        </a>
+      {!busy && (
+        <RunTimeline viewer={viewer} csrfToken={csrfToken} targetId={targetId} title={title} disabled={disabled} />
       )}
       <ul className="divide-y border-y">
         {visible.map((row) => {
@@ -253,7 +246,7 @@ export function RunSelection({
                   variant="outline"
                   type="button"
                   disabled={locked}
-                  onClick={() => choose(chosen.length ? [] : available.map((row) => row.line))}
+                  onClick={() => choose(() => (chosen.length ? [] : available.map((row) => row.line)))}
                 >
                   {chosen.length ? m.library_selection_clear() : m.footprint_run_page()}
                 </Button>

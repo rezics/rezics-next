@@ -116,17 +116,20 @@ type Fixture = {
   scenario: Scenario;
   entries: Entry[];
   failedRead: boolean;
+  inspect?: boolean;
+  failedInspection?: boolean;
   imports: Map<string, { body: string; id: string }>;
   receipt?: { key: string; body: string; response: { status: number; id: string; revision: number } };
 };
 let active: Fixture | undefined;
 
-export function prepareFootprints(scenario: Scenario) {
+export function prepareFootprints(scenario: Scenario, inspect = false) {
   return () => {
     const fixture: Fixture = {
       scenario,
+      inspect,
       entries:
-        scenario === 'play'
+        inspect || scenario === 'play'
           ? playTimes()
           : scenario === 'empty' || scenario === 'launcher'
             ? []
@@ -200,6 +203,7 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const fixture = storyFixture(request);
       if (fixture?.scenario !== 'launcher') return;
+      if (fixture.inspect) await new Promise((resolve) => setTimeout(resolve, 1400));
       const text = await request.text();
       const { originId, ...body } = JSON.parse(text) as EntryInput;
       if (!originId || request.headers.get('idempotency-key') !== JSON.stringify(originId)) return conflict;
@@ -244,6 +248,16 @@ export const routes: FakeRoute[] = [
         return unavailable;
       }
       const query = new URL(request.url).searchParams;
+      if (fixture.inspect && fixture.imports.size) {
+        if (query.has('targetId') && !fixture.failedInspection) {
+          fixture.failedInspection = true;
+          return unavailable;
+        }
+        if (!query.has('targetId') && !fixture.failedRead) {
+          fixture.failedRead = true;
+          return unavailable;
+        }
+      }
       const time = (entry: Entry) => entry.startedAt ?? (entry.day ? entry.day + 'T00:00:00Z' : '');
       const all = scopedEntries(fixture, query).sort(
         (a, b) => time(b).localeCompare(time(a)) || b.id.localeCompare(a.id),

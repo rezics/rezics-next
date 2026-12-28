@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { DurationFields } from './duration';
 import { ActivityMonth } from './period';
+import { useImportRefresh } from './run-timeline';
 import { LauncherImport } from './launcher-import';
 import { AppliedFilters, roleLabel } from './filters';
 import { LockKeyhole, Plus } from 'lucide-react';
@@ -565,7 +566,7 @@ function OccurrenceTime({ entry, includeDay = false }: { entry: Entry; includeDa
 
 export function FootprintPage({
   address,
-  data,
+  data: loaded,
   navigate,
   reload,
 }: {
@@ -574,6 +575,8 @@ export function FootprintPage({
   navigate: (address: FootprintAddress) => Promise<void>;
   reload: () => Promise<void>;
 }) {
+  const imported = useImportRefresh(loaded, address, reload);
+  const data = imported.data;
   const { titles, entries } = data.page;
   const firstDay = entries[0]?.startedAt ?? entries[0]?.day;
   const overLimit =
@@ -994,6 +997,7 @@ export function FootprintPage({
             <p className="text-sm text-muted-foreground">{m.footprint_review_window({ count: entries.length })}</p>
           )}
         </div>
+        {imported.failed && <p className="text-sm">{m.footprint_run_stale()}</p>}
         {correction && !failure && (
           <div role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
             <span id={messageId}>{corrected ? m.rwfootlocate_saved() : m.rwfootlocate_missing()}</span>
@@ -1221,7 +1225,13 @@ export function FootprintPage({
         </section>
       )}
       {csrfToken && !address.add && (
-        <LauncherImport viewer={data.viewer} csrfToken={csrfToken} disabled={browsingDisabled} reload={reload} />
+        <LauncherImport
+          viewer={data.viewer}
+          csrfToken={csrfToken}
+          disabled={browsingDisabled}
+          reload={imported.reload}
+          stale={imported.failed}
+        />
       )}
     </div>
   );
