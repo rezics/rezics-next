@@ -25,7 +25,7 @@ In **Library → Continue → Account bookmarks**, choose one bookmark and
 check its chapter. Select **Write passage note**, write your explanation
 and choose **Save**. The note belongs to this account in this browser.
 The short bookmark name stays in the account. The saved note has its own
-pencil marker and never fills in a reading report comment.
+pencil marker. Saving leaves any [reading report](#reading-report) unchanged.
 
 On a later visit, select **Passage note** at that bookmark or use **Find a
 passage note** to search all your local notes by wording or reference.
@@ -44,7 +44,7 @@ it, choose **Delete** and confirm. The bookmark and any saved pair stay.
   before discarding the draft and reopening the current version.
 - Use a trusted browser profile. Clearing site data removes the notes.
   They do not sync or enter the bookmark archive, pair transfers, Study
-  cards or reports. [Transfer important notes](#transfer-passage-notes)
+  cards or reports automatically. [Transfer important notes](#transfer-passage-notes)
   before retiring a browser.
 
 [Passage notes](../../apps/web/src/library/continue/passage-notes.ts)
@@ -105,7 +105,22 @@ selected versions and current account access, even for a detached note.
 For one private memo, go to **Library → Continue → Account bookmarks**.
 Choose a name, inspect the chapter and select **Add to report**. Use **Add more**
 to return to the list. Turn the page or choose the same bookmark again. Each
-addition has its own position in the report and its own optional comment.
+addition has its own position in the report and starts with a blank comment.
+
+To reuse part of a [saved note](#passage-notes), open **Passage note** or
+use **Find a passage note**. Choose **Excerpt for report**. Select your words
+with the pointer or Shift and the arrow keys, or tap a sentence. If the
+browser picks the wrong sentence boundaries, adjust the selection yourself.
+Shorten a selection over 240 UTF-16 units. **Review selection** shows the
+selected words, their range in the note and the original passage reference.
+**Change selection** lets you refine it. **Add to report** rechecks the
+bookmark and local edit version before adding a separate unchecked comment.
+
+If the note changed or was deleted, use **Retry** to check what remains
+before choosing again. A moved bookmark or unavailable chapter blocks the
+excerpt. A full report needs a free entry. Editing a comment or removing
+it leaves the saved note intact. Changing the note later leaves the report
+copy intact too. You can add a different excerpt from the same note.
 
 - Move or remove a numbered entry. Check **Include my comment** to write or
   revise its wording for this report. Unchecking keeps your words in the draft
@@ -163,5 +178,6 @@ coordinates return on success. Equal inputs can share one check within this pass
 The existing account-scoped Reader return keeps the draft in memory for the
 detour. Nothing is written to the browser database or account by the report.
 
+[Choosing the second observation](../research/product-visits/reportexcerpt.md) ·
 [Recovering a removed comment](../research/product-visits/reportdraft.md) ·
 [Why the report keeps repeated positions](../research/product-visits/shelfnotes.md)
