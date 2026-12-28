@@ -453,7 +453,7 @@ export function ManuscriptList(props: Listing) {
             exact.revisionId !== props.head.revisionId &&
             exact.headRevisionId === props.head.revisionId && (
               <HistoryScene
-                key={exact.revisionId}
+                key={'scene-' + exact.revisionId}
                 {...props.scene}
                 source={exact}
                 locale={locale}
