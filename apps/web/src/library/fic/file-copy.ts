@@ -1,10 +1,11 @@
+import { FIC_FILE_LIMIT } from '@rezics/operations/fic-file';
 import type { Locale } from '../../paraglide/runtime.js';
 
 export const fileCopy = {
   en: {
     take: 'Bring a Fic or Connect file',
-    help: 'Choose a Fic diary or a link from Connect. Review it here before saving.',
-    bad: 'Choose a valid rezics-fic.json or rezics-fic-link.json file with at most 200 versions.',
+    help: `Each Fic diary file holds up to ${FIC_FILE_LIMIT} versions. Group references stay behind. Review a diary or one link from Connect before saving.`,
+    bad: 'Choose a valid Fic diary (rezics-fic.json) or Connect link file (rezics-fic-link.json).',
     review: 'Review versions',
     fresh: 'Each selected version becomes a new record, even when the title matches. Group links stay behind.',
     compare: 'Compare with my shelf',
@@ -18,8 +19,7 @@ export const fileCopy = {
     chosen: 'Selected',
     stop: 'Stop after this version',
     out: 'Take my reading diary',
-    scope:
-      'The file contains private links, ratings, notes and reading history. It leaves out group references. Store it somewhere safe. Each file holds up to 200 versions.',
+    scope: 'This file contains private links, ratings, notes and reading history. Anyone with a copy can read it.',
     prepare: 'Prepare file',
     download: 'Download JSON',
     nextFile: 'Prepare the next file',
@@ -28,8 +28,8 @@ export const fileCopy = {
   },
   'zh-Hans': {
     take: '导入 Fic 或 Connect 文件',
-    help: '选择 Fic 阅读记录或 Connect 导出的链接，在这里确认后再保存。',
-    bad: '请选择有效的 rezics-fic.json 或 rezics-fic-link.json 文件，每个文件最多 200 个版本。',
+    help: `每个 Fic 文件最多包含 ${FIC_FILE_LIMIT} 个版本，不含小组关联。选择阅读记录文件或 Connect 导出的单条链接，核对后再保存。`,
+    bad: '请选择有效的 Fic 阅读记录文件（rezics-fic.json）或 Connect 链接文件（rezics-fic-link.json）。',
     review: '核对版本',
     fresh: '每个选中的版本都会新增一条记录，同名也不会合并。小组关联不会转入。',
     compare: '与我的书架比对',
@@ -42,7 +42,7 @@ export const fileCopy = {
     chosen: '已选',
     stop: '保存当前版本后停止',
     out: '导出我的阅读记录',
-    scope: '文件含私人链接、评分、笔记和阅读记录，不含小组关联。请妥善保管。每个文件最多 200 个版本。',
+    scope: '文件含私人链接、评分、笔记和阅读记录。拿到文件的人都能查看。',
     prepare: '准备文件',
     download: '下载 JSON',
     nextFile: '准备下一个文件',
@@ -51,8 +51,8 @@ export const fileCopy = {
   },
   'zh-Hant': {
     take: '匯入 Fic 或 Connect 檔案',
-    help: '選擇 Fic 閱讀紀錄或 Connect 匯出的連結，在這裡確認後再儲存。',
-    bad: '請選擇有效的 rezics-fic.json 或 rezics-fic-link.json 檔案，每個檔案最多 200 個版本。',
+    help: `每個 Fic 檔案最多包含 ${FIC_FILE_LIMIT} 個版本，不含群組關聯。選擇閱讀紀錄檔或 Connect 匯出的單一連結，核對後再儲存。`,
+    bad: '請選擇有效的 Fic 閱讀紀錄檔（rezics-fic.json）或 Connect 連結檔（rezics-fic-link.json）。',
     review: '核對版本',
     fresh: '每個選取的版本都會新增一筆紀錄，同名也不合併。群組關聯不會轉入。',
     compare: '與我的書架比對',
@@ -65,7 +65,7 @@ export const fileCopy = {
     chosen: '已選',
     stop: '儲存此版本後停止',
     out: '匯出我的閱讀紀錄',
-    scope: '檔案含私人連結、評分、筆記和閱讀紀錄，不含群組關聯。請妥善保管。每個檔案最多 200 個版本。',
+    scope: '檔案含私人連結、評分、筆記和閱讀紀錄。取得檔案的人都能查看。',
     prepare: '準備檔案',
     download: '下載 JSON',
     nextFile: '準備下一個檔案',
@@ -74,8 +74,8 @@ export const fileCopy = {
   },
   ja: {
     take: 'Fic・Connect ファイルを開く',
-    help: 'Fic の読書記録か Connect のリンクを選び、確認してから保存してください。',
-    bad: '有効な rezics-fic.json または rezics-fic-link.json を選んでください。1ファイル200件までです。',
+    help: `Fic の読書記録は 1 ファイルにつき最大 ${FIC_FILE_LIMIT} 件（版ごとに 1 件）です。グループへの参照は含まれません。読書記録か Connect のリンク 1 件を確認してから保存してください。`,
+    bad: '有効な Fic の読書記録（rezics-fic.json）か Connect のリンクファイル（rezics-fic-link.json）を選んでください。',
     review: '版を確認',
     fresh: '同名でも選択した版ごとに新しい記録を作ります。グループへの参照は移りません。',
     compare: '本棚と照合',
@@ -89,8 +89,7 @@ export const fileCopy = {
     chosen: '選択済み',
     stop: 'この版で停止',
     out: '読書記録を書き出す',
-    scope:
-      '個人のリンク、評価、メモ、読書履歴が含まれます。グループへの参照は含みません。安全に保管してください。1ファイル200件までです。',
+    scope: '個人のリンク、評価、メモ、読書履歴が含まれます。ファイルを持っている人は誰でも読めます。',
     prepare: 'ファイルを準備',
     download: 'JSON をダウンロード',
     nextFile: '次のファイルを準備',
@@ -99,8 +98,8 @@ export const fileCopy = {
   },
   ko: {
     take: 'Fic 또는 Connect 파일 가져오기',
-    help: 'Fic 기록 또는 Connect 링크를 고르고 확인 후 저장하세요.',
-    bad: '유효한 rezics-fic.json 또는 rezics-fic-link.json을 선택하세요. 파일당 최대 200개입니다.',
+    help: `Fic 기록 파일 하나에 판본을 최대 ${FIC_FILE_LIMIT}개까지 담을 수 있어요. 모임 연결은 제외돼요. 기록이나 Connect 링크 한 개를 확인한 뒤 저장하세요.`,
+    bad: '올바른 Fic 기록 파일(rezics-fic.json)이나 Connect 링크 파일(rezics-fic-link.json)을 선택하세요.',
     review: '판본 확인',
     fresh: '같은 이름이라도 선택한 판본마다 새 기록이 생겨요. 모임 연결은 옮기지 않아요.',
     compare: '내 책장과 비교',
@@ -113,8 +112,7 @@ export const fileCopy = {
     chosen: '선택됨',
     stop: '이 판본 후 중지',
     out: '읽기 기록 내보내기',
-    scope:
-      '개인 링크, 평점, 메모, 읽기 기록을 포함해요. 모임 참조는 제외돼요. 안전한 곳에 보관하세요. 파일당 최대 200개입니다.',
+    scope: '개인 링크, 평점, 메모, 읽기 기록이 들어 있어요. 파일을 가진 사람은 누구나 볼 수 있어요.',
     prepare: '파일 준비',
     download: 'JSON 다운로드',
     nextFile: '다음 파일 준비',
@@ -123,8 +121,8 @@ export const fileCopy = {
   },
   de: {
     take: 'Fic- oder Connect-Datei öffnen',
-    help: 'Wähle ein Fic-Tagebuch oder einen Link aus Connect. Prüfe die Auswahl vor dem Speichern.',
-    bad: 'Gültige Datei rezics-fic.json oder rezics-fic-link.json mit höchstens 200 Ausgaben wählen.',
+    help: `Eine Fic-Datei enthält bis zu ${FIC_FILE_LIMIT} Ausgaben ohne Gruppenverweise. Prüfe ein Tagebuch oder einen einzelnen Link aus Connect vor dem Speichern.`,
+    bad: 'Wähle ein gültiges Fic-Tagebuch (rezics-fic.json) oder eine Linkdatei aus Connect (rezics-fic-link.json).',
     review: 'Ausgaben prüfen',
     fresh: 'Jede gewählte Ausgabe erzeugt einen Eintrag, auch bei gleichem Titel. Gruppenverweise bleiben zurück.',
     compare: 'Mit meinem Regal vergleichen',
@@ -139,7 +137,7 @@ export const fileCopy = {
     stop: 'Nach dieser Ausgabe anhalten',
     out: 'Lesetagebuch mitnehmen',
     scope:
-      'Enthält private Links, Wertungen, Notizen und Leseverlauf ohne Gruppenverweise. Sicher aufbewahren. Bis zu 200 Ausgaben pro Datei.',
+      'Die Datei enthält private Links, Wertungen, Notizen und den Leseverlauf. Wer eine Kopie hat, kann alles lesen.',
     prepare: 'Datei vorbereiten',
     download: 'JSON herunterladen',
     nextFile: 'Nächste Datei vorbereiten',
@@ -148,8 +146,8 @@ export const fileCopy = {
   },
   fr: {
     take: 'Ouvrir un fichier Fic ou Connect',
-    help: 'Choisissez un journal Fic ou un lien Connect et vérifiez-le avant d’enregistrer.',
-    bad: 'Choisissez un fichier rezics-fic.json ou rezics-fic-link.json valide, limité à 200 versions.',
+    help: `Chaque fichier Fic contient jusqu’à ${FIC_FILE_LIMIT} versions sans références aux groupes. Vérifiez un journal ou un seul lien Connect avant d’enregistrer.`,
+    bad: 'Choisissez un journal Fic valide (rezics-fic.json) ou un fichier de lien Connect (rezics-fic-link.json).',
     review: 'Vérifier les versions',
     fresh: 'Chaque version sélectionnée crée une fiche, même à titre égal. Les liens de groupe ne sont pas transférés.',
     compare: 'Comparer avec mon étagère',
@@ -164,7 +162,7 @@ export const fileCopy = {
     stop: 'Arrêter après cette version',
     out: 'Exporter mon journal',
     scope:
-      'Liens privés, avis, notes et historique sans références aux groupes. Conservez ce fichier en lieu sûr. Jusqu’à 200 versions par fichier.',
+      'Ce fichier contient vos liens privés, évaluations, notes et historique de lecture. Toute personne qui en a une copie peut les lire.',
     prepare: 'Préparer le fichier',
     download: 'Télécharger le JSON',
     nextFile: 'Préparer le fichier suivant',
@@ -173,8 +171,8 @@ export const fileCopy = {
   },
   es: {
     take: 'Abrir archivo de Fic o Connect',
-    help: 'Elige un diario Fic o un enlace de Connect. Revísalo antes de guardarlo.',
-    bad: 'Elige un archivo rezics-fic.json o rezics-fic-link.json válido de hasta 200 versiones.',
+    help: `Cada archivo de Fic admite hasta ${FIC_FILE_LIMIT} versiones sin referencias a grupos. Revisa un diario o un solo enlace de Connect antes de guardar.`,
+    bad: 'Elige un diario de Fic válido (rezics-fic.json) o un archivo de enlace de Connect (rezics-fic-link.json).',
     review: 'Revisar versiones',
     fresh: 'Cada versión crea una ficha nueva, aunque el título coincida. Los enlaces de grupo no se transfieren.',
     compare: 'Comparar con mi estantería',
@@ -189,7 +187,7 @@ export const fileCopy = {
     stop: 'Parar después de esta versión',
     out: 'Exportar mi diario',
     scope:
-      'Incluye enlaces privados, valoraciones, notas e historial sin referencias a grupos. Guárdalo en un lugar seguro. Hasta 200 versiones por archivo.',
+      'El archivo contiene enlaces privados, valoraciones, notas e historial de lectura. Cualquiera que tenga una copia puede leerlo.',
     prepare: 'Preparar archivo',
     download: 'Descargar JSON',
     nextFile: 'Preparar el siguiente archivo',

@@ -138,7 +138,7 @@ function Version({ item, notes, close }: Selection & { item: FicItem }) {
             </div>
           )}
           <Facts item={item} />
-          <ReadingHistory item={item} jumpToNotes={jumpToNotes} matches={matches} />
+          <ReadingHistory item={item} jumpToNotes={jumpToNotes} matches={matches} progressOpen={mode === 'progress'} />
         </>
       )}
       {mode === 'delete' ? (

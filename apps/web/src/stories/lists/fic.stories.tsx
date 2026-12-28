@@ -1,4 +1,4 @@
-import type { FicDraft, FicItem, FicPoint } from '@rezics/operations/fic';
+import { FIC_READING_LIMIT, type FicDraft, type FicItem, type FicPoint } from '@rezics/operations/fic';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback } from 'react';
 import { within } from 'storybook/test';
@@ -19,6 +19,7 @@ type Scenario =
   | 'lost'
   | 'long'
   | 'notes'
+  | 'limit'
   | 'withdrawn'
   | 'transfer'
   | 'both'
@@ -132,6 +133,15 @@ function Screen({ scenario }: { scenario: Scenario }) {
           readings: [],
         });
       }
+    if (scenario === 'limit') {
+      const readings = Array.from({ length: FIC_READING_LIMIT }, (_, i) => {
+        const date = new Date(Date.UTC(2024, 0, i + 1)).toISOString().slice(0, 10);
+        return { startedAt: date, finishedAt: date, status: 'finished' as const };
+      });
+      items[0]!.readings = [...readings.slice(0, -1), ...items[0]!.readings!];
+      items[1]!.readings = readings.slice(0, -1);
+      items[4]!.readings = readings;
+    }
     if (scenario === 'notes') {
       const note = 'Red scarf by the ticket booth.';
       const first = { status: 'finished' as const, startedAt: '2025-08-08', finishedAt: '2025-08-09', note };
@@ -205,6 +215,17 @@ export const RepeatedReadingNotes: Story = {
       description: {
         story:
           'In Find fic, search for “red scarf”. Check readings #3 and #1 beyond the first page. Try “ticket booth” for a match in both the version and the readings.',
+      },
+    },
+  },
+};
+export const ReadingLimit: Story = {
+  args: { scenario: 'limit' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'On My shelf, start the last reading of “A dry place in the rain”. Correct an earlier reading of “Under the railway bridge” or update the chapter of “Letters from the harbour” at capacity.',
       },
     },
   },

@@ -6,7 +6,7 @@ import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ficCopy } from './copy';
 import { editCopy } from './edit-copy';
-import { ficDraft, readingStatuses, todayLocal, withReading } from './model';
+import { activeReading, ficDraft, readingStatuses, todayLocal, withReading } from './model';
 import { FicChoice, formatChapter } from './point';
 import { readCopy } from './read-copy';
 import { control, useFic, useFicEdit } from './visit';
@@ -159,10 +159,12 @@ export function ReadingHistory({
   item,
   jumpToNotes,
   matches,
+  progressOpen,
 }: {
   item: FicItem;
   jumpToNotes: Ref<() => void>;
   matches: number[] | undefined;
+  progressOpen: boolean;
 }) {
   const locale = getLocale();
   const text = ficCopy[locale];
@@ -180,12 +182,25 @@ export function ReadingHistory({
   const records = item.readings ?? [];
   const size = records.length;
   const selected = !all && matches ? new Set(matches) : undefined;
+  const completeHistory = !selected || selected.size === size;
   const close = () => choose(undefined);
   return (
     <section className="min-w-0 space-y-2 border-t pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 ref={heading} tabIndex={-1} className="scroll-mt-20 text-base font-semibold">
-          {selected ? text.readingNotes + ' · ' + selected.size : edit.history + (size > 1 ? ' · ' + size : '')}
+          {selected && (
+            <span className="block">
+              {text.readingNotes} · {selected.size}
+            </span>
+          )}
+          {completeHistory && (
+            <span className={selected ? 'block text-sm font-normal text-muted-foreground' : undefined}>
+              {edit.history}{' '}
+              <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                · {size} / {FIC_READING_LIMIT}
+              </span>
+            </span>
+          )}
         </h2>
         {matches && matches.length < size && (
           <Button
@@ -198,13 +213,13 @@ export function ReadingHistory({
             {all ? text.readingNotes + ' · ' + matches.length : text.allReadings + ' · ' + size}
           </Button>
         )}
-        {editing === undefined && size < FIC_READING_LIMIT && (!selected || selected.size === size) && (
+        {editing === undefined && size < FIC_READING_LIMIT && completeHistory && (
           <Button className={control} type="button" variant="outline" onClick={() => choose(size)}>
             {size ? copy.reread : copy.startReading}
           </Button>
         )}
       </div>
-      {size >= FIC_READING_LIMIT && <p>{edit.limit}</p>}
+      {size >= FIC_READING_LIMIT && (!progressOpen || activeReading(item)) && <p>{edit.limit}</p>}
       {editing === size && <EditReading key={size} index={size} item={item} close={close} />}
       {size > 0 && (
         <ol className="divide-y" reversed>
