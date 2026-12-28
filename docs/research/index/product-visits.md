@@ -15,6 +15,12 @@ Try **榜單**. Which result needs a file? **看板** opens a research table.
 The directory reads no private work. Links carry no private selection or access.
 
 In **Products → Imports**, type CSV and [choose the source](../product-visits/openfile.md).
+Try Bangumi. Open episode marks, then go Back. Can you still see both routes?
+Now [search by filename](../product-visits/filemap.md). Both `rezics-study-cards.json`
+and `rezics-study-set.json` lead to bookmarks. Which needs **Transfer a saved set**?
+Choose the file in the destination tool. For a memo import in progress,
+open the original file first and then the progress record.
+
 Where enabled, [import a Goodreads CSV](../product-visits/shelftransfer.md) for private statuses. History and copies stay behind.
 [Resume](../product-visits/goodreadsresume.md) with progress JSON and revised CSV. Row 1 moved to 160.
 Two printings switched places. Which did you approve?
@@ -69,6 +75,13 @@ For the offline copy, [take both files called *Index*](field-notes.md#prepare-th
 In Local Editor, select *flood tide* in the parent and follow the second file.
 Does returning restore the words you selected?
 
+Before publishing a correction, open **Publication → Preview publication**.
+[Compare with the current publication](../product-visits/publishdiff.md).
+The figure drops from 12% to 2%. Use **Next difference** to find who
+checked the flight logs. If the name belongs in private notes, cancel,
+remove it, save and preview again. Inspect the full preview too.
+The comparison skips spoilers, images and footnotes.
+
 In a [public notebook](../product-visits/sitenav.md), [search the order](../product-visits/seriesfind.md). Reopen the lower of two identical readings via **Return to results**.
 Choose **Include notebook order**, check revisions and [copy the link](../product-visits/seriesreader.md).
 Check **Next note** for September’s correction and **Previous note** for the lower gauge.
@@ -85,6 +98,11 @@ Should *Where to catch the last bus* also change?
 Move a private guide’s meeting point south while a colleague [changes the timetable](../product-visits/guideconflict.md) to 10:30.
 Keep your Home and their timetable. Who fixes Home’s 09:00 promise?
 Can you keep just one translation?
+
+Now a second visit [adds a return walk](../product-visits/guideappend.md) at the end of the private guide.
+After the save conflict, choose **Review pages**. Check `/walk-back`, apply
+the entrance correction and preview the French footbridge instructions
+before saving privately. Moving an earlier page still needs manual recovery.
 
 In [Research](../../../apps/web/src/knowledge/public-reading.md#research-a-claim), check three sources, link two publicly and try leaving.
 **Stay** keeps the third. With writing access, [preview a report](../product-visits/evidencefile.md) for two sources with one observation.
@@ -110,22 +128,13 @@ across pages. Can a search hide one? When corrections arrive,
 
 ## Check the destination and the reader
 
-Keep the 2023 hardback before [filtering Editions](../product-visits/editionfind.md) to Japanese.
-**Apply filters to next page** and [compare three printings](../product-visits/editionreturn.md). Lin’s serial opens.
-Chen’s 2014 hardback lacks a confirmed chapter. Which ISBN gets Chen’s translation?
-Which page does **Change editions** restore?
-
 In **Books → Discover**, choose topics and **Continue** a chapter.
 What does [**Back to Books**](../product-visits/booksexit.md) restore? What travels with a shared link?
 
-In **Compare → Chapters**, keep entry 2 in one edition and switch between
-[both entries numbered 3](../product-visits/editiondesk.md) in the other. Which shares a record with 2? Which leads to the harbour
-letter? After **Open entry**, go Back and try the other placement.
-
-In **Lists**, your private plan visits chapter 1 of the same Japanese edition twice.
-With the interlude as **Current step**, choose [**Finish and continue**](../product-visits/nextplan.md).
-Use the entry numbers on this page to pick the second visit and confirm.
-Which steps stay unmarked? What would **Done** alone do to your place?
+The class needs Chen’s translation. [Check the ISBN](reading-notes.md#choose-a-printing).
+Will Lin’s serial do? In **Compare → Chapters**, two entries numbered 3
+belong in the assignment. [Reopen the plan in Lists](reading-notes.md#plan-three-stops).
+Does the letter still come between two readings of the ferry chapter?
 
 Follow a byline to a [verified profile](../product-visits/profilevisit.md). In **Book credits**, open one of two
 neighbouring volumes on a later page. Go back after a credit disappears.
@@ -222,11 +231,15 @@ With **Title words in any order** off, find *old landing* in an unread letter.
 The morning report says boats can dock. Choose [**Next match**](../product-visits/allpassages.md) twice.
 Which pier should you use until Friday? Did the search mark the letter read?
 
-Save your place in 4. [Mark chapter 7 read](../product-visits/readmark.md) before 5 and 6. The author inserts an interlude.
-Which gaps travel? [Chapter marks](../product-visits/chapterqueue.md) stay here. An [episode checklist](../product-visits/episodeplan.md) belongs to one session.
-Opening either records no completion.
+Save your place in 4. [Mark chapter 7 read](../product-visits/readmark.md) before 5 and 6.
+In **Saved chapters → Catch up**, find 10. Check **Before save** for the prequel.
+[**After save · Page 2**](../product-visits/chapterreturn.md) returns to 10.
+Try **More books**, then **Previous books**. A different saved page ends
+the search. [Chapter marks](../product-visits/chapterqueue.md) stay in this browser.
 
-Clear a mark and check the first of two episodes numbered 4.
+An [episode checklist](../product-visits/episodeplan.md) belongs to one session.
+Opening a chapter or episode records no completion. Clear a mark and
+check the first of two episodes numbered 4.
 Choose [**Select unmarked on this page**](../product-visits/pageepisodes.md) and uncheck the second 4.
 Review, cancel and **Undo page selection**. Which two edits survive?
 
@@ -248,7 +261,12 @@ Before sharing, ask what recipients can reopen.
   Replace the middle report in a [recommended notebook](../product-visits/seriesprofile.md). Publish the revised link.
   Which report does an old bookmark request? What stays in the file?
 
-In Studio, replay a [playtest report](../product-visits/storyreport.md). Lending the lamp closed the stairs.
+In Studio, lend the lamp and wait twice at the signal desk. Add an observation
+in **Save playtest report**. Cancel the file request and choose
+[**Download again**](../product-visits/reviewcopy-playtest.md). Verify `playtest.json`
+before **Back to trial** clears the note.
+
+Reopen the [playtest report](../product-visits/storyreport.md) and replay both waits. Lending the lamp closed the stairs.
 In [Choice coverage](../product-visits/storycoverage.md), **Try choice** for the stairs. Which earlier choice kept them open?
 **Return to original** and reopen coverage. Which routes remain?
 
@@ -328,23 +346,18 @@ Would exporting replies alone hide the year in each prompt?
 [Find *south gate*](../product-visits/conversationpick.md) on May 9, 2026 in New York. Use **Next match** in reply 46.
 Noon becomes dawn. Select the branch. Why does the excerpt say reply 45?
 
-In **Private drafts**, [search three copies](../product-visits/dialoguefind.md) for *moon arch*. Which needs **Read again**?
-At reply 44’s second match, **Read branch**. Why is question 40 above it?
+In **Private drafts**, [search three copies](../product-visits/dialoguefind.md) for *moon arch*.
+Use **Read again** on the third. In copy two choose reply 44’s second match,
+the survey pier. Pair it with the storm in reply 41 of copy three.
+[**Compare passages**](../product-visits/twodrafts.md). Did question 40 ask the same thing twice?
+Choose **Return to result**, then **Read branch** to check the pier.
 
 Keep turns 2 and 4. Replace `Mira` with `Guest` and [search the final TXT](../product-visits/residual.md).
 Which turn supplied the URL in TXT #2? Try **Match case**.
 Could `MIRA` survive in a quote or code?
 
-Open a [library RIS file](../product-visits/risintake.md) in Cite. Two printings share an ISBN. Check binding and date.
-Reorder and compare [first-use numbers](../product-visits/citehistory.md) with [Pandoc keys](../product-visits/citekeys.md).
-If page 10 becomes 45, which pasted citations need editing?
-
-Correct the hardback byline. Before saving, [add a second project](../product-visits/citeconflict.md) starting with the paperback.
-Both begin with `[1, p. 10]`. Which marker changes? Which byline applies?
-
-[Paste a Chicago note](../product-visits/citestyle.md) for the paperback. [Reuse the checked short title](../product-visits/repeatcite.md) for page 50.
-Switch to a full note on page 74. Which translator and imprint return?
-Move it first. Can readers distinguish the 2018 hardback from the 2019 paperback?
+In **Cite**, [quote the same page twice](reading-notes.md#cite-the-same-page-again).
+Which Chicago note can you shorten? What if two printings share the ISBN?
 
 Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and two tart recipes.
 Combine weighed carrots. Keep the shaved garnish separate.

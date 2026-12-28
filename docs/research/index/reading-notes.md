@@ -2,15 +2,43 @@
 
 [Current contract](../../product-entries.md#keep-and-reuse-personal-knowledge)
 
-A student wants to explain a clock in one translation, compare it with
-another and practice four exam questions. A seminar adds two saved copies
-of an article. Which words and places should travel?
-
-In **Library → Continue → Account bookmarks**, start with [one paragraph](#write-about-one-paragraph),
+A student wants to compare a clock in two translations and practice four exam questions.
+Start with [the printing](#choose-a-printing) or [the chapter order](#plan-three-stops).
+In **Library → Continue → Account bookmarks**, choose [one paragraph](#write-about-one-paragraph),
 [a pair](#compare-and-report) or [a course](#repeat-a-course). In Connect,
-[read the seminar](#read-a-seminar-in-order) or [quote a saved page](#quote-the-right-copy).
-The linked studies compare public documentation and source with local examples.
+[read the seminar](#read-a-seminar-in-order) or [quote a saved article](#quote-the-right-copy).
+For a footnote, [cite the same page twice](#cite-the-same-page-again).
+
+These studies compare public manuals and source with local examples.
 Check the account and browser before relying on a saved position.
+
+## Choose a printing
+
+Keep the 2023 hardback before [filtering Editions](../product-visits/editionfind.md) to Japanese.
+**Apply filters to next page** and [compare three printings](../product-visits/editionreturn.md).
+Lin’s Web serial opens. Chen’s 2014 hardback lacks a confirmed chapter.
+Which ISBN gets Chen’s translation? Which page does **Change editions** restore?
+
+In the Global catalogue, keep two hardbacks from the same Work.
+In the edition picker, enter `9784991000126` and [**Check ISBN**](../product-visits/pickisbn.md).
+Choose **Keep for comparison**. Which translator does the third column name?
+Remove just the serial and try `4-9910000-2-5`. Two printings can share an ISBN.
+
+## Plan three stops
+
+In **Compare → Chapters**, select Reed’s 2 and [both entries numbered 3](../product-visits/editiondesk.md)
+in Park’s edition. One shares the ferry chapter with 2. The other is a letter.
+Use **Open entry** and Back to check each placement. Leave the two ferries active.
+
+In **Reading plan**, compare **Active pair (2)** with [**All selected (3)**](../product-visits/groupplan.md).
+Move the letter between the ferry readings. Download the plan and open it
+in Lists or save a private list and reopen it. Which entry numbered 3
+comes first? The order is yours. It cannot establish where the publisher split the text.
+
+Try a plan that visits chapter 1 of one Japanese edition twice. With the
+interlude as **Current step**, choose [**Finish and continue**](../product-visits/nextplan.md).
+Use the entry numbers to pick the second visit and confirm. Which steps
+stay unmarked? What would **Done** alone do to your place?
 
 ## Write about one paragraph
 
@@ -25,8 +53,14 @@ two would misplace the explanation. Read your own words against the original
 reference if access permits. Removing the note leaves the bookmark intact.
 
 The short name stays with the account. The [passage note](../../library/passage-notebook.md#passage-notes)
-stays in this browser. It never supplies a report comment automatically.
-Copy important notes privately before clearing site data. Bookmark files omit these notes.
+stays in this browser. Bookmark files omit it. Reports have their own comments.
+
+Before clearing site data, choose [**Transfer passage notes**](../product-visits/passagefile.md).
+Review the clock and two other notes. **Download notes** saves an unencrypted
+file. Keep it private. In another browser on the same account, compare
+**This browser** with **File**. Leave the clock unchecked to keep your wording.
+**Check positions** for the other two. If one chapter disappears before
+**Import notes**, review again and select only the available one.
 
 ## Compare and report
 
@@ -45,6 +79,26 @@ If Save fails, [select the text](../product-visits/reviewdelay.md) in review. A 
 chosen comments. Reading the chapter still needs access. Reloading loses
 the report draft.
 
+## Cite the same page again
+
+Open a [library RIS file](../product-visits/risintake.md) in Cite. Two printings share an ISBN.
+Check binding and date. Reorder and compare [first-use numbers](../product-visits/citehistory.md)
+with [Pandoc keys](../product-visits/citekeys.md). If page 10 becomes 45, which pasted citations need editing?
+
+Correct the hardback byline. Before saving, [add a second project](../product-visits/citeconflict.md)
+starting with the paperback. Both begin with `[1, p. 10]`. Which marker changes?
+Which byline applies?
+
+For a paper citing just the paperback, [paste a full Chicago note](../product-visits/citestyle.md)
+for page 10. [Reuse the reviewed short title](../product-visits/repeatcite.md) for page 50.
+Quote page 10 again. Under **Check & export → Chicago**, select the
+[original passage](../product-visits/samelocator.md) and choose **Use short note**.
+Does the full note still come first in the paper? Cite cannot see a paragraph move.
+
+Try **Use full note** on page 74. Which translator and imprint return?
+Add the 2018 hardback beside the 2019 paperback. If the short notes
+would be identical, keep the full forms.
+
 ## Repeat a course
 
 In [Study cards](../../../apps/web/src/library/continue/study.md#choose-cards) → **Choose cards**, [choose two translations](../product-visits/studyscope.md) with the same
@@ -60,7 +114,14 @@ A new question about the same key stays outside the set until you add it.
   **Practice all** can include both without changing dates.
 - Enable [Review log](../product-visits/studymemory.md). Miss a due question and recall it on retry. Check **Last 7 days**.
   Open a [Study file](../product-visits/deckmove.md) elsewhere on the same account.
-  Counts and schedules travel. Saved selections stay behind. Reloading clears the hold.
+  Counts and schedules travel. Reloading clears the hold.
+
+To take three of the four cards to class, open **Transfer cards** and
+choose [**Transfer a saved set**](../product-visits/settransfer.md). Keep the set file private.
+It includes the questions. In the second browser, bring over any missing
+cards first, then preview the set. Two questions have identical wording.
+Check the bookmarks and versions. Select three matches, give the copy a new
+name and choose **Create set**. Can you practice three when only two are due?
 
 If a passage becomes unreadable, check its bookmark. The card can still be
 a member. Replacing the card from a file can instead leave a missing member.
@@ -110,3 +171,10 @@ The reader rechecks the saved copy at export. Recipients keep files already sent
 Can you identify it without addresses or annotations? Choose what to include.
 **New notebook note** opens a destination without sending the text.
 Check the Subject before pasting into an unshared notebook.
+
+Tomorrow’s bulletin repeats a warning at two crossings. In your own
+unshared notebook, edit the article you started yesterday. Choose
+[**Paste from Connect**](../product-visits/appendclip.md). Select the evening warning
+and its commentary. Keep the morning plan out. Review the address separately.
+**Add to end of draft** leaves the introduction intact. Undo once to check
+what changed. Add the warning again, then review the destination at **Save revision**.
