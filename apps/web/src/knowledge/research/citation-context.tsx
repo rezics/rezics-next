@@ -66,6 +66,7 @@ export function CitationContext({
   const [page, setPage] = useState(1);
   const [pair, setPair] = useState<Pair>();
   const attempt = useRef(0);
+  const trigger = useRef<HTMLButtonElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { origins, incomplete, version } = check;
@@ -110,11 +111,11 @@ export function CitationContext({
 
   // Let the native new-tab action finish before retiring the link. The next
   // opening requires another check, even if the reader never left this page.
-  function opened(anchor: HTMLAnchorElement) {
+  function opened() {
     const id = attempt.current;
     window.setTimeout(() => {
       if (attempt.current !== id) return;
-      anchor.closest('li')?.querySelector('button')?.focus({ preventScroll: true });
+      trigger.current?.focus({ preventScroll: true });
       setPair(undefined);
     }, 0);
   }
@@ -131,7 +132,8 @@ export function CitationContext({
           const separate =
             !samePassage(from, request) &&
             (sources.length === sharedSourceLimit || (!selected && !added && sources.length + 2 > sharedSourceLimit));
-          const checking = pair?.origin === origin && pair.href === undefined;
+          const active = pair?.origin === origin ? pair : undefined;
+          const checking = active && active.href === undefined;
           return (
             <li className="space-y-2 pb-3 not-first:pt-3" key={index}>
               <a
@@ -164,39 +166,45 @@ export function CitationContext({
               </p>
               {separate ? (
                 <div className="space-y-2">
-                  <p className="text-muted-foreground">{m.research_pair_scope()}</p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={knowledgeControl}
-                    aria-disabled={checking}
-                    onClick={() => {
-                      if (!checking) void prepare(origin);
-                    }}
-                  >
-                    {checking ? m.knowledge_reference_loading() : m.research_pair_prepare()}
-                    <span className="sr-only">
-                      {' '}
-                      · {title} · {from.citation?.blockId}
-                    </span>
-                  </Button>
-                  {pair?.origin === origin &&
-                    (pair.href ? (
-                      <p>
+                  {(origins.length === 1 || active) && (
+                    <p className="text-muted-foreground">{m.research_pair_scope()}</p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Button
+                      ref={active ? trigger : undefined}
+                      type="button"
+                      variant="outline"
+                      className={knowledgeControl}
+                      aria-disabled={checking}
+                      onClick={() => {
+                        if (!checking) void prepare(origin);
+                      }}
+                    >
+                      {checking ? m.knowledge_reference_loading() : m.research_pair_prepare()}
+                      <span className="sr-only">
+                        {' '}
+                        · {title} · {from.citation?.blockId}
+                      </span>
+                    </Button>
+                    {active &&
+                      (active.href ? (
                         <a
                           ref={link}
                           className={knowledgeActionLink + ' gap-1 font-medium'}
-                          href={pair.href}
+                          href={active.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          onClick={(event) => opened(event.currentTarget)}
+                          onClick={opened}
+                          onAuxClick={(event) => {
+                            if (event.button === 1) opened();
+                          }}
                         >
                           {m.research_pair_open()} <ExternalLink aria-hidden className="size-4 shrink-0" />
                         </a>
-                      </p>
-                    ) : (
-                      pair.href === null && <p role="alert">{m.research_too_long()}</p>
-                    ))}
+                      ) : (
+                        active.href === null && <p role="alert">{m.research_too_long()}</p>
+                      ))}
+                  </div>
                 </div>
               ) : selected ? (
                 <p>{m.research_duplicate()}</p>

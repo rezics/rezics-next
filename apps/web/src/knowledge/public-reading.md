@@ -255,6 +255,18 @@ origin is selected, use **Add source** on the target. The paired action rechecks
 their relationship before adding either. A change of role, attachment or target can prevent the
 addition even when both sources still open separately.
 
+When the pair will not fit or the comparison is full, use
+**Check pair separately** under the referring passage. Research reads both exact public
+addresses again. The referring block must still name this destination with the same role.
+If the citation changes or either read fails, **Read again** repeats the inspection.
+Return to the previous reading to choose another available reference.
+
+**Open pair in a new tab** starts a [separate comparison](../../../../docs/research/product-visits/trailpair.md).
+Its public link carries the referring selection first and the cited selection second.
+It omits other sources, assessments, writing and trail history. The new tab admits each
+source again, so availability and connections can still change. Return to the original
+tab to continue tracing at the same attachment. The control resets after opening the pair.
+
 In comparison and review, numbered connections link the selected passages in either direction.
 Read each relationship from the first number to the second. Research derives it from a visible
 reference on that exact attachment to the selected document, revision, digest and block.
