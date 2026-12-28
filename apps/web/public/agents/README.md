@@ -11,7 +11,7 @@ Pass a single `tool` name to `rezics_capabilities` for its arguments, access and
 | Find a tool or inspect an API operation                    | [API discovery](/agents/skills/rezics-api/SKILL.md)           | `api`                    |
 | Publish an approved Thread or reply for another account | [Shared publishing](/agents/skills/rezics-publishing/SKILL.md) | `publishing` |
 | Curate Home and edit private feeds, tabs and sidebar groups | [Feeds](/agents/skills/rezics-feeds/SKILL.md)                  | `feeds`                  |
-| Resume reading or recover a private export | [Library](/agents/skills/rezics-library/SKILL.md) | `library` |
+| Compare editions, manage Read next, resume reading or recover a private export | [Library](/agents/skills/rezics-library/SKILL.md) | `library` |
 | Find a model, add a Subject or propose a sourced statement | [Subjects and Wiki](/agents/skills/rezics-subjects/SKILL.md)  | `subjects`               |
 | Compare models or submit benchmark evidence | [Benchmarks](/agents/skills/rezics-benchmarks/SKILL.md) | `benchmarks` |
 | Find openings and review private requests and replies | [Openings](/agents/skills/rezics-openings/SKILL.md) | `openings` |

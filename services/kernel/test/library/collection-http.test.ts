@@ -565,6 +565,45 @@ test('curator creates replays updates conflicts and deletes with only the contra
   expect(deletedProblem).toEqual(unknownProblem);
 });
 
+test('Read next survives a rename, stays private and invalidates continuations after a move across pages', async () => {
+  const manual = await collection();
+  const selector = `/v1/collections?curatorAccountId=${owner}&ownerManagement=true&readNext=true&limit=1`;
+  const read = () => request('GET', selector).then((response) => json<{ collections: CollectionView[] }>(response));
+  expect(await read()).toMatchObject({ readNext: true, collections: [], next: null });
+  const draft = { title: manual.title, visibility: 'private', readNextFor: owner };
+  await problem(await request('POST', '/v1/collections', draft, 'other'), 403, 'forbidden');
+  const key = randomUUID();
+  const create = async () =>
+    (await json<{ collection: CollectionView }>(await request('POST', '/v1/collections', draft, 'owner', key), 201))
+      .collection;
+  const queue = await create();
+  expect(queue.id).not.toBe(manual.id);
+  const detail = async (id: string) =>
+    (await json<{ collection: CollectionView }>(await request('GET', path(id)))).collection;
+  expect(await detail(queue.id)).toMatchObject({ readNext: true });
+  expect(await detail(manual.id)).not.toHaveProperty('readNext');
+  expect((await create()).id).toBe(queue.id);
+  await problem(await request('POST', '/v1/collections', draft), 409, 'conflict');
+  await json(await request('PATCH', path(queue.id), { title: 'Next books', revision: queue.revision }));
+  const first = await add(queue.id);
+  const last = await add(queue.id, { note: 'Another reading' });
+  const { collections } = await read();
+  expect(collections).toMatchObject([{ id: queue.id, title: 'Next books', allowedVisibilityActions: [] }]);
+  const revision = collections[0]!.revision;
+  await problem(await request('GET', selector, undefined, 'other'), 404, 'not_found');
+  await problem(await request('GET', members(queue.id), undefined, 'other'), 404, 'not_found');
+  await problem(await request('PATCH', path(queue.id), { title: 'Changed', revision }, 'other'), 404, 'not_found');
+  await problem(await request('PATCH', path(queue.id), { visibility: 'unlisted', revision }), 422, 'unsupported_query');
+  await problem(await request('DELETE', `${path(queue.id)}?revision=${revision}`), 409, 'conflict');
+  const pageOne = await page<MemberView>(`${members(queue.id)}?limit=1`, 'members');
+  expect(pageOne.items).toEqual([first]);
+  const more = `${members(queue.id)}?limit=1&cursor=${encodeURIComponent(pageOne.next!)}`;
+  expect((await page<MemberView>(more, 'members')).items).toEqual([last]);
+  await json(await request('POST', `${members(queue.id)}/${last.id}:move`, { after: null }));
+  await problem(await request('GET', more), 409, 'stale_cursor');
+  expect(await all(members(queue.id), 'members')).toEqual([last, first]);
+});
+
 test('exact Collection restore uses committed deletion metadata and preserves the retained record', async () => {
   const shelf = await collection('private');
   const first = await add(shelf.id, { note: 'first occurrence' });

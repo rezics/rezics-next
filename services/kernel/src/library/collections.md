@@ -21,6 +21,38 @@ listing stores public Collection pairs and counts; it is not personal membership
 Personal AniList evidence/reviews in `list_import_anilist` are private and account-leading; the appended owned-graph
 phase erases 100 keys per page, including wrappers and all review/command operands. See [the source contract](../../../../docs/library/import-anilist.md).
 
+### Read next
+
+A reader's queue is one private curated Collection. Its [stable ID](read-next.ts) is derived from the
+curator account on that account's route. The title can change. Another list called **Read next** stays
+independent. A private queue keeps its header even after the last occurrence is removed. Sharing and
+ordinary header deletion are refused. The queue's detail read includes `readNext: true` so the general
+editor can omit those controls while keeping ordinary member editing available. Account erasure retains
+its usual authority. The Collections gate, scopes and target disclosure still apply. A role on another
+person's list cannot grant queue access.
+
+`GET /v1/collections?curatorAccountId={owner}&ownerManagement=true&readNext=true` returns a marked
+owner page with at most one header. No other filters, preview or cursor apply. Missing permission or
+failed revalidation leaves the answer unknown. On first use, `POST /v1/collections` accepts
+`{title, visibility: "private", readNextFor: owner}` only for that account. Concurrent creation with
+a different key conflicts. The [typed client](../../../../packages/client/src/read-next.ts) keeps
+creation and append as separate authorized commands. If append fails the queue can exist empty.
+Retry an uncertain first add with the original key, edition and revision zero. Its creation receipt
+returns the original revision even if someone has since rearranged the list.
+
+Append the exact book or edition through the private revisioned member command. Each occurrence has its
+own position and note. Move by member ID, using null for first, an omitted anchor for last or the exact
+preceding member ID. Confirm removal of that occurrence and any associated note. Only the selected
+membership changes. Keep status, copies and reading sessions independent. Restart paging after a
+change to the list. [Read and continuation costs](cost-collection-reads.md#read-next) stay independent
+of directory size.
+
+Compare **Edit the private Read next queue** and **Start a private collection** in
+[the Collection Page stories](../../../../apps/web/src/stories/lists/collections/library-collection.stories.tsx).
+The [owner scenarios](../../test/library/collection-http.test.ts) cover renamed queues and moves between
+pages. The [client cases](../../../../packages/client/tests/read-next.test.ts) cover lost replies and
+unavailable edition targets.
+
 ### Publication and member reads
 
 - `createCollectionPublicationFinalCommand` and `createCollectionPublicationFinalActivation` in

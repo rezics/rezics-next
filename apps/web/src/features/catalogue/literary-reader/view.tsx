@@ -219,7 +219,7 @@ export function LiteraryReader({
           {!compactContents && (
             <footer className="min-w-0 space-y-4 border-t border-border pt-5 sm:pt-6">
               <nav aria-label={m.literary_reader_title({}, o)} className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                {shelfType && <BookShelfLink locale={locale} type={shelfType} />}
+                {shelfType && <BookShelfLink locale={locale} type={shelfType} subjectId={identity.id} />}
                 {editionHref && view !== 'editions' && (
                   <a className={style.link} href={editionHref}>
                     {m.literary_reader_editions({}, o)}

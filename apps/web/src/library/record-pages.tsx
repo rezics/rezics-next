@@ -49,8 +49,8 @@ export function useRecordPages(clearReceipt: () => void) {
     (region.querySelector<HTMLButtonElement>('nav [role="combobox"]') ?? region).focus({ preventScroll: true });
     (region.closest('[data-record-view]') ?? region).scrollIntoView({ block: 'start' });
   }
-  function discardLaterPages() {
-    setPages((previous) => previous.slice(0, offset));
+  function discardLaterPages(through = offset) {
+    setPages((previous) => previous.slice(0, through));
   }
   return { offset, pages, discardLaterPages, cursor: pages[offset - 1], choose, visit, restore, missing };
 }
@@ -72,7 +72,7 @@ export function RecordNavigation({
   const page = offset + 1;
   const count = next === null ? page : pages.length + 1;
   const pageable = offset > 0 || !!next || count > 1;
-  if (!order && !pageable) return null;
+  if (!order && !pageable && !retry) return null;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-3">

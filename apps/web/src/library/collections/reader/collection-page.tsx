@@ -383,7 +383,8 @@ function CollectionPageLifetime({
   const addAdmitted =
     page.visibility !== null &&
     admitsCollectionOperation(page.viewerActions, 'collection:update', 'collection_member.create');
-  const deleteAdmitted = admitsCollectionOperation(page.viewerActions, 'collection:delete', 'collection.delete');
+  const deleteAdmitted =
+    !page.readNext && admitsCollectionOperation(page.viewerActions, 'collection:delete', 'collection.delete');
   const navigation = useCurrentLibraryNavigation(getLocale(), 100, JSON.stringify([page.id, cursor, search, queryKey]));
   const pins = navigation.data?.pins ?? { state: 'closed' as const };
   const navigationCollections = navigation.data?.collections ?? [];
@@ -2979,19 +2980,25 @@ function CollectionPageLifetime({
                     {m.collection_workbench_secondary()}
                   </LibraryDisclosureSummary>
                   <div className="space-y-4 pt-3">
-                    <VisibilityField
-                      onChange={(value) => {
-                        if (
-                          isCurrent('collection.update') &&
-                          !inFlight.current &&
-                          saveIntent.current === null &&
-                          transfer === null
-                        )
-                          setVisibility(value);
-                      }}
-                      value={visibility}
-                      disabled={pending || draftFrozen || transfer !== null || !isCurrent('collection.update')}
-                    />
+                    {draftPage.readNext ? (
+                      <p className="text-sm">
+                        <strong>{m.library_visibility_private()}</strong> {m.library_visibility_private_note()}
+                      </p>
+                    ) : (
+                      <VisibilityField
+                        onChange={(value) => {
+                          if (
+                            isCurrent('collection.update') &&
+                            !inFlight.current &&
+                            saveIntent.current === null &&
+                            transfer === null
+                          )
+                            setVisibility(value);
+                        }}
+                        value={visibility}
+                        disabled={pending || draftFrozen || transfer !== null || !isCurrent('collection.update')}
+                      />
+                    )}
                     {visibility !== 'private' && <p className="text-sm">{m.collection_sharing_notes()}</p>}
                     <p className="text-sm text-muted-foreground">{m.library_collection_independent_writes()}</p>
                     <CollectionMetadataHistory

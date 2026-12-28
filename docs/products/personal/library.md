@@ -31,6 +31,21 @@ A [saved link](saved.md) takes you back to a page. **Follow** adds a source for 
 An **In progress** status also follows the edition unless you previously unfollowed it.
 Use [Continue](progress.md) to resume actual reading. Adding an edition creates no reading position.
 
+## Compare editions and choose what to read next
+
+Open **My Library → Books by work** and choose **View all editions**. From a book, choose
+**My editions and reading history**. Check the language and format before changing a plan.
+Select **Progress** to find earlier readings or **Owned copies** to inspect your copies.
+
+Finished the original and still want to read the translation? Leave it planned. To change
+your choice, use **Plan to read** on the edition you want. **Clear this plan** asks you to
+review one edition and keeps your copies, progress and notes.
+
+Use **Add to Read next** to put one book or edition in your private queue. In **Read next**,
+choose **Move**, then choose the top, end or the book to place it after. You can change pages
+while moving it. **Remove** takes out that occurrence and its note. Other placements of the
+same book and your reading plans stay in place.
+
 ## Record something you have
 
 1. Find the work or its particular edition in the [Catalogue](../knowledge/catalogue.md).

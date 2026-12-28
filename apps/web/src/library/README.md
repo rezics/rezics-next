@@ -22,6 +22,7 @@ when changing the search action inside a list.
 | Navigate a shelf, restore its layout or inspect a Like | [Shelves and saves](shelf/README.md) | [Library navigation](workspace/library-nav.tsx), [entry read](shelf/entries-read.ts) |
 | Inspect a shelf record or a Collection member in place | [Shelf records](shelf/README.md#inspect-a-shelf-record), [Collection shortcuts](collections/README.md#expand-a-collection-in-the-library) | [Library panes](workspace/panes.tsx), [Collection rail](workspace/collection-rail.tsx) |
 | Change status, labels, visibility or an imported record | [Records and labels](records.md) | [Labels](labels-page.tsx), [selected corrections](selected-entry-correction.md) |
+| Compare editions, change a reading plan or reorder Read next | [Books by work](../../../../docs/library/reading-shelf.md) | [Reader](reading-shelf/view.tsx), [private commands](reading-shelf/server.ts) |
 | Identify a copy, change it or lend it | [Copy inventory](copies.md) | [Copy windows](copies-windows.md), [loans](loans-reading.md) |
 | Continue reading, correct progress or publish a log | [Reading and history](activity/README.md) | [Book checkpoints](continue/hosted-checkpoint-books.tsx), [private diary](activity/private-diary/README.md) |
 | Read or compare a Collection and filter its members | [Collection reading](collections/README.md) | [Browser](collections/directory/collection-browser.tsx), [filters](collections/reader/collection-filters.tsx) |

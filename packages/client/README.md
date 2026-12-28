@@ -66,7 +66,8 @@ through `rezics_destinations` and viewer-specific discovery through `rezics_oper
 `rezics_operation`. Use the [API guide](../../apps/web/public/agents/skills/rezics-api/SKILL.md)
 for continuations and recovery.
 
-Use `topics: ['library']` with an account and token for [Continue](../../docs/library/continue.md).
+Use `topics: ['library']` with an account and token for [Continue](../../docs/library/continue.md) and
+[Books by work and Read next](../../docs/library/reading-shelf.md).
 For [private exports](../../docs/library/export.md), additionally set `allowLibraryExport: true`
 and select `draft` or `publish` access only in a host approved to receive those records.
 The [Library guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md) covers page recovery and cancellation.

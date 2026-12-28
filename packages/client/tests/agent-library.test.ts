@@ -42,9 +42,7 @@ test('private Library requires explicit selection and export needs both host gra
     { ...exporting, access: 'read' },
   ] as const) {
     const { agent } = host([], options);
-    expect(agent.permissions.filter(({ name }) => name.startsWith('library_'))).toEqual([
-      { name: 'library_continue', access: 'private' },
-    ]);
+    expect(agent.permissions.some(({ name }) => name.startsWith('library_export_'))).toBe(false);
     await expect(agent.call('library_export_page', { exportId, cursor: first })).rejects.toThrow('disabled');
   }
   const { agent, sent } = host([], exporting);
@@ -55,6 +53,41 @@ test('private Library requires explicit selection and export needs both host gra
     'Invalid arguments',
   );
   expect(sent).toHaveLength(0);
+});
+
+test('private book reads, plan and queue edits and discards have independent grants and confirmations', async () => {
+  const subjectId = crypto.randomUUID();
+  const selection = { topics: ['library'] } as const;
+  const command = { key: crypto.randomUUID(), revision: 1 };
+  const member = { ...command, memberId: crypto.randomUUID(), confirmed: true };
+  const plan = { ...command, subjectId, incarnationId: crypto.randomUUID() };
+  const unselected = host([], { access: 'publish', allowDiscard: true });
+  await expect(unselected.agent.call('library_books', { language: 'en' })).rejects.toThrow('disabled');
+  const reader = host([], { ...selection, allowDiscard: true });
+  await expect(reader.agent.call('library_books', { language: 'en', accountId })).rejects.toThrow('Invalid arguments');
+  await expect(reader.agent.call('library_read_next_add', { ...command, subjectId, confirmed: true })).rejects.toThrow(
+    'disabled',
+  );
+  await expect(reader.agent.call('library_book_plan_clear', { ...plan, confirmed: true })).rejects.toThrow('disabled');
+  const writer = host([], { ...selection, access: 'draft' });
+  await expect(writer.agent.call('library_read_next_move', { ...command, memberId: member.memberId })).rejects.toThrow(
+    'Invalid arguments',
+  );
+  await expect(writer.agent.call('library_read_next_remove', { ...member, removeNoteConfirmed: true })).rejects.toThrow(
+    'disabled',
+  );
+  const discarder = host([], { ...selection, access: 'draft', allowDiscard: true });
+  await expect(discarder.agent.call('library_read_next_remove', member)).rejects.toThrow('Invalid arguments');
+  await expect(discarder.agent.call('library_book_plan_clear', plan)).rejects.toThrow('Invalid arguments');
+  expect([...unselected.sent, ...reader.sent, ...writer.sent, ...discarder.sent]).toHaveLength(0);
+});
+
+test('a denied queue read keeps private error details inside the host and cannot imply an empty queue', async () => {
+  const { agent, sent } = host([json(403, { detail: 'private explanation' })], { topics: ['library'] });
+  await expect(agent.call('library_read_next', {})).rejects.toThrow('Check the host grant and current Library access.');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.headers.get('authorization')).toBe('Bearer test-only');
+  expect(new URL(sent[0]!.url).searchParams.get('curatorAccountId')).toBe(accountId);
 });
 
 test('Continue separates preparation from exhaustion and keeps the original session after a Subject merge', async () => {

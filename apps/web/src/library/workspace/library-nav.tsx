@@ -71,6 +71,12 @@ export function libraryNavigationEntries(
       current: current === 'tracked',
     },
     {
+      id: 'books',
+      label: m.library_books_books(),
+      href: `/${locale}/library/books`,
+      current: false,
+    },
+    {
       id: 'continue',
       label: m.library_continue(),
       href: `/${locale}/library/continue`,

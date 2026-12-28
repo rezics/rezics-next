@@ -22,6 +22,7 @@ import { readableMemberTargets, sameMemberTarget } from './member-target.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { writeCollectionMemberApplication } from './collection-member-applications.ts';
 import { createBuiltinRuntime } from './builtin-runtime.ts';
+import { isForeignReadNext, isReadNextCollection, readNextCollectionId } from './read-next.ts';
 import { prepareBuiltinMaterialization } from './builtin-materialization.ts';
 import { initializeCollectionMetadataHistory } from './collection-metadata-history.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
@@ -364,7 +365,7 @@ export async function addCollectionMemberIfAbsentNative(
 ): Promise<CollectionBulkAddEffect> {
   const route = collectionRoute(collectionId);
   const first = await activeCollection(tx, route, collectionId);
-  if (first.curatorAccountId === null) throw new GrantDeniedError();
+  if (first.curatorAccountId === null || isForeignReadNext(first, actor.accountId)) throw new GrantDeniedError();
   try {
     await shareAccount(tx, first.curatorAccountId);
   } catch (error) {
@@ -504,7 +505,7 @@ export function createCollectionCommands(config: {
   async function createCollection(
     actor: Actor,
     draft: PresentationSelection & { title: string; description?: string | null; visibility: CollectionVisibility } & (
-        | { membershipKind?: 'curated'; copy?: CollectionPrivateCopy; plan?: readonly PlanStop[] }
+        | { membershipKind?: 'curated'; copy?: CollectionPrivateCopy; plan?: readonly PlanStop[]; readNextFor?: string }
         | { membershipKind: 'dynamic'; rule: unknown }
       ),
     requestKey: string,
@@ -526,18 +527,24 @@ export function createCollectionCommands(config: {
         ? parsePlan(draft.plan, (note) => optionalText(note, NOTE_LIMIT))
         : null;
     if ((copy || plan) && (visibility !== 'private' || rule || (copy && plan))) throw invalid();
+    const readNextFor = 'readNextFor' in draft ? draft.readNextFor : undefined;
+    if (readNextFor !== undefined) {
+      if (readNextFor !== accountActor(actor).accountId) throw new GrantDeniedError();
+      if (visibility !== 'private' || rule || copy || plan) throw invalid();
+    }
     const input = {
       title,
       description,
       visibility,
       ...selection,
+      ...(readNextFor === undefined ? {} : { readNextFor }),
       ...(reviewedReleaseDigest === undefined ? {} : { reviewedReleaseDigest }),
       ...(draft.membershipKind === 'dynamic' ? { membershipKind: 'dynamic', rule: draft.rule } : {}),
       ...(copy ? { copy } : {}),
       ...(plan ? { plan } : {}),
     };
     const route = actor.kind === 'account' ? routeOf(actor.accountId) : null;
-    const id = route === null ? newId(1) : newId(route);
+    const id = readNextFor === undefined ? newId(route ?? 1) : readNextCollectionId(readNextFor);
     let provenance: { transactionId: string; at: string } | null = null;
 
     if (copy || plan) {
@@ -671,7 +678,24 @@ export function createCollectionCommands(config: {
         if (prepared.admitted) {
           await insertSavedCollection(tx, route, collectionDraft, prepared.admitted, context);
           value = await activeCollection(tx, route, id);
-        } else value = await insertCollection(tx, route, collectionDraft, context);
+        } else {
+          try {
+            value = await insertCollection(tx, route, collectionDraft, context);
+          } catch (error) {
+            // Two first adds can race. Only the creator can append using its creation receipt.
+            if (
+              readNextFor !== undefined &&
+              error !== null &&
+              typeof error === 'object' &&
+              'code' in error &&
+              error.code === '23505' &&
+              'constraint' in error &&
+              error.constraint === 'collection_pkey'
+            )
+              throw new ProblemError('conflict');
+            throw error;
+          }
+        }
         await createShelfCounters().collection(shelfWrite, 1);
         provenance = { transactionId: command.transactionId, at };
         await initializeResourceGrants(tx, { resource, type: 'library.collection', creator: actor.accountId });
@@ -1111,7 +1135,12 @@ export function createCollectionCommands(config: {
       async (tx, command, route) => {
         const current = await activeCollection(tx, route, id);
         // Built-in membership becomes shareable only through the explicit publication workflow.
-        if (current.builtinKind && visibility && visibility !== 'private' && visibility !== current.visibility)
+        if (
+          visibility &&
+          visibility !== 'private' &&
+          visibility !== current.visibility &&
+          (current.builtinKind || isReadNextCollection(current.id, current.curatorAccountId))
+        )
           throw new ProblemError('unsupported_query');
         const wasListed = listed(current);
         const changes = {
@@ -1168,7 +1197,12 @@ export function createCollectionCommands(config: {
         const shelfWrite = { client: tx, route, accountId: ownerRow.curatorAccountId };
         await enterShelfWrite(shelfWrite);
         const current = await activeCollection(tx, route, id);
-        if (current.builtinKind || current.revision !== expected) throw new ProblemError('conflict');
+        if (
+          current.builtinKind ||
+          isReadNextCollection(current.id, current.curatorAccountId) ||
+          current.revision !== expected
+        )
+          throw new ProblemError('conflict');
         const value = await tombstoneCollection(tx, route, id, command);
         if (!value) throw notFound();
         if (listed(current)) await recordPublicCollectionReduction(tx, route, id, command.transactionId);
@@ -1270,6 +1304,12 @@ export function createCollectionCommands(config: {
           async (tx, command) => {
             const current = await activeCollection(tx, route, collectionId);
             if (draft.expectedVisibility !== undefined && current.visibility !== draft.expectedVisibility)
+              throw new ProblemError('conflict');
+            if (
+              target.family === 'subject' &&
+              !exactSubject &&
+              isReadNextCollection(current.id, current.curatorAccountId)
+            )
               throw new ProblemError('conflict');
             if (
               draft.privateCollectionRevision !== undefined &&

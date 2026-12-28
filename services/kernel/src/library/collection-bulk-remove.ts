@@ -34,6 +34,7 @@ import {
 } from './collection-bulk-history-producer.ts';
 import { recordPublicCollectionReduction } from './collections.ts';
 import { enterShelfWrite } from './shelf-counter-owner.ts';
+import { isForeignReadNext } from './read-next.ts';
 import { readableMemberTargets } from './member-target.ts';
 
 type Source = {
@@ -223,7 +224,12 @@ export async function executeCollectionRemoveTarget(
       const { current, proof } = prepared as { current: CommandAuthorization; proof: unknown };
       if ((await current.authorize(tx, attempt, proof)) !== 'execute') throw new GrantDeniedError();
       const parent = await readCollection(tx, route, target.collectionId);
-      if (!parent?.curatorAccountId || parent.state !== 'active' || parent.membershipKind === 'dynamic')
+      if (
+        !parent?.curatorAccountId ||
+        parent.state !== 'active' ||
+        parent.membershipKind === 'dynamic' ||
+        isForeignReadNext(parent, original.accountId)
+      )
         throw new GrantDeniedError();
       await shareAccount(tx, parent.curatorAccountId);
       curatorAccountId = parent.curatorAccountId;
