@@ -9,7 +9,7 @@ import { FactRow, FactRows, FactValue } from './fact-rows';
 import { OverviewSection } from './overview-section';
 import type { SubjectPageData } from './page-model';
 import type { Subject } from './shared';
-import { fieldLabel, pageText } from './shared';
+import { detailFieldLabel as formatDetailLabel, pageText } from './reading-values';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata';
 import { viewNavigationHref, type ViewNavigation } from './view-tabs';
 
@@ -22,9 +22,9 @@ const linkStyle =
   'ui-touch-target inline-flex min-w-0 items-center gap-1 text-sm font-medium text-primary wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 export function detailFieldLabel(property: string, label: ReturnType<typeof pageText>, locale: string) {
-  return property === 'schema:contributor'
-    ? { text: m.subject_credit_contributors({}, { locale: locale as never }), lang: undefined }
-    : fieldLabel(label, locale);
+  return formatDetailLabel(property, label, locale, (language) =>
+    m.subject_credit_contributors({}, { locale: language as never }),
+  );
 }
 
 function SectionDirectory({ items, locale }: { items: { id: string; title: string }[]; locale: string }) {

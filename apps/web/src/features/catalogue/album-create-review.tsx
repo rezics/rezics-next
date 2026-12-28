@@ -14,7 +14,8 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { albumFieldLabel, type AlbumRow } from './album-create-guidance';
 import { reviewedTargetReading } from './draft-target-reading';
 import { StatementReadingProvider, useStatementReading } from './statement-reading';
-import { creditLabel, TargetDistinction } from './credit-fields';
+import { TargetDistinction } from './credit-fields';
+import { creditLabel } from './work-roles';
 import { useLayoutEffect, useRef } from 'react';
 
 export function albumCreateFingerprint(
