@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { documentTextOutsideSpoilers } from '@rezics/document';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -16,6 +15,7 @@ import { RecordFields, useTableDeparture } from './editor';
 import { intakeCopy } from './intake-copy';
 import { propertyLabel } from './labels';
 import type { NoteAccess } from './note-access';
+import { openingExcerpt, preview } from './note-excerpt';
 import { NotePicker } from './note-picker';
 import { liveNote, NoteIdentity } from './note-review';
 import { projectCopy } from './project-copy';
@@ -32,10 +32,6 @@ type Picked = {
   confirmed?: boolean;
   draft?: { row: Study; year: string };
 };
-
-function preview(text: string, limit: number) {
-  return text.length <= limit ? text : text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/u, '') + '…';
-}
 
 function propose(item: Picked, field: Field, excerpt: boolean): Study {
   const { note, notebook, title } = item;
@@ -109,10 +105,6 @@ export function NoteIntake({ table, copy, access, browse, destination, addNotes,
     setBusy(false);
     if (result.state !== 'ready') return setError(m.knowledge_private_unavailable());
     const { documentId, revisionId, sha256, title } = result;
-    const first =
-      documentTextOutsideSpoilers(result.body)
-        .find((text) => text.trim())
-        ?.trim() ?? '';
     const duplicate = table.rows.find((row) => same(row.reference));
     setPicks([
       ...picks,
@@ -121,7 +113,7 @@ export function NoteIntake({ table, copy, access, browse, destination, addNotes,
         notebook,
         suffix,
         title,
-        excerpt: preview(first.replace(/\r\n?/g, '\n'), 280),
+        excerpt: openingExcerpt(result.body),
         ...(duplicate ? { duplicate: duplicate.id } : {}),
       },
     ]);

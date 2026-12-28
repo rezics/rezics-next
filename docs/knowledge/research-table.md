@@ -237,6 +237,36 @@ different revisions. Compare each locator in its details. This list makes no
 claim about [notebook backlinks](references.md#backlinks-to-a-saved-revision)
 or other files. See [the comparison with Joplin and Notion](../research/product-visits/rowlinks.md).
 
+## Review sources across records
+
+1. Check records on any pages of the table or board. With at least one
+   exact reference selected, choose **Review sources**. Review the listed
+   record numbers and **Source details** before requesting any private reads.
+   Live links and rows without a reference are skipped. Use the page controls
+   for another group of ten exact references in file order.
+2. Choose whether to include checked records outside your filters.
+   **Check revisions** reads just the included addresses on this review page.
+   **Current at check** means both versions matched at the time of the read.
+   **Unverified** keeps the old citation. Check your access or retry later.
+3. For **Newer revision**, compare both titles, IDs and visible text. Whole
+   documents show their opening excerpts and one difference at a time.
+   A passage citation compares the saved block. If it is missing or no longer
+   readable, choose a replacement passage from the new version or leave
+   the old citation alone. Spoilers, formatting and media stay out of the
+   text comparison.
+4. Select **Update citation** for each record you want to change. The link
+   stays pinned to the reviewed version. **Also replace finding** appears
+   only when the entire finding matches the old opening excerpt or cited
+   passage and the new text fits. This is a text match. Check your own
+   wording before replacing it. For [Rivera’s correction](../research/product-visits/sourcechanges.md),
+   keep a personal caveat and replace only the copied quote.
+5. **Apply selected changes** rechecks your choices. If a source has changed
+   again or cannot be read, the table stays intact. Review the remaining
+   choices or retry. Applied changes save normally. Updating a finding can
+   change its place in filtered results. **Undo** restores the prior records,
+   view, page and checks. Finish or clear the current choices before moving
+   to another review page.
+
 ## Compare and return
 
 1. Search across titles, sources, findings and answers. **Filter & sort** combines
@@ -552,6 +582,15 @@ document read. A successful exact check adds one current read for comparison.
 Attaching a selection rechecks only that target. A review retains the text
 projection of one version and mounts six passage choices at once. Browsing
 requests one notebook or outline page at a time, up to 20 entries per request.
+[Review sources](../../apps/web/src/knowledge/table/source-changes.tsx) resolves
+the checked set locally against at most 200 records. A review page admits
+ten exact references. Each included row requires one verified private
+revision read before one current read. Applying repeats those reads only for
+chosen replacements. Requests run sequentially. A failed exact read stops
+that pair. The panel drops comparisons when the reader changes or the
+review page closes. The candidate passes the table backup reader before
+one local edit enters the existing save path.
+
 The first hidden match can be row 13. Compare at most 200 notebook and document
 ID pairs locally and show six matching records at a time.
 

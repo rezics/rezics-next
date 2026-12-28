@@ -34,6 +34,7 @@ import {
 } from './records';
 import { ViewControls } from './controls';
 import { PropertyEditor, ViewEditor } from './properties';
+import { SourceChanges } from './source-changes';
 import { SelectionBar, BatchReview, pick, type Selection } from './batch';
 import { answerLabel, propertyLabel } from './labels';
 import { TotalsPanel } from './totals-panel';
@@ -128,6 +129,7 @@ type Panel =
   | { kind: 'save' }
   | { kind: 'csv' }
   | { kind: 'batch' }
+  | { kind: 'sources' }
   | { kind: 'totals' }
   | { kind: 'export' | 'exportChecked' };
 
@@ -368,6 +370,18 @@ function TableVisit({
           apply={apply}
           undo={undo}
           close={closePanel}
+        />
+      ) : panel?.kind === 'sources' ? (
+        <SourceChanges
+          {...{ table, matches, selected, copy }}
+          close={closePanel}
+          apply={(next, message) => {
+            setChange({ before: table, previous: view, message, resume: { page, selected } });
+            setTable(next);
+            setPage(Math.min(page, Math.max(1, Math.ceil(matchingRows(next, view).length / pageSize))));
+            setPanel(undefined);
+            focus.current = 'results';
+          }}
         />
       ) : panel?.kind === 'batch' ? (
         <BatchReview
@@ -614,6 +628,11 @@ function TableVisit({
                   setSelected(new Set());
                   focus.current = 'results';
                 }}
+                sources={
+                  table.rows.some((row) => selected.has(row.id) && row.reference?.target.kind === 'revision')
+                    ? () => setPanel({ kind: 'sources' })
+                    : undefined
+                }
                 exportChecked={() => setPanel({ kind: 'exportChecked' })}
                 review={() => setPanel({ kind: 'batch' })}
               />
