@@ -168,7 +168,7 @@ function list(request: Request): KernelRecording | undefined {
   return { status: 200, progressSessions, next: null };
 }
 
-const discoveryActions = {
+export const discoveryActions = {
   open: { allowed: true, reason: null },
   edit: { allowed: true, reason: null },
   complete: { allowed: true, reason: null },
