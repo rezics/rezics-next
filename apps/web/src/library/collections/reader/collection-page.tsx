@@ -2479,15 +2479,17 @@ function CollectionPageLifetime({
                       target={(index) => draftList.current?.querySelectorAll<HTMLElement>('[data-member]')[index]}
                     />
                   ) : null}
-                  {isCurrent('collection_member.update') && !draftPage.filteredMembers && (
-                    <ReadingShift
-                      key={draftPage.revision}
-                      members={members}
-                      selected={selectedIds}
-                      disabled={pending || conflict || draftFrozen || transfer !== null || !!bulkOccurrenceCapture}
-                      onApply={(notes) => isCurrent('collection.update') && changeNotes(notes)}
-                    />
-                  )}
+                  {isCurrent('collection.update') &&
+                    isCurrent('collection_member.update') &&
+                    !draftPage.filteredMembers && (
+                      <ReadingShift
+                        key={draftPage.revision}
+                        members={members}
+                        selected={selectedIds}
+                        disabled={pending || conflict || draftFrozen || transfer !== null || !!bulkOccurrenceCapture}
+                        onApply={(notes) => isCurrent('collection.update') && changeNotes(notes)}
+                      />
+                    )}
                   {canSelect ? (
                     <Button
                       type="button"

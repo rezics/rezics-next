@@ -136,21 +136,23 @@ function ShiftForm({
   );
   const [days, setDays] = useState('7');
   const [direction, setDirection] = useState('later');
-  const [review, setReview] = useState(false);
+  const [step, setStep] = useState<'choose' | 'review' | 'edit'>('choose');
+  const firstChoice = useRef<HTMLSpanElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const amount = Number(days);
   const changes =
     Number.isSafeInteger(amount) && amount > 0 && checked.size <= limit
       ? preview(rows, checked, direction === 'earlier' ? -amount : amount)
       : undefined;
+  const firstChecked = rows.find((row) => checked.has(row.id));
   const locale = getLocale();
   useEffect(() => {
-    if (review) {
-      heading.current?.focus();
-      heading.current?.scrollIntoView({ block: 'nearest' });
-    }
-  }, [review]);
-  if (review && changes?.length)
+    if (step === 'choose') return;
+    const target = step === 'review' ? heading.current : firstChoice.current;
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [step]);
+  if (step === 'review' && changes?.length)
     return (
       <div className="min-w-0 space-y-3 text-sm">
         <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none">
@@ -179,7 +181,7 @@ function ShiftForm({
         </ol>
         <p className="text-muted-foreground">{m.collection_shift_draft()}</p>
         <div className="flex flex-wrap justify-between gap-2">
-          <Button type="button" className="ui-control" variant="outline" onClick={() => setReview(false)}>
+          <Button type="button" className="ui-control" variant="outline" onClick={() => setStep('edit')}>
             {m.collection_shift_edit()}
           </Button>
           <Button
@@ -199,7 +201,7 @@ function ShiftForm({
       onSubmit={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (changes?.length) setReview(true);
+        if (changes?.length) setStep('review');
       }}
     >
       <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
@@ -230,11 +232,13 @@ function ShiftForm({
         </RadioGroup>
       </div>
       {skipped > 0 && <p className="text-muted-foreground">{m.collection_shift_skipped({ count: skipped })}</p>}
-      <ol className="divide-y border-y">
+      <ol className="divide-y border-t">
         {rows.map((row) => (
           <li key={row.id}>
             <label className="ui-control flex cursor-pointer items-center gap-3 py-2 wrap-anywhere">
               <Checkbox
+                ref={row === firstChecked ? firstChoice : undefined}
+                className="scroll-mb-32"
                 checked={checked.has(row.id)}
                 disabled={checked.size >= limit && !checked.has(row.id)}
                 onCheckedChange={(value) =>
@@ -259,12 +263,28 @@ function ShiftForm({
           </li>
         ))}
       </ol>
-      <div className="sticky bottom-0 space-y-2 bg-background py-2">
+      <div className="sticky bottom-0 space-y-2 border-t bg-popover pt-3">
         {checked.size >= limit && <p>{m.collection_plan_limit()}</p>}
         {!changes && checked.size <= limit && <p role="alert">{m.collection_shift_invalid()}</p>}
-        <Button type="submit" className="ui-control" disabled={!changes?.length}>
-          {m.collection_shift_review({ count: checked.size })}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" className="ui-control" disabled={!changes?.length}>
+            {m.collection_shift_review({ count: checked.size })}
+          </Button>
+          {rows.length > limit && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-control"
+              disabled={!checked.size}
+              onClick={() => {
+                firstChoice.current?.focus();
+                setChecked(new Set());
+              }}
+            >
+              {m.collection_workbench_clear_selection()}
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   );
