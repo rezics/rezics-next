@@ -964,6 +964,10 @@ function PrivateKnowledgeEditor({
   const [retired, setRetired] = useState(false);
   const [unresolved, setUnresolved] = useState(false);
   const [pending, setPending] = useState(false);
+  useLayoutEffect(() => {
+    // A fast failed save can settle before the alert mounts. Announce the mounted result.
+    if (section && !pending && !sectionFailed && saveIssue.current) focusRevisionResult();
+  }, [section, pending, sectionFailed, revisionState]);
   const commandInFlight = useRef(false);
   const [publicationBusy, setPublicationBusy] = useState(false);
   const [transferState, setTransferState] = useState<PrivateTransferState>('unavailable');
@@ -2041,7 +2045,7 @@ function PrivateKnowledgeEditor({
     } finally {
       commandInFlight.current = false;
       if (active.current) setPending(false);
-      if ((intent.unsharedDestination || section) && !readBusyRef.current) focusRevisionResult();
+      if (intent.unsharedDestination && !readBusyRef.current) focusRevisionResult();
     }
   }
 
@@ -2049,7 +2053,8 @@ function PrivateKnowledgeEditor({
   // unless the writer has already moved elsewhere.
   function focusRevisionResult() {
     requestAnimationFrame(() => {
-      if (active.current && document.activeElement === document.body)
+      // Chrome may still report the disabled submit button until the end of this frame.
+      if (active.current && (document.activeElement === document.body || document.activeElement?.matches(':disabled')))
         (saveIssue.current ?? saveStatus.current)?.focus();
     });
   }
