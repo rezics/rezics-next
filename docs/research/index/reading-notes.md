@@ -81,6 +81,13 @@ and update the order. Which copy is now clip 3?
 
 The set remembers a part on this device. [Read later](../../products/applications/connect.md#resume-an-article-offline) can keep a word in
 the individual article. Deleting April leaves a gap. Choose whether to pass it.
+
+In **Web clipper → Saved**, open a set with two captures of the same
+sound journal. Include only the second clip’s annotation. Edit that note
+in another tab and save. Choose **Copy Markdown**, then [**Review current clips**](../product-visits/currentset.md).
+Is the new wording checked? Decide whether to include it and copy again.
+What if the second capture disappeared?
+
 To [move one set](../../products/applications/connect.md#move-saved-clips), finish drafts first. The unencrypted file carries up to
 32 clips in order, with individual positions, addresses and notes. It omits
 the seminar place. [Passage files](../../../apps/browser-extension/README.md#read-later) keep a part number and address.

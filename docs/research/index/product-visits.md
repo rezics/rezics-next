@@ -31,6 +31,10 @@ If you cancel, choose **Download progress** again. Pick a private folder and
 check that `rezics-film-progress.json` arrived before discarding the drafts.
 Keep the CSV with the unencrypted file. Resume with a reordered copy of the CSV.
 Which row leads to a session?
+
+In History, open *Brazil* → **All completed viewings of this film**.
+On page two, choose [**Compare date**](../product-visits/screenreturn.md) for both entries labelled
+*Director’s cut*. Both report only 2019. Do they link to the same version?
 A log date cannot supply a viewing date.
 
 In Reading Insights or Goals, [review four missing finishes](../product-visits/missingfinish.md) across years.
@@ -45,6 +49,8 @@ in Notes. Append or correct rows. **Open table file** replaces the table from JS
 A surveyor has a weekly summary, a working checklist and a notebook page.
 Which should change after the crew calls Robin?
 
+- From [a saved book link](field-notes.md#find-the-right-report), find field reports
+  that never mention the title. How do you exclude the book with the same name?
 - In [Journal](field-notes.md#check-what-is-still-open), compare the two North bank surveys.
   Check off the call after saving the summary. What should the summary still say?
 - In [Notes on two devices](field-notes.md#recover-the-right-draft), check different
@@ -96,29 +102,11 @@ Two reports cite the same review. Follow its link to October and [compare the ci
 With two places free, **Add both sources**. Follow **[3] Cites [4]** back.
 Did either report cite October directly?
 
-In **Research table**, use [**Choose memo JSON**](../product-visits/memosheet.md) for the week’s reports.
-Count Fish at both stations at 06:30. Distinguish blanks from zeros.
-If South changes from 12 to 13, which file keeps 12? Can hourly rates join the sum?
-
-Check log `00017` in the table and `00018` on Board page two.
-Search *pier*. One checked log disappears and two unrelated logs appear.
-Compare [**Checked records**](../product-visits/checkedrows.md) with [**Current results**](../product-visits/tableout.md). Which sends the agreed pair?
-Confirm the hidden log. Include Source. Import codes as text to keep zeros.
-CSV omits notebook references. Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table) as private JSON.
-
-[Mark both Cited](../product-visits/boardbatch.md). Which filter finds both? Will the checks find next week’s unread logs?
-
-In Reading Groups, check 1–3, 13 and 14. Choose **Unread logs**.
-Under **Review selection**, [fill Sessions](../product-visits/propertyfill.md) with 3.
-Exclude the hidden registry. Which two logs change? Does zero survive? Undo.
-
-For the [revised CSV](../product-visits/tablereconcile.md), choose **Match by → Source or page**. Accept zero
-witnesses for `00017` without changing its title. Why is `00018` blocked twice?
-Apply, check the notebook link and **Undo**.
-
-In the 1954 ferry survey’s **Totals**, [inspect the highest passenger count](../product-visits/tabletotals.md).
-Check the folio and replace 999,999,999 with zero. The sum drops to 553.
-Why do fifteen crossings have fourteen counts?
+In **Notes → Research table**, prepare [Friday’s handout](weekly-review.md).
+Who still needs an interviewer? Save that question for next week.
+To [send the agreed pair](weekly-review.md#send-the-agreed-pair), check logs `00017` and `00018`
+across pages. Can a search hide one? When corrections arrive,
+[reconcile the counts](weekly-review.md#reconcile-the-counts) with the original reports.
 
 ## Check the destination and the reader
 
@@ -174,6 +162,9 @@ Leaving loses the local retry.
   Why does **Moved** find it while **Disputed** misses it? Put large-print
   *Hollow* fifth with **Find rank**. Which carries that placement to another
   device, the [editable board](../product-visits/boardreturn.md) or the template?
+- In Rank, save *Harbour · May* in this browser. Swap the two editions of
+  *Finch* without saving again. In **Saved boards**, choose [**Compare** beside May](../product-visits/savedmatch.md).
+  Which edition tied with *Old Pier*? What if another tab updates May before you confirm?
 - [Apache Answer and Discourse](../communities/accepted-answers.md) separate visibility from acceptance.
   Open the hardback’s [accepted version](../product-visits/editionanswer.md) about a map. The edit discusses the paperback.
   Share the old address. Does it prove current acceptance?
@@ -201,8 +192,10 @@ Leaving loses the local retry.
 - After [GitHub organization transfer](https://docs.github.com/en/organizations/managing-organization-settings/transferring-organization-ownership) and [app authorization review](https://docs.github.com/en/apps/using-github-apps/reviewing-and-revoking-authorization-of-github-apps), check the [organization](../../products/platform/organizations.md), [developer integration](../../products/platform/developers.md),
   former member’s [account](../../products/platform/accounts.md) and [named addresses](../../products/platform/paths.md) separately. A byline proves no grant.
 - A [Mastodon profile](https://docs.joinmastodon.org/user/profile/) can label automation. The [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) describes callable tools.
-  An [automated author](../../products/platform/automated-accounts.md) needs a visible operator. From Atlas Editors review [a new digest](../product-visits/accountdecision.md).
-  Who operates a personal digest? What can a private [agent](../../products/platform/agents.md) read?
+  An [automated author](../../products/platform/automated-accounts.md) needs a visible operator. Review [a new digest](../product-visits/accountdecision.md).
+  The handle is right but Avery is named personally. Before submitting,
+  choose [**Change details**](../product-visits/changereview.md), select Atlas Editors and review again.
+  Who will be named publicly? Why confirm again? What can a private [agent](../../products/platform/agents.md) read?
 
 ## Keep local work intact
 
@@ -225,9 +218,17 @@ with [title words in any order](../product-visits/issuefind.md) and mark only th
 The ferry letter repeats the phrase intact later. **Read more context**.
 Who may cross? Try **Starred**.
 
+With **Title words in any order** off, find *old landing* in an unread letter.
+The morning report says boats can dock. Choose [**Next match**](../product-visits/allpassages.md) twice.
+Which pier should you use until Friday? Did the search mark the letter read?
+
 Save your place in 4. [Mark chapter 7 read](../product-visits/readmark.md) before 5 and 6. The author inserts an interlude.
 Which gaps travel? [Chapter marks](../product-visits/chapterqueue.md) stay here. An [episode checklist](../product-visits/episodeplan.md) belongs to one session.
 Opening either records no completion.
+
+Clear a mark and check the first of two episodes numbered 4.
+Choose [**Select unmarked on this page**](../product-visits/pageepisodes.md) and uncheck the second 4.
+Review, cancel and **Undo page selection**. Which two edits survive?
 
 [Save two pages together](../product-visits/episodefile.md). Which episode numbered 4 is on page two?
 [Compare marks](../product-visits/episodetransfer.md). A file adds 2, clears 1 and omits 3. Approve only 2.
@@ -271,7 +272,7 @@ Which library changes on Desktop?
 
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
-| [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file) | [Move a scene](../product-visits/chaptermove.md) to [the second *Return*](../product-visits/outlinejump.md). Find its [Preview stop](../product-visits/writereturn.md) in Jump history. Compare [renaming](../product-visits/replacepass.md) and [disk edits](../product-visits/markupmove.md) against [the last save](../product-visits/localcompare.md). | Does Preview follow? Edit two identical lines separately. **Use disk** once, then **Go to Source**. [Resume the comparison](../product-visits/reviewreturn.md) after a disk edit. What survives? |
+| [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file) | [Move a scene](../product-visits/chaptermove.md) to [the second *Return*](../product-visits/outlinejump.md). Find its [Preview stop](../product-visits/writereturn.md) in Jump history. Compare [renaming](../product-visits/replacepass.md) and [disk edits](../product-visits/markupmove.md) against [the last save](../product-visits/localcompare.md). | Does Preview follow? Edit two identical lines separately. **Use disk** once, then **Go to Source**. [Resume the comparison](field-notes.md#resume-a-file-comparison) after cancelling a file check. What if the file changed? |
 | [Desktop](../../products/applications/desktop.md#open-a-workspace) | [Quit with an unfinished memo](../product-visits/nativeexit.md) or [retry a downloaded chapter](../product-visits/carryover.md) above the editor. | Press Escape and type. Which window responds? Save and quit again. |
 | [Browser](../../products/applications/browser.md) | With an unsaved count, [find saved tabs](../product-visits/tabsresume.md) across layouts. Compare [opening one layout](../product-visits/savedtabs.md). The chart redirects. Does **Review remaining** offer the gannet note? | Switch workspaces. Return to the tab and [resume the count](../product-visits/localdraft.md). [Attach West’s Index.md](../product-visits/referencefolder.md) when East’s title matches. What if folders match? |
 | [Connect](../../products/applications/connect.md#move-saved-clips) | Compare [duplicates in Raindrop and wallabag](../product-visits/clipmove.md), [resuming in Reader](../product-visits/readlater.md) and [moving one set](../product-visits/clipset.md). | Highlight the first of three identical lines, stop at the second and reorder. Can another browser recover order, note and place without unrelated clips? |
@@ -299,9 +300,11 @@ Pause the check. [Choose the twelve copies going south](../product-visits/reloca
 by binding and Copy ID. Leave the signed copy on loan and the spare at North.
 In **Move selected copies**, enter South. Choose **Review move**, then
 **Move ready copies** to confirm only the eligible locations.
-If two replies go missing, **Recheck remaining copies**. The pencil sketch
-reached South. The foldout map stayed at North. Which save still needs a retry?
-Stay until you resolve it. Each move saves separately and leaves loans alone.
+If two replies go missing, try [**Return to shelf**](../product-visits/leavecopies.md).
+Choose **Stay**, then **Recheck remaining copies**. The pencil sketch reached
+South. The foldout map stayed at North. Which save still needs a retry?
+Each move saves separately. Leaving loses the retry details. Completed
+moves stand and loans stay unchanged.
 
 [Save a question](../product-visits/clubdesk.md) for one of two readings of chapter 2. [Take the question](../product-visits/clubcopy.md)
 to another browser privately. In Lists, **Check current reading**.
@@ -313,6 +316,11 @@ or [recreates the entry](../product-visits/guideupdate.md)? Keep the file if the
 In **Worlds**, [compare Old Town](../product-visits/worldcompare.md) on one date and branch with and without chapter five.
 Clear **Only visibility changes**. Does the city event reveal the station’s spare key?
 **Keep for recheck**, edit and [repeat the comparison](../product-visits/rehearse.md). Did both readers see the repair?
+
+Now try a new station drawing. Choose **Sheet settings → Replace map**,
+paste the Post revision link, then **Find maps** and [**Review changes**](../product-visits/sheetchange.md).
+Search for *spare key*. Will the locker clue still wait for chapter five
+without its marker? Confirm, check Preview and try **Undo** before saving.
 
 In [Dialogue](../product-visits/coursearchive.md), import two chats. Reply 3 says east in one and west in the other.
 Would exporting replies alone hide the year in each prompt?
@@ -342,6 +350,11 @@ Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and two t
 Combine weighed carrots. Keep the shaved garnish separate.
 Increase servings and split the total. Which purchase changed?
 
+Out of onions? Reopen the list from before the split with the same soup
+for six. In [**Add omitted ingredients**](../product-visits/addomitted.md), check Onions and choose **Add selected**.
+Do the three onions change the checked lentils or the combined carrot total?
+What if your soup now calls for more carrots?
+
 [Save the second stir](../product-visits/cookmode.md) at five servings. [Switch to the tart](../product-visits/cookreturn.md) and save six servings.
 If **Finish** stops because the saved tart changed to seven, [**Reload saved dishes**](../product-visits/dishsave.md).
 How many servings does the open checklist show? Review both before trying again.
@@ -351,12 +364,15 @@ step four to five, which step opens?
 On a [cue sheet](../product-visits/cuesheet.md), keep both cuts’ 04:12 credits. One names the recording.
 Keep its second use at 42:18. If it [moves to page two](../product-visits/creditmove.md), can you update it in place?
 
+Expand an album’s **Editions**. At option 20, RI-07, choose **Compare track lists**.
+On the [next page](../product-visits/twoeditions.md), check RI-07-D. Can a second listing of RI-07 fill its place?
 Compare [track lists](../product-visits/trackorder.md). Find *Salt lens* on disc two and [check the insert](../product-visits/disctrack.md).
 Change the search. Which appearance does **Show in list** restore?
 In **Differences only**, select A position 1 and B position 21.
 [Open the track title at 21](../product-visits/trackback.md), return and inspect B position 2.
 Both positions use the same recording. Which source says disc two, track eleven?
-Does position 21 stay selected? A shared edition link leaves the comparison behind.
+Does position 21 stay selected? **Show in list** beside RI-07 returns to the first pressing.
+A shared edition link leaves the comparison behind.
 
 Revisit a [play plan](../product-visits/backlog.md) on another device. Can you play that release here?
 In [Time played](../product-visits/playreturn.md), filter October by platform. Where did seven minutes go?
@@ -365,7 +381,12 @@ Compare [two translation packages](../product-visits/editionfit.md) for June’s
 Check both Traditional Chinese citations. Visit the bilingual reader’s listing.
 Which source supports English?
 
-Two ZIP files share a name. [Change the target CPU](../product-visits/repick.md) from arm64 to x64.
+On the *Winter Notes* 2.4.0 page, choose [**Keep this release**](../product-visits/keeprelease.md).
+Open the shortlist and choose the desktop ZIP. Keep the preview release
+in the same tab. Open **On shortlist (2)** and retry the stable release.
+What changed under **Review file choice**?
+
+Two Birch ZIP files share a name. [Change the target CPU](../product-visits/repick.md) from arm64 to x64.
 Can either run with glibc 2.31? Which file stays checked?
 
 Save a [model comparison](../product-visits/modelbrief.md) with a 7% error ceiling. Two labs disagree.
