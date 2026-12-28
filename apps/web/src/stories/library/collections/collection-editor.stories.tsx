@@ -258,6 +258,10 @@ export const ShiftDates: Story = {
   render: () => renderEditor('shift-dates', 'winter'),
 };
 
+export const ShiftFullPage: Story = {
+  render: () => renderEditor('shift-dates'),
+};
+
 export const ShiftConflict: Story = {
   render: () => renderEditor('shift-conflict', 'winter'),
 };

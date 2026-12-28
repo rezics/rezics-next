@@ -266,9 +266,25 @@ function ShiftForm({
       <div className="sticky bottom-0 space-y-2 border-t bg-popover pt-3">
         {checked.size >= limit && <p>{m.collection_plan_limit()}</p>}
         {!changes && checked.size <= limit && <p role="alert">{m.collection_shift_invalid()}</p>}
-        <Button type="submit" className="ui-control" disabled={!changes?.length}>
-          {m.collection_shift_review({ count: checked.size })}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" className="ui-control" disabled={!changes?.length}>
+            {m.collection_shift_review({ count: checked.size })}
+          </Button>
+          {rows.length > limit && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-control"
+              disabled={!checked.size}
+              onClick={() => {
+                firstChoice.current?.focus();
+                setChecked(new Set());
+              }}
+            >
+              {m.collection_workbench_clear_selection()}
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   );

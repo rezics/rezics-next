@@ -19,7 +19,9 @@ export function readingShiftMembers() {
   return Array.from({ length: 100 + readings.length }, (_, index) => ({
     ...structuredClone(collectionStoryMembers[0]!),
     id: '01a17a3b-6e78-73b5-9efd-f4cc07' + String(index).padStart(6, '0'),
-    note: readings[index - 100] ?? `Archive · Reading ${index + 1}`,
+    note:
+      readings[index - 100] ??
+      `[readalong ${new Date(Date.UTC(2018, 0, index + 1)).toISOString().slice(0, 10)}] Reading ${index + 1}`,
   }));
 }
 
