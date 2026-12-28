@@ -10,10 +10,16 @@ import { ResourceDetailsDialog } from '../resource-details';
 import { readOriginalSubjectWindow, type SubjectPreviewRecord } from '../subject/preview-lookup';
 import { subjectHref } from '../subject/subject-href';
 import { replySelector } from './exact-revision-href';
+import { ReplyPrintingPair } from './reply-printing-pair';
 import { ReplyEditionChoice } from './reply-edition-choice';
 import { checkReplyEvidence, type ReplyEvidence } from './reply-evidence';
 
-type Entry = { reply: ReplyEvidence; current: () => boolean; originSubject?: string | undefined };
+type Entry = {
+  reply: ReplyEvidence;
+  excerpt?: string | null | undefined;
+  current: () => boolean;
+  originSubject?: string | undefined;
+};
 const windowSize = 4;
 
 function orderedSubjects(subjects: string[], origin?: string) {
@@ -48,7 +54,12 @@ export function ReplyCorrection(props: Entry) {
 }
 
 /** Read only when opened. Never use the four header covers or a pasted name as the set of eligible targets. */
-export function ReplySubjects({ reply, current, originSubject }: Entry) {
+export function ReplySubjects(props: Entry) {
+  const { reply, originSubject } = props;
+  return <ReplyPicker key={JSON.stringify([reply.postId, reply.revisionId, originSubject])} {...props} />;
+}
+
+function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
   const locale = getLocale();
   const session = readerSessionSource(useContext(QueryClientContext));
   const revision = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
@@ -66,17 +77,19 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
   }>();
   const { postId, revisionId } = reply;
   const key = JSON.stringify([postId, revisionId, originSubject, start, attempt]);
-  const restoreFocus = useRef(false);
+  const [kept, keep] = useState<{ id: string; revision: number }>();
+  const restoreFocus = useRef<string | undefined>(undefined);
   const [expanded, expand] = useState<{ key: string; id: string }>();
   const choices = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (page?.key === key && restoreFocus.current) {
-      restoreFocus.current = false;
-      choices.current?.querySelector<HTMLElement>('li :is(a,button), button:enabled')?.focus();
+      const target = choices.current?.querySelector<HTMLElement>(restoreFocus.current);
+      restoreFocus.current = undefined;
+      (target ?? choices.current?.querySelector<HTMLElement>('li :is(a,button), button:enabled'))?.focus();
     }
-  }, [key, page]);
+  }, [key, page, expanded, kept]);
   function navigate(next: number) {
-    restoreFocus.current = true;
+    restoreFocus.current = 'li :is(a,button), button:enabled';
     expand(undefined);
     setStart(next);
   }
@@ -95,6 +108,7 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
       const source = await checkReplyEvidence({ data: { postId, revisionId, reader }, signal });
       if (signal.aborted || !stillCurrent()) return;
       const ids = source.state === 'ready' ? orderedSubjects(source.subjects, originSubject) : [];
+      if (source.state !== 'failed') keep((prior) => (prior && ids.includes(prior.id) ? prior : undefined));
       const window = ids.slice(start, start + windowSize);
       const records = window.length
         ? await readOriginalSubjectWindow(window, null, signal)
@@ -109,6 +123,32 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
 
   if (!active() || reader === undefined) return <p role="status">{m.reply_evidence_unavailable()}</p>;
   if (page?.key !== key) return <p role="status">{m.candidate_loading()}</p>;
+  const checkChoices = (subjects: string[] | null) => {
+    const fresh = subjects && orderedSubjects(subjects, originSubject);
+    if (fresh && fresh.length === page.ids.length && fresh.every((value, i) => value === page.ids[i])) return true;
+    restoreFocus.current = 'button:enabled';
+    keep(undefined);
+    expand(undefined);
+    setPage({ key, ids: [], records: new Map(), state: fresh ? 'changed' : 'lost' });
+    return false;
+  };
+  if (kept && expanded?.key === key && expanded.id !== kept.id) {
+    return (
+      <ReplyPrintingPair
+        first={kept}
+        second={expanded.id}
+        reply={reply}
+        excerpt={excerpt}
+        reader={reader}
+        current={active}
+        onCheck={checkChoices}
+        back={() => {
+          restoreFocus.current = '[data-edition="' + expanded.id + '"]';
+          expand(undefined);
+        }}
+      />
+    );
+  }
   const ids = page.ids.slice(start, start + windowSize);
   const partial = page.records.size < ids.length || (start > 0 && !ids.length);
   const message =
@@ -125,9 +165,26 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
               : null;
   return (
     <div className="space-y-3" ref={choices}>
+      {kept && page.ids.includes(kept.id) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm" role="status">
+          <p className="min-w-0 flex-1 basis-48">{m.reply_pair_choose({ id: shortenIdentifier(kept.id, page.ids) })}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            onClick={() => {
+              restoreFocus.current = 'li :is(a,button)';
+              expand(undefined);
+              keep(undefined);
+            }}
+          >
+            {m.subject_compare_chapter_clear()}
+          </Button>
+        </div>
+      )}
       {page.records.size > 0 && (
         <>
-          <p className="text-sm text-muted-foreground">{m.reply_evidence_choose()}</p>
+          {!kept && <p className="text-sm text-muted-foreground">{m.reply_evidence_choose()}</p>}
           <ul className="divide-y">
             {ids
               .filter((id) => page.records.has(id))
@@ -144,7 +201,11 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
                     <bdi className="block font-medium group-hover:underline">{subject.title}</bdi>
                     {subject.description && <span className="line-clamp-2 text-sm">{subject.description}</span>}
                     <span className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
-                      {edition ? m.content_edition_details() : subject.typeLabel || subject.types[0]}
+                      {edition
+                        ? kept && kept.id !== id
+                          ? m.literary_reader_editions()
+                          : m.content_edition_details()
+                        : subject.typeLabel || subject.types[0]}
                       <bdi className="font-mono">{shortenIdentifier(id, page.ids)}</bdi>
                     </span>
                   </span>
@@ -155,14 +216,19 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
                       <button
                         type="button"
                         className={rowClass}
-                        aria-expanded={opened}
+                        data-edition={id}
+                        aria-expanded={kept && kept.id !== id ? undefined : opened}
                         onClick={() => active() && expand(opened ? undefined : { key, id })}
                       >
                         {label}
-                        <ChevronDown
-                          aria-hidden
-                          className={opened ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'}
-                        />
+                        {kept && kept.id !== id ? (
+                          <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                        ) : (
+                          <ChevronDown
+                            aria-hidden
+                            className={opened ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'}
+                          />
+                        )}
                       </button>
                     ) : (
                       <a
@@ -183,18 +249,16 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
                         reply={reply}
                         reader={reader}
                         current={active}
-                        onCheck={(subjects) => {
-                          const fresh = subjects && orderedSubjects(subjects, originSubject);
-                          if (
-                            fresh &&
-                            fresh.length === page.ids.length &&
-                            fresh.every((value, i) => value === page.ids[i])
-                          )
-                            return;
-                          restoreFocus.current = true;
-                          expand(undefined);
-                          setPage({ key, ids: [], records: new Map(), state: fresh ? 'changed' : 'lost' });
-                        }}
+                        onCheck={checkChoices}
+                        onKeep={
+                          !kept && page.ids.length > 1
+                            ? (revision) => {
+                                restoreFocus.current = '[data-edition="' + id + '"]';
+                                expand(undefined);
+                                keep({ id, revision });
+                              }
+                            : undefined
+                        }
                       />
                     )}
                   </li>

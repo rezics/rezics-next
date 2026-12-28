@@ -15,6 +15,7 @@ import { ReviewScore } from '../features/pages/book-rating-stars';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { AnswerOrigin } from './answer-origin';
+import { replyParentExcerpt } from './reply-parent-read';
 import { ReplyCorrection } from './reply-correction';
 import { PostInspection } from './post-inspection';
 import { ArrowLeft, History } from 'lucide-react';
@@ -269,6 +270,7 @@ export function ExactRevisionView({
                 <ReplyCorrection
                   key={exactRevisionHref(identity, locale)}
                   reply={identity}
+                  excerpt={replyParentExcerpt(page.revision.body)}
                   originSubject={origin?.subjectId}
                   current={isReadingCurrent}
                 />
