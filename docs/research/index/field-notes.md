@@ -53,6 +53,7 @@ Trash hides the target. The source can still remove the link. Memo exports omit 
 
 [Import a Memos checklist](../product-visits/tasktransfer.md). “Charge recorder” is checked under “Walk the ridge”.
 “Parking is free” stays an ordinary bullet. Try `- [ ]` in code or a numbered example.
+To [add a task to the file](client-return.md#continue-a-checklist-in-source), open it in Local Editor.
 With the survey tag, [find unfinished tasks](../product-visits/checklist.md). A checked parent can have an open child.
 Compare **All tasks done** with **With any checklist**.
 
@@ -125,10 +126,11 @@ Sharing the personal notebook later can expose the saved passage.
 
 In a notebook report or Studio chapter, put the cursor in an empty top-level
 paragraph before tomorrow’s plan. Choose [**More tools → Insert Markdown**](../product-visits/pasteblocks.md).
-Paste a heading, two tasks and a fenced example from the log. **Preview blocks**.
-Is the tide reading checked and the buoy inspection still open? A nested list
-needs **Edit source**. Choose **Insert Markdown** and find the cursor
-in the empty paragraph that follows. Try **Undo** before typing.
+Paste a heading, two tasks and a fenced example from the log. Keep both
+tasks at the same level. Choose **Preview blocks**. Is the tide reading
+checked and the buoy inspection still open? Use **Edit source** to correct
+the text or **Insert Markdown** to accept it. Find the cursor in the empty
+paragraph that follows. Try **Undo** before typing.
 
 ## Check the source of a sentence
 
@@ -224,5 +226,5 @@ Try a paragraph with a bold opening, an italic *signal* and two sentences
 that say “Wait for the signal.” [Change just the last signal](../product-visits/markedrecovery.md) to a bell.
 Keep the changes file private. Return to the same note with a clean draft.
 If a later save says “horn”, the competing edit starts unchecked.
-Try **Use in draft** and inspect the emphasis before saving. Moving the
-italic boundary can prevent placement even when the words still match.
+Choose the bell, then **Use in draft**. Inspect the emphasis before saving.
+Moving the italic boundary can prevent placement even when the words still match.
