@@ -318,13 +318,14 @@ export function createSessionCommands(config: Dependencies) {
   ) {
     const owner = account(actor, 'progress_session:create');
     const retained = retainSessionOperands(input);
-    const operands =
-      retained && typeof retained === 'object' && !Array.isArray(retained) && Object.hasOwn(retained, 'hostedSource')
-        ? (retained as Record<string, unknown>)
-        : undefined;
-    const { hostedSource: rawSource, ...sessionInput } = operands ?? {};
-    const hostedSource = operands ? validateHostedProgressSource(rawSource) : undefined;
-    const parsed = valid(parseSessionCreate(operands ? sessionInput : retained, 'syntax'));
+    if (!retained || typeof retained !== 'object' || Array.isArray(retained)) throw new ProgressInvalidError('session');
+    const { hostedSource: rawSource, onlyIfNoHistory, ...sessionInput } = retained as Record<string, unknown>;
+    const hostedSource = Object.hasOwn(retained, 'hostedSource') ? validateHostedProgressSource(rawSource) : undefined;
+    if (Object.hasOwn(retained, 'onlyIfNoHistory')) {
+      if (onlyIfNoHistory !== true) throw new ProgressInvalidError('onlyIfNoHistory');
+      account(owner, 'progress_session:list');
+    }
+    const parsed = valid(parseSessionCreate(sessionInput, 'syntax'));
     const deadline = deadlineFor(WORK_STEP_DEADLINE_MS);
     await admitComposedEntryProgress({ actor: owner, subjectId: parsed.subjectId, deadline });
     return runner.ownAccountPrepared(
@@ -337,6 +338,7 @@ export function createSessionCommands(config: Dependencies) {
         requestKey,
         input: {
           ...parsed,
+          ...(onlyIfNoHistory === true ? { onlyIfNoHistory } : {}),
           ...(archive === undefined ? {} : { archive }),
           ...(hostedSource === undefined ? {} : { hostedSource }),
         },
@@ -376,6 +378,12 @@ export function createSessionCommands(config: Dependencies) {
         if ('error' in prepared) throw prepared.error;
         const { source, version, admittedHostedSource } = prepared;
         if (!source || (parsed.versionSubjectId !== null && !version)) throw new LibraryNotFoundError();
+        if (
+          onlyIfNoHistory &&
+          (source.subjectId !== parsed.subjectId ||
+            (parsed.versionSubjectId !== null && version?.subjectId !== parsed.versionSubjectId))
+        )
+          throw new ProgressConflictError();
         if (source.kind !== 'supported') throw new ProblemError('unsupported_library_profile');
         const acceptedDescriptor = descriptor(source.profile, parsed);
         valid(parseSessionCreate(parsed, acceptedDescriptor));
@@ -391,6 +399,12 @@ export function createSessionCommands(config: Dependencies) {
           enterShelfWrite(write),
         );
         await ensureHead(write, source.subjectId);
+        // All starts lock this owner/subject head. Probe inside the fresh command so a replay
+        // can still return its receipt after the original session becomes visible.
+        if (onlyIfNoHistory) {
+          const prior = await store.pageSessions(tx, route, owner.accountId, source.subjectId, { after: null, limit: 1 });
+          if (prior.length) throw new ProgressConflictError();
+        }
         const time = authoritativeTimeValue(command.time);
         const session = await store.insertSession(
           tx,

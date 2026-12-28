@@ -262,7 +262,7 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
       format,
       path: `/library/import-${id}` as const,
       next: id === 'bangumi' ? m.library_heading({}, o) + ' · rezics.bangumi-collection.v1' : m.library_heading({}, o),
-      terms: id === 'goodreads' ? 'goodreads_library_export.csv' : id,
+      terms: id === 'goodreads' ? 'goodreads_library_export.csv storygraph.csv the storygraph' : id,
     })),
     {
       id: 'episodes',

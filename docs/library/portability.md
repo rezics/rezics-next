@@ -89,11 +89,13 @@ Only uniquely admitted state roles enter the ordinary entry writer. An unresolve
 requires a fresh choice. Cancelling or deleting an upload stops new effects and leaves acknowledged
 native facts intact. Retained uploads and reviews participate in account erasure.
 
-### Goodreads and AniList
+### StoryGraph, Goodreads and AniList
 
-[Goodreads CSV](import-goodreads.md) previews up to eight rows and eight exact Edition candidates
-per row. The owner explicitly chooses an existing Edition and a released state. The browser retains
-the source for the visit. Unrelated columns such as ratings, notes and owned copies are discarded.
+[StoryGraph and Goodreads CSV](import-goodreads.md) match up to eight rows and eight exact
+Edition candidates per row. Review reliable ISBN matches together or choose individual editions.
+Whole-file transfer requires separate consent for dated readings, journal scores, private
+reflections and label memberships. Only confirmed details leave the device after matching.
+The page-by-page Goodreads option accepts saved choices. Neither option publishes a review.
 
 [AniList JSON](import-anilist.md) supports private preview, paged review, confirmed apply and
 cancellation. The supplied slice may be incomplete. Repeated group entries remain separate.

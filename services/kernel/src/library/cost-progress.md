@@ -71,18 +71,30 @@ moves an indexed Post reference and verifies owner isolation and replay.
 
 ## Session start
 
-- Touches: Per-attempt trusted preparation calls `readLibraryProfileSource` for the original and optional version
-  subject at native T, releasing each source/Global connection before owner checkout. It charges account admission,
-  subject resolution, native Access, anchored source/partition reads, primary type and active immutable release
-  lookup. Owner authorization and exact receipt lookup precede fresh capability validation. The body ensures the
-  exact owner/subject `progress_head`, inserts one pinned session, touches that head and raises an existing entry's
-  activity. Entry absence does not create an entry. The event subject is the account id.
-- Bound: Body `S` 4, `R` `O(1)`, `B` `O(L(N))`, plus preparation, authorization and the envelope. Session insertion
-  and a changed entry each pay their own `fact_source_head` trigger upsert (one fixed owner point per changed row).
-  All helper and nested trigger statements are charged; there is no owner/history walk or free metadata work.
-- Growth check: `test/library/session-shelf-activity.test.ts` measures the actual prepared start/record/complete/
-  start/abandon journey with `checkGrowth`, explicit `rule: series`, at 64/512/4096 unrelated same-owner sessions,
-  heads and history rows. The capture includes Core, Access, source/profile, helpers and nested trigger SQL.
+An empty preview can become stale when another reader session starts before import confirmation.
+For a first occurrence, send `onlyIfNoHistory: true` to `POST /v1/progressSessions`. This requires
+`progress_session:list` alongside `progress_session:create`, including on replay. The flag participates
+in the receipt digest. An exact authorized retry returns the original start even after completion.
+Omit the flag for ordinary rereads.
+
+Preparation observes and rechecks the Subject and any distinct version, including current disclosure,
+identity and accepted profile. Release each source and Global connection before owner checkout.
+After owner authorization and receipt lookup, a fresh guarded start rejects redirects and checks history
+under the same owner/Subject `progress_head` lock as every other start. An active, abandoned or completed
+session on that exact stored Subject yields `409 conflict`. The [session page](#session-page) excludes
+retired sessions and keeps [different original IDs](../../../../docs/library/records.md#personal-facts-and-profile-meaning) separate.
+
+The body locks the head, inserts one pinned session and its accepted meanings, refreshes current progress,
+touches the head and raises activity on an existing Entry. These six statements take `O(1)` rows and
+`O(L(N))` blocks. The guard adds one `progress_session_live_page` seek with a limit of one per fresh
+attempt, including an empty seek. For 1,000 distinct first starts without retries that adds 1,000 seeks.
+Include [per-attempt preparation, authorization, shelf admission, nested triggers and command
+costs](cost-personal.md#execution-derivation) on every retry.
+
+[Mounted start cases](../../test/library/profile-session-command.test.ts) cover competing starts, redirects
+and replay with changed scopes. [Activity growth](../../test/library/session-shelf-activity.test.ts)
+measures ordinary starts, records, completions, rereads and abandonment at 64, 512 and 4,096 unrelated
+same-owner sessions, heads and history rows.
 
 ## Session record
 

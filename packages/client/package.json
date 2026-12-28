@@ -10,6 +10,7 @@
     "./offline-queue": "./src/offline-queue.ts",
     "./account-key": "./src/account-key.ts",
     "./automation": "./src/automation.ts",
+    "./book-transfer": "./src/book-transfer/index.ts",
     "./agent": "./src/agent/index.ts",
     "./feed-tuning": "./src/feed-tuning.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",

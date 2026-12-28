@@ -671,10 +671,27 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
       const subjectId = input.subjectId as string;
       const versionId = input.versionSubjectId as string | null;
       const measures = 1 + ((input.additionalMeasures as readonly unknown[] | undefined)?.length ?? 0);
+      const history =
+        input.onlyIfNoHistory === true
+          ? statementWork(
+              catalog.session.subjectPage,
+              size({
+                route,
+                account_id: original.accountId,
+                subject_id: subjectId,
+                after_started_at: timestamp,
+                after_session_id: uuid,
+                has_cursor: false,
+                limit: 1,
+              }),
+              point(facts),
+            )
+          : sessionBytesWork(0);
       return sumBounds(
         gate,
         owner,
         head,
+        history,
         activity,
         repeatBound(sessionSourceWork(subjectId, true), 2),
         ...(versionId !== null && versionId !== subjectId ? [repeatBound(sessionSourceWork(versionId, true), 2)] : []),

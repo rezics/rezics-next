@@ -1,4 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { createKernelClient } from '@rezics/client';
+import {
+  applyBookBatch,
+  bookLookup,
+  BookTransferError,
+  parseBookTransfer,
+  previewBookBatch,
+  reliableBookChoices,
+  selectBookFields,
+} from '@rezics/client/book-transfer';
 import { accountToken } from '../support/admitted-access.ts';
 import {
   compileLibraryOutcomeRelease,
@@ -55,12 +65,12 @@ async function createSubject(body: unknown) {
   return subject.id;
 }
 
-function createEdition(label: string) {
+function createEdition(label: string, identifier = isbn) {
   return createSubject({
     type: 'bf:Instance',
     labels: { en: label },
     statements: {
-      'schema:isbn': [{ property: { id: 'schema:isbn' }, value: { type: 'value', content: isbn } }],
+      'schema:isbn': [{ property: { id: 'schema:isbn' }, value: { type: 'value', content: identifier } }],
       'schema:exampleOfWork': [{ property: { id: 'schema:exampleOfWork' }, value: { type: 'value', content: work } }],
     },
   });
@@ -162,4 +172,74 @@ test('previews and reviews a private source without writing, then applies only t
     state: 'completed',
   });
   expect(await publicFacts()).toEqual(publicBefore);
+}, 120_000);
+
+test('a lost completion reply and a second provider produce one private reading in the reported year', async () => {
+  expect((await f.send('steward', 'POST', '/v1/platform/exposure/reading_progress:open')).status).toBe(200);
+  const label = 'Paper shores';
+  const identifier = '9780804429573';
+  const targetId = await createEdition(label, identifier);
+  const before = await publicFacts();
+  let loseReply = true;
+  const client = createKernelClient('http://kernel.test', {
+    headers: { authorization: `Bearer ${f.owner.bearer}` },
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      const response = await f.handle(request);
+      if (loseReply && response.status === 200 && new URL(request.url).pathname.endsWith(':complete')) {
+        loseReply = false;
+        return new Response(null, { status: 503 });
+      }
+      return response;
+    }) as typeof fetch,
+  });
+  async function confirm(csv: string) {
+    const { rows } = parseBookTransfer(csv);
+    const matches = await previewBookBatch(client, rows.map(bookLookup));
+    const choice = reliableBookChoices(rows, matches).get(0)!;
+    expect(choice.targetId).toBe(targetId);
+    const selected = selectBookFields(rows[0]!, choice, {
+      completions: true,
+      ratings: true,
+      reviews: true,
+      labels: true,
+    });
+    return { confirmed: true as const, rows: [selected] };
+  }
+  const selected = await confirm(
+    'Title,Authors,ISBN/UID,Read Status,Last Date Read,Dates Read,Read Count,Star Rating,Tags,Review\n' +
+      `${label},Avery,${identifier},read,2024/02/29,2023/12/31-2024/02/29,1,4.25,coast,Private reflection`,
+  );
+  await expect(applyBookBatch(client, selected)).rejects.toBeInstanceOf(BookTransferError);
+  expect(loseReply).toBe(false);
+  const [recovered] = await applyBookBatch(client, selected);
+  expect(recovered).toMatchObject({
+    targetId,
+    entry: 'kept',
+    history: { outcome: 'verified' },
+    labels: { assigned: ['coast'] },
+  });
+  const sessionId = recovered!.history!.sessionId!;
+  const journal = await client.progressSessions({ sessionId }).journal.get();
+  expect(journal.data?.journal).toMatchObject({
+    startDate: { year: 2023, month: 12, day: 31 },
+    finishDate: { year: 2024, month: 2, day: 29 },
+    assessment: { units: 17 },
+    reflection: 'Private reflection',
+  });
+
+  const again = await confirm(
+    'Title,Author,ISBN,Exclusive Shelf,Date Read,Bookshelves\n' + `${label},Avery,080442957X,read,2024/02/29,coast`,
+  );
+  expect(await applyBookBatch(client, again)).toMatchObject([
+    { targetId, entry: 'kept', history: { outcome: 'present', sessionId }, labels: { existing: ['coast'] } },
+  ]);
+  const year = await client.libraryReportedYearSummary.get({ query: { year: 2024 } });
+  expect(year.data).toMatchObject({
+    completedOccurrences: '1',
+    distinctCompletedSubjects: '1',
+    repeatOccurrences: '0',
+  });
+  expect(year.data?.months[1]?.finishPrecision.day).toBe('1');
+  expect(await publicFacts()).toEqual(before);
 }, 120_000);
