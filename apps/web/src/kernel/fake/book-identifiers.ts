@@ -16,6 +16,40 @@ export function prepareEditionCorrection() {
 export function prepareIsbnCorrection() {
   return prepareCorrection(true);
 }
+/** The reviewer's acceptance is already recorded. Global still lists 352 pages. */
+export function prepareEditionDecision(reply: string) {
+  const release = prepareCorrection(true);
+  const original = inspectedEdition.statements['schema:numberOfPages']![0]!;
+  const citation = (hash: string, content: string) => ({
+    hash,
+    parts: [{ property: { id: 'schema:url', data_type: 'url' as const }, value: { type: 'value' as const, content } }],
+  });
+  const revision = 2;
+  const id = identifiersCandidate;
+  const digest = inspectedEdition.release;
+  visit!.candidates.push({
+    id,
+    revision,
+    release: digest,
+    source: null,
+    retracted: null,
+    retraction: null,
+    decision: 'accepted',
+    head: 1,
+    rank: null,
+    statement: {
+      ...original,
+      id,
+      rezics: { release: digest, revision },
+      value: { type: 'value', content: { amount: '+356', unit: '1' } },
+      references: [
+        citation('imprint', 'https://lantern-quay.example/editions/9784991000027/imprint'),
+        citation('discussion', reply),
+      ],
+    },
+  });
+  return release;
+}
 function prepareCorrection(compare: boolean) {
   const release = prepareBookShowcase(compare ? 'isbn-comparison' : 'rich');
   const fixture = identifiersProfileFixture('ready', 'en', inspectedEdition);
@@ -49,7 +83,7 @@ const story: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const response = await current.respond(request);
   return { status: response.status, headers: Object.fromEntries(response.headers), ...(await response.json()) };
 };
-// Follow the exact statement submitted during this visit. It is still pending, with no public selection.
+// Follow the exact statement submitted during this visit. Neither a pending nor an accepted proposal has been selected.
 const revisions = `/v1/subjects/${inspectedEdition.id}/revisions`;
 const lifecycle = `${candidates}/${identifiersCandidate}/lifecycle`;
 const follow: NonNullable<FakeRoute['story']> = ({ request }) => {
@@ -73,33 +107,43 @@ const follow: NonNullable<FakeRoute['story']> = ({ request }) => {
       actions: { state: 'available', operations: [] },
     };
   }
+  const accepted = entry.decision === 'accepted';
+  const creation = { kind: 'create', revision: 1, release: entry.release };
+  const acceptance = { kind: 'accept', release: entry.release, revision: 3 };
+  const decision = accepted ? { head: 1, verdict: 'accept', revision: 3 } : null;
   if (pathname === revisions)
     return {
       status: 200,
       revisions: [
+        ...(accepted ? [{ ...acceptance, source: null }] : []),
         { ...revision, source: null },
-        { kind: 'create', revision: 1, release: entry.release, source: null },
+        { ...creation, source: null },
       ],
       next: null,
     };
-  if (pathname === revisions + '/' + entry.revision)
+  if (accepted && pathname === revisions + '/1')
+    return { status: 200, subject, revision: creation, change: { kind: 'record' } };
+  const review = accepted && pathname === revisions + '/3';
+  if (review || pathname === revisions + '/' + entry.revision)
     return {
       status: 200,
       subject,
-      revision,
+      revision: review ? acceptance : revision,
       change: {
-        kind: 'candidate',
+        ...(review ? { kind: 'decision', head: 1, verdict: 'accept' } : { kind: 'candidate' }),
         candidate,
         property,
         context: candidateContext,
-        reading: { decision: null, selected: false, rank: null },
+        reading: { decision, selected: false, rank: null },
       },
     };
 };
 export const routes: FakeRoute[] = [
   { method: 'GET', path: lifecycle, story: follow },
   { method: 'GET', path: revisions, story: follow },
+  { method: 'GET', path: revisions + '/1', story: follow },
   { method: 'GET', path: revisions + '/2', story: follow },
+  { method: 'GET', path: revisions + '/3', story: follow },
   { method: 'POST', path: '/v1/viewerActions', story },
   { method: 'POST', path: candidates, story },
   { method: 'GET', path: candidates, story },

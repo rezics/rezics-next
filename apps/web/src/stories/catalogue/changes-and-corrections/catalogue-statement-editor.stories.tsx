@@ -8,6 +8,7 @@ import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import {
   inspectedEdition,
   prepareEditionCorrection,
+  prepareEditionDecision,
   prepareIsbnCorrection,
   editionContributor,
 } from '../../../kernel/fake/book-identifiers';
@@ -171,6 +172,31 @@ export const FromEditionDiscussion: Story = {
       credentialMode="session"
       prepareFixture={prepareReplyCorrection}
       path={subjectHref({ id: replyEdition.id, label: replyEdition.labels.en! }, getLocale()).href + '/discussion'}
+      previewNewTabs
+    />
+  ),
+};
+
+function prepareDecision() {
+  const closeEdition = prepareEditionDecision(
+    window.location.origin + exactRevisionHref(acceptedEditionReply, getLocale()),
+  );
+  const closeDiscussion = prepareReplyExample();
+  return () => {
+    closeDiscussion();
+    closeEdition();
+  };
+}
+
+export const AcceptedEditionCorrection: Story = {
+  name: 'Accepted hardback correction awaiting selection',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={editionContributor}
+      credentialMode="session"
+      prepareFixture={prepareDecision}
+      path={subjectHref({ id: replyEdition.id, label: book.label }, getLocale()).href + '/changes?revision=2'}
       previewNewTabs
     />
   ),
