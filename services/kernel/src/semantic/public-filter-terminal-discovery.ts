@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
@@ -87,12 +88,17 @@ WHERE access.discovery_population_current(coalesce(i.started,pg_current_snapshot
       OR h.population_fenced IS DISTINCT FROM false OR s.owner_epoch IS DISTINCT FROM b.source_epoch
       OR s.position IS NULL OR s.position>b.source_position)`;
 
+function discoveryStatements() {
+  return memoizedValue(discoveryStatements, () => ({
+    findCertificate: { name: 'semantic_terminal_discovery_find_v2', text: lookup(false) },
+    readCertificate: { name: 'semantic_terminal_discovery_point_v2', text: lookup(true) },
+    findExtension: { name: 'semantic_terminal_discovery_new_accounts_v1', text: lookup(false, true) },
+    readExtension: { name: 'semantic_terminal_discovery_new_accounts_point_v1', text: lookup(true, true) },
+  }));
+}
+
 // A locator can only reduce the candidate seek. Every request still validates the complete
 // current certificate against its own physical generation, compiled capture and snapshot.
-const findCertificate = { name: 'semantic_terminal_discovery_find_v2', text: lookup(false) };
-const readCertificate = { name: 'semantic_terminal_discovery_point_v2', text: lookup(true) };
-const findExtension = { name: 'semantic_terminal_discovery_new_accounts_v1', text: lookup(false, true) };
-const readExtension = { name: 'semantic_terminal_discovery_new_accounts_point_v1', text: lookup(true, true) };
 const lastCertified = new WeakMap<
   Pool,
   { target: string; allocation: string; bootstrap: string; registration: string }
@@ -143,6 +149,7 @@ export async function beginTerminalDiscoveryPopulation(
     deadline: number;
   },
 ) {
+  const { findCertificate, readCertificate, findExtension, readExtension } = discoveryStatements();
   const dependencies = JSON.stringify(scope.dependencies);
   const capture = encodeTerminalDiscoveryCapture(scope.capture);
   async function read(
