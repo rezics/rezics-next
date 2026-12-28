@@ -1,4 +1,4 @@
-import { liveUsesExample } from './live-uses-example';
+import { savedLinkExample } from './saved-link-example';
 import { fromPlainText } from '@rezics/document';
 import { KNOWLEDGE_BACKLINKS_LIMIT } from '../../../knowledge/backlinks-read';
 import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
@@ -132,14 +132,14 @@ export function backlinkExample(
           const page = { ...head, sha256: head.sha256 ?? 'b'.repeat(64) };
           if (!request.cursor) {
             liveRevision = page.revisionId;
-            return liveUsesExample(page, request, [], 'later-live');
+            return savedLinkExample(page, request, [], 'later-live');
           }
           if (liveRevision !== page.revisionId) return { state: 'stale', status: 409 };
           if (!liveInterrupted) {
             liveInterrupted = true;
             return { state: 'unavailable' };
           }
-          return liveUsesExample(
+          return savedLinkExample(
             page,
             request,
             scenes.slice(20).map(({ documentId }) => heads.get(documentId)!),
@@ -149,35 +149,14 @@ export function backlinkExample(
           interrupted = true;
           return { state: 'unavailable' };
         }
-        const sources = scenes.flatMap(({ documentId }) => {
-          const head = heads.get(documentId)!;
-          const references = (head.references ?? []).flatMap(({ id, sourceBlockId, role, target }) =>
-            target?.kind === 'revision' &&
-            target.documentId === address.documentId &&
-            target.revisionId === request.revisionId &&
-            target.sha256 === request.sha256
-              ? [{ referenceId: id, role, ...(sourceBlockId ? { sourceBlockId } : {}) }]
-              : [],
-          );
-          return references.length
-            ? [
-                {
-                  documentId,
-                  revisionId: head.revisionId,
-                  title: head.title,
-                  sha256: head.sha256!,
-                  references,
-                  copiedFromTarget: false,
-                },
-              ]
-            : [];
-        });
         const start = request.cursor ? KNOWLEDGE_BACKLINKS_LIMIT : 0;
         const end = start + KNOWLEDGE_BACKLINKS_LIMIT;
-        return {
-          state: 'ready',
-          page: { items: sources.slice(start, end), next: end < sources.length ? later : null },
-        };
+        return savedLinkExample(
+          heads.get(address.documentId)!,
+          request,
+          scenes.slice(start, end).map(({ documentId }) => heads.get(documentId)!),
+          end < scenes.length ? later : null,
+        );
       },
     },
     inspectReference: async (input, expected) => {

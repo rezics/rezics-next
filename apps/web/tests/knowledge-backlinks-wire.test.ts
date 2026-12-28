@@ -127,3 +127,25 @@ test('backlinks distinguish access loss, concealed targets, stale continuations 
     status: 400,
   });
 });
+
+test('live backlinks never accept an exact response or copy, even when the head matches the pin', async () => {
+  const request = { scope: 'live' as const, sourceNotebookId: expected.sourceNotebookId, cursor: null };
+  const live = { ...dto, target: { ...dto.target, scope: 'live' }, items: [backlink] };
+  expect(parseKnowledgeBacklinksRequest({ ...expected, scope: 'live' })).toBeNull();
+  expect(parseKnowledgeBacklinksRequest(request)).toEqual(request);
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (url, init) => {
+      const query = new URL(new Request(url, init).url).searchParams;
+      expect(query.get('scope')).toBe('live');
+      expect(query.has('revisionId')).toBe(false);
+      return Response.json(live);
+    }) as typeof fetch,
+  });
+  expect(await readKnowledgeBacklinks(client, { ...targetAddress, authorization: 'Bearer owner', request })).toEqual({
+    state: 'ready',
+    page: { items: [backlink], liveHead: { revisionId: expected.revisionId, sha256: expected.sha256 }, next: dto.next },
+  });
+  expect(admitKnowledgeBacklinks(live, targetAddress, expected).state).toBe('unavailable');
+  expect(admitKnowledgeBacklinks({ ...dto, items: [backlink] }, targetAddress, request).state).toBe('unavailable');
+  expect(admitKnowledgeBacklinks({ ...live, items: [copy] }, targetAddress, request).state).toBe('unavailable');
+});

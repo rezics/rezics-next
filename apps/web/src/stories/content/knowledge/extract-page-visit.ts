@@ -1,5 +1,5 @@
 import { admitKnowledgeOutline } from '../../../knowledge/navigation';
-import { liveUsesExample } from './live-uses-example';
+import { savedLinkExample } from './saved-link-example';
 import type { KnowledgePrivateOperations } from '../../../knowledge/private-page';
 import type { KnowledgePrivateHead, KnowledgeDocumentReceipt } from '../../../knowledge/private-knowledge';
 
@@ -77,16 +77,15 @@ export function extractionVisit(
           },
         };
       },
-      compare: async () => ({ state: 'unavailable' }),
+      // Only one revision per document is available in this example.
+      compare: async () => ({ state: 'not-found', status: 404 }),
     },
     backlinks: {
       readNotebooks: async () => ({ state: 'ready', page: { kind: 'owned', notebooks: [], next: null } }),
       async read(address, request) {
         const head = pages.get(address.documentId);
         if (!head) return { state: 'not-found', status: 404 };
-        return request.scope === 'live'
-          ? liveUsesExample(head, request, [...pages.values()])
-          : { state: 'ready', page: { items: [], next: null } };
+        return savedLinkExample(head, request, [...pages.values()]);
       },
     },
     async read(address) {
