@@ -7,7 +7,7 @@ import { CataloguePageNavigation } from '../../../search/catalogue-page-navigati
 import type { Repair } from './guide-destination';
 import type { EditorState, ZoneConfigurationResponse } from './model';
 import { reviewGuide, type GuideLink, type GuideReview } from './guide-links';
-import { ClearFilters, GuideFilters } from './guide-filters';
+import { GuideFilters } from './guide-filters';
 import { GuideRow } from './guide-row';
 import { guestKind, indexLinks, initial, savedLabels, selectLinks, type Filters } from './guide-triage';
 
@@ -89,8 +89,9 @@ export function GuideReferences({
   }, [focusIndex, matches, offset]);
   // Once a write, edit or separate preview retires a pass, no guest filter may look cleared.
   useLayoutEffect(() => {
+    if (!draft) setLast(undefined);
     if (!guideChecks && guestKind(filters.kind)) change({ ...filters, kind: 'all' });
-  }, [guideChecks, filters]);
+  }, [draft, guideChecks, filters]);
   useImperativeHandle(ref, () => (scope) => {
     if (region.current) region.current.open = true;
     change({
@@ -131,13 +132,17 @@ export function GuideReferences({
           {m.zone_triage_matches({ count: matches.length, total: entries.length })}
         </p>
         {filtered && (
-          <ClearFilters
+          <Button
+            variant="link"
+            className="ui-control px-0"
             disabled={disabled}
-            onChange={(next) => {
-              change(next);
+            onClick={() => {
+              change(initial);
               move(0);
             }}
-          />
+          >
+            {m.zone_triage_clear()}
+          </Button>
         )}
         {onCheck && (
           <Button variant="outline" disabled={disabled} className="ui-control ms-auto" onClick={onCheck}>
@@ -150,7 +155,7 @@ export function GuideReferences({
         <p className="text-muted-foreground">{m.zone_editor_visibility_private()}</p>
       )}
       {repaired && (
-        <p role="status">
+        <p role="status" className="wrap-anywhere">
           {m.zone_words_draft()} · <bdi>/{repaired.source.route}</bdi> ·{' '}
           <bdi>
             {repaired.block}
@@ -203,8 +208,11 @@ export function GuideReferences({
               onRepair={(...args) => {
                 onRepair(...args);
                 setLast(entry.id);
-                if (guestKind(filters.kind)) setFilters({ ...filters, kind: 'all' });
-                move(at);
+                if (!guestKind(filters.kind)) return move(at);
+                // Editing retires the guest pass. Keep the same occurrence in the wider list.
+                const next = { ...filters, kind: 'all' } as const;
+                setFilters(next);
+                move(selectLinks(entries, next, locale).matches.indexOf(entry));
               }}
             />
           );

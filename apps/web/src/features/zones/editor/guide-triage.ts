@@ -5,6 +5,7 @@ export function occurrence(link: Pick<GuideLink, 'source' | 'block' | 'index'>) 
   return [link.source.id, link.block, link.index].join(':');
 }
 
+const guestKinds = ['guest', 'closed', 'absent', 'unconfirmed', 'wording', 'pending', 'confirmed'] as const;
 export const kinds = [
   'all',
   'fix',
@@ -15,16 +16,10 @@ export const kinds = [
   'alias',
   'rewrite',
   'label',
-  'guest',
-  'closed',
-  'absent',
-  'unconfirmed',
-  'wording',
-  'pending',
-  'confirmed',
+  ...guestKinds,
 ] as const;
 export type Kind = (typeof kinds)[number];
-export const guestKind = (kind: Kind) => kinds.indexOf(kind) >= kinds.indexOf('guest');
+export const guestKind = (kind: Kind) => guestKinds.some((status) => status === kind);
 export type Filters = { from: string; to: string; kind: Kind; query: string };
 export const initial: Filters = { from: '', to: '', kind: 'all', query: '' };
 
@@ -59,7 +54,8 @@ export function indexLinks(
     const words = guest === 'open' && checks && !guestWording(link, checks);
     const tags: Kind[] = ['all'];
     if (link.issue && link.issue !== 'unchecked') tags.push('fix');
-    if (link.issue) tags.push(link.issue === 'section' ? 'missing' : link.issue);
+    if (link.issue === 'hidden' || link.issue === 'heading' || link.issue === 'unchecked') tags.push(link.issue);
+    else if (link.issue) tags.push('missing');
     if (link.alias) tags.push('alias');
     if (link.rewrite !== undefined) tags.push('rewrite');
     if (previous) tags.push('label');
@@ -71,7 +67,7 @@ export function indexLinks(
         else if (guest === 'missing') tags.push('closed');
         else if (guest === 'heading' || guest === 'source') tags.push('absent');
         else if (guest === 'unconfirmed') tags.push('unconfirmed');
-        else if (!link.issue || link.issue === 'unchecked') tags.push('pending');
+        else tags.push('pending');
       }
     }
     const text = normalize(

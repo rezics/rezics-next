@@ -6,7 +6,7 @@ import { m } from '../../../paraglide/messages.js';
 import { zoneRouteHref } from '../../../zones/visit';
 import type { EditorState } from './model';
 import { Destination, type Repair } from './guide-destination';
-import { pageTop, type GuideLink } from './guide-links';
+import { pageTop, type GuideLink, type GuideReview } from './guide-links';
 import type { Entry } from './guide-triage';
 const path = (route: string) => (route ? '/' + route : m.zone_home());
 function description(link: GuideLink) {
@@ -59,7 +59,7 @@ export function GuideRow({
   onRepair,
 }: {
   entry: Entry;
-  review: import('./guide-links').GuideReview;
+  review: GuideReview;
   open: boolean;
   editing: boolean;
   disabled: boolean;
@@ -86,6 +86,7 @@ export function GuideRow({
       <button
         type="button"
         data-guide-row=""
+        aria-keyshortcuts="ArrowUp ArrowDown Home End"
         aria-expanded={open}
         aria-controls={open ? details : undefined}
         disabled={disabled}
