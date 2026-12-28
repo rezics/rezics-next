@@ -15,16 +15,26 @@ type Projection = { body: DocumentSnapshot; references?: readonly KnowledgeRefer
 // The two admitted projections already contain every available target field. Never resolve a target here.
 function index({ body, references = [] }: Projection) {
   const labels = new Map<string, string>();
-  visitReferenceNodes(body.doc, (node) => {
-    const id = componentReferenceId(node);
-    if (id && typeof node.attrs?.fallback === 'string' && !node.marks?.some((mark) => mark.type === 'spoiler'))
-      labels.set(id, node.attrs.fallback);
-  });
+  if (references.length)
+    visitReferenceNodes(body.doc, (node) => {
+      const id = componentReferenceId(node);
+      if (id && typeof node.attrs?.fallback === 'string' && !node.marks?.some((mark) => mark.type === 'spoiler'))
+        labels.set(id, node.attrs.fallback);
+    });
   return new Map(
     references.map((reference, i) => {
       const label = reference.target && reference.target.kind !== 'fact' ? labels.get(reference.id) : undefined;
       return [reference.id, { position: i + 1, block: { reference, label } }] as const;
     }),
+  );
+}
+
+// Target projections are closed records of scalar values. Property order has no meaning.
+function targetChanged(before: KnowledgeReference['target'], after: KnowledgeReference['target']) {
+  if (!before || !after) return false;
+  const values = new Map(Object.entries(before));
+  return (
+    values.size !== Object.keys(after).length || Object.entries(after).some(([key, value]) => values.get(key) !== value)
   );
 }
 
@@ -37,9 +47,9 @@ function comparison(live: Projection, candidate: Projection) {
     const role = before?.role !== after?.role;
     const attachment = before?.sourceBlockId !== after?.sourceBlockId;
     // Null never establishes that the old and new destinations are the same or different.
-    const target = !unknown && JSON.stringify(before?.target) !== JSON.stringify(after?.target);
+    const target = before && after && targetChanged(before.target, after.target);
     const label = !unknown && left?.block.label !== right?.block.label;
-    const changed = role || attachment || target || label || reordered;
+    const changed = !before || !after || role || attachment || target || label || reordered;
     return changed || unknown
       ? [{ id, left, right, role, attachment, target, label, unknown, reordered, changed }]
       : [];
@@ -68,6 +78,7 @@ function Attachment({
   return (
     <>
       {position >= 0 && <>{m.rwkbblocks_position({ position: position + 1 }, { locale: locale as never })} · </>}
+      {position < 0 && <>{m.thread_inspection_block({}, { locale: locale as never })} · </>}
       <bdi className="font-mono text-xs">{shortenIdentifier(id, other ? [other] : [])}</bdi>
       {text && (
         <p className="font-normal" dir="auto">
@@ -132,7 +143,6 @@ function Side({
         {target?.kind === 'revision' && !target.blockId && <> · {copy.whole}</>}
       </p>
       <div className={change.attachment ? 'font-bold' : undefined}>
-        {copy.sourceBlock} ·{' '}
         {sourceBlockId ? (
           <Attachment body={projection.body} id={sourceBlockId} other={peer?.sourceBlockId} locale={locale} />
         ) : (
@@ -192,6 +202,8 @@ export function PublicationReferences({
   if (!live.references?.length && !candidate.references?.length) return null;
   const change = changes[page - 1];
   const unknown = changes.filter((row) => row.unknown).length;
+  const count = changes.filter((row) => row.changed).length;
+  const unavailable = m.settings_watches_target_unavailable({}, options);
   const copy = referenceCopy(locale);
   return (
     <section aria-labelledby={heading} className="min-w-0 space-y-3 border-t border-border pt-4 text-sm">
@@ -201,14 +213,21 @@ export function PublicationReferences({
         id={heading}
         className="scroll-mt-20 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
       >
-        {copy.title} · {m.changes_title({}, options)} {changes.filter((row) => row.changed).length}
+        {copy.title}
+        {count > 0 && (
+          <>
+            {' '}
+            · {m.changes_title({}, options)} ({count})
+          </>
+        )}
         {unknown > 0 && (
           <>
             {' '}
-            · {m.knowledge_history_reference_unavailable({}, options)} {unknown}
+            · {unavailable} ({unknown})
           </>
         )}
       </h4>
+      {!change && <p>{m.rw_authoring_no_changes({}, options)}</p>}
       {change && (
         <>
           <CataloguePageNavigation
@@ -233,12 +252,13 @@ export function PublicationReferences({
                 : !change.right
                   ? m.package_project_removed({}, options)
                   : [
-                      change.target && m.benchmark_sheet_target({}, options),
+                      change.changed && m.package_project_changed({}, options),
+                      change.target && m.presentation_preview_target({}, options),
                       change.role && copy.role,
-                      change.attachment && copy.sourceBlock,
-                      change.label && copy.label,
+                      change.attachment && m.thread_inspection_block({}, options),
+                      change.label && m.zone_words_text({}, options),
                       change.reordered && m.rwkbblocks_order({}, options),
-                      change.unknown && m.knowledge_history_reference_unavailable({}, options),
+                      change.unknown && unavailable,
                     ]
                       .filter(Boolean)
                       .join(' · ')}
