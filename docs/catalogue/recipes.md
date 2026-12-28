@@ -224,11 +224,28 @@ Download before leaving or refreshing. Both files include both versions and fami
 
 Add the original, A and B once each per recipe. A different name or revision does not create a
 new slot. Each addition freezes the displayed recipe, revision, serving counts, version and selected
-rows. Changes to the cooking checklist leave this snapshot alone. To change a selection, confirm
-**Remove dish** and add again. Removing a dish splits any totals it contributes to and leaves
-other dishes' checks intact. Opening another file appends distinct slots. A repeated slot, invalid
-file or excessive selection leaves the whole list unchanged. Treat files as unverified personal
-copies. They never grant access or change a recipe, family version or cooking checklist.
+rows. Changes to the cooking checklist leave this snapshot alone. **Remove dish** splits any
+totals the dish contributes to and leaves other dishes' checks intact. Opening another file
+appends distinct slots. A repeated slot, invalid file or excessive selection leaves the whole
+list unchanged. Treat files as unverified personal copies. They never grant access or change
+a recipe, family version or cooking checklist.
+
+#### Add omitted ingredients
+
+If something runs out, reopen the recipe and match the original, A or B, its version name,
+personal amounts and shopping servings. **Shopping list → Open JSON** restores a saved list
+on a new visit. Choose **Add omitted ingredients**, check only what you need and confirm
+**Add selected**. The picker shows current amounts because the file records only the retained
+uses. New rows start unchecked in their original positions. Existing purchases, totals,
+previous splits and other dishes stay unchanged. Save the updated list before leaving.
+
+Only named uses visible in the matching reading qualify. Compare recipe ID, revision, title,
+side, version, original yield, servings, partial status and each saved statement at its position.
+Require matching names, details, measured amounts, units, bounds, personal entries and fixed
+wording. If they differ, return to the matching checklist or keep shopping from the saved copy.
+The comparison scans the visible and saved rows once each. Validate the entire result against
+the [shopping limits](#review-a-shopping-total) before replacing anything. A refusal keeps the
+selection available to reduce or cancel. See the [onion example](../research/product-visits/addomitted.md).
 
 ### Review a shopping total
 
