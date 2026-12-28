@@ -123,7 +123,7 @@ function fieldNotes() {
 }
 function uncheckedMemos() {
   function capture(day: number, text: string, hidden = false) {
-    const { body } = fromMarkdownWithTasks(text, 'text');
+    const body = structuredClone(fromMarkdownWithTasks(text, 'text').body);
     if (hidden) {
       const task = body.doc.content?.[1]?.content?.[0]?.content?.[0]?.content?.[0];
       if (task) task.marks = [{ type: 'spoiler' }];
