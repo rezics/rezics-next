@@ -8,8 +8,8 @@ See [Products](../apps/web/src/routes/products.tsx) (`/products`), [first visits
 
 | Workspace and path | Start | Return or export |
 | --- | --- | --- |
-| [Notes](products/personal/knowledge.md) `/knowledge` | Capture without a title or account | Keep selected memos in this browser, copy them to your account or take a file |
-| [Studio](products/creation/studio.md) `/studio` | Sign in to start a private Book | Resume, resolve a disputed save or arrange a proof |
+| [Notes](products/personal/knowledge.md) `/knowledge` | Capture without a title or account. Keep selected memos in this browser | Copy them to your account or take a file. [Assemble a page](products/personal/knowledge.md#write-in-a-notebook) from up to ten saved memos before choosing a notebook |
+| [Studio](products/creation/studio.md) `/studio` | Sign in to start a private Book | In [Manuscript overview](products/creation/studio.md#manuscript-overview), resume a draft, check its placement or review a correction |
 | [Dialogue](products/personal/conversations.md) `/studio/conversations` | Select messages locally. In **Review TXT**, [find missed names](research/product-visits/residual.md) | Guests can export. Sign in to save privately, preview publication or cite a reply. Withdrawal keeps the draft |
 | [Research](knowledge/references.md) `/knowledge/research` | Check a claim against passages | Share sources or review findings for a private notebook |
 | [Compare](products/knowledge/analytics.md) `/catalogue/compare` | Find by title, ID or link | Reopen in order, trace differences or export values |

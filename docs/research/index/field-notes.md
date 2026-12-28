@@ -13,6 +13,10 @@ Check each destination before saving or sending anything.
 
 ## Start the morning round
 
+Try [writing the opening paragraph before filing](../product-visits/firstpage.md).
+Arrange two memos beneath it. Check the tasks, chapter link and italic words
+before choosing a private notebook.
+
 Try [a ready-made outline](../product-visits/starters.md) before signing in.
 Keep several [visitor notes](../../products/personal/knowledge.md#try-notes-before-signing-in)
 in this browser. Copy just two into a personal account. [Save the search](../product-visits/inkhome.md)

@@ -111,7 +111,8 @@ chapters start unchecked. Inspect the [EPUB proof](../product-visits/proofbook.m
 and leaves the Book alone. [Review returned edits](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter) against the saved chapter.
 How can you [accept one correction](../product-visits/reviewmarks.md) and keep *Silver Gull* italic?
 
-Before a serial correction, [compare both outlines](../product-visits/releaseaudit.md) to the end. Three chapters say *The quay*.
+Before a serial correction, [find the right placement](../product-visits/serialdesk.md)
+and [compare both outlines](../product-visits/releaseaudit.md) to the end. Three chapters say *The quay*.
 Which signal changed? Which chapter moved? Check French separately.
 If the same document appears at 42 and 60, verify the exact placement.
 Changing the published order requires a full release.
