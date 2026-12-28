@@ -1455,6 +1455,7 @@ function PrivateKnowledgeEditor({
       if (active.current && readSequence.current === sequence) {
         readBusyRef.current = false;
         setReadBusy(false);
+        if (purpose === 'readback' && privateRevision) focusRevisionResult();
       }
     }
   }
@@ -1970,7 +1971,7 @@ function PrivateKnowledgeEditor({
     } finally {
       commandInFlight.current = false;
       if (active.current) setPending(false);
-      if (intent.unsharedDestination) focusRevisionResult();
+      if (intent.unsharedDestination && !readBusyRef.current) focusRevisionResult();
     }
   }
 
