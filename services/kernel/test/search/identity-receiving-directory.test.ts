@@ -106,8 +106,8 @@ import {
   SEARCH_INDEX_SMALL_WINDOW,
   SEARCH_INDEX_PROVENANCE_BYTES,
   SEARCH_INDEX_STATEMENT_KEYS,
-  canonicalStatementBodyBytes,
-} from '../../src/semantic/contract/identity-search-statement-bounds.ts';
+  SEARCH_INDEX_STATEMENT_BYTES,
+} from '../../src/semantic/contract/identity-values.ts';
 import candidateProvenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
 import sourceFences from '../../src/content/read-source-fences.sql';
 import { readCreatorTermBudgetSql } from '../../src/semantic/credit-search-creators.ts';
@@ -1093,7 +1093,7 @@ test.each([
           terminal,
           1,
           adoptedRelation ? relationRoster : [],
-          canonicalStatementBodyBytes(1),
+          SEARCH_INDEX_STATEMENT_BYTES,
         ]);
         rows = [
           {
