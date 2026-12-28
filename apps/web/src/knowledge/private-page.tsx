@@ -37,6 +37,7 @@ import {
 } from './workspace';
 import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
+import type { ReferenceSearch } from './reference-finder';
 import type { LocalReferenceSource } from './reference-local';
 import { KnowledgeReferenceAuthoring } from './reference-authoring';
 import { PrivateSourceComparison } from './public-comparison';
@@ -127,6 +128,8 @@ import {
   readKnowledgeNavigationVisit,
   readKnowledgeNotebookMetadataVisit,
   readKnowledgeOutlineRequest,
+  readNotebookBodies,
+  readNotebookTitles,
   readKnowledgeOwnedNotebooksRequest,
   readKnowledgePrivateVisit,
   readKnowledgePublicationPreviewVisit,
@@ -229,6 +232,7 @@ export type KnowledgePrivatePageAccess =
       createNotebook: KnowledgePrivateAdmission;
       listNotebooks: KnowledgePrivateAdmission;
       readOutline: KnowledgePrivateAdmission;
+      search?: KnowledgePrivateAdmission;
       metadata?: KnowledgePrivateAdmission;
       createDocument: KnowledgePrivateAdmission;
       revise: KnowledgePrivateAdmission;
@@ -306,6 +310,7 @@ export type KnowledgePrivateOperations = KnowledgePublicationOperations &
     lifecycle?: KnowledgeLifecycleOperations;
     history?: KnowledgeHistoryOperations;
     backlinks?: Pick<KnowledgeHistoryBacklinks, 'read' | 'readNotebooks'>;
+    referenceSearch?: (notebookId: string, expected: Pick<Binding, 'viewer' | 'csrfToken'>) => ReferenceSearch;
     inspectReference?: (
       input: Parameters<ReferenceInspector>[0],
       expected: Pick<Binding, 'viewer' | 'csrfToken'>,
@@ -351,6 +356,15 @@ const nativeOperations: KnowledgePrivateOperations = {
         headers: { 'X-CSRF-Token': expected.csrfToken },
       });
     },
+  },
+  referenceSearch(notebookId, expected) {
+    const headers = { 'X-CSRF-Token': expected.csrfToken };
+    return {
+      findTitles: (request) =>
+        readNotebookTitles({ data: { ...request, notebookId, expected, collaboration: false }, headers }),
+      findBodies: (request, signal) =>
+        readNotebookBodies({ data: { ...request, notebookId, expected }, headers, signal }),
+    };
   },
   inspectReference(input, expected) {
     return inspectKnowledgePrivateReferenceRequest({
@@ -2058,9 +2072,12 @@ function PrivateKnowledgeEditor({
     )
       return undefined;
     const expected = { viewer: binding.viewer, csrfToken: binding.csrfToken };
+    const search = operations.referenceSearch?.(notebookId, expected);
     return {
       notebookId,
       documentId,
+      ...(search?.findTitles && { findTitles: search.findTitles }),
+      ...(access.search === 'available' && search?.findBodies && { findBodies: search.findBodies }),
       current: () => active.current,
       retire,
       read: (page) => operations.readOutline({ ...page, notebookId }, expected),
@@ -4068,6 +4085,7 @@ export function KnowledgePrivatePage({
   const createNotebook = useOperationAdmission('knowledge_notebook.create');
   const listNotebooks = useOperationAdmission('knowledge_notebook.owned_list');
   const readOutline = useOperationAdmission('knowledge_notebook.outline');
+  const search = useOperationAdmission('knowledge_notebook.search');
   const metadata = useOperationAdmission('knowledge_notebook.metadata');
   const createDocument = useOperationAdmission('knowledge_document.create');
   const revise = useOperationAdmission('knowledge_document.revise');
@@ -4138,6 +4156,7 @@ export function KnowledgePrivatePage({
       createNotebook,
       listNotebooks,
       readOutline,
+      search,
       metadata,
       createDocument,
       revise,

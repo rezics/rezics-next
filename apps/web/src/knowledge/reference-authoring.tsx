@@ -611,6 +611,8 @@ export function KnowledgeReferenceAuthoring({
                   key={JSON.stringify([
                     localSource.notebookId,
                     localSource.documentId,
+                    !!localSource.findTitles,
+                    !!localSource.findBodies,
                     editing.id,
                     editing.kind,
                     locale,

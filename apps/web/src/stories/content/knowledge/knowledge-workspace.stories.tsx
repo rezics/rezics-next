@@ -312,8 +312,9 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
       provenance: null,
     };
   };
+  const citationSearch = scenario === 'findCitation' || scenario === 'citationTitles';
   const bodies =
-    scenario === 'pageText' || scenario === 'pageTextMoved' || scenario === 'pageTextDenied'
+    citationSearch || scenario === 'pageText' || scenario === 'pageTextMoved' || scenario === 'pageTextDenied'
       ? bodyExample(scenario, heads, base, structureRevisionId)
       : undefined;
   const titles =
@@ -348,16 +349,22 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
         next: null,
       },
     }),
-    ...(linked || scenario === 'choosePassage'
+    ...(citationSearch && bodies ? {
+      referenceSearch: (id, binding) =>
+        id === notebookId && binding.viewer === viewer && binding.csrfToken === csrfToken
+          ? { findTitles: bodies.findTitles, findBodies: bodies.findBodies }
+          : {},
+    } satisfies Pick<KnowledgePrivateOperations, 'referenceSearch'> : {}),
+    ...(linked || scenario === 'choosePassage' || citationSearch
       ? ({
           inspectReference: async ({ target, notebookId: requested }, binding) => {
             if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
             if (requested !== notebookId || !('documentId' in target)) return { state: 'not-found' };
-            const head = heads.get(target.documentId);
+            const head = bodies?.open(target.documentId) ?? heads.get(target.documentId);
             if (!head) return { state: 'not-found' };
             const { documentId, revisionId, title, body } = head;
-            if (scenario === 'choosePassage' && target.kind === 'revision' && target.blockId) {
-              if (documentId === secondDocumentId) return { state: 'denied' };
+            if (target.kind === 'revision' && target.blockId) {
+              if (scenario === 'choosePassage' && documentId === secondDocumentId) return { state: 'denied' };
               if (!referenceBlock(body, target.blockId)) return { state: 'not-found' };
             }
             const sha256 = await quotationSha256(serializeDocument(body));
@@ -617,7 +624,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
         <KnowledgePrivateAccessEntry
           address={{ kind: 'resume', notebookId: params.notebookId, documentId: params.documentId }}
           access={
-            sources.navigation.findBodies ? { ...access, navigationBinding: 'illustrative-workspace', history: 'denied', compare: 'denied' } : shared
+            sources.navigation.findBodies ? { ...access, search: scenario === 'findCitation' ? 'available' : 'denied', navigationBinding: 'illustrative-workspace', history: 'denied', compare: 'denied' } : shared
               ? {
                   ...access,
                   collaborationRole: editing ? 'editor' : 'reader',
@@ -750,6 +757,9 @@ export const PageText: Story = {
   args: { scenario: 'pageText' },
   parameters: { docs: { description: { story: 'Find text → brass key. Pause after 64, retry at 128 and continue after 512. Open the two shift reports and return to the refreshed group. The first record changes on open.' } } },
 };
+// From Season 1 find “brass key” in the unopened reports. South changes on inspection.
+export const FindCitation: Story = { args: { scenario: 'findCitation' } };
+export const CitationTitles: Story = { args: { scenario: 'citationTitles' } };
 export const PageTextDenied: Story = { args: { scenario: 'pageTextDenied' } };
 export const PageTextMoved: Story = { args: { scenario: 'pageTextMoved' } };
 export const FindPage: Story = { args: { scenario: 'interrupted' } };

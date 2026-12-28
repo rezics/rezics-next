@@ -1,3 +1,11 @@
+import { findSnapshotPassages } from '@rezics/editor';
+import {
+  ReferenceFinder,
+  firstReferencePage,
+  type ReferenceHit,
+  type ReferencePosition,
+  type ReferenceSearch,
+} from './reference-finder';
 import { X } from 'lucide-react';
 import { KnowledgeOutlineRows } from './navigation-page';
 import { KnowledgeOutlineReading } from './navigation-reading';
@@ -28,8 +36,8 @@ type View =
       passages?: ReturnType<typeof savedPassages>;
       choosing?: boolean;
     }
-  | { state: 'failed' };
-export type LocalReferenceSource = {
+  | { state: 'failed' | 'changed' };
+export type LocalReferenceSource = ReferenceSearch & {
   notebookId: string;
   documentId: string | null;
   read: (page: Page) => ReturnType<KnowledgePrivateOperations['readOutline']>;
@@ -58,6 +66,7 @@ export function LocalReferencePicker({
   onOpenChange: (open: boolean) => void;
 }) {
   const [view, setView] = useState<View | null>(initiallyOpen ? { state: 'outline' } : null);
+  const [search, setSearch] = useState<ReferencePosition>();
   const [reading, setReading] = useState<KnowledgeOutlineReading>();
   const origin = useRef<HTMLButtonElement | null>(null);
   const sequence = useRef(0);
@@ -113,6 +122,7 @@ export function LocalReferencePicker({
       if (state === 'changed' || state === 'denied') {
         sequence.current++;
         origin.current = null;
+        setSearch(undefined);
         setView({ state: 'outline' });
       }
     });
@@ -141,6 +151,16 @@ export function LocalReferencePicker({
     focus.arrive(target);
   }, [view, focus]);
 
+  useLayoutEffect(() => {
+    const clear = () => {
+      sequence.current++;
+      setSearch(undefined);
+      setView(null);
+    };
+    window.addEventListener('pagehide', clear);
+    return () => window.removeEventListener('pagehide', clear);
+  }, []);
+
   function dismiss(control: HTMLElement, keyboard: boolean) {
     sequence.current++;
     origin.current = null;
@@ -153,6 +173,7 @@ export function LocalReferencePicker({
     suffix: string,
     target: Exact | { kind: 'document'; documentId: string },
     selected?: string,
+    hit?: ReferenceHit,
   ) {
     if (!source.current() || view?.state === 'loading') return;
     if (target.kind === 'document') origin.current = event.currentTarget;
@@ -176,6 +197,20 @@ export function LocalReferencePicker({
             result.mediaSelection.revisionId === result.revisionId &&
             result.mediaSelection.sourceSha256 === result.sha256))
       ) {
+        if (hit) {
+          const match =
+            'revisionId' in hit && hit.revisionId === result.revisionId
+              ? findSnapshotPassages(result.body, hit.text, 0, 1).passages[0]
+              : undefined;
+          if (
+            hit.title !== result.title ||
+            ('revisionId' in hit &&
+              (!match || match.before !== hit.before || match.text !== hit.text || match.after !== hit.after))
+          ) {
+            setView({ state: 'changed' });
+            return;
+          }
+        }
         const exact = parseReferenceTarget({
           kind: 'revision',
           documentId: result.documentId,
@@ -208,7 +243,12 @@ export function LocalReferencePicker({
           }
           // Keep a short reading cue only in the review, never in the authored label.
           const text = documentTextOutsideSpoilers(result.body).join(' … ').trim();
-          const excerpt = text.length > 240 ? text.slice(0, 240).trimEnd() + '…' : text;
+          const excerpt =
+            hit && 'text' in hit
+              ? hit.before + hit.text + hit.after
+              : text.length > 240
+                ? text.slice(0, 240).trimEnd() + '…'
+                : text;
           if (target.kind === 'document') {
             setView({
               state: 'review',
@@ -264,7 +304,10 @@ export function LocalReferencePicker({
         if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
         event.preventDefault();
         event.stopPropagation();
-        if (event.target instanceof HTMLElement) dismiss(event.target, true);
+        if (search && view.state !== 'outline') {
+          sequence.current++;
+          setView({ state: 'outline' });
+        } else if (event.target instanceof HTMLElement) dismiss(event.target, true);
       }}
       aria-labelledby={id}
       className="min-w-0 scroll-mt-32 space-y-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
@@ -287,7 +330,27 @@ export function LocalReferencePicker({
       </div>
       {view.state === 'loading' && <p role="status">{copy.loading}</p>}
       {view.state === 'failed' && <p role="alert">{m.knowledge_reference_localFailed({}, options)}</p>}
-      <div hidden={view.state !== 'outline'}>
+      {view.state === 'changed' && (
+        <p role="alert">
+          {m.knowledge_backlinks_live_changed({}, options)} {m.knowledge_reference_localFailed({}, options)}
+        </p>
+      )}
+      {view.state === 'outline' && search && (
+        <ReferenceFinder
+          source={source}
+          locale={locale}
+          position={search}
+          move={setSearch}
+          close={() => {
+            setSearch(undefined);
+            panel.current?.focus();
+          }}
+          inspect={(event, row, suffix) =>
+            void read(event, suffix, { kind: 'document', documentId: row.documentId }, undefined, row)
+          }
+        />
+      )}
+      <div hidden={view.state !== 'outline' || !!search}>
         {reading && (
           <KnowledgeOutlineRows
             reading={reading}
@@ -295,6 +358,8 @@ export function LocalReferencePicker({
             binding=""
             selectedDocumentId={source.documentId ?? undefined}
             canCreateChild={false}
+            find={source.findTitles ? (query) => setSearch(firstReferencePage('title', query)) : undefined}
+            findBody={source.findBodies ? (query) => setSearch(firstReferencePage('body', query)) : undefined}
             inspectNote={(event, documentId, suffix) => void read(event, suffix, { kind: 'document', documentId })}
           />
         )}
@@ -308,6 +373,7 @@ export function LocalReferencePicker({
             <ReferencePassages
               locale={locale}
               passages={view.passages}
+              initialQuery={search?.mode === 'body' ? search.query.trim() : ''}
               sameRevision={false}
               anchor={
                 destination.documentId === view.target.documentId &&
@@ -334,7 +400,7 @@ export function LocalReferencePicker({
           </KnowledgeDetails>
         </>
       )}
-      {(view.state === 'review' || view.state === 'failed') && (
+      {(view.state === 'review' || view.state === 'failed' || view.state === 'changed') && (
         <div className="flex flex-wrap gap-2">
           {view.state === 'review' && view.choosing && (
             <Button className={knowledgeControl} {...button} onClick={togglePassages}>
@@ -364,7 +430,7 @@ export function LocalReferencePicker({
               setView({ state: 'outline' });
             }}
           >
-            {m.knowledge_navigation_outline({}, options)}
+            {search ? m.knowledge_find_return({}, options) : m.knowledge_navigation_outline({}, options)}
           </Button>
         </div>
       )}

@@ -7,7 +7,7 @@ import { admitTitlePage } from '../../../knowledge/title-read';
 import { knowledgeBody } from './knowledge-document-fixtures';
 
 const id = (index: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(index).padStart(12, '0');
-export type BodyScenario = 'pageText' | 'pageTextDenied' | 'pageTextMoved';
+export type BodyScenario = 'findCitation' | 'citationTitles' | 'pageText' | 'pageTextDenied' | 'pageTextMoved';
 
 /** A closed archive, twenty roots and 600 leaves. The first hit changes before opening. */
 export function bodyExample(
@@ -31,7 +31,7 @@ export function bodyExample(
     const instruction =
       index === 520
         ? 'South pier · Winter archive. Leave the brass key with the night porter until March.'
-        : index === 521
+        : index === (scenario === 'findCitation' || scenario === 'citationTitles' ? 531 : 521)
           ? 'North pier · Summer service. Leave the brass key with the crossing supervisor before the tide turns.'
           : index === 603
             ? 'Museum store. Leave the brass key in the display cabinet.'
