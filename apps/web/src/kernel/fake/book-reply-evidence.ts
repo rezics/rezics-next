@@ -49,10 +49,57 @@ const revised = {
   body: fromPlainText('The publisher now lists two different printings. The paperback has 368 pages.', 'blocks'),
 };
 export const acceptedEditionReply = { postId: accepted.id, revisionId: accepted.revisionId };
-type QuestionVisit = 'edited' | 'withdrawn' | 'cleared';
-let visit: { withdrawn: boolean; cleared: boolean; question?: QuestionVisit | undefined } | undefined;
+// The two printings share a title. The edition evidence changes by one word, well past the preview.
+function printingNotes(current: boolean, privateOnly: boolean) {
+  const paragraphs = [
+    'I checked the English hardback against the imprint and the pagination of my own copy.',
+    'The ISBN is 9784991000027.',
+    'The jacket shows the harbour in fog. The cloth underneath is blue.',
+    'I started with the publisher’s catalogue.',
+    'The first blank leaf is glued to the board and carries no number.',
+    'The next leaf has only the short title.',
+    'Opposite the title page there is a small compass rose.',
+    'Look for the translator’s credit directly below the title.',
+    'The printing line ends in a two. The type is unusually small.',
+    'The colophon names the same printer as the first impression.',
+    'The front matter uses lower-case Roman numerals.',
+    'The preface starts on the right and occupies six pages.',
+    'A separate list of illustrations follows the contents.',
+    'The first numbered page begins with a view of the estuary.',
+    'Most gatherings contain sixteen pages.',
+    'Each chapter starts on a right-hand page.',
+    'Blank versos between chapters are counted in sequence.',
+    'The two plates near the middle sit on heavier paper.',
+    'Their captions appear together on the preceding page.',
+    'The last chapter ends before the notes on place names.',
+    'The acknowledgements occupy a single page.',
+    'The index ends at the entry for the western straits.',
+    'Four pages of scale drawings follow the index.',
+    'The foldout sits beside those drawings.',
+    'A short note beside the key explains how the grid is numbered.',
+    'Here is the counting rule that matters for this printing.',
+    'The total of 356 pages ' + (current && !privateOnly ? 'excludes' : 'includes') + ' the folded map.',
+    'Do not count the rear endpapers twice.',
+    'The rear pocket has a triangular opening.',
+    'A bookseller’s label sometimes covers the lower edge of the pocket.',
+    'The publisher’s name is stamped into the cloth below it.',
+    'For a library record, include the printing line as well as the ISBN.',
+  ];
+  if (privateOnly) paragraphs.push(current ? 'Hidden ending at the lighthouse' : 'Hidden ending in the harbour');
+  let n = 8200;
+  const body = fromPlainText(paragraphs.join('\n'), 'blocks', () => bookId(n++));
+  const nodes = body.doc.content!;
+  nodes[3]!.content![0]!.marks = [{ type: 'link', attrs: { href: 'https://publisher.example/atlas' } }];
+  if (privateOnly) nodes.at(-1)!.content![0]!.marks = [{ type: 'spoiler' }];
+  return body;
+}
+
+type QuestionVisit = 'edited' | 'withdrawn' | 'cleared' | 'changed' | 'decision' | 'lost' | 'spoilers';
+let visit:
+  | { comparisons: number; withdrawn: boolean; cleared: boolean; question?: QuestionVisit | undefined }
+  | undefined;
 export function prepareReplyExample(question?: QuestionVisit) {
-  const current = { withdrawn: false, cleared: false, question };
+  const current = { comparisons: 0, withdrawn: false, cleared: false, question };
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
@@ -62,6 +109,30 @@ export function withdrawEditionReply() {
   if (visit) visit.withdrawn = true;
 }
 export const hasEditionDiscussion = (id: string) => !!visit && id === replyEdition.id;
+
+function exampleReply(current: boolean) {
+  const post = current ? revised : accepted;
+  if (!visit?.question || ['edited', 'withdrawn', 'cleared'].includes(visit.question)) return post;
+  return {
+    ...post,
+    body: printingNotes(current, visit.question === 'spoilers'),
+    sha256: (current ? 'b' : 'a').repeat(64),
+  };
+}
+
+function selectedAnswer() {
+  if (!visit || visit.withdrawn || visit.cleared) return;
+  if (visit.question === 'decision' && visit.comparisons === 1)
+    return { postId: revised.id, revisionId: revised.revisionId };
+  if (visit.question === 'spoilers') return acceptedEditionReply;
+  return {
+    ...acceptedEditionReply,
+    excerpt:
+      visit.question === 'changed' || visit.question === 'lost' || visit.question === 'decision'
+        ? 'I checked the English hardback against the imprint and the pagination of my own copy.'
+        : excerpt,
+  };
+}
 
 export function editionDiscussionRow(): typeof editionDiscussion {
   const card = editionDiscussion.card;
@@ -80,7 +151,7 @@ export function editionDiscussionRow(): typeof editionDiscussion {
     }),
     card: {
       ...card,
-      ...(visible && !visit?.cleared ? { acceptedAnswer: { ...acceptedEditionReply, excerpt } } : {}),
+      ...(visible && !visit?.cleared ? { acceptedAnswer: selectedAnswer()! } : {}),
       comments: {
         state: 'current' as const,
         cohort: 'public' as const,
@@ -122,8 +193,42 @@ export const routes: FakeRoute[] = [
       // The feed was readable. Change the decision or disclosure only on arrival at the exact version.
       if (visit.question === 'withdrawn') visit.withdrawn = true;
       if (visit.question === 'cleared') visit.cleared = true;
-      const post = [accepted, revised].find((value) => value.revisionId === match[2]);
+      const post =
+        match[2] === accepted.revisionId
+          ? exampleReply(false)
+          : match[2] === revised.revisionId
+            ? exampleReply(true)
+            : undefined;
       return post && !visit.withdrawn ? { status: 200, post } : { status: 404, code: 'not_found' };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/posts\/([^/]+)$/,
+    story: ({ match }) => {
+      if (!visit || match?.[1] !== accepted.id) return;
+      visit.comparisons++;
+      if (visit.question === 'lost' && visit.comparisons > 1) visit.withdrawn = true;
+      if (visit.question === 'decision' && visit.comparisons > 1) visit.cleared = true;
+      return visit.withdrawn ? { status: 404, code: 'not_found' } : { status: 200, post: exampleReply(true) };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/accepted-answer$/,
+    story: ({ match, request }) => {
+      if (!visit || match?.[1] !== editionDiscussion.id) return;
+      const writer = request.headers.has('authorization') && storyAccountId() === editionDiscussion.authorId;
+      const answer = selectedAnswer();
+      const { revisionId, securityRevision } = editionDiscussion.firstPost;
+      return {
+        status: 200,
+        headers: { 'cache-control': 'private, no-store' },
+        selectionId: answer || writer ? bookId(8300 + visit.comparisons) : null,
+        answer: answer ? { postId: answer.postId, revisionId: answer.revisionId } : null,
+        ...(writer && { canChange: true, writerOpening: { revisionId, securityRevision } }),
+        ...(writer && visit.question === 'decision' && visit.comparisons > 2 && { canClear: true }),
+      };
     },
   },
   {
@@ -132,7 +237,7 @@ export const routes: FakeRoute[] = [
     story: ({ match, request }) => {
       if (!visit || match?.[1] !== editionDiscussion.id) return;
       const thread = editionDiscussionRow();
-      const replies = visit.withdrawn ? [] : [revised];
+      const replies = visit.withdrawn ? [] : [exampleReply(true)];
       if (!match[2]) return { status: 200, thread };
       if (match[3])
         return [thread.firstPost, ...replies].some(({ id }) => id === match[3])
@@ -144,7 +249,7 @@ export const routes: FakeRoute[] = [
         atlasReviewEditor,
       ]);
       prepareDiscussionControls(page, request.headers.has('authorization') ? storyAccountId() : undefined);
-      if (!visit.withdrawn && !visit.cleared) page.acceptedAnswer = { ...acceptedEditionReply, excerpt };
+      if (!visit.withdrawn && !visit.cleared) page.acceptedAnswer = selectedAnswer()!;
       if (request.headers.has('authorization')) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };

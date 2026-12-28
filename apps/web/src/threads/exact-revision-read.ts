@@ -65,7 +65,9 @@ export const readExactRevision = createServerFn({ method: 'GET' })
     const binding = validateHistoricalReadBinding('binding' in input ? input.binding : undefined, target);
     if (!binding) throw notFound();
     const prose = proseSelection('prose' in input ? input.prose : undefined);
-    return { ...target, binding, ...(prose ? { prose } : {}) };
+    const compareReply = 'compareReply' in input && input.compareReply === true;
+    if (compareReply && prose) throw notFound();
+    return { ...target, binding, ...(prose ? { prose } : {}), ...(compareReply && { compareReply: true as const }) };
   })
   .handler(async ({ data }): Promise<HistoricalReadEnvelope<Awaited<ReturnType<typeof loadExactRevision>>>> => {
     setResponseHeader('cache-control', 'private, no-store');
@@ -86,7 +88,16 @@ export const readExactRevision = createServerFn({ method: 'GET' })
     const binding = data.binding as HistoricalReadBinding;
     const reader = preparedReaderProvenance(authorization, subject);
     const { postId, revisionId } = data;
-    const page = await loadExactRevision(client, { postId, revisionId }, authorization, data.prose);
+    const page =
+      data.compareReply && (reader.credentialMode !== data.credentialMode || !historicalActualMatches(binding, reader))
+        ? { state: 'unavailable' as const, status: 404 }
+        : await loadExactRevision(
+            client,
+            { postId, revisionId },
+            authorization,
+            data.prose,
+            data.compareReply ? request.signal : undefined,
+          );
     if (page.state === 'unavailable' || page.state === 'problem') setResponseStatus(page.status);
     if (page.state === 'ready' && page.revision.visibility === 'published')
       page.verification = reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]);

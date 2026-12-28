@@ -6,6 +6,7 @@ import { readPageAuthors, type PageAuthors } from '../identity/read';
 import { readDocumentMentions } from '../kernel/mentions';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { subjectAboutTranslations } from '../subject/about-selection';
+import { compareReply, currentReplyId, type AnswerChange } from './answer-change';
 import { threadTitle } from './thread-href';
 import { isPublicationScopeId } from './publication-scope';
 import {
@@ -27,6 +28,8 @@ export type ExactRevisionState =
       state: 'ready';
       revision: ExactRevision;
       linkedReply?: true;
+      discussionReply?: true;
+      answerChange?: AnswerChange;
       verification?: VerificationConfig;
       thread: { id: string; title: string | null; boardId?: string; placeId?: string; differentHead: boolean };
       rulesRealm?: { id: string; title: string; adopted: boolean };
@@ -77,15 +80,21 @@ async function readRulesRealm(
   }
 }
 
-/** Fresh exact disclosure and current placement. Never read a post head, history page or parent chain. */
+/** Fresh exact disclosure and current placement. Only an explicit comparison looks up a current post. */
 export async function loadExactRevision(
   client: KernelClient,
   identity: ExactRevisionIdentity,
   authorization: string | null = null,
   prose?: ExactProseRead,
+  compare?: AbortSignal,
 ): Promise<ExactRevisionState> {
-  const options = authorization ? { headers: { authorization } } : {};
+  const options = {
+    ...(authorization ? { headers: { authorization } } : {}),
+    ...(compare && { fetch: { signal: compare, cache: 'no-store', redirect: 'manual', credentials: 'omit' } as const }),
+  };
   try {
+    const currentId =
+      compare && !prose ? await currentReplyId(client, identity.postId, authorization, compare) : undefined;
     const result = await client
       .posts({ id: identity.postId })
       .revisions({ revisionId: identity.revisionId })
@@ -135,10 +144,8 @@ export async function loadExactRevision(
       if (selected?.postId !== identity.postId || selected.revisionId !== identity.revisionId)
         return { state: 'unavailable', status: 404 };
     }
-    return {
-      state: 'ready',
-      revision,
-      ...(!prose &&
+    const discussionReply =
+      !prose &&
       revision.visibility === 'published' &&
       thread.kind === 'discussion' &&
       thread.visibility === 'published' &&
@@ -146,6 +153,19 @@ export async function loadExactRevision(
       opening.availability === 'available' &&
       opening.visibility === 'published' &&
       opening.id !== revision.id &&
+      opening.threadId === thread.id &&
+      opening.boardId === thread.boardId &&
+      revision.boardId === thread.boardId;
+    const answerChange =
+      discussionReply && compare && currentId
+        ? await compareReply(client, revision, opening, currentId, authorization, compare)
+        : undefined;
+    return {
+      state: 'ready',
+      revision,
+      ...(answerChange && { answerChange }),
+      ...(discussionReply && { discussionReply: true as const }),
+      ...(discussionReply &&
       revision.subjectIds?.some((id) => thread.subjectIds?.includes(id) && opening.subjectIds?.includes(id))
         ? { linkedReply: true as const }
         : {}),
