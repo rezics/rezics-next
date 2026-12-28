@@ -27,8 +27,12 @@ History cannot supply the lantern reminder if it never reached the server.
 [Setting a memo aside](memoreturn.md) works after a refused first save.
 What if the server saved it and only the reply was lost? Restoring the
 words as a new memo could create a second copy. [Keep the wording of both drafts](draftcopy.md)
-and retry the same save. [Check a saved source again](passmemo.md) before
-copying a passage into a notebook.
+and retry the same save. [Check the saved source](passmemo.md) before copying
+a passage into a notebook.
+
+[Craft Quick Entry](../../../ref/web/memo-entry.md) suits a known destination.
+To find a thought later, keep the clues you trust. In Memos, removing just
+1 December brought back the *watchlist* entry tagged *movies*.
 
 | Decision | Smallest change that can reverse it |
 | --- | --- |
@@ -45,6 +49,11 @@ copying a passage into a notebook.
 
 ## Find, read and discuss a work
 
+Like [Kobo’s Home](booksexit.md), Books offers a fresh start. Someone
+comparing printings needs the second page of editions back. To show a class
+which printings match a topic, share the filtered Books Zone list.
+A chapter link omits the filter.
+
 | Decision | Smallest change that can reverse it |
 | --- | --- |
 | [Open Library](booktrail.md) separates works from printings. [Check credits and dates](editionfind.md) and [keep choices across pages](editionreturn.md). | Two editions credit Richard Howard on the same date. The class needs the 96-page printing. The 100-page edition could open immediately and still be wrong. Check the ISBN. |
@@ -58,11 +67,15 @@ copying a passage into a notebook.
 | [Stack Overflow](answer-and-edition.md#what-a-check-mark-can-settle) explains the choice. [Discourse and BookWyrm](editionanswer.md) help distinguish the chosen wording from the printing a reader came from. | The accepted reply describes a 356-page hardback with a map. Its edit describes a 368-page paperback. A librarian opening the shared reply may be checking either printing. |
 | [Wikidata references](answer-and-edition.md#two-identical-labels-on-a-live-page) need an exact claim. [Two records for *Emma*](correctionchoice.md) test [which printing to inspect first](printingpair.md). | A reply cites page 421. The 416-page Penguin has an ISBN. The 432-page Oxford record lacks one. Requiring an ISBN would exclude the stronger lead. Neither record proves what the page says. |
 
-Compare the score in [a copy of a review](reviewcopy.md) with the writer’s answer today.
-The writer gave the translation three points when quoting the score, then
-changed it to one. Replacing the quotation with today’s rating would change
-what the review said. A review with no rating still belongs in a
-selection of the writer’s work.
+[Koha’s circulation desk](loandirection.md) knows who issued the book.
+At home, River can lend you a cloth copy and borrow your paperback on the
+same day. Closing both loans when the paperback comes back hides what you owe.
+
+To quote your score from a reading circle in Global, choose **Other ratings**.
+[Changing destination](realmdestination.md) would send the review to another
+community. Compare [a copy of the review](reviewcopy.md) with today’s answer.
+If the writer changed three points to one, the original quotation still
+belongs in the copy. Unrated reviews also belong in the writer’s selection.
 
 ## Publish, curate and return
 
@@ -84,7 +97,21 @@ before saving. Keep the master for chapters that depend on one another’s links
 | [Discourse placement and classification](../communities/forum-replacement.md) affect what a reader can find and [what a new question can inherit](realmquestion.md). | A thread can lie beyond page one of both a section and a topic. Check their intersection and any **Next page** first. A field named *Japanese paperback* alone cannot establish the opening’s Subject. |
 | Compare [feed readers](../../feeds.md) and [author inboxes](issueflow.md). [Miniflux read marks](issuequeue.md), [stars](authorqueue.md) and [phrase search](feedsearch.md) help recover different letters. | Search only Unread and miss the letter you starred before marking it read. Search only previews and miss the old landing deep in the report on crossing 200. |
 
+Two sites use the same [guide title](zonevisit.md). If the first site
+removes its page, return focus to that site’s name. Matching on the title
+could send a reader to a different author.
+
+For [an automated digest](accountdecision.md), a manager can start from
+Atlas Editors and still choose a personal account as operator. Naming the
+organization by default would misattribute a personal project. As with
+GitLab service accounts, credentials require a separate step.
+
 ## Ask a specialist question
+
+On a film page, check the citation beside the [selected credit](correctioncontext.md).
+A manga volume carries no such selection. Two credits can spell a name
+identically and cite different editions. Matching by name could turn a
+correct Global entry into a disputed one.
 
 | Decision | Smallest change that can reverse it |
 | --- | --- |
