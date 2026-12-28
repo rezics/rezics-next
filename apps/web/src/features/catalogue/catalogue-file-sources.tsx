@@ -14,7 +14,8 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import { OverviewSection } from '../pages/overview-section';
 import { linkClass, linkColor, pageText, type Subject } from '../pages/shared';
 import { publicPublicationStatements, type PublicationDefinitions } from '../pages/subject-metadata';
-import { FileDigestValue, LocalFileDigest } from './local-file-digest';
+import { FileDigestValue } from './file-digest-value';
+import { LocalFileDigest } from './local-file-picker';
 
 type Props = {
   subject: Subject;
