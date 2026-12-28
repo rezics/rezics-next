@@ -502,6 +502,13 @@ a ZIP of the folder. Open **Skipped** and keep any attachments separately.
 Check the full paths and original text before selecting notes. Paths and
 addresses in your Markdown remain visible in the saved text.
 
+In a ZIP, Notes treats one shared, visible outer folder as the root. Mac
+metadata under the top-level `__MACOSX/` folder still counts toward the
+128-file limit and appears in **Skipped** without changing the root.
+Adding another file outside `Books/`, even a cover image, can change
+`A.md` to `Books/A.md`. Choose the original folder layout before checking
+the transfer record again.
+
 Choose **Review selection**. Each listed folder becomes a parent page. An
 arrow shows a live reference. Ambiguous links stay as text. A return link
 in a cycle can appear on a **Links** child page. For a Notion Markdown
