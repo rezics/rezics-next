@@ -549,3 +549,47 @@ two still leaves two absences in round one. Confirm extensions and withdrawals
 with the moderators before any private follow-up. The next time, check a late
 round-one reply against the same codes. Stop if chat reminders work or if the
 team needs a shared live roster. A row count alone cannot decide who continues.
+
+## Change routes or reset the room
+
+### Count a town's stamp once across two routes
+
+**Direct.** [Shimane's free rally](https://syamanami.jp/event/detail.php?id=4456)
+put five designs at ten stops. Two stops in one town gave the same stamp.
+At another event [an Expo visitor](https://note.com/oryoriarekore/n/n477050133118)
+made a separate stamp map. For a club publishing its own two route drawings
+in [Worlds](../../products/knowledge/atlas.md),
+[link the alternative markers](../../../apps/web/src/atlas/studio.md#organize-the-journey)
+for shared progress in one release. With a signed-in account check a stamp on
+Saturday. On Sunday reopen the same [private playthrough](../../../apps/web/src/atlas/progress.md#storage-and-return)
+in that browser. Check the other route. The partner stop should be checked,
+the next town still open. Keep the paper card for prize validation. Skip the
+guide if the group likes visiting every stop.
+
+### Reset a prop table between performances
+
+**Direct.** [A crew discussion](https://www.reddit.com/r/Theatre/comments/vr4it9/name_andor_format_for_propschanges_during_play/)
+recommends taped positions and a photograph. [Dramatics](https://dramatics.org/anything-but-routine/)
+describes the checks before each show. With permission to post in a restricted
+Realm, [mark a drawing](../../products/community/boards.md#map-a-scene) of the
+table. Name two similar letters by scene. During the matinee preset choose
+**Visited** for each confirmed position and [hide checked places](../../../apps/web/src/threads/subject-boards/maps.md#reading).
+For the evening start [another playthrough](../../../apps/web/src/atlas/progress.md)
+on the same revision. Renaming the first keeps its checks. Swap the letters
+during a rehearsal reset. Keep the photograph and [free checklist](https://www.propstable.com/props-list.html)
+if a substitute spots the swap equally fast. Private checks give no assurance
+about another person's work.
+
+### Test a different neighbour on the risers
+
+**Direct.** [Singers discuss](https://www.reddit.com/r/Choir/comments/1jorn94/how_do_choir_directors_choose_row_placement/)
+why their positions change. [One director](https://tedsvoiceacademy.com/riser-chart/)
+used magnets, notes and PowerPoint before building a $99.99 tool.
+For a small group, [open a Rank matrix](../../products/community/boards.md#make-a-board-in-rank).
+Label rows and places. Use one private rehearsal code per cell.
+[Save an editable copy](../../products/community/boards.md#keep-an-editable-copy).
+At the next rehearsal **Try another order**. Swap two singers where
+the sections meet, sing the same chord and **Compare with original** before
+adopting the change. A swap inside a single cell would be invisible.
+Use a [printable chart](https://bandsection.com/fr/plan-de-placement/chorale)
+if it works as well. Rank cannot compute spacing or vocal blend.

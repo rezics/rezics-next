@@ -292,6 +292,28 @@ next article change the edition. A second editor should identify the
 page and form that need review. Stop if the journal requires a live
 citation field, an unsupported style or the author cannot confirm the name.
 
+### Choir rehearsals between meetings
+
+[PartPerfect](https://apps.apple.com/us/app/partperfect/id6759783879)
+lists $7.99 in the US for a broader set of practice tools. A singer can
+already [take out an earbud](https://www.barbershop.org/music/arrangements-and-learning-tracks/how-to-use-barbershop-learning-tracks).
+[Rehearse the same entry](../opportunities/media.md#sing-the-same-entrance-with-and-without-the-guide) through both ears. Bring another permitted
+track to the next rehearsal with the parts reversed. Can the singer now
+start against only the other voices without asking the director? Ask which
+method they used at home. Keep a free example if that solves the problem.
+Leave gradual fades, multitrack editing and recording to specialist tools.
+Stop if the guide leaks through the other side.
+
+### Changing places on the risers
+
+[Riser Chart](https://tedsvoiceacademy.com/riser-chart/) offers an entire
+placement system for $99.99. Give a director and their deputy a simple
+[rehearsal grid](../opportunities/communities.md#test-a-different-neighbour-on-the-risers). Keep the first order for comparison. At the next
+rehearsal ask the deputy to recreate the better of two trials from the
+saved positions alone. Count the time to place everyone twice. Stick with
+the printed chart if it works as well. A rehearsal leader buying training
+may value an exercise. Do not infer a seat licence from a single grid.
+
 ## Start with a guide or a file
 
 The smallest useful delivery may be a link, a worked example or a blank file.
@@ -412,6 +434,26 @@ offers name and size checks for ¥400. Ask the recipient to [compare two lists](
 with identical line counts. Include one missing name and one empty file.
 When the corrected batch arrives, time the second check including list preparation.
 Choose the folder tool if it is faster. Open the images to check the actual expressions.
+
+### Game effects in team colours
+
+[A BOOTH seller](https://booth.pm/ja/items/9238243) includes four colours
+for one sheet layout in a ¥800 pack. Ask a game artist to [produce the
+same motion twice](../opportunities/media.md#give-two-teams-the-same-sparkle-in-different-colours) from a saved effect. Give the preset to a colleague
+and ask for a third colour a week later. Check the first frame and each
+row break against a plain recolour in the current art tool. A matching
+preset and a short export recipe might earn a place in a team kit. Keep
+the art tool if it is quicker or if the game cannot use this grid.
+
+### Locating a changed file across productions
+
+[Sample Vault](https://docs.samplevault.ai/core-features/projects) can
+already look up a sample across projects. Ask a small studio using several
+editors to [exclude a reused loop](../opportunities/media.md#leave-a-released-vocal-loop-out-of-the-next-search) or [trace an older font to
+an episode](../opportunities/media.md#find-the-episodes-that-need-another-subtitle-proof). Swap one name and change one file at its old path on the
+next delivery. Compare the time including the first manual inventory with
+the editor's own report. Stop if a project import is essential, the staff
+cannot run local commands or the producer already packages every dependency.
 
 ## When to wait
 

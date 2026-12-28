@@ -543,3 +543,115 @@ for a replacement. Check it again when the next list arrives.
 Both sides must fit 200 rows each. Use UTF-8 CSV up to 3 MiB and byte counts
 through 999,999,999. Check the pictures separately for old revisions and duplicates
 under different names. Keep a folder checker when the artist starts from files.
+
+## Reuse a recording or an effect
+
+### Sing the same entrance with and without the guide
+
+**Direct.** The [Barbershop Harmony Society](https://www.barbershop.org/music/arrangements-and-learning-tracks/how-to-use-barbershop-learning-tracks)
+suggests removing an earbud. Its learning tracks put your part on the left.
+[Online Conductor](https://onlineconductor.com/pages/about) puts it on the right.
+On a permitted short recording, [loop the entrance](../../products/creation/assets.md#practise-one-part-of-a-split-recording)
+at normal speed. Listen to the guide through both ears, then switch to the
+other side and sing against the trio. Keep the timing and the gap between passes.
+Repeat with another song that reverses the sides. Stop if an earbud works as
+well. A voice present on both channels will remain audible.
+[PartPerfect](https://apps.apple.com/us/app/partperfect/id6759783879)
+also lets a singer adjust balance and record a take.
+
+### Give two teams the same sparkle in different colours
+
+**Direct.** [A game developer](https://www.reddit.com/r/gamedev/comments/nazvlv/)
+wants an emitter that exports a sprite sheet. One [¥800 effects pack](https://booth.pm/ja/items/9238243)
+reserves its four colour variants for RPG Maker MV sheets. In
+[Particle simulator](../../../apps/web/src/features/asset-tools/particles/README.md#interchange)
+pause, choose **Stardust** and save the preset. Export **Sprite sheet · 4×4 · 10 fps**.
+Change only **Style → Start** and **End** and export again. Both runs start at two
+seconds with the same seed. Ask another artist to add a third team next week.
+Have them load the preset, pause, then set the new colours. Editing resets
+the preview. The file alone omits playback position.
+Check the same moment in all three strips. Stop if the game needs custom particle
+shapes or a different grid. [Pixel FX Designer](https://codemanu.itch.io/particle-fx-designer)
+can import shapes.
+
+### Leave a released vocal loop out of the next search
+
+**Combine.** [A producer](https://www.reddit.com/r/WeAreTheMusicMakers/comments/n7cqfw/)
+keeps rediscovering used loops. [Sample Vault](https://docs.samplevault.ai/core-features/projects)
+can trace samples to Ableton Live sessions. For work across editors,
+[record the final source files](../../../packages/distribution/LOCAL.md#track-project-usage)
+with the repository commands `pins`, `capture --local` and `track` for each release.
+Refresh the index. Compare `find --kind audio --query vocal` with the same search
+plus `--unused`. A renamed copy disappears with the original. An altered render
+can remain. Only tracked files count. Listen before using one and check the licence
+separately. Keep a sampler's favourites if naming the files costs more than it saves.
+
+### Find the episodes that need another subtitle proof
+
+**Combine.** [LPSub](https://bbs.acgrip.com/thread-9396-1-1.html) reports different
+letter sizes at the same subtitle setting between versions 1.20 and 1.3x of a
+font family. A volunteer can use [Aegisub's collector](https://aegisub.org/docs/latest/fonts_collector/)
+and [pin the approved TTF or OTF files](../../../packages/distribution/LOCAL.md#track-project-usage)
+for each episode in the local repository tools. At the next correction, replace
+a font under its existing name and move a different file unchanged. In
+[`sync --full`](../../../packages/distribution/LOCAL.md#index-and-refresh)
+check the projects listed against the old bytes. Render an affected scene
+again. The report cannot tell which font a player installed or chose.
+Keep self-contained episode packs if those already reproduce each proof.
+
+## Check the files or edition behind a game
+
+### Check a fan translation against a game update
+
+**Direct.** [A Korean translator](https://steamcommunity.com/id/daybreak135/recommended/792300)
+explains why a patch stopped working after a game update.
+[A Japanese translator](https://steamcommunity.com/sharedfiles/filedetails/?id=3406803068)
+records the same problem on a different title. Before recommending a link,
+[open the precise release](../../catalogue/games.md#choose-a-release-for-a-language-or-patch).
+Under **Patches, language packs and other packages** compare two translations.
+Read **Also requires**. A single cited requirement and a single cited published
+version may settle the question. Try a newer translation aimed at an older
+build. An unknown result still needs the maintainer's advice. Keep a directory
+such as [Hanpe](https://hanpe.net/hanguls/all) if the evidence trails the
+announcements. Confirm installed versions and translated scenes separately.
+
+### Check a smaller model pack before delivery
+
+**Combine.** [CGTrader](https://help.cgtrader.com/hc/en-us/articles/21596874411281-No-missing-assets)
+expects all assets to be present. [Downtown City Kit](https://greanapple.itch.io/downtown-city-kit)
+uses a texture folder beside its models. Leave the master's folders intact.
+For each smaller edition [run intake](../../../packages/distribution/INTAKE.md#inspect-a-release)
+on the proposed delivery list in the repository. Include the model, buffers
+and just the textures the buyer will get. Omit one normal map from the list.
+Look for `missing` at its image pointer. Add the file and check the list again.
+Only supported references count, up to 64 files and 128 MiB per batch.
+Keep the [Khronos validator](https://github.com/KhronosGroup/glTF-Validator)
+on a clean export if the team has no use for the file and component records.
+
+### Keep the session open when a game starter exits
+
+**Direct.** [A strategy player](https://www.reddit.com/r/playnite/comments/1n0ss7r/)
+and [a mod user](https://www.reddit.com/r/playnite/comments/1lep6y9/) report losing
+playtime when a starter exits. For a linked local import on Windows x64, enable
+[Game Footprints](../../launcher/activity.md). Choose
+[Game session tracking → Track child processes](../../launcher/local-game.md#when-another-program-starts-the-game).
+Save near the end and check when the session and backup finish. A helper that
+stays open can extend the clock. On another evening hand off to a running
+client with **Confirm manually**. This defers backup and skips measured time.
+The choice lasts on this game page. Keep [Playnite](https://playnite.link/)
+if [tracking by process name](https://api.playnite.link/docs/manual/library/games/gameActions.html#tracking-mode)
+already works. These are proposed checks on a suitable build.
+
+### Check the installed store before buying an expansion
+
+**Combine.** [A player](https://www.reddit.com/r/DestinyTheGame/comments/1dc7snx/)
+has expansions across stores and little space. [Bungie](https://help.bungie.net/hc/en-us/articles/360049498031-Destiny-2-Cross-Save-Guide)
+explains what cross save leaves behind. On a connected device allowed to read
+private copies and game Subjects, open
+[Library sources → Games I own](../../launcher/library-sources.md#games-i-own).
+Choose **Owned on Steam → Installed only → Any source**, then **Steam**.
+If the only installation linked to the same base game is from Epic,
+the game appears only in the first view. Check later pages. Verify expansion
+rights at the store separately. Repeat after changing machines. Keep
+[DuplicateHider](https://github.com/felixkmh/DuplicateHider) if it already
+shows the right copy before checkout.

@@ -398,3 +398,85 @@ for the paragraph and result. Add the notice separately. [Save the assessment](.
 Reopen the project after revision. Use the fourth place for the changed paragraph. Does
 the argument still depend on the withdrawn result? A missing source does not say why
 it disappeared. Use the desk's usual tools for private submissions, PDFs or DOI lists.
+
+## Check the reason behind an answer
+
+### Rewrite the question missed twice this week
+
+**Direct.** [An Anki learner](https://forums.ankiweb.net/t/filtered-deck-for-recent-frequently-failed-cards/6091)
+wants ten difficult questions to revisit each weekend. Try a small deck from
+hosted passages. Enable the [Review log](../../../apps/web/src/library/continue/study.md#review-log)
+before grading. After a week use **Last 7 days → Most missed**. Look for a card
+missed twice ahead of another missed ten times last month and once this week.
+[Rewrite its prompt](../../../apps/web/src/library/continue/study.md#review-and-repair).
+**Practice these misses** leaves dates alone. Only the latest 256 saved grades
+across the deck survive, including retries. Keep [desktop Anki](https://apps.ankiweb.net/)
+if the week exceeds that or [finding any recent miss](https://docs.ankiweb.net/manual/searching#answered)
+with `rated:7:1` suffices.
+
+### Check whose words appear in a judgment
+
+**Direct.** [A French student](https://www.juristudiant.com/forum/fiche-d-arret-la-pretention-des-parties-t28273_doc.pdf#page=1)
+had trouble separating the parties' arguments from the court's reasoning.
+[One workaround](https://www.juristudiant.com/forum/vocabulaire-d-un-fiche-d-arret-t12030.html)
+colours transitions in the text. In the Connect development extension save
+two public teaching extracts with headings intact in a [device set](../../products/applications/connect.md#build-a-research-set).
+[Find text](../../products/applications/connect.md#find-a-sentence) under
+**Saved text → Choose set**. Find the same phrase twice. Use **Highlight match**
+and name each speaker in a private note. Save both highlights. Next tutorial
+search **My notes** by speaker, then **Read in context**. Check your reading
+against the original. Keep [LibreOffice highlighting](https://help.libreoffice.org/latest/fr/text/shared/02/02160000.html)
+if a heading disappears or a marked copy answers as quickly.
+
+### Tell which question a short answer belongs to
+
+**Direct.** A [German coding guide](https://phka.bsz-bw.de/frontdoor/deliver/index/docId/619/file/Anhang_final_Filsinger.pdf#page=21)
+keeps the question when an answer needs it. Save an invented interview in
+a private notebook. Both “Was the bridge open?” and “Was the ferry running?”
+get “Yes.” On a separate analysis page in the notebook,
+[choose a passage in an exact revision](../../../apps/web/src/knowledge/public-reading.md#cite-a-passage-in-this-notebook).
+Filter for “Yes”, check the previous question, apply the reference and save.
+After a transcript correction, use **Go to cited block**. Can the next reader
+recover the original ferry answer? The cue may be shortened and only one
+block is cited. Use [Taguette](https://www.taguette.org/about.html) to code a longer exchange.
+
+### Revisit one line under two interpretations
+
+**Direct.** About four in ten pupils in [one Japanese class](https://www.nits.go.jp/jisedai/achievement/jirei/jirei75.html)
+reported difficulty justifying a reading from the text. A teacher can prepare
+a discussion privately. From **Library → Continue → Account bookmarks**,
+add one readable hosted passage twice to a [reading report](../../library/passage-notebook.md#reading-report).
+Choose **Include my comment** on each to explain how the same farewell
+could be a threat or a promise. Preview and save as a private memo.
+Next lesson open each numbered reference in Reader. Both should return to
+the same farewell even if it recurs later. Reading access and memo permissions
+are required. Keep [Hypothesis](https://web.hypothes.is/web-app-start/)
+if a single margin note suffices.
+
+## Prepare the next archive visit
+
+### Choose the right record for two relatives with the same name
+
+**Direct.** [A German family historian](https://forum.ahnenforschung.net/forum/thread/2892601-wie-benennt-ihr-eure-dateien/)
+found three siblings with the same given names. In a Browser development
+build with persistent local file access, [save two image links](../../products/applications/browser.md#build-a-comparison-from-saved-items)
+named `register.jpg` in workspace folders `016` and `032`. In **Notes → This workspace**
+[add a reference](../../../browser/docs/notes.md#collect-references) by searching
+`032 / register.jpg`. Save. Move that link to another workspace folder and
+open it again from the note after restarting. Check the original entry.
+Access may need approval again. Replacing the link leaves **Removed link**.
+Prefer [ordinary document links](https://help.libreoffice.org/latest/de/text/shared/02/09070300.html?DbPAR=SHARED)
+if the files must travel. Browser note backups omit these links.
+
+### Pack tomorrow's archive requests for a day offline
+
+**Combine.** [A travelling genealogist](https://cassmobfamilyhistory.com/2022/08/14/your-bucket-list-research-trip/)
+organizes requests by repository and makes documents available offline.
+In an unshared notebook you own, link each request list to the right parish
+index. [Export Markdown](../../products/personal/knowledge.md#take-selected-notebook-pages-with-you)
+for tomorrow's list and index. Check the destinations and **View Markdown**.
+Selecting a parent leaves children unchecked. Unzip privately and open
+the list in a local Markdown reader. At a second archive can you reach
+the right call number offline? Up to eight saved pages fit. Attachments
+stay behind and omitted targets may leave readable names. Keep a
+[local Obsidian vault](https://obsidian.md/pricing) if field edits must flow back.
