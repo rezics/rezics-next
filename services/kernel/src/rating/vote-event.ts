@@ -1,7 +1,6 @@
 import type { CommandEvent } from '../command/command.ts';
+import { IDENTITY_RATING_VOTE_EVENT } from './events.ts';
 import { isStoredRatingUnit } from './question-scale.ts';
-
-export const IDENTITY_RATING_VOTE_EVENT = 'com.rezics.rating.vote.changed.v1';
 
 export type IdentityRatingVoteChange = Readonly<{
   authenticatedVoterId: string;

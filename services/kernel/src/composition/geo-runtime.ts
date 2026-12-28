@@ -1,10 +1,10 @@
 import type { Pool } from 'pg';
 import {
   createNativePlacePinEvidence,
-  PLACE_SELECTION_CHANGED,
   projectPlaceSelection,
   readAdoptedPlaceVersion,
 } from '../geo/gazetteer/index.ts';
+import { GEO_SUBSCRIPTION_SOURCE_CHANGED } from '../library/geo-subscription-events.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck, type Access, type Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
@@ -49,7 +49,7 @@ export const geoWorkModule: WorkModule = {
     context.addEffects([
       {
         name: 'geo_place_projection',
-        types: [PLACE_SELECTION_CHANGED],
+        types: [GEO_SUBSCRIPTION_SOURCE_CHANGED],
         async run(event) {
           const data = event.data as { kind?: unknown; targetId?: unknown } | null;
           if (data?.kind !== 'place') return;
