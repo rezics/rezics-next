@@ -1391,7 +1391,9 @@ export function createCollectionCommands(config: {
             };
           },
           undefined,
-          () => requireEditableTarget(actor, collectionId, memberId),
+          async () => {
+            await requireEditableTarget(actor, collectionId, memberId);
+          },
         ),
       (dispatch) => withCollectionOrderDeclaration('edit', dispatch),
     );
