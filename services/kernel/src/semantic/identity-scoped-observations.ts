@@ -1,5 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
-import canonicalize from 'canonicalize';
+import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { requireJsonObject } from '../database/json.ts';
@@ -28,6 +27,10 @@ import {
 import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-native-work.ts';
 import { libraryIdentityFootprint } from '../library/identity-native-planner-work.ts';
 import {
+  foreignLibraryDriverManifest,
+  readForeignLibraryDriverManifest,
+  recordForeignLibraryDriverEffect,
+  type ForeignLibraryDriverManifest,
   readLibraryScopeEffectsPage,
   verifyLibraryScopeEffectsSeal,
   type LibraryScopeEffectSeal,
@@ -40,12 +43,7 @@ import { requireLibraryDomain } from '../library/domain-binding.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { ForeignLibraryPlanClaim } from '../library/identity-native-planner-types.ts';
-import {
-  foreignLibraryDriverManifest,
-  readForeignLibraryDriverManifest,
-  recordForeignLibraryDriverEffect,
-  type ForeignLibraryDriverManifest,
-} from '../library/identity-foreign-driver-manifest.ts';
+import { digest, identityScopeAddress, libraryScopeSourceKey, params, persistedSeal } from './identity-scope-address.ts';
 import type * as S from './identity-scope-types.ts';
 import {
   canOpenMemberCapture,
@@ -91,7 +89,6 @@ import {
 import { IDENTITY_SCOPE_PREARM_RECEIVED, IDENTITY_SCOPE_RETIREMENT } from './events.ts';
 import { scopeConsumerFootprint } from './identity-scope-consumer-cost.ts';
 import enrollmentTicket from './identity-scope-enrollment-ticket.sql';
-import foreignRoleReceipt from './identity-scope-foreign-role-receipt.sql';
 import consumerCurrent from './identity-scoped-consumer-current.sql';
 import consumerReceipt from './identity-scoped-consumer-receipt.sql';
 import consumerWork from './identity-scoped-consumer-work.sql';
@@ -119,7 +116,8 @@ import type {
   IdentitySourceScopeConsumerWork,
 } from './identity-source-consumer-custody.ts';
 
-export { scopeConsumerFootprint };
+export { scopeConsumerFootprint, identityScopeAddress, libraryScopeSourceKey };
+export { readForeignLibraryRoleClosure } from './identity-scope-closure.ts';
 
 type NativePublicOutputPort = NativePublicOutputApplication<CommandTransaction, Pool, AuthoritativeTime>;
 
@@ -234,10 +232,6 @@ const fail = (
   measured: Work,
   status: 'unavailable' | 'stale' = 'unavailable',
 ): S.IdentityScopeFailure => ({ status, reason, work: measured });
-const digest = (v: object) =>
-  createHash('sha256')
-    .update(canonicalize(JSON.parse(json(v)))!)
-    .digest('hex');
 const same = (a: object, b: object) => digest(a) === digest(b);
 const unavailable = () =>
   new IdentityEpochStoreError('identity_epoch_unavailable', 'Native scoped Source custody is unavailable');
@@ -287,73 +281,6 @@ type FrozenLibrarySource = {
   deadline: number;
 };
 
-export function libraryScopeSourceKey(
-  identity: Pick<NativeSourceIdentity, 'route' | 'collectionId' | 'incarnation' | 'scope'>,
-  binding:
-    | { accountId: string }
-    | Pick<Extract<NativeSourceIdentity, { scope: 'public_output' }>, 'outputGeneration' | 'activation'>,
-): string {
-  const { route, collectionId, incarnation, scope } = identity;
-  return digest({ kind: 'library', route, collectionId, incarnation, scope, ...binding });
-}
-
-/** Incarnation identifies the Source; per-effect receiving hints never create a second Source registry. */
-export function identityScopeAddress(key: S.IdentityScopeKey): { partition: number; source: string; scope: string } {
-  if (
-    !key ||
-    typeof key.scopeId !== 'string' ||
-    Buffer.byteLength(key.scopeId) < 1 ||
-    Buffer.byteLength(key.scopeId) > 256
-  )
-    throw new TypeError('Scoped observations require a bounded native scope ID');
-  const source = key.source;
-  if (source.kind === 'library') {
-    const i = source.identity;
-    if (
-      routeOf(i.collectionId) !== i.route ||
-      !i.incarnation ||
-      !Number.isSafeInteger(i.ownerEpoch) ||
-      i.ownerEpoch < 1 ||
-      (i.scope !== 'public_output' && routeOf(i.accountId) === null) ||
-      (i.scope === 'public_output' &&
-        (!i.outputGeneration ||
-          !i.activation.transactionId ||
-          !/^(0|[1-9][0-9]*)$/.test(i.activation.position) ||
-          !i.activation.sourceGeneration))
-    )
-      throw new TypeError('Invalid native Library Source identity');
-    const binding =
-      i.scope === 'public_output'
-        ? { outputGeneration: i.outputGeneration, activation: i.activation }
-        : { accountId: i.accountId };
-    // CURRENT generation can change. The activation locator and resource incarnation cannot.
-    return {
-      partition: partitionOf(i.route),
-      source: libraryScopeSourceKey(i, binding),
-      scope: key.scopeId,
-    };
-  }
-  const i = source.identity;
-  if (
-    !i.id ||
-    !i.configuration ||
-    !Number.isInteger(i.partition) ||
-    i.partition < 0 ||
-    i.partition > 4095 ||
-    !Number.isInteger(i.epoch) ||
-    i.epoch < 1
-  )
-    throw new TypeError('Invalid native public Source identity');
-  return {
-    partition: i.partition,
-    source: digest({ kind: source.kind, id: i.id, configuration: i.configuration }),
-    scope: key.scopeId,
-  };
-}
-function params(key: S.IdentityScopeKey): [number, string, string] {
-  const k = identityScopeAddress(key);
-  return [k.partition, k.source, k.scope];
-}
 async function query(tx: CommandTransaction, measured: Work, sql: string, values: unknown[] = []) {
   const result = await tx.query(sql, values);
   measured.statements++;
@@ -1083,90 +1010,6 @@ async function receivingCustody(
     deadline,
   );
 }
-function persistedSeal(seal: LibraryScopeEffectSeal): LibraryScopeEffectSeal {
-  // Serialized brands are locators only. The native verifier MUST resolve the actual committed seal.
-  return {
-    ...seal,
-    key: { ...seal.key, job: { ...seal.key.job, epoch: BigInt(seal.key.job.epoch) } },
-    receipt: { ...seal.receipt, position: BigInt(seal.receipt.position) },
-  };
-}
-
-/** Released Source-local proof of the six roles at this exact verified EOF.
- * This is one operand for job-home completion, without publication authority.
- */
-export async function readForeignLibraryRoleClosure(
-  pool: Pool,
-  input: LibraryScopeEffectsKey &
-    Readonly<{
-      registration: string;
-      captureId: string;
-      sealDigest?: string;
-      preparation?: Readonly<{ pageId: string; native: IdentityNativeReceipt }>;
-      deadline: number;
-    }>,
-): Promise<Readonly<{
-  manifest: ForeignLibraryDriverManifest;
-  finish: IdentityNativeReceipt;
-  version: string;
-}> | null> {
-  const identity = input.sourceIdentity;
-  if (
-    identity.scope !== 'private_builtin' ||
-    identity.incarnation !== `${identity.collectionId}:everything` ||
-    input.scope !== 'collection-source' ||
-    (input.preparation && input.preparation.native.partition !== partitionOf(identity.route)) ||
-    partitionOf(identity.route) === identityJobPartition(input.job) ||
-    Date.now() >= input.deadline
-  )
-    return null;
-  const key: S.IdentityScopeKey = { source: { kind: 'library', identity }, scopeId: input.scope };
-  const row = await withReadTransaction(
-    pool,
-    async (tx) => {
-      const { rows } = await tx.query<{
-        foreign_driver_manifest: unknown;
-        seal: LibraryScopeEffectSeal;
-        version: string;
-        partition_no: number;
-        transaction_id: string;
-        epoch: number;
-        position: string;
-      }>(foreignRoleReceipt.sql, [
-        ...params(key),
-        input.registration,
-        input.job.jobId,
-        input.job.epoch.toString(),
-        input.captureId,
-        identity.generation,
-        json(key.source),
-        input.sealDigest ?? null,
-        input.preparation?.pageId ?? null,
-        input.preparation?.native.transactionId ?? null,
-        input.preparation?.native.epoch ?? null,
-        input.preparation?.native.position.toString() ?? null,
-      ]);
-      return rows.length === 1 ? rows[0]! : null;
-    },
-    input.deadline,
-  );
-  if (!row?.seal) return null;
-  const sealDigest = digest(persistedSeal(row.seal));
-  if (input.sealDigest !== undefined && sealDigest !== input.sealDigest) return null;
-  const manifest = readForeignLibraryDriverManifest(row.foreign_driver_manifest, sealDigest);
-  if (!manifest) return null;
-  return {
-    manifest,
-    finish: {
-      partition: row.partition_no,
-      transactionId: row.transaction_id,
-      epoch: row.epoch,
-      position: BigInt(row.position),
-    },
-    version: row.version,
-  };
-}
-
 /** Retirement effects retain the exact predecessor even after a successor replaces its summary. */
 function retirementEvent(
   tx: CommandTransaction,

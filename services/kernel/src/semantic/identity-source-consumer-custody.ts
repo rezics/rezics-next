@@ -21,7 +21,7 @@ import type {
 } from '../library/identity-scope-effects.ts';
 import { instrumentNativeCollectionWork, requireNativeCollectionFootprint } from '../library/collection-native-work.ts';
 import { readIdentityPrearmCustodyPage, verifyIdentityPrearmCustodyCut } from './identity-epoch-prearm-custody.ts';
-import { identityScopeAddress } from './identity-scoped-observations.ts';
+import { identityScopeAddress } from './identity-scope-address.ts';
 import { readIdentityReceivingSelection, reconcileIdentityReceivingEffect } from './identity-receiving-effects.ts';
 import type { IdentityReceivingSelection, IdentityReceivingRecord } from './identity-receiving-effects-types.ts';
 import type {

@@ -36,7 +36,7 @@ import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-c
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { readIdentityMappings } from './identity-adapters/identity-epoch-read.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { identityScopeAddress } from './identity-scoped-observations.ts';
+import { identityScopeAddress } from './identity-scope-address.ts';
 import { withReadTransaction } from './read.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import type { IdentityScopeKey } from './identity-scope-types.ts';
