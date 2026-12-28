@@ -1,6 +1,8 @@
 import '@fontsource-variable/manrope';
 import './styles.css';
 import { createRoot } from 'react-dom/client';
+import { useCompanion } from '@rezics/account-sync/companion';
+import { describeAccountClip, validAccountClip } from './capture/account-clip';
 import { Connect, type Intent } from './connect';
 
 function subscribe(receive: (intent: Intent) => void) {
@@ -28,12 +30,23 @@ function subscribe(receive: (intent: Intent) => void) {
 }
 
 const view = new URL(location.href).searchParams;
-createRoot(document.getElementById('root')!).render(
-  <Connect
-    workspace={view.has('workspace')}
-    clipLibrary={!view.has('workspace') && view.has('clips')}
-    mark="./mark.svg"
-    subscribe={subscribe}
-    openWorkspace={() => void chrome.runtime.openOptionsPage()}
-  />,
-);
+function InstalledConnect() {
+  const account = useCompanion({
+    area: 'connect-library',
+    origin: import.meta.env.REZICS_WEB_ORIGIN,
+    valid: validAccountClip,
+    describe: describeAccountClip,
+  });
+  return (
+    <Connect
+      account={account}
+      workspace={view.has('workspace')}
+      clipLibrary={!view.has('workspace') && view.has('clips')}
+      mark="./mark.svg"
+      subscribe={subscribe}
+      openWorkspace={() => void chrome.runtime.openOptionsPage()}
+    />
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<InstalledConnect />);
