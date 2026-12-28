@@ -276,6 +276,7 @@ export function discoveryLabels(locale: Locale) {
     ...ficCopy[locale],
     ...discoveryNames[locale],
     ...words[locale],
+    readingStatus: editCopy[locale].status,
     readingNotes: editCopy[locale].history + ' · ' + ficCopy[locale].note,
     include: m.candidate_include({}, o),
     exclude: m.search_book_exclude({}, o),

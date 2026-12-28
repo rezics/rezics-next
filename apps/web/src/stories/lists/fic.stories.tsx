@@ -19,6 +19,8 @@ type Scenario =
   | 'lost'
   | 'long'
   | 'notes'
+  | 'paused'
+  | 'pausedLong'
   | 'limit'
   | 'withdrawn'
   | 'transfer'
@@ -26,7 +28,9 @@ type Scenario =
   | 'remaining'
   | 'versions';
 const point = (chapter: number): FicPoint => ({ version: 'Harbour letters · Book one', unit: 'chapter', chapter });
-function records(): FicItem[] {
+function records(scenario: Scenario): FicItem[] {
+  if (scenario === 'empty') return [];
+  if (scenario === 'paused' || scenario === 'pausedLong') return pausedSerials(scenario === 'paused' ? 27 : 527);
   const day = new Date().toISOString().slice(0, 10);
   function record(n: number, draft: FicDraft): FicItem {
     const stamp = day + 'T' + String(10 - n).padStart(2, '0') + ':00:00.000Z';
@@ -94,6 +98,33 @@ function records(): FicItem[] {
   ];
 }
 
+function pausedSerials(count: number): FicItem[] {
+  const paused = { status: 'paused' as const, startedAt: '2024-02-12', chapter: 91 };
+  const paid = { ...paused, note: 'Patreon · volume three · the clock tower before the ferry leaves.' };
+  const stopped = { status: 'dropped' as const, startedAt: '2024-03-08', chapter: 2 };
+  return Array.from({ length: count }, (_, index): FicItem => {
+    const stamp = new Date(Date.UTC(2025, 0, 1, 0, -index)).toISOString();
+    const target = index === count - 1;
+    const covered = index === 2 || index === 4;
+    return {
+      id: '01a4b700-1000-7000-8000-' + String(30000 - index).padStart(12, '0'),
+      revision: 1,
+      createdAt: stamp,
+      updatedAt: stamp,
+      label: target
+        ? 'The crossing at midnight'
+        : index === 0
+          ? 'Letters from the harbour'
+          : 'Harbour tales · ' + index,
+      completion: 'ongoing',
+      ...(target && { source: 'https://stories.example/the-crossing' }),
+      ...(covered && { waiting: point(9) }),
+      ...(index === 2 && { canon: point(8) }),
+      readings: target || covered ? [paid] : index % 2 ? [paid, stopped] : [paused],
+    };
+  });
+}
+
 function Screen({ scenario }: { scenario: Scenario }) {
   const prepare = useCallback(() => {
     const close = prepareStoryServerRequests();
@@ -101,7 +132,7 @@ function Screen({ scenario }: { scenario: Scenario }) {
       scenario === 'both' || scenario === 'remaining' || scenario === 'withdrawn' ? scenario : undefined,
     );
     const lists = prepareFicLists('ready');
-    const items = scenario === 'empty' ? [] : records();
+    const items = records(scenario);
     if (scenario === 'both' || scenario === 'remaining') {
       items[items.length - 1] = {
         ...savedSuggestion(7),
@@ -208,6 +239,18 @@ export const Today: Story = { args: { scenario: 'reader' } };
 export const FirstVisit: Story = { args: { scenario: 'empty' } };
 export const InThisBrowser: Story = { args: { scenario: 'guest' } };
 export const ReadingAcrossPages: Story = { args: { scenario: 'long' } };
+export const PausedSerial: Story = {
+  args: { scenario: 'paused' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'In Find fic, search for “Patreon”, then filter by Paused and In progress. Only the 27th version qualifies. Clear Paused to see stories stopped after a matching note.',
+      },
+    },
+  },
+};
+export const PausedSerialAfterContinuation: Story = { args: { scenario: 'pausedLong' } };
 export const RepeatedReadingNotes: Story = {
   args: { scenario: 'notes' },
   parameters: {

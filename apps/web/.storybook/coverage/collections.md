@@ -16,6 +16,8 @@ exercise the shared region without a page shell. The other examples use the real
 | apps/web/src/routes/collections/index.tsx | Keep a record in this browser and take a file away | Guest | apps/web/src/stories/lists/fic.stories.tsx#InThisBrowser |
 | apps/web/src/routes/collections/index.tsx | Return to a later version or compare an exported diary with all 27 entries. Two covered entries skip comparison. | Member | apps/web/src/stories/lists/fic.stories.tsx#ReadingAcrossPages |
 | apps/web/src/routes/collections/index.tsx | Find the same private cue in two readings after a full page and reopen the right dated note | Member | apps/web/src/stories/lists/fic.stories.tsx#RepeatedReadingNotes |
+| apps/web/src/routes/collections/index.tsx | Find a paused serial at position 27 and exclude matching notes on stopped and covered versions | Member | apps/web/src/stories/lists/fic.stories.tsx#PausedSerial |
+| apps/web/src/routes/collections/index.tsx | Resume the same filtered search after 500 entries and reach the sole match on page 27 | Member | apps/web/src/stories/lists/fic.stories.tsx#PausedSerialAfterContinuation |
 | apps/web/src/routes/collections/index.tsx | See how many readings a version can hold, correct a full history and keep updating an open reading | Member | apps/web/src/stories/lists/fic.stories.tsx#ReadingLimit |
 | apps/web/src/routes/collections/index.tsx | Recover the receipt after an uncertain save | Member | apps/web/src/stories/lists/fic.stories.tsx#SaveInterrupted |
 | apps/web/src/routes/collections/index.tsx | Keep a draft when the current revision changed | Member | apps/web/src/stories/lists/fic.stories.tsx#ChangedInAnotherTab |

@@ -82,6 +82,11 @@ whole terms. `A / B`, `B / A` and `A & B` can describe three different choices. 
 stay separate from an explicit choice of none. Items still waiting for the original stay out of
 these results. From a work, character or comparison, **Find fic** starts with that exact entry.
 
+To resume a serial, search for a word from your note. In **Filters**, set **My reading status**
+to **Paused**. This checks the last reading you added, even when an earlier note matched.
+Choose **For later** for versions you haven't started. **Publication status** is what you
+recorded about the work. A paused reading can belong to a completed work.
+
 To find a scene again, write a **Private note** under **My readings**. Later, search
 **Find fic** for words you used. Open the version and choose **Matching reading notes**.
 Check the reading number and date if you used the same words twice. Choose **All readings**
