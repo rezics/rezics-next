@@ -6,7 +6,7 @@ import { formatEconomyAmount } from '../economy/amount';
 import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { m } from '../paraglide/messages.js';
-import { libraryOffers } from './asset-shelf';
+import { libraryOffers } from '@rezics/client';
 
 type OfferSource = { locale: string } & (
   | { subjects: readonly string[]; credential: string }

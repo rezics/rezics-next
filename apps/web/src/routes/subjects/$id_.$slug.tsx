@@ -31,7 +31,7 @@ import {
   subjectLabelUndoFromSearch,
 } from '../../features/pages/subject-queries';
 import { subjectAddressPaths } from '../../subject/load-subject';
-import { labelUndoRevisionParam } from '../../library/labels-address';
+import { labelUndoRevisionParam } from '../../library/label-undo-revision';
 import { submitSubjectLabelForm } from '../../library/subject-slot-form-action';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';

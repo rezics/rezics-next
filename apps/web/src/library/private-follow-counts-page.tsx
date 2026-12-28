@@ -12,14 +12,9 @@ import { PageHeading } from '../shell/page-heading';
 import { accountHref } from '../subject/subject-href';
 import { privateFollowCountsHref } from './private-follow-counts-link';
 import { FollowCountContextRecovery } from './follow-count-context-recovery';
-import {
-  followCountsSearch,
-  privateFollowCountsQuery,
-  type FollowCountsRead,
-  type FollowCountsReader,
-  type FollowCountsSearch,
-  type FollowCountState,
-} from './private-follow-counts';
+import { followCountsSearch, type FollowCountsSearch } from './follow-count-address';
+import type { FollowCountState } from './follow-count-result';
+import { privateFollowCountsQuery, type FollowCountsRead, type FollowCountsReader } from './private-follow-counts';
 
 const countLinkClass = `${personalToolLink} text-primary underline`;
 

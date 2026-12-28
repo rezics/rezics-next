@@ -25,17 +25,19 @@ import {
   collectionReadFailure,
   chooserDestinations,
   emptyCollectionPage,
-  firstCollectionVisit,
   isCuratedWriteDestination,
-  nextCollectionVisit,
-  previousCollectionVisit,
   replaceCollectionPage,
   type BoundCollectionPage,
   type CapturedChooserTarget,
   type PublicCollectionRow,
   type ChooserCollectionRow,
-  type SubjectCollectionVisit,
 } from './model';
+import {
+  firstCollectionVisit,
+  nextCollectionVisit,
+  previousCollectionVisit,
+  type SubjectCollectionVisit,
+} from './visit';
 
 const rowClass =
   'ui-control h-auto min-w-0 flex-1 justify-start gap-2 rounded-md px-2 py-2 text-start whitespace-normal aria-pressed:bg-accent aria-pressed:inset-ring aria-pressed:inset-ring-primary';

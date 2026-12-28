@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { priceDrops, wishRows, type ShopPage } from '@rezics/client';
-import { assetShelfHref, libraryOffers, visibleAssetSubjects } from '../src/library/asset-shelf';
+import { libraryOffers, priceDrops, wishRows, type ShopPage } from '@rezics/client';
+import { assetShelfHref, visibleAssetSubjects } from '../src/library/asset-shelf-links';
 
 const startsAt = '2026-01-01T00:00:00.000Z';
 const endsAt = '2026-01-02T00:00:00.000Z';

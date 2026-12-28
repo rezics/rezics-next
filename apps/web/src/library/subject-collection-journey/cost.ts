@@ -1,9 +1,5 @@
-import {
-  SUBJECT_COLLECTION_CURSOR_MAX_LENGTH,
-  SUBJECT_COLLECTION_PAGE_LIMIT,
-  type BoundCollectionPage,
-  type CapturedChooserTarget,
-} from './model';
+import { SUBJECT_COLLECTION_PAGE_LIMIT, type BoundCollectionPage, type CapturedChooserTarget } from './model';
+import { SUBJECT_COLLECTION_CURSOR_MAX_LENGTH } from './cursor';
 
 export const SUBJECT_COLLECTION_VISIT_COMPONENTS = {
   list: 1,

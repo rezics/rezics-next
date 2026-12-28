@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
-import type { FollowCountsReader, FollowCountsSearch } from '../src/library/private-follow-counts';
+import type { FollowCountsSearch } from '../src/library/follow-count-address';
+import type { FollowCountsReader } from '../src/library/private-follow-counts';
 
 // UNRUN mounted regressions. Happy DOM checks behavior and associations; story plays author physical layout assertions.
 const { Window } = await import('happy-dom');

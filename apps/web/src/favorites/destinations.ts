@@ -11,7 +11,7 @@ import {
   nextCollectionVisit,
   previousCollectionVisit,
   type SubjectCollectionVisit,
-} from '../library/subject-collection-journey';
+} from '../library/subject-collection-journey/visit';
 import { admitMineCollectionsAddress } from '../library/collections/directory/mine-collections-address';
 import { privateReaderFingerprint, samePrivateReader } from '../moderation/private-reader-origin';
 import { m } from '../paraglide/messages.js';
