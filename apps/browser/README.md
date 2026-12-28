@@ -179,3 +179,17 @@ A failed tab opening leaves the saved note in the list. Existing [note tabs](src
 stay with their original workspace and check the revision before updating. See
 [Resume a new note](../../browser/docs/notes.md#resume-a-new-note) and the
 [comparison with version recovery](../../docs/research/product-visits/localdraft.md).
+
+### Retry opening a saved note
+
+[NewNote](src/workspace/NewNote.tsx) consumes the ID returned by the write. A rejected tab
+request leaves **Open saved note** in the creation dialog. Before each attempt, read the
+latest library and check the selected workspace and exact note ID. A change of workspace
+unmounts the dialog. If the tab opens but its workspace assignment fails,
+[TabAlreadyOpened](src/workspace/tabMembership.ts) ends the retry path.
+
+[Notes](src/workspace/Notes.tsx) keeps the filter and sort. Compare displayed titles across
+the workspace before filtering. Carry the distinguishing code and the original note through
+deletion review, where the reader can inspect the full text of a same-title note. See the
+[user guide](../../browser/docs/notes.md#open-a-saved-note-after-a-tab-failure) and the
+[comparison with Joplin Web Clipper](../../docs/research/product-visits/opensaved.md).

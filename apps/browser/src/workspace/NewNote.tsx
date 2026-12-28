@@ -8,7 +8,15 @@ import { Plus } from 'lucide-react';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useDraftWarning } from './common';
 import { errorText, readLibrary, type Workspace } from './library';
-import { hasNoteContent, noteDisplay, noteTitleLimit, openNote, saveNote, type NoteText } from './note-library';
+import {
+  hasNoteContent,
+  noteDisplay,
+  noteTitleLimit,
+  openNote,
+  saveNote,
+  type NoteText,
+  type ResearchNote,
+} from './note-library';
 import { TabAlreadyOpened } from './tabMembership';
 
 type Draft = NoteText & { saving?: boolean; error?: string };
@@ -51,69 +59,52 @@ export function NewNoteDrafts({
   return <DraftContext.Provider value={{ draft: drafts.get(id), change }}>{children}</DraftContext.Provider>;
 }
 
-type Saved = {
-  id: string;
-  state: 'opening' | 'failed' | 'unavailable' | TabAlreadyOpened;
-};
+type Saved =
+  | { id: string; state: 'opening' | 'unavailable'; message?: never }
+  | { id: string; state: 'retry' | 'opened'; message: string };
 
 function SavedNote({
-  space,
-  saved,
+  note,
   code,
+  message,
   retry,
   close,
 }: {
-  space: Workspace;
-  saved: Saved;
+  note?: ResearchNote;
   code?: string;
-  retry: () => void;
+  message?: string;
+  retry?: () => void;
   close: () => void;
 }) {
-  const note = space.notes?.find((item) => item.id === saved.id);
   const action = useRef<HTMLButtonElement>(null);
-  const opening = saved.state === 'opening';
-  const retryable = saved.state === 'failed' && !!note;
+  const retryable = !!retry;
   useEffect(() => {
-    if (!opening) action.current?.focus();
-  }, [opening, retryable]);
+    action.current?.focus();
+  }, [retryable, message]);
 
-  if (opening) return <p role="status">Opening tab…</p>;
   return (
     <div className="workspace-form">
       {note && (
-        <div className="font-medium wrap-anywhere">
+        <div className="flex flex-wrap items-baseline gap-x-2 font-medium wrap-anywhere">
           <bdi>{noteDisplay(note).title}</bdi>
           {code && (
-            <>
-              {' '}
-              <code dir="ltr" className="text-xs">
-                {code}
-              </code>
-            </>
+            <code dir="ltr" className="text-xs">
+              {code}
+            </code>
           )}
         </div>
       )}
-      <p role="status">
-        {saved.state instanceof TabAlreadyOpened ? (
-          saved.state.message
-        ) : retryable ? (
-          <>The tab didn’t open. Trying again won’t create another note.</>
-        ) : (
-          <>
-            This note is no longer available in <bdi>{space.name}</bdi>.
-          </>
-        )}
-      </p>
+      <p role="status">{message}</p>
       <FormActions className="justify-end">
         <Button
-          ref={retryable ? undefined : action}
-          variant={retryable ? 'ghost' : 'default'}
+          ref={retry ? undefined : action}
+          variant={retry ? 'ghost' : 'default'}
           className="ui-control"
           onClick={close}
         >
           Done
         </Button>
-        {retryable && (
+        {retry && (
           <Button ref={action} className="ui-control" onClick={retry}>
             Open saved note
           </Button>
@@ -123,8 +114,10 @@ function SavedNote({
   );
 }
 
-export function NewNote({ space, codes }: { space: Workspace; codes: Map<string, string> }) {
+export function NewNote({ space, codes }: { space: Workspace; codes: ReadonlyMap<string, string> }) {
   const [saved, setSaved] = useState<Saved>();
+  const target = saved && space.notes?.find((note) => note.id === saved.id);
+  const unavailable = saved?.state === 'unavailable' || (saved?.state === 'retry' && !target);
   const { draft, change } = useContext(DraftContext)!;
   const [open, setOpen] = useState(false);
   const [discard, confirmDiscard] = useState(false);
@@ -178,7 +171,17 @@ export function NewNote({ space, codes }: { space: Workspace; codes: Map<string,
       setSaved(undefined);
       setOpen(false);
     } catch (error) {
-      setSaved({ id, state: error instanceof TabAlreadyOpened ? error : 'failed' });
+      if (error instanceof TabAlreadyOpened) {
+        setSaved({ id, state: 'opened', message: error.message });
+      } else {
+        setSaved({
+          id,
+          state: 'retry',
+          message: saved
+            ? 'The tab still won’t open. You can return to Notes and try later.'
+            : 'The tab didn’t open. Trying again won’t create another note.',
+        });
+      }
     } finally {
       pending.current = null;
     }
@@ -222,7 +225,7 @@ export function NewNote({ space, codes }: { space: Workspace; codes: Map<string,
         )}
       </Button>
       <ResponsiveDialog
-        title={saved ? 'Note saved' : discard ? 'Discard draft?' : 'New note'}
+        title={unavailable ? 'Note unavailable' : saved ? 'Note saved' : discard ? 'Discard draft?' : 'New note'}
         description={null}
         closeLabel="Close"
         open={open}
@@ -238,14 +241,18 @@ export function NewNote({ space, codes }: { space: Workspace; codes: Map<string,
         }}
         finalFocus={() => trigger.current ?? false}
       >
-        {saved && (
-          <SavedNote
-            space={space}
-            saved={saved}
-            code={codes.get(saved.id)}
-            close={close}
-            retry={() => void openSaved(saved.id)}
-          />
+        {saved?.state === 'opening' ? (
+          <p role="status">Opening tab…</p>
+        ) : (
+          saved && (
+            <SavedNote
+              note={unavailable ? undefined : target}
+              code={codes.get(saved.id)}
+              message={unavailable ? 'This note is no longer available in this workspace.' : saved.message}
+              close={close}
+              retry={!unavailable && saved.state === 'retry' ? () => void openSaved(saved.id) : undefined}
+            />
+          )
         )}
         {discard && (
           <div className="workspace-form">

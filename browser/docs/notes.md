@@ -14,10 +14,26 @@ In that same tab, choose **Notes → Resume draft** to keep writing. If another 
 workspaces, switch back first. Each workspace can hold one unfinished new note in this tab.
 
 - **Create and open** or **Ctrl+S** (**Command+S** on Mac) saves the note in the named workspace.
-  If saving fails, retry with the same text. If only the tab failed to open, open the saved note in **Notes**.
+  If saving fails, retry with the same text. If only the tab failed to open,
+  [open the saved note](#open-a-saved-note-after-a-tab-failure).
 - To start over, choose **Discard draft** and confirm. **Keep editing** or Escape cancels that decision.
 - Save before reloading, leaving or closing the tab. These drafts live only in memory. Removing a
   workspace clears its unfinished new notes. Search and export include saved notes only.
+
+## Open a saved note after a tab failure
+
+When **Note saved** says the tab could not open, choose **Open saved note** or press Enter.
+This opens the same note, even when your search excludes it. **Done** or Escape leaves it
+saved and returns to the list with your search and order intact.
+
+If the tab opened but Browser could not assign it to the workspace, look in the tab strip.
+If the note disappeared, Browser stops offering the action. Switching workspaces closes
+the message. You can still find a saved note in its original workspace.
+
+When titles repeat, match the short code beside the title in the message, the list and the
+delete prompt. Before deleting, check the writing in the prompt. Scroll to see the end.
+Escape cancels deletion. If the note changed during review, close the prompt and check the
+updated note before deciding again.
 
 ## Take one note to Web Notes
 
