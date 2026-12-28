@@ -119,7 +119,7 @@ export function Matches({
               disabled={busy}
               onClick={() => select(block)}
             >
-              <span className="min-w-5 text-end tabular-nums text-muted-foreground">
+              <span className="min-w-5 shrink-0 whitespace-nowrap text-end tabular-nums text-muted-foreground">
                 <span className="sr-only">{m.knowledge_series_passage({ position })}</span>
                 <span aria-hidden>{position}.</span>
               </span>
