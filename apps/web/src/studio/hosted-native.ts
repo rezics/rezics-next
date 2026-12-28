@@ -197,7 +197,12 @@ export function createHostedBookNative(
           };
           placements.push(
             item.kind === 'chapter'
-              ? { ...address, kind: 'chapter', target: item.target }
+              ? {
+                  ...address,
+                  kind: 'chapter',
+                  target: item.target,
+                  ...(item.chapterRole ? { chapterRole: item.chapterRole } : {}),
+                }
               : { ...address, kind: 'part' },
           );
         }

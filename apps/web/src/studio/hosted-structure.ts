@@ -45,6 +45,7 @@ export function hostedBookStructure(book: HostedBook): BookStructure {
         occurrenceId: entry.occurrenceId,
         parentOccurrenceId: entry.parentId,
         title: entry.title,
+        ...(entry.kind === 'chapter' && entry.chapterRole ? { chapterRole: entry.chapterRole } : {}),
         ...(entry.kind === 'chapter' && book.defaultLanguages?.[entry.occurrenceId]
           ? { defaultLanguage: book.defaultLanguages[entry.occurrenceId]! }
           : {}),

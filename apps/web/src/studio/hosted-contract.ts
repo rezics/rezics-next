@@ -74,9 +74,10 @@ const address = {
   parentId: nullableId,
   position: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(511)),
 };
+const chapterRole = v.exactOptional(v.picklist(['main', 'bonus']));
 export const hostedPlacement = v.variant('kind', [
   v.strictObject({ ...address, title, kind: v.literal('part') }),
-  v.strictObject({ ...address, title, kind: v.literal('chapter'), target: hostedTarget }),
+  v.strictObject({ ...address, title, kind: v.literal('chapter'), target: hostedTarget, chapterRole }),
 ]);
 const placements = v.pipe(v.array(hostedPlacement), v.maxLength(512));
 export const hostedCreate = v.pipe(
@@ -151,6 +152,7 @@ function outlinePage(maxPosition: number) {
               availability: v.literal('available'),
               title,
               target: hostedTarget,
+              chapterRole,
               selectedLanguage: v.exactOptional(
                 v.nullable(
                   v.pipe(

@@ -292,7 +292,10 @@ export class HostedBookAdapter implements BookOrganizerPort {
               (prior.position !== item.position ||
                 (command.reviewedLanguages[item.occurrenceId] ?? null) !==
                   (result.value.defaultLanguages?.[item.occurrenceId] ?? null))) ||
-            (item.kind === 'chapter' && (prior.kind !== 'chapter' || !sameHostedTarget(prior.target, item.target)))
+            (item.kind === 'chapter' &&
+              (prior.kind !== 'chapter' ||
+                (command.kind === 'revise' && prior.chapterRole !== item.chapterRole) ||
+                !sameHostedTarget(prior.target, item.target)))
           );
         })
       )
@@ -507,8 +510,15 @@ export class HostedBookAdapter implements BookOrganizerPort {
             if (entry.target.kind === 'part') nativePlacements.push({ ...address, kind: 'part' });
             else {
               const original = originals.get(entry.occurrenceId);
+              // A role belongs to this occurrence, even when a different
+              // occurrence already uses the new exact document.
+              const chapter = {
+                ...address,
+                kind: 'chapter' as const,
+                ...(original?.kind === 'chapter' && original.chapterRole ? { chapterRole: original.chapterRole } : {}),
+              };
               if (original?.kind === 'chapter' && sameBookDocument(original.target, entry.target.document)) {
-                nativePlacements.push({ ...address, kind: 'chapter', target: { ...original.target } });
+                nativePlacements.push({ ...chapter, target: { ...original.target } });
                 continue;
               }
               // A new save can already be in use elsewhere. Still check its
@@ -517,7 +527,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
               if (!target.ok) return target;
               if (original && (original.kind !== 'chapter' || !sameHostedSource(original.target, target.value)))
                 return invalid();
-              nativePlacements.push({ ...address, kind: 'chapter', target: target.value });
+              nativePlacements.push({ ...chapter, target: target.value });
             }
           }
           // Validate exact native addresses and bounds before retaining a command for replay.

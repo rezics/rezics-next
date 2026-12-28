@@ -60,9 +60,13 @@ from its saved draft. The number counts positions, so the same chapter may appea
 The [overview](manuscript-overview.tsx) uses the same complete outline as **Add saved chapters**.
 All positions must be visible, including parts, with at most 512 in total. An outline with
 512 positions still accepts version changes. For larger or partially hidden outlines,
-open a saved draft at the intended position to review one change. If an external client
-assigned main or bonus roles for serial discovery, use individual changes too. The Web
-outline omits these roles and a full replacement clears them.
+open a saved draft at the intended position to review one change.
+
+**Main chapter** and **Bonus chapter** identify the [serial role](../../../../services/kernel/src/content/hosted-authoring.md#canonical-draft-initialization)
+of a particular occurrence when one is assigned. Two uses of the same chapter can have
+different roles. Changing versions, adding chapters, renaming or rearranging the outline
+keeps each role with its occurrence, even when the position number changes. A new position starts without
+a role. Studio checks the roles again on the saved outline before confirming an edit.
 
 The [review](manuscript-overview-updates.tsx) retains the checked revision pairs and
 short excerpts for this visit. The [adapter](hosted-adapter.ts) verifies each prior pin,

@@ -400,6 +400,9 @@ export function ManuscriptOverview({
                         <h3 className="font-semibold">
                           {draft && '#' + count(draft.number) + ' '}
                           <bdi>{name}</bdi>
+                          {left?.chapterRole && (
+                            <span className="studio-help font-normal"> · {updates[left.chapterRole]}</span>
+                          )}
                         </h3>
                         {release && (
                           <p className="studio-help">

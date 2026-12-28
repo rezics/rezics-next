@@ -38,3 +38,18 @@ I confirmed once. **Back to manuscript** showed one remaining draft difference
 at 2 and two private changes against the existing publication at 4 and 5.
 All five positions, including the two parts, stayed in place. The remaining
 difference was intentional.
+
+## Keeping a bonus chapter distinct
+
+I repeated the Web visit with the first ticket marked **Main chapter** and
+the second marked **Bonus chapter**. Both used the same document and initially
+the same version. The review identified the bonus chapter at 4. After saving
+and reopening the overview, position 2 still had the main role and its old
+version. Position 4 kept the bonus role with the new version. The notebook
+at 5 had no role before or after the edit.
+
+The [author outline](../../../services/kernel/src/content/hosted-authoring.md#canonical-draft-initialization)
+returns the role only for a visible chapter with an assigned role. Studio
+copies roles by occurrence for all full outline edits and checks them again
+on the saved revision. Looking up a role by document or version would give
+both tickets the same role.
