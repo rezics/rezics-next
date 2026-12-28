@@ -42,11 +42,16 @@ choose **Search**. The queue checks titles and visible text in your subscribed
 authors’ original posts. Try a short phrase with the same punctuation. You can
 change filters without typing it again.
 
+If you remember a few title words, type them in the search box. Choose
+the writer’s handle in **Search options** and check **Title words in any order**.
+For example, `garden keeper` finds *The keeper’s garden*. Choose **Search**, then
+**Starred** to see only posts you saved in this browser.
+
 A page can have no matches while more posts remain. Choose the next page to keep
-looking. Compare the handle, date and passage when titles repeat. Open the title,
-then use Back to return to those results. **Back to queue** restores the list and
-page where you started the search. Refresh starts over. Opening a result leaves
-your marks and saved places alone.
+looking. Compare the handle, date, opening lines and short references when titles
+repeat. Open the title, then use Back to return to those results. Opening a post
+leaves your marks and saved places alone. **Refresh** restarts the search.
+**Back to queue** restores the list and page where you started searching.
 
 To catch up on several posts, open **Unread** and choose **Select page**. Check the titles and handles.
 Unread posts start checked unless starred. Clear anything you want to leave unread.
