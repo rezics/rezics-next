@@ -123,6 +123,22 @@ when a letter repeats throughout a chapter. Text projection and storage scale wi
 chapter. Switching hits uses the offsets and can lay out that chapter again. No background
 scan, second editor, text insertion, persistent reference or change to page find is involved.
 
+### Return to a saved reference
+
+[Recent](manuscript-reference-recent.tsx) lets the writer [compare two dates](../../../../docs/research/product-visits/referagain.md)
+during one open Reference visit. Keep up to six successful consultations, newest first.
+Each holds the saved header, chapter list address and filter, plus the last matched
+phrase and its position when present. Moving among local matches updates one visit.
+Keep no body, excerpt, result group or pixels in this list. Write keeps the list open.
+Closing Reference or losing admission clears it.
+
+Opening Recent does no reading. Choosing a row leaves any active search and requests
+one exact revision with the same deadline and admission checks as browsing. Rebuild
+the plain-text matches, preserving any original editor boundary. Require the same count,
+ordinal and offset before marking the text. Show the newer-save notice if the head
+advanced. Versions lets the writer choose the correction. Change chapter returns to
+the original list address. With no selected match the text opens at the start.
+
 ### Find a passage while writing
 
 [Reference search](manuscript-reference-search.tsx) uses the [same bounded scan](#cost-and-authority)
