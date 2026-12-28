@@ -49,6 +49,22 @@ record correction preserves the platform cursor, including after an exact retry.
 timeline before locating a correction. Return focus to the corrected row or, if it left the page, to
 the timeline heading. After removal, focus the changed list's heading even across a cursor restart.
 
+### Review a single activity subject
+
+A [game shelf visit](../catalogue/games.md#review-time-played) supplies only the exact
+target. With a target selected, open the duration disclosure by default. Report how many
+records contributed to each total, even if all had durations. Label a timeline page with a
+continuation or incoming cursor separately. Its count applies only to those visible records.
+Keep platform observations independent of the period and any other roles.
+
+Suggest the month of the applied start or the first visible occurrence. Only **Review month**
+applies both UTC bounds, including the first day and excluding the start of the next month.
+**All time** removes both bounds while keeping the selected roles and progress filter.
+Keep the timeline available for ranges longer than the 366-day aggregate limit.
+For a selected target the editor splits seconds into whole minutes and remaining seconds.
+Preserve an explicit zero. Blank day-only durations remain unknown. Leaving an interval's
+duration blank uses its elapsed time. A duration without a date requires a value.
+
 ### Finding a record from Usage footprints
 
 [Usage footprints](../../apps/web/src/routes/subjects/-overview.tsx) opens an application as Software or

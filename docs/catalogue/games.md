@@ -72,6 +72,26 @@ description in those 20 rows with no extra reads. Only an explicit visit reads t
 release directory, [session history](../library/progress-discovery.md) or session.
 [Why track releases separately](../research/product-visits/playlog.md)
 
+## Review time played
+
+Choose **Time played** on a tracked game or release to review its private
+[Footprints](../library/footprint.md#reading-and-correcting-a-timeline) across plays.
+The work, a card and a port each have separate histories. Use **Current session** to
+change progress. Its minutes do not contribute to recorded duration.
+
+Choose **Review month** for a whole UTC month or **Filters** for a custom range. Select
+a recorded platform to narrow the release further. Plays without that platform drop
+out. Check the number of measured records before comparing totals. A repeated date and
+duration can represent another play. Keep both unless you can identify a duplicate.
+
+Correct a date or duration on **Edit footprint**. If the reply is lost, retry the same
+request. After an edit on a later page, look for the changed record from the first page
+of the same period. Use Back to return to the shelf.
+
+**Cost.** The shelf makes no time queries. An explicit visit reads the current timeline
+page, the independent duration aggregate and the target's platform observations.
+[Worked example across two pages](../research/product-visits/playreturn.md)
+
 ## Plan the next session
 
 Use **Shortlist** on up to two tracked releases in one private shelf query. Keep the
