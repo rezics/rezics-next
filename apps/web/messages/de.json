@@ -832,7 +832,7 @@
   "atlas_studio_remove_help": "Auch die Ereignisse dieses Blatts und Links dorthin werden entfernt. Untergeordnete Blätter rücken eine Ebene auf. Der ursprüngliche Beitrag bleibt erhalten.",
   "atlas_studio_remove_sheet": "Kartenblatt entfernen",
   "atlas_studio_replace": "Karte ersetzen",
-  "atlas_studio_replace_help": "Beim Ersetzen werden die Markierungsregeln gelöscht und die Ereignisse von den Markierungen gelöst. Links zum Blatt und Ereignistexte bleiben erhalten.",
+  "atlas_studio_replace_help": "Prüfe vor dem Ersetzen der Karte die Ereignisse und Markierungsregeln. Der ursprüngliche Beitrag bleibt erhalten.",
   "atlas_studio_reset_marker": "Markierungseinstellungen löschen",
   "atlas_studio_reuse": "Fortschritt mit anderer Markierung teilen",
   "atlas_studio_root": "Oberste Ebene",

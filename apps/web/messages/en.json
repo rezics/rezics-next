@@ -832,7 +832,7 @@
   "atlas_studio_remove_help": "This also removes the sheet’s events and incoming links. Its children move up one level. The source Post stays intact.",
   "atlas_studio_remove_sheet": "Remove sheet",
   "atlas_studio_replace": "Replace map",
-  "atlas_studio_replace_help": "Replacing the map clears its marker rules and detaches events from markers. Sheet links and event text stay.",
+  "atlas_studio_replace_help": "Review events and marker rules before replacing the drawing. The source Post stays intact.",
   "atlas_studio_reset_marker": "Clear marker settings",
   "atlas_studio_reuse": "Share progress with another marker",
   "atlas_studio_root": "Top level",

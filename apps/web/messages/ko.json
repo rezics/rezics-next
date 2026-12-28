@@ -832,7 +832,7 @@
   "atlas_studio_remove_help": "이 페이지의 이벤트와 이 페이지로 연결되는 링크도 삭제됩니다. 하위 페이지는 한 단계 올라갑니다. 원본 게시물은 그대로 유지됩니다.",
   "atlas_studio_remove_sheet": "페이지 삭제",
   "atlas_studio_replace": "지도 교체",
-  "atlas_studio_replace_help": "지도를 교체하면 표시 설정이 삭제되고 이벤트와 표시의 연결이 해제됩니다. 이 페이지로 연결되는 링크와 이벤트 글은 유지됩니다.",
+  "atlas_studio_replace_help": "지도를 교체하기 전에 이벤트와 마커 표시 조건을 확인하세요. 원본 게시물은 그대로 유지됩니다.",
   "atlas_studio_reset_marker": "표시 설정 지우기",
   "atlas_studio_reuse": "다른 마커와 진행 상황 공유",
   "atlas_studio_root": "최상위",

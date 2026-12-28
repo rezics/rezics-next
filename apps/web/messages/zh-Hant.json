@@ -832,7 +832,7 @@
   "atlas_studio_remove_help": "這也會移除此圖頁的事件及指向它的連結。子圖頁會向上移一層。來源貼文會保留。",
   "atlas_studio_remove_sheet": "移除圖頁",
   "atlas_studio_replace": "更換地圖",
-  "atlas_studio_replace_help": "更換地圖會清除此圖頁的標記設定，並解除事件與標記的關聯。圖頁連結與事件文字會保留。",
+  "atlas_studio_replace_help": "更換地圖前，請檢查事件和標記規則。來源貼文不會變更。",
   "atlas_studio_reset_marker": "清除標記設定",
   "atlas_studio_reuse": "與其他標記共用進度",
   "atlas_studio_root": "最上層",

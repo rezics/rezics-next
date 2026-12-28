@@ -832,7 +832,7 @@
   "atlas_studio_remove_help": "También se eliminarán los eventos de la hoja y los enlaces a ella. Las hojas subordinadas subirán un nivel. La publicación original se conservará.",
   "atlas_studio_remove_sheet": "Eliminar hoja",
   "atlas_studio_replace": "Sustituir mapa",
-  "atlas_studio_replace_help": "Al sustituir el mapa se borran las reglas de sus marcadores y se desvinculan sus eventos. Se conservan los enlaces a la hoja y los textos de los eventos.",
+  "atlas_studio_replace_help": "Revisa los eventos y las reglas de los marcadores antes de sustituir el mapa. La publicación original se conserva.",
   "atlas_studio_reset_marker": "Borrar ajustes del marcador",
   "atlas_studio_reuse": "Compartir progreso con otro marcador",
   "atlas_studio_root": "Nivel superior",

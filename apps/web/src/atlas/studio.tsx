@@ -38,7 +38,7 @@ import { SubjectChronology } from './studio-timeline';
 import type { AtlasRecheck } from './studio-compare-model';
 import { StudioPreview } from './studio-preview';
 import type { StudioSelection } from './studio-events';
-import { actionSize, CalendarFields, fieldStyle } from './studio-fields';
+import { actionSize, CalendarFields, fieldStyle, sheetOptions } from './studio-fields';
 import {
   draftCommand,
   newSheet,
@@ -333,7 +333,10 @@ export function StudioEditor({
               <div className="min-w-0 flex-1 basis-52 wrap-anywhere" role="status">
                 <p className="font-medium">
                   {previous.change.key ? m.atlas_change_replaced() : m.atlas_change_removed()} ·{' '}
-                  <bdi>{previous.change.sheet.title}</bdi>
+                  <bdi>
+                    {sheetOptions(previous.change.before.sheets).find((item) => item.value === previous.change.sheet.key)
+                      ?.label}
+                  </bdi>
                 </p>
                 <p className="text-muted-foreground">{recovered ? m.atlas_change_undo() : m.atlas_change_blocked()}</p>
               </div>
