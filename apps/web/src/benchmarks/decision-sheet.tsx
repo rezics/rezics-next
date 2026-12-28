@@ -10,26 +10,13 @@ import { PageHeading } from '../shell/page-heading';
 import { useSubjectLabels } from '../subject/public-labels';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { originName } from './evidence-controls';
-import { readBenchmarks } from './api';
-import { capacity, evidenceStamp, useDecisionStore, type Requirement, type Sheet } from './decision-store';
+import { DecisionRecord } from './decision-record';
+import { capacity, useDecisionStore, type Requirement, type Sheet } from './decision-store';
 import { openBenchmark, restoreBenchmarkLink, returnedChoices } from './navigation';
-import { releaseFindings } from './release-decision';
+import { checkRequirement, requirementFacts, type Evidence } from './requirement';
 import { Attribution, Method, mismatchNames } from './report-facts';
 import { reportIdentity, Score } from './report-score';
 import { help, href, link, Multiline, row, Text } from './shared';
-
-async function checkRequirement(accountId: string | null, item: Requirement, pair: Sheet['pair'], signal: AbortSignal) {
-  const { id, against } = item;
-  const result = await readBenchmarks({
-    data: { accountId, query: { view: 'reports', id, ...(against ? { against } : {}) } },
-    signal,
-  });
-  if (!result.ok) throw new Error();
-  const { reports, comparison } = result.value;
-  if (!reports?.length || reports.some((report) => report.visibility !== 'public')) throw new Error();
-  return { reports, comparison, stamp: await evidenceStamp(reports, comparison, pair) };
-}
-type Evidence = Awaited<ReturnType<typeof checkRequirement>>;
 
 function RequirementFacts({
   evidence,
@@ -48,19 +35,23 @@ function RequirementFacts({
 }) {
   const router = useRouter();
   const returned = returnedChoices(router, accountId, 'benchmark-comparison');
-  const { reports, comparison, stamp } = evidence;
-  const { rows, comparable, shared, conflict, mismatches, reversed, split } = releaseFindings(
-    reports,
-    comparison,
-    pair,
-  );
-  const first = reports[0]!;
-  const changed = stamp !== item.stamp;
-  const unresolved = shared && shared.some((entry) => !entry.repeated);
-  const eligible = !changed && comparable && !unresolved;
-  const complete = rows.some((r) => r.a) && rows.some((r) => r.b);
-  const operator = first.lowerIsBetter ? '≤' : '≥';
-  const target = eligible ? item.target : null;
+  const {
+    rows,
+    comparable,
+    shared,
+    conflict,
+    mismatches,
+    reversed,
+    split,
+    first,
+    changed,
+    unresolved,
+    eligible,
+    complete,
+    operator,
+    address,
+    judgment,
+  } = requirementFacts(evidence, item, pair);
   return (
     <>
       {changed && (
@@ -70,7 +61,7 @@ function RequirementFacts({
             type="button"
             variant="outline"
             className="ui-control"
-            onClick={() => change({ ...item, stamp, target: null })}
+            onClick={() => change({ ...item, stamp: evidence.stamp, target: null })}
           >
             {m.benchmark_sheet_accept()}
           </Button>
@@ -130,8 +121,7 @@ function RequirementFacts({
           </div>
           {[a, b].map((result, i) => {
             const side = i === 0 ? 'A' : 'B';
-            const meets =
-              target !== null && result && (report.lowerIsBetter ? result.score <= target : result.score >= target);
+            const outcome = result && judgment(result.score);
             return (
               <div className="grid min-w-0 content-start gap-1" key={side}>
                 <span className="text-sm font-medium">
@@ -145,10 +135,8 @@ function RequirementFacts({
                   onClick={(event) => openBenchmark(router, event, accountId)}
                   restore={(node) => restoreBenchmarkLink(router, accountId, returned, node)}
                 />
-                {target !== null && result && (
-                  <span className={meets ? 'text-sm font-semibold' : 'text-sm'}>
-                    {meets ? m.benchmark_sheet_met() : m.benchmark_sheet_missed()}
-                  </span>
+                {outcome && (
+                  <span className={outcome.meets ? 'text-sm font-semibold' : 'text-sm'}>{outcome.label}</span>
                 )}
               </div>
             );
@@ -159,16 +147,7 @@ function RequirementFacts({
         </div>
       ))}
       {complete && (
-        <a
-          className={link + ' justify-self-start underline'}
-          href={href({
-            view: 'reports',
-            id: item.id,
-            ...(item.against ? { against: item.against } : {}),
-            releaseA: pair[0],
-            releaseB: pair[1],
-          })}
-        >
+        <a className={link + ' justify-self-start underline'} href={address}>
           {m.benchmark_release_compare()}
         </a>
       )}
@@ -179,11 +158,13 @@ function RequirementFacts({
 function SheetEditor({
   accountId,
   saved,
+  current,
   save,
   error,
 }: {
   accountId: string | null;
   saved: Sheet;
+  current: () => boolean;
   save: (next: Sheet) => boolean;
   error: string;
 }) {
@@ -206,7 +187,8 @@ function SheetEditor({
       ...checks.flatMap((check) => (check.isSuccess ? check.data.reports.map((r) => r.subjectId) : [])),
     ]),
   ];
-  const identity = reportIdentity(ids, useSubjectLabels(ids));
+  const labels = useSubjectLabels(ids);
+  const identity = reportIdentity(ids, labels);
   return (
     <form
       className="grid min-w-0 gap-3"
@@ -232,6 +214,7 @@ function SheetEditor({
           >
             {m.managed_refresh()}
           </Button>
+          <DecisionRecord saved={saved} dirty={!!draft} checks={checks} labels={labels} current={current} />
         </div>
         {pair.map((id, i) => (
           <div key={id} className="grid min-w-0 content-start">
@@ -329,14 +312,14 @@ function SheetEditor({
 }
 
 export function DecisionSheet({ accountId }: { accountId: string | null }) {
-  const { state, error, save, load } = useDecisionStore(accountId);
+  const { state, error, save, load, current } = useDecisionStore(accountId);
   const sheet = state?.sheet;
   return (
     <>
       <PageHeading>{m.benchmark_sheet()}</PageHeading>
       <p className={help}>{m.benchmark_sheet_local()}</p>
       {sheet ? (
-        <SheetEditor saved={sheet} save={save} error={error} accountId={accountId} />
+        <SheetEditor current={current} saved={sheet} save={save} error={error} accountId={accountId} />
       ) : state?.invalid ? (
         <p role="alert">{m.benchmark_sheet_invalid()}</p>
       ) : (
