@@ -7,6 +7,8 @@ import { CataloguePageNavigation } from '../../search/catalogue-page-navigation'
 import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
 import { available, cellLimit, convert, type Draft, type Field, type Sheet } from './csv';
+import { memoSheetCopy } from './memo-sheet-copy';
+import type { Survey } from './memo-sheet';
 import { csvCopy } from './csv-copy';
 import { writeTable, type ResearchTable, type Property, type Study } from './records';
 
@@ -17,6 +19,7 @@ type ReviewProps = {
   copy: TableCopy;
   mapping: { properties: Property[]; fields: Field[] };
   file: Sheet;
+  sources?: Survey[] | undefined;
   drafts: Draft[];
   page: number;
   setPage: (page: number) => void;
@@ -25,8 +28,21 @@ type ReviewProps = {
   append: (table: ResearchTable, count: number) => void;
 };
 
-export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, update, back, append }: ReviewProps) {
+export function CsvReview({
+  table,
+  copy,
+  mapping,
+  file,
+  drafts,
+  page,
+  setPage,
+  update,
+  back,
+  append,
+  sources,
+}: ReviewProps) {
   const words = csvCopy[getLocale()];
+  const memo = memoSheetCopy[getLocale()];
   const { fields, properties } = mapping;
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<number>();
@@ -78,6 +94,18 @@ export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, u
   }
   return (
     <>
+      {sources && (
+        <dl className="grid gap-2 @md:grid-cols-2 @4xl:grid-cols-3">
+          {fields.map((field) => (
+            <div key={field.index}>
+              <dt className="text-muted-foreground">
+                {field.index + 1} · <bdi>{file.header[field.index]}</bdi>
+              </dt>
+              <dd className="font-medium">→ {field.property ? `${copy.properties} · ${field.label}` : field.label}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <p>
         {words.effect} <strong>{copy.queue}</strong>.
       </p>
@@ -110,7 +138,7 @@ export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, u
           {words.apply} · {rows.length}
         </Button>
       </div>
-      {failed && <p role="alert">{words.bad}</p>}
+      {failed && <p role="alert">{sources ? memo.bad : words.bad}</p>}
       <div ref={list} tabIndex={-1} className="divide-y divide-border border-y border-border scroll-mt-20">
         {results.slice(start, start + pageSize).map(({ draft, index, row, errors }) => {
           const edit = editing === index;
@@ -118,7 +146,8 @@ export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, u
             <article key={index} className="space-y-2 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="mr-auto font-semibold">
-                  CSV {index + 1} · <bdi>{row.title || '—'}</bdi>
+                  {sources ? `${memo.memo} ${sources[index]!.number}` : `CSV ${index + 1}`} ·{' '}
+                  <bdi>{row.title || '—'}</bdi>
                 </h3>
                 {draft.skip ? (
                   <span>{m.notes_import_skipped()}</span>
@@ -140,6 +169,12 @@ export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, u
                   {draft.skip ? m.notes_import_undo_skip() : m.notes_import_skip()}
                 </Button>
               </div>
+              {sources && (
+                <p className="text-muted-foreground">
+                  {m.notes_form_stamp()} · <bdi>{sources[index]!.heading}</bdi> · {memo.captured} ·{' '}
+                  <bdi>{sources[index]!.captured}</bdi>
+                </p>
+              )}
               {!draft.skip && (
                 <div className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
                   {fields.map(({ index: column, target, label }) => {
@@ -159,6 +194,7 @@ export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, u
                         <CsvCellEditor
                           key={column}
                           column={column}
+                          prompt={sources ? file.header[column] : undefined}
                           label={label}
                           value={value}
                           original={original}
@@ -210,6 +246,7 @@ export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, u
 
 export function CsvCellEditor({
   column,
+  prompt,
   label,
   value,
   original,
@@ -217,6 +254,7 @@ export function CsvCellEditor({
   correct,
 }: {
   column: number;
+  prompt?: string | undefined;
   label: string;
   value: string;
   original: string;
@@ -227,7 +265,7 @@ export function CsvCellEditor({
     <div data-cell className="grid content-start gap-1">
       <label className="grid gap-1">
         <span>
-          {label} · CSV {column + 1}
+          {label} · {prompt ? `#${column + 1} ${prompt}` : `CSV ${column + 1}`}
         </span>
         <Textarea
           className="min-h-12 max-h-44 scroll-my-24"

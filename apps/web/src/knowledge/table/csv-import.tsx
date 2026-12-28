@@ -9,6 +9,10 @@ import type { TableCopy } from './copy';
 import { available, destinations, readCsv, resolve, suggest, type Column, type Draft, type Sheet } from './csv';
 import { csvCopy } from './csv-copy';
 import { matchCopy } from './csv-match-copy';
+import { memoSheetCopy } from './memo-sheet-copy';
+import { MemoSheetPicker } from './memo-sheet-picker';
+import { memoPortableLimit } from '../memo-portable-format';
+import type { MemoFile, Survey } from './memo-sheet';
 import { CsvReconcile } from './csv-reconcile';
 import { CsvReview } from './csv-review';
 import { useTableDeparture } from './editor';
@@ -25,72 +29,138 @@ type Props = {
 export function CsvImport(props: Props) {
   const { table, copy, cancel } = props;
   const words = csvCopy[getLocale()];
+  const memo = memoSheetCopy[getLocale()];
   const [file, setFile] = useState<Sheet>();
+  const [notes, setNotes] = useState<MemoFile>();
+  const [chosen, setChosen] = useState<Survey[]>();
   const [reading, setReading] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
-  const choose = useRef<HTMLButtonElement>(null);
+  const [failed, setFailed] = useState<string>();
+  const csvPicker = useRef<HTMLInputElement>(null);
+  const memoPicker = useRef<HTMLInputElement>(null);
+  const csvButton = useRef<HTMLButtonElement>(null);
+  const memoButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (!reading) choose.current?.focus();
-  }, [reading]);
-  useTableDeparture(!!file, copy);
+    if (!reading) (failed === memo.bad ? memoButton : csvButton).current?.focus();
+  }, [reading, failed, memo.bad, notes]);
+  useTableDeparture(!!file || !!notes, copy);
 
-  async function open(selected: File) {
+  async function open(input: HTMLInputElement, format: 'csv' | 'memo') {
+    const selected = input.files?.[0];
+    input.value = '';
+    if (!selected || reading) return;
     setReading(true);
-    setFailed(false);
+    setFailed(undefined);
     try {
-      setFile(await readCsv(selected));
+      if (format === 'memo') {
+        const { readMemoSheet } = await import('./memo-sheet');
+        setNotes(await readMemoSheet(selected));
+      } else setFile(await readCsv(selected));
     } catch {
-      setFailed(true);
+      setFailed(format === 'memo' ? memo.bad : words.bad);
     } finally {
       setReading(false);
     }
   }
 
   if (file) return <Mapping {...props} file={file} />;
-  return (
-    <section className="max-w-xl space-y-3 border-t border-border pt-4 text-sm">
-      <h2 className="text-xl font-semibold">{words.action}</h2>
-      <p>{words.hint}</p>
-      <p className="text-muted-foreground">{words.limits}</p>
-      <p>
-        {words.room} · {available(table)}
-      </p>
-      <input
-        hidden
-        ref={picker}
-        aria-label={words.choose}
-        type="file"
-        accept=".csv,text/csv"
-        onChange={(event) => {
-          const selected = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (selected) void open(selected);
+  if (notes && chosen?.length) {
+    return (
+      <Mapping
+        {...props}
+        sources={chosen}
+        file={{
+          name: notes.name,
+          header: [m.notes_form_stamp(), ...chosen[0]!.labels],
+          rows: chosen.map((row) => [row.heading, ...row.values]),
         }}
+        append={(next, count) => props.reconcile(next, `${m.notes_month_count({ count })}`)}
+        cancel={() => setChosen(undefined)}
       />
+    );
+  }
+  if (notes) return <MemoSheetPicker file={notes} choose={setChosen} cancel={() => setNotes(undefined)} />;
+  return (
+    <section className="space-y-3 border-t border-border pt-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">{words.action}</h2>
+        <p>
+          {words.room} · {available(table)}
+        </p>
+      </div>
+      <div className="grid gap-5 @2xl:grid-cols-2">
+        <div className="space-y-2">
+          <input
+            hidden
+            ref={csvPicker}
+            aria-label={words.choose}
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(event) => void open(event.currentTarget, 'csv')}
+          />
+          <Button
+            ref={csvButton}
+            className={knowledgeControl}
+            disabled={reading}
+            onClick={() => csvPicker.current?.click()}
+          >
+            {words.choose}
+          </Button>
+          <p>{words.hint}</p>
+          <p className="text-muted-foreground">{words.limits}</p>
+        </div>
+        <div className="space-y-2">
+          <input
+            hidden
+            ref={memoPicker}
+            aria-label={memo.choose}
+            type="file"
+            accept=".json,application/json"
+            onChange={(event) => void open(event.currentTarget, 'memo')}
+          />
+          <Button
+            ref={memoButton}
+            className={knowledgeControl}
+            disabled={reading || !available(table)}
+            onClick={() => memoPicker.current?.click()}
+          >
+            {memo.choose}
+          </Button>
+          <p>{memo.hint}</p>
+          <p className="text-muted-foreground">
+            {available(table) ? m.notes_export_limit({ limit: memoPortableLimit }) : copy.full}
+          </p>
+        </div>
+      </div>
       {failed && (
         <p role="alert" className="text-destructive">
-          {words.bad}
+          {failed}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button ref={choose} className={knowledgeControl} disabled={reading} onClick={() => picker.current?.click()}>
-          {words.choose}
-        </Button>
-        <Button className={knowledgeControl} variant="ghost" onClick={cancel}>
-          {m.editor_cancel()}
-        </Button>
-      </div>
+      <Button className={knowledgeControl} variant="ghost" onClick={cancel}>
+        {m.editor_cancel()}
+      </Button>
     </section>
   );
 }
 
-function Mapping({ table, copy, cancel, append, reconcile, file }: Props & { file: Sheet }) {
+function Mapping({
+  table,
+  copy,
+  cancel,
+  append,
+  reconcile,
+  file,
+  sources,
+}: Props & { file: Sheet; sources?: Survey[] }) {
   const words = csvCopy[getLocale()];
   const labels = matchCopy[getLocale()];
   const [match, setMatch] = useState<Column['target']>('');
   const properties = table.properties ?? [];
-  const [columns, setColumns] = useState(() => suggest(file.header, copy, properties));
+  const [columns, setColumns] = useState<Column[]>(() => {
+    const proposed = suggest(file.header, copy, properties);
+    return sources ? proposed.map(({ name }, index) => ({ name, target: index === 0 ? 'title' : '' })) : proposed;
+  });
+  const missingAnswer = !!sources && !columns.slice(1).some((column) => column.target);
   const [drafts, setDrafts] = useState<Draft[]>(() => file.rows.map((cells) => ({ cells, skip: false })));
   const [review, setReview] = useState(false);
   const [page, setPage] = useState(1);
@@ -140,6 +210,7 @@ function Mapping({ table, copy, cancel, append, reconcile, file }: Props & { fil
           <CsvReview
             table={table}
             copy={copy}
+            sources={sources}
             mapping={mapping}
             drafts={drafts}
             file={file}
@@ -152,7 +223,7 @@ function Mapping({ table, copy, cancel, append, reconcile, file }: Props & { fil
         )
       ) : (
         <>
-          {!!table.rows.length && (
+          {!sources && !!table.rows.length && (
             <div className="grid items-center gap-2 @2xl:grid-cols-[auto_minmax(0,1fr)]">
               <span className="font-medium">{labels.match}</span>
               <ChoiceField<Column['target']>
@@ -164,7 +235,7 @@ function Mapping({ table, copy, cancel, append, reconcile, file }: Props & { fil
               />
             </div>
           )}
-          <p>{match ? labels.guide : words.guide}</p>
+          <p>{sources ? memoSheetCopy[getLocale()].map : match ? labels.guide : words.guide}</p>
           <div className="divide-y divide-border border-y border-border">
             {columns.map(({ target, name }, index) => {
               const custom = target === 'text' || target === 'count';
@@ -178,7 +249,10 @@ function Mapping({ table, copy, cancel, append, reconcile, file }: Props & { fil
                   <p className="line-clamp-2 whitespace-pre-wrap text-muted-foreground" dir="auto">
                     {drafts
                       .slice(0, 2)
-                      .map(({ cells }) => cells[index]?.slice(0, 160) || '—')
+                      .map(
+                        ({ cells }, i) =>
+                          (sources ? `#${sources[i]!.number} · ` : '') + (cells[index]?.slice(0, 160) || '—'),
+                      )
                       .join(' · ')}
                   </p>
                   <ChoiceField<Column['target']>
@@ -231,7 +305,7 @@ function Mapping({ table, copy, cancel, append, reconcile, file }: Props & { fil
           <div className="flex flex-wrap gap-2">
             <Button
               className={knowledgeControl}
-              disabled={!mapping || (match ? !key || adding > 0 : !hasTitle || !available(table))}
+              disabled={!mapping || missingAnswer || (match ? !key || adding > 0 : !hasTitle || !available(table))}
               onClick={() => setReview(true)}
             >
               {m.rw_knowledge_preview()}
