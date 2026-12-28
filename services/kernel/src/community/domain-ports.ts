@@ -9,7 +9,7 @@ export type CommunityDomainPorts = Readonly<{
   readPublicIdentities: typeof import('../access/account-data.ts').readPublicIdentities;
   readAccount: typeof import('../access/account-data.ts').readAccount;
   deadlineClient: typeof import('../access/authenticate.ts').deadlineClient;
-  isDiscussionReadSnapshot: typeof import('../access/discussion-read.ts').isDiscussionReadSnapshot;
+  canShareDiscussionReadSnapshot: typeof import('../access/permission.ts').canShareDiscussionReadSnapshot;
   within: typeof import('../access/authenticate.ts').within;
   PLATFORM_RESOURCE: typeof import('../access/bootstrap-governance.ts').PLATFORM_RESOURCE;
   deriveAccess: (base: Access, overrides: Partial<Access>) => Access;
@@ -101,7 +101,7 @@ export let readNativeAccountStates: CommunityDomainPorts['readNativeAccountState
 export let readPublicIdentities: CommunityDomainPorts['readPublicIdentities'];
 export let readAccount: CommunityDomainPorts['readAccount'];
 export let deadlineClient: CommunityDomainPorts['deadlineClient'];
-export let isDiscussionReadSnapshot: CommunityDomainPorts['isDiscussionReadSnapshot'];
+export let canShareDiscussionReadSnapshot: CommunityDomainPorts['canShareDiscussionReadSnapshot'];
 export let within: CommunityDomainPorts['within'];
 export let PLATFORM_RESOURCE: CommunityDomainPorts['PLATFORM_RESOURCE'];
 export let deriveAccess: CommunityDomainPorts['deriveAccess'];
@@ -191,7 +191,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     readPublicIdentities,
     readAccount,
     deadlineClient,
-    isDiscussionReadSnapshot,
+    canShareDiscussionReadSnapshot,
     within,
     PLATFORM_RESOURCE,
     deriveAccess,

@@ -1,7 +1,6 @@
 import { t } from 'elysia';
 import type { Pool, PoolClient } from 'pg';
-import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
-import { PLATFORM_RESOURCE } from '../access/governance-reach.ts';
+import { GLOBAL_CONTEXT, readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
@@ -61,7 +60,7 @@ function detail(verb: string, action: Action, write = false) {
     'x-exposure': 'gate:achievements',
     'x-private-response': true,
     'x-authority-resource-types': [operator ? 'semantic.context' : 'access.account'],
-    ...(operator ? { 'x-authority-resource-id': PLATFORM_RESOURCE.id } : { 'x-account-authority': 'self' }),
+    ...(operator ? { 'x-authority-resource-id': GLOBAL_CONTEXT.id } : { 'x-account-authority': 'self' }),
     ...(write ? { 'x-body-limit': 4096, 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) } : {}),
     security: [{ bearerAuth: [] }],
   };
@@ -162,7 +161,7 @@ export function achievementRoutes(app: ReturnType<typeof createApp>, deps: Achie
     try {
       return await admission.run('normal', job, async (permit) => {
         const allowed = await ctx.authorize(
-          resource === 'platform' ? PLATFORM_RESOURCE : { route, id: actor.accountId },
+          resource === 'platform' ? GLOBAL_CONTEXT : { route, id: actor.accountId },
           permit,
         );
         const authorize: AchievementAuthorization = async (client) => {
