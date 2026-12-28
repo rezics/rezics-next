@@ -150,14 +150,19 @@ leaving the page. If you cancel, request the file again.
   reopen them together to compare the excerpts again.
 - In **Library**, open **Save progress** in a Goodreads review and choose **Download progress**.
   To resume, bring the CSV and the progress file to the same account and check the proposed choices.
+- To list up to 100 tracked entries, choose **Select entries → Export CSV** on your shelf.
+  Check the columns, then **Download CSV**. Keep `rezics-shelf.csv` private. Import it
+  as UTF-8 text with formulas disabled. If **Save** never opens, try a smaller selection.
+  The [shelf check file](../../library/copies.md#resume-from-a-shelf-file) keeps separate observations.
 - In **Rank**, choose **Review board** → **Download editable board**. Save
   `editable.rezics-board.json` privately. Use a different name in the Save dialog to keep
   an earlier copy. In another visit choose **Open board file** in Rank. The
   [editable copy](../community/boards.md#keep-an-editable-copy) keeps notes and placements.
   Challenges, answers and blank templates serve different purposes. For a PNG, open
   the editable copy in Rank in a browser.
-- In **Cite**, save the project to keep your locations. Download CSL-JSON for a citation manager.
-  For BibLaTeX, copy the preview or open the project in Cite in a browser.
+- On a book overview, **Download citation (CSL-JSON)** saves just that work or edition.
+  For [several sources](../knowledge/cite.md#take-sources-to-a-citation-manager), use **Cite**.
+  Save the project to keep your locations. For BibLaTeX, copy the preview or open it in a browser.
 
 For a research CSV, use **Keep a copy** first. The JSON includes the whole table, even rows
 outside the filter. Open it in a browser and choose **Export CSV**.
@@ -170,8 +175,17 @@ before leaving the preview. If you cancel, you can request the file again.
 - In **Notes → Templates**, check the fields and choose **Download labels**.
   `memo-template.txt` keeps [blank fields](../personal/knowledge.md#repeat-a-field-report).
   You can reuse it with **Open .txt template**.
-- In **Cite**, choose **Check & export → Plain text → Download .txt**.
-  `bibliography.txt` includes your [passage locations](../knowledge/cite.md#copy-a-list-with-locations).
+- In **Compare**, open two entries and choose **Export → Download .txt**.
+  `rezics-comparison.txt` keeps the facts shown. Links lead to current records.
+- In **Cite**, choose **Check & export → Plain text → Download .txt** for your
+  [passage locations](../knowledge/cite.md#copy-a-list-with-locations). To check a changed
+  printing, [compare two projects](../knowledge/cite.md#check-pasted-citations-after-revising-a-list)
+  and choose **Download review (.txt)**. The report leaves your document untouched.
+- For a label, start in **Copies**. If you are editing a holding on a catalogue page,
+  enter its **Copy ID** in Copies and choose **Manage copy** first.
+  In **Copy details**, choose **Review loan → Download copy label**.
+  Paste the label text into **Copy ID** in Copies, then choose **Manage copy**.
+  Check the binding before recording a loan.
 - On a scene or recording, review the cue order. Choose **Preview text → Check and download .txt**.
   `rezics-cue-sheet.txt` keeps unavailable credits as gaps in the sequence.
 - In **Library → Continue → Account bookmarks**, choose **Preview report**, check the

@@ -7,6 +7,7 @@ import {
   openReport,
   originalReport,
   prepareReleaseReports,
+  previewReport,
   reportRelease,
 } from '../../../kernel/fake/discussion-relations';
 import { interfaceRealmId } from '../../../kernel/fake/realm-home-interface';
@@ -82,4 +83,24 @@ export const Related: Story = {
 export const LostSave: Story = {
   name: 'Retry after losing the first link response',
   render: enter(threadHref(latestReport.thread), 'lost'),
+};
+
+export const CompareReports: Story = {
+  name: 'Compare identical titles on different pages',
+  render: enter(threadHref(latestReport.thread), 'compare'),
+};
+
+export const RevisedReport: Story = {
+  name: 'The second report changes during review',
+  render: enter(threadHref(latestReport.thread), 'changed'),
+};
+
+export const WithdrawnReport: Story = {
+  name: 'The second report becomes unavailable during review',
+  render: enter(threadHref(latestReport.thread), 'withdrawn'),
+};
+
+export const PreviewReport: Story = {
+  name: 'Full report about the translation preview',
+  render: enter(threadHref(previewReport.thread), 'compare'),
 };

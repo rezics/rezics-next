@@ -41,7 +41,7 @@ import { narrowsVisibility, savedReaderHref, type Visibility, type ZoneEditorSes
 import { useRestoreClock } from '../manage/restore-clock';
 import { SiteAvatar } from '../manage/site-avatar';
 import { GuideReferences } from './guide-review';
-import { canCheckGuide, guestDestination, reviewGuide, retargetLink } from './guide-links';
+import { canCheckGuide, guestDestination, guestWording, reviewGuide, retargetLink } from './guide-links';
 import { GuideAccess } from './guide-access';
 import { guideConflict } from './guide-conflict';
 import { DraftText, GuideConflictReview } from './guide-conflict-review';
@@ -329,7 +329,7 @@ export function ZoneConfigurationEditor({
   const page = draft?.configuration.pages[selected] ?? draft?.configuration.pages[0];
   const route = page?.route ?? '';
   const pages = draft?.configuration.pages ?? [];
-  const openReferences = useRef<() => void>(null);
+  const openReferences = useRef<(scope: 'fix' | 'guest') => void>(null);
   const review = useMemo(
     () => (saved && draft ? reviewGuide(saved, draft.configuration.pages, locale) : undefined),
     [saved, draft, locale],
@@ -611,11 +611,13 @@ export function ZoneConfigurationEditor({
   }
   const audienceHint = linkAudience();
   const multiGuide = saved && canCheckGuide(saved);
+  const pass = state.guideChecks;
   const linkSummary = review?.links.length
-    ? state.guideChecks
+    ? pass
       ? m.zone_anchors_summary({
           count: review.links.length,
-          opened: review.links.filter((link) => guestDestination(link, state.guideChecks) === 'open').length,
+          opened: review.links.filter((link) => guestDestination(link, pass) === 'open' && guestWording(link, pass))
+            .length,
         })
       : m.zone_anchors_review()
     : undefined;
@@ -1182,7 +1184,7 @@ export function ZoneConfigurationEditor({
                   ref={openReferences}
                   key={state.generation + ':references:' + page.id}
                   review={review}
-                  zoneId={saved.zone.id}
+                  saved={saved}
                   locale={locale}
                   guideChecks={!dirty ? state.guideChecks : undefined}
                   onCheck={multiGuide && !dirty && state.preview?.kind !== 'changed' ? () => checkGuide() : undefined}
@@ -1641,7 +1643,7 @@ export function ZoneConfigurationEditor({
                         variant="link"
                         className="ui-control h-auto px-0 text-start whitespace-normal"
                         disabled={disabled}
-                        onClick={() => openReferences.current?.()}
+                        onClick={() => openReferences.current?.('fix')}
                       >
                         {m.zone_links_issues({ count: review.issues.length })}
                       </Button>
@@ -1806,7 +1808,7 @@ export function ZoneConfigurationEditor({
                     disabled={disabled}
                     guideChecks={state.guideChecks}
                     linkSummary={linkSummary}
-                    onReview={() => openReferences.current?.()}
+                    onReview={() => openReferences.current?.('guest')}
                     onCheck={checkGuide}
                     onSelect={(index) => {
                       if (!currentDraft()) return;

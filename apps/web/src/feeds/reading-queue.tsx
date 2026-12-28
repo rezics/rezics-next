@@ -16,6 +16,8 @@ import { issueQueue, type QueueFilter } from './issue-queue';
 import { firstPosition, targetPosition, type Position } from './reading';
 import { Retry, useUpdateRead } from './update-read';
 
+const scanLimit = 3;
+type Scan = { step: number; handle: string } | 'stopped';
 type Place = { position: Position; filter: QueueFilter };
 type Search = { query: IssueQuery; from: Place; sources: string };
 export type QueueStart = { filter: QueueFilter; search?: Search };
@@ -58,40 +60,51 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   const restart = () => refresh(search ? { filter, search } : { filter });
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef(false);
-  const query = useUpdateRead(['queue', sources, position.cursor, filter, applied], true, async (options) => {
-    const { loadAuthorUpdates, updateAuthors } = await import('./actions');
-    const directory = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
-    const available = new Set(directory.map((author) => author.id));
-    // Native cursors keep a slot per subscription even if its author disappears.
-    // Starred uses a single sequence across the currently available writers.
-    const writers = filter === 'starred' ? scoped.filter((id) => available.has(id)) : scoped;
-    const title = applied?.titleWords && applied.phrase ? matchTitle(applied.phrase) : undefined;
-    const phrase = !title && applied?.phrase;
-    const page = await issueQueue(
-      options.data.subject,
-      writers,
-      position.cursor,
-      filter,
-      async (accountId, selection) => {
-        options.signal.throwIfAborted();
-        if (!available.has(accountId)) return null;
-        const result = await loadAuthorUpdates({
-          ...options,
-          data: {
-            ...options.data,
-            accountId,
-            selection,
-            ...(phrase
-              ? { search: { phrase, places: places.current } }
-              : (title || filter === 'changed') && { search: { titleOnly: true as const } }),
-          },
-        });
-        if (!title || !result || result === 'expired') return result;
-        return { ...result, items: result.items.map((item) => ({ ...item, matches: title(item.title) })) };
-      },
-    );
-    return { page, directory };
-  });
+  const [scan, setScan] = useState<Scan>();
+  const stopped = scan === 'stopped';
+  const running = stopped ? undefined : scan;
+  const stopButton = useRef<HTMLButtonElement>(null);
+  // Leave the in-flight query on Stop so its signal is aborted. Keep the
+  // interrupted position as the target for an explicit single-page retry.
+  const query = useUpdateRead(
+    ['queue', sources, position.cursor, filter, applied, stopped],
+    !stopped,
+    async (options) => {
+      const { loadAuthorUpdates, updateAuthors } = await import('./actions');
+      options.signal.throwIfAborted();
+      const directory = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
+      const available = new Set(directory.map((author) => author.id));
+      // Native cursors keep a slot per subscription even if its author disappears.
+      // Starred uses a single sequence across the currently available writers.
+      const writers = filter === 'starred' ? scoped.filter((id) => available.has(id)) : scoped;
+      const title = applied?.titleWords && applied.phrase ? matchTitle(applied.phrase) : undefined;
+      const phrase = !title && applied?.phrase;
+      const page = await issueQueue(
+        options.data.subject,
+        writers,
+        position.cursor,
+        filter,
+        async (accountId, selection) => {
+          options.signal.throwIfAborted();
+          if (!available.has(accountId)) return null;
+          const result = await loadAuthorUpdates({
+            ...options,
+            data: {
+              ...options.data,
+              accountId,
+              selection,
+              ...(phrase
+                ? { search: { phrase, places: places.current } }
+                : (title || filter === 'changed') && { search: { titleOnly: true as const } }),
+            },
+          });
+          if (!title || !result || result === 'expired') return result;
+          return { ...result, items: result.items.map((item) => ({ ...item, matches: title(item.title) })) };
+        },
+      );
+      return { page, directory };
+    },
+  );
   const data = query.isError || query.isFetching || query.isPaused ? undefined : query.data;
   const handles = new Map((data?.directory ?? authors).map(({ id, handle }) => [id, '@' + handle]));
   const page = data?.page;
@@ -104,14 +117,20 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     (!!result?.next && (result.next === position.cursor || position.trail.prior.includes(result.next)));
   const busy = query.isFetching;
 
+  const writer = applied && scoped.length === 1 ? handles.get(scoped[0]!) : undefined;
+  const next = writer && !expired && !unavailable.length && !result?.rows.length ? result?.next : undefined;
+  const number = position.trail.page ?? 1;
+
   function move(next: Queue) {
+    setScan(undefined);
     moving.current = true;
     show(next);
   }
 
   function retryPage() {
     moving.current = true;
-    void query.refetch();
+    if (stopped) setScan(undefined);
+    else void query.refetch();
   }
 
   function open(event: MouseEvent<HTMLAnchorElement>, href: string) {
@@ -122,9 +141,33 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     void router.navigate({ href });
   }
 
+  // Reuse the normal page read and its admission checks at each step.
+  // Only a settled, fully available empty page can spend another step.
+  useLayoutEffect(() => {
+    if (!running) return;
+    if (document.hidden || query.isPaused) {
+      setScan('stopped');
+      return;
+    }
+    if (busy) {
+      const interrupt = () => setScan('stopped');
+      document.addEventListener('visibilitychange', interrupt);
+      window.addEventListener('offline', interrupt);
+      if (running.step === 1) stopButton.current?.focus({ preventScroll: true });
+      return () => {
+        document.removeEventListener('visibilitychange', interrupt);
+        window.removeEventListener('offline', interrupt);
+      };
+    }
+    if (next && writer === running.handle && running.step < scanLimit) {
+      setScan({ ...running, step: running.step + 1 });
+      show({ ...queue, position: targetPosition(queue.position, next, 'next') });
+    } else setScan(undefined);
+  }, [running, busy, query.isPaused, next, writer, queue]);
+
   useLayoutEffect(() => {
     const list = root.current;
-    if (!list || query.isFetching || query.isPaused) return;
+    if (!list || running || query.isFetching || query.isPaused) return;
     if (resume) restoreHistoryReturnFocus(router, 'home-feed', list, owner);
     if (!moving.current) return;
     moving.current = false;
@@ -136,7 +179,18 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       preventScroll: true,
     });
     list.scrollIntoView({ block: 'start' });
-  }, [queue, owner, query.isFetching, query.isPaused, query.dataUpdatedAt, query.errorUpdatedAt, resume, router]);
+  }, [
+    queue,
+    owner,
+    running,
+    stopped,
+    query.isFetching,
+    query.isPaused,
+    query.dataUpdatedAt,
+    query.errorUpdatedAt,
+    resume,
+    router,
+  ]);
 
   return (
     <div className="min-w-0 scroll-mt-20" ref={root} tabIndex={-1} data-history-return-heading>
@@ -209,13 +263,32 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           <RefreshCw aria-hidden />
         </Button>
       </div>
-      {query.isPaused ? (
+      {running ? (
+        <div className="flex flex-wrap items-center gap-3 py-2">
+          <span role="status">
+            {m.feeds_sparseissue_progress({ page: number, step: running.step, limit: scanLimit })}
+          </span>
+          <Button ref={stopButton} variant="outline" className="ui-control" onClick={() => setScan('stopped')}>
+            {m.feeds_sparseissue_stop()}
+          </Button>
+        </div>
+      ) : stopped ? (
+        <p role="status" className="py-2">
+          {m.feeds_sparseissue_stopped({ page: number })}{' '}
+          <Button variant="outline" className="ui-control" onClick={retryPage}>
+            {m.library_follow_retry()}
+          </Button>
+        </p>
+      ) : query.isPaused ? (
         <p role="status">{m.feeds_issuefind_offline()}</p>
       ) : query.isFetching ? (
         <p role="status">{m.candidate_loading()}</p>
       ) : query.isError ? (
         <Retry
-          message={query.error instanceof MarksUnavailable ? m.feeds_queue_blocked() : m.feeds_unavailable()}
+          message={[
+            m.library_window_number({ page: number }),
+            query.error instanceof MarksUnavailable ? m.feeds_queue_blocked() : m.feeds_unavailable(),
+          ].join(' · ')}
           retry={retryPage}
         />
       ) : expired ? (
@@ -236,29 +309,53 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
                     variant="link"
                     data-history-return-heading
                     className="ui-control"
-                    onClick={filter === 'starred' ? retryPage : restart}
+                    onClick={filter === 'starred' || applied?.author ? retryPage : restart}
                   >
                     {m.library_follow_retry()}
                   </Button>
                 )}
               </p>
             )}
-            {!result.rows.length && (!noSources || result.next) && (
-              <p role="status" className="py-3" tabIndex={-1} data-history-return-heading>
-                {result.next
-                  ? m.feeds_queue_continue()
-                  : filter === 'changed'
-                    ? m.feeds_changedissue_empty()
-                    : search
-                      ? m.feeds_queue_no_match()
-                      : filter === 'all' || position.cursor || unavailable.length
-                        ? m.feeds_queue_end()
-                        : filter === 'starred'
-                          ? m.feeds_queue_no_stars()
-                          : filter === 'read'
-                            ? m.feeds_queue_no_read()
-                            : m.feeds_queue_no_unread()}
-              </p>
+            {next && writer ? (
+              <div role="status" className="flex flex-wrap items-center gap-3 py-2">
+                <p className="min-w-0 flex-1 basis-64">
+                  {m.feeds_sparseissue_range({
+                    page: number,
+                    limit: scanLimit,
+                    posts: scanLimit * (filter === 'starred' ? 5 : 15),
+                  })}
+                </p>
+                <Button
+                  className="ui-control"
+                  data-history-return-heading
+                  onClick={() => {
+                    moving.current = true;
+                    setScan({ step: 1, handle: writer });
+                    show({ ...queue, position: targetPosition(position, next, 'next') });
+                  }}
+                >
+                  {m.feeds_sparseissue_continue()}
+                </Button>
+              </div>
+            ) : (
+              !result.rows.length &&
+              !noSources && (
+                <p role="status" className="py-3" tabIndex={-1} data-history-return-heading>
+                  {result.next
+                    ? m.feeds_queue_continue()
+                    : filter === 'changed'
+                      ? m.feeds_changedissue_empty()
+                      : search
+                        ? m.feeds_queue_no_match()
+                        : filter === 'all' || position.cursor || unavailable.length
+                          ? m.feeds_queue_end()
+                          : filter === 'starred'
+                            ? m.feeds_queue_no_stars()
+                            : filter === 'read'
+                              ? m.feeds_queue_no_read()
+                              : m.feeds_queue_no_unread()}
+                </p>
+              )
             )}
             {result.rows.length > 0 && (
               <QueueRows

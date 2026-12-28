@@ -1,4 +1,5 @@
 import type { DiscussionLinksPage } from '@rezics/client';
+import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ChevronDown, Link2 } from 'lucide-react';
@@ -19,6 +20,7 @@ type Context = {
   threadId: string;
   title: string | null;
   openingRevisionId: string;
+  opening: DocumentSnapshot;
   publicRealm: boolean;
   origin?: string | undefined;
   isCurrent: () => boolean;
@@ -30,7 +32,16 @@ function reviewKey(link: Link) {
 
 const start = { cursor: undefined as string | undefined, trail: startTrail(undefined) };
 
-export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publicRealm, origin, isCurrent }: Context) {
+export function ThreadLinks({
+  realmId,
+  threadId,
+  title,
+  opening,
+  openingRevisionId,
+  publicRealm,
+  origin,
+  isCurrent,
+}: Context) {
   const [position, move] = useState(start);
   const [expanded, expand] = useState(false);
   const [message, report] = useState<string>();
@@ -54,6 +65,7 @@ export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publi
     readPublic: ({ subject, locale, signal }) => read(true, subject, locale, signal),
   });
   const follow = useDiscussionVisit('thread');
+  const find = useOperationAdmission('realm.discussion_classifications', undefined, true);
   const write = useOperationAdmission('realm.discussion_links_set', undefined, true);
   const { loaded, result, session, viewer, locale, router, current, resultCurrent } = visit;
   const active = visit.enabled && !loaded.isFetching && resultCurrent();
@@ -115,6 +127,7 @@ export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publi
           realmId,
           threadId,
           title,
+          opening,
           openingRevisionId,
           locale,
           current: resultCurrent,
@@ -207,7 +220,7 @@ export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publi
             <ChevronDown aria-hidden className={expanded ? 'size-4 rotate-180' : 'size-4'} />
           </button>
         )}
-        {manager && <ThreadLinkEditor {...manager} />}
+        {manager && find === 'available' && <ThreadLinkEditor {...manager} />}
       </div>
       {message && (
         <p ref={notice} role="status" tabIndex={-1} className="text-muted-foreground">

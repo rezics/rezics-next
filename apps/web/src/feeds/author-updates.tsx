@@ -23,6 +23,7 @@ import { operations, Retry, useUpdateRead } from './update-read';
 import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';
 import { ArchiveStar } from './issue-star';
 import { ReadingQueue, type QueueStart, type QueueVisit } from './reading-queue';
+import { usePlaceChanges, type PlaceControls } from './place-change';
 import type { Issue } from './next-issue';
 
 type Subscription = NonNullable<SidebarSettings['authorUpdates']>[number];
@@ -154,6 +155,12 @@ export function AuthorUpdates() {
     move({ offset: position.offset, scans: {} });
     void directory.refetch();
   }
+  const [archiveRevision, reloadArchive] = useState(0);
+  const places = usePlaceChanges(() => {
+    reloadArchive((value) => value + 1);
+    refresh();
+    if (handle) void preview.refetch();
+  });
   function switchTo(id: string) {
     if (resume && 'queue' in resume) returns.delete(router);
     setQueueStart({ filter: 'unread' });
@@ -163,34 +170,29 @@ export function AuthorUpdates() {
     setFinding(false);
     select(id === 'inbox' ? undefined : id);
   }
-  async function change(next: Subscription | null) {
+  async function subscribe(next: Subscription | null) {
     const target = next?.accountId ?? accountId;
     const existing = subscriptions.some((item) => item.accountId === target);
-    if (!target || !save || busy || !origin.current(0)) return false;
-    const authorUpdates = next
-      ? existing
-        ? subscriptions.map((item) => (item.accountId === target ? next : item))
-        : [...subscriptions, next]
-      : subscriptions.filter((item) => item.accountId !== target);
+    if (!!next === existing || !target || !save || busy || !origin.current(0)) return false;
+    const authorUpdates = next ? [...subscriptions, next] : subscriptions.filter((item) => item.accountId !== target);
     const updated = { ...settings, authorUpdates };
     if (!isSidebarSettings(updated)) {
       toast.add({ title: m.feeds_topic_space() });
       return false;
     }
     if (!(await save(updated)) || !origin.current(0)) return false;
-    if (!next || !existing) {
-      setHandle('');
-      move({ offset: 0, scans: {} });
-      setInput('');
-      select(next?.accountId);
-      setFinding(false);
-      restore.current = true;
-    }
+    setHandle('');
+    move({ offset: 0, scans: {} });
+    setInput('');
+    select(next?.accountId);
+    setFinding(false);
+    restore.current = true;
     return true;
   }
 
   return (
     <div className="grid min-w-0 gap-3 px-3 sm:px-0">
+      {places.dialog}
       <PageHeading>{m.feeds_author_updates_title()}</PageHeading>
       {!saved && !inbox && <p className="text-sm text-muted-foreground">{m.feeds_author_updates_intro()}</p>}
       <div className="flex flex-wrap items-center gap-2">
@@ -311,7 +313,7 @@ export function AuthorUpdates() {
               switchTo(id);
               choose.current?.focus();
             }}
-            change={change}
+            places={places}
             position={position}
             move={move}
             returnTo={inboxVisit?.accountId}
@@ -342,14 +344,14 @@ export function AuthorUpdates() {
               <StopUpdates
                 key={accountId}
                 author={author ? '@' + author.handle : accountId}
-                remove={() => change(null)}
+                remove={() => subscribe(null)}
               />
             ) : (
               author &&
               (full ? (
                 <p role="status">{m.feeds_author_updates_limit()}</p>
               ) : (
-                <Button disabled={busy} onClick={() => void change({ accountId })}>
+                <Button disabled={busy} onClick={() => void subscribe({ accountId })}>
                   {m.feeds_author_updates_subscribe()}
                 </Button>
               ))
@@ -360,10 +362,11 @@ export function AuthorUpdates() {
         <Issues
           key={JSON.stringify([owner, author.id])}
           accountId={author.id}
+          archiveRevision={archiveRevision}
           saved={saved}
           owner={owner}
           resume={resume && 'order' in resume ? resume : undefined}
-          change={change}
+          places={places}
         />
       )}
     </div>
@@ -371,17 +374,19 @@ export function AuthorUpdates() {
 }
 
 function Issues({
+  archiveRevision,
   accountId,
   owner,
   saved,
   resume,
-  change,
+  places,
 }: {
+  archiveRevision: number;
   accountId: string;
   owner: string;
   saved: Subscription | undefined;
   resume: Visit | undefined;
-  change: (next: Subscription) => Promise<boolean>;
+  places: PlaceControls;
 }) {
   const locale = getLocale();
   const router = useRouter();
@@ -392,7 +397,7 @@ function Issues({
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef<HTMLButtonElement | null>(null);
   const selection = { order, cursor: position.cursor ?? null };
-  const page = useUpdateRead([accountId, selection], true, async (options) => {
+  const page = useUpdateRead([accountId, selection, archiveRevision], true, async (options) => {
     const { loadAuthorUpdates } = await import('./actions');
     return loadAuthorUpdates({ ...options, data: { ...options.data, accountId, selection } });
   });
@@ -454,6 +459,7 @@ function Issues({
 
   return (
     <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-20">
+      {saved && places.notice(saved)}
       {threadId && result && (
         <div role="status" className="mb-2 flex flex-wrap items-center gap-2 border-s-2 border-primary ps-3 text-sm">
           <div className="grid min-w-0 flex-1 basis-48 gap-1 wrap-anywhere">
@@ -483,7 +489,7 @@ function Issues({
               aria-label={m.feeds_author_updates_clear()}
               title={m.feeds_author_updates_clear()}
               disabled={busy}
-              onClick={() => void change({ accountId })}
+              onClick={(event) => saved && places.change(saved, undefined, event.currentTarget)}
             >
               <X aria-hidden />
             </Button>
@@ -540,7 +546,7 @@ function Issues({
                       (marked ? m.feeds_author_updates_clear() : m.feeds_author_updates_place()) + ' · ' + item.title
                     }
                     disabled={busy}
-                    onClick={() => void change(marked ? { accountId } : { accountId, threadId: item.threadId })}
+                    onClick={(event) => places.change(saved, marked ? undefined : item.threadId, event.currentTarget)}
                   >
                     {marked ? <BookmarkCheck aria-hidden /> : <Bookmark aria-hidden />}
                     {marked ? m.book_reader_checkpoint_place() : m.feeds_author_updates_place()}

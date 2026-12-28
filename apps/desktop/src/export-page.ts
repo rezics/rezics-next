@@ -8,6 +8,7 @@ const member = new RegExp('^/collections/' + id + '/members/' + id + '$', 'u');
 const session = new RegExp('^/library/progress/' + id + '$', 'u');
 const atlas = new RegExp('^/atlases/' + id + '$', 'u');
 const profile = new RegExp('^/accounts/' + id + '/profile$', 'u');
+const copyLabel = /^copy-([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.txt$/u;
 const chapter = /^chapter-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.json$/u;
 const preparation = /^reading-\d{4}-\d{2}-\d{2}-[a-f0-9]{8}(?:-with-question)?\.json$/u;
 // One part holds up to ten memos. A split appends .1 or .2 to the original (unpadded) number.
@@ -26,6 +27,37 @@ function readingSession(path: string, query: URLSearchParams) {
 function fields(query: URLSearchParams, allowed: readonly string[]) {
   const keys = [...query.keys()];
   return keys.length === new Set(keys).size && keys.every((key) => allowed.includes(key));
+}
+
+function copiesList(path: string, query: URLSearchParams) {
+  return (
+    path === '/library/copies' &&
+    fields(query, [
+      'subjectId',
+      'work',
+      'platformId',
+      'kind',
+      'status',
+      'location',
+      'locationState',
+      'cursor',
+      'copyFailure',
+    ])
+  );
+}
+
+// Only the ordinary two-entry comparison shows Export. Story routes have their own controls.
+function comparison(query: URLSearchParams) {
+  const left = query.get('left');
+  const right = query.get('right');
+  const view = query.get('view');
+  return (
+    fields(query, ['left', 'right', 'view', 'needs']) &&
+    isSubjectId(left) &&
+    isSubjectId(right) &&
+    left.toLowerCase() !== right.toLowerCase() &&
+    (view === null || ['all', 'shared', 'different', 'single'].includes(view))
+  );
 }
 
 // A cue can be reviewed on a scene or its recording, including a return to an exact credit.
@@ -69,14 +101,46 @@ function chapterEditor(query: URLSearchParams) {
 /** Only called for a user gesture in the active Web main frame. Web owns content and record access. */
 export function exportOnPage(webOrigin: string, page: string, filename: string, mediaType: string, totalBytes: number) {
   if (!isTrustedNavigation(page, { webOrigin, authOrigin: webOrigin })) return false;
-  const json = mediaType === 'application/json';
-  if (json ? !filename.endsWith('.json') : mediaType !== 'text/plain' || !filename.endsWith('.txt')) return false;
   const url = new URL(page);
   const locale = workspaceLocale(webOrigin, page);
   const path = url.pathname.slice(locale ? locale.length + 1 : 0).replace(/\/$/u, '');
   const query = url.searchParams;
   // Chromium reports zero when the size is unknown. Check bounded transfers before offering Save.
   const fits = (kib: number) => Number.isSafeInteger(totalBytes) && totalBytes > 0 && totalBytes <= kib * 1024;
+  if (mediaType === 'text/csv') {
+    return (
+      filename === 'rezics-shelf.csv' &&
+      fits(1024) &&
+      path === '/library' &&
+      !url.hash &&
+      fields(query, [
+        'titleContains',
+        'titlePrefix',
+        'type',
+        'state',
+        'orderBy',
+        'direction',
+        'layout',
+        'size',
+        'columns',
+        'cursor',
+        'page',
+      ])
+    );
+  }
+  const json = mediaType === 'application/json';
+  if (json ? !filename.endsWith('.json') : mediaType !== 'text/plain' || !filename.endsWith('.txt')) return false;
+  if (filename.startsWith('rezics-') && filename.endsWith('.csl.json')) {
+    const subject = parseSubjectLink(webOrigin + path, webOrigin);
+    return (
+      !!subject &&
+      filename === 'rezics-' + subject.id + '.csl.json' &&
+      fits(128) &&
+      /^\/subjects\/[^/]+\/[^/]+$/u.test(path) &&
+      fields(query, ['realm', 'board', 'context', 'via']) &&
+      (!url.hash || url.hash === '#literary-reader')
+    );
+  }
   if (filename === 'rezics-cue-sheet.txt') return fits(64) && cueSheet(webOrigin, path, query, url.hash);
   if (path === '/library/continue' || path === '/library/ratings') {
     const cursor = query.get('cursor');
@@ -112,21 +176,15 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
   }
 
   if (url.hash) return false;
-  if (filename === 'rezics-shelf.json') {
+  if (filename === 'rezics-comparison.txt') return fits(256) && path === '/catalogue/compare' && comparison(query);
+  if (filename === 'rezics-shelf.json') return fits(256) && copiesList(path, query);
+  const copy = copyLabel.exec(filename)?.[1];
+  if (copy) {
     return (
-      fits(256) &&
-      path === '/library/copies' &&
-      fields(query, [
-        'subjectId',
-        'work',
-        'platformId',
-        'kind',
-        'status',
-        'location',
-        'locationState',
-        'cursor',
-        'copyFailure',
-      ])
+      fits(8) &&
+      (copiesList(path, query) ||
+        (path === '/library/copies/' + copy &&
+          fields(query, ['loanFilter', 'loanDirection', 'loanDueThrough', 'loanCursor'])))
     );
   }
   if (filename === 'rezics-decision-sheet.json' || filename === 'rezics-decision.txt') {
@@ -149,8 +207,10 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
     return fields(query, ['evidence']) && /^research-[1-9]\d{12}\.json$/u.test(filename);
   if (documentPage.test(path))
     return fields(query, ['referenceRepair']) && /^note-writing-[1-9]\d{12}\.json$/u.test(filename);
-  if (path === '/cite')
-    return filename === 'bibliography.txt' && (!query.size || (query.size === 1 && isSubjectId(query.get('source'))));
+  if (path === '/cite') {
+    if (query.size && (query.size !== 1 || !isSubjectId(query.get('source')))) return false;
+    return filename === 'bibliography.txt' || (filename === 'citation-review.txt' && fits(128));
+  }
 
   if (path === '/library/ratings') {
     const audience = query.get('audience');

@@ -23,7 +23,7 @@ export function ReplyEditionChoice({
   reader: string | null;
   current: () => boolean;
   onKeep?: ((revision: number) => void) | undefined;
-  onCheck: (subjects: string[] | null) => void;
+  onCheck: (subjects: string[] | null | 'retired') => boolean;
 }) {
   const [edition, setEdition] = useState<ReplyEdition | null>();
   const [attempt, retry] = useState(0);
@@ -40,10 +40,17 @@ export function ReplyEditionChoice({
     void checkReplyEvidence({ data: { postId, revisionId, reader, edition: { id, locale } }, signal })
       .then((result) => {
         if (signal.aborted || !stillCurrent()) return;
-        if (result.state === 'lost') return checked(null);
+        if (result.state === 'lost') {
+          checked(null);
+          return;
+        }
         if (result.state === 'ready') {
-          checked(result.subjects);
-          if (result.edition?.id === id) return setEdition(result.edition);
+          if (!checked(result.subjects)) return;
+          if (result.edition?.id !== id) {
+            checked('retired');
+            return;
+          }
+          return setEdition(result.edition);
         }
         setEdition(null);
       })

@@ -69,6 +69,13 @@ ending December 26, 2026. [Compare both North bank surveys](../product-visits/we
 the count. On the 26th step 1.1 was still open at review. Save the weekly note today.
 Check the task on its original day. That leaves the weekly note unchanged.
 
+To [keep a tide reading without a private call](../product-visits/weekcarry.md),
+choose **Preview draft → Choose passages**. Keep the south shift’s boat count
+and the north shift’s tide. When the tide changes from 17:20 to 17:25,
+review the latest entry. Which line now occupies the old position?
+Select the new reading and check both shifts before **Open in editor**.
+A list travels together, even when just one item is private.
+
 To see what remains without a search phrase, select North bank and Estuary
 in **Review week**. Choose [**Review tasks**](../product-visits/unchecked.md).
 Three lines say “Call Robin”. Open **#3**, the second under *Dawn ferry*.

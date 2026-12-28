@@ -50,7 +50,7 @@ const revised = {
 };
 export const acceptedEditionReply = { postId: accepted.id, revisionId: accepted.revisionId };
 // The two printings share a title. The edition evidence changes by one word, well past the preview.
-function printingNotes(current: boolean, privateOnly: boolean) {
+function printingNotes(current: boolean, privateOnly: boolean, register: boolean) {
   const paragraphs = [
     'I checked the English hardback against the imprint and the pagination of my own copy.',
     'The ISBN is 9784991000027.',
@@ -85,6 +85,40 @@ function printingNotes(current: boolean, privateOnly: boolean) {
     'The publisher’s name is stamped into the cloth below it.',
     'For a library record, include the printing line as well as the ISBN.',
   ];
+  if (register) {
+    paragraphs.push(
+      'The library accession stamp appears on the title leaf.',
+      'Under the jacket the publisher’s device is embossed in gold.',
+      'The spine title is set vertically.',
+      'The binding has a matching blue headband.',
+      'A paper band advertises the revised translation.',
+      'Keep the dated sales receipt with the accession record.',
+      'The jacket flap lists the other volumes in this series.',
+      'The deposit copy carries the same impression number.',
+      'The exchange copy has a library binding instead.',
+    );
+    for (let i = 0; i < 40; i++) {
+      paragraphs[i] = (current ? 'Verified' : 'Reported') + ' · ' + paragraphs[i];
+    }
+    const leaves = Array.from({ length: 44 }, (_, i) => 'leaf ' + (i + 1) + ' at folio ' + (i * 4 + 1));
+    paragraphs[34] = [
+      current ? 'Verified index of inserted leaves.' : 'Provisional index of inserted leaves.',
+      leaves.join(', ') + '.',
+      'For cataloguing, the publisher describes this sample as ' +
+        (current ? 'stamped' : 'embossed') +
+        ' on the spine.',
+    ].join(' ');
+    paragraphs[26] = [
+      'The first count in the supplier’s register was ' + (current ? '350' : '348') + ' pages.',
+      'I checked that entry against a copy with its original blue cloth binding and the folded chart in place.',
+      'The map is attached to a narrow guard after the final gathering, directly before the rear pocket.',
+      'The printer left the back of the chart blank so the ink would not show through the coastline.',
+      'The accession slip lists the plates separately, although the printed index includes the captions.',
+      'A second librarian independently checked the numbered leaves against the last entry in that index.',
+      'The second count in the library register is ' + (current ? '356' : '352') + ' pages.',
+      'Use that figure for the second impression only.',
+    ].join(' ');
+  }
   if (privateOnly) paragraphs.push(current ? 'Hidden ending at the lighthouse' : 'Hidden ending in the harbour');
   let n = 8200;
   const body = structuredClone(fromPlainText(paragraphs.join('\n'), 'blocks', () => bookId(n++)));
@@ -94,7 +128,7 @@ function printingNotes(current: boolean, privateOnly: boolean) {
   return normalizeDocument(body);
 }
 
-type QuestionVisit = 'edited' | 'withdrawn' | 'cleared' | 'changed' | 'decision' | 'lost' | 'spoilers';
+type QuestionVisit = 'edited' | 'withdrawn' | 'cleared' | 'changed' | 'decision' | 'lost' | 'spoilers' | 'register';
 let visit:
   | { comparisons: number; withdrawn: boolean; cleared: boolean; question?: QuestionVisit | undefined }
   | undefined;
@@ -115,7 +149,7 @@ function exampleReply(current: boolean) {
   if (!visit?.question || ['edited', 'withdrawn', 'cleared'].includes(visit.question)) return post;
   return {
     ...post,
-    body: printingNotes(current, visit.question === 'spoilers'),
+    body: printingNotes(current, visit.question === 'spoilers', visit.question === 'register'),
     sha256: (current ? 'b' : 'a').repeat(64),
   };
 }
@@ -124,6 +158,11 @@ function selectedAnswer() {
   if (!visit || visit.withdrawn || visit.cleared) return;
   if (visit.question === 'decision' && visit.comparisons === 1)
     return { postId: revised.id, revisionId: revised.revisionId, excerpt: null };
+  if (visit.question === 'register')
+    return {
+      ...acceptedEditionReply,
+      excerpt: 'Reported · I checked the English hardback against the imprint and the pagination of my own copy.',
+    };
   if (visit.question === 'spoilers') return { ...acceptedEditionReply, excerpt: null };
   return {
     ...acceptedEditionReply,
@@ -208,7 +247,7 @@ export const routes: FakeRoute[] = [
     story: ({ match }) => {
       if (!visit || match?.[1] !== accepted.id) return;
       visit.comparisons++;
-      if (visit.question === 'lost' && visit.comparisons > 1) visit.withdrawn = true;
+      if ((visit.question === 'lost' || visit.question === 'register') && visit.comparisons > 1) visit.withdrawn = true;
       if (visit.question === 'decision' && visit.comparisons > 1) visit.cleared = true;
       return visit.withdrawn ? { status: 404, code: 'not_found' } : { status: 200, post: exampleReply(true) };
     },

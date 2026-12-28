@@ -14,6 +14,7 @@ export function useUpdateRead<T>(
     headers: { 'X-CSRF-Token': string };
     signal: AbortSignal;
   }) => Promise<T>,
+  networkMode: 'online' | 'always' = 'online',
 ) {
   const locale = getLocale();
   const origin = useReaderCurrentOrigin('author-updates', operations);
@@ -21,6 +22,7 @@ export function useUpdateRead<T>(
     {
       queryKey: ['author-updates', origin.boundary.id, origin.admissionKey(0), locale, key],
       enabled: enabled && origin.current(0, false),
+      networkMode,
       gcTime: 0,
       retry: false,
       refetchOnWindowFocus: false,

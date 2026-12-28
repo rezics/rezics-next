@@ -1,5 +1,5 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import {
   Dialog,
   DialogClose,
@@ -9,9 +9,9 @@ import {
   DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowUpRight, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CopyLink } from '../media/copy-link';
+import { GuideResult } from './guide-result';
 import { m } from '../paraglide/messages.js';
 import { useShellZoneHeader } from '../shell/zone-header';
 import type { ZonePublic } from './appearance';
@@ -22,6 +22,7 @@ const windowSize = 8;
 
 function GuideResults({ scan, locale, query }: { scan: GuideScan; locale: string; query: string }) {
   const matches = useMemo(() => guideMatches(scan.entries, query, locale), [scan.entries, query, locale]);
+  const count = matches.reduce((total, result) => total + (result.count || 1), 0);
   const [limit, setLimit] = useState(windowSize);
   const list = useRef<HTMLOListElement>(null);
   useLayoutEffect(() => {
@@ -34,57 +35,14 @@ function GuideResults({ scan, locale, query }: { scan: GuideScan; locale: string
   return (
     <div className="min-w-0 wrap-anywhere">
       <p role="status" className="pb-2 text-sm text-muted-foreground">
-        {matches.length ? m.zone_find_matches({ count: matches.length }) : m.zone_find_empty()}
+        {matches.length ? m.zone_find_matches({ count }) : m.zone_find_empty()}
       </p>
       <ol ref={list} className="divide-y border-t">
-        {matches.slice(0, limit).map(({ entry, excerpt }) => {
-          const { href, route, page, heading, paragraphs } = entry;
-          const title = heading ?? page;
-          return (
-            <li key={href}>
-              <NativeDisclosure
-                label={
-                  <span className="min-w-0 flex-1 space-y-1 text-start wrap-anywhere">
-                    <span className="block font-normal text-muted-foreground">
-                      <bdi dir="ltr">/{route}</bdi>
-                      {heading && (
-                        <>
-                          {' '}
-                          · <bdi lang={page.lang}>{page.text}</bdi>
-                        </>
-                      )}
-                    </span>
-                    <bdi className="block text-base font-semibold" lang={title.lang}>
-                      {title.text}
-                    </bdi>
-                    {excerpt.text && (
-                      <bdi lang={excerpt.lang} className="block font-normal group-open/disclosure:hidden">
-                        {excerpt.text}
-                      </bdi>
-                    )}
-                  </span>
-                }
-              >
-                <div className="flex flex-wrap items-start gap-2 pb-3">
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={buttonVariants({ className: 'ui-control h-auto whitespace-normal' })}
-                  >
-                    {m.zone_find_open()} <ArrowUpRight aria-hidden />
-                  </a>
-                  <CopyLink href={href} />
-                </div>
-                {paragraphs.map(({ text, lang }, index) => (
-                  <p key={index} lang={lang} dir="auto" className="mb-2 text-base leading-7 whitespace-pre-wrap">
-                    {text}
-                  </p>
-                ))}
-              </NativeDisclosure>
-            </li>
-          );
-        })}
+        {matches.slice(0, limit).map((result) => (
+          <li key={result.entry.href}>
+            <GuideResult result={result} locale={locale} />
+          </li>
+        ))}
       </ol>
       {limit < matches.length && (
         <Button className="ui-control" variant="outline" onClick={() => setLimit(limit + windowSize)}>

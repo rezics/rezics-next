@@ -68,8 +68,13 @@ the writer’s handle in **Search options** and check **Title words in any order
 For example, `garden keeper` finds *The keeper’s garden*. Choose **Search**, then
 **Starred** to see only posts you saved in this browser.
 
-A page can have no matches while more posts remain. Choose the next page to keep
-looking. Compare the handle, date, opening lines and short references when titles
+An empty page can have more posts ahead. Choose a page number to check one
+page. When searching one writer, choose **Continue to first result** to check up
+to three more pages. The queue stops on the first page with a match. If there’s
+another gap, you decide whether to continue. **Stop** keeps your place.
+**Try again** checks the interrupted page.
+
+Compare the handle, date, opening lines and short references when titles
 repeat. Open the title, then use Back to return to those results. Opening a post
 leaves your marks and saved places alone. **Refresh** restarts the search.
 **Back to queue** restores the list and page where you started searching.

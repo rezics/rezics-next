@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
-import { documentTextOutsideSpoilers, type DocumentSnapshot } from '@rezics/document';
+import type { DocumentSnapshot } from '@rezics/document';
+import { answerText } from './answer-text';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { readWithin } from '../kernel/read-deadline';
 import { compareIndexedBlocks } from '../knowledge/block-comparison';
@@ -14,14 +15,14 @@ export type AnswerChange = {
   revisionId: string;
   licence: string;
   date: string;
+  shared: { left: number; right: number }[];
   changes: { left?: Passage; right?: Passage; reordered: boolean }[];
 };
 
 function passages(body: DocumentSnapshot) {
   const index = new Map<string, Passage>();
   for (const [position, node] of (body.doc.content ?? []).entries()) {
-    if (node.type === 'footnoteDefinition' || node.attrs?.conceal) continue;
-    const block = documentTextOutsideSpoilers({ ...body, doc: { type: 'doc', content: [node] } }).join('\n');
+    const block = answerText(body, position + 1);
     if (!block) continue;
     const id = node.attrs?.id;
     if (typeof id !== 'string' || !id || index.has(id)) return;
@@ -147,15 +148,17 @@ export async function compareReply(
   const left = passages(recorded.body);
   const right = passages(current.body);
   if (!left || !right || (!left.size && !right.size)) return;
-  const changes = compareIndexedBlocks(left, right)
-    .pairs.filter((pair) => pair.difference)
-    .map(({ left, right, reordered }) => ({
-      ...(left && { left }),
-      ...(right && { right }),
-      reordered,
-    }));
+  const changes: AnswerChange['changes'] = [];
+  const shared: AnswerChange['shared'] = [];
+  for (const pair of compareIndexedBlocks(left, right).pairs) {
+    const { left, right, reordered } = pair;
+    // For identical visible text the admitted recorded body already supplies both sides.
+    if (!pair.difference && left && right) shared.push({ left: left.position, right: right.position });
+    else changes.push({ ...(left && { left }), ...(right && { right }), reordered });
+  }
   return {
     changes,
+    shared,
     decision: await decisionAtRead(client, recorded, revisionId, opening, authorization, caller),
     revisionId,
     date: current.revisedAt ?? current.createdAt,

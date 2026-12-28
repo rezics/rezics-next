@@ -7,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime/index';
 import { ResourceDetailsDialog } from '../resource-details';
+import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { readOriginalSubjectWindow, type SubjectPreviewRecord } from '../subject/preview-lookup';
 import { subjectHref } from '../subject/subject-href';
 import { replySelector } from './exact-revision-href';
@@ -24,6 +25,10 @@ const windowSize = 4;
 
 function orderedSubjects(subjects: string[], origin?: string) {
   return origin && subjects.includes(origin) ? [origin, ...subjects.filter((id) => id !== origin)] : subjects;
+}
+
+function sameChoices(a: string[], b: string[]) {
+  return a.length === b.length && a.every((id, index) => b[index] === id);
 }
 
 export function ReplyCorrection(props: Entry) {
@@ -70,13 +75,14 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
   const [attempt, retry] = useState(0);
   const [start, setStart] = useState(0);
   const [page, setPage] = useState<{
-    state: 'lost' | 'failed' | 'ready' | 'changed';
+    state: 'lost' | 'failed' | 'ready' | 'changed' | 'retired';
     ids: string[];
     records: Map<string, SubjectPreviewRecord>;
     key: string;
   }>();
   const { postId, revisionId } = reply;
   const key = JSON.stringify([postId, revisionId, originSubject, start, attempt]);
+  const previousIds = useRef<string[] | undefined>(undefined);
   const [kept, keep] = useState<{ id: string; revision: number }>();
   const restoreFocus = useRef<string | undefined>(undefined);
   const [expanded, expand] = useState<{ key: string; id: string }>();
@@ -85,13 +91,20 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
     if (page?.key === key && restoreFocus.current) {
       const target = choices.current?.querySelector<HTMLElement>(restoreFocus.current);
       restoreFocus.current = undefined;
-      (target ?? choices.current?.querySelector<HTMLElement>('li :is(a,button), button:enabled'))?.focus();
+      (
+        target ??
+        choices.current?.querySelector<HTMLElement>('li :is(a,button)') ??
+        choices.current?.querySelector<HTMLElement>('button:enabled')
+      )?.focus();
     }
   }, [key, page, expanded, kept]);
-  function navigate(next: number) {
-    restoreFocus.current = 'li :is(a,button), button:enabled';
+  function navigate(next: number, target?: string) {
+    if (!active()) return;
+    if (page?.state === 'ready') previousIds.current = page.ids;
+    restoreFocus.current = target ? '[data-edition="' + target + '"]' : 'li :is(a,button)';
     expand(undefined);
-    setStart(next);
+    if (next === start) retry(attempt + 1);
+    else setStart(next);
   }
   const active = () =>
     current() &&
@@ -99,6 +112,18 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
     origin.session === session &&
     origin.revision === session.snapshot() &&
     origin.locale === getLocale();
+  function retire(state: 'changed' | 'lost' | 'retired') {
+    previousIds.current = undefined;
+    restoreFocus.current = 'button:enabled';
+    keep(undefined);
+    expand(undefined);
+    setPage({ key, ids: [], records: new Map(), state });
+  }
+  const reset = useEffectEvent(retire);
+  const missingKept = useEffectEvent(
+    (ids: string[], previews: Map<string, SubjectPreviewRecord>) =>
+      kept && ids.includes(kept.id) && previews.get(kept.id)?.types[0] !== 'bf:Instance',
+  );
   const stillCurrent = useEffectEvent(active);
   useEffect(() => {
     if (reader === undefined || !stillCurrent()) return;
@@ -108,12 +133,21 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
       const source = await checkReplyEvidence({ data: { postId, revisionId, reader }, signal });
       if (signal.aborted || !stillCurrent()) return;
       const ids = source.state === 'ready' ? orderedSubjects(source.subjects, originSubject) : [];
-      if (source.state !== 'failed') keep((prior) => (prior && ids.includes(prior.id) ? prior : undefined));
+      if (source.state === 'ready' && previousIds.current && !sameChoices(previousIds.current, ids)) {
+        reset('changed');
+        return;
+      }
+      if (source.state === 'lost') {
+        reset('lost');
+        return;
+      }
       const window = ids.slice(start, start + windowSize);
       const records = window.length
         ? await readOriginalSubjectWindow(window, null, signal)
         : new Map<string, SubjectPreviewRecord>();
-      if (!signal.aborted && stillCurrent()) setPage({ key, ids, records, state: source.state });
+      if (signal.aborted || !stillCurrent()) return;
+      if (missingKept(window, records)) return reset('retired');
+      setPage({ key, ids, records, state: source.state });
     }
     void load(reader).catch(() => {
       if (!signal.aborted && stillCurrent()) setPage({ key, ids: [], records: new Map(), state: 'failed' });
@@ -123,51 +157,60 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
 
   if (!active() || reader === undefined) return <p role="status">{m.reply_evidence_unavailable()}</p>;
   if (page?.key !== key) return <p role="status">{m.candidate_loading()}</p>;
-  const checkChoices = (subjects: string[] | null) => {
-    const fresh = subjects && orderedSubjects(subjects, originSubject);
-    if (fresh && fresh.length === page.ids.length && fresh.every((value, i) => value === page.ids[i])) return true;
-    restoreFocus.current = 'button:enabled';
-    keep(undefined);
-    expand(undefined);
-    setPage({ key, ids: [], records: new Map(), state: fresh ? 'changed' : 'lost' });
+  const checkChoices = (subjects: string[] | null | 'retired') => {
+    if (subjects === 'retired') retire('retired');
+    else if (!subjects) retire('lost');
+    else if (!sameChoices(orderedSubjects(subjects, originSubject), page.ids)) retire('changed');
+    else return true;
     return false;
   };
   if (kept && expanded?.key === key && expanded.id !== kept.id) {
     return (
       <ReplyPrintingPair
         first={kept}
+        originSubject={originSubject}
         second={expanded.id}
         reply={reply}
         excerpt={excerpt}
         reader={reader}
         current={active}
         onCheck={checkChoices}
-        back={() => {
-          restoreFocus.current = '[data-edition="' + expanded.id + '"]';
-          expand(undefined);
-        }}
+        back={() => navigate(start, expanded.id)}
       />
     );
   }
   const ids = page.ids.slice(start, start + windowSize);
+  const keptIndex = kept ? page.ids.indexOf(kept.id) : -1;
   const partial = page.records.size < ids.length || (start > 0 && !ids.length);
   const message =
-    page.state === 'changed'
-      ? m.reply_evidence_edition_updated()
-      : page.state === 'lost'
-        ? m.reply_evidence_unavailable()
-        : page.state === 'failed'
-          ? m.reply_evidence_failed()
-          : !page.ids.length
-            ? m.reply_evidence_none()
-            : partial
-              ? m.reply_evidence_partial()
-              : null;
+    page.state === 'retired'
+      ? m.reply_pair_retired()
+      : page.state === 'changed'
+        ? m.reply_evidence_edition_updated()
+        : page.state === 'lost'
+          ? m.reply_evidence_unavailable()
+          : page.state === 'failed'
+            ? m.reply_evidence_failed()
+            : !page.ids.length
+              ? m.reply_evidence_none()
+              : partial
+                ? m.reply_evidence_partial()
+                : null;
   return (
     <div className="space-y-3" ref={choices}>
-      {kept && page.ids.includes(kept.id) && (
+      {kept && keptIndex >= 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm" role="status">
           <p className="min-w-0 flex-1 basis-48">{m.reply_pair_choose({ id: shortenIdentifier(kept.id, page.ids) })}</p>
+          {!ids.includes(kept.id) && (
+            <Button
+              type="button"
+              className="ui-control"
+              variant="outline"
+              onClick={() => navigate(keptIndex - (keptIndex % windowSize), kept.id)}
+            >
+              {m.reply_pair_return()}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -207,6 +250,9 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
                           : m.content_edition_details()
                         : subject.typeLabel || subject.types[0]}
                       <bdi className="font-mono">{shortenIdentifier(id, page.ids)}</bdi>
+                      {id === originSubject && (
+                        <span className="font-medium text-foreground">{m.reply_pair_origin()}</span>
+                      )}
                     </span>
                   </span>
                 );
@@ -273,40 +319,28 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
             type="button"
             className="ui-control"
             variant="outline"
-            onClick={() => {
-              navigate(page.state === 'changed' || page.state === 'lost' ? 0 : start);
-              retry(attempt + 1);
-            }}
+            onClick={() => navigate(page.state === 'ready' || page.state === 'failed' ? start : 0)}
           >
             {m.subject_view_retry()}
           </Button>
         </div>
       )}
-      {page.state === 'ready' && (start > 0 || page.ids.length > windowSize) && (
-        <div className="flex flex-wrap justify-between gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            disabled={!start}
-            onClick={() => navigate(start - windowSize)}
-          >
-            {m.subject_connections_previous()}
-          </Button>
-          {ids.length > 0 && (
-            <span role="status" className="self-center text-sm tabular-nums">
-              {start + 1}–{start + ids.length} / {page.ids.length}
-            </span>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            disabled={start + windowSize >= page.ids.length}
-            onClick={() => navigate(start + windowSize)}
-          >
-            {m.subject_connections_next()}
-          </Button>
+      {page.state === 'ready' && page.ids.length > windowSize && (
+        <div className="space-y-1">
+          <p role="status" className="text-center text-xs tabular-nums text-muted-foreground">
+            {start + 1}–{start + ids.length} / {page.ids.length}
+          </p>
+          <CataloguePageNavigation
+            page={start / windowSize + 1}
+            pages={Math.ceil(page.ids.length / windowSize)}
+            onPageChange={(number) => navigate((number - 1) * windowSize)}
+            labels={{
+              navigation: m.reply_evidence_action(),
+              previous: m.subject_connections_previous(),
+              next: m.subject_connections_next(),
+              page: (page) => m.subject_connections_page_status({ page }),
+            }}
+          />
         </div>
       )}
     </div>

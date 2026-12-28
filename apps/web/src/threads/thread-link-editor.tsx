@@ -1,4 +1,5 @@
 import type { DiscussionLinkInput, DiscussionLinksPage } from '@rezics/client';
+import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Dialog,
@@ -25,6 +26,7 @@ import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { advanceTrail, startTrail } from '../search/visited-pages';
 import { useAuthoringDeparture } from './authoring-departure';
 import { bylineIdentity, timeText } from './byline';
+import { openingText, readLinkOpening } from './thread-link-opening';
 import { threadLocation } from './thread-href';
 
 type Link = DiscussionLinksPage['links'][number];
@@ -32,6 +34,7 @@ type Props = {
   threadId: string;
   title: string | null;
   openingRevisionId: string;
+  opening: DocumentSnapshot;
   realmId: string;
   subject: string;
   owner: string;
@@ -161,7 +164,7 @@ export function ThreadLinkEditor(props: Props) {
       {open && (
         <DialogContent
           showCloseButton={false}
-          className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto sm:max-w-lg"
+          className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto max-sm:p-4 sm:max-w-lg sm:has-[[data-comparison]]:max-w-3xl"
         >
           <DialogHeader>
             <DialogTitle>{remove ? m.tlink_remove() : m.tlink_add()}</DialogTitle>
@@ -183,6 +186,7 @@ function LinkForm({
   locale,
   threadId,
   title,
+  opening,
   remove,
   active,
   current,
@@ -197,8 +201,13 @@ function LinkForm({
   const [text, setText] = useState('');
   const [query, search] = useState('');
   const [position, move] = useState(first);
-  const [chosen, choose] = useState<Choice>();
-  const [relation, change] = useState<Link['relation']>(remove?.relation ?? 'related');
+  const [chosen, choose] = useState<Choice & { revision?: string; fromList?: boolean }>();
+  const [decision, change] = useState<{ id: string; revision: string; relation: Link['relation'] }>();
+  const [restoring, restore] = useState<string>();
+  const rowButton = useRef<HTMLButtonElement>(null);
+  const checking = useRef<symbol | null>(null);
+  const view = useRef<HTMLAnchorElement>(null);
+  const restoreView = useRef(false);
   const [invalid, warn] = useState<string>();
   const { cursor, trail } = position;
   const field = useId();
@@ -213,8 +222,8 @@ function LinkForm({
     retry: false,
     gcTime: 0,
     staleTime: 0,
-    queryFn: ({ signal }) =>
-      readManagedClassifications({
+    queryFn: async ({ signal }) => {
+      const result = await readManagedClassifications({
         data: {
           subject,
           realmId,
@@ -222,12 +231,31 @@ function LinkForm({
           ...(selected ? { threadId: selected } : { ...(query ? { query } : {}), ...(cursor ? { cursor } : {}) }),
         },
         signal,
-      }),
+      });
+      signal.throwIfAborted();
+      const candidate = selected && result.kind === 'ready' && result.page.canManage && result.page.thread;
+      const preview = candidate && current() ? await readLinkOpening(candidate, realmId, subject, signal) : null;
+      return { result, preview };
+    },
   });
-  const result = lookup.data;
+  const result = lookup.data?.result;
+  const preview = lookup.data?.preview;
   const page =
-    result?.kind === 'ready' && result.page.canManage && !lookup.isFetching && !lookup.isError ? result.page : null;
-  const target = remove ?? page?.thread;
+    result?.kind === 'ready' && result.page.canManage && lookup.fetchStatus === 'idle' && !lookup.isError
+      ? result.page
+      : null;
+  const candidate = page?.thread;
+  const changed =
+    candidate &&
+    (preview?.changed ||
+      (chosen?.revision && chosen.revision !== candidate.openingRevisionId) ||
+      (chosen?.fromList && chosen.title !== candidate.title));
+  const target = remove ?? (preview && !changed ? candidate : null);
+  const relation =
+    remove?.relation ??
+    (decision && decision.id === target?.id && decision.revision === target.openingRevisionId
+      ? decision.relation
+      : null);
   const selection = target && {
     choice: { id: target.id, title: target.title, peers: chosen?.peers },
     openingRevisionId: target.openingRevisionId,
@@ -239,9 +267,50 @@ function LinkForm({
     (row) => [row.title],
   );
   useLayoutEffect(() => {
-    if (status || invalid) message.current?.focus();
-    else if (target) review.current?.focus();
-  }, [target?.id, status, invalid]);
+    if (!active) return;
+    if (status || invalid || (selected && !lookup.isFetching && !target)) message.current?.focus();
+    else if (target) {
+      if (chosen && !chosen.revision) choose({ ...chosen, revision: target.openingRevisionId });
+      if (restoreView.current && view.current) view.current.focus();
+      else review.current?.focus();
+    } else if (restoring && !selected && (!submitted || !lookup.isFetching)) {
+      (rowButton.current ?? searchInput.current)?.focus();
+      restore(undefined);
+    }
+  }, [active, selected, target?.id, status, invalid, lookup.isFetching, submitted, restoring]);
+
+  // A fresh read is cancellable. Only an unchanged pair can become a pending write.
+  useLayoutEffect(
+    () => () => {
+      checking.current = null;
+    },
+    [selected, active],
+  );
+  async function confirm() {
+    if (!selection || !relation || !current() || checking.current) return;
+    if (!remove && !status) {
+      const attempt = Symbol();
+      checking.current = attempt;
+      const fresh = await lookup.refetch();
+      if (checking.current !== attempt) return;
+      checking.current = null;
+      const value = fresh.data?.result;
+      const other = value?.kind === 'ready' && value.page.canManage ? value.page.thread : null;
+      if (
+        fresh.fetchStatus !== 'idle' ||
+        fresh.isError ||
+        !fresh.data?.preview ||
+        fresh.data.preview.changed ||
+        other?.id !== selection.choice.id ||
+        other.openingRevisionId !== selection.openingRevisionId ||
+        other.title !== selection.choice.title ||
+        other.boardId !== candidate?.boardId ||
+        !current()
+      )
+        return;
+    }
+    await save(selection, relation);
+  }
 
   function submit() {
     if (!current()) return;
@@ -278,7 +347,7 @@ function LinkForm({
       (row) => row.id,
       (row) => [row.title],
     );
-  function name(item: Choice, label: string) {
+  function name(item: Choice, label: string, text?: string, byline?: string) {
     const ids = pair?.get(item.id) ?? item.peers;
     return (
       <div className="min-w-0">
@@ -287,16 +356,38 @@ function LinkForm({
           <bdi>{item.title || m.threads_untitled()}</bdi>
           {(!item.title || ids) && <ResourceIdentifier value={item.id} label={label} peers={ids ?? []} />}
         </dd>
+        {byline && (
+          <dd className="text-muted-foreground wrap-anywhere">
+            <bdi>{byline}</bdi>
+          </dd>
+        )}
+        {text !== undefined && (
+          <dd className="mt-1.5 wrap-anywhere whitespace-pre-line" dir="auto">
+            {text ? <OpeningExcerpt text={text} /> : m.tlink_no_text()}
+          </dd>
+        )}
       </div>
     );
   }
+  const comparison =
+    selection && !remove && preview && !preview.changed && !status && result?.kind === 'ready'
+      ? {
+          text: preview.text,
+          byline: [preview.author, timeText(preview.at, result.now, locale)].filter(Boolean).join(' · '),
+        }
+      : undefined;
   if (!active) return <p role="status">{m.realm_shelf_loading()}</p>;
   return (
     <>
-      {!failed && (
-        <dl ref={review} tabIndex={-1} className="min-w-0 space-y-2 rounded-lg bg-muted/50 p-3 outline-none">
-          {name(source, m.tlink_this())}
-          {selection && name(selection.choice, m.tlink_other())}
+      {!status && (
+        <dl
+          ref={review}
+          tabIndex={-1}
+          data-comparison={comparison ? true : undefined}
+          className="grid min-w-0 gap-3 rounded-lg bg-muted/50 p-3 outline-none sm:data-comparison:grid-cols-2"
+        >
+          {name(source, m.tlink_this(), comparison ? openingText(opening) : undefined)}
+          {selection && name(selection.choice, m.tlink_other(), comparison?.text, comparison?.byline)}
         </dl>
       )}
       {!selected && !remove && (
@@ -328,7 +419,7 @@ function LinkForm({
           </div>
         </form>
       )}
-      {!failed &&
+      {!status &&
         (selected || submitted || remove) &&
         !invalid &&
         (selection ? (
@@ -340,7 +431,8 @@ function LinkForm({
                 disabled={busy}
                 className="gap-0"
                 onValueChange={(value) => {
-                  if (!busy && (value === 'related' || value === 'duplicateOf' || value === 'duplicate')) change(value);
+                  if (!busy && (value === 'related' || value === 'duplicateOf' || value === 'duplicate'))
+                    change({ id: selection.choice.id, revision: selection.openingRevisionId, relation: value });
                 }}
               >
                 {(
@@ -358,7 +450,7 @@ function LinkForm({
               </RadioGroup>
             )}
             {remove && relation === 'related' && <p>{m.tlink_related()}</p>}
-            {relation !== 'related' && (
+            {relation && relation !== 'related' && (
               <p className="wrap-anywhere" aria-live="polite">
                 <span className="me-2 text-muted-foreground">{m.tlink_original()}</span>
                 <bdi>{(relation === 'duplicateOf' ? selection.choice.title : title) || m.threads_untitled()}</bdi>
@@ -376,6 +468,13 @@ function LinkForm({
             )}
             <a
               className="ui-control inline-flex w-fit items-center gap-1 underline underline-offset-4"
+              ref={view}
+              onFocus={() => {
+                restoreView.current = true;
+              }}
+              onBlur={(event) => {
+                if (event.relatedTarget) restoreView.current = false;
+              }}
               target="_blank"
               rel="noopener noreferrer"
               href={threadLocation(locale, selection.choice)}
@@ -385,23 +484,28 @@ function LinkForm({
             >
               {m.tlink_view()}
               <ArrowUpRight className="size-4" aria-hidden />
+              <span className="sr-only">{m.catalogue_context_new_tab()}</span>
             </a>
           </>
         ) : lookup.isFetching ? (
           <p role="status">{m.realm_shelf_loading()}</p>
-        ) : !page ? (
-          <div role="status">
-            {m.tlink_unavailable()}
-            <Button
-              type="button"
-              variant="link"
-              onClick={() => {
-                if (cursor) move(first);
-                else void lookup.refetch();
-              }}
-            >
-              {m.realm_shelf_retry()}
-            </Button>
+        ) : !page || selected ? (
+          <div>
+            <p ref={message} tabIndex={-1} role="status">
+              {changed ? m.tlink_failed() : m.tlink_unavailable()}
+            </p>
+            {!changed && (
+              <Button
+                type="button"
+                variant="link"
+                onClick={() => {
+                  if (!selected && cursor) move(first);
+                  else void lookup.refetch();
+                }}
+              >
+                {m.realm_shelf_retry()}
+              </Button>
+            )}
           </div>
         ) : (
           <div className="min-w-0 space-y-2">
@@ -411,10 +515,12 @@ function LinkForm({
                 {rows.map((row) => (
                   <li key={row.id}>
                     <button
+                      ref={restoring === row.id ? rowButton : undefined}
                       className="block min-h-11 w-full rounded-md px-2 py-2 text-start wrap-anywhere hover:bg-muted"
                       type="button"
                       onClick={() => {
-                        if (current()) choose({ id: row.id, title: row.title, peers: peers.get(row.id) });
+                        if (current())
+                          choose({ id: row.id, title: row.title, fromList: true, peers: peers.get(row.id) });
                       }}
                     >
                       <span className="font-medium">
@@ -459,29 +565,52 @@ function LinkForm({
           {warning}
         </p>
       )}
-      <DialogFooter className="flex-wrap">
+      <DialogFooter className={selected && !busy && !failed ? 'flex-wrap max-sm:grid max-sm:grid-cols-2' : 'flex-wrap'}>
         {selected && !busy && !failed && (
           <Button
             type="button"
+            className="ui-control"
             variant="ghost"
             onClick={() => {
+              checking.current = null;
+              restore(selected);
+              restoreView.current = false;
               choose(undefined);
-              change('related');
-              queueMicrotask(() => searchInput.current?.focus());
             }}
           >
             {m.contribute_back()}
           </Button>
         )}
-        <Button type="button" variant="outline" disabled={status === 'saving'} onClick={cancel}>
+        <Button type="button" className="ui-control" variant="outline" disabled={status === 'saving'} onClick={cancel}>
           {failed ? m.tlink_retry() : m.action_cancel()}
         </Button>
         {selection && !failed && (
-          <Button type="button" disabled={status === 'saving'} onClick={() => void save(selection, relation)}>
+          <Button
+            type="button"
+            className="ui-control col-span-full"
+            disabled={status === 'saving' || !relation}
+            onClick={() => void confirm()}
+          >
             {status === 'unknown' ? m.realm_shelf_retry() : remove ? m.tlink_remove() : m.tlink_add()}
           </Button>
         )}
       </DialogFooter>
     </>
+  );
+}
+
+function OpeningExcerpt({ text }: { text: string }) {
+  const start = Array.from(text.slice(0, 481)).slice(0, 240).join('');
+  if (start.length === text.length) return <>{text}</>;
+  return (
+    <details className="group/excerpt">
+      <summary className="ui-control cursor-pointer">
+        <span className="group-open/excerpt:hidden">
+          {start}… <span className="underline">{m.tlink_more()}</span>
+        </span>
+        <span className="hidden underline group-open/excerpt:inline">{m.disclosure_show_less()}</span>
+      </summary>
+      {text}
+    </details>
   );
 }
