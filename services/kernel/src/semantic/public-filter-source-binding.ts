@@ -2028,13 +2028,18 @@ export function createNativePublicFilterSourceBinding(
         const maximum = Math.min(inputLimit, repairHomeBatchLimit);
         const take = retained?.scan?.emptyBooks ?? maximum;
         if (!Number.isInteger(take) || take < 1 || take > maximum) throw new BindingError('binding_mismatch');
-        const observed = await nativeSourceQuery(db, unselectedBooks, {
-          ...owner,
-          route: last.route,
-          subject_id: last.subject_id,
-          digest: bookRelease,
-          take,
-        });
+        // The SQL span must contain this exact first key and excludes every
+        // version-8 UUID. Always replay the full query for a retained proof.
+        const observed =
+          !retained && last.subject_id[14] === '8'
+            ? []
+            : await nativeSourceQuery(db, unselectedBooks, {
+                ...owner,
+                route: last.route,
+                subject_id: last.subject_id,
+                digest: bookRelease,
+                take,
+              });
         cost.candidates += observed.length;
         // Stop before the first key that needs its own projection. A verifier
         // reopens the shorter prefix with that same key as its lookahead.
