@@ -1,0 +1,111 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 3,
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Meeting day",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Edition A through",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Edition B through",
+      "type": "text"
+    },
+    {
+      "key": "p4",
+      "name": "Preparation",
+      "type": "choice",
+      "options": [
+        "Proposed",
+        "Selected",
+        "Read",
+        "Discussed",
+        "Deferred"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "Next meetings",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Before sharing",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "presence": {
+          "p1": "missing",
+          "p2": "missing",
+          "p3": "missing",
+          "source": "missing"
+        },
+        "anyMissing": true,
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "My preparation",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p4"
+      }
+    }
+  ],
+  "rows": [
+    {
+      "id": 1,
+      "title": "The Brass Bell · Meeting 1",
+      "source": "The last train leaves",
+      "status": "queue",
+      "year": null,
+      "finding": "Private question about the conductor\nPrivate note on the ticket",
+      "answers": {
+        "p1": "2027-03-07",
+        "p2": "Blue · Chapter 4",
+        "p3": "Gold · Chapter 6",
+        "p4": "Discussed"
+      }
+    },
+    {
+      "id": 2,
+      "title": "The Brass Bell · Meeting 2",
+      "source": "The bell rings twice",
+      "status": "queue",
+      "year": null,
+      "finding": "Private question about the tide\nPrivate theory about the station",
+      "answers": {
+        "p1": "2027-03-14",
+        "p2": "Blue · Chapter 5",
+        "p3": "Gold · Chapter 7 · Page 67",
+        "p4": "Selected"
+      }
+    }
+  ]
+}

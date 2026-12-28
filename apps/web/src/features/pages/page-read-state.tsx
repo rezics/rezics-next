@@ -1,6 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { useState } from 'react';
 

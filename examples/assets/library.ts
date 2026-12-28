@@ -20,14 +20,15 @@ import {
   syncLibrarySource,
   verifyLibrarySelection,
 } from '../../packages/distribution/src/local.ts';
-import { readProject } from '../../packages/distribution/src/project.ts';
+import { captureProject, readProject } from '../../packages/distribution/src/project.ts';
 import { checkedIntake } from './intake-review.ts';
 import { read } from './project-read.ts';
+import { selection } from './selection.ts';
 
 const string = { type: 'string' } as const;
 const flag = { type: 'boolean' } as const;
 const usage =
-  'Choose sync, summary, find, track, uses, evidence, pins, draft, stage, untrack or forget. See packages/distribution/LOCAL.md.';
+  'Choose sync, summary, find, record, track, uses, evidence, pins, draft, stage, untrack or forget. See packages/distribution/LOCAL.md.';
 function required(value: string | undefined, option: string) {
   if (!value?.trim()) throw new Error('Supply --' + option + '.');
   return value;
@@ -79,6 +80,7 @@ async function main() {
       project: string,
       replace: string,
       file: { ...string, multiple: true },
+      manifest: string,
       pack: string,
       version: string,
       images: string,
@@ -152,7 +154,13 @@ async function main() {
           const report = Object.fromEntries(
             Object.entries(changes).map(([kind, rows]) => [kind, { count: rows.length, examples: rows.slice(0, 100) }]),
           );
-          await publish({ revision, scan, changes: report, ...summarizeLibrary(library) });
+          await publish({
+            revision,
+            scan,
+            changes: report,
+            affectedProjects: result.affectedProjects,
+            ...summarizeLibrary(library),
+          });
         }
         if (seconds === undefined) return;
         initial = false;
@@ -225,6 +233,22 @@ async function main() {
       });
       return publish({ revision, ...result });
     }
+    case 'record': {
+      only('source', 'root', 'file', 'manifest', 'name', 'output');
+      const root = required(values.root, 'root');
+      const output = required(values.output, 'output');
+      requireSeparatePath(output, root);
+      const name = libraryName(values.name);
+      const paths = await selection(values.file, values.manifest);
+      const project = await captureProject({ local: await verifyLibrarySelection(getSource(), root, paths) });
+      const next = trackLibraryProject(library, name, project);
+      // Publish the recoverable input before changing the index. A failed index commit
+      // can be retried with track, without rereading different bytes from the source.
+      await publish(project);
+      const updated = await saveAssetLibrary(file, next, revision);
+      process.stdout.write(JSON.stringify({ revision: updated, name, project: project.sha256 }) + '\n');
+      return;
+    }
     case 'track': {
       only('name', 'project', 'replace');
       const project = await readProject(await read(required(values.project, 'project')));
@@ -257,13 +281,13 @@ async function main() {
       return publish({ revision, project: project.sha256, ...projectEvidence(library, project) });
     }
     case 'pins': {
-      only('source', 'root', 'file', 'output');
+      only('source', 'root', 'file', 'manifest', 'output');
       const root = required(values.root, 'root');
       if (values.output !== undefined) requireSeparatePath(values.output, root);
-      return publish(await verifyLibrarySelection(getSource(), root, values.file ?? []));
+      return publish(await verifyLibrarySelection(getSource(), root, await selection(values.file, values.manifest)));
     }
     case 'draft': {
-      only('source', 'root', 'file', 'version', 'pack', 'images', 'catalogue-only', 'output');
+      only('source', 'root', 'file', 'manifest', 'version', 'pack', 'images', 'catalogue-only', 'output');
       const root = required(values.root, 'root');
       if (values.output !== undefined) requireSeparatePath(values.output, root);
       const images = values.images;
@@ -277,7 +301,7 @@ async function main() {
       )
         throw new Error('Choose art, texture, sprite, icon or ui.');
       const report = checkedIntake(
-        await draftLibrarySelection(getSource(), root, values.file ?? [], {
+        await draftLibrarySelection(getSource(), root, await selection(values.file, values.manifest), {
           version: required(values.version, 'version'),
           pack: values.pack,
           imageKind: images,

@@ -19,6 +19,11 @@ import { NATIVE_CONTENT_ACTIONS } from './actions.ts';
 import type { FavoriteDependencies } from './favorite-authority.ts';
 import { favoriteRoutes } from './favorite-routes.ts';
 
+export type {
+  ModerationDirectoryAuthorityReader,
+  ModerationDirectoryCandidateReader,
+} from './moderation-directory-authority.ts';
+
 /** Explicit operands for Content's HTTP surface. The trusted kernel composition constructs each object; no
  * route reads the environment, the network, a UUID source or a clock by itself. */
 export type ContentHttpDependencies = Readonly<{

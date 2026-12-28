@@ -9,7 +9,7 @@ import { cn } from '@rezics/ui/utils';
 import { type Ref, useEffect, useId, useRef, useState } from 'react';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { followCountsSearch, type FollowCountTarget } from './private-follow-counts';
+import { followCountsSearch, type FollowCountTarget } from './follow-count-address';
 
 type Kind = 'subject' | 'collection' | 'realm';
 type ScopedKind = Exclude<Kind, 'subject'>;

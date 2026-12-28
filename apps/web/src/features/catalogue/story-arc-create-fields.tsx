@@ -28,7 +28,7 @@ import {
   type StoryArcFactStore,
   type StoryArcPreparedIdentity,
 } from './story-arc-create-model';
-import { storyArcType } from './story-arc-profile';
+import { storyArcType } from './contract/media-types';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 
 const action = 'ui-control';

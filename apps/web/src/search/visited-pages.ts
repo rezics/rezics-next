@@ -1,3 +1,6 @@
+/** Maximum length of one opaque Search cursor, independent of the number of retained positions. */
+export const SEARCH_CURSOR_LIMIT = 4864;
+
 export type PageMove = 'next' | 'previous' | 'first';
 type Cursor = string | undefined;
 export type PageTrail = { readonly page: number | null; readonly prior: readonly Cursor[] };

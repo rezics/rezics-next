@@ -59,7 +59,7 @@ still-admitted rows with one recovery action. Show empty results only after an a
 
 Search, typeahead and Trending have a [15-second deadline](search-read-timeout.ts) including
 body decoding. Preserve the submitted criteria and locale. Use the [Retry-After parser](../kernel/retry-after.ts)
-and [wait hook](../kernel/use-retry-wait.ts) to disable early retries. Expiry enables a deliberate
+and [wait hook](../../../../packages/ui/src/hooks/use-retry-wait.tsx) to disable early retries. Expiry enables a deliberate
 retry without polling. Only an explicit [Collection progress signal](scoped-search-session.md#check-a-collection-in-progress)
 allows a reader to opt into further checks. Use the supplied region locale for controls and recovery, with English
 fallback for unsupported tags. Authored labels keep their own language.

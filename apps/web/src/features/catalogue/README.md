@@ -252,8 +252,8 @@ only selected occurrences, even if no further catalogue page is available.
 #### Keep the reading order
 
 Under the selected chapters, [Reading plan](literary-reader/edition-plan.tsx) starts left
-then right. For larger groups choose **Active pair (2)** or **All selected** in selection
-order. Move steps without changing the comparison. Back restores the group and order.
+then right. For larger groups it starts with **All selected** in selection order.
+Switch to **Active pair (2)** to omit the other entries. Move steps without changing the comparison. Back restores the group and order.
 Adding or removing a selection starts a new plan.
 
 Keep distinct placements even for [two entries printed as 3](../../../../../docs/research/product-visits/groupplan.md)
@@ -266,7 +266,8 @@ correct the selection. Never substitute or skip a stop.
 **Club assignment** groups consecutive steps under their edition on
 [one copyable line](../../library/reading-text-preview.tsx). Repeat the heading when switching
 back. Keep each printed number, title and occurrence label. The host checks the actual
-scene. Copying neither infers page numbers nor publishes a meeting.
+scene. A signed-in manager can [draft a meeting](../../library/collections/README.md#chapter-plans)
+after one more verification pass. Copying and drafting leave page numbers and publication to the host.
 
 The [Lists handoff](../../library/collections/README.md#chapter-plans) takes only the ordered
 Context, holder, placement statement and Chapter coordinates for the file. A signed-in

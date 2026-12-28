@@ -422,15 +422,16 @@ export function FicTransfer({ saved }: { saved: (id: string) => void }) {
   const labels = fileCopy[locale];
   const help = useId();
   const [file, show] = useState<ReturnType<typeof readFicFile>>();
+  const [mounted, setMounted] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [pending, read] = useState(false);
   const current = useRef(0);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    setMounted(true);
+    return () => {
       current.current++;
-    },
-    [],
-  );
+    };
+  }, []);
   async function inspect(blob: File) {
     const token = ++current.current;
     setInvalid(false);
@@ -461,6 +462,7 @@ export function FicTransfer({ saved }: { saved: (id: string) => void }) {
         <Input
           type="file"
           accept=".json,application/json"
+          data-rezics-import={mounted && !pending && !invalid ? 'fic' : undefined}
           aria-label={labels.take}
           aria-describedby={help}
           disabled={pending}

@@ -53,8 +53,7 @@ import { HeaderSearchFilterProvider } from '../search/header-search/filter-regio
 import { HeaderSearchPresetProvider } from '../search/header-search/preset';
 import { isRealmDirectoryReturnEntry } from '../search/realm-directory-return';
 import { beginHistoryReturnFocus } from './history-return-focus';
-import { createInboxShellPort, InboxShellProvider } from '../inbox/adapters/shell';
-import { hasArrivedInboxReturn } from '../inbox/inbox-return';
+import { createInboxShellPort, hasArrivedInboxReturn, InboxShellProvider } from '../inbox';
 import { createSettingsShellPort, SettingsShellProvider } from '../settings/adapters/shell';
 import {
   Bookmark,

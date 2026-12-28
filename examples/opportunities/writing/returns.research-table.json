@@ -1,0 +1,57 @@
+{
+  "format": "rezics.research-table.v1",
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Locale",
+      "type": "text"
+    }
+  ],
+  "rows": [
+    {
+      "id": 1,
+      "title": "voice",
+      "source": "",
+      "finding": "Vollständig vertont",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "de"
+      }
+    },
+    {
+      "id": 2,
+      "title": "voice",
+      "source": "",
+      "finding": "Doublage intégral",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "fr"
+      }
+    },
+    {
+      "id": 3,
+      "title": "time",
+      "source": "",
+      "finding": "Vier Stunden",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "de"
+      }
+    },
+    {
+      "id": 4,
+      "title": "time",
+      "source": "",
+      "finding": "Quatre heures",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "fr"
+      }
+    }
+  ],
+  "nextId": 5
+}

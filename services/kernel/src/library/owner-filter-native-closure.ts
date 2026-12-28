@@ -11,7 +11,7 @@ import { readRelease } from '../semantic/definitions.ts';
 import { readScopeLeafEvidence, type LeafEvidence, type LeafWork } from '../semantic/scope-leaf-evidence.ts';
 import { readCanonicalSourceGroup, readCanonicalSourceState, type CanonicalRawKey } from './canonical-source-store.ts';
 import type { PreparedCollectionSource } from './collection-source.ts';
-import type { NativeCollectionWork } from './collection-source-work.ts';
+import type { NativeCollectionWork } from './collection-native-work.ts';
 import type { OwnerFilterCandidateClosure, OwnerFilterReadBinding } from './owner-filter-plan.ts';
 import {
   evaluateOwnerFilterLeaves,

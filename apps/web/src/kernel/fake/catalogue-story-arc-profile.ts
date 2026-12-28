@@ -3,12 +3,8 @@ import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import emitted from '../../../../../packages/definitions/release/rezics.json';
 import { pickText } from '@rezics/composition';
-import {
-  readStoryArcProfile,
-  storyArcFacts,
-  storyArcType,
-  storyArcProperty,
-} from '../../features/catalogue/story-arc-profile';
+import { storyArcType } from '../../features/catalogue/contract/media-types';
+import { readStoryArcProfile, storyArcFacts, storyArcProperty } from '../../features/catalogue/story-arc-profile';
 import type { StoryArcProfileProps } from '../../features/catalogue/story-arc-profile-view';
 import { proposeFact } from '../../features/catalogue/subject-facts';
 import { createTypes } from '../../features/catalogue/create-subject';

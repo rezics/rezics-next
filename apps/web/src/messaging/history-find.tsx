@@ -7,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { historySpeakers, findLoadedHistory, type HistoryMatch, type HistorySpeaker } from './history-search';
 import type { Member, Message } from './model';
+import type { MessagingReturn } from './window';
 
 const iconSize = 'ui-touch-target shrink-0';
 
@@ -17,10 +18,11 @@ export function HistoryFind({
   viewerAccountId,
   self,
   locale,
-  hasOlder,
+  olderLabel,
+  returns,
   selected,
   select,
-  latest,
+  revealLatest,
 }: {
   viewport: RefObject<HTMLDivElement | null>;
   messages: readonly Message[];
@@ -28,10 +30,11 @@ export function HistoryFind({
   viewerAccountId: string;
   self: string;
   locale: Locale;
-  hasOlder: boolean;
+  olderLabel: string | undefined;
+  returns: MessagingReturn | undefined;
   selected: HistoryMatch | null;
   select: (match: HistoryMatch | null) => void;
-  latest: (() => void) | undefined;
+  revealLatest: (() => void) | undefined;
 }) {
   const [query, setQuery] = useState<string | null>(null);
   const open = query !== null;
@@ -65,6 +68,9 @@ export function HistoryFind({
     [messages, query, selected, speakers, speaker],
   );
   const { lost } = matches;
+  const [outside, setOutside] = useState<'older' | 'newer' | null>(null);
+  const oldest = messages[0]?.id;
+  const previousOldest = useRef(oldest);
 
   // Never broaden a narrowed search or reapply it if the member later reappears.
   useLayoutEffect(() => {
@@ -88,17 +94,39 @@ export function HistoryFind({
   }, [open, viewport]);
 
   useLayoutEffect(() => {
+    const prior = previousOldest.current;
+    previousOldest.current = oldest;
+    if (prior !== oldest) {
+      // Loading older pages keeps the previous first message. A return replaces the window.
+      if (selected && !messages.some(({ id }) => id === selected.id)) {
+        setOutside(messages.some(({ id }) => id === prior) ? 'newer' : 'older');
+      } else setOutside(null);
+    }
     if (selected && !matches.position) select(null);
-  }, [matches.position, select, selected]);
+  }, [matches.position, messages, oldest, select, selected]);
+
+  function choose(match: HistoryMatch | null) {
+    setOutside(null);
+    select(match);
+  }
 
   function dismiss() {
-    select(null);
+    choose(null);
     setSpeaker(null);
     setQuery(null);
     toggle.current?.focus();
   }
 
+  const latest = returns?.latest ?? revealLatest;
   if (!open && !latest) return null;
+  const recovery =
+    outside === 'older'
+      ? olderLabel
+      : outside === 'newer' && returns
+        ? returns.newer
+          ? m.messaging_newer_page({}, options)
+          : m.messaging_back_latest({}, options)
+        : undefined;
   const status = lost
     ? m.rwdmfind_choose({}, options)
     : !query?.trim()
@@ -161,13 +189,14 @@ export function HistoryFind({
               enterKeyHint="search"
               value={query}
               onChange={(event) => {
-                select(null);
+                choose(null);
                 setQuery(event.currentTarget.value);
               }}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
                 event.preventDefault();
-                select(event.shiftKey ? matches.previous : matches.next);
+                const match = event.shiftKey ? matches.previous : matches.next;
+                if (match) choose(match);
               }}
             />
             <Button
@@ -178,7 +207,7 @@ export function HistoryFind({
               aria-label={before}
               title={before}
               disabled={!matches.previous}
-              onClick={() => select(matches.previous)}
+              onClick={() => choose(matches.previous)}
             >
               <ChevronUp aria-hidden />
             </Button>
@@ -190,7 +219,7 @@ export function HistoryFind({
               aria-label={after}
               title={after}
               disabled={!matches.next}
-              onClick={() => select(matches.next)}
+              onClick={() => choose(matches.next)}
             >
               <ChevronDown aria-hidden />
             </Button>
@@ -203,7 +232,7 @@ export function HistoryFind({
                 aria-label={returnLabel}
                 title={returnLabel}
                 onClick={() => {
-                  select(null);
+                  if (!returns) choose(null);
                   latest();
                 }}
               >
@@ -238,20 +267,29 @@ export function HistoryFind({
                 onValueChange={(value) => {
                   const next = speakers.find((item) => item.label === value);
                   if (value !== anyone && !next) return;
-                  select(null);
+                  choose(null);
                   setSpeaker(next ?? null);
                 }}
               />
             </div>
             <span role="status" aria-atomic="true" className="font-medium tabular-nums empty:hidden">
+              {recovery && (
+                <span id={helpId} className="block">
+                  {m.rwdmfind_outside({ action: recovery }, options)}
+                </span>
+              )}
               {status}
             </span>
-            <span
-              id={helpId}
-              className={query?.trim() && !matches.count && !hasOlder && !lost ? 'sr-only' : 'text-muted-foreground'}
-            >
-              {hasOlder ? m.rwdmfind_older({}, options) : m.rwdmfind_scope({}, options)}
-            </span>
+            {!recovery && (
+              <span
+                id={helpId}
+                className={
+                  query?.trim() && !matches.count && !olderLabel && !lost ? 'sr-only' : 'text-muted-foreground'
+                }
+              >
+                {olderLabel ? m.rwdmfind_older({}, options) : m.rwdmfind_scope({}, options)}
+              </span>
+            )}
           </div>
         </div>
       )}

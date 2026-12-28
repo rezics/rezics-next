@@ -15,7 +15,8 @@ import { admittedProperty, historicalStatement, selectedStatements } from './rel
 import { MusicFact, MusicList } from './music-overview';
 import { albumEditionProperty, type AlbumEditionAddress, type AlbumEditionRead } from './music-reader';
 import type { EditionNavigation } from './music-reader-view';
-import { isMusicRelease, musicReleaseEntry } from './music-release-reader/model';
+import { musicReleaseEntry } from './contract/media-types';
+import { isMusicRelease } from './music-release-reader/model';
 import { addressedMusicSubject } from './music-navigation';
 import { musicReleaseReturnHref } from './music-release-reader/navigation';
 import { PressingTracks, type Comparison, type RecordingChoice } from './music-release-reader/compare';

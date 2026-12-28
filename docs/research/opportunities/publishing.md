@@ -25,8 +25,9 @@ the extra use just as often. Stop on any carryover of private details.
 asks for two chapters and a word count, then may edit the first chapter as a sample.
 A series author using the private development version of Local Editor can
 [choose two headings and review the proof](../../products/applications/local-editor.md#make-a-chapter-proof)
-from one local Markdown file. Check the final lines for unheaded author notes.
-Supply the full word count separately and agree on a format. The copy is Markdown.
+from one local Markdown file. A [local proof check](../../../examples/opportunities/writing.md#check-a-proof)
+also estimates the full manuscript and flags private phrases. Inspect the last lines
+for unheaded notes. Confirm the count and agree on a format. The copy is Markdown.
 This editor asks for Word for the full job. Try the next volume against copying in Word.
 Drop the pitch if conversion takes longer or a private note escapes.
 
@@ -64,6 +65,8 @@ and duplicate labels. Copy the cells without headers to a Word table and
 Review each paragraph. The author still judges the wording.
 Keep Word for delivery unless another book exposes a repeated conversion error.
 
+With the [`descriptions`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, validate the two text columns and emit tab-separated paragraphs. Check the image and final Word file.
+
 ### Keep a Japanese name and its intended reading together
 
 **Direct.** [A novelist](https://syosetu.com/bbstopic/top/topicid/4248/) could add a reading
@@ -82,7 +85,9 @@ if the author has to retype every reading there.
 offers proofing for $35 per finished hour as an add-on, with a spreadsheet of retakes.
 A producer can prepare two short excerpts, open `/{locale}/catalogue/tools?tool=audio`,
 choose **Add a second local file** and [loop each join](../../../apps/web/src/features/asset-tools/audio/README.md)
-at normal speed. Move one timestamp after a cut. Mark the correct take by hand.
+at normal speed. Or [prepare paired listening clips](../../../examples/assets/README.md#prepare-paired-listening-clips)
+with one command. Give the second take a new start after a cut. Each WAV plays
+both sides, with space in the review file for the listener's decision.
 Both files must decode in the browser, each at most five minutes and 32 MiB.
 Time a second correction against [Pozotron's pickup packets](https://support.pozotron.com/helpcenter/what-is-my-best-pricing-plan-as-a-pozotron-user?hsLang=en).
 Drop it if extracting clips costs more time than the listener saves.
@@ -127,7 +132,7 @@ Without prior evidence, a match cannot establish approval. Relink in InDesign.
 
 ### Remember which museum still needs a publication copy
 
-**Combine.** [Troyes museums](https://musees-troyes.com/wp-content/uploads/2025/02/conditions-reproduction.pdf#page=1)
+**Direct.** [Troyes museums](https://musees-troyes.com/wp-content/uploads/2025/02/conditions-reproduction.pdf#page=1)
 describe a publication copy for print and page details for web use.
 [Musée Wittert](https://www.wittert.uliege.be/cms/c_11785659/fr/wittert-commander-/-publier-une-reproduction)
 distinguishes several uses. A press coordinator can record each confirmed promise in
@@ -136,6 +141,8 @@ and format. Record dispatch only after sending separately. Reopen at the web lau
 with the print copy already sent. Would a press avoid paying twice for overseas mail?
 Keep flagged email if it identifies the same outstanding request as quickly. Notes does
 not verify delivery.
+
+With the [`dispatch`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, list publication promises without a recorded dispatch. Verify consent and actual delivery.
 
 ## Check a correction in context
 
@@ -158,9 +165,10 @@ The table neither reads scans nor updates a public edition.
 **Combine.** [Emendora](https://www.emendora.com/services-editoriaux) includes right-hand
 chapter starts in a French layout offer from €80. That buys a wider service.
 An author preparing a one-off excerpt in Studio can [print a paper proof](../../../apps/web/src/studio/manuscript-contract.md#print-a-paper-proof).
-Exclude chapter 13 before previewing the selection. For a left-bound book starting
-on a right page, count physical pages. If chapter 14 begins on the left, cancel
-printing and choose **Blank page before chapter** on 14. Preview again.
+Exclude chapter 13 before printing. For a left-bound book starting on the right,
+[check page placement](../../../examples/opportunities/writing.md#inspect-page-placement)
+using the selected PDF's extracted pages. If chapter 14 begins on the left, check for
+an existing blank before choosing **Blank page before chapter** on 14. Preview again.
 
 Check the private PDF for both placement and omissions. Add a paragraph to 12 and
 repeat. Print settings can move the break. For regular production compare
@@ -189,7 +197,7 @@ spreadsheet if that settles the question. Use a typeset proof for illustrated sp
 
 ### Decide which print size to bring back
 
-**Combine.** [One artist's convention guide](https://kimposed.com/blogs/behind-the-scenes/artist-alley-tips-for-your-first-con)
+**Direct.** [One artist's convention guide](https://kimposed.com/blogs/behind-the-scenes/artist-alley-tips-for-your-first-con)
 recommends a tally by print. [GoodsBar](https://goodsbar.shop/en/resources/artist-alley-checklist/)
 includes closing stock in event preparation. [Conventory](https://www.conventory.com/)
 lists a $45 annual offer for sales and inventory tracking. A retrospective tally has a
@@ -198,7 +206,7 @@ smaller job.
 Try a [private table](../../knowledge/research-table.md#ask-a-question-about-each-source)
 after the show. Enter one design and size per row. Record the event in Source and
 counts for Packed, Sold, Given away and Returned. Put exceptions in Finding. Check
-the four figures against the physical stock by hand. With twelve packed, seven sales,
+the calculated balance against the physical stock. With twelve packed, seven sales,
 one gift and three returned, find the missing print before choosing how many to bring.
 A torn display print can explain the difference.
 
@@ -206,6 +214,8 @@ At the next event, compare [the same size across dates](../../knowledge/research
 Check zero sales separately from missing tallies. Keep point of sale, receipts and
 stock changes with the artist's existing process. Stop if the second entry costs more
 time than reviewing that system's report.
+
+With the [`stock`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, calculate the unaccounted stock per row. Explain damage or losses before ordering.
 
 ## Before sending a sticker sheet to print
 
@@ -251,18 +261,21 @@ Count time spent coding and checking the next sample against [LibreOffice Compar
 Keep the publisher's normal process if formatting takes longer than the review.
 The comparison provides neither anonymous assessment nor a quality score.
 
+With the [`excerpts`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, convert paired rows to Dialogue Markdown. Check prompt differences before assessing translations.
+
 ## Check the scope of a typesetting quote
 
 ### Count a submitted passage with two pricing rules
 
-**Combine.** [One ebook typesetter](https://clibo.tw/commissions/PxsgLl)
+**Direct.** [One ebook typesetter](https://clibo.tw/commissions/PxsgLl)
 excludes spaces, chapter headings and several other parts of the manuscript.
 [Another offer](https://rainrainsayhi.wixsite.com/rainrainsayhi/copy-of-%E5%A7%94%E8%A8%97-%E6%9B%B8%E5%B0%81%E6%8E%92%E7%89%88)
 includes spaces, punctuation and front matter in its first 20,000 characters.
 In Studio or a private notebook [select the body below the heading](../../editor.md#count-a-passage).
-Compare **Selection** with **Document** and read both counts. For separate
-passages, add only the agreed ranges. Repeat after adding a title and a
-full-width space. The two estimates should move differently.
+Compare **Selection** with **Document**. For separate passages in a local text file,
+[count all agreed ranges together](../../../examples/opportunities/writing.md#compare-counts)
+and compare with the whole document. Repeat after adding a title and a full-width
+space. The two estimates should move differently.
 
 Count Unicode code points here. Some emoji add several. Keep the provider's
 specified counter for the final figure. [Google Docs](https://support.google.com/docs/answer/39003?hl=en)
@@ -273,7 +286,7 @@ a clean copy and checking twice saves no revision.
 
 ### Check a shared rule in both books
 
-**Combine.** [Onyx Path](https://theonyxpath.com/its-in-the-cards-monday-meeting-notes/)
+**Direct.** [Onyx Path](https://theonyxpath.com/its-in-the-cards-monday-meeting-notes/)
 describes corrections that failed to reach finished files. Changing a
 [DriveThruRPG print file](https://help.drivethrupartners.com/hc/en-us/articles/12780799946647-Publishing-Partner-Conduct-Guidelines)
 can pause sales of that format and require another proof. In a private
@@ -285,6 +298,8 @@ fields by **Missing** and choose [Any missing](../../knowledge/research-table.md
 **All missing** hides that failure. Keep assigned checks or
 [InDesign comments](https://helpx.adobe.com/indesign/desktop/collaborate-and-review/share-and-collaborate/import-pdf-comments.html)
 if they catch it as quickly.
+
+With the [`proof`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, find a missing second proof in either book. Inspect the actual pages.
 
 ### Catch a duplicate comic page under the right filename
 
@@ -315,6 +330,8 @@ entry leaves the old name intact. Filter to Print and
 [export Current results](../../knowledge/research-table.md#send-selected-columns)
 with Title alone. Verify all 13 credits on the proof. Stop on any disclosure
 or if the original export is as easy to reconcile.
+
+With the [`credits`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, build a names-only draft from explicit print choices in the latest return. Review consent and proof.
 
 ### Catch a seventh chapbook poem in a collection
 
@@ -369,6 +386,8 @@ two returns but neither now matches. Check XL against the list of planned
 sizes. A missing tester creates no blank record. Ask the designer to check
 fit separately. Stay with the existing call sheet if it finds both needs.
 
+With the [`gauge`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare returns against the entire size plan. Separate untried sizes from outdated samples. Judge fit.
+
 ## Choose a replacement material
 
 ### Check whether the next fabric keeps the pattern visible
@@ -384,3 +403,40 @@ Choose **Channel → Grayscale**. Rounded [CSS values](https://www.w3.org/TR/fil
 54 merge in A. In B, 54 and 149 separate. Restore color and compare
 actual swatches. A screen preview cannot measure dye, lighting or scale.
 Keep the phone camera if it works as well on the next substitution.
+
+## Check where a passage landed
+
+### Repair a book index after a figure moves
+
+**Gap.** [Jessamyn West](https://www.inthelibrarywiththeleadpipe.org/2011/on-the-internet-with-the-exploded-text/) paid an indexer extra when pages moved
+between proofs. [Bloomsbury](https://media.bloomsbury.com/rep/files/ba-indexing-guidelines-for-authors-and-editors-jan-18.pdf#page=4) explains how an illustration can shift
+the text. In a parallel edition, [an author](https://www.sarahgmatthews.com/2026/04/28/gloamwood-post-publishing-retrospective/)
+had to reposition EPUB page markers after small edits.
+
+Use [Local Editor](../../products/applications/local-editor.md#find-words-across-chapters)
+on a Markdown draft. Ada Wells attends a meeting and later demonstrates
+her lock. Both passages were on page 37. Move a figure. Her name still
+appears on 37, but the demonstration moves to 38. REZICS can locate the
+discussion in the draft. Verify the revised PDF and correct the index by
+hand. Recheck any page link in the EPUB separately. On the next proof
+remove the demonstration. Drop its reference if all that remains is
+attendance. Keep a layout-aware indexing tool for pagination.
+
+## Recheck an event bundle
+
+### Verify a missing bonus after the buyer corrects the show
+
+**Direct.** In a [Taiwan Doujin Center exchange](https://www.doujin.com.tw/books/info/8509), one buyer
+corrected the show from CWT34 to CWT33. The seller explained that
+the earlier bundle included a folder. The discussion does not
+establish that a replacement changed hands.
+
+Try the [two invented claims](../../../examples/opportunities/follow-up/README.md#a-corrected-convention-pickup)
+with a seller who handles repeat requests. Keep proof in the original
+channel. Use [Totals](../../knowledge/research-table.md#compare-two-fields-in-each-record)
+to compare what the offer promised with what the buyer reports.
+Check the show before filling a blank. Both buyers report a card.
+Only A warrants a folder check. Keep the original thread if it
+settles that question just as quickly.
+
+With the [`claims`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare promised and reported bundles. Verify the show and actual receipt.

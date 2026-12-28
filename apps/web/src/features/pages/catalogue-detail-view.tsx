@@ -13,7 +13,7 @@ import { subjectViewHref } from '../../subject/subject-href';
 import { gameRequirementsScope, readGameRequirementsWindow } from '../catalogue/game-requirements/read';
 import { GameReleaseRequirements, GameRequirementsEditions } from '../catalogue/game-requirements/section';
 import { currentSoftwareRelease, projectSoftwareReleaseHistory } from '../catalogue/software-releases/model';
-import { releaseFileScope } from '../catalogue/software-releases/file-model';
+import { releaseFileScope } from '../catalogue/software-releases/file-scope';
 import { SoftwareReleaseHistory } from '../catalogue/software-releases/view';
 import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { SubjectGalleryTab } from '../catalogue/subject-gallery/view';

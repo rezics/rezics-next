@@ -1,5 +1,6 @@
 import type { FilterDocument } from '@rezics/filter';
 import type { EntityPickerSearch, EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { classifySubjectInput } from '../subject/pasted-reference';
 import { parsePickerPage, type PickerPage } from './header-search/suggestion-page';
 import { validSuggestionText } from './contracts/suggestion-prefix';
@@ -43,6 +44,7 @@ export class PickerReadError extends Error {
   constructor(
     readonly status: number,
     readonly code: unknown,
+    readonly retryAt?: number,
   ) {
     super('Suggestions unavailable');
   }
@@ -61,9 +63,10 @@ export async function readPickerResults(
   const response = await fetch(request.href, { signal, credentials: 'same-origin', cache: 'no-store' });
   signal.throwIfAborted();
   if (response.status !== 200) {
+    const retryAt = parseRetryAfterDeadline(response.headers.get('retry-after'), Date.now());
     const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
     signal.throwIfAborted();
-    throw new PickerReadError(response.status, body?.code);
+    throw new PickerReadError(response.status, body?.code, retryAt);
   }
   const result = await response.json();
   signal.throwIfAborted();

@@ -4,7 +4,8 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { m } from '../../paraglide/messages.js';
 import { StatementSummary, StatementTechnicalDetails } from './statement-summary';
-import { albumDraft, albumFields, albumType, type AlbumItem } from './album-profile';
+import { albumType } from './contract/media-types';
+import { albumDraft, albumFields, type AlbumItem } from './album-profile';
 import type { TermDraft } from './create-subject';
 import { creationStatement, type StatementInput } from './statement-editor';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -13,7 +14,8 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { albumFieldLabel, type AlbumRow } from './album-create-guidance';
 import { reviewedTargetReading } from './draft-target-reading';
 import { StatementReadingProvider, useStatementReading } from './statement-reading';
-import { creditLabel, TargetDistinction } from './credit-fields';
+import { TargetDistinction } from './credit-fields';
+import { creditLabel } from './work-roles';
 import { useLayoutEffect, useRef } from 'react';
 
 export function albumCreateFingerprint(

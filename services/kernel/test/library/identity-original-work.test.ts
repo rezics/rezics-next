@@ -20,7 +20,7 @@ import {
   nativeSourceCustodyStatementBound,
   nativeSourceCustodyWorkDimensions,
 } from '../../src/library/native-source-custody-bounds.ts';
-import { NativeCollectionWork } from '../../src/library/collection-source-work.ts';
+import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import {
   readLibraryScopeEffectsPageWithWork,
   type LibraryScopeEffectsPageInput,

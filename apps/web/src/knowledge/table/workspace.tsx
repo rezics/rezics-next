@@ -266,10 +266,14 @@ function TableVisit({
     const next = removed
       ? { ...table, rows: table.rows.filter((item) => item.id !== row.id) }
       : updateStudy(table, row);
-    const field = view.board && properties.find((p) => p.key === view.group);
-    const outcome = field
-      ? `${propertyLabel(field.name, copy)} · ${answerLabel(field, row.answers?.[field.key])}`
-      : copy[row.status];
+    const previous = table.rows.find((item) => item.id === row.id);
+    const field = board && properties.find((p) => p.key === view.group);
+    const outcome =
+      field && (!previous || previous.answers?.[field.key] !== row.answers?.[field.key])
+        ? `${propertyLabel(field.name, copy)} · ${answerLabel(field, row.answers?.[field.key])}`
+        : previous?.status !== row.status
+          ? copy[row.status]
+          : m.knowledge_table_record_updated();
     setChange({ before: table, row, removed, outcome });
     if (removed) setSelected(pick(selected, [row], false));
     show(next, row.id);

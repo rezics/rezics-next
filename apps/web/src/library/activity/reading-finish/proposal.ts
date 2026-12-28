@@ -9,7 +9,7 @@ import {
 } from '@rezics/progress';
 import type { ReadingFinishInput } from '@rezics/client/reading-finish';
 import type { RecordAudience } from '../../record-audience';
-import type { SubjectLibraryMutation } from '../../subject-slot';
+import type { SubjectLibraryMutation } from '../../subject-slot-contract';
 import type { ProgressSessionCore } from '../progress/progress-reads';
 import type { Shelf } from './port';
 

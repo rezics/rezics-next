@@ -52,7 +52,8 @@ recommendations. Keep a chat pin if it works as well.
 **Combine.** A [Discord club takes positive notes by hand](https://www.reddit.com/r/AO3/comments/1jnfu00).
 [Authors describe hearing about off-site discussion without receiving a comment](https://www.reddit.com/r/AO3/comments/1fm1pma/).
 Use **Private note** in [Fic](../../products/personal/fic.md#get-a-recommendation-at-the-right-time).
-Recheck the original chapter. The reader decides whether to leave a comment on the source site.
+On the saved version with a source, open **Draft a thank-you**. Only a greeting is filled in.
+Write your own response, recheck the chapter and decide whether to copy it to the source site.
 Omit other people's words, identities and scores. Replying in a Realm stays there.
 
 Ask whether participants write a second considered response unprompted. No buyer is established.
@@ -129,10 +130,10 @@ or if entering the distinctions costs more time than it saves.
 advertises importing all open AO3 tabs to Notion. Try a reader who only wants one bookmark.
 In the development extension [Connect](../../products/applications/connect.md#take-a-story-link-to-fic),
 choose **Link for Fic**. Check the public HTTPS address with its path, up to 2,048 characters.
-Queries and fragments are rejected. Switch tabs before **Download link file**. A different
-tab, window or address requires a fresh check. Anyone with the file can see the address.
-
-Choose **Open Fic import** and select `rezics-fic-link.json`. Only the address is filled in.
+Queries and fragments are rejected. Switch tabs before **Send link to Fic**. A different
+tab, window or address requires a fresh check. With access to the REZICS site, Connect fills
+in just the address. Without access use **Download link file → Open Fic import** and select
+`rezics-fic-link.json`. Anyone with the file can see the address.
 Enter **My name for this fic** and check whether the save goes to this browser or your account.
 Time three returns against pasting a single address
 directly into [Fic](../../products/personal/fic.md#keep-a-story). Keep paste if it wins.
@@ -142,7 +143,7 @@ Reject this handoff for unattended tracking.
 
 ### Host a bilingual readalong
 
-**Combine.** [Two readers](https://www.reddit.com/r/TheStoryGraph/comments/1f5w636)
+**Direct.** [Two readers](https://www.reddit.com/r/TheStoryGraph/comments/1f5w636)
 want to read together across languages. [WaniKani hosts](https://community.wanikani.com/t/tips-for-running-a-wanikani-book-club/54622)
 schedule weekly readings across [different editions](https://community.wanikani.com/t/%E3%81%82%E3%81%9A%E3%81%BE%E3%82%93%E3%81%8C%E5%A4%A7%E7%8E%8B-book-club-home-thread-%E3%83%BB-ongoing/76854).
 [Shared chapter headings](https://www.lecturayconciencia.com/preguntas-frecuentes/) may suffice.
@@ -154,15 +155,20 @@ with Host at US$60 yearly.
 [Compare contents](../../products/guides/books.md#compare-the-chapters-in-two-editions)
 and verify the scene in both copies. For a split chapter,
 [select both indexed parts and their counterpart](../../../apps/web/src/features/catalogue/README.md#following-a-split-chapter).
-Choose **Review → Reading plan → All selected (3)**. The default pair omits one part.
-Check the order before
-[Club assignment](../../products/personal/collections.md#plan-a-reading-club) → **Copy text**.
-Add page numbers by hand to the copied line and [club table](../../../examples/opportunities/club.research-table.json).
+Open **Review → Reading plan**. Check the order of **All selected (3)**. A manager can open
+[Club assignment](../../products/personal/collections.md#plan-a-reading-club) → **Choose a Realm**
+→ **Edit reading club schedule**. Each **Add meeting** button fills in one edition and both stops.
+Check the dates and add any page numbers yourself. For a private worksheet use
+[one date for both stops](../../../examples/opportunities/README.md#one-host-and-two-editions).
+[Separate rows](../../../examples/opportunities/club.research-table.json) allow
+independent preparation.
 
-Have a manager set two [Realm meetings](../../products/community/realms.md#plan-a-reading-in-a-realm).
-Choose one edition per meeting. Fit both stops into **Reading assignment** within 300 characters.
-Move the second meeting. Count readers who find the right scene unaided. Stop if a prompt
-or public link exposes a private meeting.
+Try two [Realm meetings](../../products/community/realms.md#plan-a-reading-in-a-realm).
+Fit both stops into **Reading assignment** within 300 characters.
+Move the second meeting. If the edition changes, review the retained
+assignment, guide, discussion and poll before saving. The schedule
+cannot decide which still apply. Count readers who find the right
+scene unaided. Stop if a prompt or public link exposes a private meeting.
 
 ### Prepare a question without sharing progress
 
@@ -207,11 +213,13 @@ A reading order conveys no rights to the underlying book.
 
 ### Pick up a manga after the anime
 
-**Combine.** [Viewers asking where to resume a manga](https://www.reddit.com/r/Kaguya_sama/comments/zpzdjb)
+**Direct.** [Viewers asking where to resume a manga](https://www.reddit.com/r/Kaguya_sama/comments/zpzdjb)
 may want skipped chapters first. A [community FAQ](https://www.reddit.com/r/SeireiGensouki/comments/18qjfgr)
 names different continuation points for the novel and manga. [Another reader](https://www.reddit.com/r/mushokutensei/comments/106paoc)
 mistook a web novel for the light novel. Follow [After the anime](../../../apps/web/src/features/catalogue/manga-reader/README.md#after-the-anime)
-on a supported manga series or volume with cited episode coverage. Check the edition,
+on a supported manga series or volume with cited episode coverage. Check the edition.
+**Start with next entry** adds the placement after the cited one, when shown.
+Use **Read first** for any missed material,
 then [save the chapter order](../../products/personal/collections.md#pick-up-a-story-in-your-edition).
 A novel needs a separate manual chapter plan. An adaptation link alone cannot identify
 the next paragraph. Try an omitted chapter
@@ -222,7 +230,8 @@ and a translated volume. Keep the guide only if a fan editor can explain the omi
 **Direct.** Readers [fear wiki spoilers](https://www.reddit.com/r/WoT/comments/1h0q5ty)
 and [want a refresher after a long gap](https://www.reddit.com/r/Fantasy/comments/1efqjma).
 In Contents use [Character trail → Catch me up](../../products/personal/collections.md#follow-one-or-two-characters).
-Select the exact last printed chapter. Follow earlier appearances. The result is a set of
+Start at the lowest spoiler setting. Select the exact last printed chapter.
+If 1601 occurs twice, state which entry you finished. Follow earlier appearances. The result is a set of
 locations, with no generated synopsis. The underlying pages can disclose more.
 Ask a returning reader to recover two characters before the next volume. Stop if
 appearance data is too sparse or identifying a character already reveals a twist.
@@ -312,7 +321,7 @@ Do not assume a friends-only audience or list an unwanted work to get a rating c
 
 ### Track advance review commitments
 
-**Combine.** [Advance readers ask for a tracking template](https://www.reddit.com/r/NetGalleyCommunity/comments/1w7r3vd/tracking_your_netgalley_arcs_give_me_your_tips/).
+**Direct.** [Advance readers ask for a tracking template](https://www.reddit.com/r/NetGalleyCommunity/comments/1w7r3vd/tracking_your_netgalley_arcs_give_me_your_tips/).
 [One had 36 hours until publication](https://www.reddit.com/r/NetGalleyCommunity/comments/1ssp6wz)
 and a month until archive. [NetGalley](https://netgalley.zendesk.com/hc/en-us/articles/44391810194327-Is-there-a-deadline-to-read-and-review-books-on-NetGalley)
 distinguishes file expiry, archive and preferred posting time. It sets no general
@@ -329,6 +338,8 @@ Compare two weeks with the reader's existing approval dashboard.
 [ShelfControl](https://www.shelfcontrolapp.com/) advertises tracking by format and daily
 workload. A reader managing several outlets might only need the dates.
 Stop if they need automatic scheduling, embargo checks or submission.
+
+With the [`dates`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, separate overdue, due, future and undated commitments. Confirm which promises changed.
 
 ## Keep a place inside a chapter
 
@@ -371,7 +382,7 @@ That distinct need remains open here.
 
 ### Check a reading bingo card
 
-**Combine.** [A reader built a card tracker](https://www.reddit.com/r/Fantasy/comments/1u4s821)
+**Direct.** [A reader built a card tracker](https://www.reddit.com/r/Fantasy/comments/1u4s821)
 with spare books and repeat-author warnings. The [2026 challenge](https://www.reddit.com/r/Fantasy/comments/1s9n3e6/official_rfantasy_2026_book_bingo_challenge/)
 allows exceptions for some pairs. A [StoryGraph host](https://app.thestorygraph.com/reading_challenges/20581b14-1e2a-44ba-9103-fc907ce38ad0)
 leaves reuse across prompts to the reader. Ask which rule the club uses.
@@ -385,6 +396,8 @@ Codes are local judgements. Use the host's process to submit a card.
 At the next swap, catch one accidental repeat and preserve one permitted pair.
 If players need the illustrated card, multiple authors per pick or automatic
 eligibility checks, compare the specialist tracker before building anything more.
+
+With the [`card`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, check all 25 squares, work and author codes, excluding spares. Judge permitted repeats.
 
 ## Choose the next serial
 
@@ -491,8 +504,17 @@ words, like “Second visit to the pier, after the ferry leaves.” Fic cannot v
 
 Try two invented stories with repeated scenes. Close the tab and edit one story.
 On another device, read the cue in the same account before visiting the site.
+A [Narō bookmark](https://blog.syosetu.com/article/view/article_id/4463/)
+can already follow an episode through renumbering. In Fic, check the
+destination first. With readings saved, try replacing `/412` with `/421`
+in `https://stories.example/works/412` while fixing the label. Before saving,
+[Restore saved link](../../../apps/web/src/library/fic/README.md#external-source-review)
+keeps the label change. A saved mistake has no such undo.
+
 Use [the date and number of each reading](#find-the-note-i-wrote-before-rereading-the-ending)
-to recover a private cue. Compare with a plain note and Find. Count wrong scenes and abandoned returns.
+to recover a private cue. Try a distinctive place name in the site's Find
+and check both occurrences. Leave your private reaction in the note.
+Compare with a plain note and Find. Count wrong scenes and abandoned returns.
 Keep the simpler method if it works as well.
 
 ## Return to a long catalogue
@@ -529,7 +551,8 @@ what matters, stay in the reader or [Files](https://support.apple.com/zh-cn/guid
 ### Find the note I wrote before rereading the ending
 
 **Direct.** [An AO3 reader](https://www.reddit.com/r/AO3/comments/1yu9g84/comment/19uq0tpricgg4/)
-keeps private reminders of scenes to reread. In [Fic](../../products/personal/fic.md#find-it-again),
+keeps private reminders of scenes to reread. A [tracker buyer](https://www.etsy.com/listing/4434327140/ao3-reading-tracker-google-sheets)
+wanted to avoid an accidental reread. In [Fic](../../products/personal/fic.md#find-it-again),
 use an invented version you can already view. Under **My readings** save
 “pier after rain” on the first reading and again on the third, with
 different dates and guesses. Leave those words out of the title and version note.
@@ -576,3 +599,22 @@ you later stopped. It should stay out. Open the right version and check
 the scene at the source before correcting progress. Pausing does not cancel
 an external subscription. Prefer a phone note or [MyFableVault](https://myfablevault.com/chapter-tracking)
 if they recover the next chapter with less work.
+
+## Check a reprint against the shelf at home
+
+### Recognize a story after its title changes
+
+**Direct.** A [collector](https://hballoon.hatenablog.com/entry/2006/09/03/235527) identified three changed titles in volume
+six of a manga collection. One former title also named a different story
+in volume three. The [publisher's contents](https://www.shogakukan.co.jp/pr/fzenshu/lineup/doraemon/) offer another place
+to check.
+
+[BookLive warns](https://booklive.jp/product/index/title_id/1417891/vol_no/001) that a separately sold extra is in volume two.
+For a book with indexed chapters, save the story that would justify buying
+a reprint to a private list. At home open [My lists → Details → Compare editions](../../products/personal/collections.md#pick-up-a-story-in-your-edition)
+on the unfiltered list. Each matching placement on the page links straight to the chapter.
+Follow the link without selecting a replacement. Check the
+opening against your own copy. Try again with the identically named
+story. The comparison follows a shared chapter record. A title match
+alone cannot establish it. Keep the printed contents when records are
+missing or when a different translation matters.

@@ -1,6 +1,6 @@
 import type { SubjectRead } from '@rezics/client';
 import { gameReaderEntry } from '../../catalogue/game-reader/model';
-import { isScreenType } from '../../catalogue/screen-profile';
+import { isScreenType } from '../../catalogue/contract/media-types';
 import type { RelationDefinition } from '../../../subject/relations';
 import type { Related, Subject } from '../../../subject/read-contract';
 import { relationSummaryId } from '../../../subject/relation-summary';

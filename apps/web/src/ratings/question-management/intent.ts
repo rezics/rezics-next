@@ -1,3 +1,4 @@
+import { questionTextLimit } from '../question-text-limit';
 import type {
   QuestionCaptionInput,
   QuestionDefinitionInput,
@@ -35,11 +36,6 @@ export function validDefinitionScale(value: unknown): value is QuestionDefinitio
     (scale.displayStep as number) > 0 &&
     ((scale.max as number) - (scale.min as number)) % (scale.displayStep as number) === 0,
   );
-}
-
-/** Native text bounds count Unicode code points, including intentional spaces. */
-export function questionTextLimit(field: 'label' | 'meaning') {
-  return field === 'label' ? 200 : 2000;
 }
 
 function validDefinition(value: unknown): value is QuestionDefinitionInput {

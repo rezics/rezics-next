@@ -21,11 +21,8 @@ import {
   type ProfileReaderState,
   type ProfileSourceRecord,
 } from './music-reader';
+import { isScreenType } from './contract/media-types';
 
-export const screenTypes = ['schema:Movie', 'schema:TVSeries', 'schema:TVSeason', 'schema:Episode'] as const;
-export function isScreenType(type: string): boolean {
-  return screenTypes.some((id) => id === type);
-}
 export type ScreenAddress = { id?: string | undefined; series?: string | undefined; context?: string | undefined };
 export type ScreenRead =
   | { ok: false; reason: 'concealed' | 'invalid' | 'unavailable' }

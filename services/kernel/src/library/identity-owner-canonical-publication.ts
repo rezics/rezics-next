@@ -27,7 +27,7 @@ import {
   type IdentitySourceConsumerMaintenanceContext,
 } from '../semantic/identity-source-consumer-maintenance.ts';
 import type { WorkContext } from '../work/registry.ts';
-import type { NativeCollectionWork } from './collection-source-work.ts';
+import type { NativeCollectionWork } from './collection-native-work.ts';
 import {
   currentLibraryIdentityPlan,
   digestLibraryIdentityValue,

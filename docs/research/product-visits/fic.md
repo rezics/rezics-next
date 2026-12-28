@@ -17,6 +17,14 @@ Another reported discovering the free limit after hours of setup. These
 accounts suggest two questions. Can I get my earlier thought back? Can I
 tell what I am committing to before moving my records?
 
+A [buyer of a Sheets tracker](https://www.etsy.com/listing/4434327140/ao3-reading-tracker-google-sheets) described leaving Google Docs on
+4 June 2026. Word and chapter counts mattered, as did remembering plots
+and avoiding accidental rereads. A [different tracker review](https://www.etsy.com/listing/1860559324/2025-ao3-reading-tracker-digital)
+praised features the reader would not have thought of. Ask the first
+question with a finished translation beside an unfinished original.
+If the reader wants automatic word totals, time the extra work or stay
+with the sheet. Neither purchase tells us whether friends will move.
+
 Let the reader keep both conversations in chat. Before entering a title,
 ask where a record will live and who can read it. Anyone sharing the guest
 browser profile can open its records. Signing in opens another shelf.
@@ -36,6 +44,11 @@ Use invented material only.
    different from the last. In [Find fic](../../products/personal/fic.md#find-it-again)
    open **Matching reading notes**. Repeat after correcting the first note.
    Check that an old result cannot point to a different reading.
+   On a new recommendation with the same title, name the version already
+   finished. For a [record with a saved link](../opportunities/reading.md#return-to-a-paragraph-inside-a-long-offsite-fic),
+   ask the reader to correct a label. Paste the other version's
+   link as well. Before saving, [restore only the address](../../../apps/web/src/library/fic/README.md#external-source-review)
+   and check that the new label remains.
 4. Open the diary on the original shelf for comparison without saving.
    Identify items that match exactly and those that were never compared.
    If someone must share their private file for the test to work, stop.

@@ -1,16 +1,10 @@
 import { PressingPlan } from './pressing-plan/view';
 import { trackField, type TrackLookup } from './pressing-plan/model';
-import {
-  AddArtist,
-  roleFirst,
-  creditLabel,
-  targetChoices,
-  TargetDistinction,
-  type ScopedTargetSearch,
-} from './credit-fields';
+import { AddArtist, targetChoices, TargetDistinction, type ScopedTargetSearch } from './credit-fields';
+import { roleFirst } from './role-options';
 import { currentPosition, replacePosition } from './work-parts-ordering';
 import { workLinkProperty } from './work-lists';
-import { workRoles } from './work-roles';
+import { creditLabel, workRoles } from './work-roles';
 import { chapterAppearance, chapterKind, chapterTag, currentKind, replaceKind } from './chapter-changes';
 import { ChapterKindField, ChapterSpoilerField } from './chapter-kind-field';
 import { partAction } from './catalogue-part-editor';

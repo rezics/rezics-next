@@ -50,8 +50,8 @@ const restoreDomGlobals = installLayoutGlobals(window, {
 });
 const { createRoot } = await import('react-dom/client');
 const { InboxNoticeDetailView } = await import('../src/inbox/inbox-notice-detail');
-const { decodeInboxNotice, inboxOpenHref, inboxPageSearch, nativeInboxEnvelope } =
-  await import('../src/inbox/inbox-decode');
+const { decodeInboxNotice, inboxOpenHref, nativeInboxEnvelope } = await import('../src/inbox/inbox-decode');
+const { inboxPageSearch } = await import('../src/inbox/route-search');
 const { MAX_INBOX_CURSOR_LENGTH } = await import('../src/inbox/inbox-work');
 const { Route: inboxRoute } = await import('../src/routes/inbox');
 const { Route: detailRoute } = await import('../src/routes/inbox_.notice');

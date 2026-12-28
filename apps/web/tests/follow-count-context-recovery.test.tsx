@@ -5,7 +5,7 @@ import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
 import { FollowCountContextRecovery } from '../src/library/follow-count-context-recovery';
-import { followCountsSearch } from '../src/library/private-follow-counts';
+import { followCountsSearch } from '../src/library/follow-count-address';
 import { PrivateFollowCountsPageView } from '../src/library/private-follow-counts-page';
 
 const { Window } = await import('happy-dom');

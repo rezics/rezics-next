@@ -1,13 +1,8 @@
 import { mapPicker } from '../../search/picker-suggestions';
 import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
-import {
-  creditLabel,
-  distinguishTargets,
-  scopedChoices,
-  TargetDistinction,
-  roleFirst,
-  type ScopedTargetSearch,
-} from './credit-fields';
+import { distinguishTargets, scopedChoices, TargetDistinction, type ScopedTargetSearch } from './credit-fields';
+import { creditLabel } from './work-roles';
+import { roleFirst } from './role-options';
 import { ReadingDate } from '../pages/reading-date';
 import { firstStatementControl } from './statement-focus';
 import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
@@ -31,14 +26,8 @@ import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { CreateSubjectLanguageRemove } from './create-subject-language-remove';
 import { useSpecialistLanguageAddFocus } from './specialist-language-add-focus';
-import {
-  albumDraft,
-  albumFields,
-  albumTarget,
-  albumType,
-  type AlbumCommand,
-  type AlbumTransport,
-} from './album-profile';
+import { albumType } from './contract/media-types';
+import { albumDraft, albumFields, albumTarget, type AlbumCommand, type AlbumTransport } from './album-profile';
 import type { CreateFailure, CreateResult, TermDraft } from './create-subject';
 import { isAllowedCreateAuthority, observedCreateAuthority, type CreateAuthority } from './identity-intake';
 import { CreateAuthorityStatus } from './identity-intake-view';

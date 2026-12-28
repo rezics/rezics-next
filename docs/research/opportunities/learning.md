@@ -23,13 +23,16 @@ asks for separate prompts, outputs and use in specified cases. [UTM](https://com
 also asks for dates and revisions. For an assignment allowing AI, [choose exchanges](../../products/personal/conversations.md#take-a-text-excerpt),
 inspect the TXT and [open a private table](../../knowledge/research-table.md#keep-a-working-table)
 with the [AI use example](../../../examples/opportunities/ai-use.research-table.json).
-Give each downloaded `transcript.txt` a distinct local name. Record that name and
-the answer number **inside that file**. Each excerpt starts at #1. Enter the tool
-and date yourself. Use YYYY-MM-DD for date order. Explain the use and complete
-the course form.
+For native JSON, [generate a private TXT and table together](../../../examples/conversations/README.md#prepare-an-ai-use-appendix)
+from explicit message IDs. The command numbers only included messages and records
+a missing question as unavailable. For a Web download, give each TXT its own
+name and record the answer number inside that file. Enter the tool and date yourself.
+Use YYYY-MM-DD for date order. Explain the use and complete the course form.
 [Try two identical prompts](../../../examples/opportunities/README.md#recover-two-answers-to-the-same-prompt)
 and one omitted question. Check a [revised writing block](transfers.md#find-an-answer-left-behind-on-a-different-branch)
-against the student’s own saved copy. [Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
+against the student’s own saved copy. In the [kite parade](../../../examples/opportunities/follow-up/README.md#a-percentage-missing-its-evidence)
+a revised caption and a rejected reply are absent for different reasons.
+[Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
 gives an example of disclosing prompts, outputs and where they were used.
 For [a Tsinghua programming project](https://edu.cs.tsinghua.edu.cn/ai-prog/course/project/)
 that needs complete AI interactions and Git history, a selected TXT cannot meet the requirement.
@@ -37,12 +40,9 @@ that needs complete AI interactions and Git history, a selected TXT cannot meet 
 with a declaration. Try this narrower option for work in existing local exports.
 
 Ask a writing centre to compare two submissions against [McMaster's Word or Excel log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook).
-Time recovery of the correct prompt after a branch. If copying dominates, try a separate local appendix
-using [paired turns](../../../apps/web/src/conversations/transcript-choices.tsx) and
-[reviewed text](../../../apps/web/src/conversations/transcript-file.ts) in the
-[preview](../../../apps/web/src/conversations/transcript-review.tsx). Leave tool, date and use
-for the student. Reject a version that guesses an omitted prompt, reveals a sibling reply
-or changes ordinary TXT. [Warwick describes why process logs](https://warwick.ac.uk/fac/cross_fac/education-academy/teaching-practice/assessment/declarations/)
+Time recovery of the correct prompt after a branch. Reject any
+[pairing](../../../apps/web/src/conversations/transcript-exchanges.ts) that guesses an omitted
+prompt or reveals an unselected reply. [Warwick describes why process logs](https://warwick.ac.uk/fac/cross_fac/education-academy/teaching-practice/assessment/declarations/)
 make poor evidence of authorship.
 
 ### Compare two wrong answers in class
@@ -116,9 +116,10 @@ skip the extra preparation. A department has a stronger reason to reuse the list
 **Combine.** [The Science Writer](https://www.thesciencewriter.org/annotation-and-factchecking)
 asks for sources down to page or paragraph. A freelance checker can save a Cite project
 with each draft of a book excerpt, [compare the files](../../products/knowledge/cite.md#check-pasted-citations-after-revising-a-list)
-and inspect every flagged marker in the manuscript. Swap two editions while keeping
-`[1, p. 10]` unchanged. Would an editor pay for a second pass that catches this?
-Cite cannot see which marker was pasted into Word. Keep the annotated draft.
+and [locate changed markers in exported text](../../../examples/opportunities/writing.md#find-markers-and-interview-details).
+Swap two editions while keeping `[1, p. 10]` unchanged. Inspect every occurrence
+against the annotated Word draft. A match cannot tell which edition the author meant.
+Would an editor pay for a second pass that catches this?
 
 ### Identify plates for a picture request
 
@@ -179,6 +180,8 @@ Can a solo fundraiser find the right number faster than with a shared document?
 Links follow edits. Missing links cannot flag a change. [Instrumentl](https://help.instrumentl.com/en/articles/3730452-document-storage)
 offers a team library. [Grantable](https://grantable.co/pricing) lists a free plan and a $50/month
 Starter plan for a broader workflow.
+
+Use [`review.ts corrections`](../../../examples/agents/README.md#review-a-week-a-source-or-a-correction) for a read-only pass.
 
 ### Recall why a supervisor changed direction
 
@@ -378,8 +381,9 @@ Practise on invented text in guest [Dialogue](../../products/personal/conversati
 Use [Markdown headings](../../../packages/document/src/conversation-import.ts) `## Human Interviewer`
 and `## Human Narrator`. Select the messages yourself. [Pairing](../../../apps/web/src/conversations/transcript-choices.tsx)
 expects an agent answer. Replace the full sentence about work to preserve a second mention of
-the clock tower in a bus route. Replace München. Use **Review TXT → Find in TXT** for
-Minga and `https`. In a four-turn exercise, both survived in #4. Removing the host alone
+the clock tower in a bus route. Replace München. [Scan the final TXT](../../../examples/opportunities/writing.md#find-markers-and-interview-details)
+for both names, the landmark and likely links. Use **Find in TXT** to inspect the turn.
+In a four-turn exercise, Minga and `https` survived in #4. Removing the host alone
 still left the path. Read the whole excerpt again. Zero matches cannot establish anonymity.
 
 Try the next excerpt against [free QualiAnon](https://www.uni-giessen.de/ub/de/forlehr/fdm/angebote-services/tools/datenanonymisierung?set_language=de).
@@ -478,7 +482,9 @@ organizes requests by repository and makes documents available offline.
 In an unshared notebook you own, link each request list to the right parish
 index. [Export Markdown](../../products/personal/knowledge.md#take-selected-notebook-pages-with-you)
 for tomorrow's list and index. Check the destinations and **View Markdown**.
-Selecting a parent leaves children unchecked. Unzip privately and open
+Selecting a parent leaves children unchecked. [Check the ZIP](../../../examples/opportunities/exports/README.md#inspect-markdown-before-leaving)
+for expected call numbers and unresolved recognized links. Verify the matches in context.
+Unzip privately and open
 the list in a local Markdown reader. At a second archive can you reach
 the right call number offline? Up to eight saved pages fit. Attachments
 stay behind and omitted targets may leave readable names. Keep a
@@ -488,7 +494,7 @@ stay behind and omitted targets may leave readable names. Keep a
 
 ### Keep my first impression without restoring a wrong quotation
 
-**Combine.** [A 微信读书 user](https://sspai.com/post/91586) separates
+**Direct.** [A 微信读书 user](https://sspai.com/post/91586) separates
 quotations from personal responses and revises the latter before writing.
 [Another reader](https://forum-zh.obsidian.md/t/topic/27520) reports losing
 additions on refresh. In an unshared notebook put an invented transcription
@@ -528,7 +534,8 @@ heard different results on a phone after reviewing sentence times in a browser.
 describes different results with WAV and MP3. In the
 [local audio player](../../products/creation/assets.md#repeat-a-phrase),
 compare your own short WAV and MP3 at the same time and normal speed.
-Both should say “not today”. If both do, check playback on the target
+For repeat checks, [extract both passages into one WAV](../../../examples/assets/README.md#prepare-paired-listening-clips)
+using identical starts. Both should say “not today”. If both do, check playback on the target
 device before changing the lesson.
 
 Next time remove “not” from the export itself. Can the author identify the
@@ -565,3 +572,20 @@ saved side agrees, open **Surrounding text** and check the original
 heading. Keep both copies if needed. Compare against the offline copy
 even without a warning when the date matters. A match on one side can
 survive a change in meaning. Stop if a dated local copy is quicker.
+
+### Follow up on two sources that still disagree
+
+**Direct.** A [community directory](https://everythingmorgantown.org/how-it-works/)
+documents two live pages giving 3:25 and 3:30 as closing time. Its
+[operator](https://everythingmorgantown.org/about/) pays the running costs.
+Automated link checks cannot settle the discrepancy.
+
+Try a [Research table](../../knowledge/research-table.md#keep-a-working-table)
+with one full URL per row. In the [source example](../../../examples/opportunities/README.md#recheck-the-sources-behind-a-decision)
+keep the competing facts in Finding. Mark both for review. Give one a date.
+Tomorrow check **Next checks** and **Set a date**. Can a substitute recover
+both pages after one title changes? Confirm the fact directly with the
+responsible party before changing a public listing. Keep [Calc](https://help.libreoffice.org/latest/en-US/text/scalc/01/func_today.html)
+when the desk needs continuously updated highlighting.
+
+With the [`sources`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, surface overdue and unscheduled references on the chosen date. Confirm the disputed fact with the venue.

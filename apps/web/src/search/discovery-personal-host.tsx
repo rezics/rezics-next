@@ -30,11 +30,11 @@ import { locales } from '../paraglide/runtime.js';
 import { changeQuestionBoundRating } from '../features/pages/rating-actions';
 import { personalScoreDiscoveryWrite } from '../library/score-write';
 import { discoveryKey, type DiscoveryHit, type DiscoveryRequest, type DiscoveryState } from './discovery';
-import type { SubjectLibraryMutation, SubjectLibraryMutationResponse } from '../library/subject-slot';
+import type { SubjectLibraryMutation, SubjectLibraryMutationResponse } from '../library/subject-slot-contract';
 import type { QuestionBoundRatingInput } from '../features/pages/rating-actions';
 import { createPersonalReadRecovery, type PersonalReadState } from './personal-recovery';
 type ExpectedReader = Pick<DiscoveryBoundRequest, 'expectedReader' | 'expectedCredential'>;
-import type { FollowWriteInput, FollowWriteResult } from '../library/follow-records';
+import type { FollowWriteInput, FollowWriteResult } from '../library/follow-control';
 import { QUESTION } from '../features/pages/subject-ratings';
 import {
   readDiscoveryPersonalPage,

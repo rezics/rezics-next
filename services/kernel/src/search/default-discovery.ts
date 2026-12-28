@@ -73,7 +73,7 @@ import {
   type DefaultPublicFilterRuntimeConfig,
 } from './public-runtime.ts';
 import { createDiscoveryKindDirectory, type DiscoveryKindDirectoryRead } from './discovery-kind-directory.ts';
-import { createPublicPreparationStore } from './public-preparation-store.ts';
+import { retainPublicFilterRepair } from './public-preparation-store.ts';
 import { discoveryAliasMatches, discoveryConsumer } from './generations.ts';
 import { DiscoveryProducerCoverageError } from './discovery-errors.ts';
 import { assertDiscoveryCapabilityBinding } from './discovery-capability.ts';
@@ -973,10 +973,7 @@ export function createDefaultDiscoverySearch(
         async prepare(job) {
           // Enqueue on the existing durable default-worker path. No executor is launched by a request.
           work ??= createWorkClient(config.pool.options.connectionString ?? '', config.pool);
-          await createPublicPreparationStore(config.pool, await work, config.prefix).retain(
-            { kind: 'repair', key: JSON.stringify(job), job },
-            Date.now() + 24 * 60 * 60 * 1000,
-          );
+          return retainPublicFilterRepair(config.pool, await work, config.prefix, job);
         },
         // Book's provisional result stays behind the retained page finish, which
         // checks the live producer capability after all presentation reads.

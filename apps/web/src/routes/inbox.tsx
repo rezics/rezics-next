@@ -5,7 +5,7 @@ import { setInboxResponsePolicy } from '../inbox/inbox-read';
 import { InboxOpeningNotices } from '../openings/notices';
 import { InboxAchievementNotices } from '../features/achievement-live/projections';
 import { inboxContent } from '../inbox/adapters/presentation';
-import { inboxPageSearch } from '../inbox/inbox-decode';
+import { inboxPageSearch } from '../inbox/route-search';
 import { m } from '../paraglide/messages.js';
 
 const inboxShell = createInboxShellPort();

@@ -5,10 +5,9 @@ import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import { resumeZoneImageUpload, uploadZoneImage, UploadRefusal } from '../../../threads/upload';
+import { uploadZoneArtwork, type ZoneImageUpload } from '../../../threads/zone-image-upload';
+import { UploadRefusal } from '../../../threads/upload-vocabulary';
 import { zoneImageSrc } from '../../../zones/appearance';
-
-type Upload = { file: File; key: string; mediaId?: string };
 
 export function ZoneImageField({
   zone,
@@ -33,7 +32,7 @@ export function ZoneImageField({
   const active = useRef<AbortController>(null);
   const [uploading, setUploading] = useState(false);
   const [failure, setFailure] = useState(false);
-  const [retry, setRetry] = useState<Upload>();
+  const [retry, setRetry] = useState<ZoneImageUpload>();
   const [preview, setPreview] = useState<{ id: string; url: string }>();
   const image = preview?.id === value ? preview?.url : saved && saved.id === value ? zoneImageSrc(saved) : undefined;
 
@@ -45,7 +44,7 @@ export function ZoneImageField({
     [preview],
   );
 
-  async function upload(input: Upload) {
+  async function upload(input: ZoneImageUpload) {
     if (active.current || disabled) return;
     const controller = new AbortController();
     active.current = controller;
@@ -54,9 +53,7 @@ export function ZoneImageField({
     setFailure(false);
     setRetry(undefined);
     try {
-      const result = input.mediaId
-        ? await resumeZoneImageUpload(input.mediaId, input.file, zone, controller.signal)
-        : await uploadZoneImage(zone, purpose, input.file, controller.signal, input.key);
+      const result = await uploadZoneArtwork(zone, purpose, input, controller.signal);
       if (controller.signal.aborted) return;
       if (onChange(result.id)) setPreview({ id: result.id, url: URL.createObjectURL(input.file) });
     } catch (error) {

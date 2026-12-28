@@ -1,20 +1,23 @@
 import { normalizeDocument, schemaForProfile, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import type { Locale } from '../paraglide/runtime.js';
 import { graphemes } from '../threads/prose-prefix';
-import { hostedImportLimits, readUtf8 } from './hosted-import-archive';
+import { hostedImportLimits } from './hosted-import-archive';
 import type { ManuscriptView } from './manuscript-contract';
 import { returnCopy } from './manuscript-return-copy';
+import {
+  altPrefix,
+  instructions,
+  marker,
+  numberedLines,
+  omitted,
+  reserved,
+  unsafeLine,
+} from './manuscript-review-text';
 
 const encoder = new TextEncoder();
-const unsafeLine = /[\p{Cc}\p{Cs}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u;
-const reserved = /[⟦⟧]/u;
 const emphasis = new Set(['bold', 'italic', 'underline', 'strike']);
-const omitted = '⟦—⟧';
-const altPrefix = '⟦ALT⟧ ';
 const imageReference =
   /\/\/|\b(?:data|file|blob):|www\.|\.(?:avif|gif|jpe?g|png|svg|webp)\b|\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/iu;
-const marker = (index: number) => ('[' + (index + 1) + ']') as `[${number}]`;
-const instructions = (copy: typeof returnCopy.en) => copy.guide + ' ' + copy.protected;
 
 type Part = { before: string; after: string; locked: boolean };
 export type ReviewEdit = {
@@ -188,10 +191,7 @@ async function compareChapter(
   const count = source.lines.length + offset;
   let lines;
   try {
-    const text = readUtf8(new Uint8Array(await file.arrayBuffer())).replaceAll('\r\n', '\n');
-    const split = text.split('\n', count * 2 + 1);
-    if (split.length > count * 2) return 'invalid';
-    lines = split.filter(Boolean);
+    lines = numberedLines(new Uint8Array(await file.arrayBuffer()), count);
   } catch {
     return 'invalid';
   }

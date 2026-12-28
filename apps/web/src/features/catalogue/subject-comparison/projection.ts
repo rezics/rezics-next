@@ -7,6 +7,7 @@ import type { Related, Subject } from '../../../subject/read-contract';
 import type { SubjectPageData } from '../../pages/page-model';
 import {
   bestRank,
+  detailFieldLabel,
   fieldLabel,
   isRecord,
   pageText,
@@ -24,7 +25,7 @@ import { requirementFields, subjectId } from './address';
 
 type Text = ReturnType<typeof pageText>;
 export type ComparisonLabels = {
-  detailFieldLabel: (property: string, label: Text, locale: string) => Text;
+  contributors: (locale: string) => string;
   creditLabel: (property: string, locale: string) => string | undefined;
   workRole: (property: string, value: string, locale: string) => string | undefined;
   time: (content: unknown, locale: string) => TimePresentation | undefined;
@@ -128,7 +129,7 @@ export function projectRecord(
   locale: string,
   definitions?: Release['properties'],
 ): ComparisonRecord {
-  const { creditLabel, detailFieldLabel } = labels;
+  const { creditLabel, contributors } = labels;
   const label = (id: string) => pageText(Object.hasOwn(related, id) ? related[id]?.labels : undefined, locale);
   const facts: Fact[] = [];
   for (const [property, statements] of Object.entries(subject.statements)) {
@@ -150,7 +151,13 @@ export function projectRecord(
         const field = creditLabel(id, locale) ?? fieldLabel(name, locale).text;
         return field && note ? [field + ' · ' + note.text] : [];
       });
-      facts.push({ property, label: detailFieldLabel(property, name, locale), statement: statement.id, value, notes });
+      facts.push({
+        property,
+        label: detailFieldLabel(property, name, locale, contributors),
+        statement: statement.id,
+        value,
+        notes,
+      });
     }
   }
   return {

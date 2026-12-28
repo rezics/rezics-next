@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { DocumentImageGallery } from '../../../threads/document-image-inspector';
+import { DocumentImageGallery } from '../../../threads/document-image-gallery';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { Button } from '@rezics/ui/shadcn/button';

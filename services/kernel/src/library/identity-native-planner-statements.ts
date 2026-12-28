@@ -1,6 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
 import { foreignIdentityGenerationHoldSQL } from './canonical-source-bounds.ts';
-import pendingSource from '../semantic/identity-scoped-pending-library-plan.sql';
 import labelOriginals from './identity-native-label-originals.sql';
 import ownerPublicationCopiedTicket from './identity-owner-publication-copied-ticket.sql';
 import { libraryIdentityLabelReferenceEncoding } from './identity-native-planner-types.ts';
@@ -65,10 +64,6 @@ function retainedGenerationsSQL() {
 }
 
 export const libraryIdentitySQL = Object.freeze({
-  // The Library work catalog matches the statement issued by holdLocalPendingLibrarySource.
-  get pendingSource() {
-    return pendingSource.sql;
-  },
   get labelOriginals() {
     return labelOriginals['~standard'].query.text;
   },

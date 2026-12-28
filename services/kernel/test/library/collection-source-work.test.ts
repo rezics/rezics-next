@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { NativeCollectionWork } from '../../src/library/collection-source-work.ts';
+import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import { createCollectionSource } from '../../src/library/collection-source.ts';
 import { type WorkDimensions } from '../../src/library/contract/work-dimensions.ts';
 import { runOperationalTransaction } from '../../src/command/operational.ts';

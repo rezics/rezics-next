@@ -2,7 +2,7 @@ import { visitGuestShelf } from '../../support/book-shelf';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { SubjectLibrarySlot } from '../../../library/subject-slot-view';
-import type { SubjectLibrarySlotData } from '../../../library/subject-slot';
+import type { SubjectLibrarySlotData } from '../../../library/subject-slot-contract';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';

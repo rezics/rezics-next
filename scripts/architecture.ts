@@ -99,6 +99,7 @@ import {
   ownershipIssue,
   missingWorkspaceRoot,
   isIncludedByRoot,
+  isRootCandidate,
 } from './architecture-map.ts';
 const BASELINE_PATH = 'docs/architecture/boundary-baseline.json';
 const CACHE_PATH = '.temp/architecture/graph.json';
@@ -1753,8 +1754,16 @@ function directImportReview(
       const resolved = resolveSpecifier(root, file, edge.specifier, packages, targets);
       if (!resolved.length) {
         for (const path of resolveSpecifier(root, file, edge.specifier, packages, files)) {
-          if (CODE_EXTENSIONS.has(extname(path)) && !targets.has(path))
+          if (targets.has(path)) continue;
+          const extension = extname(path);
+          if (CODE_EXTENSIONS.has(extension))
             outsideRoots.push(`${file}:${edge.line} — ${path} is outside production roots`);
+          else if (
+            edge.kind === 'value' &&
+            (extension === '.json' || extension === '.sql') &&
+            manifest.sourceRoots.some((entry) => isRootCandidate(path, entry))
+          )
+            outsideRoots.push(`${file}:${edge.line} — ${path} is omitted by the production root's file types`);
         }
       }
       for (const target of resolved) {
@@ -1786,15 +1795,8 @@ function directImportReview(
   return { issues, retained, outsideRoots, initializers };
 }
 
-/** Read one working file and resolve just its direct imports, including uncommitted neighbors. */
-export function sourceImportReview(root: string, manifest: ArchitectureManifest, file: string, all = false) {
-  if (!CODE_EXTENSIONS.has(extname(file)) || !isProductionPath(file, manifest)) return;
-  const source = lstatSync(join(root, file));
-  if (!source.isFile() || source.size > 8 * 1024 * 1024) throw new Error('Expected a source file up to 8 MiB.');
-  const { imports, errors } = collectImports(readText(join(root, file)), file);
-  if (errors.length) throw new Error('Incomplete import list.');
-  if (!imports.length) return;
-  const files = {
+function workingFiles(root: string): KnownFiles {
+  return {
     has(path: string) {
       if (path.startsWith('../') || path.split('/').some((part) => part.startsWith('.') || part === 'node_modules'))
         return false;
@@ -1807,6 +1809,17 @@ export function sourceImportReview(root: string, manifest: ArchitectureManifest,
       }
     },
   };
+}
+
+/** Read one working file and resolve just its direct imports, including uncommitted neighbors. */
+export function sourceImportReview(root: string, manifest: ArchitectureManifest, file: string, all = false) {
+  if (!CODE_EXTENSIONS.has(extname(file)) || !isProductionPath(file, manifest)) return;
+  const source = lstatSync(join(root, file));
+  if (!source.isFile() || source.size > 8 * 1024 * 1024) throw new Error('Expected a source file up to 8 MiB.');
+  const { imports, errors } = collectImports(readText(join(root, file)), file);
+  if (errors.length) throw new Error('Incomplete import list.');
+  if (!imports.length) return;
+  const files = workingFiles(root);
   const { issues, retained, outsideRoots, initializers } = directImportReview(
     root,
     manifest,
@@ -1886,18 +1899,18 @@ function publishedExceptionAdvice(
   return notices;
 }
 
-// A moved export can leave an unchanged caller outside production roots.
-// Read only literal candidates in the published tree, including native fixtures.
-function movedExportAdvice(
+// Keep the pre-edit guide and the published check on the same literal path rules.
+function callerCandidates(
   root: string,
   env: NodeJS.ProcessEnv,
-  tip: string,
-  removed: Map<string, Set<string>>,
+  providers: ReadonlySet<string>,
   tracked: KnownFiles,
   maxFiles: number,
+  scope: string | ArchitectureManifest,
 ) {
+  const tip = typeof scope === 'string' ? scope : undefined;
   const needles = new Set<string>();
-  for (const file of removed.keys()) {
+  for (const file of providers) {
     const ext = extname(file);
     const stem = basename(file, ext);
     const forms = [basename(file), stem];
@@ -1916,7 +1929,7 @@ function movedExportAdvice(
       '-IzF',
       '-f',
       '-',
-      tip,
+      ...(tip ? [tip] : ['--threads=8']),
       '--',
       ...[...CODE_EXTENSIONS].map((ext) => '*' + ext),
     ],
@@ -1925,7 +1938,7 @@ function movedExportAdvice(
       env,
       input: [...needles].join('\n') + '\n',
       encoding: 'utf8',
-      timeout: Number.isFinite(maxFiles) ? 7500 : 30000,
+      timeout: !tip ? 3500 : Number.isFinite(maxFiles) ? 7500 : 30000,
       maxBuffer: Number.isFinite(maxFiles) ? 4 * 1024 * 1024 : 32 * 1024 * 1024,
     },
   );
@@ -1937,14 +1950,56 @@ function movedExportAdvice(
   for (const record of grep.stdout.split('\n')) {
     const [key, line] = record.split('\0');
     if (!key || !line) continue;
-    const file = key.slice(tip.length + 1);
+    const file = tip ? key.slice(tip.length + 1) : key;
+    if (typeof scope !== 'string' && isProductionPath(file, scope)) continue;
     for (const match of line.matchAll(/['"](\.\.?\/[^'"\r\n]+)['"]/g)) {
       const candidates = resolveCandidate(root, join(dirname(file), match[1]!), tracked);
-      if (candidates.length === 1 && removed.has(candidates[0]!)) callers.add(key);
+      if (candidates.length === 1 && providers.has(candidates[0]!)) callers.add(key);
     }
   }
   const selected = [...callers];
   if (selected.length > maxFiles) throw new Error('Large caller set.');
+  return selected;
+}
+
+/** Show named value uses in tracked scripts, stories and other sources the production graph omits. */
+export function outsideCallers(root: string, manifest: ArchitectureManifest, file: string, all = false) {
+  if (!CODE_EXTENSIONS.has(extname(file)) || !isProductionPath(file, manifest)) return;
+  const files = workingFiles(root);
+  if (!files.has(file)) return;
+  const callers = callerCandidates(root, process.env, new Set([file]), files, 128, manifest);
+  const matches = new Map<string, Set<string>>();
+  let remaining = 8 * 1024 * 1024;
+  for (const caller of callers) {
+    if (!files.has(caller)) continue;
+    remaining -= lstatSync(join(root, caller)).size;
+    if (remaining < 0) throw new Error('Large caller set.');
+    const text = readText(join(root, caller));
+    namedUses(caller, text, (path, name, offset) => {
+      if (!/^\.\.?\//.test(path)) return;
+      const targets = resolveCandidate(root, join(dirname(caller), path), files);
+      if (targets.length !== 1 || targets[0] !== file) return;
+      const key = caller + ':' + text.slice(0, offset).split('\n').length;
+      if (!matches.has(key)) matches.set(key, new Set());
+      matches.get(key)!.add(name);
+    });
+  }
+  if (!matches.size) return;
+  const uses = [...matches].map(([place, names]) => place + ' — ' + [...names].sort().join(', '));
+  return all || uses.length <= 4 ? uses : [...uses.slice(0, 4), 'Use --all for all ' + uses.length + ' locations.'];
+}
+
+// A moved export can leave an unchanged caller outside production roots.
+// Read only literal candidates in the published tree, including native fixtures.
+function movedExportAdvice(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  tip: string,
+  removed: Map<string, Set<string>>,
+  tracked: KnownFiles,
+  maxFiles: number,
+) {
+  const selected = callerCandidates(root, env, new Set(removed.keys()), tracked, maxFiles, tip);
   const notices = new Set<string>();
   for (let i = 0; i < selected.length; i += 64) {
     for (const [key, text] of publicationBlobs(root, env, selected.slice(i, i + 64))) {
@@ -2336,7 +2391,7 @@ async function main(): Promise<void> {
       );
       for (const issue of issues) console.error('Review ' + issue);
       for (const notice of initializers) console.warn('Review ' + notice);
-      for (const path of outsideRoots) console.warn('Check whether this code ships: ' + path);
+      for (const path of outsideRoots) console.warn('Check whether this file ships: ' + path);
       for (const notice of exceptions) console.warn(notice);
       console.log(`${issues.length} new direct import issues between ${base} and ${tip}.`);
       if (issues.length) process.exitCode = 1;

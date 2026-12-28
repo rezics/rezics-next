@@ -1,3 +1,4 @@
+import { isBookCount } from '../../subject/book-count-properties';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
@@ -12,7 +13,7 @@ import { XIcon } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { assetValueLabel } from '../../features/catalogue/asset-codes';
 import { localizedLabel } from '../results';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { FacetContinuationLedger, MAX_CACHED_FACET_PROPERTIES } from './facet-continuation';
 import { refinementHref, type RefinementConditions, type RefinementData, type RefinementProperty } from './model';
 import { PropertyPicker } from './property-picker';
@@ -27,7 +28,7 @@ import {
 } from './range-draft';
 import { type FacetPage, type FacetState, type RequestedFacet } from './request';
 import { RESOURCE_LANGUAGE_PROPERTY } from '../language-refinement';
-import { bookKeywords, isBookCount } from '../book-criteria-model';
+import { bookKeywords } from '../book-criteria-model';
 
 export type { RefinementData } from './model';
 

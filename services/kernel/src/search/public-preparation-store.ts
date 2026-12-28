@@ -511,6 +511,17 @@ export async function readExpiredPreparedRepair(
   return input ? [input, queried] : [queried];
 }
 
+// Hosts can enqueue an admitted repair without exposing store operations or claiming readiness.
+export function retainPublicFilterRepair(
+  pool: Pool,
+  work: WorkClient,
+  prefix: string,
+  job: PublicFilterConsumerJob,
+  deadline?: number,
+): Promise<void> {
+  return createPublicPreparationStore(pool, work, prefix).retainRepair(job, deadline);
+}
+
 /** One scalar operational frontier. It never stores public rows, permissions, cuts or coverage. */
 export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefix: string) {
   // The sweep position is a scheduling hint. The native lease, revision and workflow remain authoritative.
@@ -563,7 +574,10 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
       lifetimeOptions,
     );
   }
-  return {
+  const store = {
+    async retainRepair(job: PublicFilterConsumerJob, deadline?: number): Promise<void> {
+      await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 24 * 60 * 60 * 1000, deadline);
+    },
     async retain(
       locator: PreparationLocator,
       expiresAt: number,
@@ -778,4 +792,5 @@ export function createPublicPreparationStore(pool: Pool, work: WorkClient, prefi
       if (sweep === previous) sweep = next;
     },
   };
+  return store;
 }

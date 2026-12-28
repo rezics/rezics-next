@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId } from 'react';
-import { useRetryWait } from '../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { m } from '../paraglide/messages.js';
 import type { BookReadFailure } from './topics';
 

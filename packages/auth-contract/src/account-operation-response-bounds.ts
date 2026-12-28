@@ -1,4 +1,4 @@
-import { isOperatorPageId, OPERATOR_PAGE_ID_BYTES } from './operator-page-response-bounds';
+import { isOperatorPageId, OPERATOR_PAGE_ID_BYTES } from './operator-page-response-bounds.ts';
 import { AUTOMATED_CREATION_PAGE_MAX_HANDLE_LENGTH } from './automated-page-response-bounds.ts';
 
 /** Browser projections of native account-operation approval and workflow results.

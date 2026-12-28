@@ -1,0 +1,56 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 3,
+  "rows": [
+    {
+      "id": 1,
+      "title": "A",
+      "source": "Late show",
+      "finding": "Reported event only. Check the bundle before promising anything.",
+      "answers": {
+        "p2": "CARD"
+      },
+      "status": "queue",
+      "year": null
+    },
+    {
+      "id": 2,
+      "title": "B",
+      "source": "Late show",
+      "finding": "The late offer included a card only.",
+      "answers": {
+        "p1": "CARD",
+        "p2": "CARD"
+      },
+      "status": "queue",
+      "year": null
+    }
+  ],
+  "views": [
+    {
+      "name": "Both claims",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Promised",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Received",
+      "type": "text"
+    }
+  ]
+}

@@ -364,6 +364,16 @@ Saving on disk leaves the [website](web.md) unchanged. To prepare a hosted book,
 start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)
 saves revisions there independently of your file.
 
+## Inspect local copies with Bun
+
+With a trusted checkout, [check terminology across volumes](../../../examples/opportunities/writing.md#check-terms)
+or [preview a proof with required and private phrases](../../../examples/opportunities/writing.md#check-a-proof).
+The [report](../../../apps/local-editor/src/manuscript-report.ts) reads saved text and
+uses the editor's chapter boundaries. Save unsaved changes first. Each volume is a separate
+input. The command scans one file per term and keeps a page of excerpts. An exception for
+one line never suppresses another occurrence. Counts use the literal file, including Markdown.
+Review the exact selected text before requesting Markdown output.
+
 ## Headless Markdown session
 
 A trusted Bun host can edit one temporary manuscript without starting Tauri.

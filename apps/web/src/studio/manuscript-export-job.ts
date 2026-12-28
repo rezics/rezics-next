@@ -26,6 +26,7 @@ import {
   type ExportIssue,
   type ExportOptions,
   type ManuscriptFormat,
+  type ManuscriptTextKind,
 } from './manuscript-export-text';
 
 type DocumentRequest = HostedDocumentTarget | Pick<HostedDocumentTarget, 'catalogueId' | 'documentId' | 'revisionId'>;
@@ -372,7 +373,11 @@ export class ManuscriptExportJob {
   }
 
   /** Compile only from this job's completed, immutable review. Earlier previews expire. */
-  preview(excluded: ReadonlySet<number>, order?: readonly number[]): ManuscriptPreview {
+  preview(
+    excluded: ReadonlySet<number>,
+    order?: readonly number[],
+    kind: ManuscriptTextKind = 'manuscript',
+  ): ManuscriptPreview {
     this.checkCurrent();
     if (this.running || !this.review) throw new ExportStopped('unavailable');
     this.file = undefined;
@@ -382,7 +387,14 @@ export class ManuscriptExportJob {
       if (!Number.isSafeInteger(number) || number < first || number - first >= chapters)
         throw new ExportStopped('range');
     }
-    this.file = manuscriptFile(selectManuscript(rows, excluded, order), title, outline, this.options, this.format);
+    this.file = manuscriptFile(
+      selectManuscript(rows, excluded, order),
+      title,
+      outline,
+      this.options,
+      this.format,
+      kind,
+    );
     return this.file;
   }
 

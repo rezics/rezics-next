@@ -1,10 +1,10 @@
 # A private research table in Notes
 
 Open **Research table** from [Notes](../products/personal/knowledge.md).
+[Run local checks](../../examples/opportunities/worksheets.md) on a backup or spreadsheet.
 Choose a name under **My tables** to continue, or use **New table** to start a project.
 **Temporary table** lets you work without saving a project. Add a record, define
-a property, import rows or open a JSON backup. Opening a file always starts a
-temporary copy. To keep the work, choose a destination and confirm the name.
+a property, import rows or open a JSON backup. A file opens as a temporary copy. Choose a location and name to keep it.
 
 ## Keep a working table
 
@@ -28,8 +28,7 @@ temporary copy. To keep the work, choose a destination and confirm the name.
    in any location are independent. Check the name and location before confirming
    deletion. It removes the entire table permanently.
 
-This browser remembers the account list when storage allows. Elsewhere open
-**In my account** and check the ID. Offline edits to an open account table
+Account lists may be cached. Elsewhere check the ID in **In my account**. Offline edits to an open account table
 stay in this tab. Reconnect and wait for **Saved** or keep a device copy or
 a private [JSON backup](#keep-the-whole-table) before closing.
 
@@ -219,7 +218,7 @@ Keep working in the record while checking the note.
    Review the words and choose **Cite this source**. To pin the entire revision,
    choose **Use this saved revision**. For a reading list that should follow changes,
    choose **Use this live document** instead. The selection is checked again.
-   **Apply** commits the record to this table.
+   Choose **Add record** for a new row or **Apply** to save an existing row.
 3. Open the record and select its reference. **Check note** reads that address
    with current access. A live reference shows the latest saved text, including
    a rename. An exact reference stays with the cited version and compares its
@@ -244,14 +243,23 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    for another group of ten exact references in file order.
 2. Choose whether to include checked records outside your filters.
    **Check revisions** reads just the included addresses on this review page.
-   **Current at check** means both versions matched at the time of the read.
+   Rows citing the same note compare against one current version per check.
+   **Current at check** means the versions matched at that read. To check
+   again, clear pending choices and choose **Read again → Check revisions**.
    **Unverified** keeps the old citation. Check your access or retry later.
 3. For **Newer revision**, compare both titles, IDs and visible text. Whole
    documents show their opening excerpts and one difference at a time.
-   A passage citation compares the saved block. If it is missing or no longer
-   readable, choose a replacement passage from the new version or leave
-   the old citation alone. Spoilers, formatting and media stay out of the
-   text comparison.
+   For a passage, check the words and **Preceding text** on each side.
+   Two interviews can end with the same sentence even if their headings
+   have switched places. The cue shows only the immediately preceding
+   visible text in the same container. An empty or hidden block leaves no
+   cue. The warning compares the full visible text even if the preview is
+   shortened. Spoilers, formatting and media stay out of the comparison.
+   If the preceding text changed, keep the displayed passage with
+   **Update citation** or use **Choose a passage** to select another.
+   Choosing a passage clears that row’s checks. If the cited block is missing
+   or no longer readable, choose a replacement before updating or leave
+   the old citation alone.
 4. Select **Update citation** for each record you want to change. The link
    stays pinned to the reviewed version. **Also replace finding** appears
    only when the entire finding matches the old opening excerpt or cited
@@ -591,10 +599,12 @@ projection of one version and mounts six passage choices at once. Browsing
 requests one notebook or outline page at a time, up to 20 entries per request.
 [Review sources](../../apps/web/src/knowledge/table/source-changes.tsx) resolves
 the checked set locally against at most 200 records. A review page admits
-ten exact references. Each included row requires one verified private
-revision read before one current read. Applying repeats those reads only for
-chosen replacements. Requests run sequentially. A failed exact read stops
-that pair. The panel drops comparisons when the reader changes or the
+ten exact references. Each included row requires its own verified private
+revision read. Only then can it use a current read. Each check reads the
+current version once per notebook and document pair, including failed
+reads. Applying repeats both reads independently for each chosen replacement.
+Requests run sequentially. A failed exact read stops that pair.
+The panel drops comparisons when the reader changes or the
 review page closes. The candidate passes the table backup reader before
 one local edit enters the existing save path.
 

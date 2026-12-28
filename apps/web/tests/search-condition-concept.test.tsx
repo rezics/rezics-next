@@ -6,10 +6,9 @@ import { act, createElement, useState, type FormEvent, type ReactNode } from 're
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseFilter, type FilterDocument, type FilterStatement } from '@rezics/filter';
 import type { ConditionMetadata } from '../src/search/condition-editor-model';
+import { conditionConceptProperty, conditionConceptSuggestionFilter } from '../src/search/condition-targets';
 import {
-  conditionConceptProperty,
   conditionConceptSelection,
-  conditionConceptSuggestionFilter,
   conditionConceptReferenceFor,
   conditionConceptReferenceForRequest,
   parseConditionConceptReference,

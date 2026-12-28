@@ -6,23 +6,14 @@ import { ArrowLeft, ChevronRight, Files } from 'lucide-react';
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { AnswerReason, position } from './challenge-comparison';
+import { AnswerReason } from './challenge-comparison';
 import type { Answer } from './challenge-answer';
 import { CircleFiles, sourceName } from './rank-circle-files';
+import { place, reason } from './rank-circle-review';
 import { contribution, pairTotals, summarize, type Contribution } from './rank-circle-model';
 
 type Props = { active: boolean; board: SubjectBoard; answer: Answer; name: (item: BoardItem) => string };
 const cell = 'px-1 py-2 text-start whitespace-normal wrap-anywhere sm:px-3';
-
-function place(source: Contribution, key: string) {
-  const entry = source.positions.get(key);
-  return entry === null ? m.rank_challenge_ambiguous() : position(source.board, entry, false, source.answer);
-}
-
-function reason(source: Contribution, key: string) {
-  const entry = source.positions.get(key);
-  return entry ? source.answer?.reasons.get(entry.item.key) : undefined;
-}
 
 function Evidence({
   sources,

@@ -34,10 +34,10 @@ import {
 import { RelationEditor } from './relation-editor';
 import { FictionalWorkReference } from './fictional-work-reference';
 import { storyArcEntry } from './story-arc-profile-entry';
+import { storyArcType } from './contract/media-types';
 import {
   storyArcFacts,
   storyArcRelations,
-  storyArcType,
   storyArcWork,
   type StoryArcAddress,
   type StoryArcRead,

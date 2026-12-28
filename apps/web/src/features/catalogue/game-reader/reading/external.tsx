@@ -10,8 +10,7 @@ import { useRef, type MouseEventHandler, type ReactNode, type Ref } from 'react'
 import { useFeatureSlots } from '../../../../shell/feature-slots';
 import type { PurchaseChannel } from '../../../../subject/purchase-channel';
 import { m } from '../../../../paraglide/messages.js';
-import { useSubjectCommunityReading } from '../../../pages/subject-community-lifetime';
-import { gameDestinationFields, gameExternalReading } from '../external';
+import { gameExternalReading } from '../external';
 import { gameReleaseType } from '../../work-release-cards';
 import { GameStoreContext, SubjectPurchaseSlot } from '../../../pages/subject-slots';
 import { subjectPurchaseChannels } from '../../../pages/subject-purchase-channels';
@@ -22,59 +21,11 @@ import { useReaderFocus } from './focus';
 import { jumpWithinGame } from './navigation';
 import { usePanelAnchor } from '../../../pages/overview-context';
 
-type Props = {
+export type GameExternalLinkProps = {
   subject: SubjectRead['subject'];
   locale: string;
   children?: ReactNode;
 };
-
-export function GameReleaseLinks({
-  source,
-  digest,
-  reader,
-  realm,
-  spoiler,
-  visitHref,
-  definitions,
-  ...props
-}: Props & {
-  source: object;
-  visitHref?: string | undefined;
-  digest: string;
-  reader: string | null;
-  realm?: string | undefined;
-  spoiler?: number | undefined;
-  definitions: Pick<Release, 'types' | 'properties'>;
-}) {
-  const { subject, locale } = props;
-  const reading = useSubjectCommunityReading({
-    source,
-    reader,
-    spoiler,
-    descriptor: JSON.stringify([
-      subject.id,
-      subject.context,
-      subject.type,
-      subject.revision,
-      subject.release,
-      digest,
-      locale,
-      realm,
-    ]),
-  });
-  return reading.available && subject.type === gameReleaseType ? (
-    <GameExternalLinks
-      key={reading.key}
-      {...props}
-      fields={gameDestinationFields(definitions, subject.type)}
-      current={reading.isCurrent}
-      inLead={!!props.children}
-      packages={props.children && digest === subject.release ? { definitions, realm, visitHref } : undefined}
-    />
-  ) : (
-    (props.children ?? null)
-  );
-}
 
 export function GameExternalLinks({
   subject,
@@ -85,7 +36,7 @@ export function GameExternalLinks({
   packages,
   inLead = false,
   contents,
-}: Props & {
+}: GameExternalLinkProps & {
   fields: readonly string[];
   current: () => boolean;
   inLead?: boolean;

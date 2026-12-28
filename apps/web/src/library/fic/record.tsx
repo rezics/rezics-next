@@ -16,6 +16,8 @@ import { FicOriginalLinks, formatFicPoint } from './point';
 import { Position, QuickProgress } from './quick-progress';
 import { readCopy } from './read-copy';
 import { ReadingHistory } from './readings';
+import { ReadingTextPreview } from '../reading-text-preview';
+import { sourceCopy } from './source-copy';
 import { FicDestination } from './source-notice';
 import { covered } from './today';
 import { control, useFic, useFicEdit, useFicVersion } from './visit';
@@ -137,6 +139,7 @@ function Version({ item, notes, close }: Selection & { item: FicItem }) {
               )}
             </div>
           )}
+          {item.source && <ThankYou />}
           <Facts item={item} />
           <ReadingHistory item={item} jumpToNotes={jumpToNotes} matches={matches} progressOpen={mode === 'progress'} />
         </>
@@ -149,6 +152,25 @@ function Version({ item, notes, close }: Selection & { item: FicItem }) {
         </Button>
       )}
     </section>
+  );
+}
+
+function ThankYou() {
+  const { shelf } = useFic();
+  const labels = sourceCopy[getLocale()];
+  const [draft, write] = useState<string>(labels.greeting);
+  const preview = useRef<HTMLTextAreaElement>(null);
+  return (
+    <NativeDisclosure label={labels.thanks}>
+      <ReadingTextPreview
+        label={labels.thanks}
+        notice={labels.personal}
+        preview={preview}
+        text={draft}
+        edit={write}
+        current={() => shelf.isCurrent() && !!preview.current?.isConnected}
+      />
+    </NativeDisclosure>
   );
 }
 

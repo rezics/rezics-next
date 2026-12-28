@@ -1,4 +1,4 @@
-import { securityResponseLimits } from './security-response-bounds';
+import { securityResponseLimits } from './security-response-bounds.ts';
 
 /** Fixed closed JSON projections: UTF-8 bytes, with six bytes per escaped UTF-16 unit.
  * UUIDs are ASCII, not arbitrary escaped strings. Native human proof IDs remain opaque.

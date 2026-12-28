@@ -5,7 +5,7 @@ import { admitFilter, parseFilter, type FilterDocument } from '@rezics/filter';
 import type { Pool } from 'pg';
 import { runOperationalTransaction } from '../../src/command/operational.ts';
 import type { WorkAllowance, WorkReceipt } from '../../src/library/contract/work-dimensions.ts';
-import { NativeCollectionWork } from '../../src/library/collection-source-work.ts';
+import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import type { NativeOrdinalKey } from '../../src/library/collection-source-order.ts';
 import type { PreparationDefinition, PreparationLocator } from '../../src/library/members-preparation.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';

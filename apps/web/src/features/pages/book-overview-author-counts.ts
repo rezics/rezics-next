@@ -18,7 +18,7 @@ export const readBookOverviewAuthorCounts = createServerFn({ method: 'GET', stri
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
     const { kernelClient } = await import('../../kernel/client');
-    const { readTargetFollowCount } = await import('../../library/private-follow-counts');
+    const { readTargetFollowCount } = await import('../../library/target-follow-count');
     const { prepareSession, sessionSubject, viewerCredential } = await import('../../session/request');
     const { env } = await import('cloudflare:workers');
     const client = kernelClient(data.locale);

@@ -6,7 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import type { AchievementNoticeProofTarget } from '../achievements/contracts';
 import { AchievementNoticeProofPage, type AchievementNoticeProofState } from '../achievements/notice-proof';
 import { useSession } from '../../session';
-import { canReturnFromAchievement } from '../../inbox/inbox-return';
+import { canReturnFromAchievement } from '../../inbox/achievement-return';
 import { readAchievementNoticeProof } from './actions';
 import { AchievementReadError, useAchievementViewer, type AchievementViewer } from './viewer';
 

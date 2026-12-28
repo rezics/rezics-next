@@ -12,7 +12,10 @@ import {
 import { hitCalendarDate } from '../search/release-search-date';
 
 export class ContentSubjectSearchError extends Error {
-  constructor(readonly reason: 'unavailable' | 'forbidden' | 'closed') {
+  constructor(
+    readonly reason: 'unavailable' | 'forbidden' | 'closed',
+    readonly retryAt?: number,
+  ) {
     super('Suggestions unavailable');
   }
 }
@@ -44,6 +47,7 @@ async function readContentSubjects(
         : error.status === 401 || error.status === 403
           ? 'forbidden'
           : 'unavailable',
+      error.retryAt,
     );
   });
   check();

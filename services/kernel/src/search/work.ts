@@ -21,7 +21,7 @@ import { createScopePreparationStore, SCOPE_PREPARATION_WORKFLOW } from './scope
 import { drainVisitorOrders } from './collection-visit-store.ts';
 import { retireVisitorPit } from './collection-visit-pit.ts';
 import { startCollectionTitleMaintenance } from './collection-title-maintenance.ts';
-import { createPublicPreparationStore, PUBLIC_PREPARATION_WORKFLOW } from './public-preparation-store.ts';
+import { retainPublicFilterRepair, PUBLIC_PREPARATION_WORKFLOW } from './public-preparation-store.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { readMembershipRouteKey } from '../access/membership-work-config.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
@@ -391,12 +391,7 @@ export function createSearchWorkModule(
               prefix: searchConfig.prefix,
               lifetime: rankLifetime,
               async repair(job, deadline) {
-                const store = createPublicPreparationStore(context.pool, context.client, searchConfig.prefix);
-                await store.retain(
-                  { kind: 'repair', key: JSON.stringify(job), job },
-                  Date.now() + 24 * 60 * 60 * 1000,
-                  deadline,
-                );
+                await retainPublicFilterRepair(context.pool, context.client, searchConfig.prefix, job, deadline);
               },
             })
           : undefined;

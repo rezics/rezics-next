@@ -13,7 +13,8 @@ import {
   type StoryArcFactStore,
   type StoryArcInitialItem,
 } from './story-arc-create-model';
-import { storyArcType, type StoryArcTransport } from './story-arc-profile';
+import { storyArcType } from './contract/media-types';
+import type { StoryArcTransport } from './story-arc-profile';
 
 type Created = Extract<CreateResult, { ok: true }>;
 type ReleaseState = { release: Release; ready: boolean };

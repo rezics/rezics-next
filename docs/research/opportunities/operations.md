@@ -19,9 +19,10 @@ update lists automatically. Try a small library with a static site instead.
 
 Download a [public curated ItemList](../../products/personal/collections.md#put-a-reading-list-on-another-site)
 in the site language. Use an unfiltered list that fits one complete first page
-of at most 100 entries. Give a [Hugo template](https://gohugo.io/content-management/data-sources/)
-a local JSON copy. Show each `name` linked to its `url` in `position` order.
-Key rows by occurrence `identifier`. Leave curator notes out of the published page.
+of at most 100 entries. [Generate the ordered HTML](../../../examples/opportunities/exports/README.md#render-a-public-list)
+from that file. It keeps one link per occurrence identifier, escapes titles and
+omits curator notes. Inspect the page in the site build. A [Hugo template](https://gohugo.io/content-management/data-sources/)
+can also consume the JSON directly.
 
 A library branch might fund one template. Next month have a second volunteer move a repeated
 pick and remove another. Rebuild from a fresh download. Reject the template if it
@@ -121,6 +122,10 @@ Next quarter give a different editor two namesakes. Stop if either gets linked
 on name alone. The proposal awaits review. Prefer
 [OpenRefine](https://openrefine.org/docs/manual/wikibase/reconciling)
 for bulk Wikibase matching.
+
+With the [`bands`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare supplied identifiers by stable archive code. Read all available relation pages and resolve namesakes.
+
+Use [`review.ts claims`](../../../examples/agents/README.md#review-a-week-a-source-or-a-correction) for a read-only pass.
 
 ### Flag a source change for the next editor
 
@@ -296,16 +301,18 @@ answers as quickly.
 
 ### Test a street photograph's date against two buildings
 
-**Combine.** [Gwulo's study of Pedder Street](https://gwulo.com/media/19490)
+**Direct.** [Gwulo's study of Pedder Street](https://gwulo.com/media/19490)
 uses buildings completed in 1924 and a hotel fire in early 1926 to
 narrow the date of a Hong Kong photograph. In a Worlds draft use your own
 street sketch from a published Post map. Set one marker's **Visible from**
 to 1924 and a second's **Visible through** to 1925. In
 [Preview → Compare reader views](../../../apps/web/src/atlas/studio.md#compare-reader-views)
 choose **Markers**. Clear **Only visibility changes**. Compare 1923 with
-1925, then 1925 with 1926. A historian must judge the overlap.
+1925, then 1925 with 1926. A historian checks the building identities behind the bounds.
 Try a second photograph with an unknown demolition date. Stop on a
 false exact year or if [Gwulo's map](https://gwulo.com/node/61708) suffices.
+
+With the [`years`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, intersect supplied date intervals without inventing missing bounds. Establish the identity of each building.
 
 ### Match two distances on one sign to the right trails
 
@@ -347,9 +354,13 @@ On Wednesday, [compare a new CSV](../../knowledge/research-table.md#compare-a-re
 which closes the first search for 00004 and starts a new one for the
 same copy a week later. Match on barcode and Missing together. The old
 shelf checks in Finding belong to the first search. Save and check the
-next list. Repeated records for the same date need human review. Keep the
+next list. In [two searches for one barcode](../../../examples/opportunities/follow-up/README.md#two-searches-for-one-barcode)
+a wrong branch gives the right count. Check the desk too.
+Repeated records for the same date need human review. Keep the
 [library's own process](https://libguides.uark.edu/almaprimo/missing) if it already follows each disappearance.
 The table cannot decide when a library should replace the book.
+
+With the [`searches`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, match barcode and loss date. Treat another loss as a new search. Verify branch and shelf.
 
 ### Identify a tape segment after two interviews swap endings
 
@@ -363,9 +374,14 @@ after a delivery switches the two endings. Totals still agree.
 
 Restore the titles and reverse playback within one interview. Reordering
 the file alone shows four unchanged records. Record the actual positions
-to expose both changes. Listen again. Stop if the vendor's quality sheet
-is faster or if the pieces lack stable identifiers. Keep files and access
-decisions with the archive.
+to expose both changes. With identical lines in two saved transcripts,
+[review the cited passages](../../knowledge/research-table.md#review-sources-across-records)
+and their preceding text. If the headings changed places, choose the
+correct passage before updating. Listen again. Stop if the vendor's
+quality sheet is faster or if the pieces lack stable identifiers.
+Keep files and access decisions with the archive.
+
+With the [`tape`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare both assignment and play position by side and segment. Listen for continuity.
 
 ## Match a physical change to a list
 
@@ -387,6 +403,8 @@ Verify orders and live offers in the seller tools. Compare again two days
 later. Can another clerk spot a blank quantity and a reused code?
 Keep [Calc](https://help.libreoffice.org/latest/en-US/text/shared/00/00000208.html?DbPAR=CALC&System=WIN) with text keys if it handles the same exceptions as quickly.
 
+With the [`listings`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare shelf quantities against a seller report without applying it. Check live listings and orders.
+
 ### Rewrite directions around a moved museum stop
 
 **Combine.** [VoiceMap](https://docs.voicemap.me/tour-publishers/indoor-tours/) puts indoor directions and the optional
@@ -402,3 +420,5 @@ Its note keeps the original wording. Check both scripts. A now offers C,
 C leads to B and B leads to D. Walk the route. Keep the [publisher’s test
 sheet](https://docs.voicemap.me/tour-publishers/testing/) if it catches those three edits as quickly. A successful return
 to the entry cannot establish that a room is accessible.
+
+With the [`directions`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compute the changed successor for each collection occurrence. Check both scripts and walk the route.

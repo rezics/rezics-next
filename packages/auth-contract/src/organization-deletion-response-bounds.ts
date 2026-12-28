@@ -1,4 +1,4 @@
-import { securityResponseLimits } from './security-response-bounds';
+import { securityResponseLimits } from './security-response-bounds.ts';
 
 /** Closed private review body shared by the Auth producer and browser reader. */
 export type OrganizationDeletionResponse =

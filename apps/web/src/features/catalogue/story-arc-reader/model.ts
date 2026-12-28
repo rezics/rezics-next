@@ -2,7 +2,8 @@ import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { partLabels, type PartRow, type PartStream } from '../work-parts';
-import { storyArcType, storyArcProperty, storyArcUuid } from '../story-arc-profile';
+import { storyArcType } from '../contract/media-types';
+import { storyArcProperty, storyArcUuid } from '../story-arc-profile';
 
 type Definitions = Pick<Release, 'types' | 'properties'>;
 type Endpoint = ReturnType<KernelClient['subjects']>;

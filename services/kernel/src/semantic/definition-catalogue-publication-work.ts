@@ -10,7 +10,7 @@ import {
   type CommandOptions,
 } from '../command/command.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
-import { NativeCollectionWork } from '../library/collection-source-work.ts';
+import { NativeCollectionWork } from '../library/collection-native-work.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import {

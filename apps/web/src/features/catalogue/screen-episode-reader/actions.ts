@@ -2,7 +2,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient } from '../../../kernel/client';
 import { screenSeriesId } from '../screen-episode-membership.ts';
-import { isScreenType, readScreenProfile } from '../screen-profile';
+import { isScreenType } from '../contract/media-types';
+import { readScreenProfile } from '../screen-profile';
 import { readScreenProfileForReader } from './read';
 
 function isRecord(value: unknown): value is Record<string, unknown> {

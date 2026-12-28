@@ -1,15 +1,13 @@
+import { bookCountProperties, isBookCount } from '../subject/book-count-properties';
 import { createFilterConstruction, type FilterDocument, type FilterRange } from '@rezics/filter';
 import { catalogueIsbn } from '../books/catalogue/isbn-intake';
 import type { ConditionMetadata } from './contracts/condition-metadata';
 import type { CatalogueSearchPage } from './discovery';
-import { conditionConceptProperty } from './condition-concept-model';
+import { conditionConceptProperty } from './condition-targets';
 import { usesQueryTextOperators } from './query-text-operators';
 import { isBookCatalogueSearch } from './search-request';
 import type { SearchLoaderDeps } from './search-params';
 
-export const bookCharacters = 'rezics:characterCount';
-const bookWords = 'schema:wordCount';
-export const bookChapters = 'rezics:chapterCount';
 export const bookKeywords = 'schema:keywords';
 
 /** Keep only item facts disclosed on this Book page, in first appearance order. */
@@ -45,13 +43,6 @@ export function excludedCollectionTag(condition: FilterDocument | undefined) {
     return field.in[0];
 }
 
-const bookCounts = [bookCharacters, bookWords, bookChapters] as const;
-export type BookCount = (typeof bookCounts)[number];
-
-export function isBookCount(property: string): property is BookCount {
-  return bookCounts.some((key) => key === property);
-}
-
 export function bookCriteriaType(state: Pick<SearchLoaderDeps, 'type' | 'facets' | 'kinds'>) {
   const types = state.type ? [state.type] : (state.facets.type ?? state.kinds);
   const type = types?.length === 1 ? types[0] : undefined;
@@ -64,7 +55,7 @@ export function bookCriteriaType(state: Pick<SearchLoaderDeps, 'type' | 'facets'
 export function bookFields(type: string | undefined, metadata: ConditionMetadata | undefined) {
   if (!metadata || (type !== 'schema:Book' && type !== 'bf:Instance')) return;
   const facets = metadata.types[type]?.facets;
-  const counts = bookCounts.filter((key) => {
+  const counts = bookCountProperties.filter((key) => {
     const field = metadata.properties[key];
     return facets?.includes(key) && field?.datatype === 'quantity' && field.units?.includes('1');
   });

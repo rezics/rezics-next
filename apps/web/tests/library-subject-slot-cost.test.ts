@@ -10,7 +10,8 @@ const readRelease = mock(async () => ({
   },
 }));
 mock.module('../src/subject/definitions', () => ({ readRelease }));
-const { loadSubjectLibraryCollections, loadSubjectLibrarySlot } = await import('../src/library/subject-slot.ts');
+const { loadSubjectLibraryCollections } = await import('../src/library/subject-collection-journey/chooser-read.ts');
+const { loadSubjectLibrarySlot } = await import('../src/library/subject-slot-read.ts');
 const { loadLibraryEntryVisit } = await import('../src/library/entry-read.ts');
 import type { SessionEnv } from '../src/session/client.ts';
 import type { SessionStore } from '../src/session/store.ts';

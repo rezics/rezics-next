@@ -676,7 +676,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
             const notices = [
               ...issues.map((issue) => 'Review ' + issue),
               ...initializers.map((notice) => 'Review ' + notice),
-              ...outsideRoots.map((path) => 'Check whether this code ships: ' + path),
+              ...outsideRoots.map((path) => 'Check whether this file ships: ' + path),
               ...exceptions,
             ];
             for (const notice of notices.slice(0, 8))

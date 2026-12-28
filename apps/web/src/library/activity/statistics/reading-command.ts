@@ -1,4 +1,4 @@
-import { createServerFn } from '@tanstack/react-start';
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import type { SessionEnv } from '../../../session/client';
@@ -46,7 +46,7 @@ export const preparePrivateReadingCommand = createServerFn({ method: 'POST' })
     return credential ? { state: 'ready', credential } : { state: 'unavailable' };
   });
 
-export async function originalReadingSender(data: ReturnType<typeof readingSender>) {
+export const originalReadingSender = createServerOnlyFn(async (data: ReturnType<typeof readingSender>) => {
   const request = await preparedRequest(data);
   if (!request) return null;
   try {
@@ -56,4 +56,4 @@ export async function originalReadingSender(data: ReturnType<typeof readingSende
     if (error instanceof DOMException || error instanceof SyntaxError) return null;
     throw error;
   }
-}
+});

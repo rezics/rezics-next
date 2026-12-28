@@ -105,6 +105,8 @@ export function ChapterPicker({
     selected && languages && !unconfirmed && (!anchor || !language.isError)
       ? { ...selected, ...(anchor ? { origin: anchor.origin } : {}), ...(evidence ? { language: evidence } : {}) }
       : undefined;
+  // Offer only an actual neighbour of the verified placement, never a guess from a chapter number.
+  const next = anchor && statement === anchor.seek.statement && !cursor && !before && !missing ? choices[1] : undefined;
   const limited = earlier.length >= maxCatchUp;
   const active = !!position || !!cursor;
   // First page clears the field. Keep it mounted while the new window loads so it retains focus.
@@ -252,6 +254,27 @@ export function ChapterPicker({
                 {m.manga_after_add({}, o)}
               </Button>
             </div>
+          )}
+          {next?.href && anchor && languages && !unconfirmed && !language.isError && (
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control h-auto max-w-full py-2 whitespace-normal"
+              disabled={
+                direct?.row.statement === next.row.statement ||
+                earlier.some((row) => row.row.statement === next.row.statement)
+              }
+              onClick={() => {
+                if (!next.href) return;
+                select(next.row.statement);
+                pick(
+                  { ...next, href: next.href, origin: anchor.origin, ...(evidence ? { language: evidence } : {}) },
+                  false,
+                );
+              }}
+            >
+              {m.manga_after_next({}, o)} · {next.caption}
+            </Button>
           )}
           {limited && <p role="status">{m.manga_after_limit({}, o)}</p>}
         </>

@@ -61,7 +61,8 @@ import {
 import { conditionDraftNodeAt, createConditionEditFocus } from './condition-edit-focus';
 import { createRequestResourceConditionExtension } from './resource-condition-editor';
 import type { RequestResourceInput } from './resource-condition-model';
-import { conditionConceptProperty, type ConditionConceptLookup } from './condition-concept-model';
+import { conditionConceptProperty } from './condition-targets';
+import type { ConditionConceptLookup } from './condition-concept-model';
 import { ConditionConceptPicker } from './condition-concept-picker';
 import {
   appendConditionEntity,

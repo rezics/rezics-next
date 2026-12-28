@@ -1,9 +1,9 @@
 import { libraryListQuery } from '../read-query';
+import { collectionCursor } from './cursor';
+import { firstCollectionVisit, type SubjectCollectionVisit } from './visit';
 
 /** Installed `pageQuery` default; native cap is 100. */
 export const SUBJECT_COLLECTION_PAGE_LIMIT = 20;
-/** Installed Collection and subject-collection cursor cap. */
-export const SUBJECT_COLLECTION_CURSOR_MAX_LENGTH = 4_096;
 
 export type ExactPublicCount = { kind: 'exact'; value: number } | { kind: 'unknown' };
 
@@ -30,13 +30,6 @@ export type ChooserCollectionRow = {
   visibility?: 'private' | 'public' | 'unlisted';
 };
 
-export type SubjectCollectionVisit = Readonly<{
-  cursor: string | undefined;
-  previousCursor: string | undefined;
-  page: number;
-  canGoPrevious: boolean;
-}>;
-
 export type BoundCollectionPage<T> = Readonly<{
   rows: readonly T[];
   next: string | null;
@@ -54,31 +47,6 @@ export type CapturedChooserTarget = Readonly<{
   addedMemberId?: string;
   visibility?: ChooserCollectionRow['visibility'];
 }>;
-
-export function firstCollectionVisit(): SubjectCollectionVisit {
-  return { cursor: undefined, previousCursor: undefined, page: 1, canGoPrevious: false };
-}
-
-export function nextCollectionVisit(visit: SubjectCollectionVisit, frontier: string | null): SubjectCollectionVisit {
-  const cursor = collectionCursor(frontier);
-  if (!cursor) throw new Error('Invalid subject collection frontier');
-  return { cursor, previousCursor: visit.cursor, page: visit.page + 1, canGoPrevious: true };
-}
-
-export function previousCollectionVisit(visit: SubjectCollectionVisit): SubjectCollectionVisit | null {
-  if (!visit.canGoPrevious) return null;
-  const page = visit.page - 1;
-  return page === 1
-    ? firstCollectionVisit()
-    : { cursor: visit.previousCursor, previousCursor: undefined, page, canGoPrevious: false };
-}
-
-export function collectionCursor(input: unknown): string | undefined {
-  if (input === undefined || input === null || input === '') return undefined;
-  if (typeof input !== 'string' || input.length > SUBJECT_COLLECTION_CURSOR_MAX_LENGTH)
-    throw new Error('Invalid subject collection cursor');
-  return input;
-}
 
 export function collectionFrontier(input: unknown): string | null {
   if (input === null || input === undefined || input === '') return null;

@@ -5,6 +5,7 @@ import type { HistoricalReaderSource } from '../threads/historical-reader-proven
 import type { HostedDraftPointRequest, HostedOwnedBook, HostedRootAppendRequest } from './hosted-contract';
 import type { ManuscriptNative, ManuscriptView } from './manuscript-contract';
 import { applyReview, chapterCopy } from './manuscript-review-file';
+import { compareRetainedCopies, retainedCopy } from './manuscript-review-text';
 import { exactTarget, ManuscriptEditorVisit, type ManuscriptSelection } from './manuscript-editor-visit';
 
 const id = (n: number) => '00000000-0000-8000-8000-' + String(n).padStart(12, '0');
@@ -716,6 +717,23 @@ test('the returned second of two identical paragraphs keeps its ID after a local
   const content = applyReview(current, changes, new Set([1]))?.doc.content;
   expect(content?.slice(0, 2)).toEqual(current.doc.content!.slice(0, 2));
   expect(content?.[2]).toEqual({ ...second, content: [{ type: 'text', text: 'Late.' }] });
+});
+
+test('a late return can locate a unique moved line but cannot attach a repeated one to the sole survivor', async () => {
+  const sent = await chapterCopy({ ...chapter, body: fromPlainText('Lamps.\nAt sea.\nLamps.', 'blocks') });
+  const now = await chapterCopy({ ...updated, body: fromPlainText('Lamps.\nChanged.\nAt sea.', 'blocks') });
+  if (typeof sent === 'string' || typeof now === 'string') throw new Error('Missing handout');
+  const original = retainedCopy(new Uint8Array(await sent.file.arrayBuffer()));
+  const current = retainedCopy(new Uint8Array(await now.file.arrayBuffer()));
+  const edited = (await sent.file.text()).replace('At sea.', 'At dusk.').replace('[3] Lamps.', '[3] West gate.');
+  const returned = retainedCopy(new TextEncoder().encode(edited));
+  const result = compareRetainedCopies(original, returned, current);
+  expect(result.same).toBe(false);
+  expect(result.changes.map(({ original, match, line }) => [original, match, line])).toEqual([
+    [2, 'unique wording', 3],
+    [3, 'repeated wording', undefined],
+  ]);
+  expect(() => compareRetainedCopies(current, returned, current)).toThrow();
 });
 
 test('two uses of one drawing need separate consent and a description cannot follow a moved image', async () => {

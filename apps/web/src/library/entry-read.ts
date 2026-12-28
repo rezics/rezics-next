@@ -6,12 +6,9 @@ import { assertPublicCacheReadAllowed } from '../security/page-cache';
 import type { SessionEnv } from '../session/client';
 import { isPlatformClosedError } from '../session/reading-policy';
 import { subjectOf, type LibrarySubject } from './subject-summary';
-import {
-  presentSubjectSlotEntry,
-  readSubjectSlotEntry,
-  readSubjectSlotSession,
-  type SubjectLibrarySlotData,
-} from './subject-slot';
+import { presentSubjectSlotEntry, readSubjectSlotEntry } from './subject-slot-entry';
+import { readSubjectSlotSession } from './subject-slot';
+import type { SubjectLibrarySlotData } from './subject-slot-contract';
 
 export type LibraryEntryVisit =
   | { state: 'signed-out' | 'closed' | 'unavailable' }

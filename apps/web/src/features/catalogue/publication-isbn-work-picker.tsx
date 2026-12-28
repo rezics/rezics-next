@@ -1,5 +1,6 @@
 import { EntityPicker, type EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ContentItemFrame } from '@rezics/ui/content-item';
+import { Button } from '@rezics/ui/shadcn/button';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -42,13 +43,15 @@ export function PublicationBookPicker({
 export function PublicationIsbnWorkPicker({
   isbn,
   locale,
-  guest,
+  session,
+  onRetrySession,
   search,
   onNavigate,
 }: {
   isbn: string;
   locale: string;
-  guest: boolean;
+  session: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
+  onRetrySession: () => void;
   search: EntityPickerSearch;
   onNavigate: (href: string) => void;
 }) {
@@ -64,10 +67,23 @@ export function PublicationIsbnWorkPicker({
       </header>
       <ContentItemFrame as="div" className="min-w-0 space-y-4 border-t border-border bg-transparent pt-5">
         <h2 className="text-lg font-semibold">{chooseBook}</h2>
-        <PublicationBookPicker isbn={isbn} locale={locale} search={search} onNavigate={onNavigate} />
+        {session === 'unknown' ? (
+          <p role="status" className="flex min-h-11 items-center md:min-h-9">
+            {m.candidate_loading({}, options)}
+          </p>
+        ) : session === 'unavailable' ? (
+          <div className="space-y-2">
+            <p role="alert">{m.shell_account_unavailable({}, options)}</p>
+            <Button type="button" variant="outline" className="ui-control" onClick={onRetrySession}>
+              {m.catalogue_create_retry({}, options)}
+            </Button>
+          </div>
+        ) : (
+          <PublicationBookPicker isbn={isbn} locale={locale} search={search} onNavigate={onNavigate} />
+        )}
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.publication_intro({}, options)}</p>
       </ContentItemFrame>
-      {guest && (
+      {session === 'signed-out' && (
         <CreateAuthorityStatus
           locale={locale}
           authority={{ state: 'guest' }}

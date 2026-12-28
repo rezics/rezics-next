@@ -1,3 +1,4 @@
+import { isBookCount } from '../subject/book-count-properties';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Menu } from '@rezics/ui/menu';
 import { useSearchLibraryActionHost } from './library-action-port';
@@ -152,7 +153,7 @@ import { conditionAdmission, conditionSearchState } from './condition-editor-mod
 import { presetText, releasedPresetName } from './condition-preset-model';
 import { appliedFilterExpression } from './search-context/predicate';
 import { FILTER_LIMITS, type DiscoveryFilterDocument } from '@rezics/filter';
-import { conditionConceptSuggestionFilter } from './condition-concept-model';
+import { conditionConceptSuggestionFilter } from './condition-targets';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
 import { useFilterSurfaceFocus } from './filter-surface-focus';
@@ -177,7 +178,6 @@ import {
   bookKeywords,
   collectionResultTags,
   excludedCollectionTag,
-  isBookCount,
   isBookCountRange,
   plainBookSearch,
 } from './book-criteria-model';

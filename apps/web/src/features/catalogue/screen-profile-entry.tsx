@@ -8,7 +8,7 @@ import {
   screenCurrentVisitHref,
   type ScreenCurrentVisit,
 } from './screen-current-visit';
-import { isScreenType } from './screen-profile';
+import { isScreenType } from './contract/media-types';
 import { m } from '../../paraglide/messages.js';
 
 export function ScreenProfileEntry({

@@ -1,4 +1,4 @@
-import { securityJsonStringBytes as stringBytes, securityResponseLimits } from './security-response-bounds';
+import { securityJsonStringBytes as stringBytes, securityResponseLimits } from './security-response-bounds.ts';
 
 /** Supported pinned producer, not bounds on arbitrary PostgreSQL text. */
 export const passkeyEnrollmentLimits = Object.freeze({

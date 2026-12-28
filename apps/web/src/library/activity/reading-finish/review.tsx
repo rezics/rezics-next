@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import type { SubjectSlotEntry } from '../../subject-slot';
+import type { SubjectSlotEntry } from '../../subject-slot-contract';
 import { audienceLabel, type RecordAudience } from '../../record-audience';
 import type { ProgressSessionCore } from '../progress/progress-reads';
 import type { ReadingPage, ReadingPort, Shelf } from './port';

@@ -7,7 +7,8 @@ import {
   realmCountTarget,
   setPrivateFollowCountsStoryMode,
 } from '../src/kernel/fake/private-follow-counts-stories';
-import { followCountsSearch, readFollowCounts } from '../src/library/private-follow-counts';
+import { followCountsSearch } from '../src/library/follow-count-address';
+import { readFollowCounts } from '../src/library/private-follow-counts';
 
 afterEach(() => setPrivateFollowCountsStoryMode('absent'));
 

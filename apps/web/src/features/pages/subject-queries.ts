@@ -14,8 +14,9 @@ import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstac
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { personalRead, publicRead } from '../../kernel/query';
 import { readWithin } from '../../kernel/read-deadline';
-import { labelUndoRevisionParam } from '../../library/labels-address';
-import { loadSubjectLabelDocument, loadSubjectLibrarySlot, type SubjectLabelUndo } from '../../library/subject-slot';
+import { labelUndoRevisionParam } from '../../library/label-undo-revision';
+import { loadSubjectLabelDocument, loadSubjectLibrarySlot } from '../../library/subject-slot-read';
+import type { SubjectLabelUndo } from '../../library/subject-slot-contract';
 import { loadSettingsPage } from '../../settings/preferences';
 import type { SessionEnv } from '../../session/client';
 import { defaultReader, type Reader } from '../../subject/reader';

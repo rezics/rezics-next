@@ -31,7 +31,10 @@ to compare a new service boundary with the existing local operation.
 
 Before editing, use `bun run guide --path <source>` to see direct import findings in the working
 file. It separates existing exceptions from other findings by caller, target, rule and import
-occurrence. Use `--all` for more than four per group. This lookup inspects one caller.
+occurrence. Before moving an export, also check `callersOutsideProduction` for named values
+used in tracked scripts, stories and tests outside the graph. It resolves relative literals
+in the working tree, up to 128 candidate files and 8 MiB. Review computed imports and untracked
+callers separately. Use `--all` for more than four findings per group.
 
 For Kernel source, the guide and publication review also report imported values read during
 initialization, even when only the use changed. They read direct dependencies to identify literal
@@ -44,8 +47,9 @@ edited production sources with the previous Origin tip. It reports newly written
 entries and forbidden dependencies, including type imports. Follow the source line with
 `bun run guide --path <target>` for the owning contract. Advice uses the published source paths,
 aliases and package exports, even when the primary checkout has local edits.
-If a new import resolves to tracked code outside the production roots, check whether it ships.
-Register shipped code under its owner. Leave build tools and development fixtures out.
+Check whether newly imported code outside the roots ships. The same advice covers JSON and SQL
+value imports inside a root that omits their file type. Register shipped inputs under the owner,
+including [Search mappings](../../services/kernel/db/search/indices/subjects.json). Keep tools and fixtures excluded.
 This advice does not count as an import violation.
 
 Closeout also flags private-entry exceptions still recorded at the published tip after a

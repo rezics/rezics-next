@@ -4,14 +4,11 @@ import { typeExtends, type Release } from '@rezics/definitions/contract';
 import { releaseUuid, admittedProperty, dateReading, selectedStatements } from '../release-fidelity/model';
 import type { GuideRelease } from '../definition-guide';
 import { partLabels, type PartRow, type PartStream } from '../work-parts';
+import { musicReleaseType } from '../contract/media-types';
 
 type Definitions = Pick<Release, 'types' | 'properties'>;
-export const musicReleaseType = 'schema:MusicRelease';
 export function isMusicRelease(release: Definitions, type: string) {
   return !!release.types[type] && !!release.types[musicReleaseType] && typeExtends(release, type, musicReleaseType);
-}
-export function musicReleaseEntry(type: string, types?: readonly string[]) {
-  return type === musicReleaseType || !!types?.includes(musicReleaseType);
 }
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type NativePage = NonNullable<Awaited<ReturnType<Endpoint['relations']['get']>>['data']>;

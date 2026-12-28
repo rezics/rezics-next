@@ -66,6 +66,28 @@ revision for a placement, and the reviewed head, digest, title, licence and Subj
 One local change updates both fields against that head. Immediate Undo returns to
 the unsaved conflict. A subsequent explicit conditional save can conflict again.
 
+### Find a cut passage
+
+Two earlier chapter saves can share a title and date. [Find in drafts](#find-a-passage-in-saved-chapters)
+reads only current heads. Once the writer knows the chapter, [search this history page](history-find.tsx)
+without opening each revision or changing the editor. A result says where words occur. It cannot tell
+the writer which passage belongs in the book.
+
+Each explicit step takes at most five earlier headers in displayed order, excluding the editor's
+saved revision. Use one [exact owner read](../../../../services/kernel/src/content/manuscript.md#selecting-the-document)
+at a time within a 20-second deadline. Recheck author, Book, chapter, private visibility, revision,
+digest and observed head. Stop on the first matching version, failure or cancellation. A retry
+starts at the first unfinished header. Denial ends the visit. A newer head triggers the ordinary
+stale review. Ignore late replies on cancellation, query change, navigation or departure.
+
+At most 10 MiB of canonical bodies pass through a step. Apply the [scene limits](history-scene.ts)
+before indexing each body, count oversized versions separately and search only the
+[scene picker’s visible block labels](chapter-scene.ts). Normalize and lowercase a literal phrase
+of up to 256 UTF-16 units in the interface locale. Keep one match's header and up to six block
+numbers to show five and signal more. Drop bodies between reads. Changing pages keeps only
+the phrase, even on an empty page with a continuation. No query, result or search index persists.
+Inspection reads the exact save again. Insertion still requires its own selection and checks.
+
 ### Inserting an earlier scene
 
 The [history picker](history-scene-view.tsx) binds a range of top-level blocks to one
@@ -134,7 +156,7 @@ Closing Reference or losing admission clears it.
 
 Opening Recent does no reading. Choosing a row leaves any active search and requests
 one exact revision with the same deadline and admission checks as browsing. Rebuild
-the plain-text matches, preserving any original editor boundary. Require the same count,
+the plain-text matches, preserving the chosen passage’s starting offset. Require the same count,
 ordinal and offset before marking the text. Show the newer-save notice if the head
 advanced. Versions lets the writer choose the correction. Change chapter returns to
 the original list address. With no selected match the text opens at the start.
@@ -148,10 +170,16 @@ Only an explicit search or continuation scans other chapters. Drop the current d
 before reading bodies. Keep unplaced chapters and translations in the same Book.
 Results are private to the open panel. Closing search restores its title filter and list page.
 
+For this read-only search, [unwrap ruby bases](manuscript-reference-passage.ts) in one
+temporary chapter view. A phrase can span normal text and several adjacent bases within
+one block. Ruby readings stay out of the phrase. Hard breaks and embedded objects still
+separate text. Use the same view to resume at the first omitted match. Its ranges belong
+only to Reference. The editor and revision passes keep their original boundaries.
+
 Opening one excerpt makes one fresh head read. Check the author, Book, document, revision,
-head and digest. Repeat the editor match at its original range. Resolve that range through
-the containing text block’s ID, check its projection against the document paragraphs and
-verify the displayed slice. This costs linear work in one chapter. Plain text can include
+head and digest. Rebuild the reference view and repeat the match at its original range.
+Resolve the range through its text block’s ID. Check that block against the document
+paragraphs and verify the displayed slice. This costs linear work in one chapter. Plain text can include
 captions, extra separators and expanded footnotes, so a global match number cannot locate
 the excerpt. **Results** restores the group and selected excerpt without another read.
 A changed source or range drops that group and keeps the phrase for a fresh search. A
@@ -249,7 +277,7 @@ Only placed chapters are included. The export never saves an editor buffer, chan
 3. **Choose chapters** reads that scope. Search by number or title. **Shortest first** brings possible
    fragments to the top. Expand a title to check the projected text, version, language and licence.
    A newer save leaves the outline’s selected version intact. To use that save, update the placement
-   and start again. Word estimates include the opening and selected text, including note and media
+   and start again. Manuscript estimates include the opening and selected text, including note and media
    markers. They exclude the file header, section titles and source notes.
 4. Uncheck individual occurrences or clear the chapters and select at least one. Search and sort do
    not affect inclusion. **Preview .txt** defaults to reading order with the opening, original
@@ -266,9 +294,22 @@ until explicitly excluded or corrected. An unavailable part, invalid range or un
 preparation. An interrupted read can resume in the open dialog. A changed outline or opening requires
 a fresh review. Closing discards the prepared copy and progress. It cannot remove downloaded files.
 
+### Preview a chapter sample
+
+After **Choose chapters**, select at least one readable chapter and choose **Chapter sample**.
+Check the first and last lines and the transitions. **Download sample .txt** requests a private
+`Studio-sample` file. It contains the checked chapter bodies in the chosen order, once per
+placement, with paragraph breaks intact and a blank line between chapters. It omits the Book
+opening, title, byline, automatic headings and source notes. The review still checks the opening.
+Titles, names, spoilers and notes typed into the prose remain visible.
+
+The sample estimate includes marker text. Check the final text and count against the destination’s
+rules yourself. Use **Change selection** to return to the same checks and order. The manuscript,
+paper and EPUB choices still include the opening.
+
 ### Reuse a selection
 
-In **Selection & order**, read the checked chapters in output order. The opening always comes first.
+In **Selection & order**, read the checked chapters in output order. The review shows the opening first.
 **Save selection** requests a private JSON file. Rename it locally to distinguish an editor’s copy
 from a publisher’s. It contains the Book and outline identifiers, opening version and digest, and
 only the selected placements in sequence, with their numbers, headings, languages, document and
@@ -289,7 +330,7 @@ words against your intentions even if nothing looks changed. Anyone can edit a f
 - **Move to…** takes an output position across all pages. Moving a chapter, or restoring a sequence
   that differs from the current outline order, drops part headings and keeps the chapter numbers.
   Additional checks append. **Use outline order** restores the current hierarchy. Selecting or clearing
-  all starts over. **Change selection** returns to the three previews. Check the final words and order.
+  all starts over. **Change selection** returns to the previews. Check the final words and order.
 
 The [file comparison](../../../../docs/research/product-visits/outlineproof.md) accepts a single UTF-8
 JSON file up to 4 MiB and 8,192 unique chapters. It rejects duplicate positions or occurrences.
@@ -332,7 +373,9 @@ Fonts, paper, margins, scale, counters and blank pages depend on the browser and
 For a left-bound book starting on the right, a chapter starting on page four needs one blank
 before it to open on the right. Cancel printing, choose that chapter, check **Blank page before
 chapter** and preview again. Count from the first physical page, including blanks. Check again
-after changing type or print settings. [Worked comparison](../../../../docs/research/product-visits/pageproof.md)
+after changing type or print settings. A [local page check](../../../../examples/opportunities/writing.md#inspect-page-placement)
+can count extracted PDF pages and flag a unique heading on an even page. Check the
+actual proof for missing text or a previous blank. [Worked comparison](../../../../docs/research/product-visits/pageproof.md)
 
 ### Export cost and authority
 
@@ -417,9 +460,11 @@ Choosing a file never uploads it or resolves its references.
 editor. A compiled manuscript can omit a same-named chapter and project an older outline pin.
 Even one matching heading cannot identify the current draft. The chapter file carries a
 fingerprint of catalogue, document, revision, canonical digest and the selected description
-positions and block IDs in chapter order. This detects a different source without
-disclosing raw IDs. It cannot authenticate the reviewer. Text is untrusted and
-rendered literally. Neither the file nor its name supplies an address or permission.
+positions and block IDs in chapter order. The header omits raw IDs. Require an exact
+match before comparing lines. A trailing space, another revision or a different selection
+can all cause a mismatch. Never infer the returned version or reviewer. The copyable
+revision identifies the open saved draft. Render untrusted text literally. Neither the file
+nor its name supplies an address or permission.
 
 Each UTF-8 file up to 1 MiB contains the header, title and one numbered line per saved
 top-level block. Plain chapters keep the original format. A mixed chapter adds a line of
@@ -458,6 +503,19 @@ Changing the editor snapshot, dismissal or loss of the visit retires the compari
 Applying sets only the working body. Like a whole-body paste it starts a new editor undo
 history. One immediate undo restores the previous working state before further edits.
 **Save draft** still checks the expected revision and uses normal conflict recovery.
+
+### Organize feedback from retained copies
+
+The [local command](../../../../examples/opportunities/writing.md#compare-reader-returns)
+compares each return with its own retained original, then uses the current download
+only to [suggest locations](manuscript-review-text.ts). Numbered lines identify
+occurrences within an unchanged copy. Across fingerprints, index the wording in
+each handout once. A second occurrence on either side makes the location ambiguous,
+even if only one matching paragraph remains today. A changed title, empty source or
+protected line gets no candidate. Keep the same chapter and selected descriptions
+under author control. The TXT provides no stable block ID or proof of authorship.
+Each of up to 16 returns takes a linear pass over bounded files. Only the requested
+200 suggestions enter the output table. The author still reviews and edits in Studio.
 
 ## Confirmed erasure
 

@@ -2,6 +2,10 @@
 
 **[Browse every case by person and task](research/index/opportunities.md)** or
 **[open a searchable Research table](../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)**.
+[Follow the handoffs](research/index/handoffs.md) to see which steps an agent can now finish and
+where a person still needs to make a choice. Try [cross-volume checks](../examples/opportunities/writing.md#check-terms)
+or [compare local files](../examples/opportunities/worksheets.md).
+
 Start with a group already doing the work. What can the next person recover after a
 version, deadline or audience changes? [Try a small example](../examples/opportunities/README.md)
 with material you control.
@@ -30,7 +34,7 @@ reason to stop. The label describes the **specific task** in this revision.
 | Fit | What a practitioner can try |
 | --- | --- |
 | **Direct** | Follow an existing action to the stated result with eligible records and access. |
-| **Combine** | Carry a decision between tools, a template or another person. Check what must be copied or decided by hand. |
+| **Combine** | Use the linked tools together. Check the file, external action or transfer still required after automation. |
 | **Gap** | Try the part that works. A named missing step prevents the full result. |
 | **Gated** | Check the owning decision before considering a trial. Public availability is closed or undecided for the requested operation. |
 
@@ -72,7 +76,7 @@ These are proposed comparisons. No one has agreed to buy or run them.
 
 | First participant | Why they might return or pay | Smallest useful comparison |
 | --- | --- | --- |
-| [Host of a multilingual reading club](research/opportunities/reading.md#host-a-bilingual-readalong) | The group keeps the agreed stops through edition and schedule changes. [Bookclubs](https://bookclubs.com/bookclubber) offers one upcoming meeting free and charges for a full calendar. | Use the [club sheet](../examples/opportunities/club.research-table.json) to cover a split chapter across two dates. Move the next meeting. Count who reaches the right scene without asking, compared with the current chat pin. |
+| [Host of a multilingual reading club](research/opportunities/reading.md#host-a-bilingual-readalong) | The group keeps the agreed stops through edition and schedule changes. [Bookclubs](https://bookclubs.com/bookclubber) offers one upcoming meeting free and charges for a full calendar. | Use the [two-meeting sheet](../examples/opportunities/README.md#one-host-and-two-editions) to cover a split chapter across two dates. Move the next meeting. Count who reaches the right scene without asking, compared with the current chat pin. |
 | [Moderator of a fan reading circle](research/opportunities/reading.md#pass-a-recommendation-around-a-small-circle) | Friends remember who recommended a work and why. [Fandom Shelf](https://fandomshelf.com/about) already offers friends and clubs. A reader may value a private record even if the group stays in chat. | Follow the [invitation study](research/product-visits/fic.md) with invented works. Find the right sender after two groups recommend the same version. Compare return visits against chat and stop on unwanted exposure. |
 | [Author revising with early readers](research/opportunities/creation.md#reconcile-feedback-from-several-beta-readers) | Avoiding an edit against the wrong paragraph has value every round. [Scribiary](https://support.scribiary.com/hc/user-guide/articles/suggestions) keeps suggestions that no longer match the draft. | Give two readers different versions. Move one of two identical sentences. Check whether [beta notes](../examples/opportunities/beta-notes.research-table.json) recover the late concern faster than the original editor. |
 | [Chair choosing conference talks](research/opportunities/communities.md#find-the-talks-that-split-a-panel) | The median may settle the first two slots. A split over the last place costs meeting time. [Sessionize](https://sessionize.com/pricing/) can be free for community events. | With [five returns](research/product-visits/opportunitytrials.md#decide-whether-to-discuss-a-third-slot), distinguish a split from a tie. Add an unfinished answer and distinguish it from a pass. Compare with the raw scores. |
@@ -125,6 +129,9 @@ revision you reviewed to read added and revised cases. Use `--trials` for the fi
 across all pages. With `--ideas`, follow the same change from a job to the
 [proposal](research/index/switching.md) that relies on it. A proposal can stay
 unchanged while one of its linked cases gains a shorter way to finish.
+Try `--without-idea --fit Direct` for jobs that already work and have no direct
+link from a proposal. Start by showing someone how to finish once. Ask what they
+would use the second time before grouping several jobs into a product.
 Open the separate **product visits** table to see
 which existing studies share a section, a file or no link with these cases. A missing link
 is a reason to investigate. Count a distinct job only when the person's decision differs.
@@ -156,7 +163,8 @@ is a reason to investigate. Count a distinct job only when the person's decision
    appropriate next step. Link each supporting case and a public alternative
    or budget. Identify the person who could decide and a reason to stop.
    [Rebuild the local table](../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)
-   from the articles. Keep unpublished observations in a separate [trial record](../examples/opportunities/trial.research-table.json).
+   from the articles. [Recheck the pages behind several decisions](../examples/opportunities/README.md#recheck-the-sources-behind-a-decision)
+   together. Keep unpublished observations in a separate [trial record](../examples/opportunities/trial.research-table.json).
 
 **Next evidence worth seeking.** Can a second host run a bilingual session from the two
 saved stops? Will a fan circle keep meeting without a public listing? Can a review chair

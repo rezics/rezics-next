@@ -4,7 +4,7 @@ import type { Release } from '../subject/definitions';
 import { parseCatalogueSearchPage } from './discovery';
 import { parsePickerPage, type PickerPage } from './header-search/suggestion-page';
 import { pickerReadFailure, preparePickerRead, restartPicker } from './picker-admission';
-import { SEARCH_CURSOR_LIMIT } from './search-window/history';
+import { SEARCH_CURSOR_LIMIT } from './visited-pages';
 import type { SuggestQuery } from './suggestions';
 
 /** One native Search page for a name, independent of the suggestion prefix. */

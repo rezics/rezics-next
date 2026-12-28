@@ -67,10 +67,12 @@ test('the CLI shares the running host and restores only the reviewed world', asy
     await cli('restore-backup', { ...selection, review: original.review }, /Preview this backup again/);
     expect(await readFile(join(first, 'level.dat'), 'utf8')).toBe('replacement');
     const current = await cli('preview-restore', selection);
-    expect(await cli('restore-backup', { ...selection, review: current.review })).toEqual({
-      ...selection,
-      status: 'restored',
-    });
+    const receipt = await cli('restore-backup', { ...selection, review: current.review });
+    expect(receipt).toEqual({ ...selection, status: 'restored', recoverySnapshotId: expect.any(String) });
+    const replaced = await cli('preview-replaced-backup', receipt);
+    expect(replaced.snapshot.id).toBe(receipt.recoverySnapshotId);
+    expect(replaced.snapshot.id).not.toBe(snapshot.id);
+    expect(replaced.snapshot.bytes).toBe(Buffer.byteLength('replacement'));
     expect(await readFile(join(first, 'level.dat'), 'utf8')).toBe('backup');
     expect(await readFile(join(peer, 'level.dat'), 'utf8')).toBe('peer');
     expect(changed).toEqual([instanceId, instanceId]);

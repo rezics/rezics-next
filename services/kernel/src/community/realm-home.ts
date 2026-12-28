@@ -15,7 +15,7 @@ import { mintReadTime } from '../command/command.ts';
 import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import type { ReadContext } from '../content/model.ts';
+import type { ReadContext } from '../content/reads.ts';
 import {
   CommunityPresentationSchema,
   communityPresentationResponse,

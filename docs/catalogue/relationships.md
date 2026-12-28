@@ -160,6 +160,13 @@ enters each replacement, and the workspace clones the original assertion through
 replacing only the admitted position part. Other qualifiers, citations, rank and source meaning survive. A
 forward relation is written on the container; an inverse relation is written on the actual member holder. If
 position is itself the native slot key, the review shows the original slot and the new-slot proposal separately.
+
+The position field and review name other visible members that would share the proposed position after all
+included changes on this page. Moving 5 to 6 shows the member still at 6. Moving that member to 5 clears the
+hint. Repeats can be intentional and never block a proposal. Compare the exact supplied position within the
+same list, part, version and branch. Keep seasons separate from episodes. Track order uses the release position,
+independent of printed disc labels and placement keys. The hint cannot check withheld entries or another page.
+
 The changed-set review lists only actual changes and explains that each membership is an independent native
 proposal. Confirmation reuses the existing relation writer, sealed body and idempotency key per holder. A later
 failure does not resubmit a successful sibling or abandon an uncertain command; refused rows need a new explicit

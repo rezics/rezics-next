@@ -5,7 +5,8 @@ import type { SessionEnv } from '../src/session/client';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { nativeContinueSource } = await import('../src/library/continue/continue-adapter');
 const { CONTINUE_LIMIT, loadContinueState } = await import('../src/library/continue/continue-read');
-const { followCountsSearch, loadPrivateFollowCounts } = await import('../src/library/private-follow-counts');
+const { loadPrivateFollowCounts } = await import('../src/library/private-follow-counts');
+const { followCountsSearch } = await import('../src/library/follow-count-address');
 const { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } = await import('../src/session/request');
 
 const target = { targetType: 'collection' as const, targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000021' };

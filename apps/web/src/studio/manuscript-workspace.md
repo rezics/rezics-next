@@ -213,6 +213,12 @@ Compare the highlighted excerpts and document references. Select a passage to ed
 in the current draft. The back arrow returns to your result. A single lookup ends after
 a save because the order can change.
 
+To read across ruby annotations, open another chapter and choose
+[Reference → Find in drafts](manuscript-contract.md#find-a-passage-while-writing).
+For example, search for 渡船 even if 渡 and 船 each have their own pinyin.
+**Results** returns to the selected excerpt. **Write** resumes your chapter.
+The editable search in **Chapter drafts** stops at each ruby boundary.
+
 To check a recurring name, choose **Review in order** in the first result group.
 The editor selects the first match. **Show passage** selects it again. Choose **Keep and next**
 to leave this wording in place, or type over the selection, **Save draft**, then
@@ -282,6 +288,10 @@ actual text and the source notes at the end. If you left out chapter 13, check t
 **Change selection** returns to your choices. **Download .txt** requests a private file
 on this device. Closing clears the selection. Neither the outline nor a release changes.
 
+For a [plain text sample](manuscript-contract.md#preview-a-chapter-sample), choose **Chapter sample**.
+Five three-word chapters and a three-word opening give about 18 words in the manuscript and
+15 in the sample. Check the chapter text and estimate before choosing **Download sample .txt**.
+
 For another pass, use [Selection & order](manuscript-contract.md#reuse-a-selection) to save a private
 selection file before closing. After inserting a chapter, reopen the file against a fresh review.
 Check the old and new numbers before accepting. Moving chapters for the copy omits part headings.
@@ -307,7 +317,8 @@ numbered lines you want to share. Each shows the exact text, even if a drawing a
 more than once. Only visible top-level images with suitable single-line alt text appear.
 Concealed and decorative images stay hidden. The chapter still needs some editable prose.
 
-Choose **Download .txt** and send it privately. The file contains only the saved chapter.
+Select the ID beside **Current saved draft** to copy the full version ID. Choose **Download .txt**.
+Keep the ID with the original file and send a copy privately. It contains only the saved chapter.
 The manuscript export and paper proof are for reading. They cannot be used for this comparison.
 
 Check the editable paragraph count and any hidden blocks before sending a mixed chapter.
@@ -320,9 +331,11 @@ If Studio flags a number, restore that line from the download and redo just the 
 A new save requires a fresh copy.
 
 Reopen **Chapter review copy** on the same draft. Check the same description lines again
-before choosing **Compare returned file**. Read each change. Check **Use this paragraph**
-or **Use this description** where you want the correction. Studio protects changed or deleted
-blocks and images that moved to another position. **Cancel** clears both sets of choices.
+before choosing **Compare returned file**. If the header differs, follow the
+[first-line check](../../../../docs/products/creation/studio.md#check-a-returned-chapter).
+Read each change. Check **Use this paragraph** or **Use this description** where you want
+the correction. Studio protects changed or deleted blocks and images that moved to another
+position. **Cancel** clears both sets of choices.
 **Apply to draft** brings the selected edits into the editor. Use **Undo** under **Draft actions**
 immediately to restore the previous working draft. Use **Save draft** to keep the result privately.
 [Comparison limits](manuscript-contract.md#review-a-returned-chapter) ·
@@ -457,6 +470,20 @@ changes in the same document. A changed draft or unavailable source prevents the
 
 Review the working copy and choose **Save draft** to create a new revision. Save still requires the current
 saved revision you started from. Copying and saving leave the outline, visibility and releases unchanged.
+
+### Find a passage you cut
+
+Open **Version history → Find in earlier versions** in the chapter. Enter a few words and
+choose **Search**. Studio checks up to five earlier versions on this page and stops at the
+first matching save. **Continue search** checks the next versions on that page. If a read
+stops, try again from the interrupted version. **Next versions page** keeps the words.
+Choose **Search** there to keep looking. An empty page can still lead to older saves.
+
+[Search](manuscript-contract.md#find-a-cut-passage) uses the same text as the **Blocks** list.
+Words can span formatting within one block. Blocks with hidden text, links or unsupported
+content stay out. Check the block numbers and choose **Inspect version**. **Results** takes
+you back to the match. With your edits saved, **Insert scene** opens the matching blocks.
+Switch to **Sections** to compare identical headings in context. Select the range yourself.
 
 ### Insert an earlier scene
 

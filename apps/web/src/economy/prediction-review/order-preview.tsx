@@ -2,7 +2,7 @@ import { MarketChoice } from '../market-choice';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { m } from '../../paraglide/messages.js';
 import { isPositiveUnits } from '../address';
 import { formatEconomyAmount } from '../amount';

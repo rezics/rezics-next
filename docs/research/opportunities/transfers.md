@@ -49,8 +49,9 @@ needs the review and its audience to travel too.
 and [players can sync progress automatically](https://github.com/x-Armin/mpv_bangumi_sync).
 For a disputed special, use [Compare episode marks](../../library/episode-progress.md#compare-episode-marks)
 on an editable session. Use the saved Bangumi v0 episode response for this season.
-A general collection export will not work. Pair watched episodes to the precise unmarked
-entries yourself. Check titles as well as ordinals.
+A general collection export will not work. **Select possible matches** stages ordinary
+episodes with matching titles and unique numbers for review. Check both sides and pair
+specials, conflicting numbers and ambiguous entries individually.
 
 Save pairing progress after confirming one batch. [Return with both files](../../library/episode-progress.md#resume-bangumi-pairing)
 and the same account and session. Reject a pairing based on the number alone.
@@ -313,7 +314,8 @@ and save the transfer record.
 Correct one note at the source. Export separately with the same paths.
 In **Import folder → Check a transfer record**, compare with the saved page.
 Copy just the correction. Open the saved page, revise and save. Change the
-source again. **Check edited page** can lead back to the current private
+source again. [Compare all three source ZIPs](../../../examples/opportunities/exports/README.md#inspect-markdown-before-leaving)
+to locate changed paths and line ranges for each update. **Check edited page** can lead back to the current private
 page after checking the earlier save and location. Check its title before
 opening the page and its history. Edited pages have no automatic comparison.
 If a managed link or a move prevents verification, use the outline.
@@ -336,6 +338,8 @@ with the pictures reversed and record “blue then red”. Only the text can
 reveal the swap. Inspect the preview before ordering. Keep screenshots if
 they work as quickly. Neither method restores a layout automatically.
 
+With the [`album`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare selected photo sequences by stop code. Review the recreated layout before ordering.
+
 ## Check what an old shelf meant
 
 ### Recover a favourite after clearing out the print copy
@@ -352,6 +356,7 @@ edition alone. Its favourite label must survive and the ebook must stay
 off the recommendation list. Check individual [copies](../../products/personal/library.md#record-something-you-have)
 separately. A label applies to the whole entry.
 
-Verify against the saved memberships. Never guess the parent of a repeated
+[Compare two private Library exports](../../../examples/opportunities/exports/README.md#check-saved-labels)
+by both edition IDs to see removed and retained memberships. Verify against the backup. Never guess the parent of a repeated
 shelf name. Keep the [native backup](https://hyprsnd191.hatenablog.com/entry/2026/03/19/171756) or existing tags if they restore
 this second membership faster.

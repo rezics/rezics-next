@@ -27,7 +27,9 @@ In **Differences only**, the [overview](../../../apps/web/src/threads/subject-bo
 puts choices with the most disputed pairs first. The
 [existing counts](../../../apps/web/src/threads/subject-boards/rank-circle-model.ts)
 include ties against a preference. Check how many files rank both talks. A skipped
-comparison supplies no vote. [Exchange up to 16 files manually](../../../apps/web/src/threads/subject-boards/README.md#group-comparison).
+comparison supplies no vote. [Replace one answer](../../products/community/boards.md#replace-one-answer)
+when a reviewer corrects a pass. Verify the sender independently and check
+any other changed choices before accepting. [Exchange up to 16 files manually](../../../apps/web/src/threads/subject-boards/README.md#group-comparison).
 
 The [same organizer](https://github.com/pretalx/pretalx/issues/2222#issuecomment-3631023836)
 says a median would have fixed the ranking. Two reviewers who score A and B as 3 and 2,
@@ -45,10 +47,12 @@ Only test paid facilitation with a chair who repeats this meeting.
 
 **Combine.** A [host](https://www.reddit.com/r/boardgames/comments/1jlgyz3/comment/mk3fzyb/)
 filters a spreadsheet by player count and sends five choices to a survey.
-Keep that first step. [Rank the shortlist independently](../../products/community/boards.md#rank-independently-with-a-friend)
+Use the attendance and availability check below. [Rank the shortlist independently](../../products/community/boards.md#rank-independently-with-a-friend)
 with a shared tier for ties. If the person bringing a game cancels, withdraw it from
 the comparison. A pass conveys no veto. A café might sponsor weekly tables. Keep the
 survey if exchanging answer files costs more time than it saves at the table.
+
+With the [`games`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, filter by attendance and availability, then open the unranked board. People still choose and exchange their own answers.
 
 ## Run a public event
 
@@ -59,10 +63,12 @@ tried one QR code. Visitors without phones lost access. Japan’s
 [Asuka Historical Museum](https://www.nabunken.go.jp/asuka/info/2022/04/post-396.html)
 added codes to existing panels for English, Chinese and Korean translations.
 Keep printed captions and offer a static [Zone page per room](../../zones/configuration.md#extend-a-guide)
-with translated notes for numbered works. Make codes externally from guest links. A gallery could pay for
+with translated notes for numbered works. Generate codes from the approved guest links. A gallery could pay for
 seasonal updates. Rename a page, retain its alias and scan the old print in two languages.
 [Check guest links](../../zones/configuration.md#check-a-whole-guide) separately.
 Reject a phone-only exhibit or a guide needing over 16 pages.
+
+With the [`labels`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, make a sheet of room codes from guest links. Test the print and each translation as a visitor.
 
 ### Reuse a volunteer field day guide
 
@@ -162,13 +168,15 @@ if most fixes live off-site.
 
 ### Run a citation drive
 
-**Combine.** [1Lib1Ref organizers](https://meta.wikimedia.org/wiki/The_Wikipedia_Library/1Lib1Ref/Resources/Organizers_Guide)
+**Direct.** [1Lib1Ref organizers](https://meta.wikimedia.org/wiki/The_Wikipedia_Library/1Lib1Ref/Resources/Organizers_Guide)
 prepare lists of articles missing citations. A library can hand five volunteers one
 Subject each. In [Sources → Coverage](../../catalogue/sources.md#citation-coverage),
 choose **No citations shown**, verify a credit and [propose a sourced correction](../../products/knowledge/wiki.md#correct-a-fact)
 where supported. Return to the proposal after review. Fund another drive only if
 participants can tell which exact claims gained visible support. A partial view cannot
 establish that a citation is absent everywhere.
+
+Use [`review.ts claims`](../../../examples/agents/README.md#review-a-week-a-source-or-a-correction) for a read-only pass.
 
 ### Explain a disputed release date
 
@@ -197,6 +205,8 @@ from two private Following pages. Ask for three tips with exact links. Include o
 reply to an old opening. Check dates and public access separately before writing.
 A sponsor might pay for editing time saved. Reject a shortlist that dates the opening
 by its reply, reveals private excerpts or claims complete coverage.
+
+Use [`review.ts roundup`](../../../examples/agents/README.md#review-a-week-a-source-or-a-correction) for a read-only pass.
 
 ### Recheck revised release notes
 
@@ -473,8 +483,10 @@ one known conversation. Enter the proposed time. In **From**, check the handle b
 selecting one of two speakers with the same name.
 
 At the next rehearsal, put the delivery time in one message and the speaker's confirmation
-farther back. **Load older messages** until the relevant exchange appears. Check its
-context. If the sender is ambiguous, use **Anyone** and verify directly. A later group
+farther back. **Load older messages** until the relevant exchange appears.
+If a later withdrawal leaves the loaded pages, follow the return hint
+before relying on an older acceptance. Check the latest reply. If the
+sender is ambiguous, use **Anyone** and verify directly. A later group
 invitation cannot recover an earlier membership period. This requires no new messages.
 
 ### Catch up on watched threads after a shift
@@ -552,6 +564,8 @@ two still leaves two absences in round one. Confirm extensions and withdrawals
 with the moderators before any private follow-up. The next time, check a late
 round-one reply against the same codes. Stop if chat reminders work or if the
 team needs a shared live roster. A row count alone cannot decide who continues.
+
+With the [`zine`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, match replies by piece and round. Check extensions before contacting anyone.
 
 ## Change routes or reset the room
 
@@ -652,8 +666,9 @@ describes revising charts after a key change. A leader writing original
 cues in Markdown can try [Proof in Local Editor](../../products/applications/local-editor.md#make-a-chapter-proof)
 on an eligible private desktop build. Give each version a separate
 heading. Find repeated titles by parent. Put the gig date and key inside
-each selection because parent names can disappear. Check the last lines
-for private notes. Save the proof and verify it before sharing.
+each selection because parent names can disappear. [Check both cues](../../../examples/opportunities/writing.md#check-a-proof)
+for the expected date, key and ending at each heading. Flag the fee label.
+Read the last lines for private notes. Verify the new copy before sharing.
 Change only Saturday's ending and key. Can a substitute identify both
 versions? Stop on a wrong cue or exposed fee. Keep
 [BandHelper](https://www.bandhelper.com/tutorials/building_set_lists.html)
@@ -672,11 +687,13 @@ reprint. In **Review tasks** find the remaining open line even if its parent
 was checked. Verify the copy on paper. Stop if the librarian picks the wrong
 printing. Keep the publisher's sheet if one replacement settles the issue.
 
+With the [`parts`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, build an unchecked task list by printing, instrument and copy. Inspect the paper part.
+
 ## Agree on the work before a reading exchange
 
 ### Compare two offers to read thirteen chapters
 
-**Combine.** A [Brazilian club member](https://www.reddit.com/r/EscritoresBrasil/comments/1iyb70c)
+**Direct.** A [Brazilian club member](https://www.reddit.com/r/EscritoresBrasil/comments/1iyb70c)
 described daily chapter quotas in one group and weekly feedback forms in another.
 A [writer offering a swap](https://www.reddit.com/r/EscritoresBrasil/comments/1tnfg48/)
 had 50,000 words in thirteen chapters. [FanficsLandia](https://fanficslandia.com/tema/zona-nexo-originales.61780/)
@@ -690,11 +707,13 @@ Next week fill in 10,000 on the last row. Can the host spot the difference befor
 anyone agrees? Ask about feedback separately. Keep the existing sheet if it catches
 both problems as quickly. Stop if someone feels obliged to participate.
 
+With the [`words`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, total each reader’s known workload and identify missing chapter lengths. Negotiate the exchange.
+
 ## Before sending offers to contributors
 
 ### Resolve two offers without losing a willing substitute
 
-**Combine.** [Fox Tales](https://sunaosazine.carrd.co/#archived) allowed one regular
+**Direct.** [Fox Tales](https://sunaosazine.carrd.co/#archived) allowed one regular
 zine role but let page artists volunteer as merchandise substitutes.
 [Other calls](https://stardustbrocadezine.carrd.co/#three) permit two roles.
 Check the actual call first.
@@ -709,6 +728,8 @@ When someone withdraws, ask B again. [Match a revised CSV](../../knowledge/resea
 by application code to change just the two merchandise rows. Matching by person blocks B.
 Stop if B loses the page, identities leak or the original roster with
 [COUNTIFS](https://support.google.com/docs/answer/3256550) works as well.
+
+With the [`offers`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, detect duplicate main assignments across roles. Confirm the rule and ask a substitute.
 
 ## Check what the audience will hear and see
 
@@ -729,6 +750,8 @@ beside the selected change. Go back. Leave the plan alone. Have staff test a spo
 in the room. Stop if a missing observation ever counts as confirmation or
 the venue's current checks work as well.
 
+With the [`shows`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare screening reports with the approved plan, retaining unknowns. Test speech and sound in the room.
+
 ### Hear the right film on a returned headset
 
 **Combine.** [A cinema visitor](https://www.reddit.com/r/Blind/comments/1waphye/comment/p8oa03c/) heard narration
@@ -743,6 +766,8 @@ to Vale. Start with both unchecked. If R4 plays the test clip but describes
 Quay next door, leave the second step open and alert projection. Keep the
 [venue test](https://www.cinema-technology.com/resources) and paper log if those work as well.
 This private list cannot provide shared sign-off.
+
+With the [`audio`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, generate two fresh tasks per receiver. Listen for the right film in the room.
 
 ### Check which outlet still advertises the old date
 
@@ -760,11 +785,13 @@ Confirm all three in person or on the original page. Keep the band's sheet
 or [Bandsintown review](https://help.artists.bandsintown.com/en/articles/7048779-imported-events) if as quick.
 This list cannot change a calendar or contact a promoter.
 
+With the [`outlets`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, match show and outlet and flag stale, absent and blank dates separately. Verify each publication.
+
 ## Hand the next cue to a different operator
 
 ### Check which cues still start together after rehearsal
 
-**Combine.** A [Norwescon contestant](https://www.norwescon.org/documents/nwc_44/nwc44_onionsandroses_public.pdf#page=30) expected the prop in place
+**Direct.** A [Norwescon contestant](https://www.norwescon.org/documents/nwc_44/nwc44_onionsandroses_public.pdf#page=30) expected the prop in place
 before the introduction, followed by a joint lights and music cue.
 Music began before the prop reached the stage. A [Worldcon volunteer](https://www.techno-fandom.org/~hobbit/pix/hf08/d3/)
 describes sorting cue sheets backstage.
@@ -780,7 +807,7 @@ or if matching order is mistaken for matching timing.
 
 ### Keep the cut for tonight separate from the next rehearsal
 
-**Combine.** In [The Theatre Podcast, 37:51–39:10](https://www.broadwaypodcastnetwork.com/podcasts/the-theatre-podcast-with-alan-seales/ep58-elliot-mattox-dana-steingold-ramone-owens-of-the-beelejuice-ensemble-part-1/68), performers describe
+**Direct.** In [The Theatre Podcast, 37:51–39:10](https://www.broadwaypodcastnetwork.com/podcasts/the-theatre-podcast-with-alan-seales/ep58-elliot-mattox-dana-steingold-ramone-owens-of-the-beelejuice-ensemble-part-1/68), performers describe
 rehearsing one version while playing another. The orchestra missed a decision
 and the dancers had to rush. Try a deputy who already keeps Notes.
 
@@ -796,8 +823,8 @@ show or if the marked book resolves the question faster.
 
 **Combine.** [A crew preserves codes across insertions](https://www.reddit.com/r/techtheatre/comments/1qjtuet/comment/o130hq4/).
 [QLab cue numbers](https://qlab.app/docs/v5/fundamentals/workspace/#cue-number) can be reassigned. Use unique text codes in
-two complete, flat running orders. Before sorting, freeze the previous
-cue code in an After column. Reserve START for the opener.
+two complete, flat running orders. Keep both exports in show order. Use the computed preceding cue
+or record an After column for a table-only comparison.
 [Compare the second file by Source](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
 in a temporary table. A–B–C–D becomes A–C–B–D. D stays fourth but
 now follows B. Rehearse that join.
@@ -806,3 +833,42 @@ Next time, is B cut or just hidden? A–C–D can be a partial export or a
 complete show. [Rundown Studio can hide a cue](https://rundownstudio.app/docs/sharing/csv/#hide-cues-from-exports). Never infer the
 previous cue from a filtered list. Stop without confirmation of scope or
 if preparing both columns takes longer than checking the book.
+
+With the [`entrances`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, derive preceding codes from both complete orders. Rehearse only after checking the changed joins.
+
+## Substitute for another organizer
+
+### Check a substitute before announcing the players
+
+**Direct.** A [buyer](https://www.etsy.com/listing/4470243182/12-player-pickleball-round-robin) described running a pickleball round robin
+from a purchased schedule. [Another organizer](https://www.reddit.com/r/Pickleball/comments/1qia6ay/comment/o1582gy/) reported paying
+$14.99 monthly to manage several large groups. A small club might
+only need its paper list.
+
+Use [two Sundays](../../../examples/opportunities/follow-up/README.md#a-substitute-on-sunday)
+in a temporary table. Compare a change by date and slot. A player who
+covered S3 last week volunteers again. On a disposable copy apply
+the change and check [repeated pairs](../../knowledge/research-table.md#find-repeated-text)
+across **all** records. Date with slot is clear. Date with player catches
+P09 at both S3 and S8. Undo the change.
+
+Next Sunday have a substitute captain check a different offer against
+the printed list. Stop if crossing off players works as well.
+Leave invitations, court rotation and scoring with the club.
+
+## Hand over a gift exchange
+
+### Find the writing request that needs cover again
+
+**Direct.** [Yuletide's moderator instructions](https://groups.google.com/g/yt-ph) distinguish
+a volunteer's offer from a confirmed assignment. In December the group
+reported waiting for two stories while no requests needed a writer.
+Keep assignments in the exchange inbox.
+
+Open the [three invented requests](../../../examples/opportunities/follow-up/README.md#one-vacancy-and-two-undelivered-stories)
+in a [private table](../../knowledge/research-table.md#keep-a-working-table).
+A writer withdraws. An extra gift is offered. A different writer
+receives confirmation. Reopen both views before the moderator calls
+for help. One vacancy remains, but it has moved from P8 to P7.
+Both stories are still due. Keep the inbox alone if it answers as
+quickly. Leave people, prompts and the correspondence out of the file.

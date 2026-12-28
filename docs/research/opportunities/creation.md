@@ -38,13 +38,14 @@ describes a fiction style sheet's use across a series.
 [Chinese writing software](https://apps.apple.com/cn/app/id1042545642) also offers planning and naming tools.
 [German writers](https://community.papyrus.de/t/suchfunktion/10265) describe searching back
 through hundreds of pages. A simple rename can already work with whole-word replacement.
-A copy editor using the private development build of Local Editor can
-[open the terms sheet](../../../examples/opportunities/terms.research-table.json)
-and mark the character's old name in a flashback as an exception.
-[Review matches](../../products/applications/local-editor.md#replace-a-name-across-chapters)
-in each Markdown manuscript before applying changes. Save separately.
-The sheet has no live link to the manuscript. Compare the editor's second volume with
-their current checklist. Keep the exception intact or reject the workflow.
+In the [terms sheet](../../../examples/opportunities/terms.research-table.json),
+mark the flashback as an exception. A copy editor can now
+[scan both volumes together](../../../examples/opportunities/writing.md#check-terms)
+for original and preferred wording. Check the line and column against each decision.
+Mira inside Mirabel needs no change. Keep the flashback and catch the missed rename
+on line 8. [Review replacements](../../products/applications/local-editor.md#replace-a-name-across-chapters)
+in the private Local Editor build. Save separately. Compare the second pass with
+the editor's checklist. Reject a workflow that loses the exception.
 
 ### Check a promise the protagonist made earlier
 
@@ -73,11 +74,13 @@ and [another revises between readers](https://www.reddit.com/r/selfpublish/comme
 [BetaBooks](https://betabooks.co/pricing) already includes feedback triage and discussion
 for one book and up to three readers free.
 An indie author can send [individual review copies](../../products/creation/studio.md#check-a-returned-chapter)
-privately through an agreed channel. In the [feedback table](../../../examples/opportunities/beta-notes.research-table.json)
-keep separate rows per scene, version and reader code. When readers received the same
-version, review both returns before saving edits. A return for an older saved version is
-[rejected](../../../apps/web/src/studio/manuscript-review-file.ts). Carry suggestions forward
-manually after checking the new paragraph. A fingerprint cannot identify the reviewer.
+privately through an agreed channel. Keep the exact outgoing files.
+[Compare the returns](../../../examples/opportunities/writing.md#compare-reader-returns)
+against those originals and today's download. Open the resulting feedback table.
+A moved paragraph with unique wording gets a candidate number. If two old paragraphs
+matched and just one remains, look under **After editing**. Studio still
+[rejects an old return](../../../apps/web/src/studio/manuscript-review-file.ts).
+Check the current context before editing. A fingerprint cannot identify a reader.
 
 Compare with the free plan on [two versions and one paragraph that moved](../product-visits/opportunitytrials.md#check-a-late-correction).
 Does the author catch the old suggestion before applying it and reopen unresolved
@@ -104,7 +107,10 @@ A serial writer can [publish just the opening](../../products/creation/publishin
 and send its link while chapter one is private. Test two originals with the same name.
 Ask readers to return after the first chapter goes live. [Full title lookup](../../products/creation/publishing.md#help-readers-find-an-opening-by-title)
 is optional. Turning it off still leaves the public link readable.
-Do not use a public opening for a confidential review.
+For a confidential review, use [Chapter sample](../../../apps/web/src/studio/manuscript-contract.md#preview-a-chapter-sample)
+in **Export & print**. Check the revised first chapter in the preview.
+The plain text leaves out the separate opening and source notes. Review
+what the recipient will actually see before sending it yourself.
 
 ### Make a byline lead to the right reading order
 
@@ -216,8 +222,11 @@ This cannot recall copies, schedule a return or establish eligibility for a comp
 
 **Direct.** [French writers](https://cocyclics.tremplinsdelimaginaire.com/viewtopic.php?t=205683)
 save cut passages separately. [One Scrivener user](https://nathaliebagadey.fr/5-raisons-pour-lesquelles-jutilise-scrivener/)
-describes keeping reusable material. Save the revised ending in a private chapter. In Studio
-[inspect an earlier version and insert a scene](../../../apps/web/src/studio/manuscript-workspace.md#insert-an-earlier-scene).
+describes keeping reusable material. A [writer searching snapshots](https://forum.literatureandlatte.com/t/feature-version-control-branching-inheritance-of-sections/139484?page=2)
+needed to find lost wording. Save the revised ending in a private chapter.
+In Studio use [Find in earlier versions](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut).
+Place the phrase seven saves back. Continue past the first five, then
+[inspect the earlier version and insert a scene](../../../apps/web/src/studio/manuscript-workspace.md#insert-an-earlier-scene).
 Choose between two identical headings using the surrounding text. Check the insertion point,
 then undo before saving. Move the destination and repeat. Confirm the ending stayed intact.
 
@@ -342,8 +351,9 @@ In an editable private notebook save the master and the vocus text separately.
 For KadoKado and vocus [cite the clean revision](../../knowledge/research-table.md#check-the-source-of-a-finding).
 For CxC cite the vocus revision. Correct a typo in the master. Pause and
 [check all three references](../../knowledge/research-table.md#review-sources-across-records).
-The note for CxC can still be current while the intermediate copy contains the error.
-Correct vocus, keep its own footer and check again. Verify each destination manually.
+The immediate note for CxC can still be current. [Check the copy routes](../../../examples/opportunities/writing.md#follow-a-correction)
+to see why CxC should wait for vocus. Correct vocus, keep its own footer and run the
+check again. Verify each actual destination before recording its new version.
 Try a second instalment. Keep Notion and [named Docs versions](https://support.google.com/docs/answer/190843)
 if equally quick. Stop on a wrong copy.
 
@@ -356,11 +366,11 @@ if equally quick. Stop on a wrong copy.
 A rewritten opening cannot settle a question about an unseen ending.
 
 In [Beta notes](../../../examples/opportunities/beta-notes.research-table.json)
-give each concern a code in Title. For one client's first round
-[export only Title and Concern](../../knowledge/research-table.md#send-selected-columns).
-Append those rows. Set **Manuscript version**. Add Outside pass to **Decision**.
-For each question enter a fresh judgment and a reason in Finding.
-Filter the new round for [either field missing](../../knowledge/research-table.md#find-incomplete-sources).
+give each question a code and short description in Title. From one client's file
+[start a new round](../../../examples/opportunities/writing.md#start-a-new-round)
+with only Title, Concern and the new version. Enter a fresh judgment and a reason in
+Finding. Mark the withheld chapter **Outside pass**. **Needs decision or reason**
+finds [either field missing](../../knowledge/research-table.md#find-incomplete-sources).
 
 Try thirteen questions on two rewrites. Move the motive past the return
 journey. Withhold one ending. Before preparing the letter, check that nobody
@@ -398,8 +408,10 @@ activating the approved whole release.
 
 On the next pass leave the second edit saved but unpinned. Withhold the
 release if either change is missing. A saved draft can differ from the
-selected version. The editor cannot infer which scenes depend on the new
-rule. Keep a separate change list if it catches more omissions.
+selected version. After a late change prepare again and
+[read both published passages](../../products/creation/publishing.md#check-what-a-reader-can-open)
+before announcing the correction. The editor cannot infer which scenes
+depend on the new rule. Keep a separate change list if it catches more omissions.
 
 ### Catch a viewpoint slip after an author removes a hedge
 
@@ -414,4 +426,23 @@ and find “Dan feared I had read the letter.” Choose **Go to draft**.
 Could Mara know that? An editor can decide to describe a visible action
 instead. **Back** restores the previous place. No automated viewpoint
 judgment is made. Try another scene against [VS Code](https://code.visualstudio.com/docs/editing/codebasics#compare-files).
-Stop if either slip survives or if the dialogue gets changed by mistake.
+Try a [new narrator](../../../examples/opportunities/follow-up/README.md#a-narrator-who-knows-too-much)
+without naming the changed sentence. Stop if either slip survives or if
+the dialogue gets changed by mistake.
+
+## Prepare an annotated reading lesson
+
+### Find a word whose characters each have a pronunciation
+
+**Direct.** A [teacher writing a Chinese story](https://note.com/tkwangluo/n/n87b9f956bc8b) found that
+pinyin could conceal an earlier use from Word search. A [novelist](https://kakuyomu.jp/users/k-d-k-w-yoro/news/16818622174338753407)
+reported putting readings on later appearances by mistake. Try a passage where
+渡 and 船 have separate readings and another where 渡船 appears without them.
+
+While writing a different chapter in Studio, open [Reference → Find in drafts](../../../apps/web/src/studio/manuscript-contract.md#find-a-passage-while-writing)
+and search for 渡船. Continue past the first results. Read both passages in
+context. Check the planned lesson order yourself. **Write** resumes the current
+chapter. Next lesson, compare a word split across two paragraphs. It should
+stay out. The reference search omits the pronunciations. Editable search
+still stops at a ruby boundary. Skip this step if a known lesson and a
+single character suffice.

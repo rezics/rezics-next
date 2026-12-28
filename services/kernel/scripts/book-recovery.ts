@@ -12,11 +12,10 @@ export function recoverRestoredBook(
 ) {
   return recoverBookReadiness(pool, search, prefix, deadline, async (job) => {
     const { createWorkClient } = await import('../src/work/client.ts');
-    const { createPublicPreparationStore } = await import('../src/search/public-preparation-store.ts');
+    const { retainPublicFilterRepair } = await import('../src/search/public-preparation-store.ts');
     const work = await createWorkClient(databaseUrl, pool);
     try {
-      const store = createPublicPreparationStore(pool, work, prefix);
-      await store.retain({ kind: 'repair', key: JSON.stringify(job), job }, Date.now() + 24 * 60 * 60 * 1000, deadline);
+      await retainPublicFilterRepair(pool, work, prefix, job, deadline);
     } finally {
       await work.close();
     }

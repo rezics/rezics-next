@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { conditionConceptProperty, conditionConceptTypeIds } from '../search/condition-concept-model';
+import { conditionConceptProperty, conditionConceptTypeIds } from '../search/condition-targets';
 import { readRelease } from '../subject/definitions';
 
 const classifications = ['schema:keywords', 'schema:genre'] as const;

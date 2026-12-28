@@ -4,8 +4,9 @@ import { parseEnv } from 'node:util';
 import { createKernelClient, decodeKernelFailure, type KernelClient } from '@rezics/client';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { createAccountTokenProvider } from '../../../services/importer/src/api/credentials.ts';
-import { bookCharacters, bookChapters, bookConditions, bookKeywords } from '../src/search/book-criteria-model.ts';
+import { bookConditions, bookKeywords } from '../src/search/book-criteria-model.ts';
 import { discoverySearchHref, type SearchLoaderDeps } from '../src/search/search-params.ts';
+import { bookCharacters, bookChapters } from '../src/subject/book-count-properties.ts';
 
 const stack = resolve(import.meta.dir, '../../../.temp/local-stack');
 const manifest = resolve(stack, 'book-search.json');

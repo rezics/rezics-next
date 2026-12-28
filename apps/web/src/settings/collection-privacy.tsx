@@ -32,6 +32,7 @@ import type { OwnedCollection } from './preferences';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { usePreferenceRetry } from './preference-failure-retry';
 import type { CollectionPrivacyFailure } from './collection-privacy-data';
+import type { CollectionNavigation } from './privacy-navigation';
 import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { collectionPrivacyNeedsNavigationDecision } from './settings-draft-state';
 import {
@@ -112,10 +113,6 @@ function failureText(failure: CollectionPrivacyFailure | 'invalid' | undefined |
         : m.settings_privacy_unavailable();
 }
 
-export type CollectionNavigation = {
-  open: (event: MouseEvent<HTMLAnchorElement>, viewer: string) => void;
-  restore: (region: HTMLElement, viewer: string) => void;
-};
 type CollectionRowProps = {
   collection: OwnedCollection;
   io?: CollectionPrivacyIO;

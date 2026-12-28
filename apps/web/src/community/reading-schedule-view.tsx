@@ -9,6 +9,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { editionReadingFragment } from '../books/reader/book-link';
 import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-navigation';
+import { useMeetingPlan } from '../library/reading-plan';
 import { CalendarDayField } from '../library/calendar-day-field';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -443,16 +444,32 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
   const { locale } = application;
   const labels = realmClubLabels();
   const format = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }), [locale]);
+  const plan = useMeetingPlan(realmId, subject, locale);
+  const detailList = useMemo(() => new Intl.ListFormat(locale), [locale]);
   // Keep removed rows in position but exclude them from validation, dirty checks and delivery.
   const [rows, setRows] = useState(() => schedule.map(meetingDraft));
   const [removed, setRemoved] = useState<string[]>([]);
   const origin = typeof window === 'undefined' ? 'https://rezics.com' : window.location.origin;
+  const savedById = new Map(schedule.map((meeting) => [meeting.id, meeting]));
   const entries = rows.map((row) => {
     const guide = guideFromLink(row.guideLink, origin);
     const discussionThreadId = threadFromLink(row.discussionLink, origin);
     const pollThreadId = threadFromLink(row.pollLink, origin);
+    // Compare the saved destinations even if the organizer pasted a different URL for the same entry.
+    const saved = savedById.get(row.id);
+    const review: string[] = [];
+    if (saved?.edition && row.edition && saved.edition.id !== row.edition.id) {
+      if (saved.reading && validReadingAssignment(row.reading) && row.reading.trim() === saved.reading)
+        review.push(m.realm_reading_schedule_review_assignment());
+      if (guide && guide.collectionId === saved.guide?.collectionId && guide.memberId === saved.guide?.memberId)
+        review.push(m.realm_reading_schedule_review_guide());
+      if (discussionThreadId && discussionThreadId === saved.discussionThreadId)
+        review.push(m.realm_reading_schedule_review_discussion());
+      if (pollThreadId && pollThreadId === saved.pollThreadId) review.push(m.realm_reading_schedule_review_poll());
+    }
     return {
       ...row,
+      review,
       links: {
         ...(guide ? { guide } : {}),
         ...(discussionThreadId ? { discussionThreadId } : {}),
@@ -489,7 +506,11 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
 
   const locked = busy || result === 'conflict' || result === 'saved' || result === 'denied' || result === 'unavailable';
   const ready = draft.every(
-    (row) => row.date && row.edition && validReadingAssignment(row.reading) && linkFields.every((field) => !row[field].trim() || row.references[field]),
+    (row) =>
+      row.date &&
+      row.edition &&
+      validReadingAssignment(row.reading) &&
+      linkFields.every((field) => !row[field].trim() || row.references[field]),
   );
   const changed =
     draft.length !== schedule.length ||
@@ -545,11 +566,17 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
     setResult(null);
   }
 
-  function add() {
+  function add(edition?: { id: string; label: string }) {
     if (!editable() || full) return;
     const id = crypto.randomUUID();
     if (rows.some((row) => row.id === id)) return;
-    setRows([...rows, { id, date: '', reading: '', edition: null, ...emptyLinks }]);
+    const entry = meetingDraft({
+      id,
+      date: '',
+      reading: edition && plan ? plan.assignment : '',
+      edition: edition ?? null,
+    });
+    setRows([...rows, entry]);
     announce(`${heading}-date-${id}`, m.rm_edit_added());
   }
 
@@ -662,8 +689,40 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         {notice && `${notice} ${draft.length}/${maxReadingMeetings}`}{' '}
         {full && !locked ? m.rm_edit_full({ limit: maxReadingMeetings }) : null}
       </p>
+      {plan && !locked && (
+        <section className="grid min-w-0 gap-2 border-s-2 border-primary/50 ps-3 text-sm">
+          <h3 className="font-medium">{m.subject_compare_chapter_plan_club()}</h3>
+          <p dir="auto" className="wrap-anywhere">
+            {plan.assignment}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {plan.editions.map((edition) => (
+              <Button
+                type="button"
+                variant="outline"
+                key={edition.id}
+                className="ui-control h-auto max-w-full py-2 whitespace-normal"
+                disabled={full}
+                onClick={() => add(edition)}
+              >
+                <span className="wrap-anywhere">
+                  {m.realm_reading_schedule_add()} · <bdi>{edition.label}</bdi>
+                  {(!edition.label ||
+                    plan.editions.some((other) => other.id !== edition.id && other.label === edition.label)) && (
+                    <>
+                      {' '}
+                      · <bdi>{edition.id}</bdi>
+                    </>
+                  )}
+                </span>
+              </Button>
+            ))}
+          </div>
+          {full && <p>{m.rm_edit_full({ limit: maxReadingMeetings })}</p>}
+        </section>
+      )}
       {rows.length > 0 && <p className="text-sm text-muted-foreground">{labels.audience}</p>}
-      {entries.map(({ id, date, reading, edition, references, ...addresses }) =>
+      {entries.map(({ id, date, reading, edition, references, review, ...addresses }) =>
         removed.includes(id) ? (
           <div key={id} className="flex flex-wrap items-center gap-2 border-t py-3 text-sm">
             <span id={`${heading}-removed-${id}`} className="min-w-0 wrap-anywhere">
@@ -693,7 +752,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
             <legend className="max-w-full pe-2 text-sm font-medium wrap-anywhere">
               {edition?.title || m.realm_reading_schedule_meeting()}
             </legend>
-            {!edition && schedule.some((entry) => entry.id === id && !entry.edition) && (
+            {!edition && savedById.get(id)?.edition === null && (
               <p className="text-sm sm:col-span-2">{m.realm_reading_schedule_edition_unavailable()}</p>
             )}
             {date && (
@@ -719,6 +778,13 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
               disabled={locked}
               onValueChange={(items) => change(id, { edition: items[0] ?? null })}
             />
+            <p
+              role="status"
+              aria-atomic="true"
+              className="border-s-2 border-primary/50 ps-3 text-sm text-pretty empty:sr-only sm:col-span-2"
+            >
+              {!locked && review.length > 0 && m.realm_reading_schedule_review({ details: detailList.format(review) })}
+            </p>
             <ReadingAssignment
               id={`${heading}-reading-${id}`}
               value={reading}
@@ -806,7 +872,13 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
           </Button>
         ) : (
           <>
-            <Button type="button" variant="outline" className="ui-control" disabled={locked || full} onClick={add}>
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              disabled={locked || full}
+              onClick={() => add()}
+            >
               {m.realm_reading_schedule_add()}
             </Button>
             <Button

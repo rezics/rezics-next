@@ -18,7 +18,7 @@ import { SearchResultRow } from '@rezics/ui/search-result';
 import { MetaLine, metaText } from '@rezics/ui/meta-line';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ItemDescription } from '@rezics/ui/shadcn/item';
-import { BookLength } from '../subject/book-length';
+import { BookLength } from './book-length';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject, type SubjectSummary } from '../media/summary';

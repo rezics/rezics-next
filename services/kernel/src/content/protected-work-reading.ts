@@ -18,6 +18,9 @@ import {
   type ContentReadDependencies,
 } from './reads.ts';
 
+// The buyer can narrow the selected target without acquiring the source consent guard.
+export { isProtectedWorkPost } from './protected-work-release-source.ts';
+
 type ProtectedPlacement = Pick<
   ProtectedWorkReleaseSource,
   'catalogueId' | 'publicationRevisionId' | 'occurrenceId' | 'bodyLanguage'

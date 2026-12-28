@@ -18,12 +18,10 @@ import fence from '../command/fence.sql';
 import { routeOf } from '../route/route.ts';
 import { collectionDirectoryRowPlan } from './collection-directory-bounds.ts';
 import collection from './collection-reads-collection.sql';
-import { realmHeadStatementPlan } from '../community/realm-head-bounds.ts';
+import { matchFollowingRealmStatement, realmHeadStatementPlan } from '../community/realm-head-bounds.ts';
 import partitions from '../partition/read-batch.sql';
-import followingTargets from '../community/following-realm-targets-page.sql';
-import addressClaims from '../community/realm-address-batch-active.sql';
 import { isAccessWorkDispatch } from './access-port.ts';
-import openGroups from '../access/gates/open-groups.sql';
+import { matchOpenGroupsStatement } from '../access/gates/open-groups-bounds.ts';
 
 type Client = Pick<PoolClient, 'query'>;
 type Query<I, R> = Readonly<{ sql: string; params: readonly string[]; run(client: Client, input: I): Promise<R> }>;
@@ -40,6 +38,7 @@ const int8 = '-9223372036854775808';
 const timestamp = 'x'.repeat(64);
 const size = (value: unknown) =>
   Buffer.byteLength(JSON.stringify(value, (_, entry) => (typeof entry === 'bigint' ? entry.toString() : entry)));
+const followWire = Object.freeze({ arrayValues, size });
 
 // UUIDs, route int4, three closed enums and two timestamptz::text projections.
 // Escaping is charged independently of PostgreSQL's character encoding.
@@ -301,23 +300,12 @@ function targetStatement(sql: string, operands: readonly unknown[]): Bound | und
   return undefined;
 }
 
-/** Community target hydration remains a Library-composed native plan. Semantic
- * summary and identity SQL are declared by their owner capability below. */
+/** Match the exact SQL at dispatch. Each owner prices its projection using Follow's wire encoding. */
 function viewStatement(sql: string, operands: readonly unknown[]): Bound | undefined {
-  const values = (query: { params: readonly string[] }, name: string) => operands[query.params.indexOf(name)];
-  if (sql === openGroups.sql) {
-    const groups = arrayValues(values(openGroups, 'groups'));
-    return sqlWork(sql, operands, {
-      keys: groups.length,
-      rows: 4 * groups.length,
-      points: groups.length,
-      seeks: groups.length,
-      output: groups.length,
-      width: size({ group: '' }) + size(groups),
-    });
-  }
+  const groups = matchOpenGroupsStatement(sql)?.(operands, followWire);
+  if (groups) return sqlWork(sql, operands, groups);
   if (sql === partitions.sql) {
-    const count = arrayValues(values(partitions, 'partitions')).length;
+    const count = arrayValues(operands[partitions.params.indexOf('partitions')]).length;
     return sqlWork(sql, operands, {
       keys: count,
       rows: 2 * count,
@@ -328,38 +316,8 @@ function viewStatement(sql: string, operands: readonly unknown[]): Bound | undef
       metadata: count,
     });
   }
-  if (sql === followingTargets.sql) {
-    const count = arrayValues(values(followingTargets, 'ids')).length;
-    const accounts = arrayValues(values(followingTargets, 'accounts')).length;
-    const keys = (2 + accounts) * count;
-    return sqlWork(sql, operands, {
-      keys,
-      rows: (7 + 3 * accounts) * count + 1,
-      points: keys,
-      seeks: keys,
-      output: count,
-      width: size({
-        realm_id: uuid,
-        head_revision_id: uuid,
-        lifecycle_version: int8,
-        address: 'a'.repeat(64),
-        title: '\u0001'.repeat(1024),
-      }),
-    });
-  }
-  if (sql === addressClaims.sql) {
-    const count = arrayValues(values(addressClaims, 'addresses')).length;
-    const addresses = size(values(addressClaims, 'addresses'));
-    return sqlWork(sql, operands, {
-      keys: count,
-      rows: 4 * count,
-      points: count,
-      seeks: count,
-      output: count,
-      width: size({ requested_realm_id: uuid, address: '', claimed_realm_id: uuid }) + addresses,
-    });
-  }
-  return undefined;
+  const realm = matchFollowingRealmStatement(sql)?.(operands, followWire);
+  return realm ? sqlWork(sql, operands, realm) : undefined;
 }
 
 export type FollowCommandOriginal = Readonly<{

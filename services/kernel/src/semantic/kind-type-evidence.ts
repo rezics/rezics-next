@@ -9,7 +9,7 @@ import type {
 } from '../library/collection-kind-work-admission.ts';
 import type { CanonicalDerivedRow, CanonicalGroupProgress } from '../library/canonical-source-store.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
-import { NativeCollectionWork } from '../library/collection-source-work.ts';
+import { NativeCollectionWork } from '../library/collection-native-work.ts';
 import type { CollectionKindPreparationWorkContext } from '../library/adapters/index.ts';
 import {
   currentOperationalResources,
