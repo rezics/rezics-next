@@ -70,8 +70,8 @@ export function FindForm({ phrase, busy, apply }: { phrase: string; busy: boolea
           {m.search_submit()}
         </Button>
       </div>
-      <p id={hint} className="text-sm leading-relaxed text-muted-foreground">
-        {draft.trim() && !valid ? m.knowledge_body_invalid() : m.knowledge_series_comparison()}
+      <p id={hint} className="text-sm leading-relaxed text-muted-foreground empty:hidden">
+        {draft.trim() && !valid ? m.knowledge_body_invalid() : null}
       </p>
     </form>
   );
@@ -93,12 +93,14 @@ export function Matches({
   result,
   phrase,
   busy,
+  selected,
   select,
   turn,
 }: {
   result: PassagePage;
   phrase: string;
   busy: boolean;
+  selected: string | undefined;
   select: (block: string) => void;
   turn: (page: number) => void;
 }) {
@@ -111,8 +113,9 @@ export function Matches({
           <li key={block}>
             <button
               type="button"
-              className="flex min-h-11 w-full cursor-pointer items-baseline gap-3 rounded-sm px-2 py-2 text-start leading-relaxed hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              className="flex min-h-11 w-full cursor-pointer items-baseline gap-3 rounded-sm px-2 py-2 text-start leading-relaxed hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=location]:bg-accent aria-[current=location]:ring-1 aria-[current=location]:ring-ring"
               data-match={block}
+              aria-current={selected === block ? 'location' : undefined}
               disabled={busy}
               onClick={() => select(block)}
             >

@@ -37,7 +37,10 @@ function visitPassages(body: DocumentSnapshot, visit: (id: string, runs: string[
 function excerpt(runs: string[], query: string) {
   for (const run of runs) {
     const match = visibleTextExcerpt(run, query);
-    if (match) return match;
+    if (match) {
+      const visible = normalizeReplyText(run);
+      return visible.length <= 144 && visible.length === visible.toLowerCase().length ? visible : match;
+    }
   }
 }
 
@@ -54,14 +57,17 @@ export function findPassages(body: DocumentSnapshot, phrase: string, page: numbe
   const hits: Hit[] = [];
   let count = 0;
   let position = 0;
-  let previous = '';
+  let previous: string[] = [];
   visitPassages(body, (block, runs) => {
     position++;
     const text = excerpt(runs, query);
-    if (text && Math.floor(count++ / pageSize) === page - 1) {
-      hits.push({ block, position, excerpt: text, context: previous });
+    if (text) {
+      if (Math.floor(count / pageSize) === page - 1) {
+        hits.push({ block, position, excerpt: text, context: passageLabel(previous.join(' … ').trim()) });
+      }
+      count++;
     }
-    previous = passageLabel(runs.join(' … ').trim());
+    previous = runs;
   });
   const pages = Math.ceil(count / pageSize);
   if (page > Math.max(1, pages)) return findPassages(body, phrase, 1);
