@@ -62,8 +62,7 @@ import { DATA_TYPES, isCastCreditProperty, MAX_SLOT_SELECTION, type DataType, ty
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization, type AuthorizationAnchor } from '../../access/resource-authorization.ts';
 import { createResourceCreationManifest } from '../../access/creation-manifest.ts';
-import { offerSubjectPreparation } from '../../access/subject-birth-admission.ts';
-import { parentCreationAuthorization } from '../../access/parent-creation.ts';
+import { offerSubjectPreparation, parentCreationAuthorization } from '../../access/parent-creation.ts';
 import { activeRelease } from '../definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../contract/subject-values.ts';
 import { StaleEditorialHeadError } from '../contract/definition-values.ts';
