@@ -72,8 +72,8 @@ Keep the survey tag and [find unfinished tasks](../product-visits/checklist.md).
 Check the parent only. Compare **All tasks done** with **With any checklist**.
 Try `- [ ]` in a code block.
 
-Two memos say “High water”. From a correction, [link the first](../product-visits/memolinks.md).
-Which memo lists the correction? Edit the first and follow the link again.
+Two memos begin “Weekend survey”. From a correction, [link the south bank](../product-visits/memolinks.md).
+Which memo lists the correction? Edit that report and follow the link again.
 
 [Start a notebook draft](../product-visits/passmemo.md) with the pilot question
 tagged Research. Write your own sentence, then [add another passage](../product-visits/assemble.md)
