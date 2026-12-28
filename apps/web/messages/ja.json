@@ -5749,6 +5749,7 @@
   "favorites_reload_note": "保存済みのメモを再読み込み",
   "favorites_removal_conflict": "何も削除されていません。お気に入りから削除する前に、最新の自分用メモを確認してください。",
   "favorites_remove_only": "お気に入りから削除しますか？ 自分用メモはありません。",
+  "favorites_review_failed": "自分用メモを読み込めませんでした。何も削除されていません。",
   "favorites_review_unavailable": "ここでは保存したメモを表示できません。お気に入りで確認してから、もう一度お試しください。",
   "favorites_removed": "お気に入りから削除しました",
   "favorites_remove": "削除",

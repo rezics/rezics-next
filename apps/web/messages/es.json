@@ -5749,6 +5749,7 @@
   "favorites_reload_note": "Volver a cargar la nota guardada",
   "favorites_removal_conflict": "No se eliminó nada. Revisa la última nota privada antes de eliminar este favorito.",
   "favorites_remove_only": "¿Eliminar este favorito? No tiene ninguna nota privada.",
+  "favorites_review_failed": "No se pudo cargar tu nota privada. No se eliminó nada.",
   "favorites_review_unavailable": "La nota guardada no está disponible aquí. Consulta Favoritos antes de volver a intentarlo.",
   "favorites_removed": "Eliminado de Favoritos",
   "favorites_remove": "Quitar",

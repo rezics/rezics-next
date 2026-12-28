@@ -5749,6 +5749,7 @@
   "favorites_reload_note": "Recharger la note enregistrée",
   "favorites_removal_conflict": "Rien n’a été supprimé. Relisez la dernière note privée avant de supprimer ce favori.",
   "favorites_remove_only": "Supprimer ce favori ? Il ne contient aucune note privée.",
+  "favorites_review_failed": "Impossible de charger votre note privée. Rien n’a été supprimé.",
   "favorites_review_unavailable": "La note enregistrée est indisponible ici. Consultez vos favoris avant de réessayer.",
   "favorites_removed": "Retiré des favoris",
   "favorites_remove": "Retirer",

@@ -5749,6 +5749,7 @@
   "favorites_reload_note": "Reload saved note",
   "favorites_removal_conflict": "Nothing was removed. Review the latest private note before removing this favorite.",
   "favorites_remove_only": "Remove this favorite? It has no private note.",
+  "favorites_review_failed": "Couldn’t load your private note. Nothing was removed.",
   "favorites_review_unavailable": "The saved note is unavailable here. Check Favorites before trying again.",
   "favorites_removed": "Removed from Favorites",
   "favorites_remove": "Remove",

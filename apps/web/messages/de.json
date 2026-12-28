@@ -5749,6 +5749,7 @@
   "favorites_reload_note": "Gespeicherte Notiz neu laden",
   "favorites_removal_conflict": "Nichts wurde entfernt. Prüfe die aktuelle private Notiz, bevor du diesen Favoriten entfernst.",
   "favorites_remove_only": "Diesen Favoriten entfernen? Er hat keine private Notiz.",
+  "favorites_review_failed": "Deine private Notiz konnte nicht geladen werden. Nichts wurde entfernt.",
   "favorites_review_unavailable": "Die gespeicherte Notiz ist hier nicht verfügbar. Sieh zuerst in deinen Favoriten nach.",
   "favorites_removed": "Aus Favoriten entfernt",
   "favorites_remove": "Entfernen",
