@@ -168,9 +168,9 @@ Leaving loses the local retry.
 
 - In Rank, open a board with two places left while signed in.
   Choose [**Find Subjects → Collection**](../product-visits/boardselect.md).
-  Preview the club list. Pick the second *Sea glass* on page two before *The tower*
-  on page one. In **Review**, which comes first? **Add** both, then **Undo**.
-  Does the club list change?
+  Preview the club list. Pick *Sea glass* at position 3 on page two, then
+  *The tower* at position 2 on page one. In **Review**, which comes first?
+  **Add** both, then **Undo**. Does the club list change?
 - Try ABC, BCA and CAB in a [club ranking](../product-visits/rankcircle.md). A beats B, B beats C and C beats A
   by 2–1. Uncheck the second file. Which pairs tie?
 - [Compare an earlier board](../product-visits/rankhistory.md). *Linen* rose from sixth to fifth.
@@ -185,6 +185,12 @@ A curator [tries to publish a whole Collection](../product-visits/publishhold.md
 Keep the page open. What if **Choose items** now shows revision 8?
 Check the original audience and revision before **Retry the same publication**.
 Once accepted, choose **Read publication status**. Does acceptance prove completion?
+
+As a guest, open *Books I come back to* in Traditional Chinese and choose
+**追蹤** (Follow). [Close the sign-in prompt](../product-visits/dialogreach.md) with **關閉**.
+Does focus return to Follow? In Worlds, expand the map at Old Town
+and choose **Share this view**. Close Share. Is the map still open?
+Press Escape. Which control has focus now?
 
 ### Check an answer before citing it
 
@@ -316,6 +322,7 @@ To [return to a client](client-return.md), start with the work you left open.
 
 - [Browser](client-return.md#find-the-tab-with-the-new-count) saved two West tide reports. Which one says 46?
   After another tab saves first, can you [update the note your layout opens](client-return.md#keep-the-note-a-layout-already-opens)?
+- In [Desktop](client-return.md#keep-typing-in-compare), cancel a link from Compare. Will your next word land in Notes?
 - In [Downloaded chapters](client-return.md#return-to-a-downloaded-chapter), review removal of the French copy. Whose place could disappear?
 - In [Local Editor](client-return.md#keep-your-place-in-a-manuscript), move the lantern scene. Does Preview follow?
 - When you [move a Connect set](client-return.md#take-a-seminar-to-another-browser), what happens to a highlight?
