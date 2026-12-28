@@ -172,6 +172,29 @@ test('a merged side branch keeps its commits without reopening ancestors behind 
   expect(git(checkout, 'status', '--porcelain=v1')).toBe('');
 }, 30000);
 
+test('parallel merges from the same older fork retain both sides without a second check base', async () => {
+  const root = sandbox();
+  const { source, historical, base: fork, head: base } = repository(root);
+  const mergeSide = (name: string) => {
+    const side = git(source, 'commit-tree', fork + '^{tree}', '-p', fork, '-m', name);
+    const tip = git(source, 'commit-tree', base + '^{tree}', '-p', base, '-p', side, '-m', 'merge ' + name);
+    return { side, tip };
+  };
+  const left = mergeSide('left');
+  const right = mergeSide('right');
+  git(source, 'update-ref', 'refs/heads/dev', left.tip);
+  git(source, 'switch', '-q', '--detach', right.tip);
+  const manifest = await stageCheckGit(source, join(root, 'artifacts'));
+  const checkout = join(root, 'remote');
+  copyWorkingFiles(source, checkout);
+  await restoreCheckGit(manifest, checkout);
+  expect(git(checkout, 'merge-base', '--all', 'HEAD', 'dev')).toBe(base);
+  const commits = git(checkout, 'rev-list', '--all').split('\n');
+  expect(commits).toContain(left.side);
+  expect(commits).toContain(right.side);
+  expect(commits).not.toContain(historical);
+}, 30000);
+
 test('native check Git custody gives concurrent physical runs independent mutable indexes', async () => {
   const root = sandbox();
   const { source, head } = repository(root);
