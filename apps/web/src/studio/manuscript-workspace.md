@@ -129,6 +129,30 @@ the selected references. Studio keeps a reference in place even when its label i
 published chapter and translation uses the references saved with its own pinned version. Readers
 can open them after the chapter.
 
+### Arrange scenes in a chapter
+
+In an original chapter, open **Outline and statistics → Arrange sections**. The list uses the
+writing on screen, including unsaved edits. You can start before saving a new chapter.
+
+1. Search by heading or starting block number. Check the parent, level, range and opening
+   words when names repeat. Choose the heading to edit it. The list searches the whole
+   chapter and shows up to 20 results at a time.
+2. Use **Move section** beside the heading to move it with its text and subheadings.
+   A heading inside a quotation travels with the quotation. Choose an earlier heading
+   to move before it or a later one to move after it. The move takes effect immediately
+   in the working draft. Only headings at the same level under the same parent qualify.
+3. To change your mind before moving, choose **Cancel** to pick another section or close
+   the list. Narrow a selection that straddles a boundary. Reopen the list if the draft
+   or selection changes. **Undo** and **Redo** change the order in the editor.
+4. Check the result and **Save draft** separately. The Book's table of contents, pinned
+   versions, other languages and releases stay as they were.
+
+The action requires a heading outside nested blocks. Finish uploads and resolve any save
+conflict first. Chapters containing footnotes or embedded references such as reader choices,
+conditional passages or Atlas blocks retain ordinary outline navigation. These elements can
+depend on other passages or their order. For an earlier save, use [Insert scene](#insert-an-earlier-scene).
+See [two crossings in one draft](../../../../docs/research/product-visits/sceneorder.md).
+
 ## Link a public work to the opening
 
 Open **Book opening** → **Licence and optional references**. Search by name, link or Subject ID.
