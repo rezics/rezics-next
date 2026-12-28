@@ -6082,7 +6082,7 @@
   "footprint_local_end": "Ende (Ortszeit)",
   "footprint_local_start": "Beginn (Ortszeit)",
   "footprint_lookup_steam": "Spielzeit bei Steam abrufen",
-  "footprint_measured": "Dauer für {measured} von {count} Einträgen bekannt",
+  "footprint_measured": "Einträge mit Zeitangabe · {measured} von {count}",
   "footprint_next": "Nächste Seite",
   "footprint_no_matches": "Keine Einträge entsprechen diesen Filtern.",
   "footprint_observed": "Erfasst am (Ortszeit)",
