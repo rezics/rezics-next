@@ -17,7 +17,7 @@ import {
   insertDeletionContinuation,
   validateContinuationBinding,
   type ContinuationBinding,
-} from './committed-continuations.ts';
+} from './continuation-binding.ts';
 
 export type SuspensionContext = AccessContext & { actor: Actor; adminReview?: AdminReview };
 export type SuspensionInput = { accountId: string; key: string; reason?: string; continuation?: ContinuationBinding };

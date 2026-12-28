@@ -24,7 +24,7 @@ import { createLifecycleInternals, LIFECYCLE_ACTIONS, LifecycleDeniedError } fro
 import { createGrantCommands, GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { createDelegationCommands, DelegationDeniedError } from '../../src/access/delegation-commands.ts';
 import { OperatorDeniedError } from '../../src/access/operator.ts';
-import { ContinuationDeniedError } from '../../src/access/committed-continuations.ts';
+import { ContinuationDeniedError } from '../../src/access/continuation-binding.ts';
 import {
   createAuthBindings,
   AuthBindingDeniedError,

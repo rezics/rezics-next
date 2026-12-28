@@ -29,8 +29,7 @@ import snapshotFrontier from './erasure-frontier-snapshot.sql';
 import deliverFrontier from './erasure-frontier-delivered.sql';
 import pendingLocator from './erasure-frontier-work.sql';
 import { ERASURE_PARTICIPANTS } from './contract/erasure.ts';
-export { ERASURE_PARTICIPANTS } from './contract/erasure.ts';
-export const ERASURE_PARTICIPANT_VERSION = 1;
+export { ERASURE_PARTICIPANTS, ERASURE_PARTICIPANT_VERSION } from './contract/erasure.ts';
 /** Owners register every effect that writes cross-partition erasure locators here. */
 export const ERASURE_LOCATOR_EFFECTS: ReadonlySet<string> = new Set<string>([
   'achievement_erasure',

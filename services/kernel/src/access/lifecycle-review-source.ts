@@ -14,7 +14,7 @@ import {
   continuationEntryDigest,
   type ContinuationEntry,
   type ContinuationSnapshot,
-} from './committed-continuations.ts';
+} from './continuation-binding.ts';
 import type { LifecycleEffects, LifecycleOriginalResult } from './lifecycle-review-contract.ts';
 import { ProblemError } from '../http/problem-error.ts';
 

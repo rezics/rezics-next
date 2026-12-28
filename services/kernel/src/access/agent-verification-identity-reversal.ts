@@ -20,11 +20,7 @@ import type {
   IdentitySourceConsumerContext,
 } from '../semantic/identity-source-consumer-custody.ts';
 import { classifyUnavailability } from './unavailable.ts';
-import {
-  accountIdentityUnavailable,
-  readAccountIdentitySource,
-  type AccountIdentitySource,
-} from './agent-verification-identity.ts';
+import { accountIdentityUnavailable, type AccountIdentitySource } from './agent-verification-identity-original.ts';
 import {
   ACCOUNT_IDENTITY_REVERSAL_READ_DECLARATION,
   ACCOUNT_IDENTITY_REVERSAL_VERIFY_DECLARATION,
@@ -35,6 +31,7 @@ export {
   ACCOUNT_IDENTITY_REVERSAL_VERIFY_DECLARATION,
 } from './agent-verification-identity-work.ts';
 import {
+  readAccountIdentitySource,
   readAccountIdentityTechnicalSource,
   sameAccountIdentityNativeReceipt,
 } from './agent-verification-identity-retention.ts';

@@ -16,6 +16,7 @@ import {
 } from './shared-history-agent-identity.ts';
 import canonicalize from 'canonicalize';
 import {
+  authoritativeTimeValue,
   currentCommand,
   currentCommandResources,
   noEffect,
@@ -31,15 +32,22 @@ import type {
   IdentityAdmissionInput,
   IdentityIntent,
   IdentityNativeReceipt,
-  IdentityReceipt,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentitySourceConsumerReference } from '../semantic/identity-source-consumer-custody.ts';
 import {
-  readAccountIdentitySource,
   accountIdentityUnavailable,
+  accountRoute,
+  keyOf,
   type AccountIdentitySource,
-} from './agent-verification-identity.ts';
-import { ACCOUNT_IDENTITY_TECHNICAL_ROLE_SQL } from './agent-verification-identity-work.ts';
+  type AccountReceipt,
+} from './agent-verification-identity-original.ts';
+import {
+  ACCOUNT_IDENTITY_SOURCE_DECLARATION,
+  ACCOUNT_IDENTITY_TECHNICAL_ROLE_SQL,
+  accountIdentityNativeStep,
+} from './agent-verification-identity-work.ts';
+import { ACCOUNT_IDENTITY_FENCE_SQL } from './agent-verification-identity-literals.ts';
+import read from './agent-verification-identity-read.sql';
 import select from './agent-verification-identity-technical-read.sql';
 import insert from './agent-verification-identity-technical-insert.sql';
 import {
@@ -67,13 +75,16 @@ import {
 
 const AGENT_IDENTITY_RETENTION_STEP_BUDGET_MS = 5_000;
 
-type AccountReceipt = Exclude<IdentityReceipt, { kind: 'subject.merge' }>;
 // Failure bookkeeping only; all positive authority comes from durable locked native rows.
 const wroteTechnical = new WeakSet<CommandTransaction>();
+
+const nativeSources = new WeakMap<
+  AccountIdentitySource,
+  { time: string; key: string; deadline: number; undoOnly: boolean }
+>();
 const json = (value: unknown): string =>
   JSON.stringify(value, (_key, entry: unknown) => (typeof entry === 'bigint' ? entry.toString() : entry));
 const normalized = (value: unknown): string => canonicalize(JSON.parse(json(value)))!;
-const keyOf = (receipt: AccountReceipt) => JSON.stringify([receipt.kind, receipt.account, receipt.receipt]);
 const digestOf = (input: IdentityAdmissionInput) =>
   createHash('sha256')
     .update(normalized([input.intent, input.receipt]))
@@ -208,6 +219,131 @@ async function decodeTechnicalSource(tx: CommandTransaction, receipt: AccountRec
     workflowId: row.workflow_id,
     roles: Object.freeze(roles.map((role) => Object.freeze(role))),
   });
+}
+
+async function reserveAccountIdentitySourceWork(tx: CommandTransaction): Promise<void> {
+  const resources = currentCommandResources(tx);
+  const maintenance = agentIdentityMaintenance();
+  if (!maintenance.isPrepaidMaintenance(resources.pool)) return;
+  const declaration = ACCOUNT_IDENTITY_SOURCE_DECLARATION();
+  const token = maintenance.currentMaintenance(resources.pool, resources.deadline);
+  if (
+    !token ||
+    !maintenance.reserveNativeWork(resources.pool, token, accountIdentityNativeStep(declaration.work), declaration.work)
+  )
+    throw maintenance.originalUnavailable('identity-source-original-Account-reader-exhausted');
+}
+
+/** Current native T and account terminal fence precede the immutable receipt lookup and any disclosure. */
+export async function readAccountIdentitySource(
+  tx: CommandTransaction,
+  receipt: AccountReceipt,
+  intent?: IdentityIntent,
+  undoOnly = false,
+): Promise<AccountIdentitySource> {
+  const command = currentCommand(tx);
+  const route = accountRoute(receipt);
+  if (command.basis !== null || command.partition !== partitionOf(route))
+    throw new TypeError('Accounts source verification requires its native platform home');
+  await reserveAccountIdentitySourceWork(tx);
+  const time = authoritativeTimeValue(command.time);
+  const account = await tx.query<{ kind: 'actor' | 'organization'; state: string; authn_fenced: boolean }>(
+    ACCOUNT_IDENTITY_FENCE_SQL,
+    [route, receipt.account],
+  );
+  const current = account.rows[0];
+  // A committed terminal tombstone is authority only for the exact existing mechanical reversal.
+  if (
+    !current ||
+    (receipt.kind === 'account-agent.verify' && !undoOnly && (current.state !== 'active' || current.authn_fenced))
+  )
+    throw accountIdentityUnavailable(`account fenced or absent ${receipt.account}`);
+  const row = (await tx.query(read.sql, [route, receipt.account, receipt.kind, receipt.receipt])).rows[0];
+  if ((!row || row.minimized) && undoOnly) {
+    const technical = await readAccountIdentityTechnicalSource(tx, receipt);
+    if (technical) {
+      if (intent && normalized(intent) !== normalized(technical.input.intent))
+        throw accountIdentityUnavailable(`mismatched accepted technical source ${keyOf(receipt)}`);
+      // Technical custody never receives the new-admission capability in nativeSources.
+      return technical;
+    }
+  }
+  if (!row)
+    throw accountIdentityUnavailable(
+      `missing original ${keyOf(receipt)}; owner must recover native decision/pending or reversal custody`,
+    );
+  const stored = row.intent as IdentityIntent;
+  const input = { intent: stored, receipt };
+  if (
+    row.source_partition !== command.partition ||
+    row.source_epoch !== row.current_epoch ||
+    BigInt(row.source_position) > BigInt(row.current_position) ||
+    row.agent_id !== agentIdentityMaintenance().accountAgentId(receipt.account) ||
+    row.account_kind !== current.kind ||
+    row.delivery_key !== keyOf(receipt) ||
+    row.release !== stored.release ||
+    row.intent_digest !== digestOf(input) ||
+    (intent && normalized(intent) !== normalized(stored)) ||
+    (receipt.kind === 'account-agent.verify' &&
+      (stored.kind !== 'merge' ||
+        stored.redirected !== row.agent_id ||
+        stored.survivor !== row.catalogue_id ||
+        row.decision_route !== 0 ||
+        row.decision_receipt_id !== receipt.receipt ||
+        row.decision_transaction_id !== receipt.receipt ||
+        !(row.decision_epoch > 0) ||
+        !(BigInt(row.decision_position) > 0n) ||
+        row.pending_receipt_id !== row.source_transaction_id)) ||
+    (receipt.kind === 'account-agent.unverify' &&
+      (stored.kind !== 'unmerge' ||
+        stored.original !== row.agent_id ||
+        stored.verificationReceipt !== row.verification_receipt_id ||
+        row.source_transaction_id !== receipt.receipt ||
+        stored.undoJob.jobId !== row.undo_job_id ||
+        stored.undoJob.epoch.toString() !== String(row.undo_job_epoch)))
+  )
+    throw accountIdentityUnavailable(`moved or mismatched native source ${keyOf(receipt)}`);
+  // pg JSON carries decimal bigint text; reconstruct only this closed native field.
+  const nativeIntent: IdentityIntent =
+    stored.kind === 'unmerge'
+      ? { ...stored, undoJob: { jobId: stored.undoJob.jobId, epoch: BigInt(stored.undoJob.epoch) } }
+      : stored;
+  const source = Object.freeze({
+    input: Object.freeze({ intent: Object.freeze(nativeIntent), receipt: Object.freeze({ ...receipt }) }),
+    partition: command.partition,
+    epoch: row.source_epoch,
+    position: BigInt(row.source_position),
+    transactionId: row.source_transaction_id,
+    digest: row.intent_digest,
+    workflowId: row.workflow_id,
+    roles: Object.freeze(
+      [
+        { account_id: receipt.account, role: 'subject' },
+        ...(row.requested_by ? [{ account_id: row.requested_by as string, role: 'actor' }] : []),
+        ...(row.decided_by ? [{ account_id: row.decided_by as string, role: 'editor' }] : []),
+      ].map((role) => Object.freeze(role)),
+    ),
+  });
+  nativeSources.set(source, { time, key: keyOf(receipt), deadline: currentCommandResources(tx).deadline, undoOnly });
+  return source;
+}
+
+/** Opaque source custody from a released native read; JSON or a raw CommandAuthorization cannot mint it. */
+export function assertAccountIdentitySource(
+  source: AccountIdentitySource,
+  receipt: AccountReceipt,
+  intent?: IdentityIntent,
+): void {
+  const proof = nativeSources.get(source);
+  if (
+    !proof ||
+    proof.undoOnly ||
+    Date.now() >= proof.deadline ||
+    proof.key !== keyOf(receipt) ||
+    source.digest !== digestOf(source.input) ||
+    (intent && normalized(source.input.intent) !== normalized(intent))
+  )
+    throw new TypeError('Accounts identity requires actual released native source custody');
 }
 
 /** Receiving custody proves exact accepted technical identity. Source's already-bound
