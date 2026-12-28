@@ -21,7 +21,7 @@ const travelling = {
 };
 export const pairedCopies = [reference, travelling] as const;
 type Holding = typeof reference;
-type Mode = 'changed' | 'pair' | 'interrupted' | 'later';
+type Mode = 'changed' | 'pair' | 'interrupted' | 'later' | 'pending';
 const conflict = { status: 409, code: 'conflict' };
 const missing = { status: 404, code: 'not_found' };
 const unavailable = { status: 503, code: 'unavailable' };
@@ -33,6 +33,7 @@ function scenario(mode: Mode) {
   let retry: { key: string | null; id: string; body: string; copy: Holding } | undefined;
   let failSave = mode === 'interrupted';
   let failRead = failSave;
+  if (mode === 'pending') failSave = true;
   const answer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     const url = new URL(request.url);
     const owner = storyAccountId() === storyViewerId;
@@ -107,6 +108,8 @@ function scenario(mode: Mode) {
     if (failSave) {
       failSave = false;
       retry = { key, id, body, copy: saved };
+      // Give the reader time to try closing the editor before the lost acknowledgement.
+      if (mode === 'pending') await new Promise((resolve) => setTimeout(resolve, 5000));
       return unavailable;
     }
     return { status: 200, copy: saved };

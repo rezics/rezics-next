@@ -42,6 +42,17 @@ function inventory(mode: Parameters<typeof preparePairedCopies>[0]) {
 }
 const pair = inventory('pair');
 const interrupted = inventory('interrupted');
+const pending = inventory('pending');
+export const PendingSave: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-copies'] + '?subjectId=' + original.subjectId}
+      prepareFixture={pending}
+    />
+  ),
+};
 const later = inventory('later');
 function Inventory({ recovery = false }: { recovery?: boolean }) {
   return (

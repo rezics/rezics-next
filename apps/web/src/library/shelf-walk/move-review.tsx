@@ -33,6 +33,7 @@ export function MoveReview({
   const commands = useRef(new Map<string, Command>());
   const live = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
+  const recheck = useRef<HTMLButtonElement>(null);
   const navigation = useRef<CopyDraftNavigationHandle>(null);
   const invalid = !target.trim() || target === source || !validCopiesLocation(target);
   const current = () =>
@@ -128,9 +129,8 @@ export function MoveReview({
         ref={navigation}
         authorized={current()}
         routeProtection
-        dirty={unresolved}
-        locked={busy}
-        discardDescription={m.library_move_leave()}
+        protection={busy ? 'reviewing' : unresolved ? 'move' : null}
+        resume={recheck}
         onDiscard={() => close(attempted)}
       />
       <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
@@ -213,6 +213,7 @@ export function MoveReview({
         )}
         {completed < ids.length && (
           <Button
+            ref={recheck}
             variant={rows.length ? 'outline' : 'default'}
             className="ui-control"
             disabled={invalid || busy}
