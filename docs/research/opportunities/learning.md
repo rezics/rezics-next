@@ -247,3 +247,45 @@ on the card and reveal its original sentence. [Save a set](../../../apps/web/src
 across two books. Ask the learner to explain a fresh occurrence next week.
 The passage supplies context. For dictionary answers or automatic vocabulary extraction,
 [jpdb](https://jpdb.io/) fits better.
+
+## How did the claim reach the paper?
+
+### Recover a saved article and the conversation about it
+
+**Direct.** [A reader saves articles and papers but struggles to retrieve them](https://www.reddit.com/r/PKMS/comments/1xv9bxc/).
+[Another wants to organize old chats](https://www.reddit.com/r/ChatGPT/comments/1xfd2pd/chat_organisation_solutions/).
+A researcher with both kinds of material can try
+[Web clipper → Subjects → Search this device](../../../apps/browser-extension/README.md#finding-saved-work)
+in Connect. Search a term in the saved conversation title or source and a clip note.
+Switch result lists. Open the right conversation on page two, then look inside for
+the reply. The initial search cannot find words that occur only in a message body.
+
+A week later, ask which figure came from the article and which came from a reply.
+Check the passage in the saved copy. Temporary previews stay outside the search.
+Use a private browser profile. [Raindrop Pro](https://help.raindrop.io/premium-features)
+offers full-text search and archiving. If the reader only wants the page, compare that first.
+
+### Keep one publication key across two papers
+
+**Direct.** [Two authors used different keys for the same source](https://tex.stackexchange.com/questions/527352/natbib-duplicated-references-with-different-citation-keys/528762).
+[Zotero users also report colliding keys](https://forums.zotero.org/discussion/88645/zotero-exports-duplicate-biblatex-citekey-entries).
+When both papers already cite REZICS editions, use
+[Cite → Check & export → BibLaTeX](../../products/knowledge/cite.md#write-with-pandoc-and-biblatex).
+Copy the Pandoc citation for each passage and download the bibliography.
+Two pages of one edition should share a [stable key](../../catalogue/overview.md#stable-passage-keys-for-pandoc).
+A different edition with the same ISBN needs a different key.
+
+Repeat in the coauthor's project. Check the rendered page numbers and any custom roles.
+Keep the existing reference manager for reconciling earlier keys or two records for one book.
+
+### Decide whether an imported citation names a whole book
+
+**Direct.** [EndNote users reported editor and translator mismatches in RIS](https://forums.zotero.org/discussion/7441/import-from-endnote-ris-translator-editor-edited-book-extra-titles-as-notes).
+Try the [library RIS review](../../products/knowledge/cite.md#check-a-library-ris-export)
+with a monograph, an edited volume and a chapter that carries the parent ISBN.
+Check the title page before supplying a missing author. Leave the chapter in the
+original manager. [Several author fields vary by exporter](../product-visits/risintake.md).
+
+On a second reading list, change the number on one version. Can a librarian identify
+the correct printing and the record that must stay outside Cite? Stop if a department
+needs a lossless round trip of article and chapter metadata.

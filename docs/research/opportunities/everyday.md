@@ -118,6 +118,12 @@ existing draft. URLs with query strings or fragments are skipped. Try two refere
 differing only by query. Reject use if the researcher needs exact restoration of all
 tabs, their scroll positions or unsaved text. Browser is a development client.
 
+A [Chrome user](https://www.reddit.com/r/chrome/comments/1x0nsha/chrome_moved_my_tab_groups_away_from_the_main_page/)
+lost a way to search when groups closed. With a note in progress,
+[find saved tabs](../../../apps/browser/README.md#find-saved-tabs) across layouts by path.
+Open only the reviewed pages in the background. Can the researcher go on writing in the
+same draft? Use a single layout when the first opened tab should become active.
+
 ### Carry a private seminar packet between browsers
 
 **Direct.** [Pocket's closure](https://getpocket.com/home) illustrates dependence on a reading
@@ -213,3 +219,18 @@ codes and show that the next unchecked numbers are 04 and 02.
 Check the camera yourself. A tick cannot establish that the film advanced. Time the interruption
 against pencil and paper. Prefer [Exif Notes](https://github.com/tommi1hirvonen/ExifNotes)
 when lens, shutter or export metadata matters more.
+
+## At the end of a shift
+
+### Carry unfinished work into a new week
+
+**Direct.** [An Obsidian user wants the outstanding tasks from yesterday](https://forum.obsidian.md/t/list-unfinished-tasks-from-yesterdays-daily-note/27232).
+If the old box should close, use [My tasks](../../knowledge/objects.md#private-memos)
+to check the line in its original memo. If the shift needs a separate plan,
+open [Journal → Review week](../../products/personal/knowledge.md#write-a-weekly-note),
+select up to ten memos and choose [Plan next week](../../../apps/web/src/knowledge/writing.md#review-a-week).
+Select the open child of a completed parent. Save the preview as a new memo.
+
+Next Friday, have the planner find two identical calls on different days.
+Checking the new one must leave the previous shift's record intact. Skip the copy
+if the planner wants one shared due date or an automatically recurring reminder.

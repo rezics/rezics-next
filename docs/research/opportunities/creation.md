@@ -13,8 +13,10 @@ saving in time still need observation. See [first public scope](../../scope.md).
 
 **Direct.** [Royal Road's author tools](https://www.royalroad.com/support/knowledgebase/83)
 separate drafts and chapters. [A writer wants release dates visible in drafts](https://www.royalroad.com/ideas/2249).
+[An author describes releasing an earlier file by mistake](https://www.reddit.com/r/ProgressionFantasy/comments/10cm57g).
 In [Manuscript overview](../../products/creation/studio.md#manuscript-overview)
-compare the two outlines. [Correct a chapter](../../products/creation/publishing.md#correct-a-chapter)
+[compare the two outlines](../../../apps/web/src/studio/release.md#compare-outlines).
+[Correct a chapter](../../products/creation/publishing.md#correct-a-chapter)
 and check the exact public version, including attached translations.
 Try fixing a repeated chapter at position 42 with 201 still private. Then release 201.
 Return to the untouched occurrence. A serial author could use this every week.
@@ -111,7 +113,8 @@ and feature [a public notebook](../../../apps/web/src/settings/profile.md#recomm
 when the catalogue Person and account have a verified match. Arrange two to four
 published notes as a guide. Ask a reader to distinguish two pen names. Give them the
 latest link and a fixed order. Keep the same label on the replacement order. Does only
-the latest link change what it opens? A public recommendation
+the latest link change what it opens? [Review a correction](../../knowledge/public-notebooks.md#check-a-correction)
+before changing the recommended edition. A public recommendation
 can expose associations. Reject use across identities the author wants kept separate.
 Profile links alone cannot establish authorship or deliver email alerts.
 
@@ -218,3 +221,48 @@ then undo before saving. Move the destination and repeat. Confirm the ending sta
 
 A protected block such as a spoiler can prevent insertion of the entire range. Narrow the
 range or keep the cut file. The same fallback can win when the author reuses cuts across books.
+
+## Review a companion before releasing another chapter
+
+### Check a flashback for early spoilers
+
+**Direct.** [Readers and a mapmaker](https://www.reddit.com/r/WoT/comments/kxqiyn/building_an_interactive_map/)
+identify a problem. An event can happen early and appear late. [Another companion](https://goehler.dk/projects/wot-unspoiled/)
+offers later books through Patreon. In the author's own Worlds draft,
+open [Preview → Compare reader views](../../../apps/web/src/atlas/studio.md#compare-reader-views).
+Hold the date and branch fixed. Compare adjacent chapters. Clear **Only visibility changes**
+to find a clue already visible in both. Choose [Keep for recheck](../../../apps/web/src/atlas/studio.md#recheck-a-repair),
+edit, then **Preview → Recheck views** before saving.
+
+Repeat after moving the reveal one chapter later. Stop if the publisher needs secrecy.
+Readers can inspect released text. Worlds has no confirmed release date.
+
+### Decide whether to adopt a redrawn map
+
+**Direct.** [An Inkarnate user](https://www.reddit.com/r/WorldAnvil/comments/1i64j0p)
+revises the drawing as the world grows. For a cosmetic update,
+[World Anvil](https://www.worldanvil.com/learn/map-making/maps) keeps pins on an equal-sized
+background. A [REZICS Post map](../../../apps/web/src/threads/subject-boards/maps.md)
+retains relative positions too. An atlas still cites the old Post revision.
+
+In a Worlds draft, choose [Sheet settings → Replace map](../../../apps/web/src/atlas/studio.md#change-a-drawing),
+paste the new revision link, then **Find maps → Review changes**.
+Check **Events**, **Markers** and **Sheets**. Incoming links follow the sheet.
+Marker settings reset and pinned events become sheet-wide. Cancel if you cannot
+reassign them. Reopen the same scene with the next draft. Worlds remains in development.
+
+## Take a chapter to another desk
+
+### Leave the office with an unsaved revision
+
+**Direct.** A [Wattpad writer](https://www.reddit.com/r/Wattpad/comments/1d5o3q9/story_not_synching_between_devices/)
+saw an older draft on the phone and expected to wait until Monday to reach the office
+computer. In Studio, change a chapter's working title and emphasize one sentence. Before
+leaving, choose [Chapter backup → Download backup](../../../apps/web/src/studio/manuscript-contract.md#chapter-backup).
+Keep the unencrypted JSON private.
+
+As the same author, open the same chapter placement and language on the second device.
+Choose **Review backup → Restore in editor**. Check both title and emphasis before saving.
+Repeat after advancing the saved revision. The backup should now be read-only.
+Prefer **Save draft** for ordinary work. The file excludes links and media and has a
+1 MiB limit.

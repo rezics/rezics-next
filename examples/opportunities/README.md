@@ -33,6 +33,30 @@ may see your entries. A view hides rows on screen only. A full backup keeps all 
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
 
+## Rehearse a year in Fic
+
+Use a fresh browser profile. Download [the four invented versions](rezics-fic.json)
+without reading the file. It includes a covered title in plain text. This file belongs
+in [Fic](../../docs/products/personal/fic.md), separate from the Fic log table above.
+No external accounts, group membership or real stories are needed.
+
+1. In **Lists → Fic**, stay signed out and check **This browser only**. Choose
+   **My shelf → Import and export** and open the file. Check the two versions
+   of *Lantern Ferry* and the chapter requirement on the fourth row. Leave its details closed.
+2. Choose **Select this page → Save in this browser**. Check all four saved, then
+   **Close file**. Each new import adds new entries, even with the same names.
+3. In **My year**, choose 2026 and **Show year**. Expect three finishes in February,
+   July and October across two entries. Both finishes of the original are rereads
+   because the first finish was in 2025. The translation has its own history.
+   *A Ticket for Sunday* has no finish date. It stays out of the monthly totals.
+4. On **Today** open the suggestion for chapter eight of the novel. Episode eight of
+   the animation still needs review. Keep **Show this time** closed. Imagine finishing
+   the right chapter. Choose **Update progress → Use this point as my progress**,
+   check the version and save. The covered story should now open.
+
+The [group exercise](../../docs/research/product-visits/fic.md) needs separate participants.
+The file transfers no group references. Remove the temporary profile after the rehearsal.
+
 ## Compare five returned ballots
 
 Download the [shortlist](panel/shortlist.rezics-board.json) and the five files in

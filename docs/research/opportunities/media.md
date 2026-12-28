@@ -339,3 +339,57 @@ for a period total and keep unknown durations separate from zero.
 Compare with [GrooveGauge](https://apps.apple.com/id/app/groovegauge-stylus-care-log/id6813776337).
 Stop if the person needs an automatic timer or separate wear histories for two physical
 cartridges of the same model. A model reference cannot distinguish them.
+
+## Choose a session and return to it
+
+### Pick a game for the machine and minutes available tonight
+
+**Direct.** [One player sorts games by length and builds a short list](https://www.reddit.com/r/patientgamers/comments/osz6bz).
+[Backloggd](https://backloggd.com/changelog/) supports organizing games by platform.
+When two versions have separate play histories, open **Play log → Tracked releases**.
+Choose **Shortlist** across pages, then [Next session](../../catalogue/games.md#plan-the-next-session).
+Enter today's available minutes and whether you can use each release. Give each intended
+session its own estimate.
+
+[Switch machines](../product-visits/backlog.md) next evening. The choice may reverse
+without changing either play history. Use an installed library if the device must be
+detected automatically. A planned duration supplies no completion estimate.
+
+### Remember which save to keep for a later ending
+
+**Combine.** [An otome player on Switch](https://www.reddit.com/r/otomegames/comments/1h6wak2)
+risks overwriting a save the guide uses much later. [A Japanese player](https://note.com/arcome_b10g/n/n271c7b44566b)
+distinguishes branches from nightly stopping points. For an installed PC visual novel,
+use [Reading journal → Add route](../../launcher/visual-novel-journal.md#track-a-story)
+and **Add notes** to map the guide's number to the actual slot. Check the
+[backup's setup](../../launcher/saves.md#recognize-visual-novel-backups) in Saves.
+Return to [Reading journal](../../launcher/visual-novel-journal.md#pause-a-draft),
+**Reveal notes** and **Save journal** before quitting.
+
+Launcher cannot identify a slot for you. Drop this if the game's own save names work as well next week.
+
+### Find the doors that needed the lantern
+
+**Direct.** [A French player](https://www.jeuxvideo.com/forums/42-3010722-59762591-1-0-1-0-mini-spoil-aide-apres-cite-des-larmes.htm)
+revisited every dark area after buying a lantern. [Another keeps a notepad](https://www.reddit.com/r/metroidvania/comments/lygz4g/does_anyone_else_keep_a_notepad_handy/).
+Signed in on a [readable Post map](../../../apps/web/src/threads/subject-boards/maps.md#reading),
+put “lantern” in **Private note** on each relevant marker and **Save**. If a search
+interrupted typing, use [Resume note](../../../apps/web/src/atlas/progress.md#resume-a-map-note).
+Next session in the same browser, open that revision and playthrough, then search
+**Find a place** for “lantern”. Only visible markers on this drawing qualify.
+Keep the notepad if the map lacks those doors or colored pins suffice.
+
+### Remember which detective gave that answer
+
+**Direct.** [Wayhaven readers](https://forum.choiceofgames.com/t/the-wayhaven-chronicles-general-discussion-spoiler-free-for-book-three/40124?page=21)
+keep lists of major choices to play several detectives consistently.
+[Another reader](https://forum.choiceofgames.com/t/saved-games-and-loading/53689)
+wants to recall earlier choices. In a signed-in reader's
+[saved REZICS Gamebook edition](../../products/applications/reader.md#resume-a-saved-edition),
+open [My visits → Find choices](../../../apps/web/src/narrata/README.md#find-a-past-choice).
+Search a reply, open each match and compare the preceding answers.
+**Back to results** preserves the current save.
+
+Try the same reply on two paths next week. Keep the list if three earlier
+decisions cannot distinguish them. Search skips inaccessible transitions
+and cannot find arbitrary prose.

@@ -25,7 +25,7 @@ In **Differences only**, the [overview](../../../apps/web/src/threads/subject-bo
 puts choices with the most disputed pairs first. The
 [existing counts](../../../apps/web/src/threads/subject-boards/rank-circle-model.ts)
 include ties against a preference. Check how many files rank both talks. A skipped
-comparison supplies no vote. Exchange up to 16 files manually.
+comparison supplies no vote. [Exchange up to 16 files manually](../../../apps/web/src/threads/subject-boards/README.md#group-comparison).
 
 The [same organizer](https://github.com/pretalx/pretalx/issues/2222#issuecomment-3631023836)
 says a median would have fixed the ranking. Two reviewers who score A and B as 3 and 2,
@@ -233,9 +233,14 @@ already links duplicates.
 In a teaching Realm, [combine an Errata section with the exact Edition](../../products/community/realms.md#combine-a-section-and-a-subject)
 on the opening. Configure [manager-only status](../../products/community/realms.md#keep-track-of-feedback).
 Ask an editor to triage two reports about page 18 of one printing and a similar report
-about page 18 of another. Link the true repeat as a duplicate. Link a different cause
+about page 18 of another. As manager, [compare both openings](../../../apps/web/src/threads/navigation.md#two-reports-on-a-release).
+Check attachments and replies separately. Link the true repeat as a duplicate. Link a different cause
 as related only if useful. Check again for the reprint. Keep credit, grades and identities
 in the school's own process. Stop if available edition records cannot prevent a false merge.
+
+A [Godot reporter](https://github.com/godotengine/godot/issues/72563) challenged a duplicate
+by testing two beta versions. Check the full discussions for later reproduction steps
+before classifying similar reports for a new release.
 
 ### Remember a song left off the last ballot
 
@@ -355,3 +360,91 @@ Check the destination and remove a restricted source link before publishing.
 Add a question about available hours. Let another organizer start the second call with the
 new version. Check that the first published brief still has its original answers. Drop this
 if pasting the forum's free blank is just as quick or if the team needs applicant tracking.
+
+## Keep support answers usable
+
+### Check which advice was accepted
+
+**Direct.** A [Workplace reader](https://workplace.meta.stackexchange.com/questions/3346/how-to-handle-answers-which-have-been-changed-after-being-accepted-as-the-correc)
+caught an answer reversing its recommendation after acceptance. Before reusing a forum
+answer in a support guide, open the saved exact reply and
+[compare it with today's text](../../../apps/web/src/threads/exact-revision-lifetime.md#compare-a-reply).
+Find the disputed instruction in both versions. Check separately which revision is selected.
+The [discussion author or a moderator](../../products/community/posts.md#accept-a-reply)
+can make the choice where enabled. Cite the exact wording and retain its credit.
+
+Next shift, reverse one instruction while leaving the selection alone. Can the volunteer
+[explain both versions](../product-visits/answerchange.md)? A hidden choice proves nothing.
+Inspect link destinations separately. Keep ordinary revision history if the selection never matters.
+
+### Find an answer outside the section where you started
+
+**Direct.** A [support organizer](https://meta.discourse.org/t/search-before-posting/141170)
+asking for compulsory search had missed an earlier discussion of that very feature.
+From **No visible replies**, start a question about a fixed Subject in a public Realm.
+With directory access, choose [Find questions](../../../apps/web/src/threads/authoring.md#look-for-an-earlier-question)
+to search across sections. Submit a distinctive phrase. The draft body stays out of the request.
+
+Next release, put the answer only in a reply under another section. Can a newcomer
+open that exact reply without losing the draft? The original unanswered filter
+only searches openings. A failed search proves nothing. Prefer
+[Discourse suggestions](https://meta.discourse.org/t/make-results-in-suggested-composer-tip-more-relevant/391785)
+if automatic prompts matter.
+
+## Publish a small guide
+
+### Keep the shift handover out of the public guide
+
+**Direct.** A [Japanese template seller](https://note.com/noble_moraea6991/n/nbdbd511815ab)
+found unfinished products and review notes by walking a shared site while signed out.
+For the next event, [review all the saved pages](../../zones/configuration.md#save-and-recover)
+of the private Zone at the visibility decision. Put shift notes on a separate private site.
+An unlisted guide still accepts visitors with the link.
+
+Ask a volunteer to catch a harmless staff page before widening access. Repeat the
+[guest checks](../../zones/configuration.md#check-a-whole-guide) after publication.
+Saving a correction on a public guide changes the live copy. Compare
+[Google Sites](https://support.google.com/sites/answer/97934?hl=en) if the team needs
+a separate draft while the previous version stays up.
+
+### Save a late correction without deleting the new route
+
+**Direct.** A [Confluence contributor](https://community.atlassian.com/forums/Confluence-questions/Should-Pages-in-Confluence-Cloud-be-synchronized-with-Confluence/qaq-p/1558125)
+saw phone and desktop edits overwrite one another in the page history. Open a private
+simple Zone guide in two editors with permission. Correct the departure time in one.
+In the other, append the return route and save. In the first, [review the changed
+pages](../../zones/configuration.md#save-and-recover). Choose **Use reviewed pages**.
+Check both journeys before saving privately. The original structure must be unchanged.
+
+Repeat with two edits to the same page. Copy the desired wording before choosing a
+whole page including all its translations. Keep a shared document if the volunteers
+regularly write the same paragraph together.
+
+### Send a visitor to the right queue
+
+**Direct.** A [Comiket visitor](https://ashirika.com/c102_1/) with a morning wristband
+joined the early entry line and had to start again. The
+[organizer's instructions](https://comiket.co.jp/info-a/C102/C102EntryTicket.html)
+distinguish those tickets. For a small event with a public text guide, use
+[Find in guide](../../zones/reading.md#find-a-passage-in-a-guide) from the wrong page.
+Search the admission phrase in the displayed language. Compare the page paths and
+paragraphs before copying a section link.
+
+Next event, repeat a heading under two ticket types. Ask someone which gate to use.
+The link targets a section or page. It cannot point to the third mention of a phrase.
+Check omissions across the 16-route limit. Keep the official guide for diagrams and
+live instructions.
+
+### Send the whole lesson with a practice passage
+
+**Direct.** [Carpentries trainers](https://github.com/carpentries/trainers/discussions/95)
+reported chasing trainees who received a link to one episode. Preparing only that
+segment could mean rescheduling. For a short workshop,
+[order two to four published notes](../../knowledge/public-notebooks.md#choose-the-reading-order)
+the team has permission to share. At the exercise, choose
+[Include notebook order](../../knowledge/public-notebooks.md#read-and-cite-one-note).
+Check every title before copying. A standalone link loses the sequence.
+
+Next rehearsal, ask a volunteer to teach a different section. Keep the ordinary lesson
+index and reminder email if people still prepare only the highlighted passage.
+Withholding one reading can block sharing the set.

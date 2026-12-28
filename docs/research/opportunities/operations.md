@@ -183,3 +183,18 @@ after a correction. Check what changed. Use public buildings only.
 A current boundary, a recorded relationship and a historical jurisdiction can all differ.
 Keep the original wording alongside the researcher's own evidence. Choose a historical
 gazetteer if the team needs automatic identification for a given year.
+
+## Continue a manual after a change of staff
+
+### Hand a client an independent copy of one manual
+
+**Gated.** [A contractor wants to hand a Notion workspace to a client and leave](https://www.reddit.com/r/Notion/comments/1ykl46x/can_i_leave_a_tenant_that_ive_created/).
+Start in the client's workspace if possible. When a REZICS notebook stays with the
+team, an editor can [append handover instructions](../../knowledge/access.md#when-a-contributor-leaves).
+For one independent manual, the [owner departure pilot](../../knowledge/access.md#before-the-notebook-owner-leaves)
+is test-only. Check permission for a lasting copy. Review children and media left behind.
+
+Have a direct editor accept the file against the same revision, save the first change
+in their new notebook and reopen it. Check the acknowledgement together. The file
+is readable by anyone who obtains it. No access, history or ownership transfers.
+Stop if the client needs the full workspace or cannot retain the file.

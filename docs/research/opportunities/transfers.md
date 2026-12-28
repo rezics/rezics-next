@@ -141,3 +141,104 @@ This file is a private inventory. It leaves out ratings, notes and reading histo
 [personal Library archive](../../library/portability.md#personal-portability) have different
 scopes and access requirements. Keep the original records. Reject the CSV as a recovery
 plan when even one needed fact is missing.
+
+### Keep exact bookmarks when a library outgrows one file
+
+**Direct.** [A Kindle reader went back to a book and found only a few annotations](https://www.reddit.com/r/kindle/comments/1kj9onf).
+[Kobo offers annotation exports](https://help.kobo.com/hc/en-us/articles/29991333812631-Export-annotations-from-your-books).
+In REZICS, try **Export your Library → Passage Notebook** with 129 bookmarks
+across five editions. [Keep downloading](../../library/passage-notebook.md) until **Final file**.
+Preview the last file first under **Restore entries and labels** in an eligible account.
+Check the actual paragraph and a case where the recipient lacks access. A file grants no rights.
+
+After renaming a restored bookmark, try the file again. Reject a duplicate or an
+overwritten name. For editable observations use [Transfer passage notes](../../library/passage-notebook.md#transfer-passage-notes)
+separately. Routine device changes may only need sync. These files cannot recover
+Kindle or Kobo annotations.
+
+### Move selected fic readings into a private account
+
+**Direct.** One [fan reader moving a long list](https://www.reddit.com/r/FanFiction/comments/1tdxr25/ultimate_fic_tracker/)
+found missing stories after a Notion to Excel transfer. For a reader already recording
+versions in Fic in one browser, [prepare a file](../../products/personal/fic.md#take-your-records-with-you)
+before signing in. Check for more parts after 200 versions. Sign in and
+[review a selection](../../../apps/web/src/library/fic/README.md#move-a-selection).
+Pick just one of two same-title translations. Check the note and reread dates in the
+account before clearing anything locally.
+
+Use [invented records](../../../examples/opportunities/README.md#rehearse-a-year-in-fic)
+in a fresh browser profile. Opening another review creates another copy when saved.
+The file is readable by whoever has it. Group references stay behind. Keep the original
+system if the need is a Notion import or automatic deduplication.
+
+## Recover work on another device
+
+### Leave a train with an unfinished private note
+
+**Direct.** A [Notepad++ user](https://community.notepad-plus-plus.org/topic/24778/moving-notepad-to-new-computer-including-all-the-opened-tabs)
+copied a profile to a new computer and found none of the expected tabs.
+On [Desktop](../../products/applications/desktop.md#open-a-workspace), choose **Stay**
+if interrupted while quitting. For a [new private note](../../products/personal/knowledge.md#finish-a-new-page-later),
+choose **Keep draft file → Download**. Transfer the file privately. Anyone holding it
+can read the account ID and the writing.
+
+Try finding `rezics-unfinished-page (2).json` in
+[Products → Imports](../../../apps/web/src/products/README.md#open-an-export).
+In a blank new page in the same account choose **Open draft file**. Check the quotation
+and the individual checklist states before continuing. The limit is 2 MiB.
+Use ordinary notebook saving for media. Restoring a whole session needs another tool.
+
+### Keep a phone insertion and a laptop correction
+
+**Direct.** An [Obsidian user](https://forum.obsidian.md/t/obsidian-sync-on-iphone-overwrites-newer-data-causing-data-loss/85214/49)
+reported losing Mac edits after writing on iOS. A
+[Chinese diarist](https://forum-zh.obsidian.md/t/topic/35675) described days between
+synchronizations. Open one saved private notebook page twice. Save a morning correction
+on the laptop. On the phone insert two plain paragraphs between unchanged afternoon
+headings. After the conflict, [choose edits to keep](../../../apps/web/src/knowledge/history-recovery.md#keep-paragraphs-between-two-saved-blocks).
+Preview and choose **Use in draft**. Check both changes and save.
+
+Try inserting at the same point from both devices. Switch to manual comparison.
+Keep [Joplin's conflict copy](https://joplinapp.org/help/apps/conflict/) if that already
+solves the problem. This step requires identifiable neighbors in a REZICS page.
+
+### Take a book's field notes out by tag
+
+**Direct.** A [Japanese writer](https://note.com/affiwriting/n/na06f256f1a09)
+used Takeout and Colab to extract one Google Keep label.
+[Another writer](https://www.reddit.com/r/GoogleKeep/comments/1ftpc88/pull_all_notes_with_a_specific_label_to_a_csv_or/)
+wanted material for a book. In signed-in Notes filter by tag and capture date.
+[Choose eleven short memos](../../../apps/web/src/knowledge/memo-portability.md#choose-the-files)
+across result pages. Download both Notes JSON files.
+
+Next week, [review each part](../../products/personal/knowledge.md#move-selected-writing)
+with **Use original dates** and **Keep tags and pins**. Can the author find the eleventh
+observation on its original day? Copies get new IDs. Check references separately.
+Prefer copying to one document when the goal is a continuous manuscript.
+
+### Finish an interrupted move without duplicating edited notes
+
+**Direct.** A [Joplin user](https://discourse.joplinapp.org/t/import-of-a-jex-file-results-in-duplicating-notes/43138)
+wiped the laptop copy before each transfer to avoid duplication.
+[Another](https://discourse.joplinapp.org/t/dupes-procedure/48404) reported thousands of
+duplicates. In the development Browser client, [save three workspace notes](../../products/applications/browser.md#take-notes-to-another-device).
+Import two on the laptop and correct one.
+
+[Reopen the same backup](../../../browser/docs/notes.md#retry-an-import) in the same workspace.
+Check both imported rows start unchecked despite the edit. Add only the third.
+Use Browser's own JSON up to 128 notes and 2 MiB. This does not reconcile two different
+backups or read JEX files.
+
+### Find an answer left behind on a different branch
+
+**Direct.** A [ChatGPT user](https://community.openai.com/t/conversation-rewound-after-editing-a-prompt-300-messages-disappeared-but-still-appear-in-search/1378627)
+found missing replies in search but opened an earlier conversation. Another participant
+found the final result only in an export. In Dialogue at `/studio/conversations`,
+[search across branches](../../conversations.md#find-an-exchange-across-branches) of
+an export with two identical titles and a repeated answer. Clear the date filter to include
+undated turns. Check the question just before the result.
+
+Choose **Select branch through → Preview on this device → Export JSON**.
+[Reopen the selection](../../products/personal/conversations.md#import-a-private-copy)
+on another device. Did it keep the intended answer without the other branch?
+A reply absent from the source file cannot be recovered here.

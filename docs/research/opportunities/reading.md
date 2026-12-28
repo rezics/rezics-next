@@ -13,6 +13,8 @@ Start with the people already exchanging recommendations. A group can keep using
 
 **Direct.** One [reader built a Google Sheet after accumulating over 300 tabs](https://www.reddit.com/r/AO3/comments/1bbenrs).
 [Another wants low effort and private ratings](https://www.reddit.com/r/AO3/comments/1sndair).
+A [reader juggling 148 tabs](https://www.reddit.com/r/FanFiction/comments/ragqw2)
+also wanted one place across sites.
 Open [Fic](../../products/personal/fic.md#keep-a-story) in Lists at `/collections?view=fic`.
 Give one version a personal label and save the reason. Add progress and a private score.
 Keep a translation separate and start a new reading for a reread. Anyone sharing a browser
@@ -85,6 +87,8 @@ the scan of the chosen Fic shelf. Include two versions from different sites, a c
 reread and an undated finish. Correct missing dates before reviewing the totals to copy.
 A [sample shelf](../../../apps/web/src/stories/lists/fic-discovery.stories.tsx) showed
 21 dated finishes across 19 entries with three rereads. A first reading can predate the year.
+[Try a smaller file](../../../examples/opportunities/README.md#rehearse-a-year-in-fic)
+in an empty profile. Both 2026 finishes of the original count as rereads.
 
 Only explicit records count. No site history is collected. Matching addresses never merge entries.
 The [Library summary](../../library/reported-year-summary.md) counts its own sessions.
@@ -372,3 +376,18 @@ Try one title with 701 chapters counted only on its edition. The work can disapp
 the filtered results. Change to Edition, check the contents and remove just the excluded
 tag to see what returns. Count characters separately from words and chapters. A missing
 tag cannot rule out a theme. Use the source site's filters if completeness matters.
+
+## Identify the printing before buying or borrowing
+
+### Choose the assigned translation among identical titles
+
+**Direct.** [Douban explains why one ISBN can return the wrong book](https://help.douban.com/tiaomu?app=4).
+Its [version list](https://book.douban.com/works/1007621) shows the problem a class
+can encounter. Start at the work's [Editions page](../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions).
+Filter by language, year, publisher and format where available. **Apply filters to next page**
+repeats that selection. Open the candidate and check the translator against the assignment.
+
+Have a second student choose between [two identical titles](../product-visits/editionfind.md).
+Put a readable but wrong translation first. Check the physical title page before paying.
+If translator evidence is missing, ask the instructor for the imprint or a sample.
+Keep a specialist catalogue for an exhaustive list of a translator's publications.
