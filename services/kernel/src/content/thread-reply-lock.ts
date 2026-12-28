@@ -15,7 +15,7 @@ import { readPartitions } from '../partition/partition.ts';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import readGlobalContext from '../semantic/setup-read-global.sql';
+import { readGlobalContext } from '../semantic/global-context-read.ts';
 import { accessCheck, commandAccessContext } from './access-port.ts';
 import type { ReadContext, RequestContext } from './model.ts';
 import { publicationPolicyParameters } from './publication-policy.ts';
@@ -143,7 +143,7 @@ async function prepareAccess(
       !(await boardRead(client, time)) ||
       (realmRead
         ? !(await allowRealmRead(realmRead, client, time))
-        : !(await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT }))) ||
+        : !(await readGlobalContext(client, GLOBAL_CONTEXT))) ||
       !(await threadRead(client, time)) ||
       !(await postRead(client, time))
     )

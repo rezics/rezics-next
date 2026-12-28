@@ -36,7 +36,7 @@ import readAccount from '../access/account-read.sql';
 import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import readGlobalContext from '../semantic/setup-read-global.sql';
+import { readGlobalContext } from '../semantic/global-context-read.ts';
 import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
 import reserveStatement from './reserve-media.sql';
 import completeStatement from './complete-media.sql';
@@ -359,7 +359,7 @@ export async function reserveMedia(
             throw new GrantDeniedError();
           return realmId
             ? !!placeRead && (await allowRealmRead(placeRead, client, time))
-            : !!(await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT }));
+            : !!(await readGlobalContext(client, GLOBAL_CONTEXT));
         }
         const current = await mediaParentChain(client, containerId);
         if (current.length !== preparedChain.length) return false;

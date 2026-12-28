@@ -5,7 +5,7 @@ import { partitionReadClient } from '../database/read-snapshot.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import readGlobal from '../semantic/setup-read-global.sql';
+import { readGlobalContext } from '../semantic/global-context-read.ts';
 import { ContentForbiddenError, ContentNotFoundError } from './command-errors.ts';
 import { InvalidDocumentError } from './document.ts';
 import type { PostInput, ThreadInput } from './model.ts';
@@ -68,7 +68,7 @@ export async function requirePublicDiscussionPlace(
   const home = await partitionReadClient(client, partitionOf(policy.route));
   if ((await readPolicy.run(home, policy))?.board_id !== boardId) throw new ContentNotFoundError();
   if (placeId === GLOBAL_CONTEXT) {
-    if (!(await readGlobal.run(home, { route: 0, context_id: placeId }))) throw new ContentNotFoundError();
+    if (!(await readGlobalContext(home, placeId))) throw new ContentNotFoundError();
     return;
   }
   const realm = await readActiveRealmHead(home, { route: policy.route, id: placeId, at: authoritativeTimeValue(time) });

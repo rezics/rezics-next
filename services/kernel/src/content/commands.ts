@@ -65,7 +65,7 @@ import {
   requireUnattachedDocument,
 } from './delegated-publication.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import readGlobalContext from '../semantic/setup-read-global.sql';
+import { readGlobalContext } from '../semantic/global-context-read.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { insertCommunityPoll, type CommunityPollInput } from './community-poll-store.ts';
 import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
@@ -925,7 +925,7 @@ export async function createThread(
           !checks ||
           policyRow?.board_id !== boardId ||
           (realmId && (!checks.realm || !(await allowRealmRead(checks.realm, client, time)))) ||
-          (!realmId && !(await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT })))
+          (!realmId && !(await readGlobalContext(client, GLOBAL_CONTEXT)))
         )
           throw new ContentNotFoundError();
         if (rules && (!checks.manageRealm || !(await checks.manageRealm(client, time))))

@@ -15,7 +15,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { AccessClient, AccountActor, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import readGlobalContext from '../semantic/setup-read-global.sql';
+import { readGlobalContext } from '../semantic/global-context-read.ts';
 import { accessCheck, accessCommandAuthorization, commandAccessContext } from './access-port.ts';
 import type { RequestContext } from './model.ts';
 import policy from './read-answer-policy.sql';
@@ -83,7 +83,7 @@ async function placeCheck(
   return async (client: AccessClient) => {
     if (realm) {
       if (!(await allowRealmRead(realm, client, attempt?.time))) throw new ContentNotFoundError();
-    } else if (!(await readGlobalContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT }))) {
+    } else if (!(await readGlobalContext(client, GLOBAL_CONTEXT))) {
       throw new ContentNotFoundError();
     }
     return answerPolicyAt(client, target);
