@@ -6,9 +6,9 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Node, Program } from 'oxc-parser';
 
-// Only initializer analysis needs the native parser. Other import advice works without it.
+// Load the native parser only for initializer analysis and changed story exports.
 let parser: typeof import('oxc-parser') | undefined;
-function syntaxParser() {
+export function syntaxParser() {
   return (parser ??= createRequire(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'))(
     'oxc-parser',
   ) as typeof import('oxc-parser'));
@@ -1668,7 +1668,7 @@ function architectureEnvironmentPaths(manifest: ArchitectureManifest): Set<strin
 
 // Read both ends in one bounded Git request. Blob lengths are bytes, including for
 // source with non-ASCII text. A missing path is normal for an added file or optional config.
-function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[]) {
+export function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[]) {
   const result = spawnSync('git', ['--no-replace-objects', 'cat-file', '--batch', '-Z'], {
     cwd: root,
     env,
