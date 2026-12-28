@@ -59,6 +59,7 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
   const shop = useRef<HTMLButtonElement>(null);
   const [comparing, setComparing] = useState(false);
   const [active, setActive] = useState<Side>();
+  const guide = useRef<HTMLButtonElement>(null);
   const switcher = useRef<HTMLButtonElement>(null);
   const recipe = read.public;
   const method = useMemo(
@@ -265,6 +266,7 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
           </div>
           {!comparing && method && (
             <RecipeCookMode
+              trigger={guide}
               method={method}
               read={readMethod}
               position={position}
@@ -329,7 +331,7 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
             saved={saved}
             locale={locale}
             onReload={(keyboard) => {
-              if (keyboard) switcher.current?.focus();
+              if (keyboard) (guide.current && !guide.current.disabled ? guide.current : switcher.current)?.focus();
             }}
           />
           <p id={help} className={comparing && base && !invalid ? 'sr-only' : 'text-sm text-muted-foreground'}>
