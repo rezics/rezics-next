@@ -4,7 +4,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowLeft, ArrowRight, ArrowUpDown, Check, Download, FolderOpen, Plus, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpDown, Check, Download, FolderOpen, Plus, Save, Shuffle } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -20,7 +20,7 @@ import { PersonalRanking } from './participation';
 import { Preview } from './preview';
 import { PreviewScope, usePreviews } from './preview-scope';
 import { editableBoardFilename } from './rank-file';
-import { BoardFile, SavedBoards, SaveBoard } from './rank-files';
+import { BoardFile, SavedBoards, SaveBoard, type SnapshotChoice } from './rank-files';
 import { RankChallenge } from './rank-challenge';
 import { challengeFormat } from './challenge-model';
 import { rankTransfer } from './rank-invitation';
@@ -54,11 +54,14 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
   const { board, change, valid, undo, redo } = editor;
   const [saved, setSaved] = useState(start.saved);
   const [review, setReview] = useState(false);
-  const [dialog, show] = useState<'open' | 'save' | 'trial'>();
+  const [dialog, show] = useState<'open' | 'save' | 'trial' | 'challenge' | SnapshotChoice>();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const workspace = useRef<HTMLElement>(null);
   const title = useRef<HTMLInputElement>(null);
+  const savedOpener = useRef<HTMLButtonElement>(null);
+  const challenge = useRef<HTMLButtonElement>(null);
+  const canCompare = valid && board.items.length >= 2 && challengeFormat(board);
   const trial = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const first = useRef(true);
@@ -179,18 +182,22 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
               <span className="max-sm:sr-only">{m.rank_new()}</span>
             </Button>
           ) : null}
-          <Button type="button" variant="outline" className={action} onClick={() => show('open')}>
+          <Button type="button" variant="outline" className={action} ref={savedOpener} onClick={() => show('open')}>
             <FolderOpen aria-hidden />
             {m.rank_saved_boards()}
           </Button>
-          {valid && board.items.length >= 2 && challengeFormat(board) ? (
-            <RankChallenge
-              board={board}
-              apply={(answer) => {
-                change(answer);
-                editor.select([]);
-              }}
-            />
+          {canCompare ? (
+            <Button
+              ref={challenge}
+              type="button"
+              variant="outline"
+              className={action}
+              aria-haspopup="dialog"
+              onClick={() => show('challenge')}
+            >
+              <Shuffle aria-hidden className="max-sm:hidden" />
+              {m.rank_challenge_action()}
+            </Button>
           ) : null}
           <BoardFile compact onOpen={(value) => open({ board: value })} />
         </div>
@@ -295,8 +302,21 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
           </div>
         )}
       </div>
+      {dialog === 'challenge' || typeof dialog === 'object' ? (
+        <RankChallenge
+          board={board}
+          initial={dialog === 'challenge' ? undefined : dialog}
+          opener={dialog === 'challenge' ? challenge : savedOpener}
+          close={() => show(undefined)}
+          apply={(answer) => {
+            change(answer);
+            editor.select([]);
+          }}
+        />
+      ) : null}
       {dialog === 'open' ? (
         <SavedBoards
+          onCompare={canCompare ? show : undefined}
           onOpen={(row) => open({ board: row.board, saved: row })}
           close={() => show(undefined)}
           onDelete={(id) => {

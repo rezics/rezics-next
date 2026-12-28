@@ -22,41 +22,25 @@ import { destinationName } from './layout-labels';
 import { boardNames, downloadBoardFile } from './model';
 import { usePreviews } from './preview-scope';
 import { RankCircle } from './rank-circle';
-import { BoardFile } from './rank-files';
+import { SnapshotComparison } from './rank-snapshot';
+import { BoardFile, type SnapshotChoice } from './rank-files';
 
 type Props = { board: SubjectBoard; apply: (answer: SubjectBoard) => void };
 type Step = Round & { correction?: boolean };
 
-export function RankChallenge(props: Props) {
-  const [active, setActive] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <Button
-        ref={opener}
-        type="button"
-        variant="outline"
-        className="ui-control-sm"
-        aria-haspopup="dialog"
-        onClick={() => setActive(true)}
-      >
-        <Shuffle aria-hidden className="max-sm:hidden" />
-        {m.rank_challenge_action()}
-      </Button>
-      {active ? <ChallengeVisit {...props} opener={opener} close={() => setActive(false)} /> : null}
-    </>
-  );
-}
-
-function ChallengeVisit({
+export function RankChallenge({
+  initial,
   board,
   apply,
   opener,
   close,
-}: Props & { opener: RefObject<HTMLButtonElement | null>; close: () => void }) {
+}: Props & { initial: SnapshotChoice | undefined; opener: RefObject<HTMLButtonElement | null>; close: () => void }) {
   const [open, setOpen] = useState(true);
   const [history, setHistory] = useState<Step[]>(() => [begin(board)]);
-  const [view, setView] = useState<'guide' | 'review' | 'blank' | 'compare' | 'circle'>('review');
+  const [view, setView] = useState<'guide' | 'review' | 'blank' | 'compare' | 'circle' | 'saved'>(
+    initial ? 'saved' : 'review',
+  );
+  const [selection, setSelection] = useState(initial);
   const [circleStarted, startCircle] = useState(false);
   const [blank, setBlank] = useState<SubjectBoard>();
   const [other, setOther] = useState<{ board: SubjectBoard; filename: string; earlier: boolean }>();
@@ -93,7 +77,7 @@ function ChallengeVisit({
   const heading = useRef<HTMLHeadingElement>(null);
   const choice = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (view !== 'compare') (view === 'guide' ? choice : heading).current?.focus();
+    if (view !== 'compare' && view !== 'saved') (view === 'guide' ? choice : heading).current?.focus();
   }, [view, round]);
   function advance(next: Round) {
     setHistory([...history.slice(-50), next]);
@@ -102,7 +86,8 @@ function ChallengeVisit({
   function undo() {
     const previous = history.slice(0, -1);
     setHistory(previous);
-    if (view !== 'compare') setView(!round.correction && question(previous.at(-1)!).item ? 'guide' : 'review');
+    if (view !== 'compare' && view !== 'saved')
+      setView(!round.correction && question(previous.at(-1)!).item ? 'guide' : 'review');
   }
   function correct(next: SubjectBoard) {
     // An edited order invalidates a narrowed range. Preserve skipped entries still in the pool.
@@ -125,6 +110,7 @@ function ChallengeVisit({
     blank: m.rank_challenge_blank(),
     compare: m.board_compare_title(),
     circle: m.rank_circle_action(),
+    saved: m.rank_snapshot_action(),
   };
   const progress = m.rank_challenge_progress({ placed, total: draft.items.length, remaining: pool.length });
   const option =
@@ -248,6 +234,15 @@ function ChallengeVisit({
             </div>
           </>
         ) : null}
+        {view === 'saved' ? (
+          <SnapshotComparison
+            board={draft}
+            initial={selection}
+            name={name}
+            correct={correct}
+            undo={round.correction && history.length > 1 ? undo : undefined}
+          />
+        ) : null}
         {view === 'compare' && other ? (
           <ChallengeComparison
             board={draft}
@@ -338,7 +333,10 @@ function ChallengeVisit({
                 <li key={entry.item.key} className="flex min-h-10 items-center justify-between gap-3 px-1 py-2">
                   <span className="min-w-0 font-medium">
                     {name(entry.item)}
-                    {reviewing && other?.earlier && copies.has(entry.item.key) && entry.item.note ? (
+                    {reviewing &&
+                    (other?.earlier || history.some((step) => step.correction)) &&
+                    copies.has(entry.item.key) &&
+                    entry.item.note ? (
                       <span className="block text-xs text-muted-foreground">{entry.item.note}</span>
                     ) : null}
                   </span>
@@ -385,6 +383,17 @@ function ChallengeVisit({
             </div>
             {reviewing ? (
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+                <Button
+                  type="button"
+                  className="ui-control"
+                  variant="outline"
+                  onClick={() => {
+                    setSelection(undefined);
+                    setView('saved');
+                  }}
+                >
+                  {m.rank_snapshot_action()}
+                </Button>
                 <BoardFile
                   label={m.rank_challenge_compare()}
                   onOpen={compare}
