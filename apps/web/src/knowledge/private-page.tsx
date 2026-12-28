@@ -920,6 +920,13 @@ function PrivateKnowledgeEditor({
   const [revisionReceipt, setRevisionReceipt] = useState<KnowledgeRevisionReceipt | null>(null);
   const [acknowledgedDraft, setAcknowledgedDraft] = useState<DocumentDraft | null>(null);
   const [readbackState, setReadbackState] = useState('idle');
+  const focusAfterReadback = useRef(false);
+  useLayoutEffect(() => {
+    // The pending status can disappear before the final readback result mounts.
+    if (!focusAfterReadback.current || readBusy) return;
+    focusAfterReadback.current = false;
+    focusRevisionResult();
+  }, [readBusy, readbackState]);
   const [conflictReadFailure, setConflictReadFailure] = useState<string | null>(null);
   const [versionRestored, setVersionRestored] = useState<boolean | 'paragraph' | 'file'>(false);
   const [reviewFocus] = useState(createAuthoringNavigationFocus);
@@ -1455,7 +1462,7 @@ function PrivateKnowledgeEditor({
       if (active.current && readSequence.current === sequence) {
         readBusyRef.current = false;
         setReadBusy(false);
-        if (purpose === 'readback' && privateRevision) focusRevisionResult();
+        if (purpose === 'readback' && privateRevision) focusAfterReadback.current = true;
       }
     }
   }

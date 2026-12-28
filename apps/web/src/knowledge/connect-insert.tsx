@@ -186,6 +186,10 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
   const [input, setInput] = useState('');
   const [preview, setPreview] = useState<ReturnType<typeof clipDraft>>(null);
   const [error, setError] = useState('');
+  const refusal = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (preview && error) refusal.current?.focus();
+  }, [preview, error]);
   const field = useRef<HTMLTextAreaElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -366,7 +370,7 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
         </>
       )}
       {error && (
-        <p role="alert" className="font-medium">
+        <p ref={refusal} role="alert" tabIndex={-1} className="font-medium">
           {error}
         </p>
       )}
