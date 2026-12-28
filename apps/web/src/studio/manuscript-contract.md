@@ -66,6 +66,23 @@ revision for a placement, and the reviewed head, digest, title, licence and Subj
 One local change updates both fields against that head. Immediate Undo returns to
 the unsaved conflict. A subsequent explicit conditional save can conflict again.
 
+### Inserting an earlier scene
+
+The [history picker](history-scene-view.tsx) binds a range of top-level blocks to one
+inspected private revision and a gap to the unchanged, clean editor state. Display
+one-based block numbers. Gap zero precedes block one. The last gap follows the final
+block. Use the [scene rules](chapter-scene.ts) to withhold restricted text and reject
+the entire selected range if any part is ineligible.
+
+Confirmation reads the same earlier revision again, checking its owner, address,
+digest, body and observed head. [Rebuild the passage](history-scene.ts) with new
+block identities. Bound the earlier body, current body and result individually to
+2 MiB of canonical UTF-8, 20,000 nodes and 64 levels. Recheck the Book, any observed
+outline revision and the live chapter before staging. The review aborts on dismissal
+or visit replacement and has a 20-second read deadline. The editor retains its save
+validator and all current fields outside the inserted blocks. [Immediate Undo](manuscript-workspace.md#insert-an-earlier-scene)
+requires the exact staged state.
+
 ### Comparing visible text
 
 The [same word comparison](manuscript-text-diff.tsx) guides a save conflict, version
