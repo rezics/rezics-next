@@ -125,6 +125,7 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
   const rows = preview?.comparison.sources ?? [];
   const peers = rows.map(({ request }) => request.revisionId!);
   const labels = findingLabels();
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   return (
     <div className="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]">
       {!preview && populated && (
@@ -168,7 +169,14 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
             {rows.map(({ request, comment, previousFinding, document, failure }, i) => (
               <li className="space-y-1 py-2" key={sourceHref(request)}>
                 <p className="font-medium">
-                  [{i + 1}] {document && <bdi>{document.title} · </bdi>}
+                  [{i + 1}]{' '}
+                  {document && (
+                    <>
+                      <bdi>{document.title}</bdi>
+                      <br />
+                      <time dateTime={document.publishedAt}>{date.format(new Date(document.publishedAt))}</time> ·{' '}
+                    </>
+                  )}
                   <bdi className="font-mono" dir="ltr">
                     {shortenIdentifier(request.revisionId!, peers)}
                   </bdi>
@@ -199,12 +207,24 @@ function FileReview({ claim, conclusion, sources, undoable, replace, close }: Pr
             ))}
           </ol>
           {preview.comparison.conclusion && (
-            <p dir="auto" className="whitespace-pre-wrap">
-              {preview.comparison.conclusion}
-            </p>
+            <div>
+              <p className="font-medium">{m.research_conclusion()}</p>
+              <p dir="auto" className="whitespace-pre-wrap">
+                {preview.comparison.conclusion}
+              </p>
+            </div>
           )}
           {ready && rows.some((row) => row.failure) && <p role="alert">{m.research_incomplete()}</p>}
-          {ready && conflict && <p className="font-medium">{copy.warning}</p>}
+          {ready && conflict && (
+            <div className="space-y-1 border-t border-border pt-3">
+              <p className="font-medium">{copy.warning}</p>
+              {claim && (
+                <p className="text-muted-foreground">
+                  {copy.current} · <bdi>{claim}</bdi>
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" className={knowledgeControl} onClick={close}>
               {m.editor_cancel()}
