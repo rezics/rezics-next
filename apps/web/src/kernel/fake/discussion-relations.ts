@@ -118,7 +118,7 @@ const releaseReports = [latestReport, originalReport, ...related];
 const reports = [...releaseReports, ...similar];
 function lookup(threadId?: string | null) {
   if (active && threadId === previewReport.thread.id) return active.preview;
-  return releaseReports.find(({ thread }) => thread.id === threadId);
+  return reports.find(({ thread }) => thread.id === threadId);
 }
 const accepted = originalReport.replies[0]!;
 type Report = typeof originalReport;
