@@ -1,7 +1,7 @@
 import { createWorkspaceTab, TabAlreadyOpened } from './tabMembership';
 import { changed, openItem } from './library';
 import { edit, workspace, type Site } from './store';
-import { checkReferences, type Reference } from './note-references';
+import { checkReferences, noteReferences, sameReference, type Reference } from './note-references';
 
 export type ResearchNote = {
   id: string;
@@ -94,7 +94,7 @@ export async function saveNote(
   spaceId: string,
   draft: Pick<ResearchNote, 'name' | 'body' | 'references'>,
   original?: ResearchNote,
-  review?: { sources: Site[]; signal: AbortSignal } | { create: AbortSignal },
+  review?: { sources: Site[]; signal: AbortSignal } | { create: AbortSignal } | { links: Reference[] },
 ) {
   const name = draft.name.trim();
   if (review && 'sources' in review && !name) throw new Error('Enter a note title.');
@@ -127,6 +127,14 @@ export async function saveNote(
     }
     const notes = (space.notes ??= []);
     const index = original ? checkRevision(notes, original) : notes.length;
+    if (review && 'links' in review) {
+      const current = noteReferences(space, draft.references);
+      if (
+        review.links.length !== draft.references.length ||
+        review.links.some((link, i) => link.id !== draft.references[i] || !sameReference(link, current.get(link.id)))
+      )
+        throw new Error('A reference changed. Cancel and review the note again.');
+    }
     // Existing broken references remain visible until explicitly detached. Never substitute by name.
     const known = new Set([...space.items.map((item) => item.id), ...(original?.references ?? [])]);
     if (draft.references.some((id) => !known.has(id)))
