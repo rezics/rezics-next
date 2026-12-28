@@ -867,10 +867,7 @@ export function testCommand(file: string, junitFile: string, preload?: string, t
   const separator = testArguments.indexOf('--');
   const bunArguments = separator < 0 ? testArguments : testArguments.slice(0, separator);
   const programArguments = separator < 0 ? [] : testArguments.slice(separator + 1);
-  const hasTimeout = bunArguments.some(
-    (argument) =>
-      argument === '--timeout' || argument.startsWith('--timeout=') || argument === '-t' || /^-t\d/u.test(argument),
-  );
+  const hasTimeout = bunArguments.some((argument) => argument === '--timeout' || argument.startsWith('--timeout='));
   return [
     'test',
     ...(preload ? ['--preload', preload] : []),
