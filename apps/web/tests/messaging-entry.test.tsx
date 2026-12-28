@@ -71,6 +71,7 @@ test('messaging entry requires the current viewer grant and profile actions neve
               notifications={<span />}
             />
             <ProfileMessagingActions accountId={second} />
+            <ProfileMessagingActions accountId={second.toUpperCase()} />
           </RouterContextProvider>
         </QueryClientProvider>,
       );
