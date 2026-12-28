@@ -128,7 +128,15 @@
         "**/fixtures/**",
         "**/stories/**",
         "**/kernel/fake/**",
-        "**/kernel/recorded/**"
+        "**/kernel/recorded/**",
+        "apps/web/src/paraglide/**",
+        "apps/web/src/routeTree.gen.ts"
+      ],
+      "generatedEntries": [
+        "apps/web/src/paraglide/messages.js",
+        "apps/web/src/paraglide/runtime.js",
+        "apps/web/src/paraglide/server.js",
+        "apps/web/src/routeTree.gen.ts"
       ]
     },
     {
@@ -141,7 +149,15 @@
         "**/test/**",
         "**/tests/**",
         "**/fixtures/**",
-        "**/stories/**"
+        "**/stories/**",
+        "apps/auth/src/paraglide/**",
+        "apps/auth/src/routeTree.gen.ts"
+      ],
+      "generatedEntries": [
+        "apps/auth/src/paraglide/messages.js",
+        "apps/auth/src/paraglide/runtime.js",
+        "apps/auth/src/paraglide/server.js",
+        "apps/auth/src/routeTree.gen.ts"
       ]
     },
     {
@@ -186,6 +202,10 @@
         "**/fixtures/**",
         "**/stories/**"
       ]
+    },
+    {
+      "path": "browser/chromium.pin",
+      "extensions": [".pin"]
     },
     {
       "path": "apps/desktop/src",
@@ -2327,6 +2347,9 @@
         "apps/web/src/search/contracts/**"
       ],
       "publicEntries": [
+        "apps/web/src/features/pages/connect-choices.server.ts",
+        "apps/web/src/features/pages/connect-discussions.server.ts",
+        "apps/web/src/features/pages/script-release.server.ts",
         "apps/web/src/search/discovery-public-links.ts",
         "apps/web/src/features/pages/subject-community-navigation.ts",
         "apps/web/src/features/pages/subject-discussion-actions.ts",
@@ -3045,11 +3068,8 @@
         "apps/web/src/shell/zone-header.tsx",
         "apps/web/src/discovery/discovery-card.tsx",
         "apps/web/src/paraglide/messages.js",
-        "apps/web/src/paraglide/messages.d.ts",
         "apps/web/src/paraglide/runtime.js",
-        "apps/web/src/paraglide/runtime.d.ts",
         "apps/web/src/paraglide/server.js",
-        "apps/web/src/paraglide/server.d.ts",
         "apps/web/src/kernel/query.ts",
         "apps/web/src/kernel/platform-closed.ts",
         "apps/web/src/kernel/problem-code.ts",
@@ -3256,7 +3276,7 @@
       "id": "browser-workspace",
       "kind": "UI/transport library",
       "owner": "browser",
-      "paths": ["apps/browser/src/**"],
+      "paths": ["apps/browser/src/**", "browser/chromium.pin"],
       "publicEntries": [],
       "allowedDependencies": ["account-sync", "browser-contract", "ui", "updater"],
       "capabilities": ["browser-workspace"]

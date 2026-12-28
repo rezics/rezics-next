@@ -9,7 +9,7 @@ import {
   defaultLeases,
   type DirectoryLease,
 } from './directory-lease.ts';
-import { MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
+import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 
@@ -462,18 +462,22 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     } catch {
       console.warn('Could not locate references to removed files. Publication and retirement succeeded.');
     }
-    if (added.length) {
+    if (added.length || removed.length) {
       try {
         const manifest = JSON.parse(git(root, 'show', tip + ':' + MANIFEST_PATH));
         let issues = 0;
+        for (const [file, registrations] of fileRegistrations(manifest, removed)) {
+          if (++issues <= 8)
+            console.warn(`Review ${MANIFEST_PATH} for removed ${file} — still listed in ${registrations.join(', ')}`);
+        }
         for (const file of added) {
           const issue = productionOwnership(manifest, file)?.issue;
           if (!issue) continue;
           if (++issues <= 8) console.warn(`Review ${MANIFEST_PATH} for ${file} — ${issue}`);
         }
-        if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <new-path>.`);
+        if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <file>.`);
       } catch {
-        console.warn('Could not resolve new production file owners. Publication and retirement succeeded.');
+        console.warn('Could not resolve production file registrations. Publication and retirement succeeded.');
       }
     }
   }

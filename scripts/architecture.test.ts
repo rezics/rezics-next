@@ -194,10 +194,14 @@ describe('architecture boundaries', () => {
       },
     ]);
     current.sourceRoots[0]!.extensions.push('.tsx');
+    const generated = 'src/peer/generated/runtime.js';
+    current.sourceRoots[0]!.extensions.push('.js');
+    current.sourceRoots[0]!.exclude = ['src/peer/generated/**'];
+    current.sourceRoots[0]!.generatedEntries = [generated];
     put(
       root,
       'src/index.ts',
-      'import "./peer/$id_.$slug"; import "./peer/session.server"; export type Row = import("./peer/model.ts").Row;',
+      'import "./peer/$id_.$slug"; import "./peer/session.server"; import "./peer/generated/runtime.js"; export type Row = import("./peer/model.ts").Row;',
     );
     put(root, 'src/peer/$id_.$slug.tsx', 'export const route = true;');
     put(root, 'src/peer/session.server.ts', 'export const server = true;');
@@ -205,7 +209,10 @@ describe('architecture boundaries', () => {
     const graph = buildGraph(root, current);
     const result = auditArchitecture(root, current, baseline(), graph);
     const privateImports = result.errors.filter((message) => message.startsWith('rule 2:'));
-    expect(privateImports).toHaveLength(3);
+    expect(privateImports).toHaveLength(4);
+    expect(privateImports.join('\n')).toContain('=> ' + generated);
+    put(root, generated, 'export const messages = true;');
+    expect(buildGraph(root, current)).toEqual(graph);
     expect(privateImports.join('\n')).toContain('type import "./peer/model.ts" #1 => src/peer/model.d.ts');
     writeGraphCache(root, graph);
     put(root, 'src/peer/model.ts', 'export type Row = { id: string };');
@@ -415,6 +422,12 @@ describe('architecture boundaries', () => {
     expect(changed.exitCode, changed.stderr.toString()).toBe(1);
     expect(changed.stderr.toString()).toContain('rule 2: apps/web/src/main.ts:');
     expect(changed.stderr.toString()).toContain('packages/foo/src/old.ts');
+
+    // A package can drop its public export while the underlying source still exists.
+    put(root, 'packages/foo/package.json', JSON.stringify({ name: '@fixture/foo', exports: {} }));
+    const missing = auditArchitecture(root, current, baseline(), buildGraph(root, current));
+    expect(missing.complete).toBe(false);
+    expect(missing.errors.join('\n')).toContain('public entry @fixture/foo has no target');
   });
 
   test('check tooling resolves oxc-parser from the canonical root package without NODE_PATH', () => {

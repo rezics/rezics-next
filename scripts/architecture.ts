@@ -17,6 +17,8 @@ export interface SourceRoot {
   path: string;
   extensions: string[];
   exclude?: string[];
+  /** Public or private import targets produced from other inputs, never parsed as source. */
+  generatedEntries?: string[];
 }
 
 export interface ArchitectureModule {
@@ -246,6 +248,15 @@ function enumerateProductionFiles(root: string, manifest: ArchitectureManifest):
   return [...new Set(files)].sort();
 }
 
+/** Resolve against the same entries before and after an app generates its ignored outputs. */
+export function architectureTargets(manifest: ArchitectureManifest, files: string[]): Set<string> {
+  const targets = new Set(files);
+  for (const root of manifest.sourceRoots) {
+    for (const entry of root.generatedEntries ?? []) targets.add(entry);
+  }
+  return targets;
+}
+
 function resolveCandidate(root: string, candidate: string, knownFiles: Set<string>): string[] {
   const normalized = slash(relative(root, resolve(root, candidate)));
   const candidates = [normalized];
@@ -402,6 +413,7 @@ function workspaceExportTargets(
   specifier: string,
   packages: Map<string, string>,
   knownFiles: Set<string>,
+  includePrivate = true,
 ): string[] {
   const name = packageName(specifier);
   const workspacePath = name ? packages.get(name) : undefined;
@@ -423,7 +435,7 @@ function workspaceExportTargets(
     }
   }
   // Resolve deep workspace paths as well so the boundary check can reject export bypasses.
-  if (!results.size && suffix.startsWith('/')) {
+  if (includePrivate && !results.size && suffix.startsWith('/')) {
     for (const path of resolveCandidate(root, join(relative(root, workspacePath), suffix.slice(1)), knownFiles))
       results.add(path);
   }
@@ -654,7 +666,7 @@ export function buildGraph(rootInput: string, manifest: ArchitectureManifest): A
   pathMappingsCache.clear();
   jsonCache.clear();
   const files = enumerateProductionFiles(root, manifest);
-  const knownFiles = new Set(files);
+  const knownFiles = architectureTargets(manifest, files);
   const packages = packageRoots(root, manifest);
   const hashes: Record<string, string> = {};
   const imports: Record<string, ImportEdge[]> = {};
@@ -735,7 +747,7 @@ export function changedGraph(
   const structureChanged =
     Object.keys(cached.hashes).some((file) => !fileSet.has(file)) || files.some((file) => !(file in cached.hashes));
   const packages = packageRoots(root, manifest);
-  const knownFiles = new Set(files);
+  const knownFiles = architectureTargets(manifest, files);
   const imports: Record<string, ImportEdge[]> = {};
   const parseErrors: string[] = [];
   for (const file of files) {
@@ -1189,6 +1201,23 @@ export function validateManifest(manifest: ArchitectureManifest): string[] {
   for (const sourceRoot of manifest.sourceRoots) {
     if (!sourceRoot.path || !Array.isArray(sourceRoot.extensions) || sourceRoot.extensions.length === 0) {
       errors.push(`source root ${sourceRoot.path || '<empty>'}: path and extensions are required`);
+      continue;
+    }
+    const generated = sourceRoot.generatedEntries ?? [];
+    if (!Array.isArray(generated)) {
+      errors.push(`source root ${sourceRoot.path}: generatedEntries must be an array`);
+      continue;
+    }
+    const { path, extensions } = sourceRoot;
+    for (const entry of generated) {
+      if (
+        typeof entry !== 'string' ||
+        entry.includes('*') ||
+        entry.split('/').some((part) => !part || part === '.' || part === '..') ||
+        !isIncludedByRoot(entry, { path, extensions }) ||
+        !matchesAny(entry, sourceRoot.exclude)
+      )
+        errors.push(`source root ${path}: generated entry must name one excluded output under the root: ${entry}`);
     }
   }
   return errors;
@@ -1396,7 +1425,8 @@ export function auditArchitecture(
     if (context) diagnosticContexts.set(key, context);
   };
 
-  const files = Object.keys(graph.hashes).sort();
+  const targets = architectureTargets(manifest, Object.keys(graph.hashes));
+  const files = [...targets].sort();
   const ownerByFile = new Map<string, ArchitectureModule>();
   for (const file of files) {
     const owners = moduleForFile(file, manifest);
@@ -1431,6 +1461,16 @@ export function auditArchitecture(
   }
   const packages = packageRoots(root, manifest);
   const exportTargets = packageExportTargetMap(root, manifest);
+  for (const module of manifest.modules) {
+    for (const entry of module.publicEntries) {
+      if (entry.includes('*')) continue;
+      const candidates = entry.startsWith('@')
+        ? workspaceExportTargets(root, entry, packages, targets, false)
+        : [entry];
+      if (!candidates.some((file) => ownerByFile.get(file)?.id === module.id))
+        errors.push(`rule 2: ${module.id}: public entry ${entry} has no target owned by this module`);
+    }
+  }
   const locatedEdges: LocatedEdge[] = [];
 
   for (const [source, imports] of Object.entries(graph.imports)) {
@@ -1624,7 +1664,7 @@ function auditArchitectureBase(
   ]);
 
   const baseFiles = gitBaseFiles(root, base, manifest);
-  const baseFileSet = new Set(baseFiles);
+  const baseFileSet = architectureTargets(manifest, baseFiles);
   const currentFiles = new Set(Object.keys(currentGraph.hashes));
   const baseImports = new Map<string, ImportEdge[]>();
   const baseHashes: Record<string, string> = {};
