@@ -531,6 +531,15 @@ function Excerpt({ label, text, busy, cancel, approve }: ExcerptProps) {
     node?.scrollIntoView({ block: 'nearest' });
   }, [review]);
 
+  // Chromium removes keyboard caret navigation from readonly fields. Keep native
+  // range movement and prevent edits before they reach the controlled value.
+  useLayoutEffect(() => {
+    const node = field.current;
+    const preventEdit = (event: Event) => event.preventDefault();
+    node?.addEventListener('beforeinput', preventEdit);
+    return () => node?.removeEventListener('beforeinput', preventEdit);
+  }, []);
+
   function select(node: HTMLTextAreaElement) {
     setRange({ start: node.selectionStart, end: node.selectionEnd });
   }
@@ -556,7 +565,13 @@ function Excerpt({ label, text, busy, cancel, approve }: ExcerptProps) {
             dir="auto"
             ref={field}
             value={value}
-            readOnly
+            aria-readonly="true"
+            inputMode="none"
+            onChange={(event) => {
+              // Some input methods can dispatch a non-cancelable edit.
+              event.currentTarget.value = value;
+              select(event.currentTarget);
+            }}
             spellCheck={false}
             autoComplete="off"
             className="max-h-[34dvh] min-h-28 select-text bg-background"
