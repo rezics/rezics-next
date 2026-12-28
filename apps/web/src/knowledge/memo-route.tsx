@@ -1,4 +1,4 @@
-import { NotebookTabs, Table2 } from 'lucide-react';
+import { NotebookPen, NotebookTabs, Table2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useMemo, useState, useSyncExternalStore } from 'react';
@@ -137,17 +137,22 @@ export function KnowledgeHome({
     canList && !capture && access
       ? shellNavigationLinkClass
       : buttonVariants({ variant: 'ghost', className: memoShortcut });
-  const notebookAction = directory ? (
-    <Link to="/knowledge" search={{ view: 'notebooks' }} preload={false} className={destinationClass}>
-      <NotebookTabs aria-hidden />
-      {m.rw_knowledge_notebooks()}
-    </Link>
-  ) : choose ? (
-    <Link to="/knowledge/new" search={{ destination: 'notebook' }} preload={false} className={destinationClass}>
-      <NotebookTabs aria-hidden />
-      {m.knowledge_private_choose_notebook()}
-    </Link>
-  ) : null;
+  const notebookAction = (
+    <>
+      {choose && (
+        <Link to="/knowledge/new" search={{ destination: 'notebook' }} preload={false} className={destinationClass}>
+          <NotebookPen aria-hidden />
+          {m.knowledge_private_create_kind()}
+        </Link>
+      )}
+      {directory && (
+        <Link to="/knowledge" search={{ view: 'notebooks' }} preload={false} className={destinationClass}>
+          <NotebookTabs aria-hidden />
+          {m.rw_knowledge_notebooks()}
+        </Link>
+      )}
+    </>
+  );
   const tableAction = !capture && (
     <Link to="/knowledge" search={{ view: 'table' }} preload={false} className={destinationClass}>
       <Table2 aria-hidden />

@@ -394,27 +394,39 @@ private memo with its own history. Check the results before continuing.
 
 ## Write in a notebook
 
-Finish any open or paused draft. Open the saved memo and choose
-**Write in a notebook**. Choose a Subject and an unshared notebook, then
-**Review this memo**. Check the save time, select a passage and review the
-text and location. Choose **Insert into draft** and start writing.
+In Notes, choose **New private note** and start typing. On a phone, open
+the menu named after your current view, such as **Recent memos**. You can
+leave the title as **Untitled note**. Until you save, keep this tab open.
 
-Before the first save, choose **Add a memo passage** beside **Save**. Find
-the next memo, select the words you need and choose **Add to end of draft**.
-You can reuse the last memo, even the same words. To remove just the addition,
-use **Undo** in the editor right away. [Try two matching entries](../../research/product-visits/assemble.md).
+To start with a particular memo, finish any open or paused edits, open the
+saved memo and choose **Write in a notebook** → **Review this memo**.
+Check the save time. **Edit selection** lets you add more memos.
 
-Choose **Save** to keep the assembled note. If the notebook was shared,
-choose **Change location**, pick another notebook and **Confirm location**
-before saving. Only the selected plain text travels. Anyone you give
-notebook access to later can read the new note.
-The original memo and its history remain yours alone.
+1. Choose **Add memos** in a new draft. Select up to ten saved memos across
+   pages and choose **Preview draft**. Move them up or down, or remove one.
+   If a memo changed, review the new version first. Leave out memos containing
+   hidden text or unsupported material.
+2. Choose **Add to end of draft**. Edit the result as one note. **Undo** in
+   the editor removes the whole addition if you use it right away.
+   Headings, emphasis, quotes, checklists and exact REZICS chapter links
+   carry over. Other links keep their text. Memo tags, dates and history
+   stay in Notes. Checking an item here leaves the original task alone.
+3. Open **Choose a notebook**. Pick an existing unshared notebook and
+   location, or select a Subject, name a new notebook and choose **Create
+   notebook**. Creating the notebook leaves the page unsaved.
+4. Check the notebook and parent. Choose **Confirm location**, then **Save**.
+   If sharing blocks the save, use **Change location** and confirm another
+   notebook. Anyone who gets access to that notebook later can read the page.
+
+[Follow a first draft from two memos](../../research/product-visits/firstpage.md).
+
+For just a passage, confirm the location first. Choose **Use a saved memo**
+for an empty page or **Add a memo passage** once you have started writing.
+Select the words and review the plain text before inserting it.
+[Try two matching entries](../../research/product-visits/assemble.md).
 
 **Back to saved memo** reopens the memo you started from, even after adding
-other passages and saving in this visit.
-If it changed, check the latest save there or use **Choose another memo** in the review.
-After a reload or a blank start, choose **Use a saved memo** to find it.
-See [how the review handles identical copies](../../research/product-visits/passmemo.md).
+other memos and saving in this visit. After a reload, find it in Notes again.
 
 Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
@@ -433,7 +445,8 @@ yourself. Saving a private revision leaves the published version alone.
 
 ### Bring a Markdown page into a notebook
 
-In a new note with an empty body, choose **Import Markdown**. Select up to ten
+In a new note with an empty body, choose a location first. Confirm it if
+asked, then choose **Import Markdown**. Select up to ten
 UTF-8 `.md` or `.markdown` files of up to 1 MiB and 10,000 lines each. Check the
 file number and opening words when two pages have the same name. Open one page
 and review it on your device. **Back** returns to the same selection.

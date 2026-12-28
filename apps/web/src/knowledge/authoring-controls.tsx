@@ -133,12 +133,14 @@ export function KnowledgeDestinationReview({
   detail,
   subjectIds,
   showSubject = false,
+  selectedSubject,
   sourceRevisionId,
   documentId,
 }: {
   documentId?: string;
   sourceRevisionId?: string;
   showSubject?: boolean;
+  selectedSubject?: { id: string; title: string } | undefined;
   locale: string;
   destination: KnowledgeAuthoringDestination;
   detail?: string | undefined;
@@ -146,7 +148,9 @@ export function KnowledgeDestinationReview({
 }) {
   const options = localeOptions(locale);
   const heading = useId();
-  const label = useSubjectLabels(showSubject ? [destination.subjectId] : []).get(destination.subjectId);
+  const selected = selectedSubject?.id === destination.subjectId ? selectedSubject.title : undefined;
+  const labels = useSubjectLabels(showSubject && !selected ? [destination.subjectId] : []);
+  const label = selected ?? labels.get(destination.subjectId);
   const parent =
     destination.parentPlacementId === null
       ? m.knowledge_private_destination_root({}, options)
