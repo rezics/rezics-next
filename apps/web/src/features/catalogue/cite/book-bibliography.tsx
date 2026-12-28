@@ -32,7 +32,6 @@ export function BookBibliography({
     author: m.cite_note_author({}, o),
     roles: m.cite_note_roles({}, o),
     publication: m.cite_end_publication({}, o),
-    size: m.subject_citation_unavailable({}, o),
     incomplete: m.cite_note_incomplete({}, o),
     name: m.cite_end_name({}, o),
   };
@@ -144,7 +143,7 @@ export function BookBibliography({
               )}
               {issue && (
                 <p role="status" id={warning} className="font-medium">
-                  {failures[issue]}
+                  {issue === 'size' ? m.cite_csl_oversized({ position: positions[0]! }, o) : failures[issue]}
                 </p>
               )}
               {rival && (
@@ -156,13 +155,13 @@ export function BookBibliography({
           );
         })}
       </ul>
-      {'text' in result ? (
+      {result.state === 'ready' ? (
         <>
           <CitationPreview locale={locale} group="text" shortened={false} text={result.text} entries={result.parts} />
           <p className="text-muted-foreground">{m.cite_end_paste({}, o)}</p>
         </>
       ) : (
-        <p role="status">{'oversized' in result ? m.subject_citation_unavailable({}, o) : m.cite_end_blocked({}, o)}</p>
+        <p role="status">{result.state === 'oversized' ? m.cite_end_size({}, o) : m.cite_end_blocked({}, o)}</p>
       )}
     </div>
   );

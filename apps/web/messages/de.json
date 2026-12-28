@@ -2857,6 +2857,7 @@
   "cite_end_paste": "Prüfe nach dem Einfügen Kursivschrift und hängende Einzüge.",
   "cite_end_publication": "Prüfe Verlag und vierstelliges Jahr unter Quellen oder wechsle die Ausgabe.",
   "cite_end_scope": "Chicago 18 · Englisches Literaturverzeichnis für gedruckte Bücher. Prüfe Titel und Mitwirkende am Buch. Jede Ausgabe erscheint einmal ohne Seitenzahlen. Änderungen gelten nur für diese Vorschau.",
+  "cite_end_size": "Das Literaturverzeichnis ist größer als 8 KiB. Prüfe die Titel oder nutze eine Literaturverwaltung.",
   "cite_end_whole": "Unverändert lassen (Gruppe, Einzelname oder Familienname zuerst)",
   "cite_evidence": "Belegte Angaben je Feld",
   "cite_export": "Prüfen und exportieren",

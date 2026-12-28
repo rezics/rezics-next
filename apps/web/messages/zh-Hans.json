@@ -2857,6 +2857,7 @@
   "cite_end_paste": "粘贴后请检查斜体和悬挂缩进。",
   "cite_end_publication": "请在来源中核对出版社和四位数年份，或更换版本。",
   "cite_end_scope": "Chicago 第 18 版 · 纸质书英文书目。请对照原书核对书名与署名。每个版本只列一次，不含引用页码。此处更改仅用于本次预览。",
+  "cite_end_size": "书目超过 8 KiB。请核对书名，或使用文献管理工具。",
   "cite_end_whole": "保留原署名（团体名、单名或姓在前）",
   "cite_evidence": "各字段有依据的事实数",
   "cite_export": "核对并导出",
