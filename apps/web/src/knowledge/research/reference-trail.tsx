@@ -9,6 +9,9 @@ import { sharedSourceLimit } from '../public-reference';
 import { PassagePreview } from '../passage-preview';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { checkSource, duplicate, passages, sourceHref, type Source } from './evidence';
+import { checkCitation, type CitationCheck } from './citation-check';
+import { CitationContext, type CloseTrail } from './citation-context';
+import { currentIndex, VersionStatus } from './versions';
 import { ReferenceResults, type Position } from './reference-results';
 
 const limit = 4;
@@ -75,12 +78,13 @@ export function ReferenceTrail({
 }: {
   sources: Source[];
   refresh: () => Promise<void>;
-  close: (request?: KnowledgeReadRequest) => void;
+  close: CloseTrail;
 }) {
   const [history, setHistory] = useState<Place[]>([]);
   const [preview, setPreview] = useState<RevisionLabel>();
   const [position, setPosition] = useState<Position>(first);
   const [current, setCurrent] = useState<Source | null>(null);
+  const [check, setCheck] = useState<CitationCheck>();
   const [pending, setPending] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const focus = useRef<string | null | undefined>(null);
@@ -102,19 +106,28 @@ export function ReferenceTrail({
     target.scrollIntoView({ block: control ? 'center' : 'start' });
     focus.current = undefined;
   });
-  async function show(previous: Place[], place: Place) {
+  async function show(previous: Place[], place: Place, inspect = false) {
     const id = ++visit.current;
     setPending(true);
     setCurrent(null);
+    setCheck(undefined);
     setHistory(previous);
     setPosition(place.position);
     setPreview(place.preview);
     const result = place.request ? await checkSource({ request: place.request, comment: '' }) : null;
     if (!place.request) await refresh();
     if (visit.current !== id) return;
+    if (inspect && result?.document) {
+      const context = await checkCitation(result, previous.at(-1)?.request, sources);
+      if (visit.current !== id) return;
+      setCheck(context);
+    }
     setCurrent(result);
-    focus.current = place.position.focus ?? null;
+    focus.current = inspect ? null : (place.position.focus ?? null);
     setPending(false);
+  }
+  function compare() {
+    if (current) void show(history, { request: current.request, preview, position }, true);
   }
   function back() {
     if (pending) return;
@@ -167,7 +180,33 @@ export function ReferenceTrail({
       ) : (
         <>
           {current ? (
-            <Reading preview={preview} source={current} sources={sources} add={() => close(current.request)} />
+            <div className={check ? 'grid gap-6 md:grid-cols-2' : ''}>
+              <div className="min-w-0 space-y-3">
+                <Reading preview={preview} source={current} sources={sources} add={() => close(current.request)} />
+                {check ? (
+                  <VersionStatus
+                    version={check.version}
+                    request={current.request}
+                    revisionPeers={[current.request.revisionId!]}
+                    included={currentIndex(sources, current.request, check.version) !== -1}
+                    onAdd={sources.length < sharedSourceLimit ? close : undefined}
+                  />
+                ) : (
+                  <Button className={knowledgeControl} variant="outline" onClick={compare}>
+                    {m.research_pair_compare()}
+                  </Button>
+                )}
+              </div>
+              {check && (
+                <CitationContext
+                  check={check}
+                  sources={sources}
+                  request={current.request}
+                  close={close}
+                  retry={compare}
+                />
+              )}
+            </div>
           ) : (
             <div className="max-w-2xl space-y-2 text-sm">
               <p>{m.research_trace_hint()}</p>

@@ -58,3 +58,8 @@ export const InterruptedPaper: Story = {
 export const WithdrawnPaper: Story = {
   render: () => <PageStory visitor="Signed Out" path={selection()} prepareFixture={withdrawn} />,
 };
+
+const lost = trailFixture('lost-link');
+export const LostCitation: Story = {
+  render: () => <PageStory visitor="Signed Out" path={selection()} prepareFixture={lost} />,
+};
