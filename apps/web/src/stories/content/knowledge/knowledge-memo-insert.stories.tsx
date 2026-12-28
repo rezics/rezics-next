@@ -28,11 +28,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function screen(shared: boolean, lost = false) {
+function screen(shared: boolean, lost = false, fromMemo = false) {
   const prepare = () => {
     const requests = prepareStoryServerRequests();
     const directory = prepareNotebookDirectory({ shared });
-    const memos = prepareMemos('recent');
+    const memos = prepareMemos(fromMemo ? 'passage' : 'recent');
     const writing = prepareKnowledgeCreateFixture(true, knowledgeCreateSubject.id, lost);
     return () => {
       writing();
@@ -49,13 +49,32 @@ function screen(shared: boolean, lost = false) {
       visitor="Signed In"
       accountId={knowledgeCreateAccount}
       credentialMode="session"
-      path={path}
+      path={fromMemo ? '/knowledge' : path}
       prepareFixture={prepare}
     />
   );
 }
 
 export const NewNotebook: Story = { render: screen(false) };
+export const FromSavedMemo: Story = {
+  parameters: {
+    admitted: [
+      ...admitted,
+      'knowledge_memo.create',
+      'knowledge_memo.revise',
+      'knowledge_notebook.owned_list',
+      'knowledge_notebook.outline',
+      'knowledge_notebook.metadata',
+    ],
+    docs: {
+      description: {
+        story:
+          'Open the second identical memo and choose Write in a notebook. Find The Little Prince and choose a new notebook or inspect the existing shared one. On a fresh visit the rose changes and the switchman disappears when inserting.',
+      },
+    },
+  },
+  render: screen(true, false, true),
+};
 export const SharedBeforeSave: Story = {
   parameters: {
     admitted: [
