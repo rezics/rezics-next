@@ -237,6 +237,12 @@ expected transitions, the observed stop if reached and up to 500 characters of p
 It grants no access. Keep the note free of private prose. The file excludes source, rules,
 other options, counters, return stacks, viewer identity and simulations.
 
+**Download JSON** requests a file and leaves the review open. The host can still cancel.
+**Download again** rechecks the same private placements before requesting another copy.
+Editing the note resets the request message. The note lives only in the open review and
+clears on exit. [Report handoff](../../../../docs/research/product-visits/reviewcopy-playtest.md)
+covers cancellation and checking the file.
+
 **Open playtest report** checks the file locally against the same Book and language. The
 [review](narrata-report-view.tsx) flags changed revisions, a different working placement and
 unsaved copies. Replay starts at the recorded opening with fresh private reads and empty
