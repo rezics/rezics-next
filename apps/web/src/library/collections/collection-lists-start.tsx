@@ -1,7 +1,7 @@
-import { OpenPlan } from './plan/import';
+import { planCopy } from './plan/copy';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Link2, Plus } from 'lucide-react';
+import { Link2, ListChecks, Plus } from 'lucide-react';
 import { useId, useRef, useState, type Ref } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useOperationAdmission } from '../../kernel/exposure';
@@ -82,14 +82,12 @@ export function NewListLink({ returnTo }: { returnTo?: string | undefined }) {
 }
 
 export function ListsStart({
-  plan = false,
   mine = false,
   firstList = false,
   returnTo,
   headingRef,
   introductory = false,
 }: {
-  plan?: boolean;
   mine?: boolean;
   firstList?: boolean;
   returnTo?: string | undefined;
@@ -125,7 +123,13 @@ export function ListsStart({
           <OpenReadingLink />
         </div>
       )}
-      <OpenPlan start={plan} />
+      <a
+        className="ui-control-sm inline-flex items-center gap-2 text-sm font-medium hover:underline"
+        href={'/' + locale + '/collections?view=plan'}
+      >
+        <ListChecks className="size-4" aria-hidden />
+        {planCopy[locale].plan}
+      </a>
       <SavedReadings />
     </header>
   );

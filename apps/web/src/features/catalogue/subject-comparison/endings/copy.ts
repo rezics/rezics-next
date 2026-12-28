@@ -1,11 +1,11 @@
 import type { Locale } from '../../../../paraglide/runtime.js';
+import { storyTaskNames } from '../story-names';
 import { m } from '../../../../paraglide/messages.js';
 
 const en = {
   intro: 'Compare finished stories using your own guides or one someone has shared.',
   play: 'Keep a walkthrough for each release. Checking off choices leaves your game save and play log alone.',
   add: 'Add a title or release',
-  load: 'Import a guide',
   board: 'Choose titles for Rank',
   handoff:
     'Only the titles you check go into the file. They start unranked. Open the board file in Rank to arrange them.',
@@ -58,7 +58,6 @@ const translations: Record<Locale, Copy> = {
     intro: '用自己編寫或他人分享的指南，比較已完結的故事。',
     play: '每個版本可保留一份攻略。勾選選項不會更動遊戲存檔或遊玩紀錄。',
     add: '新增作品或版本',
-    load: '匯入指南',
     board: '挑選排行作品',
     handoff: '檔案只含勾選的作品，未設定名次。到「排行」開啟圖板檔案，即可自由排序。',
     invalid: '請選擇 JSON 格式的 REZICS 結局指南。',
@@ -106,7 +105,6 @@ const translations: Record<Locale, Copy> = {
     intro: '使用自己编写或他人分享的指南，比较已完结的故事。',
     play: '每个版本可保留一份攻略。勾选选项不会改动游戏存档或游玩记录。',
     add: '添加作品或版本',
-    load: '导入指南',
     board: '挑选排行作品',
     handoff: '文件只含勾选的作品，未设置名次。在“排行”中打开看板文件，即可自由排序。',
     invalid: '请选择 JSON 格式的 REZICS 结局指南。',
@@ -154,7 +152,6 @@ const translations: Record<Locale, Copy> = {
     intro: '自作のガイドや共有されたガイドで、完結した物語を比較します。',
     play: '版ごとに攻略手順を残せます。チェックしてもセーブデータやプレイ記録は変わりません。',
     add: '作品や版を追加',
-    load: 'ガイドを取り込む',
     board: 'ランキング用の作品を選ぶ',
     handoff: '選んだ作品だけを順位未定のまま保存します。ランキングでボードファイルを開くと並べ替えられます。',
     invalid: 'JSON 形式の REZICS エンディングガイドを選んでください。',
@@ -202,7 +199,6 @@ const translations: Record<Locale, Copy> = {
     intro: '직접 쓴 가이드나 공유받은 가이드로 완결된 이야기를 비교하세요.',
     play: '버전별로 공략을 기록하세요. 선택지를 체크해도 게임 저장 데이터나 플레이 기록은 바뀌지 않습니다.',
     add: '작품 또는 버전 추가',
-    load: '가이드 가져오기',
     board: '순위에 넣을 작품 선택',
     handoff: '선택한 작품만 순위 없이 파일에 들어갑니다. 순위에서 보드 파일을 열어 순서를 정하세요.',
     invalid: 'JSON 형식의 REZICS 엔딩 가이드를 선택하세요.',
@@ -250,7 +246,6 @@ const translations: Record<Locale, Copy> = {
     intro: 'Vergleiche abgeschlossene Geschichten mit eigenen oder geteilten Leitfäden.',
     play: 'Führe für jede Version eine eigene Lösung. Die Häkchen ändern weder Spielstand noch Spielprotokoll.',
     add: 'Titel oder Version hinzufügen',
-    load: 'Leitfaden importieren',
     board: 'Titel für eine Rangliste wählen',
     handoff:
       'Die Datei enthält nur die gewählten Titel ohne Platzierung. Öffne die Datei in Ranglisten und sortiere sie dort.',
@@ -300,7 +295,6 @@ const translations: Record<Locale, Copy> = {
     intro: 'Comparez des récits terminés avec vos guides ou ceux que l’on vous a partagés.',
     play: 'Gardez une solution par version. Cocher des choix ne change ni la sauvegarde du jeu ni le journal de jeu.',
     add: 'Ajouter un titre ou une version',
-    load: 'Importer un guide',
     board: 'Choisir des titres à classer',
     handoff:
       'Le fichier contient uniquement les titres cochés, sans classement. Ouvrez le fichier du tableau dans Classement pour les ordonner.',
@@ -350,7 +344,6 @@ const translations: Record<Locale, Copy> = {
     intro: 'Compara historias terminadas con tus guías o las que te hayan compartido.',
     play: 'Guarda una guía por versión. Marcar decisiones no modifica tu partida ni el registro de juego.',
     add: 'Añadir título o versión',
-    load: 'Importar una guía',
     board: 'Elegir títulos para clasificar',
     handoff:
       'El archivo solo incluye los títulos elegidos, sin posiciones. Abre el archivo del tablero en Clasificación para ordenarlos.',
@@ -401,6 +394,7 @@ export function labels(locale: Locale) {
   const o = { locale };
   return {
     ...translations[locale],
+    load: storyTaskNames[locale].load,
     exclude: m.search_book_exclude({}, o),
     prefer: m.relation_preferred({}, o),
     yes: m.economy_yes({}, o),

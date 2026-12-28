@@ -3,7 +3,7 @@ import { subjectViewHref, subjectHref } from '../../../subject/subject-href';
 import { publicCollectionDirectoryHref } from '../../../search/contracts/collection-directory';
 import { atlasListHref } from '../../../atlas/address';
 import type { PresentedReadingDestination } from '@rezics/operations/resource';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { PageHeading } from '../../../shell/page-heading';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -54,7 +54,7 @@ function PlanStart() {
             </a>
           )}
           <a className={link} href={publicCollectionDirectoryHref(locale, { subject: book.id })}>
-            {m.collection_discovery_heading()}
+            {m.collection_discovery_heading()} · {m.collection_discovery_subject_label()}
           </a>
           <a className={link} href={atlasListHref({ scope: 'public', subjectId: book.id })}>
             {m.atlas_entry_subject()}
@@ -65,32 +65,41 @@ function PlanStart() {
   );
 }
 
-export function OpenPlan({ start = false }: { start?: boolean }) {
+export function ReadingPlanPage() {
+  const locale = getLocale();
+  const copy = planCopy[locale];
   const session = useSession();
   const viewer = session.state === 'signed-in' ? (session.subject ?? null) : null;
   const admission = useCollectionCurrentAdmission('open-reading-plan');
   return (
-    <Import
-      start={start}
-      key={JSON.stringify([viewer, admission.owner, start])}
-      viewer={viewer}
-      admission={admission}
-    />
+    <article className="mx-auto w-full min-w-0 max-w-2xl space-y-6 text-sm text-foreground">
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PageHeading>{copy.plan}</PageHeading>
+          <a
+            href={'/' + locale + '/collections/mine'}
+            className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+          >
+            {m.collection_lists_mine()}
+          </a>
+        </div>
+        <p className="max-w-prose leading-relaxed text-muted-foreground">{copy.start}</p>
+      </header>
+      <PlanStart />
+      <Import key={JSON.stringify([viewer, admission.owner])} viewer={viewer} admission={admission} />
+      <a
+        href={publicCollectionDirectoryHref(locale)}
+        className="ui-control-sm inline-flex items-center text-primary underline underline-offset-4"
+      >
+        {m.collection_discovery_heading()}
+      </a>
+    </article>
   );
 }
 
 type Item = { entry: PlanEntry; reviewed?: PresentedReadingDestination };
-function Import({
-  viewer,
-  admission,
-  start,
-}: {
-  viewer: string | null;
-  admission: CollectionAdmission;
-  start: boolean;
-}) {
+function Import({ viewer, admission }: { viewer: string | null; admission: CollectionAdmission }) {
   const copy = planCopy[getLocale()];
-  const [open, setOpen] = useState(start);
   const [items, setItems] = useState<Item[]>([]);
   const [issue, setIssue] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -133,61 +142,56 @@ function Import({
   const name = ({ entry }: Item) =>
     shortenIdentifier(entry.destination.holderId) + ' · ' + shortenIdentifier(entry.destination.statement);
   return (
-    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="min-w-0 text-sm">
-      <NativeDisclosureSummary className="ui-control-sm w-fit font-medium">{copy.plan}</NativeDisclosureSummary>
-      <div className="max-w-2xl space-y-3 pt-2">
-        {open && <PlanStart />}
-        <h2 className="font-medium">{copy.importPlan}</h2>
-        <p className="text-muted-foreground">{copy.intro}</p>
-        <Input
-          type="file"
-          accept=".json,application/json"
-          aria-label={copy.importPlan}
-          disabled={pending}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-
-            if (file) void read(file);
-            else {
-              episode.current++;
-              setItems([]);
-              setIssue(undefined);
+    <section className="min-w-0 space-y-3 border-t pt-5">
+      <h2 className="font-medium">{copy.importPlan}</h2>
+      <p className="text-muted-foreground">{copy.intro}</p>
+      <Input
+        type="file"
+        accept=".json,application/json"
+        aria-label={copy.importPlan}
+        disabled={pending}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file) void read(file);
+          else {
+            episode.current++;
+            setItems([]);
+            setIssue(undefined);
+          }
+        }}
+      />
+      {issue && <p role="alert">{issue}</p>}
+      {!!items.length && (
+        <fieldset disabled={pending} className="min-w-0 space-y-2">
+          <PlanOrder
+            items={items}
+            name={name}
+            change={setItems}
+            render={(item) =>
+              item.reviewed ? (
+                <ChapterDestination subjectId={item.entry.subjectId} destination={item.reviewed} />
+              ) : (
+                <bdi>{name(item)}</bdi>
+              )
             }
-          }}
-        />
-        {issue && <p role="alert">{issue}</p>}
-        {!!items.length && (
-          <fieldset disabled={pending} className="min-w-0 space-y-2">
-            <PlanOrder
-              items={items}
-              name={name}
-              change={setItems}
-              render={(item) =>
-                item.reviewed ? (
-                  <ChapterDestination subjectId={item.entry.subjectId} destination={item.reviewed} />
-                ) : (
-                  <bdi>{name(item)}</bdi>
-                )
+          />
+          {!canVerify ? (
+            <p>{viewer ? copy.blocked : copy.guest}</p>
+          ) : items.every((item) => item.reviewed?.state === 'available' && !item.reviewed.originUnavailable) ? (
+            <PlanActions
+              plan={plan}
+              viewer={viewer}
+              title={
+                items[0]?.reviewed?.state === 'available' ? (items[0].reviewed.holderTitle ?? copy.plan) : copy.plan
               }
             />
-            {!canVerify ? (
-              <p>{viewer ? copy.blocked : copy.guest}</p>
-            ) : items.every((item) => item.reviewed?.state === 'available' && !item.reviewed.originUnavailable) ? (
-              <PlanActions
-                plan={plan}
-                viewer={viewer}
-                title={
-                  items[0]?.reviewed?.state === 'available' ? (items[0].reviewed.holderTitle ?? copy.plan) : copy.plan
-                }
-              />
-            ) : (
-              <Button className="ui-control" type="button" onClick={review}>
-                {m.collection_plan_review({ count: items.length })}
-              </Button>
-            )}
-          </fieldset>
-        )}
-      </div>
-    </details>
+          ) : (
+            <Button className="ui-control" type="button" onClick={review}>
+              {m.collection_plan_review({ count: items.length })}
+            </Button>
+          )}
+        </fieldset>
+      )}
+    </section>
   );
 }

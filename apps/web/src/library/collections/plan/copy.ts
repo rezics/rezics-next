@@ -3,6 +3,8 @@ import type { Locale } from '../../../paraglide/runtime.js';
 export const planCopy = {
   en: {
     plan: 'Reading plan',
+    start:
+      'Choose a work and find where to start in your edition. Download the chapter locations or sign in to save a private list.',
     pick: 'Choose chapters',
     scope: 'Start with the first entry. This private list keeps its own place. Your reading history stays the same.',
     save: 'Save as private list',
@@ -31,6 +33,7 @@ export const planCopy = {
   },
   'zh-Hant': {
     plan: '閱讀計畫',
+    start: '選一部作品，看看手上的版本該從哪一章讀起。可以下載章節位置，也可以登入後存為私人清單。',
     pick: '選擇章節',
     scope: '從第一項開始。私人清單會單獨記住位置，不影響閱讀紀錄。',
     save: '存為私人清單',
@@ -39,7 +42,7 @@ export const planCopy = {
     downloadFailed: '無法開始下載，請重試。',
     importPlan: '開啟閱讀計畫',
     guest: '下載章節位置，之後可在「清單」開啟檔案。登入後可儲存私人副本。',
-    intro: '可在目錄或看完一集後選取最多 13 章。在此開啟 JSON 檔檢視順序，按下「檢視計畫」才會送出驗證。',
+    intro: '可在目錄或看完一集後選取最多 13 章。在此開啟 JSON 檔檢視順序，按下「核對計畫」才會送出驗證。',
     badFile: '請選擇小於 32 KB 的 REZICS 閱讀計畫檔。',
     changed: '清單或來源已變更，請先檢查目前版本。',
     unknown: '無法確認是否已儲存，請用相同選項重試。',
@@ -58,6 +61,7 @@ export const planCopy = {
   },
   'zh-Hans': {
     plan: '阅读计划',
+    start: '选一部作品，看看手上的版本该从哪一章读起。可以下载章节位置，也可以登录后存为私人清单。',
     pick: '选择章节',
     scope: '从第一项开始。私人清单会单独记住位置，不影响阅读记录。',
     save: '存为私人清单',
@@ -66,7 +70,7 @@ export const planCopy = {
     downloadFailed: '无法开始下载，请重试。',
     importPlan: '打开阅读计划',
     guest: '下载章节位置，之后可在“清单”打开文件。登录后可保存私人副本。',
-    intro: '可在目录或看完一集后选择最多 13 章。在这里打开 JSON 文件查看顺序，点击“查看计划”才会提交验证。',
+    intro: '可在目录或看完一集后选择最多 13 章。在这里打开 JSON 文件查看顺序，点击“核对计划”才会提交验证。',
     badFile: '请选择小于 32 KB 的 REZICS 阅读计划文件。',
     changed: '清单或来源已更改，请先检查当前版本。',
     unknown: '无法确认是否已保存，请使用相同选项重试。',
@@ -85,6 +89,8 @@ export const planCopy = {
   },
   ja: {
     plan: '読書プラン',
+    start:
+      '作品を選び、手元の版で読み始める章を探します。章の位置をダウンロードするか、ログインして非公開リストに保存できます。',
     pick: '章を選ぶ',
     scope: '先頭から開始します。非公開リストの位置は読書履歴とは別に記録されます。',
     save: '非公開リストに保存',
@@ -113,6 +119,8 @@ export const planCopy = {
   },
   ko: {
     plan: '독서 계획',
+    start:
+      '작품을 선택하고 갖고 있는 판본에서 읽기 시작할 챕터를 찾으세요. 챕터 위치를 내려받거나 로그인해서 비공개 목록에 저장할 수 있습니다.',
     pick: '챕터 선택',
     scope: '첫 항목부터 시작합니다. 비공개 목록의 위치는 독서 기록과 별도로 저장됩니다.',
     save: '비공개 목록으로 저장',
@@ -141,6 +149,8 @@ export const planCopy = {
   },
   fr: {
     plan: 'Parcours de lecture',
+    start:
+      'Choisissez une œuvre et trouvez où commencer dans votre édition. Téléchargez les emplacements des chapitres ou connectez-vous pour les enregistrer dans une liste privée.',
     pick: 'Choisir les chapitres',
     scope:
       'Le parcours commence par la première entrée. Cette liste privée garde votre place sans modifier votre historique.',
@@ -171,6 +181,8 @@ export const planCopy = {
   },
   de: {
     plan: 'Leseplan',
+    start:
+      'Wähle ein Werk und finde den Einstieg in deiner Ausgabe. Lade die Kapitelpositionen herunter oder melde dich an, um sie in einer privaten Liste zu speichern.',
     pick: 'Kapitel wählen',
     scope: 'Der erste Eintrag ist dein Startpunkt. Die private Liste merkt sich die Stelle unabhängig vom Leseverlauf.',
     save: 'Als private Liste speichern',
@@ -199,6 +211,8 @@ export const planCopy = {
   },
   es: {
     plan: 'Plan de lectura',
+    start:
+      'Elige una obra y busca dónde empezar en tu edición. Descarga las ubicaciones de los capítulos o inicia sesión para guardarlas en una lista privada.',
     pick: 'Elegir capítulos',
     scope: 'Empieza por la primera entrada. Esta lista privada guarda tu posición sin cambiar el historial.',
     save: 'Guardar como lista privada',

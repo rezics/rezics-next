@@ -27,7 +27,8 @@ import {
   ListOrdered,
 } from 'lucide-react';
 import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
-import { planCopy } from '../library/reading-plan';
+import { planCopy } from '../library/collections/plan/copy';
+import { storyTerms } from './story-terms';
 import { tableFileActions } from '../knowledge/table/file-actions';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -104,16 +105,18 @@ function tasks(locale: Locale) {
       task('/library/loans', m.library_loans_heading({}, o), CalendarClock),
       task(productPaths.compare, storyTaskNames[locale].find, BookHeart, {
         search: { story: 'find' },
-        terms: 'endings romance criteria shortlist preferences spoilers',
+        via: productName('compare', locale),
+        terms: storyTerms[locale].find,
       }),
       task(productPaths.compare, storyTaskNames[locale].routes, Milestone, {
         search: { story: 'routes' },
-        terms: 'walkthrough visual novel choices prerequisites branches game',
+        via: productName('compare', locale),
+        terms: storyTerms[locale].routes,
       }),
       task(productPaths.lists, planCopy[locale].plan, ListChecks, {
         search: { view: 'plan' },
         via: productName('lists', locale),
-        terms: 'reading order after anime manga catch-up chapters guide editions character trail JSON',
+        terms: storyTerms[locale].plan,
       }),
       task('/collections/mine', m.collection_lists_mine({}, o), ListOrdered),
     ],
@@ -154,6 +157,7 @@ export function taskSections(locale: Locale, matches: (...fields: (string | unde
           alias?.label,
           alias?.via,
           alias?.next,
+          alias?.terms,
         );
       }),
     }))

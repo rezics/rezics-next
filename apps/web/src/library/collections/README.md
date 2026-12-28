@@ -10,7 +10,7 @@ ordering, originating page and selected member together. Use the
 ## Chapter plans
 
 The [reader walkthrough](../../../../../docs/products/personal/collections.md#pick-up-a-story-in-your-edition)
-starts in Lists at `/collections?view=plan`. The address selects the task only. The work picker
+starts in Lists at `/collections?view=plan`. The address selects the task only. It skips the public directory read. The work picker
 opens the current catalogue, directory or public Worlds filter. A plan is an ordered set of
 ordinary curated occurrences. The [native Collection owner](../../../../../docs/library/collections.md)
 checks a placement against the chapter, holder and Context for the present reader.
