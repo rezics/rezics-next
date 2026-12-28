@@ -1,5 +1,3 @@
-import { ArrowDownUp } from 'lucide-react';
-import { ListToolbar } from '@rezics/ui/toolbar';
 import { keepSearch } from '../../../subject/subject-href';
 import { isLocale, type Locale } from '../../../paraglide/runtime.js';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -13,7 +11,8 @@ import type {
   ContributionWindowAction,
   ContributionWindowOwner,
 } from '../../../features/pages/account-profile-port';
-import { ContributionLink, useContributionWindowRoute } from './route';
+import { AuthorOrder, ContributionLink } from './author-navigation';
+import { useContributionWindowRoute } from './route';
 import {
   beginContributionWindowMove,
   consumeContributionWindowFocus,
@@ -168,47 +167,6 @@ export function ContributionOrder({ locale }: { locale: string }) {
       oldest={new URLSearchParams(route.search).get('order') === 'oldest'}
       destination={(oldest) =>
         keepSearch(route.pathname, [...retained, ...(oldest ? ['order=oldest'] : [])].join('&'), route.hash)
-      }
-    />
-  );
-}
-
-export function AuthorOrder({
-  locale,
-  oldest,
-  destination,
-}: {
-  locale: string;
-  oldest: boolean;
-  destination: (oldest: boolean) => string;
-}) {
-  const options = { locale: isLocale(locale) ? locale : 'en' };
-  const label = m.profile_activity_created({}, options);
-  return (
-    <ListToolbar
-      label={m.search_sort_label({}, options)}
-      className="gap-x-2 text-sm"
-      sort={
-        <nav aria-label={label} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-            <ArrowDownUp aria-hidden className="size-4" />
-            {label}
-          </span>
-          {[false, true].map((value) => (
-            <ContributionLink
-              key={String(value)}
-              href={destination(value)}
-              aria-current={value === oldest ? 'page' : undefined}
-              className={buttonVariants({
-                variant: value === oldest ? 'secondary' : 'ghost',
-                size: 'sm',
-                className: 'ui-control-sm',
-              })}
-            >
-              {value ? m.library_sort_oldest({}, options) : m.library_sort_newest({}, options)}
-            </ContributionLink>
-          ))}
-        </nav>
       }
     />
   );

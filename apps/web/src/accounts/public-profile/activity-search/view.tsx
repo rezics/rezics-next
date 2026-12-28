@@ -13,7 +13,8 @@ import { browserSessionOwner } from '../../../session/browser-state';
 import { useSession } from '../../../session/query';
 import { accountHref } from '../../../subject/subject-href';
 import type { ContributionSearchInput } from '../../../features/pages/account-profile-port';
-import { ContributionLink, useContributionWindowRoute } from '../contribution-windows/route';
+import { ContributionLink } from '../contribution-windows/author-navigation';
+import { useContributionWindowRoute } from '../contribution-windows/route';
 import { rememberRoutedContribution } from '../contributions/navigation';
 import { ContributionReturnRecovery } from '../contributions/row';
 import {
