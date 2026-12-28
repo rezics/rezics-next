@@ -35,7 +35,8 @@ import {
   storyArcClassificationTransport,
   storyArcClassificationWithdrawn,
 } from '../src/features/catalogue/story-arc-classification-review';
-import { storyArcFacts, storyArcType } from '../src/features/catalogue/story-arc-profile';
+import { storyArcType } from '../src/features/catalogue/contract/media-types';
+import { storyArcFacts } from '../src/features/catalogue/story-arc-profile';
 import { storyArcProfileFixture, storyArcProfileId } from '../src/kernel/fake/catalogue-story-arc-profile';
 
 const genre = 'schema:genre';

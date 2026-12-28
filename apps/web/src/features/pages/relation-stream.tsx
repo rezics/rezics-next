@@ -14,7 +14,7 @@ import { sessionQuery } from '../../session/query';
 import { isRecord } from './shared';
 import { CoverList, isExactEdition } from './cover-list';
 import { useGameArcVisit } from '../catalogue/game-reader/reading/arc-visit';
-import { storyArcType } from '../catalogue/story-arc-profile';
+import { storyArcType } from '../catalogue/contract/media-types';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { useEditionFilters } from '../catalogue/edition-filters';
 import { editionProperty } from '../catalogue/work-release-cards';

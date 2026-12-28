@@ -23,7 +23,7 @@ import { useArcLifetime } from './reading/use-lifetime';
 import { useArcWindow } from './reading/use-window';
 import { fieldLabel, spoilerLevel, type PageLink } from '../../pages/shared';
 import type { PartRow } from '../work-parts';
-import { storyArcType } from '../story-arc-profile';
+import { storyArcType } from '../contract/media-types';
 import type { ArcAddress, ArcRead, ArcStream, ArcTransport } from './model';
 
 const action = 'ui-control justify-start text-start';

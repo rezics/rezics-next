@@ -7,7 +7,7 @@ import {
   createStoryArcFactStore,
   storyArcCreateControl,
 } from '../src/features/catalogue/story-arc-create-model';
-import { storyArcType } from '../src/features/catalogue/story-arc-profile';
+import { storyArcType } from '../src/features/catalogue/contract/media-types';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
 import { captureReuse, cloneReferenceGroup, reuseIsStale } from '../src/features/catalogue/reference-reuse';
 import type { FactDraft } from '../src/features/catalogue/subject-facts';

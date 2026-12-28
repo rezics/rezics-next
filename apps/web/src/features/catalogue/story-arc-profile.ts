@@ -4,8 +4,8 @@ import type { ProfileAdvice } from './profile-correction';
 import type { EditorRead } from './statement-editor';
 import type { CreateTransport } from './create-subject';
 import type { RelationRead } from '../../subject/relation-candidates';
+import { storyArcType } from './contract/media-types';
 
-export const storyArcType = 'wd:Q2620972';
 export const storyArcProperty = 'rezics:storyArc';
 export const storyArcUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export type StoryArcAddress = { id?: string | undefined; work?: string | undefined };
