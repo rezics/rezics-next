@@ -3567,6 +3567,67 @@ test('Book language metadata pages replace sparsely and retired requests cannot 
   expect(host.querySelector('[data-slot="book-language-controls"]')).toBeNull();
 });
 
+test('language choice distinguishes a withheld frozen occurrence from another chapter or catalogue', async () => {
+  const kernel = await import('../src/kernel/client');
+  const { readNativeHostedBookLanguages } = await import('../src/books/reader/native-languages');
+  const book = createIllustrativeHostedBook('moved');
+  const address = await book.chapter();
+  const { api } = await book.ready;
+  const head = await api.catalogue(ids.catalogue, { kind: 'publication' });
+  if (head.state !== 'ready') throw new Error('Expected the corrected publication');
+  const calls: URL[] = [];
+  let catalogueId: string = ids.catalogue;
+  let occurrenceId: string = ids.first;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const url = new URL(new Request(input, init).url);
+      calls.push(url);
+      if (url.pathname.endsWith('/metadata'))
+        return Response.json({
+          catalogueId: ids.catalogue,
+          kind: 'publication',
+          revisionId: ids.release,
+          sourceRevisionId: ids.structure,
+          occurrence: { occurrenceId, kind: 'chapter', parentId: ids.nested, position: 0, availability: 'unavailable' },
+        });
+      return Response.json({ ...head.value, catalogueId });
+    },
+  });
+  const origin = spyOn(kernel, 'hasKernelOrigin').mockReturnValue(true);
+  const transport = spyOn(kernel, 'kernelClient').mockReturnValue(client);
+  const select = () =>
+    readNativeHostedBookLanguages({
+      data: {
+        address,
+        locale: 'en',
+        viewer: { kind: 'anonymous' },
+        currentReleaseRevisionId: ids.currentRelease,
+        currentStructureRevisionId: ids.currentStructure,
+        operation: { kind: 'select', preference: { language: 'fr', preferredLanguages: ['en'] } },
+      },
+    });
+  try {
+    expect(await select()).toEqual({ state: 'denied' });
+    expect(calls[1]!.pathname).toBe(`/v1/hostedCatalogues/${ids.catalogue}/occurrences/${ids.first}/metadata`);
+    expect(Object.fromEntries(calls[1]!.searchParams)).toEqual({
+      kind: 'publication',
+      revisionId: ids.release,
+      language: 'fr',
+      preferredLanguages: 'en',
+    });
+    occurrenceId = ids.reused;
+    expect(await select()).toEqual({ state: 'changed' });
+    calls.length = 0;
+    occurrenceId = ids.first;
+    catalogueId = ids.subject;
+    expect(await select()).toEqual({ state: 'changed' });
+    expect(calls.map((url) => url.pathname)).toEqual([`/v1/hostedCatalogues/${ids.catalogue}`]);
+  } finally {
+    transport.mockRestore();
+    origin.mockRestore();
+  }
+});
+
 test('a concealed current placement preserves the exact translation until its body is withheld', async () => {
   const book = createIllustrativeHostedBook('moved');
   const { api, first } = await book.ready;
