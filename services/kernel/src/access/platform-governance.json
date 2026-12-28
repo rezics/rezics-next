@@ -45,6 +45,7 @@
     "offer:create",
     "payout_statement:mark_paid",
     "market:repair",
+    "benchmark:reconcile",
     "inference:reconcile",
     "realm:create",
     "realm:restore",

@@ -84,13 +84,14 @@ from the repository root.
 
 ## Benchmark providers
 
-Leave `KERNEL_BENCHMARK_ACCOUNTS` and `KERNEL_BENCHMARK_PROVIDERS` unset to work with
+Leave `KERNEL_BENCHMARK_SPONSOR` unset to work with
 references, reports and manual contributions without model calls. Paid runs, matches and AI judging
-require an allowed account, a registered release and a gateway key. The API checks availability
+require `KERNEL_BENCHMARK_SPONSOR=operator`, an allowlist in `KERNEL_BENCHMARK_ACCOUNTS`,
+a registered release in `KERNEL_BENCHMARK_PROVIDERS` and a gateway key. The API checks availability
 when listing or queuing models. Only the worker calls the gateway. Both use the same operator settings.
 
 [Configure a provider](docs/benchmark-providers.md) for release mapping, credentials, per-call costs,
-aggregate spending limits and failure handling.
+daily spending limits, private usage and evidence-based recovery.
 
 ## Durable work
 
