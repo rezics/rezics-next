@@ -174,7 +174,8 @@ import {
   scopedBookRankClaimPoints,
 } from './public-filter-book-rank-claim.ts';
 export { openRankedBookPitClaim, openScopedBookPitClaim };
-import { sourceBindingApplication } from './source-binding-application.ts';
+import { readPublicFilterSourceDefinition, sourceBindingApplication } from './source-binding-application.ts';
+export { readPublicFilterSourceDefinition };
 import {
   hasPublicFilterMeaningShape,
   terminalSubjectCandidateLimit,

@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { CommandUnavailableError, type CommandTransaction } from '../command/command.ts';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
-import projectionBuild from '../semantic/public-filter-projection-build-read.sql';
+import { readIdentitySearchProjectionBuild } from '../semantic/identity-search-projection-build.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
 import { readRelease } from '../semantic/definitions.ts';
@@ -16,9 +15,11 @@ import {
   EMPTY_IDENTITY_SEARCH_TERMS_DIGEST,
   readIdentitySearchIndexTermSlot,
   readIdentitySearchIndexTerms,
-} from '../semantic/identity-search-index-terms.ts';
-import { createPublicFilterSourceBinding } from '../semantic/public-filter-source-binding.ts';
-import { readPublicFilterSourceDefinition } from '../semantic/source-binding-application.ts';
+} from '../semantic/identity-search-term-reader.ts';
+import {
+  createPublicFilterSourceBinding,
+  readPublicFilterSourceDefinition,
+} from '../semantic/public-filter-source-binding.ts';
 import type { PublicFilterProjectionFrontier } from '../semantic/index.ts';
 import { publicFilterSource } from '../semantic/public-filter-source.ts';
 import { withReadTransaction } from '../semantic/read.ts';
@@ -177,7 +178,7 @@ export function createSearchIdentityWriterSupport(configuration: SearchReceiving
         if (!closed(terminal)) return { definition: savedDefinition, phase: 'terminal' as const, projection: terminal };
         const terms = sameDocument && original.frontier ? await retained(tx, basis, 'terms') : null;
         if (terms && original.frontier) {
-          const result = await nativeSourceQuery(tx, projectionBuild, {
+          const result = await readIdentitySearchProjectionBuild(tx, {
             partition_no: subjectPartition(basis.change.original),
             route: routeOf(basis.change.original)!,
             subject_id: basis.change.original,
