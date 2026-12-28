@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
@@ -23,6 +23,7 @@ export function Bibliography({
   rows,
   chapters,
   arrange,
+  writing,
   locale,
   locked,
   focusRow,
@@ -37,6 +38,7 @@ export function Bibliography({
   rows: Row[];
   chapters: Chapter[] | undefined;
   arrange: () => void;
+  writing: ReactNode;
   locale: Locale;
   locked: boolean;
   focusRow: number | null;
@@ -78,6 +80,7 @@ export function Bibliography({
           <FileDown aria-hidden />
           {m.cite_save({}, o)}
         </Button>
+        {writing}
       </div>
       <p className="text-sm text-muted-foreground">
         {locked ? m.cite_finish({}, o) : chapters ? m.cite_draft_active({}, o) : m.cite_file_hint({}, o)}

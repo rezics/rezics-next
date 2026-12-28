@@ -142,3 +142,29 @@ the entire map on exit, expiry, selection change or recheck, even for
 unchanged IDs.
 Never project a location into the book's page count or save preview edits
 as catalogue data.
+
+## Write a private outline in Notes
+
+[Write in Notes](../../../../../../docs/products/knowledge/cite.md#write-from-selected-chapters-in-notes)
+is an account action separate from exporting a selection. [Review](outline-review.tsx)
+starts a fresh check of the project's placed passages. Keep the same two-minute
+preview lifetime. The [numbering comparison](../../../../../../docs/research/product-visits/citewriting.md)
+shows why filtering the finished bibliography can misidentify an edition. Omitting a chapter or occurrence excludes its text and any
+otherwise unused source from [both markers and references](outline.ts).
+A saved list without chapters acts as one section. An unreviewed citation blocks
+the selection only while included. Correct the saved passage in Cite.
+
+The title (160 UTF-16 units) and an optional opening paragraph per included
+chapter (2,048 units each) stay in the review. Only the explicit save converts
+preview blocks to native text. No Markdown parser, project file, private record
+address, generated commands or account identifiers belong in the memo body.
+Keep the public catalogue links shown in the references. Validate the entire
+normalized document with [memoChange](../../../knowledge/memo.ts) before preparing
+a binding. A failed validation sends nothing.
+
+[Admission](memo-action.tsx) requires create, read and revise for the current
+owner. Follow the [memo lifecycle](../../../knowledge/writing.md#capture-a-memo).
+An uncertain result retains exactly one frozen intent and key above the dialog.
+A receipt permits opening the saved memo via the short-lived return helper.
+Changing owner, credential, locale or admission retires the action. The Cite
+project and the memo remain independent after creation.
