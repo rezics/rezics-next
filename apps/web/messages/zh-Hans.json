@@ -11881,6 +11881,7 @@
   "library_publication_unknown": "结果未知。请保持此页打开，并重试同样的发布。选择未更改。",
   "library_publication_unsupported": "此发布只适用于你拥有的已保存查询。不支持内置收藏集和策展收藏集。",
   "library_publication_view": "打开公开视图",
+  "library_query_publication_attempt": "整个收藏集的发布状态",
   "library_query_publication_complete": "收藏集已发布。打开收藏集查看结果。",
   "library_query_publication_confirm": "我确认发布此收藏集中符合条件的所有主题。",
   "library_query_publication_description": "发布此收藏集中符合条件的所有主题，包括后续页面中的主题。处理期间，上一次的发布仍然可见。",

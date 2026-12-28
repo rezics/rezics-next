@@ -73,13 +73,14 @@ export function QueryPublicationView({
         const id =
           retainedId === null ? null : queryPublicationAddress({ collectionId: input.collectionId, id: retainedId }).id;
         const transport = capture();
-        if (transport) setAttempt({ input, id, transport });
+        if (!transport) return;
+        setAttempt({ input, id, transport });
       } catch {
         setRetentionProblem(true);
       }
     }
     setLoaded(true);
-  }, [storageKey, available, loaded]);
+  }, [storageKey, available, loaded, capture]);
 
   useEffect(() => {
     live.current = true;
@@ -169,8 +170,11 @@ export function QueryPublicationView({
   const recovering = attempt && !complete && !refused && failure !== 'stale';
   if (!available || (revision === null && !attempt)) return null;
   return (
-    <section className="min-w-0 space-y-4" aria-label={m.library_query_publication_visibility()}>
-      {revision === null ? <h2 className="text-lg font-semibold">{m.library_query_publication_heading()}</h2> : null}
+    <section
+      className={attempt ? 'min-w-0 space-y-3' : 'min-w-0 space-y-4'}
+      aria-label={attempt ? m.library_query_publication_attempt() : m.library_query_publication_visibility()}
+    >
+      {revision === null ? <h2 className="text-lg font-semibold">{m.library_query_publication_attempt()}</h2> : null}
       {retentionProblem && (!attempt || recovering) ? (
         <p role="status" className="text-sm leading-relaxed">
           {m.library_query_publication_visit_only()}
@@ -185,13 +189,26 @@ export function QueryPublicationView({
         />
       ) : attempt ? (
         <>
-          <p className="font-medium">{visibilityLabel(status?.visibility ?? attempt.input.visibility)}</p>
-          <p className="text-sm text-muted-foreground">
-            {m.library_publication_revision({ revision: String(attempt.input.revision) })}
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="font-medium">{visibilityLabel(status?.visibility ?? attempt.input.visibility)}</span>
+            <span className="text-sm text-muted-foreground">
+              {m.library_publication_revision({ revision: String(attempt.input.revision) })}
+            </span>
           </p>
-          {recovering && !retentionProblem ? <p>{m.library_query_publication_recovery()}</p> : null}
-          {status && !complete && !refused ? <p role="status">{m.library_publication_pending()}</p> : null}
+          {recovering && !retentionProblem ? <p className="text-sm">{m.library_query_publication_recovery()}</p> : null}
+          {status && recovering && !failure && !busy ? <p role="status">{m.library_publication_pending()}</p> : null}
           {refused ? <p role="alert">{m.library_publication_denied()}</p> : null}
+          {failure ? (
+            <p role="alert">
+              {failure === 'denied'
+                ? m.library_publication_denied()
+                : failure === 'stale'
+                  ? m.library_publication_stale()
+                  : failure === 'closed'
+                    ? m.platform_closed_heading()
+                    : m.library_query_publication_unknown()}
+            </p>
+          ) : null}
           {complete ? (
             <div role="status" className="space-y-2">
               <p>{m.library_query_publication_complete()}</p>
@@ -202,25 +219,14 @@ export function QueryPublicationView({
                 {m.library_publication_view()}
               </a>
             </div>
-          ) : failure === 'stale' ? null : (
-            <Button className="ui-control" disabled={busy || !isCurrent() || refused} onClick={() => void run(attempt)}>
+          ) : refused || failure === 'stale' ? null : (
+            <Button className="ui-control" disabled={busy || !isCurrent()} onClick={() => void run(attempt)}>
               {attempt.id ? m.library_query_publication_status() : m.library_publication_retry()}
             </Button>
           )}
         </>
       ) : null}
       {busy ? <p role="status">{m.library_query_publication_loading()}</p> : null}
-      {failure ? (
-        <p role="alert">
-          {failure === 'denied'
-            ? m.library_publication_denied()
-            : failure === 'stale'
-              ? m.library_publication_stale()
-              : failure === 'closed'
-                ? m.platform_closed_heading()
-                : m.library_query_publication_unknown()}
-        </p>
-      ) : null}
       {failure === 'stale' && onReload ? (
         <Button
           className="ui-control"
