@@ -29,6 +29,12 @@ The private signing key stays with the deployment. Posting authority belongs to 
 
 ## Automated account creation
 
+Show the proposed automated account handle first, then the operator who will be publicly responsible
+and the signed-in account when different. Keep the new account's label consistent across Web, Auth
+home, approval and the receipt. Explain before confirmation that creation adds no sign-in or publishing key
+and grants none of the operator's permissions. See [choosing a personal or organization operator](../../docs/research/product-visits/accountdecision.md)
+for the Chinese navigation, refusal and recovery examples.
+
 `/automated/new` keeps the existing native operator selection, normalized handle review, confirmation, management-profile sign-in and exact retry flow. The current signed-in account is an explicit operator choice. From organization management, Web can supply a single public `#operator=<uuid>` fragment. Auth treats this as a suggestion and reads the operator name and handle only through current native advice for the exact target. A stored attempt always takes priority. Choosing a listed operator clears typed input and selecting a different account by exact ID clears the listed choice. Auth verifies the selected operator again on review. Entry never selects or approves a command automatically and performs no directory scan. Each explicit retry and persisted return rechecks the initiating human and rereads current page advice before showing work. Read Retry and restoration never approve or submit a command. Signed-out and unavailable states keep read Retry and fixed Security and Account exits.
 
 ## Bound operator advice and command storage

@@ -642,6 +642,7 @@ export function AutomatedAccountCreatePage({
             </div>
           ) : !selection ? (
             <form noValidate onSubmit={(event) => void review(event)} className="space-y-4">
+              <p className="text-sm leading-relaxed">{m.auth_home_automated_description()}</p>
               <OperatorChoice
                 accountId={accountId}
                 linked={linked}
@@ -657,7 +658,7 @@ export function AutomatedAccountCreatePage({
                 }}
               />
               <Field data-invalid={errors.handle || undefined}>
-                <FieldLabel htmlFor="automated-handle">{m.auth_signup_handle()}</FieldLabel>
+                <FieldLabel htmlFor="automated-handle">{m.auth_automated_handle()}</FieldLabel>
                 <Input
                   id="automated-handle"
                   value={handle}
@@ -702,16 +703,10 @@ export function AutomatedAccountCreatePage({
                 {m.auth_automated_confirm_heading()}
               </h2>
               <dl className="divide-y">
-                {!personal && (
-                  <OperatedIdentity
-                    role="human"
-                    peers={[selection.operatorId]}
-                    label={m.auth_account_identity_heading()}
-                    id={selection.accountId}
-                  />
-                )}
-                <OperatedIdentity label={m.auth_signup_handle()}>
-                  <strong>@{selection.handle}</strong>
+                <OperatedIdentity role="subject" label={m.auth_admin_automated()}>
+                  <bdi dir="ltr" className="text-base font-semibold">
+                    @{selection.handle}
+                  </bdi>
                 </OperatedIdentity>
                 <OperatedIdentity
                   role="operator"
@@ -721,8 +716,16 @@ export function AutomatedAccountCreatePage({
                 >
                   <OperatorName operator={selectedOperator} personal={personal} />
                 </OperatedIdentity>
+                {!personal && (
+                  <OperatedIdentity
+                    role="human"
+                    peers={[selection.operatorId]}
+                    label={m.auth_account_identity_heading()}
+                    id={selection.accountId}
+                  />
+                )}
               </dl>
-              <p>{m.auth_automated_responsibility()}</p>
+              <p className="text-sm leading-relaxed">{m.auth_automated_responsibility()}</p>
               {reauth && factor.challenge ? (
                 <AuthenticatorChallengeView
                   pending={busy}
@@ -761,10 +764,10 @@ export function AutomatedAccountCreatePage({
                 </form>
               ) : (
                 <form onSubmit={(event) => void submit(event)} className="space-y-4">
-                  <label className="flex items-start gap-3 text-sm">
+                  <label className="flex min-h-11 items-start gap-3 text-sm leading-relaxed">
                     <input
                       id="automated-confirm"
-                      className="mt-0.5 size-4 shrink-0"
+                      className="mt-1 size-4 shrink-0"
                       type="checkbox"
                       checked={confirmed}
                       disabled={busy}

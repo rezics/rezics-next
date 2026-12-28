@@ -131,6 +131,7 @@
   "auth_automated_confirm_heading": "Confirmer l’opérateur et l’identifiant",
   "auth_automated_created": "Compte créé",
   "auth_automated_departure": "Quitter cette vérification de création de compte ?",
+  "auth_automated_handle": "Identifiant du nouveau compte",
   "auth_automated_heading": "Créer un compte logiciel",
   "auth_automated_history_acknowledged": "Le processus de création a accusé réception de l’achèvement.",
   "auth_automated_history_blocked": "Une création précédente est toujours non résolue. Seule cette même tentative peut être poursuivie.",

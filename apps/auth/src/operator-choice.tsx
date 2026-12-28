@@ -13,6 +13,9 @@ export function OperatorName({ operator, personal }: { operator: OperatorIdentit
   return (
     <span className="grid min-w-0 gap-1 wrap-anywhere">
       {personal && <span>{m.auth_admin_self()}</span>}
+      {operator?.kind === 'organization' && (
+        <span className="text-xs text-muted-foreground">{m.auth_opening_operator_organization()}</span>
+      )}
       {name && <bdi className="block max-h-24 overflow-auto">{name}</bdi>}
       {handle && <bdi className="text-muted-foreground">@{handle}</bdi>}
       {!personal && operator && !handle && !name && <span>{m.auth_automated_operator_unlabelled()}</span>}
