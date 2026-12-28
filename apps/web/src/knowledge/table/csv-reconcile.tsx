@@ -11,7 +11,9 @@ import { csvCopy } from './csv-copy';
 import { applySheet, compareSheet, type Comparison, type Decisions, type KeyFields } from './csv-match';
 import { matchCopy } from './csv-match-copy';
 import { cell } from './csv-output';
-import { CsvCellEditor } from './csv-review';
+import { memoSheetCopy } from './memo-sheet-copy';
+import type { Survey } from './memo-sheet';
+import { CsvCellEditor, MemoMapping } from './csv-review';
 import type { ResearchTable, Study } from './records';
 import { totalsCopy } from './totals-copy';
 
@@ -19,6 +21,7 @@ type Props = {
   table: ResearchTable;
   copy: TableCopy;
   file: Sheet;
+  sources?: Survey[] | undefined;
   fields: Field[];
   keyFields: KeyFields;
   drafts: Draft[];
@@ -37,9 +40,23 @@ function fieldName(field: Field, copy: TableCopy) {
   return field.property ? copy.properties + ' · ' + field.label : field.label;
 }
 
-export function CsvReconcile({ table, copy, file, fields, keyFields, drafts, update, back, reconcile }: Props) {
+export function CsvReconcile({
+  table,
+  copy,
+  file,
+  sources,
+  fields,
+  keyFields,
+  drafts,
+  update,
+  back,
+  reconcile,
+}: Props) {
   const labels = matchCopy[getLocale()];
   const words = csvCopy[getLocale()];
+  const memo = sources && memoSheetCopy[getLocale()];
+  const position = (index: number) =>
+    sources && memo ? memo.memo + ' ' + sources[index]!.number : 'CSV ' + (index + 1);
   const [choices, setChoices] = useState<Decisions>(() => new Map());
   const [editing, setEditing] = useState<{ index: number; visible: number[] }>();
   const [show, setShow] = useState(false);
@@ -90,16 +107,21 @@ export function CsvReconcile({ table, copy, file, fields, keyFields, drafts, upd
       setFailed(true);
       return;
     }
-    reconcile(next, words.action + ' · ' + counts(selected));
+    reconcile(
+      next,
+      (sources ? m.notes_month_count({ count: selected.length }) : words.action) + ' · ' + counts(selected),
+    );
   }
 
   return (
     <>
       <h3 className="scroll-mt-24 text-base font-semibold" ref={top} tabIndex={-1}>
         {review ? labels.review : labels.match}
-        {keyFields.length === 1 && <> · {fieldName(keyFields[0], copy)}</>}
+        {keyFields.length === 1 || sources
+          ? ' · ' + keyFields.map((field) => fieldName(field, copy)).join(' + ')
+          : null}
       </h3>
-      {keyFields.length === 2 && (
+      {!sources && keyFields.length === 2 && (
         <ol className="grid gap-1 @2xl:grid-cols-2">
           {keyFields.map((field, i) => (
             <li key={field.index}>
@@ -120,6 +142,8 @@ export function CsvReconcile({ table, copy, file, fields, keyFields, drafts, upd
           ))}
         </ol>
       )}
+      {sources && <MemoMapping fields={fields} file={file} copy={copy} />}
+      {memo && <p>{memo.compare}</p>}
       {!review && (
         <>
           <p>{labels.hint}</p>
@@ -134,7 +158,7 @@ export function CsvReconcile({ table, copy, file, fields, keyFields, drafts, upd
               {labels.blocked} · {comparisons.filter((item) => item.block).length}
             </span>
             <span>
-              {labels.absent} · {absent}
+              {memo?.absent ?? labels.absent} · {absent}
             </span>
             {!!same && (
               <label className="flex min-h-11 items-center gap-2">
@@ -173,7 +197,7 @@ export function CsvReconcile({ table, copy, file, fields, keyFields, drafts, upd
           {words.room} · {room}
         </span>
       </div>
-      {failed && <p role="alert">{words.bad}</p>}
+      {failed && <p role="alert">{memo?.bad ?? words.bad}</p>}
       <div className="divide-y divide-border border-y border-border">
         {visible.slice(start, start + pageSize).map((item) => {
           const { index } = item;
@@ -183,6 +207,10 @@ export function CsvReconcile({ table, copy, file, fields, keyFields, drafts, upd
               key={index}
               {...{ copy, item, fields, keyFields, draft, review, table }}
               original={file.rows[index]!}
+              position={position}
+              source={sources?.[index]}
+              header={file.header}
+              canAdd={!sources || additions < room || choices.has(index)}
               chosen={choices.get(index) ?? []}
               choose={(columns) => {
                 const next = new Map(choices);
@@ -246,6 +274,10 @@ function ComparisonRow({
   keyFields,
   draft,
   original,
+  position,
+  source,
+  header,
+  canAdd,
   review,
   chosen,
   choose,
@@ -260,6 +292,10 @@ function ComparisonRow({
   keyFields: KeyFields;
   draft: Draft;
   original: string[];
+  position: (index: number) => string;
+  source: Survey | undefined;
+  header: string[];
+  canAdd: boolean;
   review: boolean;
   chosen: readonly number[];
   choose: (columns: number[]) => void;
@@ -268,6 +304,7 @@ function ComparisonRow({
   correct: (column: number, value: string) => void;
 }) {
   const labels = matchCopy[getLocale()];
+  const memo = source && memoSheetCopy[getLocale()];
   const { index, existing, proposed, errors, block } = item;
   const changes = review ? item.fields.filter((field) => chosen.includes(field.index)) : item.fields;
   const value = (row: Study, field: Field) => (field.target === 'status' ? copy[row.status] : cell(row, field.target));
@@ -277,9 +314,14 @@ function ComparisonRow({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <div className="mr-auto">
           <h4 className="font-semibold">
-            CSV {index + 1} · {existing && '#' + existing.id + ' · '}
+            {position(index)} · {existing && '#' + existing.id + ' · '}
             <bdi>{existing?.title || proposed.title || '—'}</bdi>
           </h4>
+          {source && memo && (
+            <p className="text-muted-foreground">
+              {m.notes_form_stamp()} · <bdi>{source.heading}</bdi> · {m.notes_export_saved({ date: source.saved })}
+            </p>
+          )}
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {keyFields.map((field) => (
               <p key={field.index}>
@@ -296,15 +338,11 @@ function ComparisonRow({
           <div className="font-semibold text-destructive">
             {block !== 'ambiguous' && (
               <p>
-                {labels[block]}
+                {block === 'repeated' && memo ? memo.duplicateKey : labels[block]}
                 {item.repeated.length > 0 && (
                   <>
                     {' '}
-                    ·{' '}
-                    {item.repeated
-                      .slice(0, 4)
-                      .map((i) => 'CSV ' + (i + 1))
-                      .join(', ')}
+                    · {item.repeated.slice(0, 4).map(position).join(', ')}
                     {item.repeated.length > 4 ? '…' : ''}
                   </>
                 )}
@@ -332,10 +370,12 @@ function ComparisonRow({
               <Checkbox
                 className="data-indeterminate:before:h-0.5 data-indeterminate:before:w-2.5 data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden"
                 indeterminate={chosen.length > 0 && chosen.length < all.length}
+                disabled={!existing && !canAdd}
                 checked={chosen.length === all.length}
                 onCheckedChange={(checked) => choose(checked ? all : [])}
               />
               {existing ? labels.all : copy.add}
+              {!existing && !canAdd && <span> · {csvCopy[getLocale()].room} · 0</span>}
             </label>
           )
         )}
@@ -345,6 +385,16 @@ function ComparisonRow({
           </Button>
         )}
       </div>
+      {source &&
+        !editing &&
+        fields.map((field) =>
+          original[field.index] === draft.cells[field.index] ? null : (
+            <p key={field.index} className="text-muted-foreground">
+              {m.catalogue_file_inspection_original_value()} · {header[field.index]} ·{' '}
+              <Value value={original[field.index]!} />
+            </p>
+          ),
+        )}
       {editing ? (
         <>
           <p className="text-muted-foreground">{labels.edit}</p>
@@ -353,6 +403,7 @@ function ComparisonRow({
               <CsvCellEditor
                 key={field.index}
                 column={field.index}
+                prompt={source ? header[field.index] : undefined}
                 label={fieldName(field, copy)}
                 value={draft.cells[field.index]!}
                 original={original[field.index]!}

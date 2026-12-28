@@ -3,6 +3,11 @@ import { tableFileActions } from './file-actions';
 
 export const memoSheetCopy = {
   en: {
+    mode: 'Choose how to import',
+    full: 'No room for new records. Match existing records to update them.',
+    duplicateKey: 'Repeated key in selected memos',
+    absent: 'Absent from selection',
+    compare: 'Compare the saved answers in this file. Check the date and values before applying a correction.',
     choose: tableFileActions.en.memo,
     hint: 'Use a Notes JSON export of completed templates. Review one local file at a time. The memos stay unchanged.',
     limits: '1–10 memos · 8 MiB',
@@ -23,6 +28,11 @@ export const memoSheetCopy = {
     heading: 'Same heading as',
   },
   'zh-Hans': {
+    mode: '选择导入方式',
+    full: '无法添加新记录。可匹配并更新已有记录。',
+    duplicateKey: '所选随记中的匹配值重复',
+    absent: '所选随记中没有',
+    compare: '比较文件中保存的答案。应用更正前请核对日期和值。',
     choose: tableFileActions['zh-Hans'].memo,
     hint: '使用笔记导出的已填模板 JSON。每次在本地检查一个文件。原随记保持不变。',
     limits: '1–10 条随记 · 8 MiB',
@@ -42,6 +52,11 @@ export const memoSheetCopy = {
     heading: '标题相同',
   },
   'zh-Hant': {
+    mode: '選擇匯入方式',
+    full: '無法新增紀錄。可比對並更新現有紀錄。',
+    duplicateKey: '所選隨記中的比對值重複',
+    absent: '所選隨記中沒有',
+    compare: '比對檔案中儲存的答案。套用更正前請核對日期和值。',
     choose: tableFileActions['zh-Hant'].memo,
     hint: '使用筆記匯出的已填範本 JSON。每次在本機檢查一個檔案。原隨記保持不變。',
     limits: '1–10 則隨記 · 8 MiB',
@@ -61,6 +76,11 @@ export const memoSheetCopy = {
     heading: '標題相同',
   },
   ja: {
+    mode: '読み込み方法を選択',
+    full: '新規記録を追加できません。既存の記録を照合して更新できます。',
+    duplicateKey: '選択したメモで照合値が重複',
+    absent: '選択したメモにない記録',
+    compare: 'ファイルに保存された回答を比較します。修正を適用する前に日付と値を確認してください。',
     choose: tableFileActions.ja.memo,
     hint: 'テンプレートに記入したメモをノートから JSON で書き出してください。端末上で 1 ファイルずつ確認します。元のメモは変わりません。',
     limits: 'メモ 1～10 件 · 8 MiB',
@@ -80,6 +100,11 @@ export const memoSheetCopy = {
     heading: '同じ見出し',
   },
   ko: {
+    mode: '가져오기 방식 선택',
+    full: '새 기록을 추가할 공간이 없습니다. 기존 기록을 대조하여 수정할 수 있습니다.',
+    duplicateKey: '선택한 메모에서 일치 기준 중복',
+    absent: '선택한 메모에 없음',
+    compare: '파일에 저장된 답변을 비교합니다. 수정 사항을 적용하기 전에 날짜와 값을 확인하세요.',
     choose: tableFileActions.ko.memo,
     hint: '노트에서 작성한 템플릿을 JSON으로 내보내세요. 기기에서 파일을 하나씩 검토합니다. 기존 메모는 그대로 유지됩니다.',
     limits: '메모 1~10개 · 8 MiB',
@@ -99,6 +124,11 @@ export const memoSheetCopy = {
     heading: '같은 제목',
   },
   de: {
+    mode: 'Importart wählen',
+    full: 'Kein Platz für neue Einträge. Vorhandene Einträge lassen sich durch Abgleich aktualisieren.',
+    duplicateKey: 'Schlüssel mehrfach in der Auswahl',
+    absent: 'Fehlt in der Auswahl',
+    compare: 'Vergleiche die gespeicherten Antworten in der Datei. Prüfe Datum und Werte vor dem Übernehmen.',
     choose: tableFileActions.de.memo,
     hint: 'Ausgefüllte Vorlagen als JSON aus Notizen exportieren. Je eine Datei lokal prüfen. Die Notizen bleiben unverändert.',
     limits: '1–10 Notizen · 8 MiB',
@@ -119,6 +149,12 @@ export const memoSheetCopy = {
     heading: 'Gleiche Überschrift wie',
   },
   fr: {
+    mode: 'Choisir le mode d’import',
+    full: 'Plus de place pour de nouvelles fiches. Utilisez la correspondance pour modifier les fiches existantes.',
+    duplicateKey: 'Clé répétée dans les mémos sélectionnés',
+    absent: 'Absents de la sélection',
+    compare:
+      'Comparez les réponses enregistrées dans ce fichier. Vérifiez la date et les valeurs avant de corriger une fiche.',
     choose: tableFileActions.fr.memo,
     hint: 'Exportez les modèles remplis au format JSON depuis Notes. Vérifiez un fichier local à la fois. Les mémos restent intacts.',
     limits: '1 à 10 mémos · 8 Mio',
@@ -139,6 +175,12 @@ export const memoSheetCopy = {
     heading: 'Même titre que',
   },
   es: {
+    mode: 'Elegir cómo importar',
+    full: 'No hay espacio para más registros. Busca coincidencias para actualizar los existentes.',
+    duplicateKey: 'Clave repetida en las notas seleccionadas',
+    absent: 'Ausentes de la selección',
+    compare:
+      'Compara las respuestas guardadas en este archivo. Comprueba la fecha y los valores antes de aplicar una corrección.',
     choose: tableFileActions.es.memo,
     hint: 'Exporta las plantillas completadas como JSON desde Notas. Revisa un archivo local cada vez. Las notas no cambian.',
     limits: '1–10 notas · 8 MiB',

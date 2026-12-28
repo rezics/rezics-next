@@ -8,9 +8,12 @@ function report(
   station: string,
   fish: string,
   note: string,
-  variant?: 'changed' | 'repeated' | 'hidden' | 'extra',
+  variant?: 'changed' | 'repeated' | 'hidden' | 'extra' | 'survey',
 ) {
-  const labels = ['Station', variant === 'changed' ? 'Nests' : variant === 'repeated' ? 'Station' : 'Fish', 'Notes'];
+  const labels =
+    variant === 'survey'
+      ? ['Station', 'Survey Day', 'Fish']
+      : ['Station', variant === 'changed' ? 'Nests' : variant === 'repeated' ? 'Station' : 'Fish', 'Notes'];
   const body = templateBody(
     `2025-05-0${day} · 06:30`,
     labels.map((label) => ({ label, blank: true })),
@@ -53,6 +56,25 @@ export async function riverSurveys() {
     report(6, 'South', '3', 'Concealed station note', 'hidden'),
     report(7, 'South', '7', 'Last field', 'extra'),
   ];
+  return exportReports(bodies);
+}
+
+export function correctedSurveys() {
+  return exportReports([
+    report(1, 'North', 'May 1', '1', 'survey'),
+    report(1, 'North', 'May 1', '4', 'survey'),
+    report(1, 'South', 'May 1', '0', 'survey'),
+    report(2, 'East', 'May 2', '7', 'survey'),
+    report(2, 'West', 'May 2', '9', 'survey'),
+    report(2, 'West', 'May 2', '2', 'survey'),
+    report(1, 'North', '___', '1', 'survey'),
+    report(4, 'Bay', 'May 4', '4', 'survey'),
+    report(4, 'South', 'May 4', 'about 3', 'survey'),
+    report(5, 'South', 'May 5', '5', 'survey'),
+  ]);
+}
+
+async function exportReports(bodies: ReturnType<typeof report>[]) {
   const memos = bodies.map((body, i): MemoDetail => ({
     memoId: crypto.randomUUID(),
     revisionId: crypto.randomUUID(),

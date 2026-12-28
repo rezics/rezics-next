@@ -118,13 +118,14 @@ export function CsvImport(props: Props) {
           <Button
             ref={memoButton}
             className={knowledgeControl}
-            disabled={reading || !available(table)}
+            disabled={reading || (!available(table) && !table.rows.length)}
             onClick={() => memoPicker.current?.click()}
           >
             {memo.choose}
           </Button>
           <p>{memo.hint}</p>
-          <p className="text-muted-foreground">{available(table) ? memo.limits : copy.full}</p>
+          {!available(table) && <p>{memo.full}</p>}
+          <p className="text-muted-foreground">{memo.limits}</p>
         </div>
       </div>
       {failed && (
@@ -150,13 +151,17 @@ function Mapping({
 }: Props & { file: Sheet; sources?: Survey[] }) {
   const words = csvCopy[getLocale()];
   const labels = matchCopy[getLocale()];
-  const [match, setMatch] = useState<Column['target']>('');
+  const memo = memoSheetCopy[getLocale()];
+  const [mode, setMode] = useState<Column['target'] | 'choose'>(sources && table.rows.length ? 'choose' : '');
+  const match = mode === 'choose' ? '' : mode;
   const [second, setSecond] = useState<Column['target']>('');
   const [original] = useState(table);
   const properties = table.properties ?? [];
   const [columns, setColumns] = useState<Column[]>(() => {
     const proposed = suggest(file.header, copy, properties);
-    return sources ? proposed.map(({ name }, index) => ({ name, target: index === 0 ? 'title' : '' })) : proposed;
+    return sources
+      ? proposed.map(({ name }, index) => ({ name, target: index === 0 && !table.rows.length ? 'title' : '' }))
+      : proposed;
   });
   const missingAnswer = !!sources && !columns.slice(1).some((column) => column.target);
   const [drafts, setDrafts] = useState<Draft[]>(() => file.rows.map((cells) => ({ cells, skip: false })));
@@ -206,6 +211,7 @@ function Mapping({
           <CsvReconcile
             table={table}
             copy={copy}
+            sources={sources}
             fields={mapping.fields}
             keyFields={key}
             file={file}
@@ -231,17 +237,21 @@ function Mapping({
         )
       ) : (
         <>
-          {!sources && !!table.rows.length && (
+          {!!table.rows.length && (
             <div className={match && identifiers.length > 1 ? 'grid gap-3 @2xl:grid-cols-2' : ''}>
               <div className="grid items-center gap-1 @2xl:grid-cols-[auto_minmax(0,1fr)] @2xl:gap-2">
                 <span className="font-medium">{labels.match}</span>
-                <ChoiceField<Column['target']>
+                <ChoiceField<Column['target'] | 'choose'>
                   wrap
                   aria-label={labels.match}
-                  items={[{ value: '', label: labels.append }, ...identifiers.filter((item) => item.value !== second)]}
-                  value={match}
+                  items={[
+                    ...(mode === 'choose' ? [{ value: 'choose' as const, label: memo.mode, disabled: true }] : []),
+                    ...(!sources || available(table) ? [{ value: '' as const, label: labels.append }] : []),
+                    ...identifiers.filter((item) => item.value !== second),
+                  ]}
+                  value={mode}
                   onValueChange={(value) => {
-                    setMatch(value);
+                    setMode(value);
                     if (!value) setSecond('');
                   }}
                 />
@@ -260,7 +270,15 @@ function Mapping({
               )}
             </div>
           )}
-          <p>{sources ? memoSheetCopy[getLocale()].map : match ? labels.guide : words.guide}</p>
+          <p>
+            {sources && !available(table)
+              ? memo.full
+              : match || mode === 'choose'
+                ? labels.guide
+                : sources
+                  ? memo.map
+                  : words.guide}
+          </p>
           <div className="divide-y divide-border border-y border-border">
             {columns.map(({ target, name }, index) => {
               const custom = target === 'text' || target === 'count';
@@ -290,7 +308,7 @@ function Mapping({
                         ...item,
                         disabled: columns.some((col, i) => i !== index && col.target === item.value),
                       })),
-                      ...(room || custom
+                      ...((room && (!sources || !mode)) || custom
                         ? [
                             { value: 'text' as const, label: words.newText },
                             { value: 'count' as const, label: words.newCount },
@@ -322,7 +340,7 @@ function Mapping({
             </p>
           )}
           {match && (!key || adding > 0) && <p role="status">{labels.map}</p>}
-          {!match && !hasTitle && (
+          {!mode && !hasTitle && (
             <p role="status">
               {copy.title} · {m.tpl_gallery_required()}
             </p>
@@ -330,7 +348,12 @@ function Mapping({
           <div className="flex flex-wrap gap-2">
             <Button
               className={knowledgeControl}
-              disabled={!mapping || missingAnswer || (match ? !key || adding > 0 : !hasTitle || !available(table))}
+              disabled={
+                mode === 'choose' ||
+                !mapping ||
+                missingAnswer ||
+                (match ? !key || adding > 0 : !hasTitle || !available(table))
+              }
               onClick={() => setReview(true)}
             >
               {m.rw_knowledge_preview()}
