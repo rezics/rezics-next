@@ -11,6 +11,7 @@ import {
   diarySessionId,
   setPrivateDiaryScenario,
   setViewingDatesStory,
+  setViewingReactionsStory,
   type PrivateDiaryScenario,
 } from '../../../kernel/fake/private-diary';
 
@@ -124,6 +125,18 @@ export const ViewingDates: Story = {
       description: {
         story:
           'Open the first Brazil and all its completed viewings. Compare its first date with the earlier Director’s cut on the next page. The first row there withholds its journal. The following two share a label but have distinct linked IDs. The last has no reported date. The other Brazil in History is an unrelated film.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed In" path="/library/history" />,
+};
+export const ViewingReactions: Story = {
+  beforeEach: setViewingReactionsStory,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open the first Brazil and all its completed viewings. Select the first date and the second row after More. Compare the private reactions for this same-day repeat. Refresh to see the earlier journal corrected elsewhere on its third read. The next same-name release has no reaction. Open a session to edit and return to its row.',
       },
     },
   },
