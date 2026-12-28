@@ -411,8 +411,14 @@ led there.
   compares them with the same working draft. **Replay** one result and use **Back to reports**
   to compare another. After **Go to source** and an edit, reopen **Open playtest report**
   and **Check again**. **Clear list** removes the selection. Leaving the chapter also clears it.
-- **Try this choice** starts a simulation at that decision. Set **Assumed values** to try a condition
-  such as a lamp already in hand. Simulations leave the paused trial and its coverage alone.
+- **Try this choice** starts a simulation at that decision. Before answering, set **Assumed values**
+  and choose **Replay** to apply them. Simulations leave the paused trial and its coverage alone.
+- Open **Why this passage?** when conditional text appears. If several passages appear together,
+  select one by its position and opening words. Read the current value in parentheses beside each
+  condition. At trust 5, both `trust < 6` and `trust ≥ 5` match. The first alternative with all its
+  conditions met wins. If none qualify, the default appears. Expand **Read when** for longer lists.
+  Select a condition or **Default shown** to reach its source. After editing, try the choice again
+  with the same values.
 
 In **Route inspector**, choose **Search entire outline** to find a chapter by number, title or part.
 Compare repeated titles by their placement and part path. **Check incoming links** reads up to 20
