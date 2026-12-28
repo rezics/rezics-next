@@ -21,6 +21,28 @@ A shelf preview performs no queue reads.
   again. A changed save starts around its new location. A failed read can retry.
   A changed publication or expired page can restart from the save.
 
+## Mark a chapter in the reader
+
+Open seven from **Catch up** while four is saved. At the chapter ending, choose
+**Mark chapter read**. Use **Read · Undo** there to reverse it. **Back to saved
+chapters** returns to the queue with four still saved and five and six still
+open. Reaching 100%, staging an adjacent chapter and turning the page never
+mark anything. [Why keep the position in four?](../../../../../docs/research/product-visits/readmark.md)
+
+The [ending](chapter-read-mark.tsx) uses the active reader's saved position and
+requires the signed-in reader's existing progress access, an available save
+in this catalogue, the same resolved language and a current published chapter.
+An earlier save can identify the book. An earlier publication open in the
+reader cannot mark its successor. A staged neighbour acquires its own ending
+only when it becomes the active chapter.
+
+[Recheck](../../books/reader/checkpoint-mark.ts) the private save and revision
+on a deliberate action. Resolve just this placement and confirm its parent,
+language, exact body, structure, release and current head. No chapter scan or
+navigation request is needed. A changed save or release stops the action.
+Reload or return to Catch up to choose the current text. **Check mark again**
+recovers the stored state before another decision. Leaving retires pending work.
+
 ## Which history survives?
 
 [Browser marks](chapter-marks.ts) belong to the account in this browser profile.
