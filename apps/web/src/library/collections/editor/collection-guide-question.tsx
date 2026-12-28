@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { memberTarget } from '../collection-resource';
+import { shelfEvent } from '../reader/collection-public-reading/reading-shelf';
+import { shelfLabels } from '../reader/collection-public-reading/reading-shelf-labels';
 import { savedSessions } from '../reader/collection-public-reading/session-notes';
 import { readingTarget } from '../reading-schedule';
 import type { GuideReview } from './collection-guide-review';
@@ -14,9 +16,9 @@ import { copyPlacement, type CollectionCopySelection } from './collection-privat
 
 // A local save belongs to the public occurrence. Only offer it at the intersection
 // of the owner's surviving pairs and the checked, natively ordered selection.
-export function guideQuestions(guide: GuideReview, selection: CollectionCopySelection) {
+export function guideQuestions(guide: GuideReview, selection: CollectionCopySelection, shelf: string | null) {
   const questions = new Map<string, string>();
-  const sessions = savedSessions();
+  const sessions = savedSessions(shelf);
   if (!sessions?.length) return questions;
   for (const { id, target } of selection.members) {
     const pair = guide.readings.find((entry) => entry.current?.id === id);
@@ -62,6 +64,7 @@ export function sameGuidePair(previous: GuideReview, fresh: GuideReview, id: str
 }
 
 export function GuideQuestion({
+  account,
   question,
   occurrence,
   note,
@@ -69,6 +72,7 @@ export function GuideQuestion({
   checkPair,
   currentQuestion,
 }: {
+  account: boolean;
   question: string;
   occurrence: string;
   note: string;
@@ -98,7 +102,11 @@ export function GuideQuestion({
       if (currentQuestion() !== question) setChanged(true);
     };
     window.addEventListener('storage', check);
-    return () => window.removeEventListener('storage', check);
+    window.addEventListener(shelfEvent, check);
+    return () => {
+      window.removeEventListener('storage', check);
+      window.removeEventListener(shelfEvent, check);
+    };
   }, [open, changed, question, currentQuestion]);
 
   async function review(button: HTMLButtonElement, append: boolean) {
@@ -127,7 +135,7 @@ export function GuideQuestion({
     if (changed)
       return (
         <p ref={notice} tabIndex={-1} role="alert">
-          {labels.changed}
+          {account ? m.collection_transfer_changed() : labels.changed}
         </p>
       );
   }
@@ -154,7 +162,7 @@ export function GuideQuestion({
           else void review(event.currentTarget, false);
         }}
       >
-        {undo ? m.editor_undo() : labels.review}
+        {undo ? m.editor_undo() : account ? shelfLabels().question : labels.review}
         {!undo && <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />}
         <span className="sr-only"> · {occurrence}</span>
       </Button>

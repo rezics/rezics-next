@@ -27,6 +27,7 @@ const en = {
   saved: 'Saved on this device',
   retry: 'Try again',
   conflict: 'The project changed elsewhere. Save your work as a copy or reopen the latest project.',
+  removed: 'This project was deleted elsewhere. Choose Save a copy to keep your work under a new name.',
   full: 'This shelf is full. Delete a project to make room.',
   taken: 'Choose a different project name.',
   unavailable: 'Browser storage unavailable. Keep this page open and try again.',
@@ -62,6 +63,7 @@ export const projectLabels = {
     saved: '已保存在本机',
     retry: '重试',
     conflict: '项目已在别处更改。请将当前内容另存为副本，或重新打开最新项目。',
+    removed: '项目已在别处删除。如需保留当前内容，请选择“保存副本”并另起一个名称。',
     full: '项目数量已达上限。请先删除一个项目。',
     taken: '请使用其他项目名称。',
     unavailable: '浏览器存储不可用。请保持此页打开，稍后重试。',
@@ -94,6 +96,7 @@ export const projectLabels = {
     saved: '已儲存在本機',
     retry: '重試',
     conflict: '專案已在別處變更。請將目前內容另存為副本，或重新開啟最新專案。',
+    removed: '專案已在別處刪除。若要保留目前內容，請選「儲存副本」並取新名稱。',
     full: '專案數量已達上限。請先刪除一個專案。',
     taken: '請使用其他專案名稱。',
     unavailable: '瀏覽器儲存空間無法使用。請保持此頁開啟，稍後再試。',
@@ -127,6 +130,7 @@ export const projectLabels = {
     saved: 'この端末に保存済み',
     retry: '再試行',
     conflict: '別の場所で変更されました。コピーを保存するか、最新のプロジェクトを開き直してください。',
+    removed: '別の場所で削除されました。作業を残すには、別の名前でコピーを保存してください。',
     full: '上限に達しました。プロジェクトを削除して空きを作ってください。',
     taken: '別のプロジェクト名を指定してください。',
     unavailable: 'ブラウザーの保存領域を利用できません。このページを閉じずに再試行してください。',
@@ -160,6 +164,7 @@ export const projectLabels = {
     saved: '이 기기에 저장됨',
     retry: '다시 시도',
     conflict: '다른 곳에서 프로젝트가 변경되었습니다. 사본을 저장하거나 최신 프로젝트를 다시 여세요.',
+    removed: '다른 곳에서 프로젝트가 삭제되었습니다. 작업을 유지하려면 새 이름으로 사본을 저장하세요.',
     full: '프로젝트 수가 한도에 도달했습니다. 하나를 삭제해 공간을 확보하세요.',
     taken: '다른 프로젝트 이름을 선택하세요.',
     unavailable: '브라우저 저장소를 사용할 수 없습니다. 이 페이지를 닫지 말고 다시 시도하세요.',
@@ -194,6 +199,8 @@ export const projectLabels = {
     saved: 'Auf diesem Gerät gespeichert',
     retry: 'Erneut versuchen',
     conflict: 'Das Projekt wurde anderswo geändert. Speichere eine Kopie oder öffne das aktuelle Projekt erneut.',
+    removed:
+      'Das Projekt wurde anderswo gelöscht. Speichere eine Kopie unter neuem Namen, um deine Arbeit zu behalten.',
     full: 'Das Limit ist erreicht. Lösche ein Projekt, um Platz zu schaffen.',
     taken: 'Wähle einen anderen Projektnamen.',
     unavailable: 'Der Browserspeicher ist nicht verfügbar. Lass diese Seite offen und versuche es erneut.',
@@ -229,6 +236,7 @@ export const projectLabels = {
     saved: 'Enregistré sur cet appareil',
     retry: 'Réessayer',
     conflict: 'Le projet a été modifié ailleurs. Enregistrez une copie ou rouvrez la dernière version.',
+    removed: 'Le projet a été supprimé ailleurs. Enregistrez une copie sous un autre nom pour conserver votre travail.',
     full: 'La limite est atteinte. Supprimez un projet pour libérer une place.',
     taken: 'Choisissez un autre nom de projet.',
     unavailable: 'Stockage du navigateur indisponible. Gardez cette page ouverte et réessayez.',
@@ -263,6 +271,7 @@ export const projectLabels = {
     saved: 'Guardado en este dispositivo',
     retry: 'Reintentar',
     conflict: 'El proyecto cambió en otro lugar. Guarda una copia o vuelve a abrir la versión más reciente.',
+    removed: 'El proyecto se eliminó en otro lugar. Guarda una copia con otro nombre para conservar tu trabajo.',
     full: 'Has alcanzado el límite. Elimina un proyecto para dejar espacio.',
     taken: 'Elige otro nombre de proyecto.',
     unavailable: 'El almacenamiento del navegador no está disponible. Mantén la página abierta y vuelve a intentarlo.',
@@ -271,3 +280,72 @@ export const projectLabels = {
       'Cambios sin guardar. Vuelve a comprobar o retira las fuentes nuevas que no tengan un enlace exacto verificado.',
   },
 } satisfies Record<Locale, typeof en>;
+
+type SyncLabels = { projects: string; member: string; private: string; scope: string; confirm: string };
+export const syncedLabels: Record<Locale, SyncLabels> = {
+  en: {
+    projects: 'My projects',
+    member: 'This browser keeps a local copy for this account. Use a trusted device.',
+    private: 'Private project',
+    scope:
+      'Sync includes project names, your writing, assessments and exact links. Source texts and undo history stay out. Check sync status before switching devices.',
+    confirm: 'Delete this project here and from your account? Other devices will lose it when they sync.',
+  },
+  'zh-Hans': {
+    projects: '我的项目',
+    member: '此浏览器会为当前账号保留本地副本。请使用可信设备。',
+    private: '私人项目',
+    scope: '项目名称、你写的内容、评估和精确链接会同步。来源正文和撤销记录不会同步。换设备前请查看同步状态。',
+    confirm: '从本机和账号删除此项目？其他设备同步时也会删除它。',
+  },
+  'zh-Hant': {
+    projects: '我的專案',
+    member: '這個瀏覽器會為目前帳號保留本機副本。請使用可信任的裝置。',
+    private: '私人專案',
+    scope: '專案名稱、你寫的內容、評估和精確連結都會同步。來源內文和復原紀錄不會同步。換裝置前請查看同步狀態。',
+    confirm: '要從本機和帳號刪除這個專案嗎？其他裝置同步時也會刪除它。',
+  },
+  ja: {
+    projects: 'マイプロジェクト',
+    member: 'このブラウザに現在のアカウント用のコピーが残ります。信頼できる端末をお使いください。',
+    private: '非公開プロジェクト',
+    scope:
+      'プロジェクト名、執筆内容、評価、参照先の正確なリンクを同期します。資料の本文と取り消し履歴は含みません。端末を替える前に同期状況を確認してください。',
+    confirm: 'この端末とアカウントからプロジェクトを削除しますか？他の端末でも同期時に削除されます。',
+  },
+  ko: {
+    projects: '내 프로젝트',
+    member: '이 브라우저에 현재 계정의 사본을 보관합니다. 신뢰할 수 있는 기기를 사용하세요.',
+    private: '비공개 프로젝트',
+    scope:
+      '프로젝트 이름, 작성한 글, 평가와 정확한 링크를 동기화합니다. 출처 원문과 실행 취소 기록은 제외합니다. 기기를 바꾸기 전에 동기화 상태를 확인하세요.',
+    confirm: '이 기기와 계정에서 프로젝트를 삭제할까요? 다른 기기에서도 동기화할 때 삭제됩니다.',
+  },
+  de: {
+    projects: 'Meine Projekte',
+    member: 'Dieser Browser behält eine Kopie für dein Konto. Verwende ein vertrauenswürdiges Gerät.',
+    private: 'Privates Projekt',
+    scope:
+      'Projektnamen, eigene Texte, Bewertungen und genaue Links werden synchronisiert. Quelltexte und Bearbeitungsverlauf bleiben außen vor. Prüfe vor dem Gerätewechsel den Status.',
+    confirm:
+      'Projekt hier und aus deinem Konto löschen? Beim nächsten Abgleich wird es auch auf anderen Geräten gelöscht.',
+  },
+  fr: {
+    projects: 'Mes projets',
+    member: 'Ce navigateur conserve une copie pour ce compte. Utilisez un appareil de confiance.',
+    private: 'Projet privé',
+    scope:
+      'La synchronisation inclut les noms des projets, vos textes, vos évaluations et les liens précis. Elle exclut les textes sources et les annulations. Vérifiez son état avant de changer d’appareil.',
+    confirm:
+      'Supprimer ce projet ici et de votre compte ? Il sera supprimé sur les autres appareils à la prochaine synchronisation.',
+  },
+  es: {
+    projects: 'Mis proyectos',
+    member: 'Este navegador guarda una copia local para tu cuenta. Utiliza un dispositivo de confianza.',
+    private: 'Proyecto privado',
+    scope:
+      'Se sincronizan los nombres de proyectos, tus textos, valoraciones y enlaces exactos. Se excluyen los textos de las fuentes y el historial de deshacer. Comprueba la sincronización antes de cambiar de dispositivo.',
+    confirm:
+      '¿Eliminar el proyecto aquí y de tu cuenta? Se eliminará también de los demás dispositivos cuando se sincronicen.',
+  },
+};

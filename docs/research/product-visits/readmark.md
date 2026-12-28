@@ -3,9 +3,11 @@
 [Current contract](../../../apps/web/src/library/continue/chapter-queue.md)
 
 Use **Mark chapter read** at the end of seven when you plan to come back for
-five and six on this browser. You can undo it there. **Back to saved chapters**
-takes you to the gaps in Catch up. For a household sharing a collection between
-phones and tablets, Komga's per-user server history is a stronger fit.
+five and six. You can undo it there. **Back to saved chapters** takes you to
+the gaps in Catch up. To see the same gaps on a tablet, enable
+[chapter mark sync](../../../apps/web/src/library/continue/chapter-queue.md#use-another-device)
+on both devices. Komga’s series controls are a stronger fit for finishing a
+whole run at once.
 
 ## What completion changes
 
@@ -48,6 +50,7 @@ needs attention. Mark and undo on today's seven. Tuesday's mark survives.
 
 This costs a private saved-position check and a current placement check on
 each deliberate change. The reader never has to load five or six to do it.
-The browser keeps separate records for different exact texts, so clearing
-site data loses them. Account progress and the original checkpoint remain
-independent. Use **Save position** if the next visit should start here.
+Different texts have separate records. Undo on the tablet removes the
+phone’s mark on that text after sync. It cannot remove the earlier revision’s
+mark or move a checkpoint. Use **Save position** if the next visit should
+start here.

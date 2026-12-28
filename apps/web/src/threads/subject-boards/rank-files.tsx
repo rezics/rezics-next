@@ -4,12 +4,14 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { FolderOpen, Trash2, Upload } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { boardNames, importBoardFile } from './model';
 import type { Answer } from './challenge-answer';
-import { deviceBoards, savedBoardLimit, type SavedBoard } from './rank-storage';
+import { libraryCopy } from './rank-library-copy';
+import { RankLibrary, changeBoard } from './rank-sync';
+import { readSavedBoard, savedBoards, savedBoardLimit, type BoardAccount, type SavedBoard } from './rank-storage';
 
 const panel = 'max-h-[88dvh] overflow-auto overscroll-contain sm:max-w-lg';
 
@@ -80,11 +82,12 @@ export type SnapshotChoice = { row: SavedBoard; reference: string };
 type Choices = {
   onOpen?: ((saved: SavedBoard) => void) | undefined;
   onCompare?: ((choice: SnapshotChoice) => void) | undefined;
-  onDelete?: ((id: string) => void) | undefined;
+  onDelete?: ((row: SavedBoard) => void) | undefined;
 };
 
 export function SavedBoards({ close, ...props }: Choices & { close: () => void }) {
   const [busy, setBusy] = useState(false);
+  const library = useContext(RankLibrary);
   return (
     <Dialog
       open
@@ -94,7 +97,7 @@ export function SavedBoards({ close, ...props }: Choices & { close: () => void }
     >
       <DialogContent className={panel} showCloseButton={!busy}>
         <DialogTitle className="pe-7">{m.rank_saved_boards()}</DialogTitle>
-        <DialogDescription>{m.rank_device_help()}</DialogDescription>
+        {!library ? <DialogDescription>{m.rank_device_help()}</DialogDescription> : null}
         {props.onCompare ? <p className="text-sm">{m.rank_snapshot_picker()}</p> : null}
         <SavedBoardChoices {...props} busy={busy} setBusy={setBusy} />
       </DialogContent>
@@ -102,19 +105,64 @@ export function SavedBoards({ close, ...props }: Choices & { close: () => void }
   );
 }
 
-export function SavedBoardChoices({
+type Picker = Choices & { busy?: boolean; setBusy?: (busy: boolean) => void };
+
+export function SavedBoardChoices(props: Picker) {
+  const library = useContext(RankLibrary);
+  const [browser, setBrowser] = useState(false);
+  const account = browser ? undefined : library?.account;
+  const copy = libraryCopy();
+  const Help = props.onOpen ? DialogDescription : 'p';
+  return (
+    <>
+      {library ? (
+        <>
+          <div role="group" aria-label={m.rank_saved_boards()} className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              className="ui-control"
+              disabled={props.busy}
+              aria-pressed={!browser}
+              variant={browser ? 'outline' : 'default'}
+              onClick={() => setBrowser(false)}
+            >
+              {copy.mine}
+            </Button>
+            <Button
+              type="button"
+              className="ui-control"
+              disabled={props.busy}
+              aria-pressed={browser}
+              variant={browser ? 'default' : 'outline'}
+              onClick={() => setBrowser(true)}
+            >
+              {copy.browser}
+            </Button>
+          </div>
+          <Help className="text-sm text-muted-foreground">
+            {browser ? m.rank_device_help() + (props.onOpen ? ' ' + copy.bring : '') : copy.about}
+          </Help>
+        </>
+      ) : null}
+      <BoardRows key={account ? account.owner + '/' + library?.revision : 'browser'} account={account} {...props} />
+    </>
+  );
+}
+
+function BoardRows({
+  account,
   onOpen,
   onDelete,
   onCompare,
   busy = false,
   setBusy,
-}: Choices & { busy?: boolean; setBusy?: (busy: boolean) => void }) {
+}: Picker & { account: BoardAccount | undefined }) {
   const [rows, setRows] = useState<SavedBoard[]>();
   const [confirm, setConfirm] = useState<SavedBoard>();
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    void deviceBoards().then((result) => {
+    void savedBoards(account).then((result) => {
       if (!active) return;
       if (result.kind === 'ready') setRows(result.rows);
       else setError(m.rank_storage_error());
@@ -122,15 +170,31 @@ export function SavedBoardChoices({
     return () => {
       active = false;
     };
-  }, []);
+  }, [account]);
+
+  async function open(row: SavedBoard, button: HTMLButtonElement) {
+    if (!onOpen) return;
+    if (!account) return onOpen(row);
+    setBusy?.(true);
+    const active = () => button.isConnected && account.current();
+    const current = await readSavedBoard(row.id, active, account).catch(() => null);
+    setBusy?.(false);
+    if (!button.isConnected) return;
+    if (!current || current.version !== row.version || !active()) {
+      setError(current ? m.rank_snapshot_changed() : m.rank_snapshot_unavailable());
+      return;
+    }
+    onOpen(current);
+  }
+
   async function remove(row: SavedBoard) {
     setBusy?.(true);
-    const result = await deviceBoards({ kind: 'delete', previous: row });
+    const result = await changeBoard(account, { kind: 'delete', previous: row });
     if (result.kind === 'ready') {
-      onDelete?.(row.id);
+      onDelete?.(row);
       setRows(result.rows);
       setError('');
-    } else setError(result.kind === 'changed' ? m.rank_conflict() : m.rank_storage_error());
+    } else setError(result.kind === 'changed' ? m.rank_snapshot_changed() : m.rank_storage_error());
     setBusy?.(false);
     setConfirm(undefined);
   }
@@ -181,7 +245,7 @@ export function SavedBoardChoices({
                   type="button"
                   className="min-w-0 flex-1 rounded-lg p-2 text-start hover:bg-muted focus-visible:ring-2"
                   disabled={busy}
-                  onClick={() => (onOpen ? onOpen(row) : onCompare?.({ row, reference }))}
+                  onClick={(event) => (onOpen ? void open(row, event.currentTarget) : onCompare?.({ row, reference }))}
                 >
                   {description}
                 </button>
@@ -214,7 +278,7 @@ export function SavedBoardChoices({
                 ) : null}
                 {confirm === row ? (
                   <div className="flex basis-full flex-wrap items-center justify-end gap-2">
-                    <p className="me-auto text-sm">{m.rank_remove_confirm()}</p>
+                    <p className="me-auto text-sm">{account ? libraryCopy().remove : m.rank_remove_confirm()}</p>
                     <Button
                       type="button"
                       variant="outline"
@@ -247,32 +311,36 @@ export function SavedBoardChoices({
 export function SaveBoard({
   board,
   previous,
+  changed,
   close,
   saved,
 }: {
   board: SubjectBoard;
   previous: SavedBoard | undefined;
+  changed: boolean;
   close: () => void;
   saved: (row: SavedBoard) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [name, setName] = useState(board.title);
-  async function save(replace: boolean) {
-    if (busy) return;
+  const account = useContext(RankLibrary)?.account;
+  const copy = libraryCopy();
+  const owned = !!previous?.owner;
+  const [conflict, setConflict] = useState(false);
+  const copyOnly = owned && (changed || conflict);
+  async function save(replace: boolean, target?: BoardAccount) {
+    if (busy || (owned && previous?.owner !== target?.owner)) return;
     setBusy(true);
     const next = name === board.title ? board : { ...board, title: name };
-    const result = await deviceBoards({ kind: 'save', board: next, previous: replace ? previous : undefined });
+    const result = await changeBoard(target, { kind: 'save', board: next, previous: replace ? previous : undefined });
     setBusy(false);
     if (result.kind === 'ready') saved({ ...result.rows[0]!, board: next });
-    else
-      setError(
-        result.kind === 'full'
-          ? m.rank_full({ count: savedBoardLimit })
-          : result.kind === 'changed'
-            ? m.rank_conflict()
-            : m.rank_storage_error(),
-      );
+    else if (result.kind === 'full') setError(target ? copy.full : m.rank_full({ count: savedBoardLimit }));
+    else if (result.kind === 'changed') {
+      setConflict(true);
+      setError(target ? copy.changed : m.rank_conflict());
+    } else setError(m.rank_storage_error());
   }
   return (
     <Dialog
@@ -282,8 +350,8 @@ export function SaveBoard({
       }}
     >
       <DialogContent className={panel} showCloseButton={!busy}>
-        <DialogTitle className="pe-7">{m.rank_save_device()}</DialogTitle>
-        <DialogDescription>{m.rank_device_help()}</DialogDescription>
+        <DialogTitle className="pe-7">{account ? m.library_copy_save() : m.rank_save_device()}</DialogTitle>
+        <DialogDescription>{account ? copy.about : m.rank_device_help()}</DialogDescription>
         <label className="grid min-w-0 gap-1 text-sm font-medium">
           {m.board_layout_title()}
           <Input
@@ -294,24 +362,61 @@ export function SaveBoard({
             onChange={(event) => setName(event.currentTarget.value)}
           />
         </label>
-        {error ? <p role="alert">{error}</p> : null}
-        <div className="flex flex-wrap justify-end gap-2">
-          {previous ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              disabled={busy}
-              onClick={() => void save(false)}
-            >
-              {m.rank_save_copy()}
-            </Button>
-          ) : null}
-          <Button type="button" className="ui-control" disabled={busy} onClick={() => void save(!!previous)}>
-            <FolderOpen aria-hidden />
-            {previous ? m.rank_update() : m.rank_save_device()}
-          </Button>
-        </div>
+        {error || changed ? <p role="alert">{error || copy.changed}</p> : null}
+        {account ? (
+          <div className="grid gap-2">
+            <p className="text-sm">{copy.include}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              {owned && !copyOnly ? (
+                <Button
+                  type="button"
+                  className="ui-control"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void save(false, account)}
+                >
+                  {m.rank_save_copy()}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                className="ui-control h-auto min-h-9 whitespace-normal"
+                disabled={busy}
+                onClick={() => void save(owned && !copyOnly, account)}
+              >
+                {copyOnly ? m.rank_save_copy() : owned ? m.rank_update() : copy.save}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        {!owned ? (
+          <div className={account ? 'grid gap-2 border-t pt-4' : undefined}>
+            {account ? <p className="text-sm text-muted-foreground">{m.rank_device_help()}</p> : null}
+            <div className="flex flex-wrap justify-end gap-2">
+              {previous ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control"
+                  disabled={busy}
+                  onClick={() => void save(false)}
+                >
+                  {m.rank_save_copy()}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                className="ui-control h-auto min-h-9 whitespace-normal"
+                variant={account ? 'outline' : 'default'}
+                disabled={busy}
+                onClick={() => void save(!!previous)}
+              >
+                <FolderOpen aria-hidden />
+                {previous ? m.rank_update() : m.rank_save_device()}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

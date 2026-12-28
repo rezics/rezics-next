@@ -2,7 +2,8 @@ import * as v from 'valibot';
 import { comparisonKey } from './comparison-key';
 import { passageId } from './study-deck';
 
-import { noteLimit, storedNotes, type NoteChange } from './stored-notes';
+import { comparisonLabels } from './comparison-reference';
+import { noteLimit, noteSync, storedNotes, type NoteChange } from './stored-notes';
 
 export { noteLimit };
 export const observationLimit = 240;
@@ -30,6 +31,16 @@ const notes = v.pipe(
   v.maxLength(noteLimit),
   v.check((rows) => new Set(rows.map(({ pair }) => pairId(pair))).size === rows.length),
 );
+
+export function comparisonNotesSync(reader: string) {
+  return noteSync<ComparisonNote>(
+    reader,
+    notes,
+    ({ pair }) => pairId(pair),
+    ({ text, pair }) =>
+      [text, pair.map((target) => comparisonLabels(target, pair).join(' · ')).join(' → ')].filter(Boolean).join(' · '),
+  );
+}
 
 type Change = NoteChange<ComparisonNote>;
 

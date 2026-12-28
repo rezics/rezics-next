@@ -3,17 +3,17 @@ import { quotationLengthLimit } from '../../knowledge/quotation-location';
 import { readingAddressSchema } from './checkpoint-api';
 import { passageBookmarkPosition, passageBookmarkName, samePassageChapter } from './passage-bookmarks';
 
-const limit = 32;
-const storeName = 'passages';
+export const devicePassageLimit = 32;
+export const devicePassageStore = 'passages';
 const unavailable = { state: 'unavailable' } as const;
-const quotation = v.strictObject({
+export const quotationSelector = v.strictObject({
   offset: v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(2097152)),
   length: v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(quotationLengthLimit)),
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
 });
 const deviceAddress = readingAddressSchema({
   documentPosition: passageBookmarkPosition,
-  quotation: v.exactOptional(quotation),
+  quotation: v.exactOptional(quotationSelector),
 });
 
 const row = v.strictObject({
@@ -21,7 +21,8 @@ const row = v.strictObject({
   name: passageBookmarkName,
   address: deviceAddress,
 });
-const collection = v.pipe(v.array(row), v.maxLength(limit));
+export const devicePassageRows = v.pipe(v.array(row), v.maxLength(devicePassageLimit));
+export const devicePassageKey = (viewer: string, catalogueId: string) => JSON.stringify([viewer, catalogueId]);
 
 export type DevicePassageAddress = v.InferOutput<typeof deviceAddress>;
 export type DevicePassageBookmark = v.InferOutput<typeof row>;
@@ -30,11 +31,11 @@ export type DevicePassageChange =
   | { kind: 'save'; name: string; address: DevicePassageAddress }
   | { kind: 'remove'; id: string };
 
-function openPassages(): Promise<IDBDatabase> {
+export function openPassages(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('rezics-reader-device-passages', 1);
     let blocked = false;
-    request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+    request.onupgradeneeded = () => request.result.createObjectStore(devicePassageStore);
     request.onblocked = () => {
       blocked = true;
       reject();
@@ -69,10 +70,10 @@ export async function devicePassageBookmarks(
     const database = await openPassages();
     try {
       if (signal.aborted) return unavailable;
-      const key = JSON.stringify([viewer, catalogueId]);
+      const key = devicePassageKey(viewer, catalogueId);
       return await new Promise<Result>((resolve) => {
-        const transaction = database.transaction(storeName, change ? 'readwrite' : 'readonly');
-        const store = transaction.objectStore(storeName);
+        const transaction = database.transaction(devicePassageStore, change ? 'readwrite' : 'readonly');
+        const store = transaction.objectStore(devicePassageStore);
         const read = store.get(key);
         let result: Result = unavailable;
         const abort = () => {
@@ -90,7 +91,7 @@ export async function devicePassageBookmarks(
         transaction.onabort = () => done(unavailable);
         transaction.oncomplete = () => done(signal.aborted ? unavailable : result);
         read.onsuccess = () => {
-          const parsed = v.safeParse(collection, read.result ?? []);
+          const parsed = v.safeParse(devicePassageRows, read.result ?? []);
           if (!parsed.success || parsed.output.some(({ address }) => address.catalogueId !== catalogueId)) return;
           const rows = parsed.output;
           if (change?.kind === 'save') {
@@ -100,7 +101,7 @@ export async function devicePassageBookmarks(
               result = { state: 'ready', rows };
               return;
             }
-            if (rows.length === limit) {
+            if (rows.length === devicePassageLimit) {
               result = { state: 'limit', rows };
               return;
             }

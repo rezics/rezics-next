@@ -2,7 +2,8 @@ import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ArrowRight, ShieldQuestion } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { AccountSync, useSyncEnabled } from '../../../../account-sync';
 import { m } from '../../../../paraglide/messages.js';
 import type { Locale } from '../../../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../../../resource-identifier';
@@ -10,17 +11,18 @@ import { PageHeading } from '../../../../shell/page-heading';
 import { subjectHref } from '../../../../subject/subject-href';
 import { FicLink } from '../../fic-link';
 import { candidateContext } from '../../candidate-context';
-import { comparisonHref, type ComparisonSearch } from '../address';
+import { comparisonHref, subjectId, type ComparisonSearch } from '../address';
 import { ComparisonFinder } from '../finder';
 import { storyTaskNames } from '../story-names';
 import { Confirm, Remove } from './confirm';
-import { labels } from './copy';
+import { labels, type Labels } from './copy';
 import { GuideDialog } from './guide';
 import { ImportGuide } from './import-guide';
 import { compareEndings, limits, type Disclosure } from './model';
 import { Rules } from './rules';
 import { RankHandoff } from './rank-handoff';
 import { useShelf, useTitles } from './store';
+import { endingAdapter, endingArea } from './sync';
 
 type Props = {
   locale: Locale;
@@ -31,15 +33,48 @@ type Props = {
   navigate: (next: ComparisonSearch, replace: boolean) => Promise<void>;
 };
 
-export default function StoryComparison({ locale, owner, current, mode, search, navigate }: Props) {
-  const t = labels(locale);
+export default function StoryComparison(props: Props) {
+  const { locale, current, search, owner } = props;
+  const account = owner && subjectId.test(owner) ? owner : null;
+  const synced = useSyncEnabled(account, endingArea);
+  const t = labels(locale, synced);
+  // The parent keys this visit to its admitted reader and locale. Keep the adapter across draft changes.
+  const adapter = useMemo(
+    () => (account ? endingAdapter(account, current, labels(locale)) : null),
+    [account, current, locale],
+  );
+  const shelf = useShelf(owner, search, t, current);
+  return (
+    <div className="min-w-0 space-y-3">
+      <Reading key={shelf.generation} {...props} shelf={shelf} t={t} />
+      {adapter && (
+        <div className="space-y-2">
+          <p className="max-w-prose text-sm text-muted-foreground">{t.sync}</p>
+          <AccountSync adapter={adapter} onApplied={shelf.refresh} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A reopened shelf gets new public identity checks and starts without any disclosure or dialog.
+function Reading({
+  locale,
+  current,
+  owner,
+  mode,
+  search,
+  navigate,
+  shelf,
+  t,
+}: Props & { shelf: ReturnType<typeof useShelf>; t: Labels }) {
   const names = storyTaskNames[locale];
   const o = { locale };
   const input = useId();
   const rules = useId();
   const [consent, setConsent] = useState<Disclosure>('hidden');
   useEffect(() => setConsent('hidden'), [mode]);
-  const { state, dirty, error, put, save, undo, change, blocker, setEditing } = useShelf(owner, search, t, current);
+  const { state, dirty, error, put, save, undo, change, blocker, setEditing, conflict, saving } = shelf;
   const { records, paused, retry } = useTitles(state?.draft.titles ?? [], locale, current, () => setConsent('hidden'));
   if (!state) return <p role="status">{m.candidate_loading({}, o)}</p>;
   const { draft } = state;
@@ -68,13 +103,27 @@ export default function StoryComparison({ locale, owner, current, mode, search, 
           {t.undo}
         </Button>
       )}
-      {!state.invalid && (
+      {conflict && (
+        <Confirm
+          t={t}
+          title={t.keep}
+          explanation={t.conflict}
+          action={t.keep}
+          confirm={() => void save(false, true)}
+          trigger={
+            <Button className="ui-control" type="button" disabled={saving}>
+              {t.keep}
+            </Button>
+          }
+        />
+      )}
+      {!state.invalid && !conflict && (
         <Button
           type="button"
           variant={dirty ? 'default' : 'outline'}
           className="ui-control"
           onClick={() => save()}
-          disabled={!dirty && !!state.raw}
+          disabled={saving || (!dirty && !!state.raw)}
         >
           {state.raw && !dirty ? t.saved : t.save}
         </Button>
@@ -287,7 +336,7 @@ export default function StoryComparison({ locale, owner, current, mode, search, 
         }
       >
         <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-          <p>{t.local}</p>
+          {(!owner || !subjectId.test(owner)) && <p>{t.local}</p>}
           {state.raw !== null && (!dirty || state.invalid) && (
             <Confirm
               t={t}
@@ -305,9 +354,25 @@ export default function StoryComparison({ locale, owner, current, mode, search, 
         </div>
         {saveControls}
         {error && (
-          <p role="alert" className="w-full text-destructive">
-            {error}
-          </p>
+          <div className="flex w-full flex-wrap items-center gap-x-3 text-sm">
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+            {(error === t.changed || conflict) && (
+              <Confirm
+                t={t}
+                title={t.reopen}
+                explanation={t.discard}
+                action={t.reopen}
+                confirm={shelf.reopen}
+                trigger={
+                  <Button className="ui-control-sm" type="button" variant="outline" disabled={saving}>
+                    {t.reopen}
+                  </Button>
+                }
+              />
+            )}
+          </div>
         )}
       </div>
       {blocker.status === 'blocked' && (

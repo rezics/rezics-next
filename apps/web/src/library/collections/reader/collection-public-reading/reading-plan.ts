@@ -11,7 +11,7 @@ export const deadlineSchema = v.strictObject({
   title: v.pipe(v.string(), v.maxLength(4096)),
   chapter: v.pipe(v.string(), v.maxLength(1000)),
 });
-const snapshot = v.strictObject({
+export const snapshot = v.strictObject({
   entries: v.pipe(v.array(deadlineSchema), v.minLength(1), v.maxLength(planLimit)),
   from: day,
   through: v.nullable(day),
@@ -21,27 +21,53 @@ const snapshot = v.strictObject({
 export type Deadline = v.InferOutput<typeof deadlineSchema>;
 export type SavedPlan = v.InferOutput<typeof snapshot>;
 
-function key(collectionId: string) {
-  return 'rezics:reading-plan:' + collectionId;
+const plans = v.pipe(v.record(id, snapshot), v.maxEntries(4096));
+const accountKey = (owner: string) => 'rezics:account-reading-plans:1:' + owner;
+const deviceKey = (collection: string) => 'rezics:reading-plan:' + collection;
+
+// Read the selected account only. A lost or invalid index must never look like deletions.
+export function accountPlans(owner: string): Record<string, SavedPlan> {
+  const raw = localStorage.getItem(accountKey(owner));
+  if (raw === null) return {};
+  const parsed = JSON.parse(raw);
+  const rows = v.parse(plans, parsed, { abortEarly: true });
+  if (Object.keys(parsed).length !== Object.keys(rows).length) throw new Error('Invalid plan shelf');
+  return rows;
 }
 
-export function savedPlan(collectionId: string) {
+export function currentPlan(owner: string | null, collectionId: string) {
+  if (owner !== null) return accountPlans(owner)[collectionId] ?? null;
+  const raw = localStorage.getItem(deviceKey(collectionId));
+  if (raw === null) return null;
+  if (raw.length > 200_000) throw new Error('Oversized reading plan');
+  return v.parse(snapshot, JSON.parse(raw));
+}
+
+export function savedPlan(owner: string | null, collectionId: string) {
   try {
-    const raw = localStorage.getItem(key(collectionId));
-    if (!raw || raw.length > 200_000) return;
-    const plan = v.parse(snapshot, JSON.parse(raw));
-    if (new Set(plan.entries.map((row) => row.id)).size === plan.entries.length) return plan;
+    const plan = currentPlan(owner, collectionId);
+    if (plan && new Set(plan.entries.map((row) => row.id)).size === plan.entries.length) return plan;
   } catch {
     // Local memory is optional. The public agenda and file still work.
   }
 }
 
-export function storePlan(collectionId: string, plan: SavedPlan | null) {
+export function storePlan(owner: string | null, collectionId: string, plan: SavedPlan | null) {
   try {
-    if (plan) localStorage.setItem(key(collectionId), JSON.stringify(v.parse(snapshot, plan)));
-    else localStorage.removeItem(key(collectionId));
+    if (owner !== null) {
+      const rows = accountPlans(owner);
+      if (plan) rows[collectionId] = plan;
+      else delete rows[collectionId];
+      if (Object.keys(rows).length) localStorage.setItem(accountKey(owner), JSON.stringify(v.parse(plans, rows)));
+      else localStorage.removeItem(accountKey(owner));
+    } else if (plan) {
+      const text = JSON.stringify(v.parse(snapshot, plan));
+      if (text.length > 200_000) return false;
+      localStorage.setItem(deviceKey(collectionId), text);
+    } else localStorage.removeItem(deviceKey(collectionId));
     return true;
-  } catch {
+  } catch (error) {
+    if (owner && error instanceof DOMException && error.name === 'QuotaExceededError') throw error;
     return false;
   }
 }

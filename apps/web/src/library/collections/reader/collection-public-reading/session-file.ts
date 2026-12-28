@@ -7,22 +7,25 @@ import { readSharedCollectionMember, type SharedCollectionMember } from './guide
 import { questionLimit, sessionNote, type Session, type SessionNote } from './session-notes';
 
 const format = 'https://rezics.com/formats/club-reading';
+export const portableReading = v.strictObject({
+  ...sessionNote.entries,
+  target: v.pipe(
+    sessionNote.entries.target,
+    v.check((value) => {
+      const [family, id, ...extra] = value.split('/');
+      return !extra.length && isCollectionTarget({ family, id });
+    }),
+  ),
+  chapter: v.pipe(
+    sessionNote.entries.chapter,
+    v.check((value) => !!value.trim() && !/[\r\n]/.test(value)),
+  ),
+});
 const fileSchema = v.strictObject({
   format: v.literal(format),
   version: v.literal(1),
   reading: v.strictObject({
-    ...sessionNote.entries,
-    target: v.pipe(
-      sessionNote.entries.target,
-      v.check((value) => {
-        const [family, id, ...extra] = value.split('/');
-        return !extra.length && isCollectionTarget({ family, id });
-      }),
-    ),
-    chapter: v.pipe(
-      sessionNote.entries.chapter,
-      v.check((value) => !!value.trim() && !/[\r\n]/.test(value)),
-    ),
+    ...portableReading.entries,
     question: v.optional(sessionNote.entries.question),
   }),
 });
@@ -57,8 +60,8 @@ export function readingSession(
   };
 }
 
-// Read just the anonymous public point. The file and the local answer never leave the browser.
-export async function currentSession({ collectionId, id }: Session, signal: AbortSignal) {
+// The anonymous check sends only the public guide and occurrence IDs.
+export async function currentSession({ collectionId, id }: Pick<Session, 'collectionId' | 'id'>, signal: AbortSignal) {
   try {
     const page = await readSharedCollectionMember({ data: { collectionId, memberId: id }, signal });
     const target = readingTarget(page.member.note);

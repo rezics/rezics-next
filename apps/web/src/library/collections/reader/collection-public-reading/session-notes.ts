@@ -1,7 +1,9 @@
 import * as v from 'valibot';
 import { deadlineSchema } from './reading-plan';
 
-const storageKey = 'rezics:club-readings:1';
+function storageKey(owner: string | null) {
+  return owner === null ? 'rezics:club-readings:1' : 'rezics:club-readings:1:' + owner;
+}
 export const questionLimit = 500;
 export const sessionNote = v.strictObject({
   ...deadlineSchema.entries,
@@ -20,9 +22,9 @@ export function sessionKey(row: Session) {
   return row.collectionId + '/' + row.id;
 }
 
-export function savedSessions(): SessionNote[] | undefined {
+export function savedSessions(owner: string | null): SessionNote[] | undefined {
   try {
-    const raw = localStorage.getItem(storageKey);
+    const raw = localStorage.getItem(storageKey(owner));
     if (raw === null) return [];
     if (raw.length > 750_000) return;
     const rows = v.parse(entries, JSON.parse(raw));
@@ -32,9 +34,14 @@ export function savedSessions(): SessionNote[] | undefined {
   }
 }
 
-/** Only an explicit single-session submission may change local text. */
-export function changeSession(session: Session, previous: SessionNote | undefined, next: SessionNote | null) {
-  const rows = savedSessions();
+/** Apply one exact occurrence only if the previous answer still matches. */
+export function changeSession(
+  owner: string | null,
+  session: Session,
+  previous: SessionNote | undefined,
+  next: SessionNote | null,
+) {
+  const rows = savedSessions(owner);
   if (!rows) return 'storage';
   const key = sessionKey(session);
   const current = rows.find((row) => sessionKey(row) === key);
@@ -52,9 +59,13 @@ export function changeSession(session: Session, previous: SessionNote | undefine
     keep.push(next);
   }
   try {
-    if (keep.length) localStorage.setItem(storageKey, JSON.stringify(v.parse(entries, keep)));
-    else localStorage.removeItem(storageKey);
-  } catch {
+    if (keep.length) {
+      const text = JSON.stringify(v.parse(entries, keep));
+      if (text.length > 750_000) return 'storage';
+      localStorage.setItem(storageKey(owner), text);
+    } else localStorage.removeItem(storageKey(owner));
+  } catch (error) {
+    if (owner && error instanceof DOMException && error.name === 'QuotaExceededError') throw error;
     return 'storage';
   }
   return 'saved';

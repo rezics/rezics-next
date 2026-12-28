@@ -1,9 +1,11 @@
 import { ArrowDown } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useMemo, useReducer, useState } from 'react';
+import { useAccountSync } from '../account-sync';
 import { chapterUpdateTarget } from '../books/reader/address';
 import { watchedReplies } from '../inbox/watched-replies';
 import { chapterWindowMarks, type ChapterMarks } from '../library/continue/chapter-marks';
+import { chapterMarkSync } from '../library/continue/chapter-mark-sync';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
 import { useOperationAdmission } from '../session/reader';
@@ -29,6 +31,10 @@ export function useChapterStatus(viewer: string | undefined, entries: Activity[]
   const hrefs =
     viewer && access === 'available' ? entries.filter((entry) => entry.chapter).map((entry) => entry.href) : [];
   const key = hrefs.length ? JSON.stringify([viewer, hrefs]) : '';
+  const owner = key ? viewer : undefined;
+  const adapter = useMemo(() => (owner ? chapterMarkSync(owner) : null), [owner]);
+  const [revision, received] = useReducer((n: number) => n + 1, 0);
+  useAccountSync(adapter, received);
   useLayoutEffect(() => {
     setStatus(undefined);
     if (!viewer || !key) return;
@@ -55,7 +61,7 @@ export function useChapterStatus(viewer: string | undefined, entries: Activity[]
       request?.abort();
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [viewer, key]);
+  }, [viewer, key, revision]);
   return status?.key === key ? status.marks : undefined;
 }
 

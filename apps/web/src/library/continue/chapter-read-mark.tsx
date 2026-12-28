@@ -2,12 +2,15 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { AccountSync, syncChanged, useSyncEnabled } from '../../account-sync';
 import type { BookChapterAddress } from '../../books/reader/source';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { useOperation, useSession } from '../application';
 import { chapterMarks, chapterMarkScope, chapterMarkTarget, type ChapterMark } from './chapter-marks';
+import { chapterMarkSync } from './chapter-mark-sync';
+import { syncedReadingCopy } from './reading-sync-copy';
 import { readingOrderStep } from './hosted-checkpoint-return';
 import { NextInOrder } from './reading-order-panel';
 
@@ -27,7 +30,7 @@ export function ChapterReadMark(props: Props) {
   const session = useSession();
   const admitted = useOperation('progress_session.list');
   if (!admitted || session.state !== 'signed-in' || session.subject !== props.viewer) return null;
-  return <Mark {...props} />;
+  return <Mark key={props.viewer} {...props} />;
 }
 
 function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, verify }: Props) {
@@ -44,6 +47,10 @@ function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, v
     [viewer, subjectId, publication.id, selection.bodyLanguage],
   );
   const chapter = useMemo(() => chapterMarkTarget(selection), [selection]);
+  const adapter = useMemo(() => chapterMarkSync(viewer), [viewer]);
+  const enabled = useSyncEnabled(viewer, 'chapter-marks');
+  const [revision, received] = useReducer((n: number) => n + 1, 0);
+  const seen = useRef(0);
 
   useLayoutEffect(() => {
     const load = async () => {
@@ -75,6 +82,16 @@ function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, v
 
   const stale = mark === 'stale';
   const retry = mark === 'storage' || mark === 'unavailable';
+  useLayoutEffect(() => {
+    if (seen.current === revision || !mark || pending || stale || retry) return;
+    const controller = new AbortController();
+    void chapterMarks(scope, [chapter], controller.signal).then((marks) => {
+      if (controller.signal.aborted || !isCurrent()) return;
+      seen.current = revision;
+      setMark(marks?.get(chapter.occurrence) ?? 'storage');
+    });
+    return () => controller.abort();
+  }, [revision, mark, pending, stale, retry, scope, chapter, isCurrent]);
   async function act() {
     if (!mark || request.current || !isCurrent()) return;
     if (stale) return refresh();
@@ -88,7 +105,9 @@ function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, v
       // A fresh changed body is actionable. A changed admission retires the action.
       if (result !== 'ready') return setMark(result === 'unavailable' ? 'unavailable' : 'stale');
       // Recovery observes the committed record first. Never replay an uncertain toggle.
-      const change = retry ? undefined : { chapter, read: mark !== 'read', current };
+      const change = retry
+        ? undefined
+        : { chapter, read: mark !== 'read', current, committed: () => syncChanged(viewer, 'chapter-marks') };
       const marks = await chapterMarks(scope, [chapter], controller.signal, change);
       if (current()) setMark(marks?.get(chapter.occurrence) ?? 'storage');
     } catch {
@@ -124,7 +143,7 @@ function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, v
             ) : (
               <>
                 {mark === 'changed' && <strong>{m.chapterqueue_changed({}, options)} · </strong>}
-                {m.readmark_hint({}, options)}
+                {enabled ? syncedReadingCopy[locale].reader : m.readmark_hint({}, options)}
               </>
             )}
           </span>
@@ -150,6 +169,9 @@ function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, v
             m.readmark_action({}, options)
           )}
         </Button>
+        <div className="min-w-0 basis-full empty:hidden">
+          <AccountSync adapter={adapter} onApplied={received} />
+        </div>
       </div>
       {step &&
         currentPick &&

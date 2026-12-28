@@ -148,6 +148,7 @@ import { openingRoutes } from '../openings/routes.ts';
 import { pathRoutes } from '../paths/routes.ts';
 import { templateRoutes } from '../templates/routes.ts';
 import { applicationDataRoutes } from '../application-data/routes.ts';
+import { accountSyncRoutes } from '../application-data/sync.ts';
 import { atlasExplorationRoutes } from '../application-data/atlas.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
 import { privateFileRoutes } from '../private-files/routes.ts';
@@ -1046,6 +1047,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   };
   applicationDataRoutes(app, applicationData);
   atlasExplorationRoutes(app, applicationData);
+  accountSyncRoutes(app, applicationData);
   footprintRoutes(app, {
     pool: dependencies.pool,
     clock,
@@ -1114,6 +1116,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof templateRoutes> &
   ReturnType<typeof applicationDataRoutes> &
   ReturnType<typeof atlasExplorationRoutes> &
+  ReturnType<typeof accountSyncRoutes> &
   ReturnType<typeof footprintRoutes> &
   ReturnType<typeof privateFileRoutes> &
   ReturnType<typeof profileContributionSearchRoutes> &

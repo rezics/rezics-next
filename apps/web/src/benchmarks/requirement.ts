@@ -1,6 +1,6 @@
 import { m } from '../paraglide/messages.js';
 import { readBenchmarks } from './api';
-import { evidenceStamp, type Requirement, type Sheet } from './decision-store';
+import { evidenceStamp, type Requirement, type Sheet } from './decision-data';
 import { releaseFindings } from './release-decision';
 import { href } from './shared';
 

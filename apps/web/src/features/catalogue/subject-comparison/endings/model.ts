@@ -10,6 +10,7 @@ export const limits = {
   choices: 2400,
   steps: 60,
   file: 512_000,
+  shelf: 2_500_000,
 };
 export const questions = ['together', 'mutual', 'single', 'rivalry', 'others', 'open'] as const;
 export const priorities = ['require', 'exclude', 'prefer', 'ignore'] as const;
@@ -89,7 +90,12 @@ const edition = v.pipe(
   ),
 );
 const candidate = v.pipe(
-  v.strictObject({ id, active: index, editions: v.pipe(v.array(edition), v.maxLength(limits.editions)) }),
+  v.strictObject({
+    id,
+    active: index,
+    editions: v.pipe(v.array(edition), v.maxLength(limits.editions)),
+    position: v.optional(index),
+  }),
   v.check(
     ({ active, editions }) =>
       (active === 0 || active < editions.length) &&
@@ -149,8 +155,16 @@ export function newEdition(guide: Guide): Edition {
 }
 
 export function readShelf(raw: string) {
-  if (raw.length > 2_500_000) throw new Error('Oversized shortlist');
-  return v.parse(shelf, JSON.parse(raw));
+  if (raw.length > limits.shelf) throw new Error('Oversized shortlist');
+  const value = v.parse(shelf, JSON.parse(raw));
+  // An insertion position survives deleting a different title. Concurrent additions tie by Subject ID.
+  let last = -1;
+  for (const row of value.titles) {
+    row.position ??= last + 1;
+    if (!Number.isSafeInteger(row.position)) throw new Error('Invalid title position');
+    last = row.position;
+  }
+  return value;
 }
 
 export function readGuide(raw: string): Portable {
