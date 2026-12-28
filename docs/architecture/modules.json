@@ -3367,7 +3367,7 @@
       "kind": "contract",
       "owner": "browser",
       "paths": ["packages/browser-contract/src/**"],
-      "publicEntries": ["@rezics/browser-contract/workspace"],
+      "publicEntries": ["@rezics/browser-contract/identity", "@rezics/browser-contract/workspace"],
       "allowedDependencies": [],
       "capabilities": ["browser-workspace-contract"]
     },

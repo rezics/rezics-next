@@ -1,4 +1,4 @@
-import { workspaceId } from '@rezics/browser-contract/workspace';
+import { workspaceId } from '@rezics/browser-contract/identity';
 import type { CompanionArea } from '@rezics/operations/account-sync';
 
 // Public unpacked-install identity. Publishing an existing store item must use its store key.

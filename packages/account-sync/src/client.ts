@@ -80,6 +80,7 @@ export class CompanionClient {
   #allowed = () =>
     typeof chrome !== 'undefined' &&
     !!chrome.runtime?.id &&
+    chrome.extension?.inIncognitoContext !== true &&
     location.origin === companionOrigins[this.product.area] &&
     !!chrome.permissions;
   #permission() {
