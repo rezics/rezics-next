@@ -1,7 +1,7 @@
 import { InvalidHostedStructureError } from './hosted-chapters-model.ts';
 import { sameHostedTarget, validateHostedTarget } from './hosted-target.ts';
 import { assertHostedRepin } from './hosted-version-target.ts';
-import { HOSTED_DEPTH_LIMIT } from './hosted-chapters-limits.ts';
+import { HOSTED_DEPTH_LIMIT } from './contract/hosted-chapters-limits.ts';
 import type { OrderedHostedPlacement, HostedChapterTarget } from './hosted-chapters-model.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import {

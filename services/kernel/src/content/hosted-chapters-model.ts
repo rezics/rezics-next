@@ -1,6 +1,5 @@
 import type { ContentReadDependencies } from './reads.ts';
 
-export { HOSTED_PLACEMENT_LIMIT, HOSTED_DEPTH_LIMIT, HOSTED_PAGE_LIMIT } from './hosted-chapters-limits.ts';
 export type HostedDependencies = ContentReadDependencies;
 export type HostedCommandContext = Readonly<{ idempotencyKey: string; deadline: number; requestId: string }>;
 /** The outline records an exact source revision. It never owns the bytes. */

@@ -3,8 +3,8 @@ import type { AccessClient, Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { RevisionPreconditionError } from './commands.ts';
 import { readHostedCursor, writeHostedCursor } from './hosted-chapters-cursor.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedDependencies,

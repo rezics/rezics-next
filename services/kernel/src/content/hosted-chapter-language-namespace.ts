@@ -1,6 +1,6 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { HOSTED_PAGE_LIMIT } from './hosted-chapters-limits.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import { validateHostedTarget } from './hosted-target.ts';
 import type { HostedChapterTarget } from './hosted-chapters-model.ts';
 import type { HostedLanguageBinding } from './hosted-chapter-language-store.ts';

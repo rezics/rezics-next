@@ -7,7 +7,7 @@ import {
   type ReviewContextCandidate,
 } from './review-context-eligibility.ts';
 import type { ContentReadDependencies } from './reads.ts';
-import type { FeedItem, FeedLaneCandidate, FeedQuestionAdmission, FeedQuestionSession } from './contract/feed.ts';
+import type { FeedItem, FeedLaneCandidate, FeedQuestionAdmission, FeedQuestionSession } from './contract/index.ts';
 
 type FeedQuestionDependencies = ContentReadDependencies;
 type SubjectReviewCandidate = Readonly<{ subjectId: string; threadId: string }>;

@@ -12,7 +12,8 @@ import {
 import { routeOf } from '../route/route.ts';
 import type { HostedLanguageSnapshotRow } from './hosted-chapter-languages.ts';
 import { prepareHostedTarget } from './hosted-chapters-disclosure.ts';
-import { HOSTED_PLACEMENT_LIMIT, type HostedChapterTarget, type HostedDependencies } from './hosted-chapters-model.ts';
+import { HOSTED_PLACEMENT_LIMIT } from './contract/hosted-chapters-limits.ts';
+import { type HostedChapterTarget, type HostedDependencies } from './hosted-chapters-model.ts';
 import { sameHostedTarget } from './hosted-target.ts';
 import type { ReadContext } from './model.ts';
 import { ContentNotFoundError } from './command-errors.ts';

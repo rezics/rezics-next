@@ -14,8 +14,8 @@ import {
   type NativePostMetadata,
   type RetainContentRead,
 } from './reads.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedDependencies,

@@ -2,7 +2,7 @@ import type { BookFeedRead } from '@rezics/composition';
 import { parseFilter, type FilterDocument } from '@rezics/filter';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { listHostedChapterReleases, readHostedBookSerialStarts } from '../content/index.ts';
-import { HOSTED_PAGE_LIMIT } from '../content/hosted-chapters-limits.ts';
+import { HOSTED_PAGE_LIMIT } from '../content/contract/hosted-chapters-limits.ts';
 import { withQueryAccounting } from '../database/pool.ts';
 import { taggedDataBytes } from '../database/statement-bytes.ts';
 import { ProblemError } from '../http/problem-error.ts';

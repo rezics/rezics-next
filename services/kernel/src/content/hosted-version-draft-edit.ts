@@ -14,7 +14,7 @@ import {
   selectVersionedOutlineSequenceNodes,
   spliceVersionedOutlineSequence,
 } from './versioned-outline-sequence.ts';
-import { HOSTED_DEPTH_LIMIT } from './hosted-chapters-model.ts';
+import { HOSTED_DEPTH_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
   HostedVersionDraftMoveError,
   type HostedVersionDraftMoveAncestor,

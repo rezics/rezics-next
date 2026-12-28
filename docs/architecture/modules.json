@@ -957,7 +957,10 @@
       "kind": "contract",
       "owner": "content",
       "paths": ["services/kernel/src/content/contract/**"],
-      "publicEntries": ["services/kernel/src/content/contract/index.ts"],
+      "publicEntries": [
+        "services/kernel/src/content/contract/hosted-chapters-limits.ts",
+        "services/kernel/src/content/contract/index.ts"
+      ],
       "allowedDependencies": ["definitions", "kernel-library-contract", "kernel-semantic-contract"],
       "capabilities": ["content-vocabulary"]
     },
@@ -1546,6 +1549,7 @@
         "filter",
         "geo-contract",
         "kernel-access",
+        "kernel-content-contract",
         "kernel-geo",
         "kernel-history-application",
         "kernel-history-contract",

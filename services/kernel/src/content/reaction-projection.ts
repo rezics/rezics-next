@@ -7,7 +7,7 @@ import { WORK_QUEUES } from '../work/queues.ts';
 import readTargetOwner from './reaction-count-owner.sql';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, REACTION_KINDS, type ContentEventData } from './events.ts';
-import { isEnabledContentVote } from './contract/bounds.ts';
+import { isEnabledContentVote } from './contract/index.ts';
 import readSql from './reaction-count-read.sql';
 import contributionUpsert from './reaction-contribution-upsert.sql';
 import readBaseline from './reaction-projection-baseline.sql';

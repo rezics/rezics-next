@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import { memoizedValue } from '../memoized.ts';
-import { HOSTED_PAGE_LIMIT } from './hosted-chapters-limits.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import { HostedIdSchema, HostedLanguageKeySchema } from './hosted-chapters-schemas.ts';
 
 const closed = { additionalProperties: false } as const;
