@@ -33,6 +33,14 @@ may see your entries. A view hides rows on screen only. A full backup keeps all 
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
 
+## Compare five returned ballots
+
+Download the [shortlist](panel/shortlist.rezics-board.json) and the five files in
+[the panel exercise](../../docs/research/product-visits/opportunitytrials.md#decide-whether-to-discuss-a-third-slot).
+Open the shortlist in Rank. In **Challenge → Group comparison**, add all five returns.
+Keep your own answer off. Compare two places with three. A tie can disagree with a
+preference even when nobody prefers the opposite order.
+
 ## Try a repeated observation
 
 Use [a plot record](plot.txt) for two garden trials, [a tasting note](tasting.txt) for

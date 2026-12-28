@@ -72,12 +72,13 @@ and [another revises between readers](https://www.reddit.com/r/selfpublish/comme
 for one book and up to three readers free.
 An indie author can send [individual review copies](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter)
 privately through an agreed channel. In the [feedback table](../../../examples/opportunities/beta-notes.research-table.json)
-keep separate rows per scene, version and reader code. Compare both returns against the
-unchanged saved chapter before saving edits. A return for an older saved version is
+keep separate rows per scene, version and reader code. When readers received the same
+version, review both returns before saving edits. A return for an older saved version is
 [rejected](../../../apps/web/src/studio/manuscript-review-file.ts). Carry suggestions forward
 manually after checking the new paragraph. A fingerprint cannot identify the reviewer.
 
-Compare with the free plan on two readers, two versions and one paragraph that moved. Does the author discover the
+Compare with the free plan on [two versions and one paragraph that moved](../product-visits/opportunitytrials.md#check-a-late-correction).
+Does the author discover the
 old suggestion before applying it and reopen unresolved feedback for the next round?
 If recruiting readers or controlling distribution dominates, this is the wrong product.
 

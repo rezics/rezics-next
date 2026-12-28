@@ -30,7 +30,9 @@ comparison supplies no vote. Exchange up to 16 files manually.
 The [same organizer](https://github.com/pretalx/pretalx/issues/2222#issuecomment-3631023836)
 says a median would have fixed the ranking. Two reviewers who score A and B as 3 and 2,
 then 1 and 0, agree on order. Rank will see no dispute between those talks.
-Time a chair finding two genuine reversals against the existing median shortlist.
+Try [five ballots and a contested third slot](../product-visits/opportunitytrials.md#decide-whether-to-discuss-a-third-slot).
+With two slots, the median suffices. With three, time a chair finding the reversal
+against opening the original scores. Count a tie mistaken for opposition as an error.
 Reject this approach if the chair needs score variance or verified reviewers. [Sessionize](https://sessionize.com/playbook/evaluation-modes-explained)
 already offers comparative review. Its [event pricing](https://sessionize.com/pricing/)
 is free for qualifying free community events and US$499 plus tax per professional event.
