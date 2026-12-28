@@ -2,8 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { withReviewDeadline } from '../../settings/managed-read-deadline';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
-import { moderationDirectoryPage } from '../../moderation/workbench-queue/directory';
-import { nativeModerationDirectory } from '../../moderation/workbench-queue/native-directory';
+import { readInitialModerationDirectory } from '../../moderation/workbench-queue/initial-directory';
 import { readCurrentExposure } from '../../platform/exposure/data';
 import { readPermissionsDuty } from '../permissions/eligibility';
 import { readAuditDuty } from '../audit/eligibility';
@@ -36,11 +35,7 @@ async function directoryDuty(
   const unavailable = { state: 'unavailable' } as const;
   const denied = { state: 'denied' } as const;
   try {
-    const response = await withReviewDeadline(
-      (deadline) => nativeModerationDirectory(client, authorization, deadline)({ limit: 20 }),
-      signal,
-    );
-    const page = moderationDirectoryPage(response);
+    const page = await readInitialModerationDirectory(client, authorization, (read) => withReviewDeadline(read, signal));
     if (page.state === 'denied') return { moderation: denied, catalogue: denied };
     if (page.state !== 'ready') return { moderation: unavailable, catalogue: unavailable };
     const validUntil = Date.parse(page.validUntil);
