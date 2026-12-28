@@ -1,0 +1,17 @@
+import { routedIdPattern } from '../../paths/address';
+
+const id = new RegExp('^' + routedIdPattern + '$');
+export type FicStart = { subject?: string; character?: string; post?: string; realm?: string; task?: 'transfer' };
+const pins = ['subject', 'character', 'post', 'realm'] as const;
+
+/** At most one public selector. Never carry a reader, a private item, a source link or a filter in a URL. */
+export function ficAddress(search: Record<string, unknown>): ({ view: 'fic' } & FicStart) | undefined {
+  const keys = Object.keys(search).filter((key) => key !== 'view');
+  if (search.view !== 'fic' || keys.length > 1) return;
+  if (!keys.length) return { view: 'fic' };
+  if (keys[0] === 'task' && search.task === 'transfer') return { view: 'fic', task: 'transfer' };
+  for (const key of pins) {
+    const value = search[key];
+    if (keys[0] === key && typeof value === 'string' && id.test(value)) return { view: 'fic', [key]: value };
+  }
+}

@@ -4,7 +4,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowUpRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { csrfHeaders } from '../../session/browser-state';
 import { threadLocation } from '../../threads/thread-href';
@@ -13,24 +13,35 @@ import { ficCopy } from './copy';
 import { ficNotice } from './notice-lookup';
 import { sourceCopy } from './source-copy';
 
-export function FicDestination({ source }: { source: string }) {
+export function FicDestination({
+  source,
+  primary = false,
+  children,
+}: {
+  source: string;
+  primary?: boolean;
+  children?: ReactNode;
+}) {
   const text = sourceCopy[getLocale()];
   if (!isFicSource(source)) return <p role="alert">{text.bad}</p>;
   return (
     <div className="grid min-w-0 justify-items-start gap-1">
-      <a
-        className={buttonVariants({
-          variant: 'outline',
-          className: 'ui-control h-auto max-w-full py-2 whitespace-normal',
-        })}
-        href={source}
-        target="_blank"
-        rel="noopener noreferrer"
-        referrerPolicy="no-referrer"
-      >
-        {text.open}
-        <ArrowUpRight aria-hidden className="size-4" />
-      </a>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <a
+          className={buttonVariants({
+            variant: primary ? 'default' : 'outline',
+            className: 'ui-control h-auto max-w-full py-2 whitespace-normal',
+          })}
+          href={source}
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerPolicy="no-referrer"
+        >
+          {text.open}
+          <ArrowUpRight aria-hidden className="size-4" />
+        </a>
+        {children}
+      </div>
       <bdi className="text-sm wrap-anywhere" dir="ltr">
         {source}
       </bdi>

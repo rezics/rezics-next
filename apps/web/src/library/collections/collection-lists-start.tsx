@@ -1,7 +1,9 @@
 import { planCopy } from './plan/copy';
+import { ficEntryCopy } from '../fic/entry-copy';
+import { ficEntry } from '../fic/discovery/entry';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Link2, ListChecks, Plus } from 'lucide-react';
+import { BookOpenText, Link2, ListChecks, Plus } from 'lucide-react';
 import { useId, useRef, useState, type Ref } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useOperationAdmission } from '../../kernel/exposure';
@@ -123,13 +125,22 @@ export function ListsStart({
           <OpenReadingLink />
         </div>
       )}
-      <a
-        className="ui-control-sm inline-flex items-center gap-2 text-sm font-medium hover:underline"
-        href={'/' + locale + '/collections?view=plan'}
-      >
-        <ListChecks className="size-4" aria-hidden />
-        {planCopy[locale].plan}
-      </a>
+      <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1">
+        <a
+          className="ui-control-sm inline-flex items-center gap-2 text-sm font-medium hover:underline"
+          href={'/' + locale + '/collections?view=plan'}
+        >
+          <ListChecks className="size-4" aria-hidden />
+          {planCopy[locale].plan}
+        </a>
+        <a
+          className="ui-control-sm inline-flex items-center gap-2 text-sm font-medium hover:underline"
+          href={ficEntry(locale)}
+        >
+          <BookOpenText className="size-4" aria-hidden />
+          Fic · {ficEntryCopy[locale].task}
+        </a>
+      </div>
       <SavedReadings />
     </header>
   );

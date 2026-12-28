@@ -31,6 +31,11 @@ export function isFicSource(value: string): boolean {
   return ficSourceLink(value) === value;
 }
 
+/** Connect transfers one reviewed address, without a page title, login, tab identifier or reader. */
+export function ficLinkFile(source: string): { format: 'rezics-fic-link-v1'; source: string } | undefined {
+  if (isFicSource(source)) return { format: 'rezics-fic-link-v1', source };
+}
+
 /** Public author notices are separate from readers' private bookmarks. Each edition needs its own review. */
 export type FicSourceNotice = {
   source: string;

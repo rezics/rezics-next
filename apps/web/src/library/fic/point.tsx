@@ -1,13 +1,16 @@
 import type { FicPoint } from '@rezics/operations/fic';
+import { EntityPicker } from '@rezics/ui/entity-picker';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { coverSrc } from '../../media/cover-src';
 import { type Locale, getLocale } from '../../paraglide/runtime.js';
 import { lookupSubjectPreviews } from '../../subject/preview-lookup';
-import { ProgressPicker, type ProgressPickerSubject } from '../activity/progress/progress-picker';
+import { searchSubjectChoices, type SubjectChoice } from '../../subject/choice-search';
 import { ficCopy } from './copy';
+import { useFic } from './visit';
 
 export function formatFicPoint(point: FicPoint, locale: Locale) {
   const number = point.chapter.toLocaleString(locale);
@@ -63,17 +66,23 @@ export function FicChoice<Value extends string>({
 export function FicSubjects({
   label,
   ids,
-  multiple,
+  characters,
   onChange,
   disabled,
 }: {
   label: string;
   ids: readonly string[];
-  multiple?: boolean;
+  characters?: boolean;
   onChange: (ids: string[]) => void;
   disabled?: boolean | undefined;
 }) {
-  const [known, setKnown] = useState<ProgressPickerSubject[]>([]);
+  const { shelf } = useFic();
+  const [known, setKnown] = useState<SubjectChoice[]>([]);
+  const search = useCallback(
+    (text: string, signal: AbortSignal) =>
+      searchSubjectChoices(text, signal, characters ? 'wd:Q95074' : undefined, shelf.isCurrent),
+    [shelf, characters],
+  );
   const selection = ids.join(',');
   useEffect(() => {
     if (!selection) return;
@@ -81,7 +90,7 @@ export function FicSubjects({
     const keys = selection.split(',');
     void lookupSubjectPreviews(keys, controller.signal)
       .then((previews) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || !shelf.isCurrent()) return;
         setKnown((before) =>
           keys.flatMap((id) => {
             const item = previews.get(id);
@@ -94,11 +103,13 @@ export function FicSubjects({
         /* The user can still unlink or replace an unavailable choice. */
       });
     return () => controller.abort();
-  }, [selection]);
+  }, [selection, shelf]);
   return (
     <div className="grid min-w-0 gap-1">
       <span className="font-medium">{label}</span>
-      <ProgressPicker
+      <EntityPicker
+        search={search}
+        src={coverSrc}
         label={label}
         value={ids.map(
           (id) =>
@@ -111,7 +122,8 @@ export function FicSubjects({
             },
         )}
         onValueChange={(next) => {
-          const selected = multiple ? next.slice(0, 16) : next.slice(-1);
+          if (!shelf.isCurrent()) return;
+          const selected = characters ? next.slice(0, 16) : next.slice(-1);
           setKnown(selected);
           onChange(selected.map((item) => item.id));
         }}

@@ -1,0 +1,146 @@
+import type { FicDraft, FicItem, FicPoint } from '@rezics/operations/fic';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useCallback } from 'react';
+import { within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../.storybook/react-start';
+import { ficSocial, prepareFicCommunity, savedSuggestion } from '../../kernel/fake/a-fic-community';
+import { prepareFicShelf } from '../../kernel/fake/fic';
+import { fileCopy } from '../../library/fic/file-copy';
+import { readCopy } from '../../library/fic/read-copy';
+import { getLocale } from '../../paraglide/runtime.js';
+import { PageStory } from '../page';
+
+type Scenario = 'reader' | 'guest' | 'empty' | 'conflict' | 'lost' | 'long' | 'withdrawn' | 'transfer';
+const point = (chapter: number): FicPoint => ({ version: 'Harbour letters · Book one', unit: 'chapter', chapter });
+function records(): FicItem[] {
+  const day = new Date().toISOString().slice(0, 10);
+  function record(n: number, draft: FicDraft): FicItem {
+    const stamp = day + 'T' + String(19 - n).padStart(2, '0') + ':00:00.000Z';
+    return {
+      ...draft,
+      id: '01a4b700-1000-7000-8000-' + String(30000 - n).padStart(12, '0'),
+      createdAt: stamp,
+      updatedAt: stamp,
+      revision: 1,
+    };
+  }
+  return [
+    record(0, {
+      label: 'Letters from the harbour',
+      author: 'River Lin',
+      version: 'English translation',
+      fandom: 'Harbour letters',
+      readings: [{ status: 'reading', chapter: 4, startedAt: day }],
+      chapters: 9,
+      words: 12800,
+      reason: 'A quiet story about two friends who learn to write to each other again.',
+      language: 'English',
+      note: 'Come back to the lighthouse scene.',
+      characters: ['Lin', 'Shen'],
+      relationship: 'Lin & Shen',
+      warnings: [],
+      completion: 'complete',
+      tags: ['friendship', 'letters'],
+      source: 'https://stories.example/letters-from-the-harbour',
+    }),
+    record(1, {
+      label: 'A dry place in the rain',
+      author: 'June',
+      waiting: point(8),
+      canon: point(8),
+      language: 'English',
+      warnings: [],
+      words: 4200,
+      completion: 'complete',
+    }),
+    record(2, {
+      label: 'The missing lighthouse',
+      version: 'Illustrated',
+      waiting: point(12),
+      canon: point(8),
+      tags: ['reunion'],
+    }),
+    record(3, {
+      label: 'A message from the lighthouse',
+      waiting: point(8),
+      canon: { version: 'Harbour letters · Animation', unit: 'episode', chapter: 8 },
+    }),
+    record(4, {
+      label: 'Under the railway bridge',
+      language: 'French',
+      relationship: 'Shen / Lin',
+      warnings: ['Loss'],
+      author: 'F. Lai',
+      readings: [
+        { startedAt: '2024-12-27', finishedAt: '2024-12-28', status: 'finished', chapter: 5 },
+        { startedAt: day, finishedAt: day, status: 'finished', chapter: 5, note: 'Read aloud together.' },
+      ],
+    }),
+    savedSuggestion(7),
+  ];
+}
+
+function Screen({ scenario }: { scenario: Scenario }) {
+  const prepare = useCallback(() => {
+    const close = prepareStoryServerRequests();
+    const release = prepareFicCommunity(scenario === 'withdrawn' ? 'withdrawn' : undefined);
+    const items = scenario === 'empty' ? [] : records();
+    if (scenario === 'long')
+      for (let i = 0; i < 21; i++) {
+        items.push({
+          ...items[0]!,
+          id: '01a4a600-1000-7000-8000-' + String(i + 1).padStart(12, '0'),
+          label: 'The letters we forgot to send · ' + (i + 1),
+          version: 'Translation',
+          readings: [],
+        });
+      }
+    const done = prepareFicShelf(items, scenario === 'lost' || scenario === 'conflict' ? scenario : undefined);
+    return () => {
+      done();
+      release();
+      close();
+    };
+  }, [scenario]);
+  const path = '/collections?view=fic' + (scenario === 'transfer' ? '&task=transfer' : '');
+  return scenario === 'guest' ? (
+    <PageStory path={path} visitor="Signed Out" prepareFixture={prepare} />
+  ) : (
+    <PageStory
+      path={path}
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={ficSocial.reader}
+      prepareFixture={prepare}
+    />
+  );
+}
+const meta = {
+  title: 'Pages/Lists/Fic/Reading',
+  component: Screen,
+  parameters: { layout: 'fullscreen' },
+  play: async ({ canvasElement, args }) => {
+    if (args.scenario === 'guest') return;
+    const target =
+      args.scenario === 'transfer'
+        ? fileCopy[getLocale()].take
+        : args.scenario === 'empty'
+          ? readCopy[getLocale()].start
+          : 'Letters from the harbour';
+    await within(canvasElement).findByRole(
+      args.scenario === 'transfer' || args.scenario === 'empty' ? 'heading' : 'button',
+      { name: target },
+      { timeout: 15000 },
+    );
+  },
+} satisfies Meta<typeof Screen>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const Today: Story = { args: { scenario: 'reader' } };
+export const FirstVisit: Story = { args: { scenario: 'empty' } };
+export const InThisBrowser: Story = { args: { scenario: 'guest' } };
+export const ReadingAcrossPages: Story = { args: { scenario: 'long' } };
+export const ChangedInAnotherTab: Story = { args: { scenario: 'conflict' } };
+export const SaveInterrupted: Story = { args: { scenario: 'lost' } };
+export const AfterLeaving: Story = { args: { scenario: 'withdrawn' } };
+export const FromConnect: Story = { args: { scenario: 'transfer' } };
