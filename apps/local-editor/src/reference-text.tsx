@@ -25,7 +25,9 @@ function useHeading(source: string, fragment: string) {
           setMatch({ line, message: 'Similar heading on line ' + line });
         } else {
           setMatch({
-            message: hits.length ? hits.length + ' possible headings. Search to check.' : 'No matching heading. Search to check.',
+            message: hits.length
+              ? hits.length + ' possible headings. Search to check.'
+              : 'No matching heading. Search to check.',
           });
         }
       };
@@ -60,8 +62,13 @@ export function ReferenceText({ source, fragment }: { source: string; fragment: 
   const search = result?.query === query ? result : undefined;
   const count = search?.total ?? 0;
   const at = useMemo(() => search?.page(active, 1)[0], [search, active]);
-  const selection = at !== undefined ? { from: at, to: at + query.length } : !query && heading?.line ? doc.line(heading.line) : undefined;
-  const label = fragment ? heading?.message ?? 'Checking headings…' : 'Read-only text';
+  const selection =
+    at !== undefined
+      ? { from: at, to: at + query.length }
+      : !query && heading?.line
+        ? doc.line(heading.line)
+        : undefined;
+  const label = fragment ? (heading?.message ?? 'Checking headings…') : 'Read-only text';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">

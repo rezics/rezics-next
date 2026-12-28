@@ -18,8 +18,44 @@ keep the whole manuscript on your computer.
 3. Choose **Save** to update the file or **Save As** to create a copy. Pick a new name
    for a copy. Save As leaves existing files alone.
 
-In a narrow window, open **File** for **New**, **Open** and **Save As**.
+In a narrow window, open **File** for **New**, **Open**, **File links** and **Save As**.
 **Save** stays on the toolbar.
+
+## Read a linked file
+
+Keep your draft open while you check another Markdown file. For example,
+extract a [notebook reading copy](../personal/knowledge.md#take-selected-notebook-pages-with-you)
+and open the parent page. You can leave a sentence selected while reading.
+
+1. Choose **File links** or press **Ctrl+Shift+L** (**Command+Shift+L** on
+   macOS). Filter by label, path or heading, then press **Enter**. In Live
+   Preview, the file button after a paragraph reviews its links directly.
+2. Read the path relative to the folder containing the draft. In
+   `[West](../West%20Bay/Index.md#Night%20watch)`, go up one folder, then
+   look in **West Bay** for **Index.md**. Use **Choose file** and check
+   the folder in the system picker. A different filename stops the read.
+   The editor cannot verify the folder. Two files can have the same name
+   and heading. Use **Choose again** to correct a mistake or refresh the copy.
+3. Read the chosen text or use **Find in chosen file**. Press **Enter** for
+   the next match or **Shift+Enter** for the previous one. Clear the search
+   to revisit a unique heading suggestion. A fragment such as `Night%20watch`
+   suggests a heading by title, ignoring case and allowing hyphens for spaces.
+   Missing or repeated headings leave the choice to you.
+4. Choose **Back to draft** or press **Esc** to drop the copy and return
+   to your writing. The file, selection, undo history and any external
+   change warning stay in place. Use **Open** separately to edit another file.
+
+The list shows relative Markdown links in the current preview range,
+20 at a time. Only the first 64 linked text blocks get inline buttons.
+In long manuscripts, move to another excerpt or place the cursor near
+the link in Source. A code fence outside that excerpt can change how
+Markdown is interpreted. Check Source if a result looks unexpected.
+Web addresses, absolute paths, images and code examples in the parsed
+range stay outside the list. Use forward slashes and explicit `.md` or
+`.markdown` names. Paths with queries, ambiguous percent escapes or encoded
+separators are omitted. The picker reads one UTF-8 Markdown file up to
+1 MiB. Text is read-only and paged. Its links and images are inert.
+See [two folders with the same Index](../../research/product-visits/linkedfile.md).
 
 ## Find a scene
 
