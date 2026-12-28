@@ -10,7 +10,7 @@ import { candidateContext } from './candidate-context';
 import type { WorkOccurrence } from './work-connection-model';
 
 export const sceneUses = 'in:rezics:usesMusic';
-const musicUsed = 'out:rezics:usesMusic';
+export const musicUsed = 'out:rezics:usesMusic';
 export const sceneFragment = '#work-parts?' + new URLSearchParams({ stream: musicUsed });
 
 // A links cursor belongs to the recording. Only the holder and assertion can identify its forward placement.
