@@ -37,6 +37,31 @@ Create with `knowledge_memo_create` using `markdown` and a fresh `key`. For late
 `knowledge_memo_trash` with `trashConfirmed: true`. For recovery, list with `state: "trashed"`,
 use that version in `knowledge_memo_restore` within 30 days and read back the restored memo.
 
+### Follow a private memo reference
+
+To find what a correction cites, call `knowledge_memo_search` with
+`relations: {memoId, direction: "outgoing"}`. On the earlier memo, use `"incoming"` to find
+the corrections. Only `limit` and `cursor` can accompany `relations`. Read `relations.items`
+for each `relationId` and current `memo` summary. The top-level `items` stays empty.
+An unavailable target gives `memo: null`. Unavailable sources are omitted, so continue with
+the same selection and limit even if a whole page is empty. Stop at `next: null`.
+Compare `relations.versionId` with the selected memo's current version. Restart after a
+change or to see new incoming references, which can arrive without changing that version.
+
+Use `knowledge_memo_read` to review the current saved versions. Keep the selected IDs even if
+two reports have identical text and dates. With a draft grant and the owner's approval for this
+change, use `knowledge_memo_revise` with a fresh `key`, the **source** `memoId` and
+`expectedVersionId`, `relationConfirmed: true` and just one change.
+
+- Add `relation: {add: targetMemoId, expectedTargetVersionId}` using the reviewed target version.
+  The reference follows later edits. It grants no access and creates no reverse reference.
+- Remove `relation: {remove: relationId}` using the exact selected reference, even for an
+  unavailable target. From an incoming row, use its `memo.memoId` and `memo.versionId` as the
+  source. The separate `link` field addresses Subject slots.
+
+Refresh the source's outgoing references to verify the change. Its version advances and the
+writing revision stays the same. On a stale version, review the selection again before writing.
+
 ## Prepare a note
 
 `knowledge_prepare` renders Markdown and appends typed citations locally. A local preview checks the
