@@ -218,14 +218,16 @@ original command. [Why these choices differ](../research/product-visits/leavecop
 
 ## Open and compare the right Copies
 
-An empty Subject selector means all Copies. Otherwise it must be a UUID. The opaque page cursor is at
-most 2,048 characters. A malformed selector or page position keeps the URL and performs no Copy or
-Subject read. Correct or clear it with an explicit GET. A new selector starts on page one. Correcting
+The [Work or edition picker](../products/personal/library.md#record-something-you-have) selects one
+exact Subject. An empty or omitted selector includes all Subjects matching the other filters.
+Catalogue suggestions can include items without a Copy. The opaque page cursor is at most 2,048
+characters. A malformed Subject UUID or page position keeps the URL and performs no Copy or Subject
+read. Correct or clear it with an explicit GET. A new selector starts on page one. Correcting
 or restarting a page position preserves the valid Subject. A native invalid-cursor response permits
 one first-page retry using the same Subject and credentials, with a visible restart notice.
 
-The inventory uses the client’s `filterOptions` when available and keeps filters visible for an address
-with a kind or status. Detail, editing and recovery preserve the selected Subject. A list denial on the
+The inventory uses the client’s `filterOptions` when available and shows applied filters beside the results.
+Detail, editing and recovery preserve the selected Subject. A list denial on the
 current address retires the displayed inventory and inspection. Preserve any unresolved command.
 An unavailable detail has its own refusal and recovery. [Visit rules](visits.md#destinations-and-actions)
 apply to read permissions, identity changes and retries.

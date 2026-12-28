@@ -1243,9 +1243,7 @@ export function CopyRow({
               />
             ) : null}
 
-            {copy.purchase ? (
-              <p className="text-sm text-muted-foreground">{copyPurchaseLabel(copy.purchase)}</p>
-            ) : null}
+            {copy.purchase ? <p className="text-sm text-muted-foreground">{copyPurchaseLabel(copy.purchase)}</p> : null}
             {copy.acquiredOn || copy.disposedOn ? (
               <div className="flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
                 {copy.acquiredOn ? (
@@ -1699,7 +1697,7 @@ function LoadedCopiesPage({
   const filteredLabel =
     selectedSubject?.label ?? page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
   const filteredName = filteredLabel ? displayLibraryTitle(filteredLabel, locale()) : undefined;
-  const filteredTitle = filteredName?.text;
+  const filteredTitle = filteredName?.text === page.subjectId ? undefined : filteredName?.text;
   const predicateFilters: ReactNode[] = [];
   if (page.platformId)
     predicateFilters.push(
@@ -1765,7 +1763,7 @@ function LoadedCopiesPage({
       <PersonalToolReturn />
       <header className="flex flex-wrap items-center justify-between gap-4 pb-2">
         <div className={cn('flex min-w-0 flex-1 items-center gap-4', page.subjectId && 'basis-60')}>
-          {selectedSubject && (
+          {selectedSubject && filteredTitle && (
             <div className="w-20 shrink-0 sm:w-24">
               <SubjectCover subject={selectedSubject} ratio={rowRatio([selectedSubject])} size="fill" priority />
             </div>
@@ -1790,6 +1788,12 @@ function LoadedCopiesPage({
                 m.library_copy_heading()
               )}
             </PageHeading>
+            {page.subjectId && !filteredTitle && page.inventoryState !== 'forbidden' ? (
+              <p className="text-sm text-muted-foreground">
+                {m.library_copy_edition()} · {m.library_subject_unavailable()}{' '}
+                <ResourceIdentifier value={page.subjectId} label={m.library_copy_edition()} />
+              </p>
+            ) : null}
             {scopeEmpty && <p className="text-muted-foreground">{m.library_copy_filtered_empty()}</p>}
           </div>
         </div>
@@ -1894,7 +1898,7 @@ function LoadedCopiesPage({
       {failure ? (
         <p role="alert">{failure === 'unsupported' ? m.library_copy_unsupported() : m.library_copy_failure()}</p>
       ) : null}
-      {page.subjectId && !page.inventoryState && !page.profile?.kinds.length && failure !== 'unsupported' ? (
+      {filteredTitle && !page.inventoryState && !page.profile?.kinds.length && failure !== 'unsupported' ? (
         <p role="status" className="text-muted-foreground">
           {m.library_copy_unsupported()}
         </p>
@@ -1902,17 +1906,11 @@ function LoadedCopiesPage({
       <noscript>
         {page.inventoryState === 'forbidden' ? null : <CopiesFallback page={page} csrfToken={page.csrfToken} />}
       </noscript>
-      {page.filterOptions ||
-      page.platformId ||
-      page.kind ||
-      page.status ||
-      page.location !== undefined ||
-      page.locationState ? (
+      {page.inventoryState !== 'forbidden' ? (
         <Exposure operation="copy.list">
           <NativeDisclosure
             open={
               !!page.inventoryState ||
-              predicateFilters.length > 0 ||
               page.filterOptions?.kinds.state === 'unavailable' ||
               page.filterOptions?.statuses.state === 'unavailable'
             }
@@ -1925,6 +1923,7 @@ function LoadedCopiesPage({
           >
             <CopyInventoryFilters
               subjectId={page.subjectId}
+              subjectTitle={filteredTitle ? <bdi lang={filteredName?.lang}>{filteredTitle}</bdi> : null}
               kind={page.kind ?? null}
               status={page.status ?? null}
               shelf={locationSearch}

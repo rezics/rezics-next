@@ -58,6 +58,17 @@ same book and your reading plans stay in place.
 3. Add a location, a platform or a private account nickname if useful. Leave passwords out.
 4. Record a second copy separately. A paper copy lent to a friend can coexist with your ebook.
 
+To find one release again, open **Copies → Filters → Work or edition**. Search the
+catalogue by title or paste a REZICS link or ID. Choose the exact release and
+**Apply copy filters**. A shelf or platform can have an empty page with **More**
+still available. Check the location and note on each copy before replacing a
+missing map or manual.
+
+To switch releases, use **Clear selection** under **Work or edition**, choose
+another release and apply. If a title is unavailable, its ID keeps your place.
+**All copies** removes just the title. **Reset copy filters** keeps the title
+and clears the rest.
+
 To remember which copies you bought, open **More → How I got this copy (private)** while adding
 or editing a copy. Choose **I bought it** or **I got it another way**. Choose **Not recorded**
 to leave the question open or clear an earlier answer.
