@@ -7415,6 +7415,7 @@
   "notes_unchecked_add": "加入回顾",
   "notes_unchecked_busy": "请先完成或暂存草稿，再打开任务。",
   "notes_unchecked_changed": "选择后有更新",
+  "notes_unchecked_hidden": "这条随记含有隐藏或不支持的文本，无法预览任务。",
   "notes_unchecked_none": "此版本没有任务清单。",
   "notes_unchecked_previous": "上一组任务",
   "notes_unchecked_next": "下一组任务",

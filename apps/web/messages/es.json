@@ -7415,6 +7415,7 @@
   "notes_unchecked_add": "Añadir a la revisión",
   "notes_unchecked_busy": "Termina o aparta el borrador para abrir una tarea.",
   "notes_unchecked_changed": "Cambios desde la selección",
+  "notes_unchecked_hidden": "Esta nota contiene texto oculto o no compatible. No se pueden previsualizar las tareas.",
   "notes_unchecked_none": "Esta versión no tiene lista de tareas.",
   "notes_unchecked_previous": "Tareas anteriores",
   "notes_unchecked_next": "Tareas siguientes",

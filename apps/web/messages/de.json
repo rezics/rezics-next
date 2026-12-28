@@ -7415,6 +7415,7 @@
   "notes_unchecked_add": "Zur Prüfung hinzufügen",
   "notes_unchecked_busy": "Schließe den Entwurf ab oder lege ihn beiseite, um eine Aufgabe zu öffnen.",
   "notes_unchecked_changed": "Seit der Auswahl geändert",
+  "notes_unchecked_hidden": "Diese Notiz enthält verborgenen oder nicht unterstützten Text. Die Aufgabenvorschau ist nicht verfügbar.",
   "notes_unchecked_none": "Diese Version enthält keine Checkliste.",
   "notes_unchecked_previous": "Vorherige Aufgaben",
   "notes_unchecked_next": "Nächste Aufgaben",

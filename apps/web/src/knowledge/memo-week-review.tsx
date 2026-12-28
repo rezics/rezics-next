@@ -57,6 +57,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
   const selected = new Set(chosen.map((row) => row.memoId));
   const reviewing = result?.state === 'ready';
   const checking = reading !== undefined;
+  const hasTasks = !reviewing && chosen.some((row) => row.checklist?.open);
   const failure = result && !reviewing ? issue(result) : undefined;
   const stale = result?.state === 'stale';
   const needsRemoval = result?.state === 'limit' || result?.state === 'missing' || result?.state === 'unsupported';
@@ -160,7 +161,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
         {open && (
           <div className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
             <div className="sticky top-0 z-10 space-y-1 border-b border-border bg-popover py-2">
-              <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 {reviewing ? (
                   <Button
                     type="button"
@@ -174,13 +175,16 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
                     {m.notes_week_edit()}
                   </Button>
                 ) : (
-                  <span role="status" className="text-muted-foreground">
+                  <span
+                    role="status"
+                    className={hasTasks ? 'text-muted-foreground max-sm:basis-full' : 'text-muted-foreground'}
+                  >
                     {checking
                       ? m.notes_export_checking({ n: reading + 1, count: chosen.length })
                       : m.notes_export_count({ count: chosen.length, limit: weekLimit })}
                   </span>
                 )}
-                {!reviewing && chosen.some((row) => row.checklist?.open) && (
+                {hasTasks && (
                   <Button
                     type="button"
                     variant="outline"
