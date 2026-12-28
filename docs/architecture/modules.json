@@ -3927,7 +3927,10 @@
         "apps/web/src/features/catalogue/subject-gallery/publication.ts",
         "apps/web/src/features/catalogue/subject-gallery/reading.tsx",
         "apps/web/src/features/catalogue/quotation/add-quote.tsx",
-        "apps/web/src/zones/read-page.ts"
+        "apps/web/src/zones/read-page.ts",
+        "apps/web/src/features/catalogue/cited-fact.ts",
+        "apps/web/src/features/catalogue/realm-source-choice.ts",
+        "apps/web/src/features/catalogue/source-fact-reading.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
