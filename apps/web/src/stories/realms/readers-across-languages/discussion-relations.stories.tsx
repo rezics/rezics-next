@@ -31,7 +31,7 @@ function enter(path: string, scenario: Parameters<typeof prepareReleaseReports>[
     <PageStory
       visitor={guest ? 'Signed Out' : 'Signed In'}
       credentialMode={guest ? 'anonymous' : 'session'}
-      accountId={guest ? undefined : realmSettingsOwnerId}
+      accountId={guest ? undefined : scenario === 'questions' ? originalReport.thread.authorId : realmSettingsOwnerId}
       path={path}
       prepareFixture={prepareFixture}
       prepareSessionOnEntry
@@ -103,4 +103,10 @@ export const WithdrawnReport: Story = {
 export const PreviewReport: Story = {
   name: 'Full report about the translation preview',
   render: enter(threadHref(previewReport.thread), 'compare'),
+};
+
+export const QuestionDesk: Story = {
+  name: 'Find questions about an open release and accept a workaround',
+  parameters: { admitted: ['realm_discussion_directory'] },
+  render: enter(queue, 'questions'),
 };

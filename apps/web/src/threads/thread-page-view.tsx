@@ -10,6 +10,7 @@ import { FollowSignIn } from '../library/follow-sign-in';
 import { WatchPopover } from './discussion-watch-entry';
 import { publicationReturnForPlace } from './publication-return';
 import { DiscussionReturn } from '../community/realm-discussion-return';
+import { OtherQuestions } from '../community/realm-community/question-queue';
 import { ThreadLinks } from './thread-links';
 import { ThreadClassification } from './thread-classification';
 import { ThreadPublicationPin } from '../community/realm-community/publication-controls';
@@ -349,6 +350,16 @@ export function ThreadReadingHeader(
             openingRevisionId={page.thread.firstPost.revisionId}
             isCurrent={isCurrent}
           />
+          {origin && page.thread.question && (
+            <OtherQuestions
+              key={JSON.stringify([page.thread.id, origin, page.viewerId, page.acceptedAnswer?.revisionId])}
+              origin={origin}
+              threadId={page.thread.id}
+              realmId={publication.id}
+              publicRealm={page.realm.visibility === 'public'}
+              isCurrent={isCurrent}
+            />
+          )}
           <ThreadLinks
             opening={page.thread.firstPost.body}
             key={JSON.stringify([page.thread.id, page.thread.firstPost.revisionId, page.viewerId])}
