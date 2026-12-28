@@ -481,3 +481,31 @@ Try two invented stories with repeated scenes. Close the tab and edit one story.
 On another device, read the cue in the same account before visiting the site.
 Compare with a plain note and Find. Count wrong scenes and abandoned returns.
 Keep the simpler method if it works as well.
+
+## Return to a long catalogue
+
+### Find a chapter by number after losing your place
+
+**Direct.** A [reader of 极简阅读器](https://apps.apple.com/cn/app/id1660751056?platform=iphone&see-all=reviews)
+described scrolling through hundreds of chapters and later joining for a set of reading controls.
+Try a long indexed book in REZICS. Open [Contents → Chapter records → Go to chapter](../../../apps/web/src/books/reader/contents.md#chapters-and-online-reading),
+enter the number and check the title. A position can have several entries.
+Reading a text requires an accessible linked publication.
+
+In [The Lantern Ships](../../../apps/web/src/stories/book/works/the-lantern-ships.stories.tsx)
+find the last ferry at 1600. Next week, find the interlude at 1601 and try 1602.
+The second number has no entry. Stop on a wrong substitution or if Find in a full
+directory works just as well. Membership for the reading app gives no price for a shortcut.
+
+### Reorganize a shelf of imported comics
+
+**Gap.** A [buyer of 冰块阅读器](https://apps.apple.com/cn/app/id6740091263?platform=iphone&see-all=reviews)
+wanted to file existing volumes together and put two collections under a third.
+REZICS can [transfer entries between two manual lists](../../library/collection-editor.md#batch-removal-and-cross-collection-move)
+under one curator. A batch cannot move the files on a reader's device or nest their folders.
+
+For an existing reading order, sign in and open **My lists → Edit**. Check entries on one
+page. Choose **Review selected transfer**, the destination and the insertion point.
+After confirming, check notes and relative order. Repeat with six more volumes next week.
+Leave one of two identically titled extras behind. Include setup time. If the files are
+what matters, stay in the reader or [Files](https://support.apple.com/zh-cn/guide/iphone/iphab82e0798/ios).

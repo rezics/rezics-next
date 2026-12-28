@@ -671,3 +671,21 @@ completed check. Before the next rehearsal replace that copy with a corrected
 reprint. In **Review tasks** find the remaining open line even if its parent
 was checked. Verify the copy on paper. Stop if the librarian picks the wrong
 printing. Keep the publisher's sheet if one replacement settles the issue.
+
+## Agree on the work before a reading exchange
+
+### Compare two offers to read thirteen chapters
+
+**Combine.** A [Brazilian club member](https://www.reddit.com/r/EscritoresBrasil/comments/1iyb70c)
+described daily chapter quotas in one group and weekly feedback forms in another.
+A [writer offering a swap](https://www.reddit.com/r/EscritoresBrasil/comments/1tnfg48/)
+had 50,000 words in thirteen chapters. [FanficsLandia](https://fanficslandia.com/tema/zona-nexo-originales.61780/)
+allows several short reads in return for a longer one.
+
+For a voluntary exchange, keep the stories where they are. In Notes → Research table,
+record each chapter code, Reader as a single choice and Words as a count.
+[Summarize Words by Reader](../../knowledge/research-table.md#reconcile-totals).
+Try two invented sets of thirteen. Both totals show 40,000 but one group has a blank.
+Next week fill in 10,000 on the last row. Can the host spot the difference before
+anyone agrees? Ask about feedback separately. Keep the existing sheet if it catches
+both problems as quickly. Stop if someone feels obliged to participate.

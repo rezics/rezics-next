@@ -316,3 +316,49 @@ the old link and look up one name without seeing the other. Stop on an
 unwanted reveal or if [H5P](https://h5p.org/image-hotspots) works as well.
 Use at most 20 layers. Anyone able to read the map can inspect the underlying
 data.
+
+## Bring an object back to the club
+
+### Check a locomotive after a model railway show
+
+**Direct.** [Delmarva's dispatcher](https://delmarvamodelrailroadclub.org/wp-content/uploads/2026/10/Delmarva-Timetable-2026-10.pdf#page=6)
+explains why a model locomotive's Digital Command Control address at a show may
+differ from the number painted on its side. [Model Rail Inventory](https://modelrail.app/#pricing)
+includes decoder records in a larger subscription.
+
+In a private Research table, give each engine a row per show. Use Title for an engine code,
+Source for the event and text fields for Home address, Show address and Home checked.
+[Save a view](../../knowledge/research-table.md#find-incomplete-sources)
+with Show address answered and Home checked missing. Try three engines at two shows.
+Change assignments and leave one home value unknown. Can the owner find the two known
+values without guessing the third? Confirm each on the actual equipment before marking it.
+Leave allocations with the dispatcher. Keep the club sheet if it is as quick.
+
+### Find the paint mix for an older squad
+
+**Direct.** An [Amsterdam club painter](https://amsterdamwar.game.blog/2022/01/08/just-cannon-fodder-how-a-bonapartist-speedpaints-space-marines/)
+recorded the finish for a secondhand army. [Another painter](https://www.reddit.com/r/minipainting/comments/hhn0ue/comment/fwb0srp/)
+suggested keeping swatches in case a colour disappears.
+
+In an existing editable private notebook, save a mix of two parts grey to one part brown.
+In a Research table [cite that passage](../../knowledge/research-table.md#check-the-source-of-a-finding)
+on the first squad's row. Change to three parts grey. Cite the revision on a second row.
+When adding figures next month, select both rows and
+[check revisions](../../knowledge/research-table.md#review-sources-across-records)
+without updating either. Retrieve both ratios and check a test piece.
+Keep [TableForge](https://www.tableforge.club/paint-recipes) and the swatches if they
+work as quickly. Stop on a wrong mix or lost access.
+
+### Name blind ink samples after the reveal
+
+**Combine.** A [pen group](https://www.reddit.com/r/fountainpens/comments/1gt459i/comment/lxjc3yi/)
+pooled surprise samples. A [collector](https://www.reddit.com/r/fountainpens/comments/17wrc4c/comment/k9javk0/)
+uses box and month on swatch cards. [Ink Flight](https://www.inkjournal.com/blogs/news/ink-flight-63-april-2022)
+explains seven inks in prose. Ask whether the host already has a reliable answer sheet.
+
+Try two rounds numbered 01 through 07. Record a card code in Title, round in Source,
+nib and impressions in Finding. Add Vial and Ink as text. When the host supplies a CSV,
+[match by Source and Vial](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+In round two, list 06 twice and omit 07. Expect five safe names. Check both unresolved
+cards and all earlier names. Stop on a wrong label, a changed impression or if writing on
+the physical cards is as quick.

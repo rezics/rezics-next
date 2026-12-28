@@ -259,3 +259,34 @@ Choose **Select branch through → Preview on this device → Export JSON**.
 [Reopen the selection](../../products/personal/conversations.md#import-a-private-copy)
 on another device. Did it keep the intended answer without the other branch?
 A reply absent from the source file cannot be recovered here.
+
+## Keep the missing context
+
+### Check which saved place lost its note
+
+**Direct.** A [traveller revisiting Taipei](https://karinka.hatenadiary.jp/entry/2023/09/23/152911)
+wanted the list of places in another app. A [Maps user](https://support.google.com/maps/thread/141023885?hl=en&msgid=150060773)
+got lists back but could no longer find their notes in Takeout. Keep an earlier private copy.
+From one [Saved CSV](https://www.routeconverter.com/formats/google-maps-saved-list/),
+take up to 200 rows starting under the header. Remove any description above it on a copy.
+
+Before the next trip, [compare by unique URL](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+Try [two cafés with the same name](../../../examples/opportunities/README.md#find-the-note-missing-from-a-new-file).
+A blank Note keeps the old Finding even on an unchanged row. An absent café is a separate check.
+Keep [csv-diff](https://github.com/simonw/csv-diff) if it is quicker. Stop on unstable keys.
+Neither tool can recover a note missing from both copies.
+
+### Keep a Telegram reply with the question it answered
+
+**Direct.** A [Telegram user](https://github.com/telegramdesktop/tdesktop/issues/28487)
+wanted messages in context during a huge export. For one permitted private conversation,
+use a small [single-chat JSON](https://core.telegram.org/import-export) with a top-level
+`messages` array. The account archive and the original download problem are outside this task.
+Open Dialogue as a visitor, check **Import details** and
+[review a text excerpt](../../products/personal/conversations.md#take-a-text-excerpt).
+
+Keep a ferry question and its reply. Omit a hotel message between them. In **Review TXT**,
+look for names and addresses before saving. Which sailing did they confirm?
+Next time, make the reply point to the omitted turn. Check the omission marker.
+Stop if anyone infers an answer from message order or learns the hotel.
+Keep [Telegram HTML](https://telegram.org/blog/export-and-more) for the full context.

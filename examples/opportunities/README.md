@@ -124,6 +124,24 @@ replaces the first. Download a private copy before switching.
    Keep **Title**, clear **Year** and add **Shot code**. Preview two rows,
    grandparents P03 then parents P01. Leave out P02 and all crew notes.
 
+## Find the note missing from a new file
+
+Two cafés have the same name. The owner remembers a side gate. Can a new
+export lose that detail even if there are no changes to apply?
+
+1. Start in an empty temporary Research table. Choose **Import rows →
+   Choose CSV file** and [the first list](places-first.csv). Map Note to
+   Finding, Title to Title and URL to Source or page. Preview and add both.
+2. Import [the later list](places-later.csv) with the same columns. Set
+   **Match by** to **Source or page**. The cafés have changed order.
+   Expect two unchanged rows, no updates and nothing absent.
+3. Expand **Rows with blank cells**. **CSV 2 · #1** identifies the second
+   data row and the first saved record. Column 1 is Note. The west café still
+   has its old instruction. Decide separately whether it is still true.
+4. Return to **Map columns** and skip Note. Preview again. The warning list
+   disappears because that column is outside the comparison. Discard the
+   import from **Map columns** and check both saved instructions.
+
 ## Check two matching corrections
 
 You can try the table alone. Open [Beta notes](beta-notes.research-table.json).
