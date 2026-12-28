@@ -350,10 +350,23 @@ check the listed revision to protect against name reuse in another tab.
 
 Check all distinct copies in the same transaction as save or reopen.
 Reconstruct each pick by its range directly in the immutable saved
-string, including marks beyond the results page. A different clip
-revision stops the operation even for changes elsewhere in the copy.
-Keep any current picks until the entire selection resolves. Start a
-new review with all options off. [Why references](../../docs/research/product-visits/markkeep.md).
+string, including marks beyond the results page. Save still rejects any
+changed or missing reference. [Why references](../../docs/research/product-visits/markkeep.md).
+
+To exercise [recovery](src/capture/recover-selection.tsx), edit an
+annotation on **Channel log** after saving the selection above. Reopen
+the name. Only the recording starts checked. Inspect the three numbered
+passages, include Character 639 and recover the two highlights. Save under
+a different name. The original keeps its order and old clip revisions.
+
+[Recovery review](../../docs/research/product-visits/marksalvage.md)
+retains the original positions. A missing clip or removed range leaves
+a gap. Only an exact surviving range on the same device copy with a
+newer revision can be checked again. Recheck the saved row and every
+position before replacing working picks. Stop on another edit, clearing
+choices for affected positions. A reused name cannot substitute a new
+selection. Recovery opens a fresh working note with sharing choices off.
+It writes nothing until the reader explicitly saves a new name.
 
 Review reads just the selected IDs in one transaction. Check revision, both offsets
 and exact text on entry and again before copy, download or share.

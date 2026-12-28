@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check } from '../controls';
-import type { KeptHighlights, SelectionEntry } from './kept-highlights';
+import { SelectionChanged, type KeptHighlights, type SelectionEntry } from './kept-highlights';
 import type { PickedHighlight } from './reading-note';
 import { useCapture } from './services';
 
@@ -29,7 +30,7 @@ export function RecoverSelection({
   initial: SelectionEntry[];
   count: number;
   open: (picks: PickedHighlight[]) => void;
-  cancel: () => void;
+  cancel: (message?: string) => void;
 }) {
   const { reopenSelection } = useCapture();
   const [entries, show] = useState(initial);
@@ -42,13 +43,17 @@ export function RecoverSelection({
   const changed = entries.filter((e) => e.status === 'changed').length;
   const missing = entries.filter((e) => !e.pick).length;
   const issues = changed + missing;
+  const empty = missing === entries.length;
+  const sources = [...new Set(row.refs.map((ref) => ref.id))];
 
   useEffect(() => {
     heading.current?.focus();
     window.scrollTo(0, 0);
   }, []);
   useEffect(() => {
-    if (error) problem.current?.focus();
+    if (!error) return;
+    problem.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }, [error]);
 
   async function recover() {
@@ -67,13 +72,22 @@ export function RecoverSelection({
           ),
         );
         showAll(false);
-        fail('Changed during review: ' + updated.join(', ') + '. Check these positions again.');
+        fail(
+          updated.length === entries.length
+            ? 'All copies changed during review. Check the highlights again.'
+            : 'Another edit affected ' +
+                (updated.length === 1 ? 'position ' : 'positions ') +
+                updated.join(', ') +
+                '. Check again.',
+        );
         return;
       }
       const picks = latest.flatMap((e) => (e.pick && keys.has(e.pick.key) ? [e.pick] : []));
       if (!picks.length || picks.length !== keys.size) throw Error('Check the selection again.');
       open(picks);
     } catch (e) {
+      if (!heading.current) return;
+      if (e instanceof SelectionChanged) return cancel(e.message);
       fail(e instanceof Error ? e.message : 'Could not check the saved copies. Try again.');
     } finally {
       wait(false);
@@ -88,14 +102,16 @@ export function RecoverSelection({
       }}
     >
       <div className="row justify-between clip-status">
-        <Button className="ui-control-sm" size="sm" variant="ghost" disabled={busy} onClick={cancel}>
+        <Button className="ui-control-sm" size="sm" variant="ghost" disabled={busy} onClick={() => cancel()}>
           Cancel
         </Button>
-        <Button className="ui-control-sm" size="sm" disabled={busy || !keys.size} onClick={() => void recover()}>
-          {count ? 'Replace with ' : 'Recover '}
-          {keys.size}
-          {count ? '' : keys.size === 1 ? ' highlight' : ' highlights'}
-        </Button>
+        {!empty && (
+          <Button className="ui-control-sm" size="sm" disabled={busy || !keys.size} onClick={() => void recover()}>
+            {count ? 'Replace with ' : 'Recover '}
+            {keys.size}
+            {count ? '' : keys.size === 1 ? ' highlight' : ' highlights'}
+          </Button>
+        )}
       </div>
       <div>
         <h1 tabIndex={-1} ref={heading}>
@@ -112,16 +128,17 @@ export function RecoverSelection({
         <strong>
           {entries.length - issues} unchanged · {changed} to review · {missing} unavailable
         </strong>
-        {missing === entries.length ? (
+        {empty ? (
           <p>No highlights remain at their saved positions. Cancel to return to Saved selections.</p>
         ) : (
-          <>
-            <p>Unchanged highlights start checked. Choose any ranges to keep from edited copies. Gaps stay out.</p>
-            <p>Sharing choices reset. Use Save selection in Reading note to keep a new order under a new name.</p>
-          </>
+          <p>
+            {changed > 0 && 'Check the highlights you want from edited copies. '}
+            Only checked highlights open in Reading note. Sharing choices reset. Save under a new name to keep this
+            selection.
+          </p>
         )}
       </div>
-      {!!count && (
+      {!empty && !!count && (
         <p className="notice">
           This will replace your {count} current {count === 1 ? 'pick' : 'picks'}. Saved selections stay unchanged.
         </p>
@@ -150,6 +167,7 @@ export function RecoverSelection({
             <li key={pick?.key ?? i} value={i + 1}>
               <div className="row">
                 <strong>#{i + 1}</strong>
+                <span>Source {sources.indexOf(row.refs[i]!.id) + 1}</span>
                 <span>
                   {entry.status === 'missing'
                     ? 'Copy missing'
@@ -170,12 +188,18 @@ export function RecoverSelection({
                     {pick.exact}
                   </blockquote>
                   {entry.status === 'changed' && entry.note && (
-                    <details>
-                      <summary className="cursor-pointer py-2">Current private note</summary>
+                    <NativeDisclosure
+                      className="[&>summary]:scroll-mt-24"
+                      label={
+                        <>
+                          Current private note<span className="sr-only"> for highlight {i + 1}</span>
+                        </>
+                      }
+                    >
                       <p dir="auto" className="whitespace-pre-wrap">
                         {entry.note}
                       </p>
-                    </details>
+                    </NativeDisclosure>
                   )}
                   <Check
                     checked={keys.has(pick.key)}
@@ -191,7 +215,11 @@ export function RecoverSelection({
                   </Check>
                 </>
               ) : (
-                entry.title && <small dir="auto">{entry.title}</small>
+                entry.status === 'removed' && (
+                  <small dir="auto">
+                    {entry.title} · {entry.label}
+                  </small>
+                )
               )}
             </li>
           );
