@@ -257,6 +257,24 @@ clip removes them from the profile. Other copies and downloads remain.
 No new site access, background fetch or synchronization is involved.
 [Comparison and replacement limits](../../docs/research/product-visits/clipdesk.md)
 
+### Checking a single copy
+
+[Copy highlights](src/capture/highlight-copy.tsx) reads one saved ID
+when review opens and through the [preview](src/capture/export.tsx)
+before copying Markdown or a citation, saving a file or sharing. It
+compares capture identity, saved text, revision, citation, ranges and
+committed notes. If the clipboard refuses a write, repeat the read
+before selecting the requested text for manual copying. Changing choices
+or leaving the review while a read is pending cancels that action.
+
+**Review current highlights** reads the same copy again. Retain checks
+only for identical ranges with unchanged notes. Reset the URL and every
+private note choice. Adopt the current record in the reader and editor
+together without writing it. A deleted or incompatible copy requires a
+return to the list. A failed device read offers **Retry**. Neither action
+sends text. The copy needs a new command. See the
+[second-window comparison](../../docs/research/product-visits/freshhighlight.md).
+
 ### Reading note
 
 In [Reading note](http://127.0.0.1:6011/?path=/story/connect-web-clipper--reading-note),
