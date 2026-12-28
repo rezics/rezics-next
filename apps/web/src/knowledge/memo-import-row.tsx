@@ -57,8 +57,10 @@ export function ReviewedRow({
   const state = visit.snapshot();
   const result = state.results.get(row.number);
   const saved = state.saved.get(row.number);
+  const prior = state.recorded.get(row.number);
+  const verified = (prior ?? saved)?.verified;
   const skipped = state.skipped.has(row.number);
-  const copy = visit.copy(row);
+  const copy = prior ? { source: false } : visit.copy(row);
   const edit = state.edits.get(row.number);
   const labels = saved
     ? copy.organization
@@ -67,7 +69,7 @@ export function ReviewedRow({
       : (copy.organization ?? row.organization);
   const date = saved ? copy.originalCapturedAt : row.created;
   const match = row.duplicate ?? row.repeatedBy;
-  const matches = !saved ? state.comparison?.matches.get(row.number) : undefined;
+  const matches = !saved && !prior ? state.comparison?.matches.get(row.number) : undefined;
   const candidate = matches?.current;
   const check = candidate?.check;
   const verdict =
@@ -80,10 +82,17 @@ export function ReviewedRow({
       unavailable: m.notes_import_compare_failed(),
     }[check];
   useLayoutEffect(() => {
-    if (check || saved?.verified) comparison.current?.scrollIntoView({ block: 'nearest' });
-  }, [check, matches?.position, matches?.resume, saved?.verified]);
+    if (check || verified) comparison.current?.scrollIntoView({ block: 'nearest' });
+  }, [check, matches?.position, matches?.resume, verified]);
   const warnings = [
     row.issue && (row.issue === 'flomo' ? m.notes_import_flomo_row() : issueText(row.issue)),
+    prior &&
+      (verified === 'changed'
+        ? m.notes_import_saved_changed()
+        : verified === 'same'
+          ? m.notes_import_verified()
+          : m.notes_import_record_copy()),
+    result === 'review' && !skipped && m.notes_import_record_pending(),
     match && m.notes_import_duplicate({ number: match }),
     matches &&
       !open &&
@@ -148,7 +157,7 @@ export function ReviewedRow({
   return (
     <li ref={item} className="min-w-0 scroll-mb-40 py-1">
       <div className="flex min-w-0 items-center gap-1">
-        {row.preview && !saved && !skipped ? (
+        {row.preview && !prior && !saved && !skipped && (result !== 'review' || state.selected.has(row.number)) ? (
           <Field orientation="horizontal" className="min-w-0 flex-1 items-center gap-3 pl-1">
             <Checkbox
               id={id}
@@ -183,7 +192,7 @@ export function ReviewedRow({
       {state.current === row.number && state.working !== 'checking' ? (
         <p className="pb-2 font-medium">{m.knowledge_private_saving()}</p>
       ) : (
-        (result || skipped) && (
+        ((result && result !== 'review') || skipped) && (
           <p className="pb-2 pl-8 text-xs font-medium">
             {skipped
               ? m.notes_import_skipped()
@@ -211,7 +220,18 @@ export function ReviewedRow({
               });
           }}
         >
-          {!saved && (
+          {result === 'review' && !skipped && (
+            <Button
+              type="button"
+              variant="outline"
+              className={knowledgeControl}
+              disabled={locked}
+              onClick={() => visit.select([row], !state.selected.has(row.number))}
+            >
+              {state.selected.has(row.number) ? m.notes_import_exclude() : m.notes_import_record_new()}
+            </Button>
+          )}
+          {!saved && !prior && (
             <Button
               type="button"
               variant="outline"
@@ -222,7 +242,7 @@ export function ReviewedRow({
               {skipped ? m.notes_import_undo_skip() : m.notes_import_skip()}
             </Button>
           )}
-          {saved && canRead && (
+          {(saved || prior) && canRead && (
             <div ref={comparison} className="flex scroll-mb-40 flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -234,12 +254,12 @@ export function ReviewedRow({
                 {state.current === row.number ? m.knowledge_navigation_preparing() : m.notes_import_verify()}
               </Button>
               <p role="status">
-                {saved.verified &&
+                {verified &&
                   {
                     same: m.notes_import_verified(),
                     changed: m.notes_import_saved_changed(),
                     unavailable: m.notes_import_compare_failed(),
-                  }[saved.verified]}
+                  }[verified]}
               </p>
             </div>
           )}
@@ -300,7 +320,18 @@ export function ReviewedRow({
               )}
             </div>
           )}
-          {!saved && (row.recorded || (row.updated && row.updated !== row.created)) && (
+          {result === 'review' && !skipped && (
+            <Button
+              type="button"
+              variant="outline"
+              className={knowledgeControl}
+              disabled={locked}
+              onClick={() => visit.select([row], !state.selected.has(row.number))}
+            >
+              {state.selected.has(row.number) ? m.notes_import_exclude() : m.notes_import_record_new()}
+            </Button>
+          )}
+          {!saved && !prior && (row.recorded || (row.updated && row.updated !== row.created)) && (
             <p className="text-xs leading-relaxed text-muted-foreground">
               {[
                 row.recorded && m.notes_export_created({ date: memoDate(row.recorded, locale) }),
@@ -312,7 +343,7 @@ export function ReviewedRow({
                 .join(' · ')}
             </p>
           )}
-          {!saved && !skipped && row.organization && state.options.organization ? (
+          {!saved && !prior && !skipped && row.organization && state.options.organization ? (
             <MemoOrganizationEditor
               value={edit?.draft ?? organize(row.organization)}
               changed={!!edit}
@@ -322,7 +353,18 @@ export function ReviewedRow({
           ) : labels ? (
             <MemoLabels value={labels} />
           ) : null}
-          {!saved && (row.omittedTags || row.invalidPin) && (
+          {result === 'review' && !skipped && (
+            <Button
+              type="button"
+              variant="outline"
+              className={knowledgeControl}
+              disabled={locked}
+              onClick={() => visit.select([row], !state.selected.has(row.number))}
+            >
+              {state.selected.has(row.number) ? m.notes_import_exclude() : m.notes_import_record_new()}
+            </Button>
+          )}
+          {!saved && !prior && (row.omittedTags || row.invalidPin) && (
             <div className="space-y-1 text-xs text-muted-foreground">
               {row.omittedTags && (
                 <p>

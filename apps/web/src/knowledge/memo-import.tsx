@@ -7,6 +7,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { ImportProgress } from './memo-import-progress';
 import { issueText, ReviewedRow } from './memo-import-row';
 import { memoArchiveEntries } from '../studio/hosted-import-archive';
 import { flomoLimit } from './memo-flomo';
@@ -75,6 +76,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   const showOptions =
     remaining &&
     state.scope !== 'saved' &&
+    state.scope !== 'recorded' &&
     state.scope !== 'skipped' &&
     (state.scope !== 'issues' || visit.rows('issues').some((row) => row.preview));
   const metadata = showOptions && unsaved.some((row) => row.organization);
@@ -171,7 +173,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   const rows = visit.visible();
   const links = rows[0]?.links;
   const skipped = state.skipped.size;
-  const unresolved = review.rows.length - saved - skipped;
+  const unresolved = review.rows.length - saved - skipped - state.recorded.size;
   const next =
     review.rows.length > memoPortableLimit && (state.scope === 'all' || state.scope === 'remaining')
       ? visit.nextGroup()
@@ -180,12 +182,17 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   const invalid = selected.find((row) => visit.copy(row).organization === null);
   // Manually saving a later duplicate also removes its first occurrence from bulk selection.
   const savedGroups = new Set(
-    review.rows.filter((row) => state.results.get(row.number) === 'saved').map((row) => row.duplicate ?? row.number),
+    review.rows
+      .filter((row) => state.saved.has(row.number) || state.recorded.has(row.number))
+      .map((row) => row.duplicate ?? row.number),
   );
   const fresh = rows.filter(
     (row) =>
       row.preview &&
       !state.skipped.has(row.number) &&
+      !state.recorded.has(row.number) &&
+      state.results.get(row.number) !== 'review' &&
+      (!state.restored || (comparison && !comparison.next && !state.compareFailed)) &&
       !savedGroups.has(row.number) &&
       !row.duplicate &&
       !comparison?.matches.has(row.number),
@@ -196,6 +203,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   const selectedGroups = new Set(selected.filter((row) => row.duplicate).map((row) => row.duplicate));
   const matched = selected.filter(
     (row) =>
+      state.results.get(row.number) === 'review' ||
       comparison?.matches.has(row.number) ||
       row.duplicate ||
       selectedGroups.has(row.number) ||
@@ -207,6 +215,15 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
     { value: 'issues', label: m.notes_import_issues({ count: issues }), disabled: !issues },
     { value: 'remaining', label: m.notes_import_remaining({ count: unresolved }), disabled: !unresolved },
     { value: 'skipped', label: m.notes_import_skipped() + ' (' + skipped + ')', disabled: !skipped },
+    ...(state.restored
+      ? [
+          {
+            value: 'recorded' as const,
+            label: m.notes_import_recorded({ count: state.recorded.size }),
+            disabled: !state.recorded.size,
+          },
+        ]
+      : []),
     { value: 'saved', label: m.notes_import_saved() + ' (' + saved + ')', disabled: !saved },
   ] as const;
   return (
@@ -214,9 +231,10 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
       <div className="flex flex-wrap items-center justify-between gap-1">
         <h3 ref={heading} tabIndex={-1} className="scroll-mt-4 text-base font-semibold outline-none" aria-live="polite">
           {m.notes_import_totals({ total: review.rows.length, saved })}
-          {(skipped > 0 || saved > 0) && (
+          {(skipped > 0 || saved > 0 || state.restored) && (
             <span className="block text-sm font-normal text-muted-foreground">
-              {m.notes_import_balance({ skipped, unresolved })}
+              {m.notes_import_balance({ skipped, unresolved })}{' '}
+              {state.restored && m.notes_import_recorded({ count: state.recorded.size })}
             </span>
           )}
         </h3>
@@ -230,6 +248,12 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
           {m.notes_import_clear()}
         </Button>
       </div>
+      {state.sourceFile && <ImportProgress visit={visit} file={state.sourceFile} operations={operations} />}
+      {state.restored && (
+        <p role="status" className="text-xs leading-relaxed">
+          {m.notes_import_record_review()}
+        </p>
+      )}
       {review.archive && (
         <p className="text-xs text-muted-foreground">
           Memos · <bdi>{review.archive.username}</bdi> ·{' '}
@@ -386,7 +410,14 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
           page: (page) => m.library_window_number({ page }),
         }}
       />
-      {(group || rows.some((row) => row.preview && !state.skipped.has(row.number) && !state.saved.has(row.number))) && (
+      {(group ||
+        rows.some(
+          (row) =>
+            row.preview &&
+            !state.skipped.has(row.number) &&
+            !state.saved.has(row.number) &&
+            !state.recorded.has(row.number),
+        )) && (
         <footer className="sticky bottom-0 z-10 border-t border-border bg-popover py-2 shadow-[0_24px_0_var(--popover)]">
           <div className="flex flex-wrap items-center justify-between gap-1">
             {!locked && !group && (
