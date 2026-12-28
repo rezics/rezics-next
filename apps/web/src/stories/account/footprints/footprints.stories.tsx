@@ -1,3 +1,4 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
@@ -62,7 +63,18 @@ export const FromSoftware: Story = {
   ),
 };
 
-const importFixture = prepareFootprints('launcher');
+function launcherFixture(review?: 'inspect' | 'compare') {
+  return () => {
+    const release = prepareStoryServerRequests();
+    const close = prepareFootprints('launcher', review)();
+    return () => {
+      close();
+      release();
+    };
+  };
+}
+
+const importFixture = launcherFixture();
 export const LauncherFile: Story = {
   parameters: {
     docs: {
@@ -77,7 +89,22 @@ export const LauncherFile: Story = {
   ),
 };
 
-const inspectionFixture = prepareFootprints('launcher', true);
+const comparisonFixture = launcherFixture('compare');
+export const CompareSessions: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Review the Switch sessions in a version 1 export. For run IDs b1359000-3333-4052-8384-000000000003 through 005, compare a move to Windows, a missing record and two failed reads. Keep a later row checked while inspecting the others.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory visitor="Signed In" path="/my/footprints" credentialMode="session" prepareFixture={comparisonFixture} />
+  ),
+};
+
+const inspectionFixture = launcherFixture('inspect');
 export const InterruptedReview: Story = {
   parameters: {
     docs: {

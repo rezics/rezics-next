@@ -1,3 +1,4 @@
+import { runDifferences } from './run-differences';
 import { parseRun, targetPattern, type Run } from './launcher-file';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -180,6 +181,40 @@ export const launcherTitles = createServerFn({ method: 'POST' })
     );
   });
 
+type ImportResult =
+  | { state: 'verified' | 'changed' | 'missing'; id: string }
+  | { state: 'retry'; id?: string }
+  | { state: 'refused' };
+
+async function readAcknowledged(client: Api, id: string, signal: AbortSignal) {
+  try {
+    const result = await client.footprints({ id }).get({ fetch: { signal, redirect: 'manual', cache: 'no-store' } });
+    if (result.status === 404) return { kind: 'missing' as const };
+    if (result.status !== 200 || result.error || result.data?.record?.id !== id) return null;
+    return { kind: 'ready' as const, record: result.data.record, titles: result.data.titles };
+  } catch {
+    return null;
+  }
+}
+
+export const readLauncherRecord = createServerFn({ method: 'GET' })
+  .validator((data: { id: string; viewer: string }) => {
+    if (!data || typeof data.viewer !== 'string' || typeof data.id !== 'string' || !targetPattern.test(data.id))
+      throw new Error('Invalid record');
+    return { id: data.id, viewer: data.viewer };
+  })
+  .handler(async ({ data }) => {
+    const request = getRequest();
+    const identity = await currentIdentity();
+    if (
+      !identity?.csrfToken ||
+      identity.subject !== data.viewer ||
+      identity.csrfToken !== request.headers.get('x-csrf-token')
+    )
+      return null;
+    return readAcknowledged(kernelClient(undefined, identity.authorization), data.id, request.signal);
+  });
+
 export const importLauncherRun = createServerFn({ method: 'POST' })
   .validator((data: ImportOwner & { run: Run; deviceId?: string; softwareId?: string }) => {
     const run = parseRun(data.run);
@@ -192,10 +227,10 @@ export const importLauncherRun = createServerFn({ method: 'POST' })
       throw new Error('Invalid activity');
     return { ...data, run };
   })
-  .handler(async ({ data }): Promise<'verified' | 'changed' | 'retry' | 'refused'> => {
+  .handler(async ({ data }): Promise<ImportResult> => {
     const identity = await currentIdentity();
     if (!identity?.csrfToken || identity.subject !== data.viewer || identity.csrfToken !== data.csrfToken)
-      return 'refused';
+      return { state: 'refused' };
     const client = kernelClient(undefined, identity.authorization);
     const { run, deviceId, softwareId } = data;
     const signal = getRequest().signal;
@@ -204,26 +239,16 @@ export const importLauncherRun = createServerFn({ method: 'POST' })
         { ...run, ...(deviceId && { deviceId }), ...(softwareId && { softwareId }) },
         { headers: { 'idempotency-key': JSON.stringify(run.originId) }, fetch: { signal } },
       );
-      if (result.error) return result.status >= 500 || result.status === 429 ? 'retry' : 'refused';
+      if (result.error)
+        return result.status >= 500 || result.status === 429 ? { state: 'retry' } : { state: 'refused' };
       const id = result.data?.id;
-      if (result.status !== 201 || !id || !targetPattern.test(id)) return 'retry';
+      if (result.status !== 201 || !id || !targetPattern.test(id)) return { state: 'retry' };
       // An origin can already exist, or the receipt can outlive an edit or removal.
-      const current = await client.footprints({ id }).get({ fetch: { signal } });
-      if (current.status === 404) return 'changed';
-      const entry = current.data?.record;
-      if (current.error || !entry || entry.id !== id) return 'retry';
-      return entry.measurement === 'process_elapsed' &&
-        entry.targetId === run.targetId &&
-        entry.startedAt === run.startedAt &&
-        entry.endedAt === run.endedAt &&
-        entry.durationSeconds === run.durationSeconds &&
-        entry.deviceId === deviceId &&
-        entry.softwareId === softwareId &&
-        !entry.platformId &&
-        !entry.progressSessionId
-        ? 'verified'
-        : 'changed';
+      const current = await readAcknowledged(client, id, signal);
+      if (!current) return { state: 'retry', id };
+      if (current.kind === 'missing') return { state: 'missing', id };
+      return { state: runDifferences(data, current.record).length ? 'changed' : 'verified', id };
     } catch {
-      return 'retry';
+      return { state: 'retry' };
     }
   });

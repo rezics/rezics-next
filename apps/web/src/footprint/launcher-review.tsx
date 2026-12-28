@@ -57,7 +57,7 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
     name,
     !!(drafts.size || software.length || device.length || outcomes.size),
     busy,
-    Array.from(outcomes.values()).includes('retry'),
+    Array.from(outcomes.values()).some((outcome) => outcome.state === 'retry'),
     close,
   );
   const heading = useRef<HTMLHeadingElement>(null);
@@ -169,7 +169,7 @@ export function LauncherReview(props: ImportProps & { name: string; review: Revi
                     {visible.map((id) => {
                       const title = names.get(id);
                       const rows = review.groups.get(id)!;
-                      const verified = rows.filter((row) => outcomes.get(row.line) === 'verified').length;
+                      const verified = rows.filter((row) => outcomes.get(row.line)?.state === 'verified').length;
                       const attention = rows.filter((row) => outcomes.has(row.line)).length - verified;
                       return (
                         <li key={id} className="flex flex-wrap items-center justify-between gap-2 py-3">
