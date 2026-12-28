@@ -2752,21 +2752,6 @@ export async function seedCrossMedia(
           importFromUrl: (bytes, key, signal) => port.requestMedia!(bytes, key, signal),
           importStatus: (id, signal) => port.mediaStatus!(id, signal),
         },
-        sleep: async (ms, signal) => {
-          signal.throwIfAborted();
-          await new Promise<void>((resolve, reject) => {
-            const timer = setTimeout(() => {
-              signal.removeEventListener('abort', aborted);
-              resolve();
-            }, ms);
-            const aborted = () => {
-              clearTimeout(timer);
-              reject(signal.reason);
-            };
-            signal.addEventListener('abort', aborted, { once: true });
-          });
-          signal.throwIfAborted();
-        },
       });
       importerOptions.mediaResolver = {
         async resolve(input) {

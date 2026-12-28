@@ -108,7 +108,11 @@ function commands(record: Staged, suffix = 'one'): BatchCommand[] {
   return result;
 }
 const ack = (keys: string[]): BatchWriteResult => ({
-  results: keys.map((key) => ({ key, status: 200, value: { revision: 1 } })),
+  results: keys.map((key) => ({
+    key,
+    status: 200,
+    value: { candidate: '00000000-0000-4000-8000-000000000002', revision: 1 },
+  })),
 });
 const reject = (keys: string[]): BatchWriteResult => ({
   results: keys.map((key) => ({
@@ -186,7 +190,8 @@ class Harness {
       for (const entry of page) {
         expect(checkBatchWrite(JSON.parse(entry.bytes))).toEqual([]);
         expect(JSON.parse(entry.bytes).commands.map((c: BatchCommand) => c.key)).toEqual(entry.keys);
-        expect(entry.after > (after ?? '')).toBe(true);
+        expect(entry.recordKey > (all.at(-1)?.recordKey ?? '')).toBe(true);
+        expect(entry.after).not.toBe(after);
         all.push(entry);
         after = entry.after;
       }
@@ -203,7 +208,8 @@ class Harness {
   async seed(records: Staged[]) {
     const run = await this.ready(records);
     for (const record of records) await this.d.classify(run, record.row.recordKey, { commands: commands(record) });
-    for (const entry of await this.drain(run)) await this.d.acknowledge(run, ack(entry.keys));
+    for (const entry of await this.drain(run))
+      await this.d.acknowledge(run, ack(entry.keys), { recordKey: entry.recordKey });
     await this.finish(run);
     return this.d.source(records[0]?.row.source ?? SOURCE);
   }
@@ -310,7 +316,7 @@ test('pending typed bytes and keys are durable before transport and ignore futur
     await expect(h.d.stage(run, input('Q1', 'Source changed after crash'))).rejects.toThrow();
     expect(await h.d.begin(SOURCE)).toBe('busy');
     expect(await h.drain(run)).toEqual(before);
-    for (const entry of before) await h.d.acknowledge(run, ack(entry.keys));
+    for (const entry of before) await h.d.acknowledge(run, ack(entry.keys), { recordKey: entry.recordKey });
     await h.finish(run);
     expect((await h.d.key(SOURCE, 'Q1')).baseline).toEqual(record.row);
   }));
@@ -325,7 +331,11 @@ test('partial and rejected acknowledgements preserve full snapshot while indepen
     const pending = await h.drain(run);
     const first = commands(next[0]!)[0]!.key,
       second = commands(next[1]!)[0]!.key;
-    await h.d.acknowledge(run, { results: [...ack([first]).results, ...reject([second]).results] });
+    await expect(h.d.pagePending(run, { after: pending[0]!.recordKey, limit: 2 })).rejects.toThrow();
+    await expect(h.d.acknowledge(run, ack([first, second]), { recordKey: 'Q1' })).rejects.toThrow();
+    expect(await h.drain(run)).toEqual(pending);
+    await h.d.acknowledge(run, ack([first]), { recordKey: 'Q1' });
+    await h.d.acknowledge(run, reject([second]), { recordKey: 'Q2' });
     expect(await h.d.finalize(run, 8)).toBe('incomplete');
     expect(await h.d.source(SOURCE)).toEqual(baseline);
     expect((await h.d.key(SOURCE, 'Q1')).acknowledged).toEqual(next[0]!.row);
@@ -338,7 +348,7 @@ test('partial and rejected acknowledgements preserve full snapshot while indepen
     expect((await h.drain(run)).flatMap((p) => p.keys)).toEqual([second]);
     const retry = (await h.drain(run))[0]!;
     expect(pending.some((p) => p.bytes === retry.bytes && p.keys.includes(second))).toBe(true);
-    await h.d.acknowledge(run, ack([second]));
+    await h.d.acknowledge(run, ack([second]), { recordKey: 'Q2' });
     await h.finish(run);
     const complete = await h.d.source(SOURCE);
     expect(complete.generation).not.toBe(baseline.generation);
@@ -353,11 +363,11 @@ test('missing command results and within-record partial acknowledgements cannot 
     const two = [...commands(record, 'a'), ...commands(record, 'b')];
     expect(checkBatchWrite({ commands: two })).toEqual([]);
     await h.d.classify(run, 'Q1', { commands: two });
-    await h.d.acknowledge(run, ack([two[0]!.key]));
+    await h.d.acknowledge(run, ack([two[0]!.key]), { recordKey: 'Q1' });
     expect((await h.d.key(SOURCE, 'Q1')).acknowledged).toBeNull();
     expect(await h.d.finalize(run, 8)).toBe('incomplete');
-    await expect(h.d.acknowledge(run, ack(['unknown-key']))).rejects.toThrow();
-    await h.d.acknowledge(run, ack([two[1]!.key]));
+    await expect(h.d.acknowledge(run, ack(['unknown-key']), { recordKey: 'Q1' })).rejects.toThrow();
+    await h.d.acknowledge(run, ack([two[1]!.key]), { recordKey: 'Q1' });
     await h.finish(run);
     expect((await h.d.key(SOURCE, 'Q1')).baseline).toEqual(record.row);
   }));
@@ -381,7 +391,7 @@ test('interrupt after API effect before local ack replays identical payload and 
     expect(replay).toEqual(attempted);
     transport(replay);
     expect(effects.size).toBe(attempted.flatMap((p) => p.keys).length);
-    for (const p of replay) await h.d.acknowledge(run, ack(p.keys));
+    for (const p of replay) await h.d.acknowledge(run, ack(p.keys), { recordKey: p.recordKey });
     await h.finish(run);
   }));
 
@@ -399,7 +409,7 @@ test('identical baselines stay stable and missing native revision remains unvers
     const changed = input('Q1', 'Updated without native revision');
     const next = await h.ready([changed]);
     expect(await h.d.classify(next, 'Q1', { commands: commands(changed) })).toBe('changed');
-    for (const p of await h.drain(next)) await h.d.acknowledge(next, ack(p.keys));
+    for (const p of await h.drain(next)) await h.d.acknowledge(next, ack(p.keys), { recordKey: p.recordKey });
     await h.finish(next);
     expect((await h.d.key(SOURCE, 'Q1')).baseline?.recordRevision).toBe('unversioned');
   }));
@@ -410,7 +420,7 @@ test('explicit persisted fenced omission resolves only its group and never ackno
     let run = await h.ready([record]);
     const command = commands(record);
     await h.d.classify(run, 'Q1', { commands: command });
-    await h.d.acknowledge(run, reject(command.map((c) => c.key)));
+    await h.d.acknowledge(run, reject(command.map((c) => c.key)), { recordKey: 'Q1' });
     await expect(
       h.d.classify(run, 'Q1', {
         commands: [],
@@ -490,7 +500,10 @@ test('vanished pages are source generation specific capped keysets excluding fai
       expect(checkBatchWrite({ commands: [retract] })).toEqual([]);
       expect(await h.d.classify(run, r.row.recordKey, { commands: [retract] })).toBe('vanished');
     }
-    for (const p of await h.drain(run)) await h.d.acknowledge(run, ack(p.keys));
+    for (const p of await h.drain(run)) {
+      const results = p.keys.map((key) => ({ key, status: 200 as const, value: { revision: 1 } }));
+      await h.d.acknowledge(run, { results }, { recordKey: p.recordKey });
+    }
     await h.finish(run);
     expect((await h.d.source(SOURCE)).count).toBe(6);
     expect((await h.d.key(SOURCE, records[6]!.row.recordKey)).acknowledged?.state).toBe('vanished');
@@ -546,7 +559,7 @@ test('abandoned staging never becomes baseline and prepared commands require exa
     expect(await h.d.abandon(next)).toBe('pending-work');
     const resumed = await h.reopen(next);
     expect((await h.d.source(SOURCE)).generation).toBeNull();
-    for (const p of await h.drain(resumed)) await h.d.acknowledge(resumed, ack(p.keys));
+    for (const p of await h.drain(resumed)) await h.d.acknowledge(resumed, ack(p.keys), { recordKey: p.recordKey });
     await h.finish(resumed);
     expect((await h.d.key(SOURCE, 'Q1')).baseline).toBeNull();
     expect((await h.d.key(SOURCE, 'Q2')).baseline).toEqual(input('Q2').row);
@@ -625,7 +638,13 @@ test(
         ).toBe('changed');
         const page = await measure('fixed pending page', scale, () => h.d.pagePending(run, { limit: 8 }), 8, 16);
         expect(page.flatMap((p) => p.keys)).toEqual(commands(input('Qfixed', 'Fixed change')).map((c) => c.key));
-        await measure('fixed acknowledge', scale, () => h.d.acknowledge(run, ack(page.flatMap((p) => p.keys))), 64, 48);
+        await measure(
+          'fixed acknowledge',
+          scale,
+          () => h.d.acknowledge(run, ack(page.flatMap((p) => p.keys)), { recordKey: 'Qfixed' }),
+          64,
+          48,
+        );
         const missing = await measure(
           'fixed vanished page',
           scale,

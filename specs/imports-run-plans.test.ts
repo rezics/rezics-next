@@ -487,7 +487,7 @@ test('cross-source run record and unknown result keys reject atomically and loca
     const run = await h.ready(records);
     for (const r of records) await h.d.prepare(run, r.row.recordKey, { commands: plan(r) });
     const entries = await h.pending(run);
-    const other = record('Q1', 1, 64, 'wikidata_alias');
+    const other = record('Q1', 1, 1, 'wikidata_alias');
     const peer = await h.ready([other]);
     await h.d.prepare(peer, 'Q1', { commands: plan(other) });
     const peerEntries = await h.pending(peer);
@@ -503,6 +503,8 @@ test('cross-source run record and unknown result keys reject atomically and loca
       h.d.acknowledge(run, { results: [{ key: entries[0]!.keys[0], status: 200 }] } as never, { recordKey: 'Q1' }),
     ).rejects.toThrow();
     await expect(h.d.pagePending(peer, { after: entries[0]!.after, limit: 2 })).rejects.toThrow();
+    expect(peerEntries).toHaveLength(1);
+    await expect(h.d.pagePending(run, { after: peerEntries[0]!.after, limit: 2 })).rejects.toThrow();
     expect(await h.pending(run)).toEqual(entries);
     expect(await h.pending(peer)).toEqual(peerEntries);
     expect(await h.d.persisted()).toEqual(persistedBeforeRejections);

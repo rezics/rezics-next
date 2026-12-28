@@ -110,9 +110,12 @@ for (const source of ['vndb', 'openlibrary', 'wikidata'] as const) {
     const directory = await mkdtemp(join(temporaryRoot, 'reviewed-reduction-local-'));
     try {
       const state = join(directory, 'state.sqlite');
+      const api = 'https://api.import.test';
       const session = new ImportSession(state);
       let baseline;
       try {
+        const admitted = session.admit(source, api);
+        if (admitted === 'busy' || 'kind' in admitted) throw new Error('Expected a fresh source binding');
         const run = session.store.begin(source);
         if (run === 'busy') throw new Error('Unexpected fresh-state lease');
         for (const row of five.slice(0, 3))
@@ -138,25 +141,10 @@ for (const source of ['vndb', 'openlibrary', 'wikidata'] as const) {
       } finally {
         session.close();
       }
-      const api = 'https://api.import.test';
       const destinationArgs = ['destination', '--state', state, '--source', source, '--api', api, '--json'];
       const review = await runImportCli(destinationArgs);
       expect(review.code, review.stderr).toBe(0);
-      const destination = JSON.parse(review.stdout) as { status: string; reviewRevision: string };
-      expect(destination.status).toBe('unbound');
-      const declaration = await runImportCli([
-        ...destinationArgs,
-        '--review-revision',
-        destination.reviewRevision,
-        '--declare',
-        '--acknowledge-unverified',
-      ]);
-      expect(declaration.code, declaration.stderr).toBe(0);
-      expect(JSON.parse(declaration.stdout)).toMatchObject({
-        status: 'bound',
-        origin: api,
-        provenance: 'operator-declared',
-      });
+      expect(JSON.parse(review.stdout)).toMatchObject({ status: 'bound', origin: api, provenance: 'first-use' });
       const pair = generateKeyPairSync('ec', { namedCurve: 'P-256' });
       const key = join(directory, 'account.jwk');
       await writeFile(

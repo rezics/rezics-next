@@ -94,7 +94,6 @@ export async function openCoverRecovery() {
           async resolve(input) {
             const resolver = createMediaResolver({
               bindings: next.session.bindings,
-              sleep: (ms) => Bun.sleep(ms),
               port: {
                 readFence: (tuple, signal) => transport.fence(tuple, signal),
                 async importFromUrl(bytes, key, signal) {

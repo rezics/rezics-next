@@ -1,5 +1,4 @@
-import { Database } from 'bun:sqlite';
-import { createHash } from 'node:crypto';
+import type { Database } from 'bun:sqlite';
 import { existsSync, statSync } from 'node:fs';
 import { InspectionFailure, closeReadonlySqlite, openReadonlySqlite } from '../ops/inspection/inspection-open.ts';
 
@@ -8,11 +7,11 @@ export const SOURCE_DESTINATION_TABLE = 'source_destinations';
 export const SOURCE_DESTINATION_DDL = `CREATE TABLE IF NOT EXISTS source_destinations (
   source TEXT PRIMARY KEY,
   origin TEXT NOT NULL,
-  provenance TEXT NOT NULL CHECK (provenance IN ('first-use','operator-declared')),
+  provenance TEXT NOT NULL CHECK (provenance = 'first-use'),
   schema_version INTEGER NOT NULL
 ) WITHOUT ROWID`;
 
-export type SourceDestinationProvenance = 'first-use' | 'operator-declared';
+export type SourceDestinationProvenance = 'first-use';
 export type SourceDestinationBinding = Readonly<{
   origin: string;
   provenance: SourceDestinationProvenance;
@@ -32,29 +31,18 @@ export type SourceDestinationReview = Readonly<{
   status: 'bound' | 'unbound' | 'absent' | 'unavailable';
   origin: string | null;
   provenance: SourceDestinationProvenance | null;
-  recorded: 'first-use' | 'operator-declared' | null;
+  recorded: SourceDestinationProvenance | null;
   activeGeneration: Readonly<{ id: string; status: string }> | null;
   pendingWork: Readonly<{ envelopes: number; deferredCovers: number }>;
-  reviewRevision: string;
   note: string;
 }>;
 
 const SOURCE_ID = /^[a-z][a-z0-9_-]{0,31}$/;
-const REVIEW_REVISION = /^[0-9a-f]{64}$/;
 
 export class SourceDestinationError extends Error {
   constructor(
     message: string,
-    readonly code:
-      | 'mismatch'
-      | 'unbound'
-      | 'already-bound'
-      | 'stale'
-      | 'busy'
-      | 'unavailable'
-      | 'usage'
-      | 'empty'
-      | 'absent',
+    readonly code: 'mismatch' | 'unbound' | 'unavailable' | 'usage',
     readonly exitCode = 2,
   ) {
     super(message);
@@ -107,26 +95,24 @@ function sourceDestinationTableExists(database: Database): boolean {
   );
 }
 
-export function ensureSourceDestinationSchema(database: Database): void {
-  if (!sourceDestinationTableExists(database)) database.exec(SOURCE_DESTINATION_DDL);
-}
-
-export function sourceHasHistory(database: Database, source: string): boolean {
+function sourceHistory(database: Database, source: string): { lease_run: string | null } | null {
   const table = database
     .query("SELECT 1 AS found FROM sqlite_schema WHERE type='table' AND name='run_sources'")
     .get() as { found: number } | null;
-  if (!table) return false;
-  const row = database.query('SELECT 1 AS found FROM run_sources WHERE source=? LIMIT 1').get(source) as {
-    found: number;
+  if (!table) return null;
+  return database.query('SELECT lease_run FROM run_sources WHERE source=?').get(source) as {
+    lease_run: string | null;
   } | null;
-  return Boolean(row);
 }
 
 export function readSourceDestination(
   database: Database,
   source: string,
 ): SourceDestinationBinding | null | 'unavailable' {
-  if (!sourceDestinationTableExists(database)) return null;
+  if (!sourceDestinationTableExists(database)) {
+    // A fresh, empty SQLite file has no importer schema yet.
+    return database.query("SELECT 1 FROM sqlite_schema WHERE type='table' LIMIT 1").get() ? 'unavailable' : null;
+  }
   const columns = new Set(
     database
       .query(`PRAGMA table_info(${SOURCE_DESTINATION_TABLE})`)
@@ -143,22 +129,16 @@ export function readSourceDestination(
     typeof row.origin !== 'string' ||
     row.origin.length === 0 ||
     row.origin.length > 256 ||
-    (row.provenance !== 'first-use' && row.provenance !== 'operator-declared') ||
-    typeof row.schema_version !== 'number' ||
-    !Number.isInteger(row.schema_version) ||
-    row.schema_version < 1
+    row.provenance !== 'first-use' ||
+    row.schema_version !== SOURCE_DESTINATION_SCHEMA_VERSION
   )
     return 'unavailable';
   return { origin: row.origin, provenance: row.provenance, schemaVersion: row.schema_version };
 }
 
 export function mismatchMessage(source: string, configured: string, binding: SourceDestinationBinding): string {
-  const recorded =
-    binding.provenance === 'first-use'
-      ? 'recorded on first use'
-      : 'declared by the operator for legacy state; that declaration is local configuration, not verified historical destination evidence';
   return [
-    `Configured API origin ${configured} does not match source ${JSON.stringify(source)} recorded origin ${binding.origin} (${recorded}).`,
+    `Configured API origin ${configured} does not match source ${JSON.stringify(source)} recorded origin ${binding.origin} (recorded on first use).`,
     'Import refused before credentials or native replay. The local journal, pending requests and baseline are unchanged.',
     'Continue at the recorded origin with ordinary renewed credentials. Same-origin server replacement cannot be detected without a separately released deployment identity.',
     'A different destination needs a separate state file. Do not rename a source alias to impersonate another history.',
@@ -168,9 +148,8 @@ export function mismatchMessage(source: string, configured: string, binding: Sou
 export function unboundMessage(source: string): string {
   return [
     `Source ${JSON.stringify(source)} has local import history with no recorded API origin.`,
-    'Old state cannot prove its historical destination. Review it with rezics-import destination --state <sqlite-path> --source <configured-source-id> --api <https-origin>, then declare that origin explicitly.',
-    'Ordinary import will not guess or adopt an origin from --api.',
-    'Until a declaration, use read-only inspect and backup. New destination use starts with a separate state file.',
+    'Import and replay are blocked. Review the source with rezics-import destination and restore a backup with its original binding.',
+    'Use a separate state file for a new destination.',
   ].join(' ');
 }
 
@@ -215,66 +194,13 @@ function generationStatus(database: Database, source: string, id: string | null)
   return row && typeof row.status === 'string' ? row.status : null;
 }
 
-function sourcePointers(
-  database: Database,
-  source: string,
-): {
-  leaseRun: string | null;
-  generation: string | null;
-  presentCount: number | null;
-} {
-  const table = database
-    .query("SELECT 1 AS found FROM sqlite_schema WHERE type='table' AND name='run_sources'")
-    .get() as { found: number } | null;
-  if (!table) return { leaseRun: null, generation: null, presentCount: null };
-  const row = database
-    .query('SELECT lease_run,generation,present_count FROM run_sources WHERE source=?')
-    .get(source) as { lease_run: unknown; generation: unknown; present_count: unknown } | null;
-  if (!row) return { leaseRun: null, generation: null, presentCount: null };
-  return {
-    leaseRun: typeof row.lease_run === 'string' ? row.lease_run : null,
-    generation: typeof row.generation === 'string' ? row.generation : null,
-    presentCount: typeof row.present_count === 'number' ? row.present_count : null,
-  };
-}
-
-function reviewRevisionFor(
-  database: Database,
-  source: string,
-  selectedOrigin: string,
-  binding: SourceDestinationBinding | null | 'unavailable',
-): string {
-  const pointers = sourcePointers(database, source);
-  const active = pointers.leaseRun;
-  const work = pendingWork(database, source, active);
-  const status = generationStatus(database, source, active);
-  const origin = binding === 'unavailable' || binding === null ? '' : binding.origin;
-  const provenance = binding === 'unavailable' || binding === null ? '' : binding.provenance;
-  const canonical = [
-    'v1',
-    source,
-    selectedOrigin,
-    origin,
-    provenance,
-    pointers.leaseRun ?? '',
-    pointers.generation ?? '',
-    String(pointers.presentCount ?? ''),
-    String(work.envelopes),
-    String(work.deferredCovers),
-    status ?? '',
-  ].join('\0');
-  return createHash('sha256').update(canonical).digest('hex');
-}
-
-function reviewNote(status: SourceDestinationReview['status'], provenance: SourceDestinationProvenance | null): string {
+function reviewNote(status: SourceDestinationReview['status']): string {
   if (status === 'unavailable')
-    return 'Destination metadata is damaged or unreadable. Use read-only inspect and backup; do not invent an origin.';
-  if (status === 'bound' && provenance === 'first-use')
+    return 'Destination metadata is damaged or unreadable. Restore a verified backup before importing.';
+  if (status === 'bound')
     return 'This origin was recorded on first use. Continue at that destination with ordinary renewed credentials. Same-origin server replacement cannot be detected without a separately released deployment identity.';
-  if (status === 'bound' && provenance === 'operator-declared')
-    return 'This origin was declared by the operator for legacy state. The declaration is local configuration, not verified historical destination evidence. Sealed recovery still replays original requests once that original destination is supplied.';
   if (status === 'unbound')
-    return 'Old state has no trustworthy origin to infer. Declare the original destination explicitly; ordinary import will not adopt --api. An operator who cannot establish the original destination leaves this history unbound and uses read-only inspect and backup.';
+    return 'Import and replay are blocked. Restore a backup with the original binding or start separately with a new state file.';
   return 'This identifier has no local history. Ordinary import records the API origin on first use before any generation or network effect.';
 }
 
@@ -285,7 +211,7 @@ export function inspectDestination(
   status: 'bound' | 'unbound' | 'unavailable';
   origin: string | null;
   provenance: SourceDestinationProvenance | null;
-  recorded: 'first-use' | 'operator-declared' | null;
+  recorded: SourceDestinationProvenance | null;
 }> {
   const binding = readSourceDestination(database, source);
   if (binding === 'unavailable') return { status: 'unavailable', origin: null, provenance: null, recorded: null };
@@ -300,9 +226,8 @@ export function reviewSourceDestination(
 ): SourceDestinationReview {
   destinationSourceId(source);
   const binding = readSourceDestination(database, source);
-  const pointers = sourcePointers(database, source);
-  const history = sourceHasHistory(database, source);
-  const activeId = pointers.leaseRun;
+  const history = sourceHistory(database, source);
+  const activeId = typeof history?.lease_run === 'string' ? history.lease_run : null;
   const status = generationStatus(database, source, activeId);
   const work = pendingWork(database, source, activeId);
   const reviewStatus: SourceDestinationReview['status'] =
@@ -318,21 +243,14 @@ export function reviewSourceDestination(
     recorded: provenance,
     activeGeneration: activeId && status ? { id: activeId, status } : null,
     pendingWork: work,
-    reviewRevision: reviewRevisionFor(database, source, selectedOrigin, binding),
-    note: reviewNote(reviewStatus, provenance),
+    note: reviewNote(reviewStatus),
   };
 }
 
-export function insertSourceDestination(
-  database: Database,
-  source: string,
-  origin: string,
-  provenance: SourceDestinationProvenance,
-): void {
-  ensureSourceDestinationSchema(database);
+export function insertSourceDestination(database: Database, source: string, origin: string): void {
   database
-    .prepare('INSERT INTO source_destinations(source,origin,provenance,schema_version) VALUES(?,?,?,?)')
-    .run(source, origin, provenance, SOURCE_DESTINATION_SCHEMA_VERSION);
+    .prepare("INSERT INTO source_destinations(source,origin,provenance,schema_version) VALUES(?,?,'first-use',?)")
+    .run(source, origin, SOURCE_DESTINATION_SCHEMA_VERSION);
 }
 
 export function evaluateAdmission(
@@ -347,7 +265,7 @@ export function evaluateAdmission(
       message: 'Destination metadata is damaged or unreadable; importer state was not changed.',
     };
   if (binding) return binding.origin === origin ? 'match' : { kind: 'mismatch', binding };
-  if (sourceHasHistory(database, source)) return { kind: 'unbound' };
+  if (sourceHistory(database, source)) return { kind: 'unbound' };
   return 'first-use';
 }
 
@@ -436,8 +354,6 @@ export async function openDestinationReview(input: {
     await closeReadonlySqlite(opened);
   }
 }
-
-export const DESTINATION_REVIEW_REVISION = REVIEW_REVISION;
 
 export function throwAdmissionRefusal(source: string, origin: string, refusal: SourceDestinationRefusal): never {
   if (refusal.kind === 'mismatch')

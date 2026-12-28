@@ -48,10 +48,6 @@ export interface MediaResolver {
 export interface MediaResolverOptions {
   bindings: RecordBindings;
   port: MediaImportPort;
-  sleep(ms: number, signal: AbortSignal): Promise<void>;
-  /** Retained for compatibility; one GET is made per invocation and no inline wait occurs. */
-  pollAttempts?: number;
-  pollDelayMs?: number;
 }
 
 const BYTES = 65536;
@@ -141,11 +137,6 @@ export function mediaJournalRequest(owner: Owner, intent: MediaImportRequest) {
  */
 export function createMediaResolver(options: MediaResolverOptions): MediaResolver {
   const { bindings, port } = options;
-  const attempts = options.pollAttempts ?? 5;
-  const delay = options.pollDelayMs ?? 1000;
-  ensure(Number.isInteger(attempts) && attempts >= 1 && attempts <= 5);
-  ensure(Number.isFinite(delay) && delay >= 0 && delay <= 1000);
-
   return {
     async resolve(input) {
       const owner = snapshot(ownValue(input, 'owner')) as Owner;

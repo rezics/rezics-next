@@ -75,7 +75,7 @@ export function readImportProcessIdentity(pid = process.pid): ImportProcessIdent
   return { pid, birth: processIdentity(pid).birth };
 }
 
-/** Missing owner table means no live holder; declaration must not create it while refusing. */
+/** Read ownership without creating or rotating it. */
 export function readImportOwner(database: Database, source: string): { pid: number; birth: string } | null {
   const table = database
     .query("SELECT 1 AS found FROM sqlite_schema WHERE type='table' AND name='import_owners'")
@@ -144,36 +144,6 @@ export class ImportSession {
     }
   }
 
-  /**
-   * Existing-state handle for destination declaration. Admits a retained file and does not
-   * construct RunStore or RecordBindings, so ordinary run and binding migrations cannot run.
-   */
-  static async openDestinationDeclaration(
-    path: string,
-    options: Pick<ImportSessionOptions, 'instrumentDatabase'> = {},
-  ): Promise<{ database: Database; close(): void }> {
-    const opened = await openExistingImporterState(path);
-    try {
-      const database = options.instrumentDatabase?.(opened.database) ?? opened.database;
-      return {
-        database,
-        close() {
-          try {
-            database.close();
-          } catch {
-            // The caller may already have closed this handle.
-          }
-          void opened.descriptor.close().catch(() => {});
-        },
-      };
-    } catch (error) {
-      await closeExistingImporterState(opened);
-      throw error instanceof ResumeStateError
-        ? error
-        : new ResumeStateError('unavailable', 'Importer state is damaged or unavailable.');
-    }
-  }
-
   heldOwnership(source: string): ImportOwnership | undefined {
     return this.held.get(source);
   }
@@ -206,7 +176,7 @@ export class ImportSession {
             this.check(existing);
             const decision = evaluateAdmission(db, source, destination.origin);
             if (decision === 'first-use') {
-              if (destination.recordFirstUse) insertSourceDestination(db, source, destination.origin, 'first-use');
+              if (destination.recordFirstUse) insertSourceDestination(db, source, destination.origin);
             } else if (decision !== 'match') return decision;
           })
           .immediate();
@@ -254,7 +224,7 @@ export class ImportSession {
 
   /**
    * Bind or recheck one exact source destination under the same-source owner lock.
-   * Mismatch and unbound legacy history leave the owner row, staging and baseline unchanged.
+   * Mismatch and unbound history leave the owner row, staging and baseline unchanged.
    */
   admit(
     source: string,
@@ -281,8 +251,7 @@ export class ImportSession {
           this.identity,
           capability,
         );
-        if (decision === 'first-use' && options.recordFirstUse !== false)
-          insertSourceDestination(db, source, origin, 'first-use');
+        if (decision === 'first-use' && options.recordFirstUse !== false) insertSourceDestination(db, source, origin);
         return { source, capability };
       })
       .immediate();
