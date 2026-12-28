@@ -313,7 +313,10 @@ function PlaceReview({
               className="ui-control"
               ref={recovery}
               disabled={pending || review.isFetching}
-              onClick={() => void review.refetch()}
+              onClick={() => {
+                cancel.current?.focus();
+                void review.refetch();
+              }}
             >
               {m.library_follow_retry()}
             </Button>

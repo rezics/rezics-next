@@ -250,6 +250,9 @@ Press Escape. Which control has focus now?
   sixth paragraph in the PDF, the other in the preview. Check both openings.
   If the reader saw only five in the preview, which report should you link to?
   A duplicate link leaves both histories intact.
+- In [Saved discussions](../product-visits/threadfind.md), look for *translation* and
+  **Can resume**. An empty page comes next, then a matching title with no saved reply.
+  Which result lets you continue? Compare **Unread markers**.
 
 ### Check who can read and respond
 
