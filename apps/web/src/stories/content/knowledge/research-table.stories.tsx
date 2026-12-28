@@ -378,3 +378,46 @@ export const PassengerTotals: Story = {
     await canvas.findByText('Crossing 01');
   },
 };
+
+export const ReadingGroups: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Check #1, #2, #3 and both logs on page two. Switch to Unread logs and review Sessions. Fill blanks with 3 while keeping zero, check the hidden record, then undo. Try Reading group and the custom Status option named No value.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+  play: async ({ canvas, canvasElement }) => {
+    const table = handoffTable();
+    table.properties = [
+      { key: 'p1', name: 'Sessions', type: 'count' },
+      { key: 'p2', name: 'Status', type: 'choice', options: ['New', 'Discussed', 'No value'] },
+      { key: 'p3', name: 'Reading group', type: 'text' },
+      { key: 'p4', name: 'Private contact', type: 'text' },
+    ];
+    table.views = [
+      { name: 'All sources', view: defaultView },
+      { name: 'Unread logs', view: { ...defaultView, status: 'queue', board: true, group: 'p2' } },
+    ];
+    table.rows = table.rows.map((row) => ({
+      ...row,
+      title: row.id === 1 ? 'The crossing' : row.title,
+      status: row.id === 3 ? 'reading' : 'queue',
+      answers: {
+        ...(row.id === 1 ? { p1: 0, p2: 'New', p3: 'Tuesday' } : row.id === 2 ? { p1: 3, p2: 'No value' } : {}),
+        p4: '@field-editor',
+      },
+    }));
+    const copy = tableCopy[getLocale()];
+    await canvas.findByRole('button', { name: copy.open });
+    await userEvent.upload(
+      canvas.getByLabelText(copy.open, { selector: 'input' }),
+      new File([JSON.stringify(table)], 'Editions.json', { type: 'application/json' }),
+    );
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.open }));
+    await canvas.findByText('Tuesday');
+  },
+};

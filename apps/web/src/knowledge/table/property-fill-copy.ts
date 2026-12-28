@@ -1,0 +1,68 @@
+import type { Locale } from '../../paraglide/runtime.js';
+
+export const fillCopy = {
+  en: {
+    fill: 'Fill blanks',
+    kept: 'Keep existing',
+    same: 'Already set',
+    replace: 'Replace existing values',
+    text: 'Enter 1–48 characters on one line.',
+    count: 'Enter 1–9 digits.',
+  },
+  'zh-Hans': {
+    fill: '填入空白项',
+    kept: '保留原值',
+    same: '值相同',
+    replace: '替换已有值',
+    text: '请输入 1–48 个字符，不可换行。',
+    count: '请输入 1–9 位数字。',
+  },
+  'zh-Hant': {
+    fill: '填入空白項目',
+    kept: '保留原值',
+    same: '值相同',
+    replace: '取代既有值',
+    text: '請輸入 1–48 個字元，不可換行。',
+    count: '請輸入 1–9 位數字。',
+  },
+  de: {
+    fill: 'Leere Felder füllen',
+    kept: 'Werte behalten',
+    same: 'Bereits gesetzt',
+    replace: 'Bestehende Werte ersetzen',
+    text: '1–48 Zeichen in einer Zeile eingeben.',
+    count: '1–9 Ziffern eingeben.',
+  },
+  es: {
+    fill: 'Rellenar vacíos',
+    kept: 'Conservar valores',
+    same: 'Mismo valor',
+    replace: 'Reemplazar valores existentes',
+    text: 'Escribe de 1 a 48 caracteres en una línea.',
+    count: 'Escribe de 1 a 9 dígitos.',
+  },
+  fr: {
+    fill: 'Remplir les cases vides',
+    kept: 'Conserver les valeurs',
+    same: 'Valeur identique',
+    replace: 'Remplacer les valeurs existantes',
+    text: 'Saisissez de 1 à 48 caractères sur une ligne.',
+    count: 'Saisissez de 1 à 9 chiffres.',
+  },
+  ja: {
+    fill: '空欄を埋める',
+    kept: '元の値を保持',
+    same: '設定済み',
+    replace: '既存の値を置き換える',
+    text: '1 行で 1～48 文字を入力してください。',
+    count: '1～9 桁の数字を入力してください。',
+  },
+  ko: {
+    fill: '빈칸 채우기',
+    kept: '기존 값 유지',
+    same: '같은 값',
+    replace: '기존 값 바꾸기',
+    text: '한 줄에 1~48자를 입력하세요.',
+    count: '숫자 1~9자리를 입력하세요.',
+  },
+} satisfies Record<Locale, Record<string, string>>;
