@@ -258,6 +258,29 @@ no path from it to an ending. Coverage counts options tried at observed decision
 are checked separately in batches of 20 chapters. A missing incoming link is reported only after
 a complete scan of the available placements.
 
+**Choice coverage** in a trial or the inspector compares the current path and recorded inputs
+with the automatic sample at the same opening. The [review](narrata-coverage.ts) replays
+against the selected draft. A resumed trial keeps its old copy until replay after edits.
+Only accepted inputs count as tried. A changed rule or target can leave the rest of a
+recorded route unplayed. The [comparison with Twine, ink and ChoiceScript](../../../../docs/research/product-visits/storycoverage.md)
+explains why automatic visits alone cannot settle the question.
+
+The unit is an enabled option at a sampled interpreter state. Equal positions with different
+counters or return stacks stay separate. An identical state shares its answers on repeat.
+The review uses the sampling budgets above and considers at most the latest 512 saved routes
+alongside the active path and its original. It indexes the states in returned paths, checks
+their options once per distinct playable state and shares the recorded prefix for all answers
+there. Hidden and disabled options stay out of the count. Trying every option separately
+cannot prove that all combinations work. A limit or an unfinished sample leaves gaps.
+
+The [list](narrata-coverage-view.tsx) shows six cases at a time. Trying an answer replays its
+prefix and uses the normal trial selection. For multiple selection, the author finishes
+choosing at the decision. Ending routes, blocked choices and repeats can be replayed separately.
+A detour keeps the original trial and its report available for return. A stop from the active
+report retains its note, destination comparison and full input for replay after edits. Visible
+options with identical labels get their position in the prefix for that visit. No additional state
+persists outside the chapter editor.
+
 **Check draft routes** in Play draft or the inspector starts a [private scan](narrata-audit.ts).
 Check twenty placements, continue in batches or finish the outline. Cancel keeps the completed
 reads while the dialog stays open. Retry resumes at the failed read. A gap in the outline or
