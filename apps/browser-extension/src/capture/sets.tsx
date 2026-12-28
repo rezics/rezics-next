@@ -213,6 +213,19 @@ export function unchanged({ ids, set }: Selection) {
   return set && set.ids.length === ids.length && ids.every((id, index) => id === set.ids[index]);
 }
 
+type Interrupted = { message: string; action?: 'Review current clips' | 'Retry' };
+
+// A local ID must still refer to the same capture, even if a second copy has the same page and text.
+function sameSource(before: SavedClip, after: SavedClip) {
+  return (
+    after.id === before.id &&
+    after.captured === before.captured &&
+    sameCapture(before, after) &&
+    Number.isSafeInteger(after.revision) &&
+    after.revision >= before.revision
+  );
+}
+
 export function SetReview({
   selection,
   change,
@@ -232,6 +245,8 @@ export function SetReview({
   const { ids, set } = selection;
   const [snapshot, load] = useState<string[] | ResearchSet>(set && unchanged(selection) ? set : ids);
   const [changed, conflict] = useState(false);
+  const [interrupted, stop] = useState<Interrupted>();
+  const interruption = useRef<HTMLParagraphElement>(null);
   const [reading, read] = useState<{ index: number; part: number }>();
   const [clips, show] = useState<Map<string, SavedClip>>();
   const [options, update] = useState(new Map<string, Inclusion>());
@@ -282,12 +297,97 @@ export function SetReview({
     focus.current = undefined;
   }, [ids, clips]);
 
+  useLayoutEffect(() => {
+    if (interrupted && !interruption.current?.closest('[hidden]')) {
+      interruption.current?.focus();
+      window.scrollTo(0, 0);
+    }
+  }, [interrupted]);
+
   const sources: ClipExportSource[] = [];
   for (const id of ids) {
     const clip = clips?.get(id);
     if (clip) sources.push({ clip, include: options.get(id) ?? defaultInclusion(clip) });
   }
   const complete = sources.length === ids.length;
+
+  async function checkClips(signal?: AbortSignal) {
+    if (busy || !clips) return false;
+    const reviewing = !signal;
+    if (reviewing) wait(true);
+    try {
+      const current = await readSelection(set && unchanged(selection) ? set : ids);
+      if (signal?.aborted) return false;
+      const revised: number[] = [];
+      const missing: number[] = [];
+      const choices = new Map(options);
+      for (const [index, id] of ids.entries()) {
+        const before = clips.get(id);
+        const after = current.get(id);
+        if (!after) {
+          missing.push(index + 1);
+          choices.delete(id);
+          continue;
+        }
+        if (before && !sameSource(before, after)) {
+          stop({ message: 'Clip ' + (index + 1) + ' no longer matches this capture. Choose it again in the library.' });
+          return false;
+        }
+        if (
+          before &&
+          after.revision === before.revision &&
+          before.note === after.note &&
+          before.title === after.title &&
+          before.author === after.author &&
+          before.site === after.site &&
+          before.published === after.published &&
+          before.subjectId === after.subjectId
+        )
+          continue;
+        revised.push(index + 1);
+        // Never apply a previous annotation choice to new words, or add an address or passage on refresh.
+        const prior = before && (options.get(id) ?? defaultInclusion(before));
+        choices.set(id, {
+          url: prior?.url ?? false,
+          body: prior?.body ?? false,
+          note: !!prior?.note && before?.note === after.note,
+        });
+      }
+
+      const summary = [
+        revised.length ? 'Changed clips: ' + revised.join(', ') + '.' : '',
+        missing.length ? 'Missing clips: ' + missing.join(', ') + '.' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      if (!reviewing) {
+        if (!summary) return true;
+        stop({ message: summary, action: 'Review current clips' });
+        return false;
+      }
+
+      fail('');
+      report(
+        summary
+          ? summary + ' Check your Markdown choices again.'
+          : 'Clips checked. Review the preview before exporting.',
+      );
+      update(choices);
+      focus.current = Math.min(revised[0] ?? Infinity, missing[0] ?? Infinity, ids.length) - 1;
+      show(current);
+      stop(undefined);
+    } catch (error) {
+      if (!signal?.aborted)
+        stop(
+          error instanceof SetChanged
+            ? { message: error.message }
+            : { message: 'Could not check these clips. Check storage access and retry.', action: 'Retry' },
+        );
+    } finally {
+      if (reviewing) wait(false);
+    }
+    return false;
+  }
 
   async function save(previousSet?: ResearchSet) {
     wait(true);
@@ -345,6 +445,27 @@ export function SetReview({
     fail('');
     requestAnimationFrame(() => create.current?.focus());
   }
+
+  if (interrupted)
+    return (
+      <section className="stack clip-review">
+        <h1>Markdown stopped</h1>
+        <strong dir="auto">{set?.name ?? 'Review selection'}</strong>
+        <p role="alert" tabIndex={-1} ref={interruption}>
+          {interrupted.message}
+        </p>
+        <div className="row">
+          {interrupted.action && (
+            <Button size="sm" className="ui-control-sm" disabled={busy} onClick={() => void checkClips()}>
+              {interrupted.action}
+            </Button>
+          )}
+          <Button size="sm" variant="outline" className="ui-control-sm" disabled={busy} onClick={back}>
+            Back to clips
+          </Button>
+        </div>
+      </section>
+    );
 
   const readable = unchanged(selection) && !editing && !!clips;
   const resume = set?.place ? ids.indexOf(set.place.id) : -1;
@@ -506,7 +627,8 @@ export function SetReview({
             className="ui-control-sm"
             size="sm"
             variant="outline"
-            onClick={() => load(set && unchanged(selection) ? { ...set } : [...ids])}
+            disabled={busy}
+            onClick={() => (clips ? void checkClips() : load(set && unchanged(selection) ? { ...set } : [...ids]))}
           >
             Retry
           </Button>
@@ -628,7 +750,7 @@ export function SetReview({
           {complete && (
             <div ref={output} className="stack clip-preview">
               <small>Markdown omits set names, tags and surrounding text. Choices reset when you leave review.</small>
-              <ExportPreview sources={sources} webOrigin={webOrigin} />
+              <ExportPreview sources={sources} webOrigin={webOrigin} verify={checkClips} guardSelection />
             </div>
           )}
         </div>
