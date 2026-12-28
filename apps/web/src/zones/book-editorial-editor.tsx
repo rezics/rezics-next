@@ -1,4 +1,4 @@
-import type { Config, CustomField } from '@puckeditor/core';
+import type { CustomField } from '@puckeditor/core';
 import { useId, useRef } from 'react';
 import {
   BOOK_EDITORIAL_LIMITS,
@@ -17,7 +17,7 @@ import { m } from '../paraglide/messages.js';
 import { BookEditorialChapter } from './book-editorial-chapter';
 import { BookEditorialCollection } from './book-editorial-collection';
 import { bookEditorialNames as names } from './book-editorial-names';
-import { BookEditorialPlan, BookScheduleDay, otherEditorialDays } from './book-editorial-plan';
+import { BookScheduleDay } from './book-editorial-plan';
 import { BookEditorialWork } from './book-editorial-work';
 import { isZoneSubjectId } from './destinations';
 
@@ -50,22 +50,6 @@ function GuideCounts({ entries, locale }: { entries: BookEditorialEntry[]; local
   );
 }
 
-type EntriesField = CustomField<BookEditorialEntry[]>;
-type EditorialField = EntriesField & {
-  target: string;
-  section: BookEditorialSection;
-  locale: ZoneLanguage;
-  otherDays: string[];
-};
-
-// Puck retains the custom renderer when a selection changes. Read the current draft from the resolved field.
-const renderEntries: EntriesField['render'] = (field) => {
-  const { target, section, locale, otherDays } = field.field as EditorialField;
-  return (
-    <BookEditorialEntries key={target} {...field} section={section} locale={locale} occupied={new Set(otherDays)} />
-  );
-};
-
 export function BookEditorialEntries({
   section,
   locale,
@@ -74,7 +58,7 @@ export function BookEditorialEntries({
   readOnly,
   id,
   occupied,
-}: Parameters<EntriesField['render']>[0] & {
+}: Parameters<CustomField<BookEditorialEntry[]>['render']>[0] & {
   section: BookEditorialSection;
   locale: ZoneLanguage;
   occupied?: ReadonlySet<string> | undefined;
@@ -354,49 +338,4 @@ export function BookEditorialEntries({
       </Button>
     </fieldset>
   );
-}
-
-export function withBookEditorialEditor(config: Config, language: string): Config {
-  const locale = UI_LOCALES.find((item) => item === language) ?? 'en';
-  const component = config.components.BookEditorial!;
-  return {
-    ...config,
-    components: {
-      ...config.components,
-      BookEditorial: {
-        ...component,
-        label: m.bd_desk_block({}, { locale }),
-        render: ({ section, entries }) => (
-          <BookEditorialPlan
-            section={section}
-            title={names[locale][section as BookEditorialSection]}
-            locale={locale}
-            entries={entries}
-          />
-        ),
-        resolveFields({ props }, { appState }) {
-          const section = props.section as BookEditorialSection;
-          const entries: EditorialField = {
-            type: 'custom',
-            target: props.id,
-            section,
-            locale,
-            otherDays: section === 'daily' ? [...otherEditorialDays(appState.data.content, props.id)] : [],
-            render: renderEntries,
-          };
-          // Changing a populated section would silently reinterpret its targets.
-          return {
-            section: {
-              type: 'select',
-              label: m.bd_desk_section({}, { locale }),
-              options: Object.entries(names[locale])
-                .filter(([key]) => !props.entries.length || key === section)
-                .map(([value, label]) => ({ label, value })),
-            },
-            entries,
-          };
-        },
-      },
-    },
-  };
 }
