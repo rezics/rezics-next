@@ -160,7 +160,12 @@ can help locate a discussion. Only a successful receipt confirms the request.
 region. Guests authenticate with that composer as their destination. The route verifies publication access and
 mounts [NewThreadComposition](./new-thread-composition.tsx) for one fixed work. The public title in the reader's
 language and the cover can appear only for that same work. Authors can change from Global to a joined Realm or back.
-Keep the current place and any selected ratings beside Publish while the heading is out of view.
+Use Global for a publication place. Reserve the all-readers label for a rating population.
+[Compare destinations](../../../../docs/research/product-visits/realmdestination.md) by disclosed name
+and distinguish matching names on the same page with their Realm references. An empty page with a
+continuation leaves other memberships possible. Check visibility on the selected place, never by
+looking up each membership. Keep the current place, its known visibility and any selected ratings
+beside Publish while the heading is out of view.
 Leave private answers out of that reminder until explicitly selected.
 Disable publication while choosing. Check the selected place before leaving and let
 the writer retry or stay with their writing on refusal.

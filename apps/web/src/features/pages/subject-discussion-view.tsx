@@ -234,7 +234,6 @@ function RelatedRealms({
       {realms.map((realm) => (
         <li
           key={realm.id}
-          aria-label={[realm.title, references.get(realm.id)].filter(Boolean).join(' · ')}
           className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2"
         >
           <div
@@ -245,6 +244,7 @@ function RelatedRealms({
             <a
               className="font-medium wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               href={realmHref(locale, realm.id)}
+              aria-description={references.get(realm.id)}
             >
               {realm.title}
             </a>
@@ -269,6 +269,7 @@ function RelatedRealms({
                 className={destinationClass}
                 href={linkedRealmHref(locale, realm, subjectId, selection)}
                 aria-label={m.subject_discussion_linked_in({ realm: realm.title }, options)}
+                aria-description={references.get(realm.id)}
               >
                 {m.subject_discussion_linked({}, options)}
               </a>
@@ -277,6 +278,7 @@ function RelatedRealms({
               className={cn(linkClass, 'inline-flex min-h-11 items-center')}
               href={questionsHref(realm.id)}
               aria-label={m.subject_question_ask_realm({ realm: realm.title }, options)}
+              aria-description={references.get(realm.id)}
             >
               {m.subject_question_ask({}, options)}
             </a>
