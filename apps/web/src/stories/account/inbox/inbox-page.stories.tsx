@@ -248,6 +248,11 @@ const largeInboxDescription = {
   },
 };
 
+export const WatchedReplies: Story = {
+  name: 'Watched replies after a page of unrelated notices',
+  render: () => <InboxVisit fixture="reply-desk" />,
+};
+
 export const LargeInbox: Story = {
   name: '247 notices',
   render: () => <InboxStory fixture="large-inbox" />,

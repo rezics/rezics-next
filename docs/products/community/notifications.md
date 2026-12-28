@@ -4,7 +4,7 @@ description: "Follow a discussion, check an answer or status change and choose w
 ---
 
 Open **Inbox** while signed in. Choose **Unread** to see what needs attention, or **All**
-to return to an older notice. Use **Reply**, **Mention**, [**Moderation**](moderation.md), **Answers**,
+to return to an older notice. Use **Reply**, **Watched replies**, **Mention**, [**Moderation**](moderation.md), **Answers**,
 **Status** or **Saved views** to narrow either list.
 
 ## Read a notice
@@ -28,6 +28,23 @@ pages. Newer notices stay unread.
 
 If a reply becomes unavailable, the Inbox can no longer show its source. Return to
 the list for the current results. A report receipt may still be available separately.
+
+## Catch up on watched replies
+
+Choose **Unread** and **Watched replies** in Inbox. This finds replies delivered
+because you watched a discussion, including exchanges between other people.
+**Reply** finds replies to you. The count at the top still covers the whole Inbox.
+
+Choose **Open first unread reply** or expand a discussion and choose a particular
+reply. Compare the place, time and short reference when names repeat. Use
+**Back to inbox** on the reply to return to that notice. **Open next reply**
+opens the next unread reply in the same discussion on this page. **Next discussion**
+moves to another conversation without marking anything. Use **Next** at the
+bottom to check older notices.
+
+Choose **Mark as read** to clear just that notice from Unread. To find it again,
+keep **Watched replies** selected and switch to **All**. Stopping a watch leaves
+earlier notices in Inbox while their replies remain available to you.
 
 ## Follow one report
 

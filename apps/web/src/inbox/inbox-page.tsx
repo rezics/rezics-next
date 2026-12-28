@@ -21,7 +21,9 @@ import { Pagination } from '@rezics/ui/shadcn/pagination';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import {
   ArrowDown,
+  ArrowRight,
   AtSign,
+  Bell,
   Bookmark,
   CircleCheck,
   ListChecks,
@@ -94,6 +96,7 @@ import { ConversationMute, mutableConversation } from './conversation-mute';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary, noticeDiscussionTitle, noticeSources } from './notice-summary';
 import { NoticeAcknowledgement } from './notice-acknowledgement';
+import { readableWatchReply, watchedReplies } from './watched-replies';
 import { inboxNoticeDateFormat, repeatedNoticeTimes } from './notice-time';
 import { inboxNoticeDetailHref } from './inbox-notice-detail';
 import { InboxNoticeReason, inboxNoticeReason } from './notice-reason';
@@ -197,6 +200,7 @@ export function InboxRows({
   returnNoticeId,
   listRef,
   triage,
+  watch,
   onOpenNotice,
   noticeDetailHref,
   renderConversationMute,
@@ -217,6 +221,7 @@ export function InboxRows({
   confirmedNoticeId?: string | null;
   returnNoticeId?: string | null;
   listRef?: Ref<HTMLOListElement>;
+  watch?: { open: (noticeId: string) => void; busy: boolean } | undefined;
   triage?: { noticeId: string; jump: (id: string) => void; busy: boolean } | undefined;
   onOpenNotice?: (noticeId: string, destination?: InboxReturnReceipt['source']) => void;
   noticeDetailHref?: ((noticeId: string) => string) | undefined;
@@ -231,6 +236,17 @@ export function InboxRows({
   const ordered = triage ? entries.flatMap((entry) => ('notices' in entry ? entry.notices : [entry])) : [];
   const position = ordered.findIndex((item) => item.id === triage?.noticeId);
   const nextUnread = ordered.find((item, index) => index > position && item.unread);
+  const currentNotice = ordered[position];
+  // Use the same order as the grouped rows, including discussions still collapsed.
+  const later = watch && currentNotice ? ordered.slice(position + 1).filter(readableWatchReply) : [];
+  const sameDiscussion = later.find((notice) => notice.threadId === currentNotice?.threadId);
+  // A handoff after an acknowledgement or a discussion jump points at a reply still to open.
+  const watchTarget =
+    watch && currentNotice && currentNotice.id !== returnNoticeId && readableWatchReply(currentNotice)
+      ? currentNotice
+      : sameDiscussion;
+  const otherDiscussion = later.find((notice) => notice.threadId !== currentNotice?.threadId);
+  const copy = watchedReplies[locale];
   const endMessage = position >= 0 && !nextUnread ? m.rwtriage_end() : '';
   return (
     <>
@@ -283,7 +299,10 @@ export function InboxRows({
             ? m.inbox_unavailable_item()
             : (inboxNoticeSummary(item) ?? item.text ?? m.inbox_unavailable_item());
           const title = !hiddenLegacyItem && !groupTitle ? noticeDiscussionTitle(item) : undefined;
-          const actorHeading = !!groupTitle && item.kind === 'reply' && summary === m.inbox_notice_reply_summary();
+          const actorHeading =
+            !!groupTitle &&
+            ((item.kind === 'reply' && summary === m.inbox_notice_reply_summary()) ||
+              (item.kind === 'thread_watch' && summary === m.inbox_kind_thread_activity()));
           const text = title ?? summary;
           const kind = title || actorHeading ? summary : supplementalKind(item, text);
           const reason =
@@ -306,7 +325,7 @@ export function InboxRows({
           const chosenAction =
             onMarkSeen && (item.unread || retryNotice) ? (
               <NoticeAcknowledgement
-                compact
+                compact={!watch || !current}
                 describedBy={titleId}
                 state={noticePending ? 'pending' : retryNotice ? 'retry' : 'ready'}
                 message={retryNotice ? acknowledgementFailureMessage(noticeFailure, 'notice') : undefined}
@@ -321,7 +340,7 @@ export function InboxRows({
                 onActivate={retryNotice ? onRetrySeen : (event) => onMarkSeen(item.id, event)}
               />
             ) : null;
-          const compactAction = chosenAction && !retryNotice && !noticePending;
+          const compactAction = chosenAction && !retryNotice && !noticePending && !(watch && current);
           const details =
             noticeDetailHref && hasComposedDisclosure ? (
               <a
@@ -484,7 +503,38 @@ export function InboxRows({
                     </ListRowControl>
                   </details>
                 ) : null}
-                {current && triage ? (
+                {current && triage && watch ? (
+                  <ListRowControl className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 text-sm sm:col-start-2 sm:col-span-1">
+                    {watchTarget && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="ui-control h-auto max-w-full whitespace-normal px-0"
+                        disabled={watch.busy}
+                        onClick={() => watch.open(watchTarget.id)}
+                      >
+                        {watchTarget === item ? m.inbox_notice_open_reply() : copy.next}{' '}
+                        <ArrowRight aria-hidden className="rtl:rotate-180" />
+                      </Button>
+                    )}
+                    {otherDiscussion && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="ui-control h-auto max-w-full whitespace-normal px-0"
+                        disabled={watch.busy}
+                        onClick={() => triage.jump(otherDiscussion.id)}
+                      >
+                        <ArrowDown aria-hidden /> {copy.skip}
+                      </Button>
+                    )}
+                    {endMessage && (
+                      <span aria-hidden="true" className="py-3 text-muted-foreground">
+                        {endMessage}
+                      </span>
+                    )}
+                  </ListRowControl>
+                ) : current && triage ? (
                   <ListRowControl className="col-start-2 w-fit max-w-full text-sm text-muted-foreground">
                     {nextUnread ? (
                       <Button
@@ -792,6 +842,32 @@ export function ViewerInboxPage({
     Array.from(noticeList.current?.querySelectorAll<HTMLElement>('[data-notice-id]') ?? []).find((row) =>
       noticeId === undefined ? row.dataset.unread === 'true' : row.dataset.noticeId === noticeId,
     );
+  const watchCopy = watchedReplies[getLocale()];
+  const watching = appliedKind === 'thread_watch';
+  const firstWatch = watching && triagePage ? visibleItems.find(readableWatchReply) : undefined;
+  const watchBusy = pageQuery.isFetching || noticeAttemptView !== null || markingPending || checkingAccess;
+
+  function openWatchedReply(noticeId: string) {
+    if (
+      !watching ||
+      !triagePage ||
+      watchBusy ||
+      !active.current ||
+      !episodeOwnerCurrent() ||
+      pageIntentRef.current !== pageIntent ||
+      noticeAttempt.current ||
+      marking.current
+    )
+      return;
+    const current = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
+    if (current?.status !== 'success' || current.fetchStatus !== 'idle' || current.data !== page) return;
+    const item = visibleItems.find((notice) => notice.id === noticeId);
+    const row = noticeRow(noticeId);
+    if (!row || !item || !readableWatchReply(item)) return;
+    revealInboxConversation(row);
+    captureNoticeDeparture(noticeId);
+  }
+
   function jumpUnread(noticeId?: string) {
     if (!triagePage || !active.current || !episodeOwnerCurrent() || pageIntentRef.current !== pageIntent) return;
     const current = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
@@ -1564,6 +1640,7 @@ export function ViewerInboxPage({
     const unread = appliedSelection === 'unread';
     if (readable?.next || cursor !== undefined)
       return unread ? m.inbox_triage_no_unread_loaded() : m.inbox_triage_no_loaded();
+    if (watching) return unread ? watchCopy.caughtUp : watchCopy.empty;
     if (appliedKind === 'reply') return unread ? m.inbox_triage_no_unread_replies() : m.inbox_triage_no_replies();
     if (appliedKind === 'moderation_decision')
       return unread ? m.inbox_triage_no_unread_moderation() : m.inbox_triage_no_moderation();
@@ -1844,6 +1921,14 @@ export function ViewerInboxPage({
                         {appliedKind === 'reply' ? <X aria-hidden="true" /> : <Reply aria-hidden="true" />}
                         {m.inbox_kind_reply()}
                       </ToggleGroupItem>
+                      <ToggleGroupItem
+                        value="thread_watch"
+                        aria-disabled={pageQuery.isFetching}
+                        className={choiceItemClass}
+                      >
+                        {watching ? <X aria-hidden="true" /> : <Bell aria-hidden="true" />}
+                        {watchCopy.filter}
+                      </ToggleGroupItem>
                       <ToggleGroupItem value="mention" aria-disabled={pageQuery.isFetching} className={choiceItemClass}>
                         {appliedKind === 'mention' ? <X aria-hidden="true" /> : <AtSign aria-hidden="true" />}
                         {m.inbox_kind_mention()}
@@ -1884,7 +1969,17 @@ export function ViewerInboxPage({
                 }
                 actions={
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    {triagePage && selection === 'all' && hasUnread ? (
+                    {firstWatch ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="ui-control h-auto max-w-full whitespace-normal"
+                        disabled={watchBusy}
+                        onClick={() => openWatchedReply(firstWatch.id)}
+                      >
+                        {watchCopy.start} <ArrowRight aria-hidden className="rtl:rotate-180" />
+                      </Button>
+                    ) : triagePage && selection === 'all' && hasUnread ? (
                       <Button
                         type="button"
                         variant="ghost"
@@ -1933,6 +2028,7 @@ export function ViewerInboxPage({
                   </div>
                 }
               />
+              {watching && <p className="text-sm text-muted-foreground">{watchCopy.help}</p>}
               {received.history.length > 0 || showLatest ? (
                 <div
                   role="group"
@@ -2019,6 +2115,7 @@ export function ViewerInboxPage({
             ) : (
               <InboxRows
                 listRef={noticeList}
+                watch={watching ? { open: openWatchedReply, busy: watchBusy } : undefined}
                 triage={
                   triagePage && hasUnread && triage?.intent === pageIntent
                     ? { noticeId: triage.noticeId, jump: jumpUnread, busy: pageQuery.isFetching }
