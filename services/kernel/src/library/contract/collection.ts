@@ -1,4 +1,4 @@
-import type { CollectionTarget } from '@rezics/operations/resource';
+import type { CollectionTarget, ReadingDestination } from '@rezics/operations/resource';
 
 export type CollectionVisibility = 'private' | 'unlisted' | 'public';
 export type CollectionState = 'active' | 'deleted';
@@ -66,6 +66,7 @@ export type CollectionMemberRow = {
 export type CollectionMember = Omit<CollectionMemberRow, 'route' | 'memberId' | 'transactionId'> & { id: string };
 
 export type CollectionMemberDraft = {
+  destination?: ReadingDestination;
   id: string;
   target: CollectionTarget;
   note: string | null;

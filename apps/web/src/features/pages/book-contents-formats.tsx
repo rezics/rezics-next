@@ -42,7 +42,7 @@ export function BookContentsFormats(props: Props) {
     () => true,
     () => false,
   );
-  const { viewer, ready, generation } = useChapterViewer();
+  const { viewer, ready, generation, unavailable } = useChapterViewer();
   const key = JSON.stringify([
     props.subjectId,
     props.book.context,
@@ -88,7 +88,11 @@ export function BookContentsFormats(props: Props) {
       data-slot="book-contents-formats"
       className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-5"
     >
-      <Formats key={key} {...props} reader={ready && browser ? viewer : undefined} generation={generation} />
+      {appearanceSelection(props.chapterFocus)?.beginRecap && (!ready || !browser) ? (
+        <p role="status">{unavailable ? m.subject_section_failed() : m.discovery_loading()}</p>
+      ) : (
+        <Formats key={key} {...props} reader={ready && browser ? viewer : undefined} generation={generation} />
+      )}
     </section>
   );
 }

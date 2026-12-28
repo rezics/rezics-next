@@ -3,6 +3,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowRight, ListFilter, LockKeyhole, X } from 'lucide-react';
 import { useRef } from 'react';
+import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
+import { planCopy } from '../library/reading-plan';
 import { tableFileActions } from '../knowledge/table/file-actions';
 import { listImportFormats } from '../library/personal-list-import/formats';
 import { m } from '../paraglide/messages.js';
@@ -116,6 +118,24 @@ function sources(locale: Locale): Source[] {
       next: m.rank_open_file({}, o),
       format: 'JSON',
       terms: 'Rank rezics-board',
+    },
+    {
+      id: 'reading-plan',
+      name: planCopy[locale].plan,
+      path: productPaths.lists,
+      search: { view: 'plan' },
+      next: productName('lists', locale) + ' · ' + planCopy[locale].importPlan,
+      format: 'JSON',
+      terms: 'rezics-reading-plan.json',
+    },
+    {
+      id: 'ending-guide',
+      name: storyTaskNames[locale].routes,
+      path: productPaths.compare,
+      search: { story: 'routes' },
+      next: productName('compare', locale) + ' · ' + storyTaskNames[locale].load,
+      format: 'JSON',
+      terms: 'rezics-ending-guide.json',
     },
     {
       id: 'study',

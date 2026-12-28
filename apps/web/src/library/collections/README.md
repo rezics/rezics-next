@@ -7,6 +7,44 @@ ordering, originating page and selected member together. Use the
 [comparison contract](collection-comparison/README.md) for paired inspection and
 [Collection editing](editor/README.md) for changing membership.
 
+## Chapter plans
+
+The [reader walkthrough](../../../../../docs/products/personal/collections.md#pick-up-a-story-in-your-edition)
+starts in Lists at `/collections?view=plan`. The address selects the task only. It skips the public directory read. The work picker
+opens the current catalogue, directory or public Worlds filter. A plan is an ordered set of
+ordinary curated occurrences. The [native Collection owner](../../../../../docs/library/collections.md)
+checks a placement against the chapter, holder and Context for the present reader.
+
+- [Choose chapters](../../books/reader/choose-chapters.tsx), a character trail, the two active
+  [edition entries](../../features/catalogue/literary-reader/edition-reference.tsx) and
+  [After the anime](../../features/catalogue/manga-reader/README.md#after-the-anime)
+  share the [save action](plan/save.tsx). Keep the edition, statement and chapter IDs together.
+  Never use a displayed number, title language or appearance to fill in a missing claim.
+- [The file](plan/contract.ts) contains `format: "rezics.reading-plan/1"` and one to thirteen
+  ordered coordinates. A selected language needs both its tag and the publication statement.
+  The browser rejects extra fields, malformed references, invalid UTF-8
+  and files of 32 KiB or more. Labels, notes, URLs, cursors, viewer identity and progress stay
+  out. Opening is local. **Review plan** performs one bounded native preview. Creation
+  validates again and writes the private list in one command. A retry reuses its key.
+- [Reading](plan/reading.tsx) needs current owner admission on a private curated Collection.
+  Write against both the Collection and personal reading revisions. A confirmed command
+  rereads the current page. One off-page current step needs one exact private point read.
+  Never scan intervening pages or move to a similarly numbered chapter. Public readers get
+  the admitted placement without another reader’s choices.
+- [Change edition](plan/change-edition.tsx) reads one inverse window at a time after explicit
+  opening. The subject stays fixed. Check the selected statement again on save. Keep the
+  curator note and any admitted episode evidence. A new holder needs its own language
+  and series evidence. For a language-specific stop, only the selected candidate incurs one
+  publication read. Require its own statement for the same exact tag before confirmation.
+  Normal note edits leave the existing coordinates alone.
+- Public guide adaptation compares the native preview with the same ordered occurrences.
+  [Review](editor/collection-guide-choices.tsx) shows a changed placement independently
+  of a changed note. Update by creating another private list. The original is still available.
+
+The [saved chapter fixture](../../stories/lists/collections/guide-adaptation.stories.tsx)
+and [episode fixture](../../stories/subjects/manga/manga-showcase.stories.tsx) share the
+same fictional works. A downloaded episode plan can be checked again in the Lists fixture.
+
 ## Expand a Collection in the Library
 
 The [Library rail](../workspace/collection-rail.tsx) and phone chooser separate two actions. The title

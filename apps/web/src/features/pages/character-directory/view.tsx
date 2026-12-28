@@ -7,6 +7,8 @@ import { Toggle } from '@rezics/ui/shadcn/toggle';
 import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { m } from '../../../paraglide/messages.js';
+import type { Locale } from '../../../paraglide/runtime.js';
+import { characterTrailCopy } from '../../../books/reader/character-trail-copy';
 import { coverSrc } from '../../../media/cover-src';
 import { defaultReader, type Reader } from '../../../subject/reader';
 import { DescriptionPassage } from '../subject-passage';
@@ -30,6 +32,8 @@ export type WorkCharacter = CharacterDetail & {
   hasSpoilers?: boolean;
   summary?: { text: string; lang?: string };
   evidence?: ReactNode;
+  chapters?: string | undefined;
+  recap?: string | undefined;
   hint?: string;
   performances?: (CharacterFactValue & {
     languages?: string[];
@@ -268,6 +272,21 @@ function CharacterRow({
             </h3>
             {row.hint && <p className="mt-1 text-sm text-muted-foreground">{row.hint}</p>}
             {!!row.performances?.length && <Performances row={row} locale={locale} link={Link} />}
+            {row.chapters && (
+              <div className="flex flex-wrap items-center gap-x-4 text-sm font-medium">
+                <Link href={row.chapters} className={cn(linkStyle, 'ui-touch-target inline-flex items-center gap-1')}>
+                  {m.book_chapter_search_appearances({}, o)}
+                  <span className="sr-only"> · {row.name}</span>
+                  <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
+                </Link>
+                {row.recap && (
+                  <Link href={row.recap} className={cn(linkStyle, 'ui-touch-target inline-flex items-center')}>
+                    {characterTrailCopy[locale as Locale].recap}
+                    <span className="sr-only"> · {row.name}</span>
+                  </Link>
+                )}
+              </div>
+            )}
             {match && <CharacterFacts facts={[match]} link={Link} />}
           </div>
           {row.evidence}
@@ -385,6 +404,7 @@ export function CharacterDirectory({
         row.original ||
         row.performances?.length ||
         row.hint ||
+        row.chapters ||
         row.evidence,
     );
   const textGrid =

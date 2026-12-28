@@ -4,6 +4,7 @@ export type GuideReading = {
   position: number;
   personalNote: string | null;
   noteChanged: boolean;
+  destinationChanged?: boolean;
   inPlan: boolean;
   current: CollectionMember | null;
 };

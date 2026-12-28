@@ -22,6 +22,14 @@ const property = T.Union([
 ]);
 const keyword = T.Object({ statement: T.Object({ property: T.Literal('schema:keywords'), in: ids }, closed) }, closed);
 const keywords = T.Array(keyword, { minItems: 1, maxItems: 8 });
+const through = T.Object(
+  {
+    subject: id,
+    statement: id,
+    position: T.String({ minLength: 1, maxLength: 1500, pattern: '^[+-]?[0-9]+([.][0-9]+)?$' }),
+  },
+  closed,
+);
 const selection = {
   context: id,
   scope,
@@ -33,7 +41,7 @@ const selection = {
   text: T.Optional(text),
 };
 export const ChapterQuerySchema = T.Object(
-  { ...selection, limit: T.Optional(size), cursor: T.Optional(cursor) },
+  { ...selection, limit: T.Optional(size), cursor: T.Optional(cursor), through: T.Optional(through) },
   closed,
 );
 export const ChapterFacetQuerySchema = T.Object(
@@ -58,13 +66,22 @@ const label = T.Object({ value: T.String(), language: T.String() }, closed);
 const value = T.Object({ id, label }, closed);
 const placement = T.Object({ holder: id, statement: id, position: T.Optional(T.String()) }, closed);
 const volume = T.Object({ id, label, statement: id, position: T.Optional(T.String()) }, closed);
+const appearance = T.Object({ character: id, holder: id, statement: id, cited: T.Boolean() }, closed);
 const row = T.Object(
   {
     placement,
     chapter: value,
     volume: T.Optional(volume),
     hostedHref: T.Optional(T.String()),
-    matched: T.Object({ placementKind: T.Optional(id), characters: T.Array(id), tags: T.Array(id) }, closed),
+    matched: T.Object(
+      {
+        placementKind: T.Optional(id),
+        characters: T.Array(id),
+        tags: T.Array(id),
+        appearances: T.Optional(T.Array(appearance, { maxItems: 12 })),
+      },
+      closed,
+    ),
   },
   closed,
 );

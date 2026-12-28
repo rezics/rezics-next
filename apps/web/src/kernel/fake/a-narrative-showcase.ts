@@ -166,6 +166,7 @@ const items = [
   item(27, 'wd:Q95074', 'Nao'),
   item(28, 'wd:Q95074', 'Kiri'),
 ];
+export const narrativeSubjects = items;
 export const mangaSubjectIds = new Set(items.map((item) => item.id));
 export const routes = catalogueRoutes({
   active: () => !!visit,

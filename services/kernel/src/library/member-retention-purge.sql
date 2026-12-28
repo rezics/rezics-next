@@ -16,8 +16,12 @@ WITH input AS NOT MATERIALIZED (
   WHERE member.route=input.route AND member.collection_id=input.collection_id AND member.member_id=input.member_id
     AND (target.state='deleted' OR (target.state='active' AND target.visibility<>'public'))
   RETURNING true AS purged
+), forgotten AS (
+  DELETE FROM library.collection_reading_choice reading USING input,target
+  WHERE reading.route=input.route AND reading.collection_id=input.collection_id AND reading.member_id=input.member_id
+    AND target.state='active' AND target.visibility='public'
 ), minimized AS (
-  UPDATE library.collection_member member SET note=NULL,added_at=NULL,deletion_revision=NULL,deleted_at=NULL,
+  UPDATE library.collection_member member SET note=NULL,destination=NULL,added_at=NULL,deletion_revision=NULL,deleted_at=NULL,
     purge_after=NULL,deleted_ordinal_key=NULL
   FROM input,target
   WHERE member.route=input.route AND member.collection_id=input.collection_id AND member.member_id=input.member_id

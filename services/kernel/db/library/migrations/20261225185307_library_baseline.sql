@@ -2919,6 +2919,7 @@ CREATE TABLE library.collection (
     rule_source text,
     copied_from_collection_id uuid,
     copy_selection jsonb,
+    reading_revision integer DEFAULT 0 NOT NULL CHECK (reading_revision >= 0),
     rule_geo json,
     CONSTRAINT collection_active_deletion CHECK (((state <> 'active'::text) OR (deleted_at IS NULL))),
     CONSTRAINT collection_builtin_identity_check CHECK (
@@ -3239,6 +3240,10 @@ END) STORED,
     deleted_at timestamp with time zone,
     purge_after timestamp with time zone,
     deleted_ordinal_key text COLLATE pg_catalog."C",
+    destination jsonb,
+    CONSTRAINT collection_member_destination_check CHECK (destination IS NULL OR
+      (target_family='subject' AND added_at IS NOT NULL AND jsonb_typeof(destination)='object'
+       AND destination ?& ARRAY['holderId','context','statement'] AND octet_length(destination::text)<=1024)),
     CONSTRAINT collection_member_check CHECK (((target_family <> 'collection'::text) OR (target_id <> collection_id))),
     CONSTRAINT collection_member_check1 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
     CONSTRAINT collection_member_check2 CHECK ((route = ((get_byte(uuid_send(member_id), 10) * 256) + get_byte(uuid_send(member_id), 11)))),
@@ -3251,6 +3256,21 @@ END) STORED,
     CONSTRAINT collection_member_ordinal_key UNIQUE (route, collection_id, ordinal_key) DEFERRABLE,
     CONSTRAINT collection_member_pkey PRIMARY KEY (route, collection_id, member_id)
 );
+
+CREATE TABLE library.collection_reading_choice (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    choice text NOT NULL CHECK (choice IN ('current', 'skip', 'done')),
+    CHECK (route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)),
+    PRIMARY KEY (route, account_id, collection_id, member_id),
+    UNIQUE (route, collection_id, member_id),
+    FOREIGN KEY (route, collection_id, member_id)
+      REFERENCES library.collection_member(route, collection_id, member_id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX collection_reading_current ON library.collection_reading_choice
+  (route, account_id, collection_id) WHERE choice = 'current';
 
 CREATE TABLE library.collection_member_application (
     route integer NOT NULL,

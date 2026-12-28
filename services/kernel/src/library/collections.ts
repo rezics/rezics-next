@@ -3,7 +3,15 @@ import {
   retireCollectionPublicationWork,
   type CollectionPublicationEpisodes,
 } from './collection-publication-episodes.ts';
-import { isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
+import {
+  destinationOf,
+  copiedDestination,
+  parsePlan,
+  requireDestinations,
+  type PlanStop,
+} from './collection-destinations.ts';
+import { readingOwner, setReadingChoice, startPlan, type ReadingUpdate } from './collection-reading.ts';
+import { isCollectionTarget, type CollectionTarget, type ReadingDestination } from '@rezics/operations/resource';
 import { readableMemberTargets, sameMemberTarget } from './member-target.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { writeCollectionMemberApplication } from './collection-member-applications.ts';
@@ -91,6 +99,7 @@ import { createLibraryCommandRunner, libraryCommandReceiptDigestForActor } from 
 import { runLibraryCommand } from './library-command-execution.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import { localOrderKeys } from './ordinal.ts';
+import { sourceDestinationDigest } from './collection-copy-review.ts';
 import { createCollectionBatchCommands } from './collection-batch.ts';
 import { jsonParameter } from '../database/json.ts';
 import copyAttribution from './collection-copy-attribution.sql';
@@ -127,6 +136,7 @@ type CollectionPatch = PresentationSelection & {
 };
 
 type MemberDraft = {
+  destination?: ReadingDestination;
   expectedVisibility?: CollectionVisibility;
   target: CollectionTarget;
   note?: string | null;
@@ -434,6 +444,7 @@ export function createCollectionCommands(config: {
     addMember,
     moveMember,
     updateMemberNote,
+    updateMemberReading,
     setMemberApplication,
     removeMember,
     restoreMember,
@@ -487,7 +498,7 @@ export function createCollectionCommands(config: {
   async function createCollection(
     actor: Actor,
     draft: PresentationSelection & { title: string; description?: string | null; visibility: CollectionVisibility } & (
-        | { membershipKind?: 'curated'; copy?: CollectionPrivateCopy }
+        | { membershipKind?: 'curated'; copy?: CollectionPrivateCopy; plan?: readonly PlanStop[] }
         | { membershipKind: 'dynamic'; rule: unknown }
       ),
     requestKey: string,
@@ -504,7 +515,11 @@ export function createCollectionCommands(config: {
       'copy' in draft && draft.copy !== undefined
         ? parseCollectionPrivateCopy(draft.copy, (note) => requiredText(note, NOTE_LIMIT))
         : null;
-    if (copy && (visibility !== 'private' || rule)) throw new ProblemError('invalid_request');
+    const plan =
+      'plan' in draft && draft.plan !== undefined
+        ? parsePlan(draft.plan, (note) => optionalText(note, NOTE_LIMIT))
+        : null;
+    if ((copy || plan) && (visibility !== 'private' || rule || (copy && plan))) throw invalid();
     const input = {
       title,
       description,
@@ -513,12 +528,13 @@ export function createCollectionCommands(config: {
       ...(reviewedReleaseDigest === undefined ? {} : { reviewedReleaseDigest }),
       ...(draft.membershipKind === 'dynamic' ? { membershipKind: 'dynamic', rule: draft.rule } : {}),
       ...(copy ? { copy } : {}),
+      ...(plan ? { plan } : {}),
     };
     const route = actor.kind === 'account' ? routeOf(actor.accountId) : null;
     const id = route === null ? newId(1) : newId(route);
     let provenance: { transactionId: string; at: string } | null = null;
 
-    if (copy) {
+    if (copy || plan) {
       const replay = await owned.ownAccountReceiptOnly<undefined, Collection>(actor, {
         action: 'collection:create',
         kind: COLLECTION_CREATE_KIND,
@@ -583,7 +599,7 @@ export function createCollectionCommands(config: {
         kind: COLLECTION_CREATE_KIND,
         requestKey,
         input,
-        ...(copy ? { deadline } : {}),
+        ...(copy || plan ? { deadline } : {}),
         async prepare(attempt) {
           const failure = await preparePresentationSelection(
             config,
@@ -606,7 +622,13 @@ export function createCollectionCommands(config: {
               : [];
           let copied: CollectionCopyPreview | null = null;
           let copyFailure: { cause: unknown } | undefined;
-          if (copy) {
+          if (plan) {
+            try {
+              await requireDestinations(config, accountActor(actor), plan, deadline);
+            } catch (cause) {
+              copyFailure = { cause };
+            }
+          } else if (copy) {
             try {
               if (!config.readPrivateCopySelection) throw new ProblemError('dependency_unavailable');
               copied = await config.readPrivateCopySelection(
@@ -649,35 +671,51 @@ export function createCollectionCommands(config: {
         await initializeResourceGrants(tx, { resource, type: 'library.collection', creator: actor.accountId });
         await authorization.finalize!(tx, attempt, proof);
         const events = [...collectionEvents('updated', id, visibility === 'public')];
-        if (prepared.copied) {
-          const { source, members } = prepared.copied;
+        if (prepared.copied || plan) {
+          const copied = prepared.copied;
           // The source read restores native order. Only the original occurrence identifies the student's note.
           const notes = new Map(copy?.notes?.map(({ memberId, note }) => [memberId, note] as const));
-          const keys = localOrderKeys(null, null, members.length);
+          const initial = copied
+            ? copied.members.map((member) => ({
+                target: member.target,
+                destination: copiedDestination(member.destination),
+                note: notes.get(member.id) ?? null,
+              }))
+            : plan!.map(({ subjectId, destination, note }) => ({
+                target: { family: 'subject' as const, id: subjectId },
+                destination,
+                note,
+              }));
+          const keys = localOrderKeys(null, null, initial.length);
           if (!keys) throw new Error('Could not assign initial Collection member order');
-          const pairs = members.map((member, index) => ({
-            original: member.id,
-            copy: newId(route),
-            digest: prepared.copied!.noteDigests[index]!,
-          }));
-          await copyAttribution.run(tx, {
-            route,
-            id,
-            source_id: source.id,
-            selection: jsonParameter({ revision: source.revision, pairs }),
-          });
-          for (const [index, member] of members.entries()) {
-            const memberId = pairs[index]!.copy;
+          const ids = initial.map(() => newId(route));
+          if (copied) {
+            const pairs = copied.members.map((member, index) => ({
+              original: member.id,
+              copy: ids[index]!,
+              digest: copied.noteDigests[index]!,
+              destinationDigest: sourceDestinationDigest(member.id, member.destination),
+            }));
+            await copyAttribution.run(tx, {
+              route,
+              id,
+              source_id: copied.source.id,
+              selection: jsonParameter({ revision: copied.source.revision, pairs }),
+            });
+          }
+          for (const [index, { target, destination, note }] of initial.entries()) {
+            const memberId = ids[index]!;
             const added = await insertMember(
               tx,
               route,
               id,
-              { id: memberId, target: member.target, note: notes.get(member.id) ?? null, ordinalKey: keys[index]! },
+              { id: memberId, target, note, ordinalKey: keys[index]!, ...(destination ? { destination } : {}) },
               context,
             );
             if (!added) throw new Error('Could not insert an initial Collection member');
             events.push(memberEvent(id, memberId, added.target));
           }
+          if (plan) await startPlan(tx, { route, account_id: actor.accountId, collection_id: id }, ids[0]!);
           value = await activeCollection(tx, route, id);
         }
         return { value, events };
@@ -825,6 +863,7 @@ export function createCollectionCommands(config: {
           collection.membershipKind === 'dynamic'
         )
           throw new ProblemError('dynamic_membership_immutable');
+        if (kind === 'library.collection.member.reading' && !readingOwner(owner, collection)) throw notFound();
         if (rule) {
           if (collection.membershipKind !== 'dynamic' || collection.builtinKind != null || !collection.hasSavedRule)
             throw new ProblemError('dynamic_membership_immutable');
@@ -1191,6 +1230,8 @@ export function createCollectionCommands(config: {
     requestKey: string,
   ): Promise<CommandOutcome<CollectionMember & { collectionRevision?: number }>> {
     const note = draft.note === undefined ? null : optionalText(draft.note, NOTE_LIMIT);
+    const destination = draft.destination === undefined ? undefined : destinationOf(draft.destination);
+    if (destination && draft.target?.family !== 'subject') throw invalid();
     const position = positionOf(draft.after);
     const route = collectionRoute(collectionId);
     const owner = accountActor(actor);
@@ -1203,6 +1244,7 @@ export function createCollectionCommands(config: {
       collectionId,
       target,
       note,
+      ...(destination ? { destination } : {}),
       after: draft.after ?? null,
       position: position.kind,
       ...(draft.expectedVisibility === undefined ? {} : { expectedVisibility: draft.expectedVisibility }),
@@ -1245,7 +1287,7 @@ export function createCollectionCommands(config: {
               tx,
               route,
               collectionId,
-              { id: memberId, target, note, ordinalKey: placed.ordinalKey },
+              { id: memberId, target, note, ordinalKey: placed.ordinalKey, ...(destination ? { destination } : {}) },
               command,
             );
             if (!value) {
@@ -1269,6 +1311,13 @@ export function createCollectionCommands(config: {
               const subject = await resolveSubject(config, owner, target.id, time);
               exactSubject = subject?.subjectId === target.id;
               admitted = exactSubject || subject?.requestedSubjectId === target.id;
+              if (destination)
+                await requireDestinations(
+                  config,
+                  owner,
+                  [{ subjectId: target.id, destination }],
+                  deadlineFor(WORK_STEP_DEADLINE_MS),
+                );
             } else {
               [admitted = false] = await readableMemberTargets(
                 config,
@@ -1290,6 +1339,7 @@ export function createCollectionCommands(config: {
     if (!member) throw notFound();
     const [visible] = await readableMemberTargets(config, actor, [member.target], deadlineFor(WORK_STEP_DEADLINE_MS));
     if (!visible) throw notFound();
+    return member;
   }
 
   async function moveMember(
@@ -1341,9 +1391,46 @@ export function createCollectionCommands(config: {
             };
           },
           undefined,
-          () => requireEditableTarget(actor, collectionId, memberId),
+          async () => {
+            await requireEditableTarget(actor, collectionId, memberId);
+          },
         ),
       (dispatch) => withCollectionOrderDeclaration('edit', dispatch),
+    );
+  }
+
+  async function updateMemberReading(
+    actor: Actor,
+    collectionId: string,
+    memberId: string,
+    change: ReadingUpdate,
+    requestKey: string,
+    expectedRevision: number,
+  ) {
+    const owner = accountActor(actor);
+    const revision = revisionOf(expectedRevision);
+    if (collectionRoute(memberId) !== collectionRoute(collectionId)) throw notFound();
+    if (
+      !Number.isSafeInteger(change.readingRevision) ||
+      change.readingRevision < 0 ||
+      !['current', 'done', 'skip', 'clear'].includes(change.choice)
+    )
+      throw invalid();
+    return mutate(
+      owner,
+      collectionId,
+      'collection:update',
+      'library.collection.member.reading',
+      requestKey,
+      { collectionId, memberId, revision, ...change },
+      async (tx, _command, route) =>
+        setReadingChoice(
+          tx,
+          { route, collection_id: collectionId, account_id: owner.accountId },
+          memberId,
+          revision,
+          change,
+        ),
     );
   }
 
@@ -1351,12 +1438,14 @@ export function createCollectionCommands(config: {
     actor: Actor,
     collectionId: string,
     memberId: string,
-    change: { note: string | null },
+    change: { note: string | null; destination?: ReadingDestination | null },
     requestKey: string,
     expectedRevision?: number,
-  ): Promise<CommandOutcome<CollectionMember>> {
+  ): Promise<CommandOutcome<CollectionMember & { collectionRevision?: number }>> {
     collectionRoute(memberId);
     const note = optionalText(change.note, NOTE_LIMIT);
+    if (change.destination !== undefined && expectedRevision === undefined) throw invalid();
+    const destination = change.destination == null ? change.destination : destinationOf(change.destination);
     const route = collectionRoute(collectionId);
     return mutate(
       actor,
@@ -1368,17 +1457,39 @@ export function createCollectionCommands(config: {
         collectionId,
         memberId,
         note,
+        ...(destination === undefined ? {} : { destination }),
         ...(expectedRevision === undefined ? {} : { expectedRevision: revisionOf(expectedRevision) }),
       },
       async (tx, command) => {
         await activeCollection(tx, route, collectionId, expectedRevision);
-        const value = await updateMemberNoteRow(tx, route, collectionId, memberId, note, command);
+        const value = await updateMemberNoteRow(tx, route, collectionId, memberId, note, command, destination);
         if (!value) throw notFound();
-        await touchCollection(tx, route, collectionId, command.time, command.transactionId);
-        return { value, events: [memberEvent(collectionId, value.id, value.target)] };
+        const collectionRevision = await touchCollection(
+          tx,
+          route,
+          collectionId,
+          command.time,
+          command.transactionId,
+          destination !== undefined,
+        );
+        return {
+          value: destination === undefined ? value : { ...value, collectionRevision },
+          events: [memberEvent(collectionId, value.id, value.target)],
+        };
       },
       undefined,
-      () => requireEditableTarget(actor, collectionId, memberId),
+      async () => {
+        const member = await requireEditableTarget(actor, collectionId, memberId);
+        if (destination) {
+          if (!member.subjectId) throw invalid();
+          await requireDestinations(
+            config,
+            actor,
+            [{ subjectId: member.subjectId, destination }],
+            deadlineFor(WORK_STEP_DEADLINE_MS),
+          );
+        }
+      },
     );
   }
 

@@ -157,7 +157,16 @@ function PrivateCopyVisit({
             const target = memberTarget(member);
             const title = memberLabel(member, locale);
             return target && title && collectionCopyId.test(member.id)
-              ? [{ id: member.id, target, position: index + 1, title, sourceNote: member.note ?? null }]
+              ? [
+                  {
+                    id: member.id,
+                    target,
+                    ...(member.destination ? { destination: member.destination } : {}),
+                    position: index + 1,
+                    title,
+                    sourceNote: member.note ?? null,
+                  },
+                ]
               : [];
           })
         : [],

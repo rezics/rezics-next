@@ -1,3 +1,4 @@
+import { parseChapterPoint } from './books/reader/chapter-point';
 import { isView } from '@rezics/composition';
 import { atlasPath, atlasView } from '@rezics/document/atlas';
 import type { AnyRouter } from '@tanstack/react-router';
@@ -118,6 +119,23 @@ function subjectResult(
     return target;
   }
   if (view && view !== 'sources' && !isView(view)) return target;
+  if (view === 'contents' && url.searchParams.has('focus')) {
+    const { focus, context } = select(url, 'focus', 'context');
+    if (focus?.startsWith('chapter:')) {
+      // Only a complete public placement crosses sites. Reader return tokens stay in their originating tab.
+      if (
+        !context ||
+        !referenceId.test(context) ||
+        focus.length > 256 ||
+        focus.split(':').length !== 4 ||
+        !parseChapterPoint(focus.slice(8))
+      )
+        return;
+      target.search = new URLSearchParams({ context, focus }).toString();
+      target.hash = '#literary-reader';
+      return target;
+    }
+  }
   const { realm, node, via } = select(url, 'realm', 'node', 'via');
   const selectedRealm = validatePageRealm(realm);
   const selectedNode = isView(view) ? validatePageNode(node) : undefined;
@@ -137,7 +155,8 @@ function subjectResult(
     (view === 'details' && (encyclopediaFieldForFragment(hash) || (!realm && hash === '#candidate-review'))) ||
     (view === 'sources' && (hash === '#subject-sources-heading' || valueEvidenceFragment(hash))) ||
     (view === 'characters' && characterReturn(hash)) ||
-    (!view && (hash === '#subject-heading' || hash === '#connections')) ||
+    (!view && (hash === '#subject-heading' || hash === '#connections' || hash === '#after-the-anime')) ||
+    (view === 'contents' && hash === '#literary-reader') ||
     (selectedNode && hash === '#' + selectedNode)
   )
     target.hash = hash;
@@ -154,8 +173,14 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       if (!isWithinGlobalSearchQueryLimit(q)) return;
       target.searchParams.set('q', q);
     }
+  } else if (path === '/collections' && select(url, 'view').view === 'plan') {
+    target.searchParams.set('view', 'plan');
+  } else if (path === '/atlases' && url.searchParams.get('scope') === 'public' && url.searchParams.has('subjectId')) {
+    const { subjectId, scope } = select(url, 'scope', 'subjectId');
+    if (!subjectId || !routedId.test(subjectId) || scope !== 'public') return;
+    target.search = new URLSearchParams({ scope, subjectId }).toString();
   } else if (path === '/catalogue/compare') {
-    const comparison = comparisonSearch(select(url, 'left', 'right', 'view', 'needs'));
+    const comparison = comparisonSearch(select(url, 'left', 'right', 'view', 'needs', 'story'));
     if (!comparison) return;
     target.search = new URLSearchParams(comparison).toString();
   } else if (path === '/cite') {

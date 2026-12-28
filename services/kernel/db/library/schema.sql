@@ -3591,6 +3591,7 @@ CREATE TABLE library.collection (
     rule_source text,
     copied_from_collection_id uuid,
     copy_selection jsonb,
+    reading_revision integer DEFAULT 0 NOT NULL,
     rule_geo json,
     CONSTRAINT collection_active_deletion CHECK (((state <> 'active'::text) OR (deleted_at IS NULL))),
     CONSTRAINT collection_builtin_identity_check CHECK (
@@ -3617,6 +3618,7 @@ END),
     CONSTRAINT collection_member_count_check CHECK ((member_count >= 0)),
     CONSTRAINT collection_membership_kind_check CHECK ((membership_kind = ANY (ARRAY['curated'::text, 'dynamic'::text]))),
     CONSTRAINT collection_order_epoch_check CHECK ((order_epoch >= 0)),
+    CONSTRAINT collection_reading_revision_check CHECK ((reading_revision >= 0)),
     CONSTRAINT collection_revision_check CHECK ((revision >= 1)),
     CONSTRAINT collection_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT collection_saved_rule CHECK ((((rule_filter IS NULL) AND (rule_geo IS NULL) AND (rule_sort IS NULL) AND (rule_release_digest IS NULL) AND (rule_revision = 0)) OR ((membership_kind = 'dynamic'::text) AND (builtin_kind IS NULL) AND (curator_account_id IS NOT NULL) AND ((rule_filter IS NOT NULL) OR (rule_geo IS NOT NULL)) AND ((rule_filter IS NULL) OR (jsonb_typeof(rule_filter) = 'object'::text)) AND ((rule_geo IS NULL) OR ((json_typeof(rule_geo) = 'object'::text) AND (octet_length((rule_geo)::text) <= 16384) AND (visibility = 'private'::text) AND (rule_source = 'catalogue'::text))) AND (rule_sort IS NOT NULL) AND ((rule_sort = 'id'::text) OR ((rule_sort = 'distance'::text) AND (rule_geo IS NOT NULL) AND (NOT ((rule_geo #>> '{window,kind}'::text[]) IS DISTINCT FROM 'radius'::text)))) AND (rule_release_digest IS NOT NULL) AND ((rule_release_digest COLLATE "C") ~ '\Asha256:[0-9a-f]{64}\Z'::text) AND (octet_length(rule_release_digest) = 71) AND (rule_revision > 0)))),
@@ -3952,9 +3954,11 @@ END) STORED,
     deleted_at timestamp with time zone,
     purge_after timestamp with time zone,
     deleted_ordinal_key text COLLATE pg_catalog."C",
+    destination jsonb,
     CONSTRAINT collection_member_check CHECK (((target_family <> 'collection'::text) OR (target_id <> collection_id))),
     CONSTRAINT collection_member_check1 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
     CONSTRAINT collection_member_check2 CHECK ((route = ((get_byte(uuid_send(member_id), 10) * 256) + get_byte(uuid_send(member_id), 11)))),
+    CONSTRAINT collection_member_destination_check CHECK (((destination IS NULL) OR ((target_family = 'subject'::text) AND (added_at IS NOT NULL) AND (jsonb_typeof(destination) = 'object'::text) AND (destination ?& ARRAY['holderId'::text, 'context'::text, 'statement'::text]) AND (octet_length((destination)::text) <= 1024)))),
     CONSTRAINT collection_member_note_check CHECK (((note IS NULL) OR (char_length(note) <= 1000))),
     CONSTRAINT collection_member_ordinal_key_check CHECK (((char_length(ordinal_key) >= 1) AND (char_length(ordinal_key) <= 48))),
     CONSTRAINT collection_member_retention_check CHECK ((((deletion_id IS NULL) AND (deletion_revision IS NULL) AND (deleted_at IS NULL) AND (purge_after IS NULL) AND (added_at IS NOT NULL)) OR ((deletion_id IS NOT NULL) AND (deletion_revision IS NOT NULL) AND (deleted_at IS NOT NULL) AND (purge_after IS NOT NULL) AND (added_at IS NOT NULL)) OR ((deletion_id IS NOT NULL) AND (deletion_revision IS NULL) AND (deleted_at IS NULL) AND (purge_after IS NULL) AND (added_at IS NULL) AND (note IS NULL)))),
@@ -4209,6 +4213,21 @@ CREATE TABLE library.collection_publication_staging_seal (
     "position" bigint NOT NULL,
     native_xid xid8 DEFAULT pg_current_xact_id() NOT NULL,
     CONSTRAINT collection_publication_staging_seal_position_check CHECK (("position" > 0))
+);
+
+
+--
+-- Name: collection_reading_choice; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.collection_reading_choice (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    choice text NOT NULL,
+    CONSTRAINT collection_reading_choice_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT collection_reading_choice_choice_check CHECK ((choice = ANY (ARRAY['current'::text, 'skip'::text, 'done'::text])))
 );
 
 
@@ -8664,6 +8683,22 @@ ALTER TABLE ONLY library.collection_publication_staging_seal
 
 
 --
+-- Name: collection_reading_choice collection_reading_choice_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_reading_choice
+    ADD CONSTRAINT collection_reading_choice_pkey PRIMARY KEY (route, account_id, collection_id, member_id);
+
+
+--
+-- Name: collection_reading_choice collection_reading_choice_route_collection_id_member_id_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_reading_choice
+    ADD CONSTRAINT collection_reading_choice_route_collection_id_member_id_key UNIQUE (route, collection_id, member_id);
+
+
+--
 -- Name: collection_retained_output collection_retained_output_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -10673,6 +10708,13 @@ CREATE INDEX collection_publication_operation_owner ON library.collection_public
 --
 
 CREATE INDEX collection_publication_staging_account ON library.collection_publication_staging USING btree (route, account_id, collection_id, generation);
+
+
+--
+-- Name: collection_reading_current; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE UNIQUE INDEX collection_reading_current ON library.collection_reading_choice USING btree (route, account_id, collection_id) WHERE (choice = 'current'::text);
 
 
 --
@@ -13512,6 +13554,14 @@ ALTER TABLE ONLY library.collection_publication_staging_seal
 
 ALTER TABLE ONLY library.collection_publication_staging
     ADD CONSTRAINT collection_publication_stagin_route_collection_id_generati_fkey FOREIGN KEY (route, collection_id, generation) REFERENCES library.collection_source_output(route, collection_id, generation);
+
+
+--
+-- Name: collection_reading_choice collection_reading_choice_route_collection_id_member_id_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.collection_reading_choice
+    ADD CONSTRAINT collection_reading_choice_route_collection_id_member_id_fkey FOREIGN KEY (route, collection_id, member_id) REFERENCES library.collection_member(route, collection_id, member_id) ON DELETE CASCADE;
 
 
 --

@@ -37,13 +37,22 @@ export function readRequirements(value: string) {
 }
 
 export type ComparisonView = 'all' | 'shared' | 'different' | 'single';
-export type ComparisonSearch = { left?: string; right?: string; view?: ComparisonView; needs?: string };
+export type ComparisonSearch = {
+  left?: string;
+  right?: string;
+  view?: ComparisonView;
+  needs?: string;
+  story?: 'find' | 'routes';
+};
 
 /** Omitted sides open the chooser. A present but malformed side must never become a blank form. */
 export function comparisonSearch(input: Record<string, unknown>): ComparisonSearch | undefined {
-  const { left, right, view, needs } = input;
+  const { left, right, view, needs, story } = input;
   if (
-    Object.keys(input).some((key) => key !== 'left' && key !== 'right' && key !== 'view' && key !== 'needs') ||
+    Object.keys(input).some(
+      (key) => key !== 'left' && key !== 'right' && key !== 'view' && key !== 'needs' && key !== 'story',
+    ) ||
+    (story !== undefined && ((story !== 'find' && story !== 'routes') || view !== undefined || needs !== undefined)) ||
     (needs !== undefined &&
       (!left || !right || left === right || typeof needs !== 'string' || !readRequirements(needs))) ||
     (left !== undefined && (typeof left !== 'string' || !subjectId.test(left))) ||
@@ -56,11 +65,13 @@ export function comparisonSearch(input: Record<string, unknown>): ComparisonSear
     ...(right && { right }),
     ...(view && view !== 'all' && { view }),
     ...(needs && { needs }),
+    ...(story && { story }),
   };
 }
 
-export function comparisonHref(locale: string, { left, right, view, needs }: ComparisonSearch = {}) {
+export function comparisonHref(locale: string, { left, right, view, needs, story }: ComparisonSearch = {}) {
   const search = new URLSearchParams();
+  if (story) search.set('story', story);
   if (left) search.set('left', left);
   if (right) search.set('right', right);
   if (view && view !== 'all') search.set('view', view);

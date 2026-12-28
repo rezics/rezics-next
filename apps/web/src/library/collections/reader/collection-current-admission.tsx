@@ -131,7 +131,11 @@ export function useCollectionCurrentAdmission(address: string, evidence = '', qu
         const changed = () => {
           const previous = value;
           read();
-          if (previous !== value) notify();
+          // Retire permission immediately. A sibling can initialize a query during render.
+          if (previous !== value) {
+            if (lifetime) lifetime.publish(notify);
+            else queueMicrotask(notify);
+          }
         };
         active = true;
         const stopLifetime = lifetime?.subscribe(changed);

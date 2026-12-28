@@ -129,6 +129,9 @@ Collection ItemList uses JSON-LD. The following transfers use JSON.
   [reading status](../web/src/library/reading-status-transfer.tsx), [private Library](../web/src/library/private-export/README.md)
   and its selected personal notes. Goodreads [review progress](../web/src/library/personal-goodreads-import/resume.tsx)
   carries choices for a new review with the same account and a separate CSV.
+- Open a [reading plan](../web/src/library/collections/plan/save.tsx) in Lists and an
+  [ending guide](../web/src/features/catalogue/subject-comparison/endings/guide.tsx) in Compare.
+  These files omit the reader’s progress and personal criteria.
 - Notes [visitor document](../web/src/knowledge/memo-text-file.ts), [one to ten memos](../web/src/knowledge/memo-export.ts),
   [research table](../web/src/knowledge/table/files.tsx), [folder transfer record](../web/src/knowledge/folder-return.tsx),
   [one document revision](../web/src/knowledge/transfer-visit.ts), [notebook backup](../web/src/knowledge/restore-visit.ts),

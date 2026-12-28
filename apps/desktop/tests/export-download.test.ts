@@ -29,6 +29,8 @@ test('offers reviewed JSON files without accepting arbitrary names or a differen
     'rezics-study-cards.json',
     'rezics-passage-notebook.json',
     'rezics-reading-status.json',
+    'rezics-reading-plan.json',
+    'rezics-ending-guide.json',
     'rezics-personal-notes.json',
     'rezics-folder-1797816800000.json',
     'Studio-selection-0a12f34b.json',

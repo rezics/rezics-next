@@ -15,7 +15,8 @@ export type Picked = {
   row: ChapterPlacement;
   caption: string;
   href: string;
-  origin?: { caption: string; href: string; comparison: string };
+  language?: { tag: string; statement: string };
+  origin?: { id: string; statement: string; chapterId: string; caption: string; href: string; comparison: string };
 };
 export type Scope = {
   release: string;

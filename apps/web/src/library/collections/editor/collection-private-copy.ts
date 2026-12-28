@@ -1,10 +1,15 @@
-import { isCollectionTarget, sameResource, type CollectionTarget } from '@rezics/operations/resource';
+import {
+  isCollectionTarget,
+  sameResource,
+  type CollectionTarget,
+  type PresentedReadingDestination,
+} from '@rezics/operations/resource';
 export const COLLECTION_PRIVATE_COPY_LIMIT = 10;
 export const COLLECTION_PRIVATE_COPY_REVISION_MAX = 2_147_483_647;
 export const collectionCopyId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const collectionCopyDigest = /^[0-9a-f]{64}$/;
 
-type CopyOccurrence = Readonly<{ id: string; target: CollectionTarget }>;
+type CopyOccurrence = Readonly<{ id: string; target: CollectionTarget; destination?: PresentedReadingDestination }>;
 export type CollectionCopySelection = Readonly<{
   sourceCollectionId: string;
   sourceRevision: number;
@@ -45,11 +50,32 @@ export function captureCollectionCopySelection(
     sourceCollectionId,
     sourceRevision,
     members: Object.freeze(
-      members.map(({ id, target }) =>
-        Object.freeze({ id, target: Object.freeze({ family: target.family, id: target.id }) }),
+      members.map(({ id, target, destination }) =>
+        Object.freeze({
+          id,
+          ...(destination ? { destination } : {}),
+          target: Object.freeze({ family: target.family, id: target.id }),
+        }),
       ),
     ),
   });
+}
+
+function placement(value?: PresentedReadingDestination) {
+  if (value?.state !== 'available') return value?.state;
+  return JSON.stringify([
+    value.context,
+    value.holderId,
+    value.statement,
+    value.position,
+    value.series?.id,
+    value.series?.statement,
+    value.origin?.id,
+    value.origin?.statement,
+    value.originUnavailable,
+    value.language,
+    value.languageStatement,
+  ]);
 }
 
 export function collectionCopyPreviewMatches(selection: CollectionCopySelection, preview: CollectionCopyPreview) {
@@ -60,7 +86,9 @@ export function collectionCopyPreviewMatches(selection: CollectionCopySelection,
     preview.members.length === selection.members.length &&
     preview.members.every(
       (member, index) =>
-        member.id === selection.members[index]?.id && sameResource(member.target, selection.members[index]!.target),
+        member.id === selection.members[index]?.id &&
+        placement(member.destination) === placement(selection.members[index]?.destination) &&
+        sameResource(member.target, selection.members[index]!.target),
     )
   );
 }

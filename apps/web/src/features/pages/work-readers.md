@@ -108,6 +108,11 @@ side characters and appearances. Keep the source order within each group. Other 
 released names and destinations. A work with no named roles needs no group headings. Missing portraits
 leave room for text. Distinguish namesakes using only disclosed rows of this page.
 
+On supported books, editions and series the disclosed row starts a [chapter trail](../../books/reader/contents.md#character-trails-and-catch-up)
+in this work. A level-zero appearance on a direct chapter holder can also start **Catch me up**.
+Both links return to the selected appearance and page. Chapter search checks the work's chapter
+assertions independently of the cast and its character profile.
+
 Read the portrait, names, performance, short biography, physical facts, aliases, traits and family
 links together. A recurring birthday shows month and day. A profile's stated age and an appearance's
 recorded age in years have different labels. A compact list keeps identity and performances together.

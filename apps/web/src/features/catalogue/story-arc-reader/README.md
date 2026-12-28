@@ -50,6 +50,10 @@ A character link also identifies its member work assertion and filtered appearan
 window again, restores focus only for a still-disclosed row and otherwise leaves the heading available.
 The catalogue reader lists ordered direct arc parts separately from work memberships and P518 filters.
 
+On a book's arc page a disclosed Character row can also open a [chapter trail](../../../books/reader/contents.md#character-trails-and-catch-up)
+in that book. The trail searches the book for its own evidence. An arc appearance alone can leave
+that search empty. The return keeps the work membership, filtered window and appearance assertion.
+
 Characters opens only the appearances filtered to this work and this arc. Connection details opens the holder,
 direction, remaining qualifiers and grouped references separately. Each action closes the other panel. Close
 or Escape returns to the same Characters control. Each accepted replacement resets selection, disclosure and

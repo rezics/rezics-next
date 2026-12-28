@@ -56,7 +56,8 @@ export async function exportComparison(
   const kernel = origin(host.kernelOrigin);
   const web = origin(host.webOrigin);
   const { locale, signal, review } = host;
-  if (!kernel || !web || !chosen?.left || !chosen.right || chosen.left === chosen.right) return { status: 'invalid' };
+  if (!kernel || !web || !chosen?.left || !chosen.right || chosen.story || chosen.left === chosen.right)
+    return { status: 'invalid' };
   if (
     review !== undefined &&
     (!review ||

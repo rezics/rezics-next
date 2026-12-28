@@ -1,3 +1,5 @@
+import { EditReadingStep } from '../plan/reading';
+import { PlacementReferences } from '../plan/references';
 import { notePreview, readingTarget } from '../reading-schedule';
 import { ReadingAssignment } from './reading-schedule';
 import { cn } from '@rezics/ui/utils';
@@ -19,6 +21,8 @@ import type { CollectionPositionScope } from './collection-public-reading/positi
 import type { CollectionMember } from '../../reads';
 
 export type CollectionReadMember = {
+  destination?: NonNullable<CollectionMember['destination']>;
+  readingChoice?: NonNullable<CollectionMember['readingChoice']>;
   id?: string;
   subjectId?: string;
   viewerRowKey?: string;
@@ -262,6 +266,10 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
           <h4 className="font-medium">
             {member.resource ? memberType(member)?.label : m.collection_reading_metadata()}
           </h4>
+          <EditReadingStep member={member} />
+          {subject && member.destination?.state === 'available' && (
+            <PlacementReferences destination={member.destination} chapterId={subject.id} />
+          )}
           {subject && (
             <CollectionSubjectDetails
               member={member}

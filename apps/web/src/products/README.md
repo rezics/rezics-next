@@ -13,7 +13,10 @@ content, switch to the wider search.
 
 - **Writing** includes Journal, Templates, notebooks, tables and drafts.
 - **Reading** takes you to books, saved passages and loans. For study cards,
-  open **Account bookmarks**, then choose **Study cards**.
+  open **Account bookmarks**, then choose **Study cards**. Start a
+  [Reading plan](../library/collections/README.md#chapter-plans) from a work or a file.
+  **Find a story for me** and **Routes and endings** share
+  [Compare](../features/catalogue/subject-comparison/endings/README.md).
 - **Community** includes discussions, Realms and personal feeds. Open
   **Author updates** for the reading queue.
 

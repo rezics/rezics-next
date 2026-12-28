@@ -1,3 +1,4 @@
+import { PrivateReading } from '../plan/reading';
 import { CollectionPageTrail, memberPageLabel, useCollectionPages } from '../directory/collection-page-trail';
 import { readingTarget } from '../reading-schedule';
 import { ReadingCalendar } from './collection-public-reading/reading-calendar';
@@ -2719,49 +2720,59 @@ function CollectionPageLifetime({
                 }}
               />
               {showingPublicOrder ? null : !editing ? (
-                <CollectionReadMembers<CollectionReadMember>
-                  members={readMembers}
-                  savedItem={savedItem}
-                  editItem={
-                    ownerCurrent &&
-                    !pending &&
-                    !adding &&
-                    !page.filteredMembers &&
-                    (isCurrent('collection_member.update') || isCurrent('collection_member.move'))
-                      ? (id) => void beginEditing(id)
-                      : undefined
+                <PrivateReading
+                  page={page}
+                  viewer={viewerId}
+                  admission={admission}
+                  allowed={() =>
+                    ownerCurrent && !pending && !adding && !editing && isCurrent('collection_member.update')
                   }
-                  find={
-                    mayContinueMembers && find
-                      ? {
-                          ...find,
-                          next: page.next ? readingAddress(layout, page.next) : null,
-                          navigate: openPage,
-                        }
-                      : undefined
-                  }
-                  presentationLabel={page.presentationLabel}
-                  order={reading.order}
-                  typeSelection={reading.typeSelection}
-                  layout={layout}
-                  pageReady={readPageReady}
-                  pageKey={readPageKey}
-                  positionScope={readPositionScope}
-                  currentHref={currentHref}
-                  returnSource={page}
-                  admitInitialReturn={admitInitialComparisonReturn}
-                  onReferenceNavigate={(anchor) => {
-                    reading.depart(anchor);
-                    setSelectedIds(new Set());
-                  }}
-                  viewerProjection={viewerProjection}
-                  presentationKind={page.presentationKind}
-                  typeRatios={page.typeRatios}
-                  listPresentations={page.listPresentations}
-                  comparisonDefinitions={page.comparisonDefinitions}
-                  shareMembers={shareMembers}
-                  onCopy={copyCollectionMemberReference}
-                />
+                  reload={() => reloadCollection()}
+                >
+                  <CollectionReadMembers<CollectionReadMember>
+                    members={readMembers}
+                    savedItem={savedItem}
+                    editItem={
+                      ownerCurrent &&
+                      !pending &&
+                      !adding &&
+                      !page.filteredMembers &&
+                      (isCurrent('collection_member.update') || isCurrent('collection_member.move'))
+                        ? (id) => void beginEditing(id)
+                        : undefined
+                    }
+                    find={
+                      mayContinueMembers && find
+                        ? {
+                            ...find,
+                            next: page.next ? readingAddress(layout, page.next) : null,
+                            navigate: openPage,
+                          }
+                        : undefined
+                    }
+                    presentationLabel={page.presentationLabel}
+                    order={reading.order}
+                    typeSelection={reading.typeSelection}
+                    layout={layout}
+                    pageReady={readPageReady}
+                    pageKey={readPageKey}
+                    positionScope={readPositionScope}
+                    currentHref={currentHref}
+                    returnSource={page}
+                    admitInitialReturn={admitInitialComparisonReturn}
+                    onReferenceNavigate={(anchor) => {
+                      reading.depart(anchor);
+                      setSelectedIds(new Set());
+                    }}
+                    viewerProjection={viewerProjection}
+                    presentationKind={page.presentationKind}
+                    typeRatios={page.typeRatios}
+                    listPresentations={page.listPresentations}
+                    comparisonDefinitions={page.comparisonDefinitions}
+                    shareMembers={shareMembers}
+                    onCopy={copyCollectionMemberReference}
+                  />
+                </PrivateReading>
               ) : (
                 <CollectionMemberList
                   textSubmitted={textSubmitted}

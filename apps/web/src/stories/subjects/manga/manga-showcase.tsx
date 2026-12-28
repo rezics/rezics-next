@@ -1,3 +1,5 @@
+import { prepareChapterPlans } from '../../../kernel/fake/a-chapter-plans';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { useCallback } from 'react';
 import { mangaSubjects, mangaSubjectIds, prepareNarrativeShowcase } from '../../../kernel/fake/a-narrative-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
@@ -33,7 +35,16 @@ export function MangaShowcase({
 }) {
   const subject = mangaSubjects[entry];
   const locale = getLocale();
-  const prepare = useCallback(() => prepareNarrativeShowcase(interruption), [interruption]);
+  const prepare = useCallback(() => {
+    const release = prepareStoryServerRequests();
+    const undo = prepareNarrativeShowcase(interruption);
+    const finish = prepareChapterPlans();
+    return () => {
+      finish();
+      undo();
+      release();
+    };
+  }, [interruption]);
   const tab = useCallback((url: URL) => exactSubject(url, member), [member]);
   const selected = new URLSearchParams(window.location.search).get('subject');
   const path =
