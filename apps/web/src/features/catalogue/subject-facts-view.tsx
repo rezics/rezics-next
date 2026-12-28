@@ -11,9 +11,10 @@ import {
   editCountStatement,
   isBookCount,
   maintainedCount,
-  sendCountDrafts,
   type CountReceipt,
 } from './book-counts';
+import { sendCountDrafts } from './book-count-submission';
+import type { CountSuggestion } from './book-count-estimate';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { useReplyCitation, type ReplySource } from './reply-citation';
 import { EditionChapterCheck, SerialBasis, verifyEditionSerial } from './edition-chapter-check';
@@ -115,6 +116,7 @@ import {
 // Profile-guided editors share the existing field controls, partial outcomes and exact review.
 export { ExactReview };
 export { SelectedFacts };
+export type { CountSuggestion };
 
 const factActionClassName = 'ui-control';
 
@@ -1169,13 +1171,6 @@ function SubjectFactsWorkspace(props: Parameters<typeof SubjectFactsLive>[0]) {
     </AuthoringDepartureBoundary>
   );
 }
-
-export type CountSuggestion = {
-  draft: FactDraft;
-  verify: (current: FactsCurrent) => Promise<boolean>;
-  note: ReactNode;
-  stale: ReactNode;
-};
 
 function SubjectFactsLive({
   replySource,

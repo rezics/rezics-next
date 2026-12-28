@@ -1,16 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient, SESSION_HEADER } from '@rezics/client';
 import { literaryFixture, literaryRelease, literaryWorkId } from '../../kernel/fake/catalogue-literary-profile';
-import {
-  countCommandInput,
-  countConflict,
-  countIsCurrent,
-  editCountStatement,
-  maintainedCount,
-  saveBookCounts,
-  sendCountDrafts,
-  stageCountEstimate,
-} from './book-counts';
+import { countCommandInput, saveBookCounts, sendCountDrafts } from './book-count-submission';
+import { countConflict, countIsCurrent, editCountStatement, maintainedCount, stageCountEstimate } from './book-counts';
 import { factChanged, sealFacts, stageFact, type FactsCurrent } from './subject-facts';
 
 const property = 'rezics:characterCount';

@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactElement } from 'react';
-import { canSaveCounts, stageCountEstimate } from '../features/catalogue/book-counts';
+import { stageOpeningCount, type CountSuggestion } from '../features/catalogue/book-count-estimate';
 import type { EditorRead } from '../features/catalogue/statement-edit-application';
-import type { CountSuggestion } from '../features/catalogue/subject-facts-view';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { hostedBookHref } from './reader/address';
@@ -36,16 +35,8 @@ export function OpeningCountReview({
   const selected = () => selectedOpeningEstimate(selection, id, property, reader, locale);
   const choice = selected();
   const draft = useMemo(() => {
-    if (
-      !choice ||
-      choice.type !== type ||
-      !read.ok ||
-      read.public.subject.id !== id ||
-      read.public.subject.type !== type ||
-      !canSaveCounts(read)
-    )
-      return null;
-    return stageCountEstimate(read, choice.property, choice.amount);
+    if (!choice || choice.type !== type) return null;
+    return stageOpeningCount(read, id, type, choice.property, choice.amount);
   }, [choice, type, read, id]);
 
   async function verify(signal?: AbortSignal) {

@@ -3199,7 +3199,8 @@
         "apps/web/src/staff/accounts/page.tsx",
         "apps/web/src/accounts/preview/artwork.ts",
         "apps/web/src/accounts/preview/profile-card.tsx",
-        "apps/web/src/accounts/preview/read.ts"
+        "apps/web/src/accounts/preview/read.ts",
+        "apps/web/src/accounts/public-profile/contribution-windows/author-navigation.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -3616,7 +3617,8 @@
         "apps/web/src/ratings/own-classifications/link.ts",
         "apps/web/src/ratings/own-votes/departure.tsx",
         "apps/web/src/ratings/release-question-options.server.ts",
-        "apps/web/src/ratings/work-question-vote.server.ts"
+        "apps/web/src/ratings/work-question-vote.server.ts",
+        "apps/web/src/community/navigation.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-lifecycle-input.ts",
@@ -3936,6 +3938,10 @@
         "apps/web/src/features/catalogue/realm-source-choice.ts",
         "apps/web/src/features/catalogue/source-fact-reading.tsx",
         "apps/web/src/zones/book-editorial-registration.tsx",
+        "apps/web/src/features/catalogue/navigation.ts",
+        "apps/web/src/features/contexts/navigation.ts",
+        "apps/web/src/features/zones/manage/navigation.ts",
+        "apps/web/src/features/catalogue/book-count-estimate.ts",
         "apps/web/src/features/catalogue/type-frame.ts"
       ],
       "compositionEntries": [
@@ -4506,6 +4512,7 @@
         "apps/web/src/atlas/gallery.tsx",
         "apps/web/src/atlas/studio.tsx",
         "apps/web/src/benchmarks/workspace.tsx",
+        "apps/web/src/books/opening-count-review.tsx",
         "apps/web/src/books/reader/downloaded-chapters.tsx",
         "apps/web/src/books/reader/progress.tsx",
         "apps/web/src/conversations/published-visit.tsx",
