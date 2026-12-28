@@ -15,13 +15,8 @@ import {
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { m } from '../paraglide/messages.js';
-import {
-  type FavoritesReader,
-  readCurrentFavorites,
-  useFavoriteAdmission,
-  useFavoriteCommand,
-  useFavoritesReader,
-} from './current';
+import { readCurrentFavorites, useFavoriteAdmission, useFavoriteCommand } from './current';
+import { useFavoritesReader, type FavoritesReader } from './reader';
 import { useFavoriteState } from './state';
 
 function destination(audience?: RecordAudience) {
@@ -75,7 +70,7 @@ export function useBookmark(
     triggerRef: RefObject<HTMLButtonElement | null>;
   },
 ) {
-  const reader = useFavoritesReader();
+  const { reader } = useFavoritesReader();
   const read = useFavoriteAdmission('states') === 'available';
   const list = useFavoriteAdmission('list') === 'available';
   const save = useFavoriteAdmission('save') === 'available';

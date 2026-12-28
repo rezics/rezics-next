@@ -3,7 +3,8 @@ import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { installLayoutGlobals } from './support/dom-globals.ts';
-import { favoriteAddress, type FavoriteListRead } from '../src/favorites/contract';
+import { favoriteAddress } from '../src/favorites/address';
+import { type FavoriteListRead } from '../src/favorites/contract';
 
 test('a local miss waits for Next and Back rechecks just the addressed save with its private filter', async () => {
   const window = new Window({ url: 'https://site.test/favorites' });
@@ -18,9 +19,9 @@ test('a local miss waits for Next and Back rechecks just the addressed save with
   const reads: FavoriteListRead[] = [];
   let delay: Promise<void> | undefined;
   mock.module('../src/kernel/exposure', () => ({ useOperationAdmission: () => 'denied' }));
+  mock.module('../src/favorites/reader', () => ({ useFavoritesReader: () => ({ reader }) }));
   mock.module('../src/favorites/current', () => ({
     favoritesKey: ['favorites'],
-    useFavoritesReader: () => reader,
     useFavoriteAdmission: (op: string) => (op === 'list' ? 'available' : 'denied'),
     lastSavedFavorite: () => undefined,
     useFavoriteCommand: () => ({ busy: false, batch: null, failed: false }),

@@ -7,16 +7,15 @@ import { useCallback, useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { RouteState } from '../shell/route-state';
-import { favoriteAddress, type FavoriteAddress } from './contract';
+import { favoriteAddress, type FavoriteAddress } from './address';
 import {
   favoritesKey,
   lastSavedFavorite,
   readCurrentFavorites,
   useFavoriteAdmission,
   useFavoriteCommand,
-  useFavoritesReader,
-  type FavoritesReader,
 } from './current';
+import { useFavoritesReader, type FavoritesReader } from './reader';
 import { FavoritesList, type FavoriteFilters } from './list';
 
 type FavoritesNavigation = { address: FavoriteAddress };
@@ -35,7 +34,7 @@ const noPrevious: FavoriteReturn['previous'] = [];
 const previousLimit = 20;
 
 export function FavoritesPage(props: FavoritesNavigation) {
-  const reader = useFavoritesReader();
+  const { reader } = useFavoritesReader();
   const admission = useFavoriteAdmission('list');
   if (admission === 'denied') return <RouteState kind="closed" />;
   if (admission === 'unavailable') return <RouteState kind="unavailable" heading={m.favorites_heading()} />;

@@ -1,9 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useOperationAdmission } from '../kernel/exposure';
 import { privateReaderFingerprint, samePrivateReader } from '../moderation/private-reader-origin';
-import { browserObservation } from '../reader/lifetime/index';
-import { useSession } from '../session/query';
+import type { FavoritesReader } from './reader';
 import type { FavoriteCommand, FavoriteEntry, FavoriteRead } from './contract';
 import { readFavorites, writeFavorite } from './transport';
 
@@ -12,21 +11,7 @@ export function useFavoriteAdmission(operation: FavoriteOperation) {
   return useOperationAdmission(`content_favorite.${operation}`, undefined, true);
 }
 
-export function useFavoritesReader() {
-  const client = useQueryClient();
-  const session = useSession();
-  const source = browserObservation(client);
-  const snapshot = useSyncExternalStore(source.subscribe, source.getSnapshot, source.getServerSnapshot);
-  return useMemo(() => {
-    if (snapshot.state !== 'signed-in' || snapshot.observation.subject !== session.subject) return null;
-    const { id, subject } = snapshot.observation;
-    const current = () => source.getSnapshot() === snapshot;
-    return { id, subject, current, snapshot, csrfToken: session.csrfToken };
-  }, [snapshot, source, session.subject, session.csrfToken]);
-}
-
 export const favoritesKey = ['content-favorites'] as const;
-export type FavoritesReader = NonNullable<ReturnType<typeof useFavoritesReader>>;
 
 // Match the command receipt to a fresh owner row. Never carry a source title or address across disclosure.
 const lastSave = new WeakMap<FavoritesReader['snapshot'], string>();
