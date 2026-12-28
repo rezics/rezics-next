@@ -2,7 +2,7 @@ import { readWorkerConfig, startWorker, workerShutdownDeadline, type WorkerConfi
 import type { WorkContext, WorkModule } from '../../../src/work/registry.ts';
 import { rebuildSubjects, RebuildError } from '../../../src/search/generations.ts';
 import { createOpenSearch } from '../../../src/search/opensearch.ts';
-import { readSearchConfig } from '../../../src/search/work.ts';
+import { readSearchConfig } from '../../../src/search/config.ts';
 import { subjectGenerations } from '../../../src/search/indices.ts';
 import { tree } from '../../../src/search/public-filter-codec.ts';
 import { PUBLIC_PREPARATION_WORKFLOW } from '../../../src/search/public-preparation-store.ts';

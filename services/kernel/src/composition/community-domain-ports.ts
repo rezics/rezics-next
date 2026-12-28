@@ -34,7 +34,7 @@ import * as nativeSemanticReferences from '../semantic/references.ts';
 import * as nativeSemanticSummaries from '../semantic/summaries.ts';
 import * as nativeAccessBootstrapGovernance from '../access/bootstrap-governance.ts';
 import * as nativeAccessResourceAuthorization from '../access/resource-authorization.ts';
-import * as nativeContentRealmBoardHome from '../content/realm-discussion-home.ts';
+import { createRealmHomeDiscussionObservationReader } from '../content/realm-discussion-home.ts';
 import * as nativeCommerceCatalogue from '../commerce/catalogue.ts';
 import * as nativeContentCommunityPresentationRules from '../content/community-presentation-rules.ts';
 import * as nativeContentReads from '../content/reads.ts';
@@ -126,7 +126,7 @@ export function composeCommunityDomainPorts(): void {
     readSubjectSummaryObservation: nativeSemanticSummaries.readSubjectSummaryObservation,
     PLATFORM_RESOURCE: nativeAccessBootstrapGovernance.PLATFORM_RESOURCE,
     authorizeResource: nativeAccessResourceAuthorization.resourceAuthorization,
-    createRealmHomeDiscussionObservationReader: nativeContentRealmBoardHome.createRealmHomeDiscussionObservationReader,
+    createRealmHomeDiscussionObservationReader,
     platformRootAnchor: nativeCommerceCatalogue.platformRootAnchor,
     prepareRealmRulesSelection: nativeContentCommunityPresentationRules.prepareRealmRulesSelection,
     rulesKey: nativeContentCommunityPresentationRules.rulesKey,

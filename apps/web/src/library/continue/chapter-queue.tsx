@@ -122,6 +122,7 @@ export function ChapterQueue({
   const [opened, setOpened] = useState('');
   const [reviewKey, setReviewKey] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
+  const openingOrder = useRef(false);
   const choosing = order.mode === 'choose';
   const reviewing = order.mode === 'review' && order.items.length > 0;
   const changeMode = (mode: ReadingOrder['mode']) => {
@@ -150,7 +151,7 @@ export function ChapterQueue({
             {copy.title} · {order.items.length}/{orderLimit}
           </h3>
         )}
-        {!showSaves && (items.length > 0 || reviewing) && (
+        {(items.length > 0 || reviewing) && (
           <Button
             {...control}
             variant={choosing ? 'secondary' : 'outline'}
@@ -161,36 +162,33 @@ export function ChapterQueue({
             {copy.choose}
           </Button>
         )}
-        {!showSaves && review}
-        {!showSaves && (
-          <Button
-            {...control}
-            ref={trigger}
-            variant={reviewing ? 'outline' : 'ghost'}
-            onClick={() => {
-              setOpened('');
-              setShowSaves(true);
-            }}
-          >
-            {reviewing ? (ordersEnabled ? synced.keep : device.keep) : device.list}
-          </Button>
-        )}
+        {review}
+        <Button
+          {...control}
+          ref={trigger}
+          aria-haspopup="dialog"
+          variant={reviewing ? 'outline' : 'ghost'}
+          onClick={() => {
+            openingOrder.current = false;
+            setShowSaves(true);
+          }}
+        >
+          {reviewing ? (ordersEnabled ? synced.keep : device.keep) : device.list}
+        </Button>
         {showSaves && (
           <ReadingOrderSaves
             key={viewer}
             owner={props.owner}
             locale={props.locale}
             recheck={() => setReviewKey((key) => key + 1)}
-            close={() => {
-              setShowSaves(false);
-              requestAnimationFrame(() => trigger.current?.focus());
-            }}
+            finalFocus={() => (openingOrder.current ? list.current : trigger.current) ?? false}
+            close={() => setShowSaves(false)}
             open={(chapters, name) => {
+              openingOrder.current = true;
               setShowSaves(false);
               setReviewKey((key) => key + 1);
               setOpened(name);
               changeOrder({ items: chapters, mode: 'review' });
-              list.current?.focus({ preventScroll: true });
               list.current?.scrollIntoView({ block: 'start' });
             }}
           />
@@ -201,7 +199,7 @@ export function ChapterQueue({
           <bdi className="font-medium">{opened}</bdi> · {device.opened}
         </p>
       )}
-      {!showSaves && (reviewing || items.length > 0) && (
+      {(reviewing || items.length > 0) && (
         <p className="text-muted-foreground">
           {reviewing
             ? copy.help
@@ -214,10 +212,10 @@ export function ChapterQueue({
                 : m.chapterqueue_hint({}, options)}
         </p>
       )}
-      <div hidden={showSaves || reviewing || choosing} className="empty:hidden">
+      <div hidden={reviewing || choosing} className="empty:hidden">
         <AccountSync key={viewer} adapter={markAdapter} onApplied={received} />
       </div>
-      <fieldset disabled={showSaves} hidden={showSaves && !reviewing} className="min-w-0">
+      <fieldset className="min-w-0">
         {reviewing ? (
           <ReadingOrderPanel
             key={reviewKey}

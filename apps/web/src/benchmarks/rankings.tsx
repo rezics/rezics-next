@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
@@ -7,7 +8,6 @@ import {
   type BenchmarkDetail,
   type BenchmarkRanking,
 } from '@rezics/document/benchmark-tasks';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { pageBand, pageBody, useRankingPages } from './ranking-pages';
 import { useId, useRef, useLayoutEffect } from 'react';
@@ -179,38 +179,43 @@ export function Rankings({
                   {m.benchmark_value()}
                 </Button>
               )}
-              <NativeDisclosure
-                className="open:w-full"
-                label={
-                  <>
+              <Menu
+                title={m.search_filters()}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="ui-control-sm h-auto max-w-full flex-wrap whitespace-normal"
+                  >
                     {[m.search_filters(), filterLabel({ ...filters, source: '', efficient: false })]
                       .filter(Boolean)
                       .join(' · ')}{' '}
                     <span className={help + ' ms-1 tabular-nums'} role="status">
                       · {m.search_results()} {filtered.length}
                     </span>
-                  </>
+                  </Button>
                 }
-              >
-                <div className="grid gap-3 @xl:grid-cols-2">
-                  <Text
-                    type="number"
-                    min={0}
-                    step="any"
-                    label={m.guide_maximum() + ' · ' + m.benchmark_cost()}
-                    value={cost}
-                    onChange={(e) => apply({ cost: e.currentTarget.value })}
-                  />
-                  <Text
-                    type="number"
-                    min={0}
-                    step="any"
-                    label={m.guide_maximum() + ' · ' + m.benchmark_duration()}
-                    value={time}
-                    onChange={(e) => apply({ time: e.currentTarget.value })}
-                  />
-                </div>
-              </NativeDisclosure>
+                content={
+                  <div className="grid min-w-0 gap-3">
+                    <Text
+                      type="number"
+                      min={0}
+                      step="any"
+                      label={m.guide_maximum() + ' · ' + m.benchmark_cost()}
+                      value={cost}
+                      onChange={(e) => apply({ cost: e.currentTarget.value })}
+                    />
+                    <Text
+                      type="number"
+                      min={0}
+                      step="any"
+                      label={m.guide_maximum() + ' · ' + m.benchmark_duration()}
+                      value={time}
+                      onChange={(e) => apply({ time: e.currentTarget.value })}
+                    />
+                  </div>
+                }
+              />
             </div>
             <p className={help}>
               {ascending ? m.benchmark_lower() : m.benchmark_higher()}

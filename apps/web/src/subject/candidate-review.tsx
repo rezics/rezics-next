@@ -35,6 +35,7 @@ import {
   type CandidateRead,
   type CandidateResult,
   type CandidateSlot,
+  type CandidateTransport,
 } from './candidates';
 import { ContributionLifecycle } from '../features/catalogue/contribution-lifecycle-view';
 import type {
@@ -45,26 +46,13 @@ import type {
 } from '../features/catalogue/contribution-lifecycle';
 import { isRejectedEditionDate } from './correction-resubmission';
 
-export type CandidateTransport = {
-  /** Explicit fixture observation; production inherits the prepared session boundary. */
-  reader?: string;
-  read: (
-    property?: string,
-    cursor?: string,
-    session?: string,
-    work?: CandidateWork,
-    slot?: CandidateSlot,
-  ) => Promise<CandidateRead>;
-  confirm: (command: CandidateCommand, work?: CandidateWork) => Promise<CandidateResult>;
-};
-
 /** Session BFF for own-contribution delete/restore. Native author evidence remains authoritative. */
-export type CandidateLifecycle = {
+type CandidateLifecycle = {
   change: (command: ContributionCommand, work: CandidateWork) => Promise<ContributionResult>;
   read: (address: ContributionAddress, work: CandidateWork) => Promise<ContributionAvailability>;
 };
 
-export type CandidateRepair = (
+type CandidateRepair = (
   candidate: Candidate,
   work: CandidateWork,
   session: string | undefined,

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { testDatabase } from '../scripts/database.ts';
+import { NATIVE_PHASE_END } from '../src/erasure-phases.ts';
 import { nativeErasurePage, startNativeErasure } from '../src/erasure-native.ts';
 import { failNativeQueries, nativeFixture } from './support/erasure-native.ts';
 import { createAuthRestoreHost } from '../src/host.ts';
@@ -34,9 +35,10 @@ test('native restore Source preserves the committed deletion while an isolated o
     // exists. Independent Access retains the later confirmation while the old
     // Auth image has living-looking native rows and no erasure progress.
     for (const row of snapshot)
-      await restored.query('INSERT INTO "user" SELECT * FROM json_populate_record(NULL::"user", $1::json)', [
-        JSON.stringify(row),
-      ]);
+      await restored.query(
+        'INSERT INTO "user" OVERRIDING USER VALUE SELECT * FROM json_populate_record(NULL::"user", $1::json)',
+        [JSON.stringify(row)],
+      );
     expect((await restored.query('SELECT id FROM "user" ORDER BY id')).rows).toEqual(
       snapshot.map(({ id }) => ({ id })),
     );
@@ -132,10 +134,17 @@ test('restore replay after a native crash retains the original floor, applicabil
     pool = new Pool({ connectionString: fixture.url });
     restoreQueries = () => {};
     expect(await startNativeErasure(pool, 'erased-human', 99)).toBe(id);
-    for (let page = 0; page < 100; page++) {
+    // The 48-key budget includes proofs and final-reader checks. Each effect
+    // page can remove one outer receipt, then traversal visits the remaining phases.
+    await nativeErasurePage(pool, id);
+    expect(
+      (await pool.query('SELECT 1 FROM auth_effect_receipt WHERE acting_human_id=$1', ['erased-human'])).rowCount,
+    ).toBe(104);
+    const pageLimit = 105 + NATIVE_PHASE_END;
+    for (let page = 0; page < pageLimit; page++) {
       const result = await nativeErasurePage(pool, id);
       if (result.state !== 'more') break;
-      if (page === 99) throw new Error('Native replay exceeded its fixed phase budget');
+      if (page + 1 === pageLimit) throw new Error('Native replay exceeded its fixed phase budget');
     }
     expect(
       (await pool.query('SELECT 1 FROM auth_effect_receipt WHERE acting_human_id=$1', ['erased-human'])).rowCount,

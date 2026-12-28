@@ -1,7 +1,7 @@
 import { pickZoneName, platformRegistry, walkStructuralContent, type CompositionNode } from '@rezics/composition';
-import { pageText } from '../features/pages/shared';
-import type { ReceivedZonePage } from '../zones/receive';
-import type { TopicZone } from './topics';
+import { pageText } from '../features/pages/reading-values';
+import type { ReceivedZonePage } from './receive';
+import type { TopicZone } from '../feeds/topic-selection';
 
 /** A feed follows a mounted native node. Neither the Zone's overall membership nor a sibling list
  * can take its place. Geographic lists need their separate geography and map admission. */

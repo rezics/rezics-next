@@ -1,3 +1,4 @@
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Bookmark, ChefHat } from 'lucide-react';
@@ -143,16 +144,37 @@ export function RecipeCookMode({
             <div className="grid gap-6 wrap-anywhere md:grid-cols-2 md:gap-9">
               <section className="min-w-0 space-y-4 md:sticky md:top-0 md:self-start">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    ref={toggle}
-                    className="min-h-11"
-                    aria-expanded={indexOpen}
-                    onClick={() => setIndexOpen(!indexOpen)}
-                  >
-                    {m.recipe_guide_all({}, o)}
-                  </Button>
+                  <Popover open={indexOpen} onOpenChange={setIndexOpen}>
+                    <PopoverTrigger
+                      render={<Button ref={toggle} type="button" variant="outline" className="min-h-11" />}
+                    >
+                      {m.recipe_guide_all({}, o)}
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="start"
+                      className="max-h-[min(var(--available-height),60dvh)] w-[min(30rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain"
+                    >
+                      <PopoverTitle className="sr-only">{m.recipe_guide_all({}, o)}</PopoverTitle>
+                      <ol className="divide-y">
+                        {steps.map((item, i) => (
+                          <li key={item.locator}>
+                            <Button
+                              type="button"
+                              variant={i === index ? 'secondary' : 'ghost'}
+                              aria-current={i === index ? 'step' : undefined}
+                              className="h-auto min-h-14 w-full justify-start gap-3 rounded-lg py-3 text-start whitespace-normal"
+                              onClick={() => choose(i)}
+                            >
+                              <span>{item.ordinal}</span>
+                              <span lang={item.language} dir="auto">
+                                {item.text}
+                              </span>
+                            </Button>
+                          </li>
+                        ))}
+                      </ol>
+                    </PopoverContent>
+                  </Popover>
                   {saved.enabled && !saved.blocked && !full && (
                     <Button
                       type="button"
@@ -170,86 +192,63 @@ export function RecipeCookMode({
                     </Button>
                   )}
                 </div>
-                {indexOpen ? (
-                  <ol className="divide-y">
-                    {steps.map((item, i) => (
-                      <li key={item.locator}>
-                        <Button
-                          type="button"
-                          variant={i === index ? 'secondary' : 'ghost'}
-                          aria-current={i === index ? 'step' : undefined}
-                          className="h-auto min-h-14 w-full justify-start gap-3 rounded-lg py-3 text-start whitespace-normal"
-                          onClick={() => choose(i)}
-                        >
-                          <span>{item.ordinal}</span>
-                          <span lang={item.language} dir="auto">
-                            {item.text}
-                          </span>
-                        </Button>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
+                <div aria-live="polite" aria-atomic="true" className="space-y-2">
+                  <p className="font-semibold tabular-nums">
+                    {stepTitle(step.ordinal)} / {steps.length}
+                  </p>
+                  <p
+                    className="text-2xl leading-snug font-medium whitespace-pre-wrap sm:text-3xl"
+                    lang={step.language}
+                    dir="auto"
+                  >
+                    {step.text}
+                  </p>
+                </div>
+                <p className="text-sm text-muted-foreground">{m.recipe_guide_hint({}, o)}</p>
+                {saved.issue && !stale ? null : stale ? (
+                  <div role="status">
+                    <p>{m.recipe_guide_changed({}, o)}</p>
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="min-h-11 px-0"
+                      onClick={(event) => {
+                        if (saved.replace(method.recipe) && event.detail === 0) toggle.current?.focus();
+                      }}
+                    >
+                      {m.recipe_guide_clear({}, o)}
+                    </Button>
+                  </div>
+                ) : full ? (
+                  <p role="status">{m.recipe_guide_limit({}, o)}</p>
+                ) : mark ? (
                   <>
-                    <div aria-live="polite" aria-atomic="true" className="space-y-2">
-                      <p className="font-semibold tabular-nums">
-                        {stepTitle(step.ordinal)} / {steps.length}
-                      </p>
-                      <p
-                        className="text-2xl leading-snug font-medium whitespace-pre-wrap sm:text-3xl"
-                        lang={step.language}
-                        dir="auto"
+                    <p role="status" className="wrap-anywhere">
+                      {m.recipe_guide_saved({ summary: dishSummary(mark, locale) }, o)}
+                    </p>
+                    {resume && !unchanged && !resuming && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11"
+                        onClick={() => {
+                          toggle.current?.focus();
+                          setResuming(true);
+                        }}
                       >
-                        {step.text}
-                      </p>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{m.recipe_guide_hint({}, o)}</p>
-                    {saved.issue && !stale ? null : stale ? (
-                      <div role="status">
-                        <p>{m.recipe_guide_changed({}, o)}</p>
-                        <Button
-                          type="button"
-                          variant="link"
-                          className="min-h-11 px-0"
-                          onClick={(event) => {
-                            if (saved.replace(method.recipe) && event.detail === 0) toggle.current?.focus();
-                          }}
-                        >
-                          {m.recipe_guide_clear({}, o)}
-                        </Button>
-                      </div>
-                    ) : full ? (
-                      <p role="status">{m.recipe_guide_limit({}, o)}</p>
-                    ) : mark ? (
-                      <>
-                        <p role="status" className="wrap-anywhere">
-                          {m.recipe_guide_saved({ summary: dishSummary(mark, locale) }, o)}
-                        </p>
-                        {resume && !unchanged && !resuming && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="min-h-11"
-                            onClick={() => {
-                              toggle.current?.focus();
-                              setResuming(true);
-                            }}
-                          >
-                            {m.recipe_guide_restore({}, o)}
-                          </Button>
-                        )}
-                      </>
-                    ) : (
-                      saved.enabled && <p className="text-sm text-muted-foreground">{m.recipe_guide_local({}, o)}</p>
+                        {m.recipe_guide_restore({}, o)}
+                      </Button>
                     )}
                   </>
+                ) : (
+                  saved.enabled && <p className="text-sm text-muted-foreground">{m.recipe_guide_local({}, o)}</p>
                 )}
               </section>
               <section className="min-w-0 space-y-2 text-base">{children()}</section>
             </div>
           )}
         </div>
-        {step && (!indexOpen || saved.issue) && (
+        {step && (
           <div className="grid gap-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <SavedDishIssue
               saved={saved}
@@ -260,39 +259,37 @@ export function RecipeCookMode({
                 if (keyboard) toggle.current?.focus();
               }}
             />
-            {!indexOpen && (
-              <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-14 text-base"
+                disabled={!index}
+                onClick={() => choose(index - 1)}
+              >
+                <ArrowLeft aria-hidden />
+                {m.recipe_guide_previous({}, o)}
+              </Button>
+              {index + 1 < steps.length ? (
+                <Button type="button" className="h-14 text-base" onClick={() => choose(index + 1)}>
+                  {m.recipe_guide_next({}, o)}
+                  <ArrowRight aria-hidden />
+                </Button>
+              ) : (
                 <Button
                   type="button"
-                  variant="outline"
                   className="h-14 text-base"
-                  disabled={!index}
-                  onClick={() => choose(index - 1)}
+                  disabled={saved.blocked}
+                  onClick={() => {
+                    if (saved.enabled && !saved.replace(method.recipe)) return;
+                    move(undefined);
+                    setOpen(false);
+                  }}
                 >
-                  <ArrowLeft aria-hidden />
-                  {m.recipe_guide_previous({}, o)}
+                  {m.recipe_guide_finish({}, o)}
                 </Button>
-                {index + 1 < steps.length ? (
-                  <Button type="button" className="h-14 text-base" onClick={() => choose(index + 1)}>
-                    {m.recipe_guide_next({}, o)}
-                    <ArrowRight aria-hidden />
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    className="h-14 text-base"
-                    disabled={saved.blocked}
-                    onClick={() => {
-                      if (saved.enabled && !saved.replace(method.recipe)) return;
-                      move(undefined);
-                      setOpen(false);
-                    }}
-                  >
-                    {m.recipe_guide_finish({}, o)}
-                  </Button>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
       </DialogContent>

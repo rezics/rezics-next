@@ -190,9 +190,11 @@ function LoadedHistory({
       return;
     }
     const bounds = container.getBoundingClientRect();
+    const finder = tools.current?.querySelector('[role="search"]')?.getBoundingClientRect();
+    const top = Math.max(bounds.top, finder?.bottom ?? bounds.top);
     const target = element.getBoundingClientRect();
     container.scrollTop +=
-      align === 'end' ? target.bottom - bounds.bottom : target.top - bounds.top + (target.height - bounds.height) / 2;
+      align === 'end' ? target.bottom - bounds.bottom : target.top - top + (target.height - (bounds.bottom - top)) / 2;
   }
 
   useLayoutEffect(() => {
@@ -200,7 +202,7 @@ function LoadedHistory({
     const source = olderAction.current;
     olderAction.current = null;
     if (source && !source.isConnected && source.ownerDocument.activeElement === source.ownerDocument.body) {
-      tools.current?.querySelector<HTMLElement>('input[type="search"], button')?.focus({ preventScroll: true });
+      (tools.current?.querySelector('input') ?? tools.current?.querySelector('button'))?.focus({ preventScroll: true });
     }
   }, [hasOlder]);
 
@@ -219,7 +221,7 @@ function LoadedHistory({
     <>
       <div
         ref={tools}
-        className="flex min-w-0 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-2 pt-2 empty:hidden"
+        className="relative flex min-w-0 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-2 pt-2 empty:hidden"
       >
         {hasOlder && onLoadOlder ? (
           <>
@@ -246,6 +248,7 @@ function LoadedHistory({
           </>
         ) : null}
         <HistoryFind
+          viewport={viewport}
           locale={locale}
           members={members}
           viewerAccountId={viewerAccountId}
@@ -265,7 +268,7 @@ function LoadedHistory({
             className="px-1 pb-3 sm:px-3"
             preserveScrollOnPrepend
           >
-            <MessageScrollerContent className="justify-end gap-3 py-4">
+            <MessageScrollerContent className="justify-end gap-3 pt-[calc(1rem+var(--finder-height,0px))] pb-4">
               {messages.map((message, index) => {
                 const mine = message.senderAccountId === viewerAccountId;
                 const name = mine ? copy.self : names.get(message.senderAccountId ?? '') || copy.unknownSender;

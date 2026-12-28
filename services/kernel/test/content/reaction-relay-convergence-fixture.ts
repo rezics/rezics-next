@@ -14,7 +14,8 @@ const registerContent = createContentWorkModule({
   now: () => Date.now(),
 });
 import { threadTarget } from '../../src/content/commands.ts';
-import { effectsRelay, effectWorkflowId, type Effect } from '../../src/events/effects.ts';
+import { effectsRelay, type Effect } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { BATCH_ENVELOPES, readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { createWorkClient } from '../../src/work/client.ts';

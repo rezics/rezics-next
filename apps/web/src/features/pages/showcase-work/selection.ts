@@ -1,6 +1,6 @@
 import type { PageContinuation } from '@rezics/composition';
 import type { SubjectPageData } from '../subject';
-import { profileRelationWindows, type ProfileRelationWindow } from '../views';
+import { profileRelationWindows, type ProfileRelationWindow } from '../profile-relation-windows';
 
 /** The exact region being received, including its current opaque native cursor. */
 export type WorkFranchiseSelection = Pick<ProfileRelationWindow, 'node' | 'property' | 'direction' | 'cursor'>;

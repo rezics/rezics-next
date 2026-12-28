@@ -3,17 +3,17 @@ import { isDeepStrictEqual } from 'node:util';
 import canonicalize from 'canonicalize';
 import { admitCollectionFilter, FilterError, type CollectionFilter } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
-import {
-  ORDINARY_COLLECTION_PAGE_LIMIT,
-  type CollectionPopulation,
-  type CollectionTitleIndex,
-  type CollectionWitness,
-  type OrderedCollectionClaim,
-  type OrderedCollectionRead,
-  type OrderedCollectionTurn,
-  type VisitorCollectionSource,
-  type WorkDimensions,
-  type WorkReceipt,
+import { ORDINARY_COLLECTION_PAGE_LIMIT } from '../library/contract/collection-page-limits.ts';
+import type {
+  CollectionPopulation,
+  CollectionTitleIndex,
+  CollectionWitness,
+  OrderedCollectionClaim,
+  OrderedCollectionRead,
+  OrderedCollectionTurn,
+  VisitorCollectionSource,
+  WorkDimensions,
+  WorkReceipt,
 } from '../library/contract/index.ts';
 import type { UnbuiltCollectionSource } from './library-scope-port.ts';
 import { observePublicFigureViews } from '../rating/public-figure-views.ts';

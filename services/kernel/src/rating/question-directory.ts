@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { deadlineClient, readRealm, accessCheck, type Access, type Actor } from './dependencies.ts';
-import { requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
+import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -23,6 +24,12 @@ import type { QuestionGrain } from './question-authoring.ts';
 
 type Dependencies = { pool: Pool; access: Access; deadlineNow?: () => number; semantic?: RatingVoteSemantic };
 export type QuestionMetadata = NonNullable<Awaited<ReturnType<typeof questionRead.run>>>;
+
+/** Bind every verified credential field. Scope order and multiplicity confer no authority. */
+export function questionDirectoryAuthority(actor: Actor) {
+  const authority = actor.kind === 'anonymous' ? actor : { ...actor, scopes: [...new Set(actor.scopes)].sort() };
+  return createHash('sha256').update(JSON.stringify(authority)).digest('hex');
+}
 
 export type RatingQuestionView = {
   id: string;
@@ -78,6 +85,25 @@ export function ratingQuestionView(row: {
             revision: row.lifecycleRevision ?? 1,
           },
         }),
+  };
+}
+
+export function requireRealmQuestionView(view: RatingQuestionView) {
+  if (
+    view.realmId === undefined ||
+    view.meaning === undefined ||
+    view.canonicalLabel === undefined ||
+    view.labelRevision === undefined ||
+    view.lifecycle === undefined
+  )
+    throw new AccessUnavailableError('overloaded');
+  return {
+    ...view,
+    realmId: view.realmId,
+    meaning: view.meaning,
+    canonicalLabel: view.canonicalLabel,
+    labelRevision: view.labelRevision,
+    lifecycle: view.lifecycle,
   };
 }
 

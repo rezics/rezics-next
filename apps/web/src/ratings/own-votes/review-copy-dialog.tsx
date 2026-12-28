@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -308,14 +309,20 @@ function Picker({
                     </span>
                   </label>
                   <div className="ms-7 flex flex-wrap items-start gap-x-3">
-                    <details className="min-w-0 open:basis-full">
-                      <summary aria-describedby={item.key} className="min-h-11 cursor-pointer py-3 underline">
+                    <Dialog>
+                      <DialogTrigger
+                        aria-describedby={item.key}
+                        render={<Button type="button" variant="link" className={control + ' px-0 underline'} />}
+                      >
                         {m.library_shelf_view_details()}
-                      </summary>
-                      <p className="whitespace-pre-wrap" dir="auto">
-                        {copyText({ source, item })}
-                      </p>
-                    </details>
+                      </DialogTrigger>
+                      <DialogContent className="max-h-[85dvh] gap-3 overflow-y-auto overscroll-contain sm:max-w-2xl">
+                        <DialogTitle className="pe-9">{m.library_shelf_view_details()}</DialogTitle>
+                        <p className="whitespace-pre-wrap wrap-anywhere" dir="auto">
+                          {copyText({ source, item })}
+                        </p>
+                      </DialogContent>
+                    </Dialog>
                     {source.kind === 'ratings' && (
                       <Button
                         variant="link"

@@ -18,8 +18,6 @@ export default defineConfig({
   optimizeDeps: { entries: ['tests/fixtures/subject-reactions-phone.html'] },
   resolve: {
     alias: [
-      { find: './composer', replacement: resolve(mockRoot, 'composer.ts') },
-      { find: '../threads/composer', replacement: resolve(mockRoot, 'composer.ts') },
       { find: './reactions', replacement: resolve(mockRoot, 'reactions.ts') },
       { find: './reaction-request', replacement: resolve(mockRoot, 'reaction-request.ts') },
       { find: './actions', replacement: resolve(mockRoot, 'report-actions.ts') },

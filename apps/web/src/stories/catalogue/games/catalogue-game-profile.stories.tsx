@@ -6,7 +6,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo } from 'react';
 import { pickText } from '@rezics/composition';
-import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
+import { SpecialistVisit } from '../../../features/catalogue/specialist-visit';
 import { GameProfile } from '../../../features/catalogue/game-profile-view';
 import {
   gameId,

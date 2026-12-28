@@ -720,7 +720,7 @@ test('checked Book results can page while options load and only current authorit
   expect(link('previous')).not.toBeNull();
   expect(host.querySelector('[data-search-results]')?.textContent).toContain('Mira Reading Room');
   await act(async () => host.querySelector<HTMLButtonElement>('#search-filter-entry')!.click());
-  const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('#desktop-filter-form button')).find(
+  const retry = Array.from(document.querySelectorAll<HTMLButtonElement>('#desktop-filter-form button')).find(
     (button) => button.textContent?.trim() === 'Try again',
   );
   const requests = reads.length;

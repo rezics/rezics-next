@@ -306,7 +306,7 @@ export function LiteraryNativeWindow({
                         decorative
                         src={coverSrc}
                       />
-                      <div className="grid min-w-0 flex-1 items-start gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="grid min-w-0 flex-1 gap-2">
                         <div className="min-w-0 space-y-1.5">
                           <a
                             id={titleId}

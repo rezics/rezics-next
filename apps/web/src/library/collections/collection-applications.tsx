@@ -6,6 +6,7 @@ import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker
 import { TagsIcon } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { coverSrc } from '../../media/cover-src';
@@ -27,7 +28,11 @@ export function SubjectApplicationsEditor({
   csrf,
   onClose,
   onSaved,
+  context,
+  finalFocus,
 }: {
+  context: string;
+  finalFocus: () => HTMLButtonElement | false;
   target: SubjectApplicationTarget;
   csrf: () => string | null;
   onClose: () => void;
@@ -116,86 +121,87 @@ export function SubjectApplicationsEditor({
   }
 
   return (
-    <section className="grid w-full min-w-0 gap-3" aria-label={m.collection_applications()}>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-medium">{m.collection_applications()}</h3>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy && !attempt) onClose();
+      }}
+    >
+      <DialogContent
+        finalFocus={finalFocus}
+        showCloseButton={!busy && !attempt}
+        className="max-h-[85dvh] min-w-0 gap-3 overflow-y-auto wrap-anywhere"
+      >
+        <DialogTitle className="pe-8">{m.collection_applications()}</DialogTitle>
+        <DialogDescription>{context}</DialogDescription>
+        {ids?.length ? (
+          <ul className="grid min-w-0 gap-2">
+            {ids.map((id) => (
+              <li key={id} className="flex min-w-0 flex-wrap items-center gap-2">
+                <a
+                  className="wrap-anywhere underline"
+                  href={subjectHref({ id, label: labels[id] ?? '' }, getLocale()).href}
+                >
+                  {labels[id] || m.subject_value_unlabelled()}
+                </a>
+                {!labels[id] || ids.some((other) => other !== id && labels[other] === labels[id]) ? (
+                  <ResourceIdentifier value={id} peers={ids} />
+                ) : null}
+                <Button
+                  className="ui-control-sm"
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  disabled={attempt !== null || busy}
+                  onClick={() => void send({ appliedSubjectId: id, present: false, key: crypto.randomUUID() })}
+                >
+                  {m.collection_application_remove()}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <EntityPicker
+          label={m.library_collection_find_subject()}
+          search={searchSubjectChoices}
+          value={selection}
+          onValueChange={setSelection}
+          src={coverSrc}
+          disabled={busy || attempt !== null || ids === null || ids.length >= 32}
+        />
         <Button
           className="ui-control"
           type="button"
-          variant="ghost"
-          disabled={busy || attempt !== null}
-          onClick={onClose}
+          disabled={!selection[0] || ids === null || ids.includes(selection[0].id) || busy || attempt !== null}
+          onClick={() => {
+            const subject = selection[0];
+            if (!subject) return;
+            setLabels((current) => ({ ...current, [subject.id]: subject.title }));
+            void send({ appliedSubjectId: subject.id, present: true, key: crypto.randomUUID() });
+          }}
         >
-          {m.library_destination_close()}
+          {m.collection_application_apply()}
         </Button>
-      </div>
-      {ids?.length ? (
-        <ul className="grid min-w-0 gap-2">
-          {ids.map((id) => (
-            <li key={id} className="flex min-w-0 flex-wrap items-center gap-2">
-              <a
-                className="wrap-anywhere underline"
-                href={subjectHref({ id, label: labels[id] ?? '' }, getLocale()).href}
-              >
-                {labels[id] || m.subject_value_unlabelled()}
-              </a>
-              {!labels[id] || ids.some((other) => other !== id && labels[other] === labels[id]) ? (
-                <ResourceIdentifier value={id} peers={ids} />
-              ) : null}
+        {failed ? (
+          <div role="alert">
+            <p>{m.error_message()}</p>
+            {attempt || ids === null ? (
               <Button
-                className="ui-control-sm"
-                size="sm"
+                className="ui-control"
                 type="button"
                 variant="outline"
-                disabled={attempt !== null || busy}
-                onClick={() => void send({ appliedSubjectId: id, present: false, key: crypto.randomUUID() })}
+                onClick={() => {
+                  if (attempt) void send(attempt);
+                  else setReload((value) => value + 1);
+                }}
               >
-                {m.collection_application_remove()}
+                {m.collection_discovery_retry()}
               </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <EntityPicker
-        label={m.library_collection_find_subject()}
-        search={searchSubjectChoices}
-        value={selection}
-        onValueChange={setSelection}
-        src={coverSrc}
-        disabled={busy || attempt !== null || ids === null || ids.length >= 32}
-      />
-      <Button
-        className="ui-control"
-        type="button"
-        disabled={!selection[0] || ids === null || ids.includes(selection[0].id) || busy || attempt !== null}
-        onClick={() => {
-          const subject = selection[0];
-          if (!subject) return;
-          setLabels((current) => ({ ...current, [subject.id]: subject.title }));
-          void send({ appliedSubjectId: subject.id, present: true, key: crypto.randomUUID() });
-        }}
-      >
-        {m.collection_application_apply()}
-      </Button>
-      {failed ? (
-        <div role="alert">
-          <p>{m.error_message()}</p>
-          {attempt || ids === null ? (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              onClick={() => {
-                if (attempt) void send(attempt);
-                else setReload((value) => value + 1);
-              }}
-            >
-              {m.collection_discovery_retry()}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-    </section>
+            ) : null}
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }
 

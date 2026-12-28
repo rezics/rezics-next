@@ -5,7 +5,7 @@ import { editorRequest } from '../editor-request';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
 import type { ReactNode } from 'react';
 import { useSession } from '../../../session/query';
-import { csrfHeaders } from '../../../threads/composer';
+import { csrfHeaders } from '../../../session/browser-state';
 import { m } from '../../../paraglide/messages.js';
 import { candidateContext } from '../../../subject/candidates';
 import { useCatalogueTargetSearch } from '../relation-editor-search';

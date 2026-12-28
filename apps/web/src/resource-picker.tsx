@@ -1,8 +1,9 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { identifierPreview, identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
 import { ResourceIdentifier } from './resource-identifier';
@@ -29,6 +30,7 @@ export type ResourcePickerProps<T> = {
   onEditingChange?: (editing: boolean) => void;
   /** Change with the directory filter to discard its cursor, pending lookup and unconfirmed choice. */
   directoryKey?: string | undefined;
+  directoryControls?: ReactNode;
   disabled?: boolean;
   errorId?: string | undefined;
   hideLabel?: boolean;
@@ -105,6 +107,7 @@ function ScopedPicker<T extends Named, P extends WindowPage, Q>({
   onValueChange,
   onEditingChange,
   directoryKey,
+  directoryControls,
   disabled,
   errorId,
   hideLabel,
@@ -113,12 +116,10 @@ function ScopedPicker<T extends Named, P extends WindowPage, Q>({
   const { messages, reference } = options;
   const selected = value?.viewer === viewer ? value : null;
   const id = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
   const [open, show] = useState(false);
   function toggle(next: boolean) {
     show(next);
     onEditingChange?.(next);
-    if (!next) trigger.current?.focus();
   }
   function choose(choice: ResourceChoice<T> | null) {
     if (disabled) return;
@@ -127,36 +128,50 @@ function ScopedPicker<T extends Named, P extends WindowPage, Q>({
   }
   return (
     <div className="grid min-w-0 gap-3" role="group" aria-labelledby={id}>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <div className="min-w-0 grow wrap-anywhere">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="min-w-0 grow basis-24 wrap-anywhere">
           <p id={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium'}>
             {label}
           </p>
           {selected ? <PickedName value={selected} reference={reference} fallback={messages.fallback} /> : emptyLabel}
         </div>
-        <Button
-          ref={trigger}
-          data-resource-picker-trigger=""
-          aria-invalid={!!errorId}
-          aria-describedby={errorId}
-          className="ui-control"
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          aria-expanded={open}
-          onClick={() => toggle(!open)}
-        >
-          {open ? m.action_cancel() : selected ? messages.change : messages.choose}
-        </Button>
-        {selected && !open && (
-          <Button type="button" className="ui-control" variant="ghost" disabled={disabled} onClick={() => choose(null)}>
+        <Dialog open={open && !disabled} onOpenChange={toggle}>
+          <DialogTrigger
+            render={
+              <Button
+                data-resource-picker-trigger=""
+                aria-invalid={!!errorId}
+                aria-describedby={errorId}
+                className="ui-control h-auto whitespace-normal"
+                type="button"
+                variant="outline"
+                disabled={disabled}
+              />
+            }
+          >
+            {selected ? messages.change : messages.choose}
+          </DialogTrigger>
+          <DialogContent className="gap-3 sm:max-w-xl">
+            <DialogTitle>{label}</DialogTitle>
+            {directoryControls}
+            {open && !disabled && <ResourceOptions key={directoryKey} {...options} viewer={viewer} choose={choose} />}
+            <Button variant="ghost" className="ui-control justify-self-end" type="button" onClick={() => toggle(false)}>
+              {m.action_cancel()}
+            </Button>
+          </DialogContent>
+        </Dialog>
+        {selected && (
+          <Button
+            type="button"
+            className="ui-control h-auto max-w-full whitespace-normal"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => choose(null)}
+          >
             {messages.clear}
           </Button>
         )}
       </div>
-      {open && !disabled && (
-        <ResourceOptions key={directoryKey} {...options} viewer={viewer} choose={choose} cancel={() => toggle(false)} />
-      )}
     </div>
   );
 }
@@ -169,11 +184,9 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
   parse,
   messages,
   choose,
-  cancel,
 }: Options<T, P, Q> & {
   viewer: string | null;
   choose: (value: ResourceChoice<T>) => void;
-  cancel: () => void;
 }) {
   const id = useId();
   const [text, setText] = useState('');
@@ -236,18 +249,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
     changePage(pages);
   }
   return (
-    <div
-      ref={panel}
-      tabIndex={-1}
-      className="grid min-w-0 scroll-mb-24 scroll-mt-24 gap-2"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
-          event.preventDefault();
-          event.stopPropagation();
-          cancel();
-        }
-      }}
-    >
+    <div ref={panel} tabIndex={-1} className="grid min-w-0 scroll-mb-24 scroll-mt-24 gap-2">
       {page === undefined ? (
         <p role="status">{messages.loading}</p>
       ) : !page ? (

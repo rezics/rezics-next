@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { savedFeedPosition, type FeedPlace } from './reading-place';
-import { previousPosition } from './feed-trail';
+import { firstPosition, previousPosition, targetPosition, type Position } from './feed-trail';
 import { shellFollowingQueryKey } from '../library/mine-following-refresh';
 import { getLocale } from '../paraglide/runtime.js';
 import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
@@ -9,13 +9,10 @@ import { mergePages, type FeedDefinition, type FeedPage, type Frontier } from '.
 import {
   address,
   appendActivity,
-  firstPosition,
   offered,
   prependActivity,
-  targetPosition,
   type Batch,
   type Movement,
-  type Position,
   type Reading,
 } from './reading';
 

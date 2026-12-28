@@ -13,7 +13,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
-import { directoryLinkName, ready, reviewParameters } from './support';
+import { directoryLinkName, inspectChangeHelp, ready, reviewParameters } from './support';
 const meta = {
   title: 'Account/Managed Accounts/Account Directory',
   id: 'pages-account-management-accounts',
@@ -303,8 +303,7 @@ async function directoryJourney({ canvasElement }: { canvasElement: HTMLElement 
     }),
   );
   await expect(await main.findByRole('link', { name: m.managed_delete_self() })).toBeVisible();
-  await userEvent.click(main.getByText(m.managed_changes_title(), { selector: 'summary' }));
-  await expect(main.getByText(m.managed_operation_status())).toBeVisible();
+  await inspectChangeHelp(canvasElement);
   await inspect();
   await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
   await userEvent.click(await main.findByRole('link', { name: directoryLinkName(automation) }));

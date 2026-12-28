@@ -47,17 +47,32 @@ const Context = createContext<Facts | null>(null);
 const unavailable: ValueRead = { kind: 'unavailable' };
 export const useFactVisit = () => useContext(Context);
 
-export function ProfileFactDetails({ children, reading }: { children: ReactNode; reading: ProfileReading }) {
+/** The Details control precedes all facts whose source controls it reveals. */
+export function ProfileFactDetails({
+  primary,
+  children,
+  reading,
+}: {
+  primary: ReactNode;
+  children: ReactNode;
+  reading: ProfileReading;
+}) {
   const visit = useFactVisit();
+  const lead = useContext(SubjectDetailContext);
+  const details = (
+    <ProfileDetails locale={reading.locale} onOpenChange={visit?.setSources}>
+      {children}
+    </ProfileDetails>
+  );
   return (
-    <div className="flex min-w-0 flex-wrap items-start gap-x-6 border-t border-border">
-      <div className="min-w-0 has-[#supplied-names>details[open]]:basis-full" data-slot="profile-names">
+    <>
+      {lead && details}
+      {primary}
+      <div className="min-w-0 border-t border-border" data-slot="profile-names">
         <PeopleNamesEntry reading={reading} />
       </div>
-      <ProfileDetails locale={reading.locale} onOpenChange={visit?.setSources}>
-        {children}
-      </ProfileDetails>
-    </div>
+      {!lead && details}
+    </>
   );
 }
 

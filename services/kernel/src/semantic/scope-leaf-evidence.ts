@@ -24,7 +24,8 @@ import type { AuthoritativeTime } from '../command/command.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { FactClause } from '../search/current-filter-plan.ts';
 import type { IndexedStatement } from '../search/index.ts';
-import { admitScopeWork, type ScopeWorkContext } from '../search/scope-work-context.ts';
+import type { ScopeWorkContext } from '../search/adapters/index.ts';
+import { admitScopeWork } from '../search/scope-admission.ts';
 
 // The dedicated Kind producer retains its own closed native boundary. The
 // generic actorless leaf path below does not acquire Type/audience authority.

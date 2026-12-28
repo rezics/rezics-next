@@ -1,6 +1,7 @@
 import { type DiscoveryFilterDocument, type FilterQualifier, type SpoilerThreshold } from '@rezics/filter';
 import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';
-import { MAX_RELATION_FACET_PROBES, subjectPartition, type IndexedSubject, type SubjectSource } from './source.ts';
+import { subjectPartition, type IndexedSubject, type SubjectSource } from './source.ts';
+import { MAX_RELATION_FACET_PROBES } from './subject-candidates.ts';
 import { publicAliases } from './document-names.ts';
 import { chooseTexts } from './disclosure/admission.ts';
 import type { CurrentRelationRelease } from './current-filter-plan.ts';

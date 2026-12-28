@@ -88,7 +88,7 @@ export function SourceFieldIndex({
   };
   const number = new Intl.NumberFormat(locale).format;
   return (
-    <details id={`${prefix}-finder`} className="min-w-0 text-sm open:w-full">
+    <details id={`${prefix}-finder`} className="min-w-0 text-sm">
       <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center py-2 font-medium focus-visible:outline-2 focus-visible:outline-ring">
         {label}
       </NativeDisclosureSummary>

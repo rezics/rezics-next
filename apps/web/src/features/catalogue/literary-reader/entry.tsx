@@ -6,12 +6,12 @@ import { PAGE_GLOBAL_CONTEXT, type PageContinuation, type SelectedContext } from
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import { usePanelAnchor } from '../../pages/overview-context';
 import { browserObservation } from '../../../session';
-import type { Subject, Related } from '../../../subject/types';
+import type { Subject, Related } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
 import { defaultReader } from '../../../subject/reader';
 import { m } from '../../../paraglide/messages.js';
 import { pageText, type PageLink } from '../../pages/shared';
-import type { ProfileRelationWindow } from '../../pages/views';
+import type { ProfileRelationWindow } from '../../pages/profile-relation-windows';
 import { useOverview } from '../../pages/overview';
 import { literaryAddress, literaryDestination } from './navigation';
 import { appendLiteraryPrevious, literaryFocusId } from '../literary-visit/navigation';

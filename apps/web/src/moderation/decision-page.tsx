@@ -9,7 +9,7 @@ import { readWithin } from '../kernel/read-deadline';
 import { createPrivateReaderLifetime, type PrivateReaderNavigation } from './private-reader-lifetime';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { csrfHeaders } from '../threads/composer';
+import { csrfHeaders } from '../session/browser-state';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { appealDecision, type AppealSubmission, type DecisionAppealReadback } from './appeal';
 import { createDecisionAppealIntent, type DecisionAppealIntent } from './command-intent';

@@ -6,7 +6,7 @@ import { FolderOpen } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceIdentifier } from '../../resource-identifier';
-import { FileDigestValue } from '../catalogue/local-file-digest';
+import { FileDigestValue } from '../catalogue/file-digest-value';
 import { ProjectRequirements } from './package-requirements';
 import { ProjectCreditReview } from './package-credits';
 

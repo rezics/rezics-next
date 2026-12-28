@@ -3,7 +3,7 @@ import { membersPreparationSourcePaths } from '../search/contract/index.ts';
 import { BOUND_AXES, declareBound, repeatBound, sumBounds, type Bound } from '@rezics/bounds';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
 import { CANONICAL_SOURCE_RECEIVING_COST } from './canonical-source-bounds.ts';
-import { COLLECTION_SOURCE_WORK_GROUP_LIMIT } from './canonical-source-limits.ts';
+import { COLLECTION_SOURCE_WORK_GROUP_LIMIT } from './contract/collection-page-limits.ts';
 import { MEMBERS_PREPARATION_BRANCH_COST, MEMBERS_PREPARATION_STEP_CEILING } from './members-preparation-cost.ts';
 import { SELECTED_COST } from '../work/selected-runtime-cost.ts';
 

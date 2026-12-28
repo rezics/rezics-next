@@ -208,7 +208,7 @@ async function rebuild(): Promise<void> {
   const routeKey = Buffer.from(encodedRouteKey, 'base64url');
   if (routeKey.byteLength !== 32 || routeKey.toString('base64url') !== encodedRouteKey)
     throw new ConfigError('KERNEL_ROUTE_KEY');
-  const { readSearchConfig } = await import('../src/search/work.ts');
+  const { readSearchConfig } = await import('../src/search/config.ts');
   const config = readSearchConfig(process.env);
   if (!config) throw new ConfigError('OPENSEARCH_URL');
   const { composeSearchNativeAccess, composeSearchNativePorts } = await import('../src/composition/search-native.ts');

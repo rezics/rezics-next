@@ -2,9 +2,8 @@ import { createKernelClient, type SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { candidateFixture, fixtureCandidateViewerActions } from './subject-candidates';
 import definitions from '../recorded/definitions-release.json';
-import type { CandidateCommand, CandidatePage, ReviewContext } from '../../subject/candidates';
+import type { CandidateCommand, CandidatePage, ReviewContext, CandidateTransport } from '../../subject/candidates';
 import { readContextCuration, confirmContextCuration } from '../../features/catalogue/context-curation';
-import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FakeRoute } from '../fake-modules';
 
 export type ContextScenario =

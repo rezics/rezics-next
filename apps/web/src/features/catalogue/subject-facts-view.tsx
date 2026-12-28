@@ -29,6 +29,7 @@ import { useCatalogueOutcomeFocus } from './catalogue-return-focus';
 import { chapterProposalReturn } from './chapter-proposal-visit';
 import { creditLabel, roleFirst } from './credit-fields';
 import { SubjectEditHeading, SubjectFieldIndex } from './subject-edit-layout';
+import { AnchoredDisclosure } from '../anchored-disclosure';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Link } from '@tanstack/react-router';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -46,7 +47,7 @@ import {
 } from './editor-lifetime';
 import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { MouseEvent, ReactNode, RefObject, Ref } from 'react';
+import type { ComponentProps, MouseEvent, ReactNode, RefObject, Ref } from 'react';
 import {
   AuthoringDepartureBoundary,
   useAuthoringDeparture,
@@ -61,13 +62,13 @@ import { m } from '../../paraglide/messages.js';
 import { FactRow, FactRows, FactValue } from '../pages/fact-rows';
 import { pageText } from '../pages/shared';
 import { subjectHref } from '../../subject/subject-href';
+import { CandidateReview } from '../../subject/candidate-review';
 import {
-  CandidateReview,
-  type CandidateLifecycle,
-  type CandidateRepair,
+  candidateContext,
+  type CandidateFailure,
+  type NativeOperationAvailability,
   type CandidateTransport,
-} from '../../subject/candidate-review';
-import { candidateContext, type CandidateFailure, type NativeOperationAvailability } from '../../subject/candidates';
+} from '../../subject/candidates';
 import {
   currentEditionDateDraft,
   editionDateComparison,
@@ -158,7 +159,7 @@ function ExactReview({
   locale: string;
   review: (property: string, session?: string, context?: string) => CandidateTransport;
   onClose?: () => void;
-  onRepair?: CandidateRepair | undefined;
+  onRepair?: ComponentProps<typeof CandidateReview>['onRepair'];
 }) {
   const transport = useMemo(
     () => review(address.property, address.session, address.context),
@@ -1203,7 +1204,7 @@ function SubjectFactsLive({
   countSuggestion?: CountSuggestion | undefined;
   /** A Changes handoff names a property, never a historical assertion to copy. */
   onlyProperty?: string | undefined;
-  readRepairAuthority?: CandidateLifecycle['read'];
+  readRepairAuthority?: NonNullable<ComponentProps<typeof CandidateReview>['lifecycle']>['read'];
   profile?: FactsProfile | undefined;
   profileHeadingRef?: Ref<HTMLHeadingElement> | undefined;
   profileIntro?: ReactNode;
@@ -1526,7 +1527,12 @@ function SubjectFactsLive({
       />
     );
   }
-  const repair: CandidateRepair = async (original, work, session, trigger) => {
+  const repair: NonNullable<ComponentProps<typeof CandidateReview>['onRepair']> = async (
+    original,
+    work,
+    session,
+    trigger,
+  ) => {
     const property = original.statement.property.id;
     if (
       !editable() ||
@@ -1785,13 +1791,13 @@ function SubjectFactsLive({
   const reviewFirst = !embedded && !profile && !!reviewing;
   const editorIntro = (
     <>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <div className="relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <span className="text-muted-foreground">{m.correction_global({}, o)}</span>
         {subject && !embedded && (
-          <details className="min-w-0 open:w-full">
-            <NativeDisclosureSummary className="inline-flex min-h-10 cursor-pointer items-center gap-1 font-medium underline underline-offset-4">
-              {m.rw_works_scope({}, o)}
-            </NativeDisclosureSummary>
+          <AnchoredDisclosure
+            label={m.rw_works_scope({}, o)}
+            summaryClassName="inline-flex min-h-10 items-center gap-1 underline underline-offset-4"
+          >
             <p className="max-w-prose text-muted-foreground">
               {direct ? m.book_count_intro({}, o) : (profile?.intro ?? m.facts_intro({}, o))}
             </p>
@@ -1804,7 +1810,7 @@ function SubjectFactsLive({
                   `${href}/edit${onlyProperty ? `?${new URLSearchParams({ property: onlyProperty })}` : ''}`,
               }}
             />
-          </details>
+          </AnchoredDisclosure>
         )}
       </div>
       {profileIntro}
@@ -1908,7 +1914,7 @@ function SubjectFactsLive({
               {editorIntro}
             </div>
           )}
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 border-y border-border/70">
+          <div className="relative flex min-w-0 flex-wrap items-start justify-between gap-x-6 border-y border-border/70">
             {indexed && (
               <SubjectFieldIndex
                 locale={locale}
@@ -1928,10 +1934,10 @@ function SubjectFactsLive({
                 }}
               />
             )}
-            <details className="min-w-0">
-              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-                {m.facts_other_editors({}, o)}
-              </NativeDisclosureSummary>
+            <AnchoredDisclosure
+              label={m.facts_other_editors({}, o)}
+              summaryClassName="min-h-11 content-center focus-visible:outline-2 focus-visible:outline-ring"
+            >
               <nav
                 aria-label={m.facts_other_editors({}, o)}
                 className="flex min-w-0 flex-wrap gap-2 pb-3 [&_a]:h-auto [&_a]:min-h-11 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:break-words"
@@ -1964,7 +1970,7 @@ function SubjectFactsLive({
                   </a>
                 )}
               </nav>
-            </details>
+            </AnchoredDisclosure>
           </div>
           {embedded && !direct && profile?.path === 'release' && proposalAvailability !== 'allowed' && (
             <p role="status">

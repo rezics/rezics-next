@@ -22,12 +22,25 @@ A pattern demonstrates only its own controls.
 
 ## Ratings and classification
 
+Follow [Ratings and reviews](https://storybook.rezics.com/?path=/docs/journeys-ratings--docs) for the
+question and community paths. [Tags and catalogue](https://storybook.rezics.com/?path=/docs/journeys-catalogue--docs)
+pairs the reading view with the assessment form.
+
 | Decision | Viewer | Story |
 | --- | --- | --- |
-| Find a reading group’s question beside the personal rating on the cover. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#NarrationRating |
+| Decide whether to answer the one optional question on Overview. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#NarrationRating |
+| Open Advanced ratings in Reviews and browse questions across communities. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#AdvancedRatings |
+| Tell two Pacing questions from the same community apart by meaning. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#SimilarRatingQuestions |
+| Find Voice 10000 by title without choosing a community. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#ManyRatingQuestions |
+| Continue past a page with no visible questions. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#SparseRatingQuestions |
+| Inspect a question and its scale before signing in. | guest | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#GuestRatingQuestion |
+| Recognize a community by its name and introduction. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#RatingCommunities |
+| Find Northlight Reading Club 10000 beyond the first page. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#ManyRatingGroups |
+| Compare one community with Global and open the distribution in its own row. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#CommunityDistribution |
 | Rate how distinct the narrators sound on a 0–4 scale. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#AnswerNarration |
 | Compare the saved 3/4 with the unchanged overall 8.5/10. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#SavedNarration |
-| Choose the writing style question when the overall question has the same label. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#ReviewQuestions |
+| In Filters, choose the writing style question when the overall question has the same label. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#ReviewQuestions |
+| Switch the question source without leaving Filters, then return to the toolbar. | member | apps/web/src/stories/community/reviews/rating-citations.stories.tsx#ChangeQuestionSource |
 | Distinguish the current question’s scale from a cited value whose original scale is unknown. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#CitedWritingStyle |
 | Check what “Time loop” means without leaving a tag assessment in progress. | signed in | apps/web/src/stories/subjects/work-profiles/work-tag-reading.stories.tsx#AssessTags |
 | Reconsider an earlier vote and its independent flag for a particular meaning of “Time loop”. | signed in | apps/web/src/stories/subjects/work-profiles/work-tag-reading.stories.tsx#TimeLoopVote |

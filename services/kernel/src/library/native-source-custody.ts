@@ -24,6 +24,7 @@ import {
 import type { WorkAllowance, WorkReceipt } from './contract/index.ts';
 import {
   nativeSourceCustodyExecutionBound,
+  nativeSourceCustodyOperationBound,
   nativeSourceCustodyFootprint,
   NATIVE_SOURCE_CUSTODY_RETIREMENT_PAGE_BOUND,
   nativeSourceCustodyQueries,
@@ -128,6 +129,28 @@ function nextCapture() {
 import type { NativeAccountSourceIdentity, NativeSourceIdentity } from './contract/index.ts';
 export type { NativeAccountSourceIdentity, NativeSourceIdentity } from './contract/index.ts';
 export type { NativeOutputActivation, NativePublicOutputIdentity } from './contract/native-public-output.ts';
+
+/** The account and scope checks belong to the caller. This only compares the built-in key and incarnation. */
+export function matchesEverythingSourceKey(owner: string, identity: NativeAccountSourceIdentity): boolean {
+  return (
+    builtinCollectionId(owner, { kind: 'everything' }) === identity.collectionId &&
+    identity.incarnation === `${identity.collectionId}:everything`
+  );
+}
+
+export type NativeSourceHoldOperation = 'readAndHold' | 'revalidateHold' | 'releaseHold';
+
+/** Price a receiving call from the same finite Source plan as native dispatch. */
+export function nativeSourceReceivingAllowance(
+  reservationId: string,
+  operation: NativeSourceHoldOperation | 'finishCapture',
+): WorkAllowance {
+  return {
+    reservationId,
+    remaining: nativeSourceCustodyWorkDimensions(nativeSourceCustodyOperationBound(operation)),
+  };
+}
+
 export type NativeSourceDriver =
   | 'member'
   | 'entry'
@@ -797,8 +820,7 @@ function nativeLibrarySourceCustody(
               if (canonicalEverythingFirstPage) {
                 if (
                   identity.scope !== 'private_builtin' ||
-                  identity.collectionId !== builtinCollectionId(identity.accountId, { kind: 'everything' }) ||
-                  identity.incarnation !== `${identity.collectionId}:everything` ||
+                  !matchesEverythingSourceKey(identity.accountId, identity) ||
                   !/^collection-source:[0-9a-f]{64}$/.test(identity.effectKey)
                 )
                   throw new Refused('binding');

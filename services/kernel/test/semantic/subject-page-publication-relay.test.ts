@@ -6,7 +6,8 @@ import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { noEffect, runCommand, type CommandEvent, type CommandTransaction } from '../../src/command/command.ts';
 import { projectBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
-import { effectWorkflowId, registerEffects } from '../../src/events/effects.ts';
+import { registerEffects } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { openLocatorWork } from '../../src/access/erasure.ts';
 import type { Relay } from '../../src/events/relays.ts';
 import type { Access } from '../../src/request/access.ts';
@@ -886,7 +887,11 @@ test('Content native original period evidence survives repeated takeDown, readFe
           property: { id: 'schema:datePublished' },
           value: {
             type: 'value',
-            content: { time: '+2000-00-00T00:00:00Z', precision: 9, calendarmodel: 'http://www.wikidata.org/entity/Q1985727' },
+            content: {
+              time: '+2000-00-00T00:00:00Z',
+              precision: 9,
+              calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+            },
           },
           references: [{ parts: [statement('schema:url', 'https://example.test/import')] }],
         },
@@ -974,7 +979,12 @@ test('Content native original period evidence survives repeated takeDown, readFe
   const loss = (await dateEvents()).slice(beforeDelivery.length);
   expect(loss.map((e) => e.data)).toEqual(
     ['holder', 'target'].map((direction) => ({
-      subject: subject.id, direction, cause: 'date', revision: dateBefore.revision, security_revision: 0, cursor: [],
+      subject: subject.id,
+      direction,
+      cause: 'date',
+      revision: dateBefore.revision,
+      security_revision: 0,
+      cursor: [],
     })),
   );
   const otherGroup = (await readFences(db.admin, [{ ...tuple, field_group: 'summary' }]))[0] as any;

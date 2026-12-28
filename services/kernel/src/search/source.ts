@@ -1,12 +1,4 @@
-import {
-  canonicalQuantityDecimal,
-  compareDecimals,
-  facetProperties,
-  relationFacetProperty,
-  type FilterQualifier,
-  type FilterRelease,
-  type SpoilerThreshold,
-} from '@rezics/filter';
+import { canonicalQuantityDecimal, compareDecimals, type FilterQualifier, type SpoilerThreshold } from '@rezics/filter';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { CalendarDate } from '@rezics/filter';
 import type { AccessClient } from '../request/access.ts';
@@ -15,10 +7,6 @@ import type { CreditSearchIndexProjection, CreditSearchSource } from './credit-s
 import type { DocumentTextProjection } from './document-text.ts';
 
 export type LanguageValue = { language: string; value: string };
-
-export const MAX_RELATION_FACET_VALUES = 128;
-export const MAX_RELATION_FACET_PROBES = 256;
-export const BOOK_KEYWORD_PREFIX_LIMIT = 8;
 
 /** Adopted Global relation membership; all qualifiers constrain the same native statement. */
 export type RelationFacetProbe = {
@@ -180,12 +168,6 @@ export type SubjectSnapshot = {
   creditSearch?: ReadonlyMap<string, CreditSearchIndexProjection>;
 };
 
-export const SUBJECT_CANDIDATE_BATCH = 256;
-
-// Two full reads, each charging membership and disclosure, share 600 candidates.
-// Ordered owner turns keep the separate 100-reference preparation limit.
-export const COLLECTION_CANDIDATE_BATCH = 150;
-
 /** A predicate projection, never a source for arbitrary requested display facts. */
 export type CollectionCandidateProjection = Readonly<{
   activation: ReleaseActivation;
@@ -211,22 +193,6 @@ export type TitleCardPage = Readonly<{
   selection: string;
 }>;
 
-/** Only declared item facets and ordinary dates can use this presentation cut. */
-export function titleCardFields(release: FilterRelease, properties: readonly string[]) {
-  if (!properties.length || properties.length > 4 || new Set(properties).size !== properties.length) return;
-  const facets = new Set(facetProperties(release, ['schema:Book']));
-  const items = new Set<string>();
-  const dates: string[] = [];
-  for (const property of properties) {
-    const definition = release.properties[property];
-    if (definition?.datatype === 'wikibase-item' && facets.has(property) && relationFacetProperty(release, property))
-      items.add(property);
-    else if (definition?.datatype === 'time' && !definition.relation) dates.push(property);
-    else return;
-  }
-  if (items.size) return { items, dates };
-}
-
 export type SubjectAnchor = Pick<IndexedSubject, 'id' | 'type' | 'visibility' | 'redirect' | 'securityRevision'>;
 export type BookSourcePosition = Readonly<{ epoch: number; position: bigint }>;
 export type BookSourcePositions = ReadonlyMap<number, BookSourcePosition>;
@@ -240,13 +206,6 @@ export type SubjectAnchorSnapshot = Readonly<{
   bookLocatorScheduledSince?: bigint;
   subjects: readonly SubjectAnchor[];
 }>;
-
-/** Run the ordinary selection repair after the caller has released its closing snapshot. */
-export class BookAnchorSelectionPending extends Error {
-  constructor(readonly repair: () => Promise<never>) {
-    super('Book candidate selection is pending');
-  }
-}
 
 /** A page retains its source cuts and complete per-pool authorization until disclosure finishes. */
 export type RetainedRelationFacetPage = Readonly<{

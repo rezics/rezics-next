@@ -99,6 +99,7 @@ export type RealmCommunitySelection =
         boardSecurityRevision: string;
       }>;
     }>;
+export const BOARD_RECENT_THREAD_LIMIT = 3;
 export type RealmRecent<T, M> = Readonly<{
   state: 'current';
   complete: boolean;

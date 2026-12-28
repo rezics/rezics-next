@@ -202,8 +202,8 @@ Only the expanded afterword cites a manuscript, even though another Chapter has 
 
 ## Finding chapters
 
-Contents keeps the ordinary directory and printed jump in place. **Search chapters** opens one inline panel
-for the active source. Opening the panel makes no chapter search. Choosing a chapter type, tag or character
+Contents keeps the ordinary directory and printed jump in place. **Search chapters** opens a dialog
+for the active source. Opening the dialog makes no chapter search. Choosing a chapter type, tag or character
 picker requests just that facet, including the other draft conditions. **Search** applies those choices
 and the title together. **All chapters** returns to the existing directory and its expanded branches.
 

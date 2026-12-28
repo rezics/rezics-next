@@ -8,7 +8,7 @@ import { EditorialContextSession } from './editorial-context-session';
 import { CandidateReview } from '../../subject/candidate-review';
 import type { CandidateSlot } from '../../subject/candidates';
 import { contextReviewReturn, reviewedField } from './context-curation-view';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { readSubjectContext, confirmSubjectContext } from './context-curation-actions';
 
 function ManagedContextReturn({ id, context, locale }: { id: string; context: string; locale: string }) {

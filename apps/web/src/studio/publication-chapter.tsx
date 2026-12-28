@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers } from '@rezics/ui/short-identifier';
@@ -85,27 +86,6 @@ export function publicationPeers(rows: readonly BookTocRow[], includeFirst = fal
 }
 
 type Preview = 'version' | 'pair';
-type Inspection = { scope: BookStructure | PublicationReview; id: string; preview: Preview };
-
-export function useChapterInspection(scope: BookStructure | PublicationReview | null) {
-  const [open, setOpen] = useState<Inspection | null>(null);
-  const row = useRef<HTMLLIElement>(null);
-  useLayoutEffect(() => {
-    if (open && open.scope !== scope) setOpen(null);
-    else if (open) row.current?.scrollIntoView?.({ block: 'start' });
-  }, [open, scope]);
-  return (id: string) => {
-    const preview = open?.scope === scope && open.id === id ? open.preview : undefined;
-    return {
-      row: preview ? row : undefined,
-      preview,
-      toggle(next: Preview) {
-        if (scope) setOpen(preview === next ? null : { scope, id, preview: next });
-      },
-    };
-  };
-}
-
 export function ChapterNotes({
   document,
   peer,
@@ -140,52 +120,73 @@ export function ChapterNotes({
 }
 
 export function ChapterActions({
-  document,
   previous,
   peer,
-  inspection,
+  position,
+  title,
   disabled,
   description,
-}: {
-  document: BookDocument;
+  ...chapter
+}: ChapterProps & {
   previous: Chapter | undefined;
   peer: Peer | undefined;
-  inspection: { preview: Preview | undefined; toggle: (next: Preview) => void };
+  position: number | undefined;
+  title: string;
   disabled: boolean;
   description: string;
 }) {
   const locale = getLocale();
   const copy = bookReleaseCopy[locale];
-  const common = { type: 'button' as const, disabled, 'aria-describedby': description };
-  const close = m.studio_workspace_preview_close({}, { locale });
-  const inspect = (
-    <Button
-      {...common}
-      variant="outline"
-      className="ui-control h-auto max-w-full whitespace-normal wrap-anywhere"
-      aria-expanded={inspection.preview === 'version'}
-      onClick={() => inspection.toggle('version')}
-    >
-      {inspection.preview === 'version'
-        ? close
-        : canCompare(previous, document)
-          ? copy.compare
-          : m.studio_book_history_inspect({}, { locale })}
-    </Button>
+  const [open, setOpen] = useState<{ scope: ChapterProps['scope']; preview: Preview }>();
+  useLayoutEffect(() => {
+    if (open && chapter.scope !== open.scope) setOpen(undefined);
+  }, [open, chapter.scope]);
+  function action(preview: Preview, label: string) {
+    const pair = preview === 'pair';
+    const selected = open?.preview === preview && open.scope === chapter.scope;
+    return (
+      <Dialog open={selected} onOpenChange={(next) => setOpen(next ? { scope: chapter.scope, preview } : undefined)}>
+        <DialogTrigger
+          render={
+            <Button
+              type="button"
+              disabled={disabled}
+              aria-describedby={description}
+              variant={pair ? 'link' : 'outline'}
+              className={
+                pair
+                  ? 'ui-control h-auto max-w-full px-0 text-start whitespace-normal underline wrap-anywhere'
+                  : 'ui-control h-auto max-w-full whitespace-normal wrap-anywhere'
+              }
+            />
+          }
+        >
+          {label}
+        </DialogTrigger>
+        <DialogContent className="gap-3 sm:max-w-5xl">
+          <DialogTitle>
+            {label} · <bdi>{title}</bdi>
+          </DialogTitle>
+          {selected && (
+            <PublicationChapter
+              {...chapter}
+              previous={previous}
+              comparison={pair && peer && position ? { peer, position, title } : undefined}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    );
+  }
+  const inspect = action(
+    'version',
+    canCompare(previous, chapter.document) ? copy.compare : m.studio_book_history_inspect({}, { locale }),
   );
-  if (!peer || sameBookDocument(peer.document, document)) return inspect;
+  if (!peer || sameBookDocument(peer.document, chapter.document)) return inspect;
   return (
     <div className="studio-chapter-actions flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
       {inspect}
-      <Button
-        {...common}
-        variant="link"
-        className="ui-control h-auto max-w-full px-0 text-start whitespace-normal underline wrap-anywhere"
-        aria-expanded={inspection.preview === 'pair'}
-        onClick={() => inspection.toggle('pair')}
-      >
-        {inspection.preview === 'pair' ? close : copy.compareChapters}
-      </Button>
+      {action('pair', copy.compareChapters)}
     </div>
   );
 }
@@ -199,7 +200,7 @@ type ChapterProps = {
   document: BookDocument;
 };
 
-export function PublicationChapter({
+function PublicationChapter({
   previous,
   comparison,
   ...props

@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { m } from '../../paraglide/messages.js';
 import { ViewHeading } from '../pages/view-heading';
 import { subjectHref } from '../../subject/subject-href';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import { createTypes, type CreateTransport, type CreatedReader, type InitialSubject } from './create-subject';
 import { CreateSubjectForm, type CreateFormTransport } from './create-subject-form';
 import { PublicationEditorEntry } from './publication-editor-entry';
@@ -1113,7 +1113,7 @@ function LiteraryCorrection({
         {session === 'signed-in' && privateRead?.current && (
           <>
             {visible && current && privateFields && subject && (
-              <div className="flex min-w-0 flex-wrap items-start gap-x-6 border-y border-border">
+              <div className="relative grid min-w-0 border-y border-border divide-y divide-border">
                 <WorkSections
                   compact
                   title={title.text || m.subject_value_unlabelled({}, o)}

@@ -14,7 +14,7 @@ import {
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { SidebarContext } from '../shell/sidebar-controls';
-import { homeTabNames } from './navigation';
+import { homeTabNames } from './home-tab-names';
 import type { HomeTopics, reservationPreview } from './tuning';
 
 type Target = { id: string; phrase: string };

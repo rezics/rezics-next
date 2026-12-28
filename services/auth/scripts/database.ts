@@ -15,8 +15,9 @@ function migrateKernel(url: string): void {
 export const POSTGRES_IMAGE = 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e';
 
 export const TEMPLATE_DATABASE = 'rezics_auth_test';
-/** Kernel schema template for native fixtures; migrated once per check beside the Auth template. */
-export const KERNEL_TEMPLATE_DATABASE = 'rezics_kernel_test';
+/** Match Kernel's database name inside this check's own disposable server.
+ * The database name participates in the verified offline SQL cache key. */
+export const KERNEL_TEMPLATE_DATABASE = 'rezics';
 /** Reylo typecheck copy in the labelled Auth fixture; not a second PostgreSQL container. */
 export const COMPILER_DATABASE = 'rezics_compiler';
 export const DEFAULT_RUN_TIMEOUT = 120_000;
@@ -332,9 +333,16 @@ export function kernelTestDatabase(): TestDatabase {
   return database;
 }
 
-/** Migrates the kernel schema into the per-check template, which the check creates beside the Auth template. */
+/** Migration and SQL analysis use the same template beside Auth in this check's disposable server. */
+export function kernelTemplateUrl(authTemplateUrl: string): string {
+  const url = new URL(authTemplateUrl);
+  if (url.pathname !== '/' + TEMPLATE_DATABASE) throw new Error('Expected the disposable Auth template');
+  url.pathname = '/' + KERNEL_TEMPLATE_DATABASE;
+  return url.href;
+}
+
 export function migrateKernelTemplate(authTemplateUrl: string): void {
-  migrateKernel(authTemplateUrl.replace(`/${TEMPLATE_DATABASE}?`, `/${KERNEL_TEMPLATE_DATABASE}?`));
+  migrateKernel(kernelTemplateUrl(authTemplateUrl));
 }
 
 function copyLaneDatabase(lane: LaneContext, template: string): TestDatabase {

@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -262,10 +263,7 @@ export function OwnClassificationsWorkspace({
               const expanded = selected === row;
               const titleId = `${detailId}-title-${position}`;
               return (
-                <li
-                  key={pair}
-                  className="grid min-w-0 items-center gap-x-6 gap-y-3 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)]"
-                >
+                <li key={pair} className="grid min-w-0 gap-2 py-4">
                   <div className="min-w-0 space-y-2">
                     <h2 id={titleId} className="text-base leading-snug font-semibold sm:text-lg">
                       {row.state === 'available'
@@ -315,8 +313,8 @@ export function OwnClassificationsWorkspace({
                   </div>
                   {row.state === 'available' || (commands && classificationActionAllowed(row, 'DELETE')) ? (
                     <Button
-                      className={`${control} justify-self-start`}
-                      variant={expanded ? 'secondary' : 'outline'}
+                      className={`${control} w-full justify-start gap-2 px-1`}
+                      variant={expanded ? 'secondary' : 'ghost'}
                       aria-describedby={titleId}
                       ref={expanded ? opener : reload.current?.pair === pair ? reloadedOpener : undefined}
                       aria-expanded={expanded}
@@ -335,6 +333,7 @@ export function OwnClassificationsWorkspace({
                       {expanded
                         ? m.own_classifications_close({}, options)
                         : m.subject_classification_assessment_inspect({}, options)}
+                      <ChevronDown aria-hidden className={expanded ? 'rotate-180' : ''} />
                     </Button>
                   ) : null}
                   {expanded ? (

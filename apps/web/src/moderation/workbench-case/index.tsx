@@ -21,7 +21,7 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { threadLocation } from '../../threads/thread-href';
 import { actionOnReport } from '../actions';

@@ -1,7 +1,7 @@
 import { facetProperties, relationFacetProperty } from '@rezics/filter';
 import { CommandUnavailableError, type CommandTransaction } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import readListingCounts from '../library/listing-counts.sql';
+import { readNativeSearchCollectionCount } from '../library/listing-counts.ts';
 import type { Partition } from '../partition/partition.ts';
 import { readNativeSearchPublicRating } from '../rating/search-rating-reads.ts';
 import { routeOf } from '../route/route.ts';
@@ -22,16 +22,6 @@ import type { CreditSearchIndexProjection } from './credit-search.ts';
 import { documentActions, type IndexAction, type SubjectDocument } from './document.ts';
 import type { SearchReceivingConfiguration } from './identity-receiving-native.ts';
 import { subjectPartition, type IndexedSubject } from './source.ts';
-
-type ListingCount = { subjectId: string; publicCollectionCount: number };
-
-async function collectionCount(tx: CommandTransaction, partition: number, id: string) {
-  const [listing] = (await nativeSourceQuery(tx, readListingCounts, {
-    partition_no: partition,
-    subject_ids: [id],
-  })) as ListingCount[];
-  return listing?.publicCollectionCount ?? 0;
-}
 
 async function currentSubject(tx: CommandTransaction, partition: number, id: string) {
   const [header] = (await nativeSourceQuery(tx, readSubjects, {
@@ -57,7 +47,7 @@ export async function verifyCanonicalIdentityDocumentAtDispatch(
   const { id, partition } = document;
   if (!statementInput && (await tx.query(readCanonicalStatementPresenceSql, [routeOf(id), id])).rowCount) return false;
   const rating = await readNativeSearchPublicRating(tx, partition, id);
-  const count = await collectionCount(tx, partition, id);
+  const count = await readNativeSearchCollectionCount(tx, partition, id);
   const runtime = await activeRelease(tx, 'native');
   if (!runtime) return false;
   if (statementInput) {
@@ -127,7 +117,7 @@ export async function prepareCanonicalIdentityDocument(
         : null;
       if (statementKeys && !selected) return null;
       const publicRating = await readNativeSearchPublicRating(tx, partition, subject);
-      const count = await collectionCount(tx, partition, subject);
+      const count = await readNativeSearchCollectionCount(tx, partition, subject);
       const creditProperties = creditSearchProperties(release, header.type, header.currentRelease);
       const credit: CreditSearchIndexProjection =
         selected?.credit ?? (creditProperties.length ? { state: 'complete', names: [] } : { state: 'unsupported' });

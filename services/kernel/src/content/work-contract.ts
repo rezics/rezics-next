@@ -1,4 +1,4 @@
-import { effectWorkflowId } from '../events/effects.ts';
+import { effectWorkflowId } from '../events/effect-workflow-id.ts';
 import { MEDIA_QUEUE } from '../work/queues.ts';
 import type { Envelope } from '../events/log.ts';
 
@@ -23,6 +23,8 @@ export const CONTENT_QUEUES = {
   importFromUrl: 'import',
   subjectReactionMerge: 'effects',
 } as const;
+
+export const CONTENT_OPERATION_PROGRESS = 'content.authorErasure.progress';
 
 export const MEDIA_WORK_EVENTS = {
   image: 'com.rezics.content.media.uploaded.v1',
@@ -111,7 +113,7 @@ export function contentWorkWorkflowId(
         : kind === 'authorErase'
           ? `content_author_erase_${objectId}`
           : `content_import_from_url_${objectId}`;
-  return effectWorkflowId(envelope as Envelope, eventIndex, effectName);
+  return effectWorkflowId(envelope, eventIndex, effectName);
 }
 
 /** One durable merge job per source event and merged subject. */
@@ -123,5 +125,5 @@ export function subjectReactionMergeWorkflowId(
   if (!Number.isSafeInteger(eventIndex) || eventIndex < 0)
     throw new RangeError('eventIndex must be a non-negative integer');
   if (mergedId.length === 0) throw new RangeError('A merged subject ID is required');
-  return effectWorkflowId(envelope as Envelope, eventIndex, `content_subject_reaction_merge_${mergedId}`);
+  return effectWorkflowId(envelope, eventIndex, `content_subject_reaction_merge_${mergedId}`);
 }

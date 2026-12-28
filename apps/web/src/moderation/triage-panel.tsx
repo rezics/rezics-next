@@ -10,7 +10,7 @@ import { AccountPicker, type AccountChoice } from '../accounts/account-picker';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { ReportTime } from '../report/submission';
-import { csrfHeaders } from '../threads/composer';
+import { csrfHeaders } from '../session/browser-state';
 import type { PrivateReaderOrigin } from './private-reader-origin';
 import { updateTriage, type TriageChange } from './triage-action';
 import { caseId, type Triage, type TriageCase } from './triage-model';

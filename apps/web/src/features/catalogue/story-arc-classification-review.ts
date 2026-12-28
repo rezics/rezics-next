@@ -1,6 +1,6 @@
 import type { Release } from '@rezics/definitions';
 import type { SubjectRead } from '@rezics/client';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import {
   classificationAdmitted,
   classificationBaselineKind,

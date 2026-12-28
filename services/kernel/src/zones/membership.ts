@@ -21,7 +21,8 @@ import { createZoneCollectionWork, type ZoneCollectionWorkHost } from './collect
 import { readNativeCollectionScopeIdentity } from '../library/collection-source-native.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { scopeAllowance, scopeWorkAxes, zeroScopeWork } from '../search/scope-execution.ts';
+import { scopeAllowance } from '../search/scope-work.ts';
+import { scopeWorkAxes, zeroScopeWork } from '../search/contract/index.ts';
 import { createSearchScopeForService, type SearchService } from '../search/service-scope.ts';
 import type {
   PreparedSearchScope,

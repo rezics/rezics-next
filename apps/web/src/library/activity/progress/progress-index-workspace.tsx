@@ -64,7 +64,7 @@ export function ProgressIndexWorkspace({
             <details
               data-progress-start=""
               open={startOpen || undefined}
-              className="min-w-0 @min-[52rem]/progress:max-w-sm @min-[52rem]/progress:open:w-[21rem]"
+              className="min-w-0 @min-[52rem]/progress:w-[21rem]"
             >
               <LibraryDisclosureSummary
                 id="start-progress-heading"

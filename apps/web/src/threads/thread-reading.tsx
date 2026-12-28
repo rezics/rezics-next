@@ -52,7 +52,8 @@ import { ConversationBranches, conversationPostElement } from './conversation-br
 import { conversationPageModel } from './conversation-page-model';
 import { threadPageViewerMatches } from './thread-page-advice';
 import { replyToThread } from './actions';
-import { csrfHeaders, draftFetch } from './composer';
+import { csrfHeaders } from '../session/browser-state';
+import { draftFetch } from './composer';
 import { boardArrivalTarget } from './subject-boards/board-arrival';
 import { ComparisonScope } from './subject-boards/compare';
 import { PreviewScope } from './subject-boards/preview-scope';

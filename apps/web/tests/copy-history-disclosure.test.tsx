@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { copyStatusChange, type CopiesPageData, type CopyItem } from '../src/library/copies-read';
@@ -14,7 +14,12 @@ mock.module('../src/library/copies-actions', () => ({
   readCopyDetail,
   undoCopy() {},
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'csrf' }) }));
+const headers = spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'csrf',
+}));
+afterAll(() => {
+  headers.mockRestore();
+});
 mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ children }: { children: ReactNode }) => <Fragment>{children}</Fragment>,
 }));

@@ -222,8 +222,12 @@ async function surface(book?: { href: string; node: string; session: 'signed-in'
     await act(async () => root.render(h(QueryClientProvider, { client: query }, h(StrictMode, null, action))));
   }
   async function click(text: string) {
-    await until(() => [...host.querySelectorAll('button')].some((entry) => entry.textContent?.includes(text)));
-    const button = [...host.querySelectorAll('button')].find((entry) => entry.textContent?.includes(text));
+    await until(() =>
+      [...host.ownerDocument.body.querySelectorAll('button')].some((entry) => entry.textContent?.includes(text)),
+    );
+    const button = [...host.ownerDocument.body.querySelectorAll('button')].find((entry) =>
+      entry.textContent?.includes(text),
+    );
     if (!button) throw new Error(`Missing review button: ${text}`);
     await act(async () => button.click());
   }
@@ -286,7 +290,7 @@ test('sign-in and unavailable states do not read private Realm or Board data', a
 test('an empty Realm page still reaches the next membership page and the scoped composer', async () => {
   reset();
   const ready = realmRead;
-  realmRead = (cursor) => cursor ? ready(cursor) : Promise.resolve(Response.json({ items: [], next: 'later-page' }));
+  realmRead = (cursor) => (cursor ? ready(cursor) : Promise.resolve(Response.json({ items: [], next: 'later-page' })));
   await setLocale('en', { reload: false });
   const view = await surface();
   try {
@@ -339,14 +343,14 @@ test('an empty membership page keeps its continuation and a way back without swi
   reset();
   await setLocale('en', { reload: false });
   const ready = realmRead;
-  realmRead = (cursor) => cursor ? ready(cursor) : Promise.resolve(Response.json({ items: [], next: 'later-page' }));
+  realmRead = (cursor) => (cursor ? ready(cursor) : Promise.resolve(Response.json({ items: [], next: 'later-page' })));
   const view = await surface();
   try {
     await view.click(m.thread_review_change_place());
     await view.click(m.realms_more());
-    await until(() => view.host.textContent?.includes(laterRealm.name) === true);
+    await until(() => view.host.ownerDocument.body.textContent?.includes(laterRealm.name) === true);
     await view.click(m.realms_first_page());
-    await until(() => view.host.textContent?.includes(m.realms_more()) === true);
+    await until(() => view.host.ownerDocument.body.textContent?.includes(m.realms_more()) === true);
     expect(calls).toHaveLength(3);
     expect(calls[2]!.query).not.toContain('cursor=');
     expect(calls[2]!.query).toBe(calls[0]!.query);
@@ -378,7 +382,7 @@ test('an account replacement retires a pending membership page and its later Rea
     pending.resolve(Response.json({ items: [laterRealm], next: null }));
     await settle();
     expect(navigations).toHaveLength(0);
-    expect(view.host.textContent).not.toContain(laterRealm.name);
+    expect(view.host.ownerDocument.body.textContent).not.toContain(laterRealm.name);
   } finally {
     await view.unmount();
   }
@@ -396,12 +400,12 @@ test('an unavailable Realm page retries only the exact failed membership cursor'
     await view.click(m.thread_review_change_place());
     await view.click(m.realms_more());
     await view.click(m.subject_view_retry());
-    await until(() => view.host.textContent?.includes(laterRealm.name) === true);
+    await until(() => view.host.ownerDocument.body.textContent?.includes(laterRealm.name) === true);
     expect(calls).toHaveLength(3);
     expect(calls[1]?.query).toBe(calls[2]?.query);
     expect(calls[2]?.query).toContain('cursor=later-page');
     await view.click(m.realms_first_page());
-    await until(() => view.host.textContent?.includes(firstRealm.name) === true);
+    await until(() => view.host.ownerDocument.body.textContent?.includes(firstRealm.name) === true);
     expect(calls[3]?.query).toBe(calls[0]?.query);
     expect(navigations).toHaveLength(0);
   } finally {

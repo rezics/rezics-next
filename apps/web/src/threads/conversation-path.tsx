@@ -1,9 +1,7 @@
-import { ArrowDownIcon, GitBranchIcon, LinkIcon } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDownIcon, LinkIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { ConversationFindPage } from './conversation-find';
 import type { ConversationPageModel, ConversationRow } from './conversation-page-model';
-import { ConversationTool } from './conversation-tool';
 import { SaveDiscussionPosition } from './thread-reading-position';
 import { replyParentExcerpt } from './reply-parent-read';
 
@@ -56,53 +54,40 @@ export function ConversationPath({
   model,
   page,
   nextRoot,
-  menuId,
 }: {
   row: ConversationRow;
   model: ConversationPageModel;
   page: ConversationFindPage | undefined;
-  menuId?: string | undefined;
   nextRoot: ConversationRow | undefined;
 }) {
-  // A closed path never inspects the text of its ancestors.
-  const [open, setOpen] = useState(false);
   const label = row.ancestors.length ? m.conversation_reply_path() : m.conversation_scope();
   return (
-    <ConversationTool
-      label={`#${row.index + 1} ${label}`}
-      icon={GitBranchIcon}
-      menuId={menuId}
-      onOpenChange={setOpen}
-    >
-      {open ? (
-        <>
-          <nav
-            aria-label={`${label} · ${m.thread_branch_position({ position: row.index + 1 })}`}
-            className="min-w-0 divide-y border-y"
-          >
-            {row.ancestors.length ? (
-              <ol aria-label={m.thread_branch_path()} className="min-w-0 divide-y">
-                {row.ancestors.map((index) => (
-                  <li key={index} className="min-w-0">
-                    <PathLink row={model.rows[index]!} page={page} />
-                  </li>
-                ))}
-              </ol>
-            ) : null}
-            {nextRoot ? <PathLink row={nextRoot} page={page} next /> : null}
-          </nav>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <a
-              href={`#${row.anchorId}`}
-              className="ui-touch-target inline-flex min-h-9 items-center gap-1 text-xs text-muted-foreground hover:underline"
-            >
-              <LinkIcon aria-hidden className="size-4" />
-              {m.thread_branch_position({ position: row.index + 1 })}
-            </a>
-            {page && row.readable ? <SaveDiscussionPosition postId={row.id} /> : null}
-          </div>
-        </>
-      ) : null}
-    </ConversationTool>
+    <>
+      <nav
+        aria-label={`${label} · ${m.thread_branch_position({ position: row.index + 1 })}`}
+        className="min-w-0 divide-y border-y"
+      >
+        {row.ancestors.length ? (
+          <ol aria-label={m.thread_branch_path()} className="min-w-0 divide-y">
+            {row.ancestors.map((index) => (
+              <li key={index} className="min-w-0">
+                <PathLink row={model.rows[index]!} page={page} />
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {nextRoot ? <PathLink row={nextRoot} page={page} next /> : null}
+      </nav>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <a
+          href={`#${row.anchorId}`}
+          className="ui-touch-target inline-flex min-h-9 items-center gap-1 text-xs text-muted-foreground hover:underline"
+        >
+          <LinkIcon aria-hidden className="size-4" />
+          {m.thread_branch_position({ position: row.index + 1 })}
+        </a>
+        {page && row.readable ? <SaveDiscussionPosition postId={row.id} /> : null}
+      </div>
+    </>
   );
 }

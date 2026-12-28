@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { meaningExcerpt } from '../question-presentation';
 import { voteReferences } from '../vote-references';
@@ -12,7 +13,7 @@ import { m } from '../../paraglide/messages.js';
 import { ownVoteChangedAt, ownVoteValue, ownVoteSubjectLabel } from './presentation';
 import { votePairKey } from './inventory';
 import { ownVoteControls } from './intent';
-import { OwnVoteQuestion, OwnVoteSubject, type OwnVoteReferences } from './question';
+import { OwnVoteQuestion, OwnVoteSubject, FullVoteText, type OwnVoteReferences } from './question';
 
 /** One original pair per row, even when two summaries open the same merged Subject. */
 export function OwnVotesInspection({
@@ -73,12 +74,12 @@ export function OwnVotesInspection({
             data-own-vote-target={entry.targetId}
             data-own-vote-question={entry.questionId}
             data-selected={selected || undefined}
-            className="min-w-0 space-y-4 py-4 [overflow-wrap:anywhere]"
+            className="min-w-0 space-y-2 py-4 [overflow-wrap:anywhere]"
           >
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-center gap-x-3 gap-y-1 @min-[34rem]/ratings:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,auto)] @min-[34rem]/ratings:gap-x-6">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-center gap-x-3 gap-y-1 @min-[34rem]/ratings:gap-x-6">
               <div className="col-span-full flex min-w-0 items-baseline justify-between gap-3 @min-[34rem]/ratings:contents">
                 <div id={editorId + '-title'} className="col-start-1 min-w-0 leading-snug wrap-anywhere">
-                  <OwnVoteSubject entry={entry} references={references} locale={locale} expanded={selected}>
+                  <OwnVoteSubject entry={entry} references={references} locale={locale} expanded={false}>
                     <h2 className="inline text-lg leading-snug font-semibold">
                       <Link
                         lang={entry.subject.label?.language ?? undefined}
@@ -104,12 +105,12 @@ export function OwnVotesInspection({
                 id={editorId + '-question'}
                 className="col-span-full row-start-2 leading-snug wrap-anywhere @min-[34rem]/ratings:col-span-1"
               >
-                <OwnVoteQuestion entry={entry} references={references} locale={locale} expanded={selected} />
+                <OwnVoteQuestion entry={entry} references={references} locale={locale} expanded={false} />
               </p>
 
               <div
                 id={editorId + '-status'}
-                className="col-start-1 row-start-3 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm"
+                className="col-span-full row-start-3 flex @min-[34rem]/ratings:col-span-1 min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm"
               >
                 {entry.actions.state === 'retired' || entry.question.lifecycle?.state === 'retired' ? (
                   <span className="text-sm font-medium">{m.library_my_ratings_retired_label()}</span>
@@ -127,28 +128,31 @@ export function OwnVotesInspection({
                   </span>
                 ) : null}
               </div>
-              <Button
-                className="ui-control col-start-2 row-start-3 justify-self-end @min-[34rem]/ratings:col-start-3 @min-[34rem]/ratings:row-span-3 @min-[34rem]/ratings:row-start-1"
-                aria-describedby={describedBy}
-                variant={selected ? 'secondary' : 'outline'}
-                aria-pressed={selected}
-                aria-expanded={selected}
-                aria-controls={selected ? editorId : undefined}
-                disabled={disabled}
-                onClick={(event) => {
-                  if (!selected) {
-                    onSelect(entry);
-                    return;
-                  }
-                  const panel = event.currentTarget.ownerDocument.getElementById(editorId);
-                  panel?.querySelector<HTMLElement>('input:enabled, button:enabled, summary')?.focus();
-                }}
-              >
-                {editable ? m.library_my_ratings_inspect() : m.library_my_ratings_view()}
-              </Button>
             </div>
+            <Button
+              className="ui-control w-full justify-start gap-2 px-1"
+              aria-describedby={describedBy}
+              variant={selected ? 'secondary' : 'ghost'}
+              aria-pressed={selected}
+              aria-expanded={selected}
+              aria-controls={selected ? editorId : undefined}
+              disabled={disabled}
+              onClick={(event) => {
+                if (!selected) {
+                  onSelect(entry);
+                  return;
+                }
+                const panel = event.currentTarget.ownerDocument.getElementById(editorId);
+                const answer = panel?.querySelector<HTMLElement>('input:enabled, button[data-own-vote-edit]:enabled');
+                (answer ?? panel?.querySelector<HTMLElement>('button:enabled, summary'))?.focus();
+              }}
+            >
+              {editable ? m.library_my_ratings_inspect() : m.library_my_ratings_view()}
+              <ChevronDown aria-hidden className={selected ? 'rotate-180' : ''} />
+            </Button>
             {selected ? (
               <div id={editorId} className="mt-4" data-slot="own-vote-selected">
+                <FullVoteText entry={entry} references={references} locale={locale} />
                 {selectedEditor(references, describedBy)}
                 <OwnRatingReviews subjectId={entry.targetId} questionId={entry.questionId} locale={locale} />
               </div>

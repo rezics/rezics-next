@@ -14,7 +14,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -38,7 +37,8 @@ import { conversationTree } from './conversation-tree';
 import { useCurrentPostJump } from './thread-reading-position';
 import { ConversationPath } from './conversation-path';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { ConversationMenu, ConversationTool, conversationTrigger } from './conversation-tool';
+import { ResourceDetailsDialog } from '../resource-details';
+import { ConversationMenu, ConversationTool } from './conversation-tool';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
 import {
   conversationBranchRoots,
@@ -63,6 +63,8 @@ type BranchVisit = {
   scope: object;
   generation: number;
   order: PageOrder;
+  tool: 'scope' | 'path' | null;
+  pathIndex: number | null;
   collapsed: ReadonlySet<number>;
   returns: readonly ReturnPoint[];
   focus: ReturnPoint | null;
@@ -71,6 +73,8 @@ const initialVisit = (scope: object, generation = 0): BranchVisit => ({
   scope,
   generation,
   order: 'best',
+  tool: null,
+  pathIndex: null,
   collapsed: new Set(),
   returns: [],
   focus: null,
@@ -177,8 +181,8 @@ export function ConversationBranches({
     },
     [editorHost],
   );
-  const tools = useId();
-  const toolId = (row: ConversationRow) => (menuTools && row.readable ? tools + '-' + row.id : undefined);
+  const pathTrigger = useRef<HTMLButtonElement>(null);
+  const scopeTrigger = useRef<HTMLButtonElement>(null);
   const returnNavigation = useRef<HTMLElement>(null);
   const findInput = useRef<HTMLInputElement>(null);
   const [stored, setVisit] = useState(() => initialVisit(scope));
@@ -211,14 +215,8 @@ export function ConversationBranches({
   useLayoutEffect(() => {
     if (!ownsVisit() || !visit.focus) return;
     const origin = visit.focus.element;
-    if (visit.focus.index === null) {
-      const control = origin?.isConnected ? origin : findInput.current;
-      const disclosure = control?.closest('details');
-      if (disclosure) disclosure.open = true;
-      control?.scrollIntoView?.({ block: 'center' });
-      control?.focus({ preventScroll: true });
-      return;
-    }
+    // The finder restores its match after its dialog is connected.
+    if (visit.focus.index === null) return;
     const row = model.rows[visit.focus.index];
     if (!row) return;
     const target = conversationPostElement(listRef.current, row.anchorId);
@@ -290,21 +288,21 @@ export function ConversationBranches({
       return;
     }
     const destination = model.byId.get(id);
-    if (!destination || (origin === 'matches' ? !destination.readable : destination.index === origin?.index)) return;
+    const path = visit.tool === 'path';
+    if (!destination || (origin === 'matches' ? !destination.readable : !path && destination.index === origin?.index))
+      return;
     event.preventDefault();
-    // A path can displace the entire reply on a phone. Return to its trigger, with the writing visible.
-    const disclosure = link.closest<HTMLDetailsElement>('[data-slot="conversation-row-controls"] details');
-    const control = disclosure ? (conversationTrigger(disclosure) ?? link) : link;
-    if (disclosure) disclosure.open = false;
+    const control = path ? pathTrigger.current : link;
     setVisit((previous) => {
       if (previous.scope !== scope || !ownsVisit()) return previous;
       return {
         ...previous,
+        tool: null,
         collapsed: reveal(previous.collapsed, destination),
         returns:
           origin === 'matches'
             ? [{ index: null, element: link }]
-            : origin
+            : origin && origin !== destination
               ? [...previous.returns.slice(-(conversationDepth - 1)), { index: origin.index, element: control }]
               : [],
         focus: { index: destination.index, element: null },
@@ -324,6 +322,7 @@ export function ConversationBranches({
       collapsed: row ? reveal(previous.collapsed, row) : previous.collapsed,
       returns: previous.returns.slice(0, -1),
       focus: point,
+      tool: point.index === null ? 'scope' : null,
     }));
     setFragment(row);
   }
@@ -439,23 +438,48 @@ export function ConversationBranches({
     );
   }
 
-  function menuEntry(row: ConversationRow): MenuEntry | undefined {
-    const id = toolId(row);
+  // Keep the title and links in place until the closing sheet has left the screen.
+  const path = visit.pathIndex === null ? undefined : model.rows[visit.pathIndex];
+  function openTool(tool: 'scope' | number, trigger: HTMLButtonElement | null) {
+    if (!ownsVisit()) return;
+    const origin = tool === 'scope' ? scopeTrigger : pathTrigger;
+    origin.current = trigger;
+    setVisit((previous) => ({
+      ...previous,
+      tool: tool === 'scope' ? 'scope' : 'path',
+      pathIndex: tool === 'scope' ? null : tool,
+      focus: null,
+    }));
+  }
+  function closeTool(open: boolean) {
+    if (!open && ownsVisit()) setVisit((previous) => ({ ...previous, tool: null, focus: null }));
+  }
+  function menuEntry(row: ConversationRow, trigger: RefObject<HTMLButtonElement | null>): MenuEntry | undefined {
     const opening = row === openingRow;
-    if (!id || !current || (opening ? !first : !row.ancestors.length && !nextBranch.has(row.index))) return;
+    if (
+      !menuTools ||
+      !row.readable ||
+      !current ||
+      (opening ? !first : !row.ancestors.length && !nextBranch.has(row.index))
+    )
+      return;
     return {
       type: 'item',
       label: opening || !row.ancestors.length ? m.conversation_scope() : m.conversation_show_reply_chain(),
       icon: opening ? <ListTreeIcon /> : <GitBranchIcon />,
-      onSelect: () => {
-        const list = listRef.current;
-        const panel = list?.ownerDocument.getElementById(id);
-        if (!list || !panel || !list.contains(panel) || !ownsVisit()) return;
-        panel.setAttribute('open', '');
-        // Let More restore its trigger before placing the reader in the inline navigation.
-        requestAnimationFrame(() => panel.querySelector('summary')?.focus());
-      },
+      onSelect: () => openTool(opening ? 'scope' : row.index, trigger.current),
     };
+  }
+  function toolFocus(trigger: HTMLButtonElement | null) {
+    // The dialog would return to an article's first tabbable link. Let the jump focus the article itself.
+    return ownsVisit() && visit.focus?.index == null ? (trigger ?? false) : false;
+  }
+  function finishJump() {
+    if (!ownsVisit() || visit.focus?.index == null || visit.focus.element) return;
+    const row = model.rows[visit.focus.index];
+    const post = row && conversationPostElement(listRef.current, row.anchorId);
+    // The post may have been inert until the phone sheet finished closing.
+    if (post && post.ownerDocument.activeElement === post.ownerDocument.body) post.focus({ preventScroll: true });
   }
   const comments = (
     <div
@@ -502,13 +526,27 @@ export function ConversationBranches({
           ) : null
         }
       />
-      {first ? (
+      {first && !(menuTools && openingRow?.readable) ? (
         <ConversationTool
-          key={findKey ?? visit.generation}
           label={m.conversation_scope()}
           icon={ListTreeIcon}
-          group={tools}
-          menuId={openingRow ? toolId(openingRow) : undefined}
+          onOpen={(trigger) => openTool('scope', trigger)}
+        />
+      ) : null}
+      {first ? (
+        <ResourceDetailsDialog
+          key={findKey ?? visit.generation}
+          label={m.conversation_scope()}
+          open={visit.tool === 'scope'}
+          triggerRef={scopeTrigger}
+          finalFocus={() => toolFocus(scopeTrigger.current)}
+          onOpenChange={closeTool}
+          onOpenChangeComplete={(open) => {
+            if (!open) return finishJump();
+            if (visit.focus?.index !== null || !ownsVisit()) return;
+            const match = visit.focus.element;
+            (match?.isConnected ? match : findInput.current)?.focus();
+          }}
         >
           <nav
             aria-label={m.thread_posts_heading()}
@@ -565,7 +603,7 @@ export function ConversationBranches({
               onJump={(event) => follow(event, 'matches')}
             />
           ) : null}
-        </ConversationTool>
+        </ResourceDetailsDialog>
       ) : null}
     </div>
   );
@@ -585,7 +623,7 @@ export function ConversationBranches({
     return (
       <div
         data-slot="conversation-row-controls"
-        className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-1 text-xs text-muted-foreground has-[details[open]]:basis-full"
+        className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-1 text-xs text-muted-foreground"
       >
         {current && row.readable && row.id === acceptedPostId ? (
           <span data-slot="accepted-reply" className="inline-flex items-center gap-1 font-semibold text-primary">
@@ -594,14 +632,13 @@ export function ConversationBranches({
           </span>
         ) : null}
         {row.ancestors.length || nextRoot ? (
-          <ConversationPath
-            menuId={toolId(row)}
-            key={visit.generation}
-            row={row}
-            model={model}
-            page={findPage}
-            nextRoot={nextRoot}
-          />
+          menuTools && row.readable ? null : (
+            <ConversationTool
+              label={`#${row.index + 1} ${row.ancestors.length ? m.conversation_reply_path() : m.conversation_scope()}`}
+              icon={GitBranchIcon}
+              onOpen={(trigger) => openTool(row.index, trigger)}
+            />
+          )
         ) : (
           position
         )}
@@ -693,7 +730,7 @@ export function ConversationBranches({
             >
               <ConversationPostVisible.Provider value={current && !hidden}>
                 <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
-                  <ConversationMenu.Provider value={menuEntry(row)}>
+                  <ConversationMenu.Provider value={(trigger) => menuEntry(row, trigger)}>
                     {renderPost(row, parentInPath.has(row.index), first?.anchorId)}
                   </ConversationMenu.Provider>
                 </ConversationRowControls.Provider>
@@ -710,6 +747,29 @@ export function ConversationBranches({
   return (
     <ParentNavigationContext.Provider value={navigation}>
       <div data-slot="conversation-branches" className="min-w-0">
+        {current && (
+          <ResourceDetailsDialog
+            key={visit.generation}
+            label={
+              path
+                ? `#${path.index + 1} ${path.ancestors.length ? m.conversation_reply_path() : m.conversation_scope()}`
+                : m.conversation_scope()
+            }
+            open={visit.tool === 'path' && !!path}
+            triggerRef={pathTrigger}
+            finalFocus={() => toolFocus(pathTrigger.current)}
+            onOpenChangeComplete={(open) => {
+              if (!open) finishJump();
+            }}
+            onOpenChange={closeTool}
+          >
+            {path && (
+              <div className="space-y-2" onClick={(event) => follow(event, path)}>
+                <ConversationPath row={path} model={model} page={findPage} nextRoot={nextBranch.get(path.index)} />
+              </div>
+            )}
+          </ResourceDetailsDialog>
+        )}
         {current && returnPoint ? (
           <nav
             ref={returnNavigation}

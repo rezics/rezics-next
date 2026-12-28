@@ -134,7 +134,7 @@ export function InstalledReleaseCatalogue({
                       version +
                       (peers.has(id) ? ' ' + shortenIdentifier(id, peers.get(id)) : '')
                     }
-                    aria-expanded={selected === id}
+                    aria-haspopup="dialog"
                     aria-disabled={selected === id || undefined}
                     disabled={read.pending || (selected !== undefined && selected !== id)}
                     onClick={() => setSelected(id)}
@@ -142,7 +142,7 @@ export function InstalledReleaseCatalogue({
                     Review replacement
                   </Button>
                 </div>
-                {selected === id ? (
+                {selected === id && (
                   <OpenSourceReleaseReview
                     api={api}
                     packageId={installed.packageId}
@@ -150,19 +150,18 @@ export function InstalledReleaseCatalogue({
                     cancel={closeReview}
                     done={onInstall}
                   />
-                ) : (
-                  <NativeDisclosure label="Verify source and SHA-256" className="muted mb-2 wrap-anywhere">
-                    <p>
-                      {provenance.license} · {provenance.repository} · <code>{provenance.commit}</code>
-                    </p>
-                    <p>
-                      Release <Identifier value={id} full label="Release" />
-                    </p>
-                    <p>
-                      SHA-256 <Identifier full value={artifact.sha256} label="SHA-256" />
-                    </p>
-                  </NativeDisclosure>
                 )}
+                <NativeDisclosure label="Verify source and SHA-256" className="muted mb-2 wrap-anywhere">
+                  <p>
+                    {provenance.license} · {provenance.repository} · <code>{provenance.commit}</code>
+                  </p>
+                  <p>
+                    Release <Identifier value={id} full label="Release" />
+                  </p>
+                  <p>
+                    SHA-256 <Identifier full value={artifact.sha256} label="SHA-256" />
+                  </p>
+                </NativeDisclosure>
               </li>
             ))}
           </ul>

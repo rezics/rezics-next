@@ -3,7 +3,7 @@ import { ABOUT_POST, aboutTranslations } from '@rezics/definitions/about-post';
 import type { SubjectPageData } from '../features/pages/page-model';
 import { subjectCatalogueTagDefinitions } from '../features/pages/subject-catalogue-metadata';
 import { originalLanguage } from './language';
-import type { Subject } from './types';
+import type { Subject } from './read-contract';
 
 /** An unresolved choice, an invalid statement or an ambiguous language cannot supply an introduction. */
 export function subjectAboutTranslations(subject: Subject) {

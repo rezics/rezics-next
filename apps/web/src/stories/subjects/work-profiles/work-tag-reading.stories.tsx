@@ -11,7 +11,7 @@ import type { ClassificationAssessmentTransport } from '../../../features/pages/
 import type { ClassificationOwnState } from '../../../features/pages/subject-classification-assessment';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Release } from '@rezics/definitions';
-import type { Related, Subject } from '../../../subject/types';
+import type { Related, Subject } from '../../../subject/read-contract';
 import type { Stmt } from '../../../features/pages/shared';
 import { pageText } from '../../../features/pages/shared';
 import type { ClassificationWindowReader } from '../../../features/pages/subject-classification-window';

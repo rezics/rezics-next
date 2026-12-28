@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -36,12 +37,14 @@ export function ReadingOrderSaves({
   close,
   open,
   recheck,
+  finalFocus,
 }: {
   owner: QueueOwner;
   locale: Locale;
   close: () => void;
   open: (items: ReadingPick[], name: string) => void;
   recheck: () => void;
+  finalFocus: () => HTMLElement | false;
 }) {
   const { items, mode } = owner.order;
   const adapter = useMemo(
@@ -214,21 +217,10 @@ export function ReadingOrderSaves({
       {duplicate && <span role="alert">{copy.duplicate}</span>}
     </label>
   );
-  return (
-    <div
-      ref={root}
-      tabIndex={-1}
-      className="basis-full scroll-my-28 space-y-2 border-y py-2 focus-visible:outline-ring"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing && !busy) {
-          event.preventDefault();
-          if (edit) cancelEdit();
-          else close();
-        }
-      }}
-    >
+  const contents = (
+    <div ref={root} tabIndex={-1} className="min-w-0 space-y-2 wrap-anywhere focus-visible:outline-ring">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">
+        <DialogTitle className="font-semibold">
           {copy.list}
           {saved && (
             <>
@@ -236,7 +228,7 @@ export function ReadingOrderSaves({
               · {saved.rows.length}/{savedOrderLimit}
             </>
           )}
-        </h3>
+        </DialogTitle>
         <Button {...control} variant="ghost" disabled={busy} onClick={close}>
           {m.library_destination_close({}, options)}
         </Button>
@@ -346,5 +338,24 @@ export function ReadingOrderSaves({
         )
       )}
     </div>
+  );
+  return (
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (next || busy) return;
+        if (edit) cancelEdit();
+        else close();
+      }}
+    >
+      <DialogContent
+        initialFocus={root}
+        finalFocus={finalFocus}
+        showCloseButton={false}
+        className="max-h-[85dvh] overflow-y-auto sm:max-w-xl"
+      >
+        {contents}
+      </DialogContent>
+    </Dialog>
   );
 }

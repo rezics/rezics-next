@@ -11,12 +11,11 @@ import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
-  MAX_RELATION_FACET_VALUES,
-  MAX_RELATION_FACET_PROBES,
   subjectPartition,
   type IndexedSubject,
   type RelationFacetProbe as SharedRelationFacetProbe,
 } from '../../src/search/source.ts';
+import { MAX_RELATION_FACET_VALUES, MAX_RELATION_FACET_PROBES } from '../../src/search/subject-candidates.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import readReleaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import readRelationSubjects from '../../src/semantic/search-source-subjects.sql';

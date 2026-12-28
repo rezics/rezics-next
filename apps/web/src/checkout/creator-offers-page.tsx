@@ -622,13 +622,7 @@ export function CreatorOffersPage({
           ) : (
             <>
               <OfferPages cursor={cursor} next={page.next} trail={trail} locale={locale} />
-              <div
-                className={
-                  reading.observed
-                    ? 'grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
-                    : 'min-w-0'
-                }
-              >
+              <div className="min-w-0 space-y-6">
                 <div className="min-w-0">
                   {offers.length === 0 ? (
                     <CreatorOfferWorkspacePanel role="status" className="space-y-2">
@@ -720,7 +714,7 @@ export function CreatorOffersPage({
                                   role="group"
                                   aria-label={distinctOfferTitle(offer, activeOffers)}
                                   aria-describedby={`${revisionPrefix}-${offer.id}`}
-                                  className="flex w-full min-w-0 flex-wrap gap-2 @min-[40rem]/content-item:justify-end [&>button]:min-w-0 [&>button]:grow @min-[40rem]/content-item:[&>button]:grow-0 [&>section]:basis-full"
+                                  className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-1 @min-[40rem]/content-item:w-72 [&>button]:justify-start"
                                 >
                                   <CreatorOfferInspectionTrigger offer={offer} reading={reading} />
                                   {retained[offer.id] && (

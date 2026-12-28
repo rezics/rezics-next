@@ -5,6 +5,7 @@ import type * as Authentication from '../access/authenticate.ts';
 import type * as Grants from '../access/grant-commands.ts';
 import type * as Resources from '../access/index.ts';
 import type * as Realms from '../community/realm.ts';
+import type * as RealmLabels from '../community/realm-labels.ts';
 import type * as Problems from '../http/problem.ts';
 import type * as Requests from '../http/request.ts';
 import type * as LibraryCommands from '../library/command-support.ts';
@@ -45,6 +46,8 @@ export interface RatingDependencies {
   readonly identityEpochStore: typeof IdentityEpochs.identityEpochStore;
   readonly libraryCommandReceiptDigestForActor: typeof LibraryCommands.libraryCommandReceiptDigestForActor;
   readonly problemSchema: typeof Problems.problemSchema;
+  readonly prepareRealmLabels: typeof RealmLabels.prepareRealmLabels;
+  readonly readRealmLabels: typeof RealmLabels.readRealmLabels;
   readonly publicContextEligibility: typeof Contexts.publicContextEligibility;
   readonly readAccount: typeof Accounts.readAccount;
   readonly readContext: typeof Contexts.readContext;
@@ -99,6 +102,8 @@ export let idempotencyKeyOf: RatingDependencies['idempotencyKeyOf'];
 export let identityEpochStore: RatingDependencies['identityEpochStore'];
 export let libraryCommandReceiptDigestForActor: RatingDependencies['libraryCommandReceiptDigestForActor'];
 export let problemSchema: RatingDependencies['problemSchema'];
+export let prepareRealmLabels: RatingDependencies['prepareRealmLabels'];
+export let readRealmLabels: RatingDependencies['readRealmLabels'];
 export let publicContextEligibility: RatingDependencies['publicContextEligibility'];
 export let readAccount: RatingDependencies['readAccount'];
 export let readContext: RatingDependencies['readContext'];
@@ -145,6 +150,8 @@ export function bindRatingDependencies(dependencies: RatingDependencies): void {
     identityEpochStore,
     libraryCommandReceiptDigestForActor,
     problemSchema,
+    prepareRealmLabels,
+    readRealmLabels,
     publicContextEligibility,
     readAccount,
     readContext,

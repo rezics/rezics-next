@@ -15,7 +15,8 @@ import { durableInitiatorCommitment } from '../../src/access/durable-initiator-c
 import type { DurableInitiatorRecord } from '../../src/access/durable-initiator.ts';
 import { contentEffects } from '../../src/content/relays.ts';
 import { withConnection } from '../../src/database/pool.ts';
-import { createContentOperationClient, createContentWork } from '../../src/content/work.ts';
+import { createContentWork } from '../../src/content/work.ts';
+import { createContentOperationClient } from '../../src/content/operation-client.ts';
 import { createContentWorkAccess } from '../../src/content/register.ts';
 import type { WorkModule } from '../../src/work/registry.ts';
 import { composeWork } from '../../src/composition/work.ts';

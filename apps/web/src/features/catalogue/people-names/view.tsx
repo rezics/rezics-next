@@ -17,7 +17,7 @@ import {
   type PeopleNames,
 } from './model';
 
-const heading = 'inline-flex cursor-pointer items-center gap-2 text-sm font-medium';
+const heading = 'flex min-h-9 w-full cursor-pointer items-center gap-2 text-sm font-medium';
 const control = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start px-0 text-start', 'underline');
 const wrapTarget = 'ui-control justify-start text-start';
 const live = () => true;

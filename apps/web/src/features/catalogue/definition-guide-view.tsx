@@ -960,7 +960,7 @@ function ActiveGuide({
 
   return (
     <section ref={section} className="min-w-0 space-y-5">
-      <div className="grid items-end gap-x-6 gap-y-2 border-y border-border py-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-2 border-y border-border py-4">
         <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={submitPrefix}>
           <Field className="min-w-0 flex-1 basis-36">
             <FieldLabel htmlFor={prefixId}>{m.guide_prefix_label({}, o)}</FieldLabel>

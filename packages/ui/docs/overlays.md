@@ -19,6 +19,10 @@ reserve room for the button, including its [44px touch target](../README.md#cont
 With `showCloseButton={false}`, supply your own way to leave. The automatic
 reservation disappears. See the [nested map visit](../../../docs/research/product-visits/dialogreach.md).
 
+When a dialog opens from a sheet, keep the sheet mounted and dim its inactive surface. A child picker
+can receive focus through a portal. Moving focus there keeps the parent open. Cancel returns to the
+picker trigger, while a choice that navigates out of both surfaces gives focus to its destination.
+
 [ResponsiveDialog](../src/components/responsive-dialog.tsx) keeps one form when
 the display switches between dialog and sheet. Attach its portal before
 running control layout effects. A radio group needs connected options to

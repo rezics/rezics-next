@@ -373,14 +373,8 @@
   container: conversation / inline-size;
 }
 
-details[data-menu-tool]:not([open]) {
-  display: none;
-}
-
-/* Keep the sort selector beside the resting input. Give search, open tools and the editor the full column. */
-.conversation-tools:has(> [data-reply-entry] + [data-inline-tools]):not(
-    :has(> [data-inline-tools] > details[open], > [data-inline-tools] .reply-search)
-  ) {
+/* Keep sort beside the reply entry when search belongs to the shell. */
+.conversation-tools:has(> [data-reply-entry] + [data-inline-tools]):not(:has(> [data-inline-tools] .reply-search)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 0.25rem;
@@ -430,20 +424,17 @@ details[data-menu-tool]:not([open]) {
     display: none;
   }
 
-  .comment-tools:has(.reply-search[data-open='true']) ~ :is(button, details:not([open])) {
-    display: none;
-  }
-
   .reply-search[data-open='true'] form {
     display: flex;
     position: absolute;
     inset-inline: 0;
-    inset-block-start: 0;
-    z-index: 2;
+    inset-block-start: calc(100% + 0.5rem);
+    z-index: 31;
   }
 
-  .comment-tools:has(.reply-search[data-open='true']) :is([data-slot='page-sort'], .reply-search > button) {
-    display: none;
+  .reply-search[data-open='true'] > [data-reply-results] {
+    inset-block-start: calc(100% + 3rem);
+    max-block-size: min(45dvh, 24rem);
   }
 }
 
@@ -610,26 +601,6 @@ details[data-menu-tool]:not([open]) {
   scroll-margin-block-end: 7rem;
 }
 
-/* The open path already confirms the saved position on its button. */
-.post-reading-frame:has([data-slot='conversation-row-controls'] details[open]) [data-slot='saved-reading-position'] {
-  display: none;
-}
-
-/* Keep the path control at the byline edge when its links expand below the author. */
-.post-reading-header:has([data-slot='conversation-row-controls'] details[open]):not(
-    :has([data-slot='accepted-reply'])
-  ) {
-  > div:first-child {
-    padding-inline-end: 3.75rem;
-  }
-
-  [data-slot='conversation-row-controls'] details[open] summary {
-    position: absolute;
-    inset-inline-end: 0;
-    inset-block-start: 0;
-  }
-}
-
 [data-conversation-part='reply'] .post-reading-header p {
   font-size: 0.875rem;
   line-height: 1.25rem;
@@ -717,7 +688,7 @@ details[data-menu-tool]:not([open]) {
     outline: none;
   }
 
-  [data-reply-dock] .rezics-editor[data-reply-mode='quick'] .ProseMirror {
+  [data-reply-dock] .rezics-editor:is([data-reply-mode='quick'], [data-reply-mode='formatting']) .ProseMirror {
     padding-inline-end: 3.25rem;
   }
 

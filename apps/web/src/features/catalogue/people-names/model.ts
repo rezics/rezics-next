@@ -1,4 +1,4 @@
-import type { Subject } from '../../../subject/types';
+import type { Subject } from '../../../subject/read-contract';
 import { WORK_NAMES_BYTES, workNames, type WorkNameGroup } from '../work-names/model';
 import type { TermsPageAuthority } from '../subject-terms';
 

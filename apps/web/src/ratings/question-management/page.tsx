@@ -5,6 +5,7 @@ import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { ArrowUp, ChevronRight, List, Plus } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { PageHeading } from '../../shell/page-heading';
 import { GovernanceReturn, GovernanceSignIn, GovernanceLoading } from '../../community/members/governance-return';
@@ -492,14 +493,9 @@ export function QuestionManagementContent({
       <header className="space-y-2 border-b pb-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <GovernanceReturn realmId={page.realmId} section={canManage ? 'publishing' : undefined} />
-          {!createOpen && (
-            <details className="min-w-0 text-xs text-muted-foreground">
-              <NativeDisclosureSummary className="min-h-9 w-fit cursor-pointer">
-                {m.realm_review_realm()}
-              </NativeDisclosureSummary>
-              <ResourceIdentifier full value={page.realmId} label={m.realm_resource_label()} />
-            </details>
-          )}
+          <ResourceDetails label={m.realm_review_realm()}>
+            <ResourceIdentifier full value={page.realmId} label={m.realm_resource_label()} />
+          </ResourceDetails>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading className="text-2xl font-semibold tracking-tight sm:text-3xl">

@@ -19,7 +19,7 @@ import { SpoilerBlur } from '../pages/values';
 import { defaultReader } from '../../subject/reader';
 import { ViewHeadingActions } from '../pages/view-heading';
 import { candidateContext } from '../pages/visit-host-port';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import type { RelationTransport } from '../../subject/relation-candidates';
 import { SubjectFacts } from './subject-facts-view';
 import type { FactsTransport } from './subject-facts';
@@ -397,7 +397,7 @@ function CharacterProfileLive({
         </a>
       )}
       {current && (
-        <div ref={reloadResult} hidden={!currentRead} tabIndex={-1} className="space-y-4">
+        <div ref={reloadResult} hidden={!currentRead} tabIndex={-1} className="relative space-y-4">
           {currentRead && character && (
             <WorkSections
               compact

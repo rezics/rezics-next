@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -163,50 +164,60 @@ function MemoRowTags({
   disabled: boolean;
   select: (label?: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const more = tags.length - 2;
-  const toggle = expanded ? m.notes_filter_less() : m.notes_filter_all({ count: tags.length });
+  const toggle = m.notes_filter_all({ count: tags.length });
+  function tagButton(label: string, close?: () => void) {
+    const secondary = label.toLowerCase() === active.alsoTag?.toLowerCase();
+    const pressed = secondary || label.toLowerCase() === active.tag?.toLowerCase();
+    return (
+      <Button
+        key={label}
+        type="button"
+        variant={pressed ? 'secondary' : 'ghost'}
+        size="sm"
+        className="ui-control-sm min-w-11 px-1 text-xs text-foreground"
+        aria-pressed={pressed}
+        aria-label={
+          secondary
+            ? m.notes_filter_clear({ label: '#' + label })
+            : pressed && active.alsoTag
+              ? '#' + label + ' · ' + m.notes_filter_both_clear()
+              : m.notes_filter_tag({ tag: label })
+        }
+        title={label}
+        disabled={disabled}
+        onClick={() => {
+          close?.();
+          select(secondary ? active.tag : pressed ? undefined : label);
+        }}
+      >
+        <bdi className="min-w-0 [overflow-wrap:anywhere]">#{label}</bdi>
+      </Button>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-1 px-2 pb-1 text-xs text-muted-foreground tabular-nums">
       <span aria-hidden="true">{stamp}</span>
-      {(expanded ? tags : tags.slice(0, 2)).map((label) => {
-        const secondary = label.toLowerCase() === active.alsoTag?.toLowerCase();
-        const pressed = secondary || label.toLowerCase() === active.tag?.toLowerCase();
-        return (
-          <Button
-            key={label}
-            type="button"
-            variant={pressed ? 'secondary' : 'ghost'}
-            size="sm"
-            className="ui-control-sm min-w-11 px-1 text-xs text-foreground"
-            aria-pressed={pressed}
-            aria-label={
-              secondary
-                ? m.notes_filter_clear({ label: '#' + label })
-                : pressed && active.alsoTag
-                  ? '#' + label + ' · ' + m.notes_filter_both_clear()
-                  : m.notes_filter_tag({ tag: label })
-            }
-            title={label}
-            disabled={disabled}
-            onClick={() => select(secondary ? active.tag : pressed ? undefined : label)}
-          >
-            <bdi className="min-w-0 [overflow-wrap:anywhere]">#{label}</bdi>
-          </Button>
-        );
-      })}
+      {tags.slice(0, 2).map((label) => tagButton(label))}
       {more > 0 && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="ui-control-sm px-1 text-xs"
-          aria-label={toggle}
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? toggle : '+' + more}
-        </Button>
+        <Menu
+          title={toggle}
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="ui-control-sm px-1 text-xs"
+              aria-label={toggle}
+              disabled={disabled}
+            >
+              +{more}
+            </Button>
+          }
+          content={(close) => (
+            <div className="grid justify-items-start">{tags.map((label) => tagButton(label, close))}</div>
+          )}
+        />
       )}
     </div>
   );

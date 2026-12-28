@@ -1,8 +1,6 @@
 import type { Pool } from 'pg';
-import {
-  advanceLibraryIdentityNativePlan,
-  advanceLibraryIdentityNativePlanWithWork,
-} from './identity-native-planner.ts';
+import { advanceLibraryIdentityNativePlanWithWork } from './identity-native-planner.ts';
+import { advanceLibraryIdentityNativePlan } from './identity-receiving-plan.ts';
 import {
   readLibraryScopeEffectsPage,
   verifyLibraryScopeEffectsSeal,

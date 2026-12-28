@@ -1,3 +1,13 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@rezics/ui/shadcn/alert-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -9,7 +19,7 @@ import { narrataReaderCopy } from './reader-copy';
 import type { GamebookSession } from './session';
 
 export function StoryAccountActions({ session, onClose }: { session: GamebookSession; onClose: () => void }) {
-  const [discard, setDiscard] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
   const { reading, busy, problem, refresh } = useReading(session);
   const { trial, offer } = session.source;
   const panel = useRef<HTMLElement>(null);
@@ -96,36 +106,41 @@ export function StoryAccountActions({ session, onClose }: { session: GamebookSes
           </span>
         )}
       </div>
-      <p>{offer.pending ? reader.uncertain : discard ? copy.confirmDiscard : copy.transfer}</p>
-      {!offer.pending && !discard && differentNames && <p>{copy.keepOpening}</p>}
+      <p>{offer.pending ? reader.uncertain : copy.transfer}</p>
+      {!offer.pending && differentNames && <p>{copy.keepOpening}</p>}
       <div className="flex flex-wrap gap-2">
-        {!discard && (
-          <Button
-            className="ui-control h-auto whitespace-normal"
-            disabled={disabled || !page.writable}
-            onClick={() => void session.importTrial(offer.route)}
-          >
-            {offer.pending ? reader.verify : copy.add}
-          </Button>
-        )}
+        <Button
+          className="ui-control h-auto whitespace-normal"
+          disabled={disabled || !page.writable}
+          onClick={() => void session.importTrial(offer.route)}
+        >
+          {offer.pending ? reader.verify : copy.add}
+        </Button>
         {!offer.pending && (
-          <Button
-            className="ui-control h-auto whitespace-normal"
-            variant={discard ? 'destructive' : 'ghost'}
-            disabled={disabled}
-            onClick={() => {
-              if (!discard) return setDiscard(true);
-              offer.dismiss();
-              setDiscard(false);
-            }}
-          >
-            {copy.discard}
-          </Button>
-        )}
-        {discard && (
-          <Button variant="outline" className="ui-control" onClick={() => setDiscard(false)}>
-            {copy.cancel}
-          </Button>
+          <AlertDialog key={offer.id}>
+            <AlertDialogTrigger
+              render={<Button variant="ghost" className="ui-control h-auto whitespace-normal" disabled={disabled} />}
+            >
+              {copy.discard}
+            </AlertDialogTrigger>
+            <AlertDialogContent className="max-h-[85dvh] overflow-y-auto" initialFocus={cancel}>
+              <AlertDialogTitle>{copy.discard}</AlertDialogTitle>
+              <AlertDialogDescription>{copy.confirmDiscard}</AlertDialogDescription>
+              <AlertDialogFooter>
+                <AlertDialogCancel ref={cancel} className="ui-control">
+                  {copy.cancel}
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  className="ui-control"
+                  disabled={disabled}
+                  onClick={() => offer.dismiss()}
+                >
+                  {copy.discard}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
       </div>
     </aside>

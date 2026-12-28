@@ -826,8 +826,33 @@ function boundPackHistory(
 
   const path = join(bare, 'shallow');
   writeFileSync(path, shallowFile(shallow, stops));
-  // A shared boundary parent can become an extra merge base after its descendants are cut.
-  if (git(bare, ['merge-base', '--all', head, dev], isolatedGit) === shallow) return stops;
+  const mergeBases = () => git(bare, ['merge-base', '--all', head, dev], isolatedGit);
+  const bases = mergeBases();
+  if (bases === shallow) return stops;
+
+  // Independent side branches can reach the same old fork on both sides of
+  // the real base. Cutting the base makes that fork look like a second base.
+  // Stop at each branch's first commit only if ALL its parents are already
+  // outside the comparison. A merge with a live parent must keep its edges.
+  const extra = new Set(bases.split('\n'));
+  if (extra.delete(shallow) && [...extra].every((id) => stops.includes(id))) {
+    const boundary = new Set(stops);
+    const adjusted = new Set<string>();
+    const history = git(bare, ['rev-list', '--parents', head, dev], isolatedGit);
+    for (const row of history.split('\n')) {
+      const [child, ...parents] = row.split(' ');
+      if (parents.some((id) => extra.has(id)) && parents.every((id) => boundary.has(id))) {
+        adjusted.add(child!);
+      } else {
+        for (const id of parents) if (boundary.has(id)) adjusted.add(id);
+      }
+    }
+    if (adjusted.size && adjusted.size <= MAX_ADDITIONAL_SHALLOW_COMMITS) {
+      const revised = [...adjusted].sort();
+      writeFileSync(path, shallowFile(shallow, revised));
+      if (mergeBases() === shallow) return revised;
+    }
+  }
   writeFileSync(path, shallowFile(shallow));
 }
 

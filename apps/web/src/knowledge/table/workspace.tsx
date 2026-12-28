@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, Settings2, Columns3, Plus, Table2, Undo2 } from 'lucide-react';
@@ -169,7 +170,6 @@ function TableVisit({
   const [kept, setKept] = useState(table);
   const [view, setView] = useState(initial?.view ?? defaultView);
   const [panel, setPanel] = useState<Panel>();
-  const [managing, setManaging] = useState(false);
   const board = view.board;
   const started = !!(table.rows.length || table.properties?.length || table.views?.length);
   const properties = table.properties ?? [];
@@ -245,7 +245,6 @@ function TableVisit({
     setTable(next);
     filter(current);
     setPanel(undefined);
-    setManaging(false);
     focus.current = 'results';
   }
 
@@ -300,7 +299,6 @@ function TableVisit({
     setTable(next);
     setChange(undefined);
     filter(next.views?.[0]?.view ?? defaultView);
-    setManaging(false);
   }
 
   return (
@@ -486,18 +484,44 @@ function TableVisit({
                 <Columns3 aria-hidden />
                 {copy.board}
               </Button>
-              <Button
-                className={knowledgeControl}
-                variant="ghost"
-                data-action="property"
-                aria-expanded={managing}
-                onClick={() =>
-                  properties.length ? setManaging(!managing) : setPanel({ kind: 'property', initial: undefined })
-                }
-              >
-                <Settings2 aria-hidden />
-                {properties.length ? copy.properties : copy.addProperty}
-              </Button>
+              {properties.length ? (
+                <Menu
+                  title={copy.properties}
+                  trigger={
+                    <Button className={knowledgeControl} variant="ghost" data-action="property">
+                      <Settings2 aria-hidden />
+                      {copy.properties}
+                    </Button>
+                  }
+                  entries={[
+                    ...properties.map((property) => ({
+                      type: 'item' as const,
+                      label: property.name,
+                      onSelect: () => setPanel({ kind: 'property', initial: property }),
+                    })),
+                    ...(properties.length < keys.length
+                      ? [
+                          {
+                            type: 'item' as const,
+                            label: copy.addProperty,
+                            icon: <Plus aria-hidden />,
+                            onSelect: () => setPanel({ kind: 'property', initial: undefined }),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              ) : (
+                <Button
+                  className={knowledgeControl}
+                  variant="ghost"
+                  data-action="property"
+                  onClick={() => setPanel({ kind: 'property', initial: undefined })}
+                >
+                  <Settings2 aria-hidden />
+                  {copy.addProperty}
+                </Button>
+              )}
             </div>
             {full ? (
               <p className="text-sm">{copy.full}</p>
@@ -531,30 +555,6 @@ function TableVisit({
             )}
           </div>
 
-          {managing && (
-            <div className="flex flex-wrap items-center gap-2 border-y border-border py-2">
-              {properties.map((p) => (
-                <Button
-                  className={`${knowledgeControl} max-w-full whitespace-normal`}
-                  key={p.key}
-                  variant="outline"
-                  onClick={() => setPanel({ kind: 'property', initial: p })}
-                >
-                  <bdi className="min-w-0">{p.name}</bdi>
-                </Button>
-              ))}
-              {properties.length < keys.length && (
-                <Button
-                  className={knowledgeControl}
-                  variant="ghost"
-                  onClick={() => setPanel({ kind: 'property', initial: undefined })}
-                >
-                  <Plus aria-hidden />
-                  {copy.addProperty}
-                </Button>
-              )}
-            </div>
-          )}
           {started || view.text || view.status || view.year || view.sort || view.presence ? (
             <ViewControls
               resultCount={matches.length}

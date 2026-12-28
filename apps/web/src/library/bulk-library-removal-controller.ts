@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { csrfHeaders } from '../threads/composer';
+import { csrfHeaders } from '../session/browser-state';
 import { displayLibraryTitle } from './title';
 import type { ShelfMutationLease, ShelfRow } from './shelf/shelf-rows';
 import type { ShelfRemovalIdentity } from './shelf/shelf-selection';

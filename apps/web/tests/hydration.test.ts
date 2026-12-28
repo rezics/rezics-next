@@ -135,21 +135,25 @@ test(
       expect(await query.inputValue()).toBe('Steins;Gate');
       expect(rejected).toBeGreaterThan(0);
 
-      await results.locator('[data-search-order] > summary').click();
-      const population = results.getByLabel(m.search_population_label({}, zh), { exact: true });
+      const orderPanel = page.locator('form[data-search-order-form]');
+      await results.locator('button[data-search-order]').click();
+      const population = orderPanel.getByLabel(m.search_population_label({}, zh), { exact: true });
       expect((await population.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      const help = results.locator(`[id="${await population.getAttribute('aria-describedby')}"]`);
-      await results.locator('summary').filter({ hasText: m.search_reader_rating_help_title({}, zh) }).click();
+      const help = orderPanel.locator(`[id="${await population.getAttribute('aria-describedby')}"]`);
+      await orderPanel
+        .locator('summary')
+        .filter({ hasText: m.search_reader_rating_help_title({}, zh) })
+        .click();
       await help.waitFor();
       const box = (await population.boundingBox())!;
       expect((await help.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
 
       // Changing the order stays local until Apply, including while results are unavailable.
-      const sort = results.getByRole('combobox', { name: m.search_sort_label({}, zh), exact: true });
+      const sort = orderPanel.getByRole('combobox', { name: m.search_sort_label({}, zh), exact: true });
       await sort.click();
       await page.getByRole('option', { name: m.search_sort_rating({}, zh), exact: true }).click();
       expect(page.url()).toBe(visit.href);
-      await results.getByRole('button', { name: m.search_sort_submit_button({}, zh) }).click();
+      await orderPanel.getByRole('button', { name: m.search_sort_submit_button({}, zh) }).click();
       await page.waitForURL((url) => url.searchParams.get('sort') === 'rating');
       const destination = new URL(page.url());
       expect(destination.pathname).toBe('/zh-Hant/search');
@@ -165,9 +169,9 @@ test(
       destination.pathname = '/ja/search';
       await page.goto(destination.href, { waitUntil: 'domcontentloaded' });
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-      await results.locator('[data-search-order] > summary').click();
-      await results.getByLabel(m.search_population_label({}, ja), { exact: true }).waitFor();
-      expect(await results.getByRole('combobox', { name: m.search_sort_label({}, ja) }).innerText()).toBe(
+      await results.locator('button[data-search-order]').click();
+      await orderPanel.getByLabel(m.search_population_label({}, ja), { exact: true }).waitFor();
+      expect(await orderPanel.getByRole('combobox', { name: m.search_sort_label({}, ja) }).innerText()).toBe(
         m.search_sort_rating({}, ja),
       );
       expect(await query.inputValue()).toBe('Steins;Gate');

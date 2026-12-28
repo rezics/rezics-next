@@ -180,10 +180,6 @@
     @apply gap-1 rounded-2xl p-2;
   }
 
-  .comparison-dialog details pre {
-    @apply max-h-14;
-  }
-
   @media (width >= 34rem) {
     .comparison-dialog .comparison:not([data-result]) {
       @apply min-h-28;

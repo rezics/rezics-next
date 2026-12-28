@@ -6,6 +6,7 @@ import { appliesBookFilters } from '../zones/visit';
 import { bookPreview, type PreviewPosition } from './book-directions';
 import { topicFeedName } from './interest-label';
 import { readCataloguePreview } from './topic-read';
+import { topicSelection, type Interest } from './topic-selection';
 import {
   bookSearch,
   bookPlans,
@@ -16,9 +17,7 @@ import {
   textPlan,
   topicKey,
   topicQuery,
-  topicSelection,
   topicShelves,
-  type Interest,
   type Topic,
   type TopicPage,
 } from './topics';

@@ -1,8 +1,8 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceDetailsDialog } from '../resource-details';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import {
   action,
@@ -86,6 +86,7 @@ function Marks({ run, session }: RunProps) {
 
 export function RunRow({ run, session, href }: RunProps & { href: string | null }) {
   const [inspected, inspect] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const { store, book } = session;
   return (
     <li className="min-w-0 space-y-1 py-3 text-sm">
@@ -119,15 +120,27 @@ export function RunRow({ run, session, href }: RunProps & { href: string | null 
       </dl>
       <div className="flex flex-wrap items-center gap-x-3">
         {run.targets.length ? (
-          <NativeDisclosure
-            className="open:w-full"
-            label={summary(run)}
-            onToggle={(event) => {
-              if (event.currentTarget.open) inspect(true);
-            }}
-          >
-            {inspected ? <Marks run={run} session={session} /> : null}
-          </NativeDisclosure>
+          <>
+            <Button
+              ref={trigger}
+              type="button"
+              variant="ghost"
+              className="ui-control-sm h-auto max-w-full whitespace-normal"
+              aria-haspopup="dialog"
+              aria-expanded={inspected}
+              onClick={() => inspect(true)}
+            >
+              {summary(run)}
+            </Button>
+            <ResourceDetailsDialog
+              label={runLabel(run, book.local.runs)}
+              open={inspected}
+              onOpenChange={inspect}
+              triggerRef={trigger}
+            >
+              <Marks run={run} session={session} />
+            </ResourceDetailsDialog>
+          </>
         ) : (
           <p className="text-muted-foreground">{summary(run)}</p>
         )}

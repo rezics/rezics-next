@@ -2187,7 +2187,7 @@ function SubjectLibrarySlotView({
   const outsideReceipt =
     !panelOpen && memberResult === 'added' && collectionLifetime.current('collection.list') ? chooserTarget : null;
   const collectionSubject = subject.detail ? { ...subject, label: `${subject.label} · ${subject.detail}` } : subject;
-  const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void, editing = false) => (
+  const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void) => (
     <Menu
       title={collectionsTitle}
       closeOnNavigation
@@ -2215,7 +2215,7 @@ function SubjectLibrarySlotView({
         <div className="max-h-[70dvh] w-full min-w-0 overflow-y-auto px-1 py-1 text-sm wrap-anywhere sm:w-96 sm:py-0">
           <p className="mb-1 text-base font-semibold">{collectionSubject.label}</p>
           <div hidden={showingLabels}>{like}</div>
-          {labelsInPanel && !editing && (
+          {labelsInPanel && (
             <>
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
                 <Button
@@ -2247,7 +2247,7 @@ function SubjectLibrarySlotView({
               {showingLabels && renderLabelControls()}
             </>
           )}
-          <div hidden={editing || showingLabels}>
+          <div hidden={showingLabels}>
             {showChooser && (
               <Exposure operation="collection.list">
                 <CollectionChooserPanel
@@ -2369,8 +2369,7 @@ function SubjectLibrarySlotView({
     </Suspense>
   );
   // A reader may still withdraw other records when this visit has no editable status menu.
-  const separatePrivacy =
-    book &&
+  const separatePrivacy = book &&
     (!quick || !canChooseState) &&
     hydrated &&
     data.session === 'signed-in' &&
@@ -2405,7 +2404,10 @@ function SubjectLibrarySlotView({
                   {manageLink}
                 </div>
               )}
-              {showBookPrivacy(() => entryLifetime.current('library_entry.get'), () => setPrivacyOpen(false))}
+              {showBookPrivacy(
+                () => entryLifetime.current('library_entry.get'),
+                () => setPrivacyOpen(false),
+              )}
             </div>
           )}
         </ResponsiveDialog>
@@ -2864,7 +2866,11 @@ function SubjectLibrarySlotView({
       {wishControl}
       {quick && data.session === 'signed-in' && (!hydrated || (!grouped && labelAccess)) && (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
-          <details data-subject-label-disclosure open={!!data.labelResult || !!data.labelUndo}>
+          <details
+            data-subject-label-disclosure
+            className="min-w-0 basis-full"
+            open={!!data.labelResult || !!data.labelUndo}
+          >
             <summary className="ui-control flex cursor-pointer list-none items-center gap-2 text-sm">
               <LockKeyhole aria-hidden className="size-4" />
               {labelTitle}
@@ -3015,7 +3021,7 @@ function SubjectLibrarySlotView({
             </Button>
           </form>
         ) : null}
-        <div className="flex min-w-0 flex-wrap items-start gap-2">
+        <div className="min-w-0 space-y-2">
           {offerWish && <div ref={setWishHost} className="min-w-0 max-w-full empty:hidden" />}
           {(!hydrated || labelAssignAdmitted) && (
             <Exposure
@@ -3041,7 +3047,7 @@ function SubjectLibrarySlotView({
                     };
                   setLabelPickerOpen(open);
                 }}
-                className="min-w-0 max-w-md open:w-full"
+                className="min-w-0 max-w-md"
               >
                 <summary
                   ref={labelPickerTrigger}

@@ -262,7 +262,7 @@ an explicit reveal that retires with the page, target or account.
 
 The existing consumers are `apps/web/src/features/feed/home-feed-item.tsx` and
 `HomeFeedActions` / `FeedActionBar` in `apps/web/src/features/feed/action-bar.tsx`, mounted by
-`apps/web/src/features/pages/home-feed.tsx`. The current native review context is the sole authority for its
+`apps/web/src/features/feed/home-feed.tsx`. The current native review context is the sole authority for its
 reviewed work and citation; absent, concealed or unavailable context never falls back to discovery metadata.
 
 Home puts the native review context in metadata and the immediate parent in the preview. Attribution identifies

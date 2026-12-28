@@ -4,7 +4,6 @@ import { createContext, type MouseEventHandler, useContext, useEffect, useState 
 import { RealmPicker, type RealmChoice } from '../../community/realm-picker';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { ReviewPageControls } from '../../threads/review-page';
 import {
   reviewQuestionGrain,
   reviewQuestionLabels,
@@ -13,6 +12,7 @@ import {
 } from '../../threads/review-questions';
 import { readSelectedReviewCriterion } from '../../threads/review-vote-read';
 import { OverviewContext } from './overview-context';
+import { RatingChoiceList } from './rating-choice-list';
 import { SubjectCommunityContext } from './subject-community-window';
 import { WorkQuestionSearch } from './work-question-search';
 
@@ -55,7 +55,7 @@ export function useSelectedReviewQuestion(id: string | undefined, locale: string
     : undefined;
 }
 
-export function useReviewCriteria(open: boolean, locale: string, question: Criterion | undefined, active?: string) {
+export function useReviewCriteria(locale: string, question: Criterion | undefined, active?: string) {
   const selected = useContext(SelectedReviewQuestion);
   const expectedReader = useContext(SubjectCommunityContext)?.reader ?? null;
   const page = useContext(OverviewContext);
@@ -65,7 +65,7 @@ export function useReviewCriteria(open: boolean, locale: string, question: Crite
   const standard = question?.id === BOOK_REVIEW_QUESTION_ID ? question : undefined;
   const pinned = selected ?? (standard?.id === active ? standard : undefined);
   const current = pinned && reviewQuestionLabels([pinned], locale as Locale, active)[0];
-  return { open, expectedReader, grain, standard, pinned, current };
+  return { expectedReader, grain, standard, pinned, current };
 }
 
 export function CriterionLabel({ item }: { item: ReturnType<typeof reviewQuestionLabels>[number] }) {
@@ -110,7 +110,10 @@ function SourceCriteria(props: CriteriaProps) {
   const realmId = realm?.viewer === expectedReader ? realm.realmId : '';
   const options = { locale: locale as Locale };
   return (
-    <div className="mt-3 min-w-0 space-y-3">
+    <div
+      className="mt-1 flex min-h-0 min-w-0 flex-auto flex-col gap-2"
+      data-rating-directory={realmId ? 'community' : 'global'}
+    >
       <RealmPicker
         viewer={expectedReader}
         label={m.review_rating_source({}, options)}
@@ -133,7 +136,6 @@ function SourceCriteria(props: CriteriaProps) {
 }
 
 function QuestionLinks({
-  open,
   expectedReader,
   locale,
   realmId,
@@ -147,7 +149,7 @@ function QuestionLinks({
   actionClass,
 }: CriteriaProps & { realmId: string; prefix: string }) {
   const directory = useReviewQuestions({
-    enabled: open,
+    enabled: true,
     locale: locale as Locale,
     expectedReader,
     realmId,
@@ -171,33 +173,40 @@ function QuestionLinks({
   const label = m.subject_book_review_criteria({}, { locale: locale as Locale });
   return (
     <>
-      {criteria.length > 0 && (
-        <div role="group" aria-label={label} className="mt-4 grid gap-1 text-sm">
-          <strong>{label}</strong>
-          {criteria.map((q) => (
-            <a
-              key={q.id}
-              className={actionClass + ' min-h-11 justify-between gap-3 py-2 aria-current:font-semibold'}
-              href={href(q.id)}
-              onClick={follow}
-              aria-current={active === q.id || undefined}
-            >
-              <CriterionLabel item={q} />
-              {q.id === active ? (
-                <Check aria-hidden="true" className="size-4 shrink-0" />
-              ) : (
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-              )}
-            </a>
-          ))}
-        </div>
-      )}
-      {!criteria.length && directory.page && !directory.failed && !directory.pending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {prefix && !directory.page.next ? m.work_rating_no_match() : m.home_questions_empty()}
-        </p>
-      )}
-      <ReviewPageControls {...directory} label={label} />
+      {criteria.length > 0 && <strong>{label}</strong>}
+      <RatingChoiceList
+        label={label}
+        directory={directory}
+        className="min-h-0 max-h-[min(46dvh,23rem)] has-[li+li]:min-h-24"
+      >
+        {criteria.length > 0 ? (
+          criteria.map((q) => (
+            <li key={q.id}>
+              <a
+                className={
+                  actionClass +
+                  ' w-full min-h-11 justify-between gap-3 py-1 aria-current:font-semibold md:pointer-fine:min-h-9'
+                }
+                href={href(q.id)}
+                // Keep the private follow selection before Menu retires this link.
+                onClickCapture={follow}
+                aria-current={active === q.id || undefined}
+              >
+                <CriterionLabel item={q} />
+                {q.id === active ? (
+                  <Check aria-hidden="true" className="size-4 shrink-0" />
+                ) : (
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+                )}
+              </a>
+            </li>
+          ))
+        ) : directory.page && !directory.failed && !directory.pending ? (
+          <li role="status" className="text-sm text-muted-foreground">
+            {prefix && !directory.page.next ? m.work_rating_no_match() : m.home_questions_empty()}
+          </li>
+        ) : null}
+      </RatingChoiceList>
     </>
   );
 }

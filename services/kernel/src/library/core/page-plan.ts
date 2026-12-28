@@ -7,7 +7,7 @@ import {
   COLLECTION_SOURCE_WORK_GROUP_LIMIT,
   ORDINARY_COLLECTION_PAGE_LIMIT,
   ORDINARY_COLLECTION_PREFIX_ROUNDS,
-} from '../contract/index.ts';
+} from '../contract/collection-page-limits.ts';
 import type { WorkDimensions } from '../contract/work-dimensions.ts';
 
 function fixedPageWork(): Bound {

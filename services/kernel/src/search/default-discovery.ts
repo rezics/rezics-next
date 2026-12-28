@@ -106,7 +106,7 @@ import {
   type PublicFilterCoveragePage,
 } from './public-filter-coverage-page.ts';
 import type { AssetCloseStage } from './public-filter-custody-contract.ts';
-import { BookAnchorSelectionPending } from './source.ts';
+import { BookAnchorSelectionPending } from './subject-candidates.ts';
 
 export type DiscoveryServingObservation = Readonly<{
   generation: number | null;

@@ -4,7 +4,6 @@ import pg, { type PoolClient } from 'pg';
 import {
   EFFECTS_CONSUMER,
   effectsRelay,
-  effectWorkflowId,
   launchWork,
   registerEffects,
   relayEffects,
@@ -12,6 +11,7 @@ import {
   type Effect,
   type NativeEffect,
 } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import type { CloudEvent, Envelope } from '../../src/events/log.ts';
 import { settleChangePage } from '../../src/events/change-page.ts';
 import { withConnection, withQueryAccounting } from '../../src/database/pool.ts';

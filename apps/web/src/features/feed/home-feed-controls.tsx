@@ -14,7 +14,7 @@ import { ListFilter } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { HomeFeedFilterSummary, type HomeFeedFilterSummary as Selection } from './home-feed-filter-summary';
-import type { FeedStream } from './home-feed-read';
+import type { FeedStream } from '../pages/home-feed-read';
 import { FeedNavigation, type SelectHomeFeed } from '../../feeds/navigation';
 
 export const HomeFilterDialogContext = createContext<RefObject<HTMLDivElement | null> | undefined>(undefined);
@@ -122,6 +122,7 @@ export function HomeFeedControls({
         if (
           sibling === branch ||
           !(sibling instanceof HTMLElement) ||
+          sibling.inert ||
           sibling.hasAttribute('data-home-filter-backdrop')
         )
           continue;
@@ -192,130 +193,138 @@ export function HomeFeedControls({
   }, [open]);
   const streamLabel = stream === 'following' ? m.home_feed_following({}, options) : m.nav_home({}, options);
   return (
-    <div ref={wrapper} className="relative min-w-0">
-      <ListToolbar
-        label={streamLabel}
-        className="min-h-11 border-b border-border"
-        scope={
-          signedIn && onSelect ? (
-            <FeedNavigation
-              locale={locale}
-              active={tabId}
-              busy={busy}
-              pendingStream={pendingStream}
-              onSelect={onSelect}
-            />
-          ) : (
-            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {signedIn ? streamLabel : m.home_feed_discovery({}, options)}
-            </h2>
-          )
-        }
-        filters={
-          hasFilters ? (
-            <Button
-              ref={trigger}
-              type="button"
-              variant="ghost"
-              className="ui-control px-2 sm:px-3"
-              aria-expanded={open}
-              aria-controls={id}
-              aria-haspopup="dialog"
-              onClick={() => changeOpen(!open, 'preserve')}
-            >
-              <ListFilter aria-hidden="true" />
-              {m.search_filters({}, options)}
-              {selections.length ? (
-                <span aria-hidden="true" className="rounded-full bg-muted px-2 tabular-nums">
-                  {new Intl.NumberFormat(locale).format(selections.length)}
-                </span>
-              ) : null}
-            </Button>
-          ) : null
-        }
-        sort={sort}
-        actions={actions}
-      />
-      {!open && selections.length > 0 && (
-        <div className="pt-3">
+    <>
+      <div ref={wrapper} className="relative min-w-0">
+        <ListToolbar
+          label={streamLabel}
+          className="min-h-11 border-b border-border"
+          scope={
+            signedIn && onSelect ? (
+              <FeedNavigation
+                locale={locale}
+                active={tabId}
+                busy={busy}
+                pendingStream={pendingStream}
+                onSelect={onSelect}
+              />
+            ) : (
+              <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                {signedIn ? streamLabel : m.home_feed_discovery({}, options)}
+              </h2>
+            )
+          }
+          filters={
+            hasFilters ? (
+              <Button
+                ref={trigger}
+                type="button"
+                variant="ghost"
+                className="ui-control px-2 sm:px-3"
+                aria-expanded={open}
+                aria-controls={id}
+                aria-haspopup="dialog"
+                onClick={() => changeOpen(!open, 'preserve')}
+              >
+                <ListFilter aria-hidden="true" />
+                {m.search_filters({}, options)}
+                {selections.length ? (
+                  <span aria-hidden="true" className="rounded-full bg-muted px-2 tabular-nums">
+                    {new Intl.NumberFormat(locale).format(selections.length)}
+                  </span>
+                ) : null}
+              </Button>
+            ) : null
+          }
+          sort={sort}
+          actions={actions}
+        />
+        {open && phone ? (
+          <div
+            data-home-filter-backdrop
+            aria-hidden="true"
+            className="fixed inset-0 z-40 bg-black/40"
+            onClick={() => changeOpen(false, 'restore')}
+          />
+        ) : null}
+        <div
+          ref={popup}
+          id={id}
+          hidden={!open}
+          role="dialog"
+          aria-modal={phone || undefined}
+          aria-labelledby={`${id}-title`}
+          aria-describedby={`${id}-help`}
+          tabIndex={-1}
+          data-home-filter-surface={phone ? 'sheet' : 'panel'}
+          className={
+            open
+              ? 'fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] min-w-0 flex-col rounded-t-lg border border-border bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none [overflow-wrap:anywhere] sm:absolute sm:inset-s-auto sm:inset-e-0 sm:top-full sm:bottom-auto sm:mt-2 sm:max-h-[min(70dvh,42rem)] sm:w-full sm:max-w-xl sm:rounded-lg'
+              : 'hidden'
+          }
+          onKeyDown={(event) => {
+            if (event.key !== 'Tab' || !popup.current || event.defaultPrevented) return;
+            const buttons = targets(popup.current);
+            const first = buttons[0];
+            const last = buttons.at(-1);
+            const active = popup.current.ownerDocument.activeElement;
+            if (!first) {
+              event.preventDefault();
+              popup.current.focus();
+            } else if (event.shiftKey && (active === first || active === popup.current)) {
+              event.preventDefault();
+              last?.focus();
+            } else if (!event.shiftKey && active === last) {
+              event.preventDefault();
+              first.focus();
+            }
+          }}
+        >
+          <div className="shrink-0 space-y-2 border-b border-border p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 pt-2">
+                <h2 id={`${id}-title`} className="text-base font-semibold">
+                  {m.home_filter_title({}, options)}
+                </h2>
+                {signedIn && onSelect && <span className="text-sm text-muted-foreground">{streamLabel}</span>}
+              </div>
+              <Button
+                ref={close}
+                type="button"
+                variant="ghost"
+                className="ui-control"
+                onClick={() => changeOpen(false, 'restore')}
+              >
+                {m.search_close_filters({}, options)}
+              </Button>
+            </div>
+            <p id={`${id}-help`} className="text-sm text-muted-foreground">
+              {m.home_filter_help({}, options)}
+            </p>
+          </div>
+          <div
+            ref={panelRef}
+            className="min-h-0 divide-y divide-border/60 overflow-y-auto overscroll-contain px-4 [&>section]:py-4"
+          >
+            <HomeFilterDialogContext.Provider value={popup}>{children}</HomeFilterDialogContext.Provider>
+          </div>
+          {open && selections.length > 0 && (
+            <div className="max-h-[28dvh] shrink-0 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <HomeFeedFilterSummary
+                selections={selections}
+                locale={locale}
+                onClear={onClear}
+                fallback={close}
+                editing
+              />
+            </div>
+          )}
+        </div>
+      </div>
+      {selections.length > 0 && (
+        <div className="pt-3" inert={open} aria-hidden={open || undefined}>
           <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={trigger} />
         </div>
       )}
-      {open && phone ? (
-        <div
-          data-home-filter-backdrop
-          aria-hidden="true"
-          className="fixed inset-0 z-40 bg-black/40"
-          onClick={() => changeOpen(false, 'restore')}
-        />
-      ) : null}
-      <div
-        ref={popup}
-        id={id}
-        hidden={!open}
-        role="dialog"
-        aria-modal={phone || undefined}
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-help`}
-        tabIndex={-1}
-        data-home-filter-surface={phone ? 'sheet' : 'panel'}
-        className={
-          open
-            ? 'fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] min-w-0 flex-col rounded-t-lg border border-border bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none [overflow-wrap:anywhere] sm:absolute sm:inset-s-auto sm:inset-e-0 sm:top-full sm:bottom-auto sm:mt-2 sm:max-h-[min(70dvh,42rem)] sm:w-full sm:max-w-xl sm:rounded-lg'
-            : 'hidden'
-        }
-        onKeyDown={(event) => {
-          if (event.key !== 'Tab' || !popup.current || event.defaultPrevented) return;
-          const buttons = targets(popup.current);
-          const first = buttons[0];
-          const last = buttons.at(-1);
-          const active = popup.current.ownerDocument.activeElement;
-          if (!first) {
-            event.preventDefault();
-            popup.current.focus();
-          } else if (event.shiftKey && (active === first || active === popup.current)) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && active === last) {
-            event.preventDefault();
-            first.focus();
-          }
-        }}
-      >
-        <div className="shrink-0 space-y-2 border-b border-border p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 pt-2">
-              <h2 id={`${id}-title`} className="text-base font-semibold">
-                {m.home_filter_title({}, options)}
-              </h2>
-              {signedIn && onSelect && <span className="text-sm text-muted-foreground">{streamLabel}</span>}
-            </div>
-            <Button
-              ref={close}
-              type="button"
-              variant="ghost"
-              className="ui-control"
-              onClick={() => changeOpen(false, 'restore')}
-            >
-              {m.search_close_filters({}, options)}
-            </Button>
-          </div>
-          <p id={`${id}-help`} className="text-sm text-muted-foreground">
-            {m.home_filter_help({}, options)}
-          </p>
-        </div>
-        <div
-          ref={panelRef}
-          className="min-h-0 divide-y divide-border/60 overflow-y-auto overscroll-contain px-4 [&>section]:py-4"
-        >
-          <HomeFilterDialogContext.Provider value={popup}>{children}</HomeFilterDialogContext.Provider>
-        </div>
-        {open && selections.length > 0 && (
-          <div className="max-h-[28dvh] shrink-0 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <HomeFeedFilterSummary selections={selections} locale={locale} onClear={onClear} fallback={close} editing />
-          </div>
-        )}
-      </div>
-    </div>
+    </>
   );
 }

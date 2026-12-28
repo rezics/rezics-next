@@ -1,9 +1,10 @@
 import { namedKinds } from './kind-choice';
 import { useId } from 'react';
-import { useRouter } from '@tanstack/react-router';
+import { ClientOnly, useRouter } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Menu } from '@rezics/ui/menu';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { DiscoveryKinds } from './discovery';
@@ -47,6 +48,7 @@ export function ResultKindNavigation({
   // Reserve space for exact selections without moving links already in the first group.
   const direct = [...new Set([...selected, ...ids])].slice(0, 3);
   const other = ids.filter((id) => !direct.includes(id));
+  const more = m.rw_search_other_types({}, messageLocale);
   const selectedId = selected.length > 1 ? `${uid}-selected` : undefined;
   const moreId = kinds?.next || selectedId ? `${uid}-more` : undefined;
 
@@ -125,9 +127,32 @@ export function ResultKindNavigation({
       )}
       {renderLinks([undefined, ...ids.filter((id) => direct.includes(id))])}
       {other.length > 0 && (
-        <NativeDisclosure label={m.rw_search_other_types({}, messageLocale)}>
-          {renderLinks(other)}
-        </NativeDisclosure>
+        <ClientOnly
+          fallback={
+            <details className="relative">
+              <NativeDisclosureSummary>{more}</NativeDisclosureSummary>
+              <div className="absolute end-0 z-20 w-64 max-w-[80vw] rounded-xl bg-popover p-2 shadow-lg">
+                {renderLinks(other)}
+              </div>
+            </details>
+          }
+        >
+          <Menu
+            title={more}
+            closeOnNavigation
+            trigger={
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ui-touch-target h-auto max-w-full whitespace-normal"
+              >
+                {more}
+              </Button>
+            }
+            content={renderLinks(other)}
+          />
+        </ClientOnly>
       )}
       {moreId && (
         <p id={moreId} className="sr-only">

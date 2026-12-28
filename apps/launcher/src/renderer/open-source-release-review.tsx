@@ -9,7 +9,7 @@ import { ExternalLink } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
-import { DownloadOrigins, PackageInstallControls } from './package-install-review';
+import { DownloadOrigins, InstallReviewDialog, PackageInstallControls } from './package-install-review';
 
 export type OpenSourceReviewApi = Pick<
   DesktopApi,
@@ -49,12 +49,14 @@ export function OpenSourceReleaseReview({
   const load = useCallback(() => api.reviewOpenSourceRelease({ packageId, releaseId }), [api, packageId, releaseId]);
   const review = useRemote(load);
   return (
-    <OpenSourceReleaseReviewView
-      api={api}
-      review={review}
-      install={(revision, attemptId) => api.installOpenSourceRelease({ packageId, releaseId, revision }, attemptId)}
-      {...controls}
-    />
+    <InstallReviewDialog title="Review game installation" cancel={controls.cancel}>
+      <OpenSourceReleaseReviewView
+        api={api}
+        review={review}
+        install={(revision, attemptId) => api.installOpenSourceRelease({ packageId, releaseId, revision }, attemptId)}
+        {...controls}
+      />
+    </InstallReviewDialog>
   );
 }
 

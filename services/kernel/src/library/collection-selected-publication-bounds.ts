@@ -4,7 +4,7 @@ import { declareBound, repeatBound, sumBounds, withinCeiling, type Bound } from 
 import { COLLECTION_SOURCE_NATIVE_SAVED_PROBE_COST } from './collection-source-probe-bounds.ts';
 import { CANONICAL_SOURCE_RECEIVING_COST } from './canonical-source-bounds.ts';
 import { collectionAuthorizationPreparationWork } from './access-port.ts';
-import { COLLECTION_SOURCE_WORK_GROUP_LIMIT } from './canonical-source-limits.ts';
+import { COLLECTION_SOURCE_WORK_GROUP_LIMIT } from './contract/collection-page-limits.ts';
 import { OWNER_FILTER_CLOSURE_ORIGINAL_LIMIT, OWNER_FILTER_CLOSURE_REFERENCE_LIMIT } from './contract/index.ts';
 import { MEMBERS_PREPARATION_SOURCE_COST } from './members-preparation-source-declaration.ts';
 import { WORK_EXECUTION_ATTEMPT_BOUND } from '../work/selected-runtime-cost.ts';

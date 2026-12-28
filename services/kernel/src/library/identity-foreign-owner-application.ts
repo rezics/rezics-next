@@ -29,10 +29,12 @@ import {
   equalLibraryIdentityValue,
   libraryIdentityCommand,
   libraryIdentityPlanKey,
-  readLibraryIdentityEffectOperationWithWork,
   readLibraryIdentityPlan,
 } from './identity-native-planner.ts';
-import type { ForeignLibraryReceivingSource } from './identity-native-planner-types.ts';
+import {
+  readLibraryIdentityEffectOperationWithWork,
+  type ForeignLibraryReceivingSource,
+} from './identity-receiving-plan.ts';
 import { bindLibraryIdentityDeadline, bounded } from './identity-native-planner-work.ts';
 import { verifyLibraryScopeEffectsSeal } from './identity-scope-effects.ts';
 import { nativeSourceCustodyFootprint } from './native-source-custody-bounds.ts';

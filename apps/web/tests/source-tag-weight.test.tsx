@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import type { Related, Subject } from '../src/subject/types';
+import type { Related, Subject } from '../src/subject/read-contract';
 import { WorkTagReading } from '../src/features/catalogue/work-tag-reading/entry';
 import { loadSubjectPage } from '../src/features/pages/subject.tsx';
 import { createKernelClient } from '@rezics/client';

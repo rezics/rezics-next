@@ -1,7 +1,7 @@
+import { Menu } from '@rezics/ui/menu';
 import { useId } from 'react';
 import { useSubjectLabels } from '../subject/public-labels';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import {
@@ -15,7 +15,6 @@ import {
   KnowledgeIdentity,
   KnowledgeSubjectIds,
   knowledgeControl as controlClass,
-  knowledgeSummary,
 } from './workspace';
 
 function localeOptions(locale: string) {
@@ -105,25 +104,20 @@ export function KnowledgeTemplatePicker({
         ? m.knowledge_private_template_arc({}, options)
         : m.knowledge_private_template_scene({}, options);
   return (
-    <details className="min-w-0">
-      <NativeDisclosureSummary className={knowledgeSummary}>
-        {m.knowledge_private_template({}, options)}
-      </NativeDisclosureSummary>
-      <div role="group" aria-label={m.knowledge_private_template({}, options)} className="flex min-w-0 flex-wrap gap-3">
-        {knowledgeTemplateKinds.map((kind) => (
-          <Button
-            key={kind}
-            type="button"
-            variant="outline"
-            className={controlClass}
-            disabled={disabled}
-            onClick={() => onSelect(kind)}
-          >
-            {label(kind)}
-          </Button>
-        ))}
-      </div>
-    </details>
+    <Menu
+      title={m.knowledge_private_template({}, options)}
+      trigger={
+        <Button type="button" variant="ghost" className={controlClass} disabled={disabled}>
+          {m.knowledge_private_template({}, options)}
+        </Button>
+      }
+      entries={knowledgeTemplateKinds.map((kind) => ({
+        type: 'item',
+        label: label(kind),
+        disabled,
+        onSelect: () => onSelect(kind),
+      }))}
+    />
   );
 }
 
@@ -169,7 +163,9 @@ export function KnowledgeDestinationReview({
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="sr-only">{(documentId ? m.knowledge_workspace_saved_title : m.knowledge_private_destination_parent)({}, options)}</dt>
+          <dt className="sr-only">
+            {(documentId ? m.knowledge_workspace_saved_title : m.knowledge_private_destination_parent)({}, options)}
+          </dt>
           <dd>
             <span aria-hidden className="me-2 text-muted-foreground">
               /
@@ -196,7 +192,11 @@ export function KnowledgeDestinationReview({
             locale={locale}
           />
           {documentId && (
-            <KnowledgeIdentity label={m.knowledge_private_document_id({}, options)} value={documentId} locale={locale} />
+            <KnowledgeIdentity
+              label={m.knowledge_private_document_id({}, options)}
+              value={documentId}
+              locale={locale}
+            />
           )}
           {sourceRevisionId && (
             <KnowledgeIdentity

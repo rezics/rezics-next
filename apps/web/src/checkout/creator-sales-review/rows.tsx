@@ -49,53 +49,45 @@ export function CreatorSalesReviewRows({ sales, locale, reading, comparable }: P
             forceOverlay={reading.selectedId === sale.orderId}
             className="@container/sale min-w-0 space-y-3 py-4"
           >
-            <div
-              id={`sale-summary-${sale.orderId}`}
-              className="grid min-w-0 gap-2 @min-[34rem]/sale:grid-cols-[minmax(0,1fr)_minmax(10rem,35%)] @min-[34rem]/sale:gap-6"
-            >
-              <div className="min-w-0 space-y-2">
-                <h2 className="line-clamp-3 whitespace-pre-wrap text-lg leading-snug font-semibold wrap-anywhere">
-                  {sale.title}
-                </h2>
-                <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-                  <dt className="sr-only">{m.orders_status_label()}</dt>
-                  <dd className="font-medium">{status}</dd>
-                  <dt className="sr-only">{m.order_ordered_at()}</dt>
-                  <dd className="text-muted-foreground tabular-nums">
-                    <time dateTime={sale.createdAt}>{time}</time>
-                  </dd>
-                  {matches && (
-                    <>
-                      <dt className="sr-only">{m.creator_sales_reference()}</dt>
-                      <dd>
-                        <ResourceIdentifier label={m.creator_sales_reference()} value={sale.orderId} peers={matches} />
-                      </dd>
-                    </>
-                  )}
-                </dl>
-              </div>
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 @min-[34rem]/sale:block @min-[34rem]/sale:text-end">
-                <p className="text-base font-semibold wrap-anywhere tabular-nums">
-                  <span className="sr-only">{m.creator_sale_unit_price()} </span>
-                  <span>{amount}</span>{' '}
-                  {sale.moneyUnit && <span className="text-sm">{sale.currency.toUpperCase()}</span>}
-                </p>
-                <p className="text-sm text-muted-foreground">{tax}</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                disabled={!reading.sourceIsCurrent()}
-                variant="outline"
-                className="ui-control"
-                id={`inspect-sale-${sale.orderId}`}
-                aria-describedby={`sale-summary-${sale.orderId}`}
-                aria-expanded={reading.selectedId === sale.orderId}
-                aria-controls={reading.selectedId === sale.orderId ? 'creator-sale-inspection' : undefined}
-                onClick={(event) => reading.select(sale.orderId, event.currentTarget)}
+            <div className="grid min-w-0 items-center gap-2 @min-[38rem]/sale:grid-cols-[minmax(0,1fr)_auto]">
+              <div
+                id={`sale-summary-${sale.orderId}`}
+                className="grid min-w-0 gap-2 @min-[34rem]/sale:grid-cols-[minmax(0,1fr)_minmax(10rem,35%)] @min-[34rem]/sale:gap-6"
               >
-                {m.creator_sale_inspect()}
-              </Button>
+                <div className="min-w-0 space-y-2">
+                  <h2 className="line-clamp-3 whitespace-pre-wrap text-lg leading-snug font-semibold wrap-anywhere">
+                    {sale.title}
+                  </h2>
+                  <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                    <dt className="sr-only">{m.orders_status_label()}</dt>
+                    <dd className="font-medium">{status}</dd>
+                    <dt className="sr-only">{m.order_ordered_at()}</dt>
+                    <dd className="text-muted-foreground tabular-nums">
+                      <time dateTime={sale.createdAt}>{time}</time>
+                    </dd>
+                    {matches && (
+                      <>
+                        <dt className="sr-only">{m.creator_sales_reference()}</dt>
+                        <dd>
+                          <ResourceIdentifier
+                            label={m.creator_sales_reference()}
+                            value={sale.orderId}
+                            peers={matches}
+                          />
+                        </dd>
+                      </>
+                    )}
+                  </dl>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 @min-[34rem]/sale:block @min-[34rem]/sale:text-end">
+                  <p className="text-base font-semibold wrap-anywhere tabular-nums">
+                    <span className="sr-only">{m.creator_sale_unit_price()} </span>
+                    <span>{amount}</span>{' '}
+                    {sale.moneyUnit && <span className="text-sm">{sale.currency.toUpperCase()}</span>}
+                  </p>
+                  <p className="text-sm text-muted-foreground">{tax}</p>
+                </div>
+              </div>
               {comparable && (
                 <label className="inline-flex min-h-10 min-w-0 cursor-pointer items-center gap-3 text-sm">
                   <Checkbox
@@ -108,8 +100,25 @@ export function CreatorSalesReviewRows({ sales, locale, reading, comparable }: P
                 </label>
               )}
             </div>
+            <Button
+              disabled={!reading.sourceIsCurrent()}
+              variant="outline"
+              className="ui-control w-full justify-start"
+              id={`inspect-sale-${sale.orderId}`}
+              aria-describedby={
+                `sale-summary-${sale.orderId}` +
+                (reading.selectedId === sale.orderId ? ' sale-inspection-position' : '')
+              }
+              aria-expanded={reading.selectedId === sale.orderId}
+              aria-controls={reading.selectedId === sale.orderId ? 'creator-sale-inspection' : undefined}
+              onClick={(event) => reading.select(sale.orderId, event.currentTarget)}
+            >
+              {m.creator_sale_inspect()}
+            </Button>
             {reading.selectedId === sale.orderId && (
-              <p className="text-sm text-muted-foreground xl:hidden">{m.creator_review_inspection_below()}</p>
+              <p className="sr-only" id="sale-inspection-position">
+                {m.creator_review_inspection_below()}
+              </p>
             )}
           </ListRow>
         );

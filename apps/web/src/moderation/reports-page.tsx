@@ -10,7 +10,7 @@ import { DEFAULT_REPORT_SELECTION, type ReportSelection, type ReportReadState } 
 import { useSession } from '../session/query';
 import { moderationEvidence } from './target-context';
 import { m } from '../paraglide/messages.js';
-import { csrfHeaders } from '../threads/composer';
+import { csrfHeaders } from '../session/browser-state';
 import { actionOnReport } from './actions';
 import { BoardReportQueue, type ReportQueueAction } from './board-report-queue';
 import type { Report, ReportedRevision, ResolvedReportTarget } from './reports-read';

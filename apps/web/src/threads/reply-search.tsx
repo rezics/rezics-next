@@ -218,7 +218,7 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
         aria-label={m.gapreplysearch_title()}
         aria-controls={id + '-form'}
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         <SearchIcon aria-hidden />
       </Button>
@@ -282,7 +282,10 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
         )}
       </form>
       {open && (
-        <div className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(55dvh,28rem)] space-y-2 overflow-y-auto overscroll-contain rounded-xl border bg-popover p-3 text-sm text-popover-foreground shadow-lg">
+        <div
+          data-reply-results=""
+          className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(55dvh,28rem)] space-y-2 overflow-y-auto overscroll-contain rounded-xl border bg-popover p-3 text-sm text-popover-foreground shadow-lg"
+        >
           {results}
         </div>
       )}

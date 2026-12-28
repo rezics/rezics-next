@@ -278,6 +278,19 @@ function installFixture(scenario: Scenario = 'default') {
     }
     if (request.method === 'GET') {
       if (
+        scenario === 'discover' &&
+        pathname === `/v1/accounts/${reviewer}/threads` &&
+        request.headers.has('authorization') &&
+        searchParams.get('kind') === 'review' &&
+        searchParams.get('reviewSubjectId') === workId &&
+        !searchParams.has('reviewPlaceId')
+      ) {
+        const next = 'reviews/next+==';
+        if (!searchParams.has('cursor')) return Response.json({ threads: [], next });
+        if (searchParams.get('cursor') !== next) return new Response(null, { status: 400 });
+        return Response.json({ threads: [thread], next: null });
+      }
+      if (
         pathname === `/v1/subjects/${workId}/threads` &&
         searchParams.get('place') === thread.placeId &&
         searchParams.get('kind') === 'review'
@@ -610,13 +623,18 @@ export const IncludeRealmScores: Story = {
     const other = await ui.findByRole('button', { name: m.review_rating_cite_others() });
     for (const question of questions) {
       await userEvent.click(other);
-      await chooseSelectOptionByName(ui.getByRole('combobox', { name: m.review_rating_source() }), question.realmLabel);
-      await ui.findByText(question.label, { exact: true });
-      await expect(ui.queryByRole('combobox', { name: m.home_question_label() })).not.toBeInTheDocument();
-      const cite = await ui.findByRole('button', { name: m.review_rating_cite({ units: `${question.units}/10` }) });
+      const screen = within(canvasElement.ownerDocument.body);
+      const picker = within(await screen.findByRole('dialog', { name: m.review_rating_cite_others() }));
+      await chooseSelectOptionByName(
+        await picker.findByRole('combobox', { name: m.review_rating_source() }),
+        question.realmLabel,
+      );
+      await picker.findByText(question.label, { exact: true });
+      await expect(picker.queryByRole('combobox', { name: m.home_question_label() })).not.toBeInTheDocument();
+      const cite = await picker.findByRole('button', { name: m.review_rating_cite({ units: `${question.units}/10` }) });
       await userEvent.click(cite);
       await waitFor(() => expect(selectedRow(canvasElement, question.label).getByRole('button')).toBeEnabled());
-      await expect(ui.queryByRole('combobox', { name: m.review_rating_source() })).toBeNull();
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: m.review_rating_cite_others() })).toBeNull());
       await waitFor(() => expect(selectedRow(canvasElement, question.label).getByText(question.label)).toHaveFocus());
     }
     await userEvent.click(selectedRow(canvasElement, questions[0].label).getByRole('button'));
@@ -728,11 +746,17 @@ export const ChangeDraftCitations: Story = {
     await expect(published.getByText(units)).toBeVisible();
     await expect(body).toHaveTextContent(initialText);
     await userEvent.click(choose);
-    const source = draft.getByRole('combobox', { name: m.review_rating_source() });
+    const picker = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.review_rating_choose() }),
+    );
+    const source = await picker.findByRole('combobox', { name: m.review_rating_source() });
+    picker.getByRole('button', { name: m.post_sections_close() }).focus();
     await userEvent.tab();
+    // The phone sheet includes a keyboard scroll stop before the picker.
+    if (canvasElement.ownerDocument.activeElement?.matches('[data-slot="bottom-sheet-body"]')) await userEvent.tab();
     await expect(source).toHaveFocus();
     await chooseSelectOptionByName(source, pacing.realmLabel);
-    await expect(await draft.findByRole('button', { name: m.review_rating_cite({ units: '6/10' }) })).toBeEnabled();
+    await expect(await picker.findByRole('button', { name: m.review_rating_cite({ units: '6/10' }) })).toBeEnabled();
     await expect(revision).toBeUndefined();
   },
 };
@@ -782,13 +806,15 @@ export const LargeRatingDirectories: Story = {
     const draft = await canvas.findByRole('group', { name: m.review_rating_draft() });
     await userEvent.click(within(draft).getByRole('button', { name: m.review_rating_choose() }));
     await chooseSelectOptionByName(
-      within(draft).getByRole('combobox', { name: m.review_rating_source() }),
+      await within(canvasElement.ownerDocument.body).findByRole('combobox', { name: m.review_rating_source() }),
       questions[0].realmLabel,
     );
-    const controls = await within(draft).findByRole('group', { name: m.home_question_label() });
+    const controls = await within(canvasElement.ownerDocument.body).findByRole('group', {
+      name: m.home_question_label(),
+    });
     await within(controls).findByRole('button', { name: m.threads_next_page() });
     await canvasElement.ownerDocument.fonts.ready;
-    draft.scrollIntoView({ block: 'center', behavior: 'instant' });
+    controls.scrollIntoView({ block: 'center', behavior: 'instant' });
   },
 };
 
@@ -796,9 +822,9 @@ export const LargeRatingDirectoryPagination: Story = {
   tags: ['!dev', 'interaction'],
   render: () => <ReviewStory scenario="large" />,
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
+    const view = within(canvasElement.ownerDocument.body);
     await userEvent.click(await view.findByRole('button', { name: m.review_rating_cite_others() }));
-    const source = view.getByRole('combobox', { name: m.review_rating_source() });
+    const source = await view.findByRole('combobox', { name: m.review_rating_source() });
     const question = view.getByRole('combobox', { name: m.home_question_label() });
     const firstRealm = manyRealms[0]!;
     const firstQuestion = manyQuestions[0]!;
@@ -854,31 +880,89 @@ export const LargeRatingDirectoryPagination: Story = {
     await userEvent.type(search, 'Character de{Enter}');
     await chooseSelectOptionByName(view.getByRole('combobox', { name: m.home_question_label() }), /lead character/);
     await userEvent.click(await view.findByRole('button', { name: m.review_rating_cite({ units: '8/10' }) }));
-    await expect(selectedRow(canvasElement, questions[0].label).getByText('8/10')).toBeVisible();
+    await waitFor(() => expect(selectedRow(canvasElement, questions[0].label).getByText('8/10')).toBeVisible());
   },
 };
 
 export const FindReviewTheme: Story = {
   name: 'Find a theme beyond the six leading Concepts',
   render: () => <ReviewStory scenario="discover" />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-review-theme]')).toHaveLength(6), {
+      timeout: 10_000,
+    });
+  },
   parameters: {
     docs: {
       description: {
         story:
-          'Find a theme and search for Memory. Choose Search all matches, then Next page. The ninth Memory matches this review. Paste 019384da-715b-7000-8001-000000002038 to try a different Memory with no reviews.',
+          'Open Filters, choose Find a theme and search for Memory. Choose Search all matches, then Next page. The ninth Memory matches this review. Paste 019384da-715b-7000-8001-000000002038 to try a different Memory with no reviews.',
       },
     },
   },
 };
 
+export const PersonalReviewContinuation: Story = {
+  name: 'Interaction · keep the sole result on a later page selectable',
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory scenario="discover" />,
+  play: async ({ canvasElement }) => {
+    const name = m.thread_review_mine();
+    const trigger = await within(canvasElement).findByRole('button', { name }, { timeout: 10_000 });
+    await userEvent.click(trigger);
+    const chooser = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
+    await userEvent.click(await chooser.findByRole('button', { name: m.threads_next_page() }));
+    const review = await chooser.findByRole('link', { name: new RegExp(reviewTitle) });
+    await expect(review).toHaveTextContent(questions[1].realmLabel);
+    const address = new URL(review.getAttribute('href')!, window.location.origin);
+    await expect(address.searchParams.get('subjectReturn')).toContain('q=conversations');
+    await userEvent.click(review);
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { level: 1, name: reviewTitle }, { timeout: 10_000 });
+    window.history.back();
+    await waitFor(() => expect(canvas.getByRole('button', { name })).toHaveFocus(), { timeout: 10_000 });
+  },
+};
+
+async function openReviewFilters(canvasElement: HTMLElement) {
+  const toolbar = canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!;
+  const name = m.search_filters();
+  await userEvent.click(await within(toolbar).findByRole('button', { name }));
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name });
+  return within(dialog);
+}
+
+export const ChangeQuestionSource: Story = {
+  name: 'Interaction · change the question source without leaving Filters',
+  tags: ['!dev', 'interaction'],
+  render: () => <ReviewStory scenario="discover" />,
+  play: async ({ canvasElement }) => {
+    const trigger = await within(canvasElement).findByRole('button', { name: m.search_filters() }, { timeout: 10_000 });
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-review-criterion]')).toHaveTextContent(questions[0].label),
+    );
+    const filters = await openReviewFilters(canvasElement);
+    const change = await filters.findByRole('button', { name: m.realm_publication_change() });
+    await userEvent.click(change);
+    const source = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.review_rating_source() }),
+    );
+    await chooseSelectOptionByName(
+      await source.findByRole('combobox', { name: m.realms_heading() }),
+      questions[1].realmLabel,
+    );
+    await userEvent.click(await source.findByRole('button', { name: m.home_realm_select() }));
+    await expect(await filters.findByRole('link', { name: new RegExp(questions[1].label) })).toBeVisible();
+    await waitFor(() => expect(change).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(canvasElement.querySelector('[data-review-criterion]')).toHaveTextContent(questions[0].label);
+  },
+};
+
 async function openThemeSearch(canvasElement: HTMLElement) {
-  const summary = await within(canvasElement).findByText(
-    m.review_theme_find(),
-    { selector: 'summary' },
-    { timeout: 10_000 },
-  );
-  await userEvent.click(summary);
-  const panel = within(summary.closest('details')!);
+  const panel = await openReviewFilters(canvasElement);
+  await userEvent.click(await panel.findByRole('tab', { name: m.review_theme_find() }));
   const input = await panel.findByRole('combobox', { name: m.review_theme_find() });
   await waitFor(() => expect(input).toHaveFocus());
   return { panel, input };
@@ -897,7 +981,9 @@ async function selectedMemory(canvasElement: HTMLElement, id: string, rating: Re
         sort: 'oldest',
         ...rating,
       });
-      expect(canvasElement.querySelector('[data-slot="review-theme-search"] [role="combobox"]')).toBeNull();
+      expect(
+        canvasElement.ownerDocument.querySelector('[data-slot="review-theme-search"] [role="combobox"]'),
+      ).toBeNull();
       return clear;
     },
     { timeout: 10_000 },
@@ -988,9 +1074,7 @@ export const EmptySecondaryCriterion: Story = {
     const canvas = within(canvasElement);
     const chip = () => canvasElement.querySelector<HTMLAnchorElement>('[data-review-criterion]')!;
     async function choose(meaning: RegExp) {
-      const summary = canvasElement.querySelector<HTMLElement>('[data-review-criteria]')!;
-      await userEvent.click(summary);
-      const filters = within(summary.closest('details')!);
+      const filters = await openReviewFilters(canvasElement);
       const search = await filters.findByRole('textbox', { name: m.rating_personal_prefix() });
       await userEvent.clear(search);
       await userEvent.type(search, 'Character de{Enter}');
@@ -1021,14 +1105,15 @@ export const RefusedSecondaryCriterion: Story = {
     await waitFor(() => expect(refusedLabel).toBe(true), { timeout: 10_000 });
     const result = await canvas.findByRole('link', { name: reviewTitle });
     await expect(result.closest('article')!).toHaveTextContent(recordedUnits(questions[0].units, getLocale()));
-    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-review-criteria]')!);
-    await canvas.findByRole('link', { name: manyQuestions[0]!.label });
+    const filters = await openReviewFilters(canvasElement);
+    await filters.findByRole('link', { name: manyQuestions[0]!.label });
     const clear = canvasElement.querySelector<HTMLAnchorElement>('[data-review-criterion]')!;
     await expect(clear).toHaveTextContent(m.subject_book_review_filtered());
     await expect(clear.search).not.toContain('ratingQuestionId');
     await expect(clear.search).toContain('reviewPlace=' + questions[1].realmId);
-    await expect(canvasElement).not.toHaveTextContent(questions[0].label);
-    await expect(canvasElement).not.toHaveTextContent(questions[0].realmLabel);
-    await expect(canvasElement).not.toHaveTextContent(/lead character/);
+    const body = canvasElement.ownerDocument.body;
+    await expect(body).not.toHaveTextContent(questions[0].label);
+    await expect(body).not.toHaveTextContent(questions[0].realmLabel);
+    await expect(body).not.toHaveTextContent(/lead character/);
   },
 };

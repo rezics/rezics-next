@@ -1,4 +1,4 @@
-import { developerReturn, readingStepUpReturn } from '@rezics/auth-contract';
+import { developerReturn, readingStepUpReturn, signInPageBounds, signInPageQueryFits } from '@rezics/auth-contract';
 export type SignInPageViewer = { kind: 'signed-out' } | { kind: 'signed-in'; account_id: string; email: string | null };
 
 export type SignInPage = {
@@ -6,9 +6,6 @@ export type SignInPage = {
   viewer: SignInPageViewer;
   continuation: { href: string; requires_sign_in: boolean };
 };
-
-export const SIGN_IN_PAGE_QUERY_LIMIT_BYTES = 4096;
-export const SIGN_IN_PAGE_RESPONSE_LIMIT_BYTES = 16384;
 
 const methods = Object.freeze({ password: true as const, passkey: true as const });
 const authorizationDrop = ['sig', 'exp', 'prompt', 'return_to'] as const;
@@ -28,7 +25,7 @@ const encoder = new TextEncoder();
  * from the current native session, and the return target remains a local hint.
  */
 export function signInPage(query: string, origin: string, viewer: SignInPageViewer): SignInPage | null {
-  if (encoder.encode(query).byteLength > SIGN_IN_PAGE_QUERY_LIMIT_BYTES) return null;
+  if (!signInPageQueryFits(query)) return null;
   const parameters = new URLSearchParams(query);
   const returns = parameters.getAll('return_to');
   const returnTo = returns.length === 1 ? returns[0]! : null;
@@ -62,12 +59,13 @@ export function signInPage(query: string, origin: string, viewer: SignInPageView
     href = localReturnPath(returnTo ?? '');
   }
 
+  if (encoder.encode(href).byteLength > signInPageBounds.continuationBytes) return null;
   const page: SignInPage = {
     methods,
     viewer,
     continuation: { href, requires_sign_in: requiresSignIn },
   };
-  return encoder.encode(JSON.stringify(page)).byteLength <= SIGN_IN_PAGE_RESPONSE_LIMIT_BYTES ? page : null;
+  return encoder.encode(JSON.stringify(page)).byteLength <= signInPageBounds.responseBytes ? page : null;
 }
 
 function localReturnPath(returnTo: string): string {

@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 import type { FeedPage } from '@rezics/client';
 import type { Page } from 'playwright';
-import { homeFeedDestination } from '../../src/features/pages/home-feed-destination.ts';
+import { homeFeedDestination } from '../../src/features/feed/home-feed-destination.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { threadLocation } from '../../src/threads/thread-href.ts';
 import { publishCharacterThread, type ReadingFixture } from './linked-reading-fixture.ts';

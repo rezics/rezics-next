@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { PassageNavigation } from './passage-navigation.tsx';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { location, PassageView } from './comparison-text.tsx';
 import { WholeText } from './whole-text.tsx';
 import { reviewedDraft, type Choice, type ReviewedDraft } from './reviewed-draft.ts';
@@ -188,6 +189,7 @@ export function ComparisonDialog({
   function navigate(event: KeyboardEvent) {
     if (
       (!selected && !draft) ||
+      !event.currentTarget.contains(event.target as Node) ||
       blocked ||
       checking ||
       event.nativeEvent.isComposing ||
@@ -385,20 +387,24 @@ export function ComparisonDialog({
             {selected && interactive && (
               <div className="flex flex-wrap items-center justify-between gap-1">
                 {selected.changed === 'both' && selected.saved && (
-                  <details key={position} className="min-w-0 text-sm open:basis-full">
-                    <summary className="ui-touch-target min-h-8 cursor-pointer content-center font-semibold focus-visible:outline-ring">
+                  <Popover key={position}>
+                    <PopoverTrigger render={<Button className="ui-control-sm" variant="ghost" size="sm" />}>
                       Last saved · {location(selected.saved, saved.length)}
-                    </summary>
-                    <pre
-                      tabIndex={0}
+                      <ChevronDown aria-hidden />
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="start"
+                      side="top"
                       aria-label="Last saved"
-                      className="max-h-24 overflow-auto rounded-lg bg-muted/50 p-2 wrap-anywhere whitespace-pre-wrap focus-visible:outline-ring"
+                      className="w-[min(32rem,calc(100vw-2rem))] max-h-[min(40dvh,var(--available-height))] overflow-auto overscroll-contain"
                     >
-                      {selected.saved.count
-                        ? saved.slice(selected.saved.from, selected.saved.to).replace(/\r(?!\n)/g, '\n')
-                        : 'No text here'}
-                    </pre>
-                  </details>
+                      <pre className="wrap-anywhere whitespace-pre-wrap">
+                        {selected.saved.count
+                          ? saved.slice(selected.saved.from, selected.saved.to).replace(/\r(?!\n)/g, '\n')
+                          : 'No text here'}
+                      </pre>
+                    </PopoverContent>
+                  </Popover>
                 )}
                 <p role="status" className="text-sm font-medium tabular-nums">
                   {choices.size} of {changes.length} chosen

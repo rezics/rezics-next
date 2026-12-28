@@ -1,4 +1,4 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, useSyncExternalStore } from 'react';
@@ -30,15 +30,18 @@ export function BenchmarkUsage({ accountId }: { accountId: string }) {
 type Session = { accountId: string; observationId: number };
 
 function SessionUsage(session: Session) {
-  const [open, setOpen] = useState(false);
   return (
-    <NativeDisclosure
-      className="open:basis-full"
-      label={m.benchmark_usage_title()}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      {open && <UsagePage {...session} />}
-    </NativeDisclosure>
+    <Dialog>
+      <DialogTrigger
+        render={<Button type="button" variant="ghost" className="ui-control-sm h-auto max-w-full whitespace-normal" />}
+      >
+        {m.benchmark_usage_title()}
+      </DialogTrigger>
+      <DialogContent className="@container gap-3 sm:max-w-4xl">
+        <DialogTitle>{m.benchmark_usage_title()}</DialogTitle>
+        <UsagePage {...session} />
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -78,13 +81,7 @@ function UsagePage({ accountId, observationId }: Session) {
             </Button>
           )}
           {page && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={read.isFetching}
-              onClick={reload}
-            >
+            <Button type="button" size="sm" variant="outline" disabled={read.isFetching} onClick={reload}>
               {m.economy_refresh()}
             </Button>
           )}
@@ -99,13 +96,7 @@ function UsagePage({ accountId, observationId }: Session) {
               ? m.benchmark_denied()
               : m.benchmark_usage_error()}
           </p>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={read.isFetching}
-            onClick={reload}
-          >
+          <Button type="button" size="sm" variant="outline" disabled={read.isFetching} onClick={reload}>
             {m.knowledge_retry()}
           </Button>
         </div>
@@ -126,11 +117,7 @@ function UsageDays({ days }: Pick<BenchmarkUsagePage, 'days'>) {
   const count = new Intl.NumberFormat(locale);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   return (
-    <ul
-      className="max-h-[min(32rem,60dvh)] min-w-0 divide-y overflow-auto overscroll-contain border-y pe-2 tabular-nums"
-      tabIndex={0}
-      aria-label={m.benchmark_usage_title()}
-    >
+    <ul className="min-w-0 divide-y border-y tabular-nums" aria-label={m.benchmark_usage_title()}>
       {days.map((day) => (
         <li
           key={day.day}

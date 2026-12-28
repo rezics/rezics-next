@@ -110,8 +110,8 @@ export const DomainAnnotations: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const textbox = canvas.getByRole('textbox', { name: 'Annotated document' });
-    await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
     await selectEditorText(textbox, '漢字');
+    await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Ruby annotation' }));
     let dialog = within(await screen.findByRole('dialog', { name: 'Ruby annotation' }));
     await userEvent.type(dialog.getByRole('textbox', { name: 'Reading' }), 'かんじ');
@@ -132,11 +132,14 @@ export const DomainAnnotations: Story = {
     });
 
     await userEvent.click(textbox.querySelector('ruby [data-ruby-base]')!);
+    await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Ruby annotation' }));
     dialog = within(await screen.findByRole('dialog', { name: 'Ruby annotation' }));
     await userEvent.click(dialog.getByRole('button', { name: 'Remove ruby annotation' }));
     await waitFor(() => expect(nodes(annotations.latest.current, 'ruby')).toHaveLength(0));
     await selectEditorText(textbox, '漢字');
+    const more = canvas.getByRole('button', { name: 'More tools' });
+    if (more.getAttribute('aria-expanded') !== 'true') await userEvent.click(more);
     await userEvent.click(canvas.getByRole('button', { name: 'Language and direction' }));
     dialog = within(await screen.findByRole('dialog', { name: 'Language and direction' }));
     await userEvent.type(dialog.getByRole('textbox', { name: 'Language tag' }), 'zh-Hant-TW');
@@ -160,11 +163,12 @@ export const DomainAnnotations: Story = {
     );
 
     await placeEditorCaret(textbox, textbox.querySelector('p')!);
+    await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Footnote' }));
     dialog = within(await screen.findByRole('dialog', { name: 'Footnote' }));
     const label = dialog.getByRole('combobox', { name: 'Footnote label' });
     await userEvent.clear(label);
-    await userEvent.type(label, 'Source-1');
+    await userEvent.paste('Source-1');
     expect(dialog.getByText('This label reuses an existing footnote.')).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(nodes(annotations.latest.current, 'footnoteReference')).toHaveLength(1));
@@ -184,8 +188,8 @@ export const StaleAnnotationTarget: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const textbox = canvas.getByRole('textbox', { name: 'Annotated document' });
-    await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
     await selectEditorText(textbox, '漢字');
+    await userEvent.click(canvas.getByRole('button', { name: 'More tools' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Ruby annotation' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Ruby annotation' }));
     await userEvent.type(dialog.getByRole('textbox', { name: 'Reading' }), 'stale draft');

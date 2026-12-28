@@ -26,7 +26,8 @@ import {
 } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { NativeCollectionWork } from './collection-native-work.ts';
-import { scopeAllowance, zeroScopeWork } from '../search/scope-execution.ts';
+import { scopeAllowance } from '../search/scope-work.ts';
+import { zeroScopeWork } from '../search/contract/index.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -56,7 +57,7 @@ import {
   readCollectionPublicationStagingSeal,
   type CollectionPublicationSearch,
 } from './collection-publication-staging.ts';
-import { collectionPublicationScopeRuntime } from '../search/work.ts';
+import { collectionPublicationScopeRuntime } from '../search/scope-runtime.ts';
 import outputInventoryQuery from './collection-publication-final-output-inventory.sql';
 import outputCommitQuery from './collection-publication-final-output-commit.sql';
 import completeEpisodeQuery from './collection-publication-final-episode-complete.sql';

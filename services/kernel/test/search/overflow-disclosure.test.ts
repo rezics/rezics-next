@@ -3,13 +3,12 @@ import type { FilterDocument, FilterQualifier } from '@rezics/filter';
 import { checkHits, type FactClause, type Hit } from '../../src/search/disclosure/check.ts';
 import { compileFilter } from '../../src/search/filter.ts';
 import {
-  MAX_RELATION_FACET_PROBES,
-  MAX_RELATION_FACET_VALUES,
   subjectPartition,
   type IndexedSubject,
   type RelationFacetProbe,
   type SubjectSource,
 } from '../../src/search/source.ts';
+import { MAX_RELATION_FACET_PROBES, MAX_RELATION_FACET_VALUES } from '../../src/search/subject-candidates.ts';
 import { createFakeSource } from './support/fake-source.ts';
 
 const id = (n: number, route = '00a0') => `018f0000-0000-7000-8000-${route}${String(n).padStart(8, '0')}`;

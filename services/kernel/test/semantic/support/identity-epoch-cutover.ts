@@ -606,7 +606,7 @@ export async function interruptNativeStatement<T>(f: EpochFixture, pattern: RegE
 export async function installIdentityEpochPublication(f: Pick<EpochFixture, 'pool'>) {
   const { startWorker } = await import('../../../src/worker.ts');
   const { workerTestEnv } = await import('../../support/worker-env.ts');
-  const { readSearchConfig } = await import('../../../src/search/work.ts');
+  const { readSearchConfig } = await import('../../../src/search/config.ts');
   const { createOpenSearch } = await import('../../../src/search/opensearch.ts');
   const { createSubjectIndex } = await import('../../../src/search/indices.ts');
   const databaseUrl = f.pool.options.connectionString;

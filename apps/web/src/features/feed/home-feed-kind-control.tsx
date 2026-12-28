@@ -6,7 +6,7 @@ import { DefinitionMeaning } from '../catalogue/definition-meaning';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { HomeFilterDialogContext } from './home-feed-controls';
-import { homeKindChoice, type createHomeKindChoices, type HomeKindChoice } from './home-feed-kinds';
+import { homeKindChoice, type createHomeKindChoices, type HomeKindChoice } from '../pages/home-feed-kinds';
 
 type Choices = ReturnType<typeof createHomeKindChoices>;
 export function HomeFeedKindControl({

@@ -7,7 +7,7 @@ import {
   type PublishedConversation,
 } from '@rezics/document/conversation';
 import { useNavigate } from '@tanstack/react-router';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Menu } from '@rezics/ui/menu';
 import { ExternalLink, LockKeyhole, BookOpen } from 'lucide-react';
 import { PageHeading } from '../shell/page-heading';
 import { CopyLink } from '../media/copy-link';
@@ -262,24 +262,35 @@ function Workspace({ viewer, draft, initial, landing, imported, warning, withdra
                     {saved || textOnly ? m.conversation_txt_choose() : m.conversation_prepare()}
                   </Button>
                   {!stale && !branch && (
-                    <NativeDisclosure label={m.report_more()}>
-                      <div className={row}>
-                        <ExportConversation privateCopy conversation={conversation} />
-                        {saved && !published && (
-                          <Button
-                            type="button"
-                            disabled={locked || dirty}
-                            variant="ghost"
-                            onClick={() => {
-                              reset();
-                              setMode('discard');
-                            }}
-                          >
-                            {m.conversation_discard()}
-                          </Button>
-                        )}
-                      </div>
-                    </NativeDisclosure>
+                    <Menu
+                      title={m.report_more()}
+                      trigger={
+                        <Button type="button" variant="ghost" disabled={locked}>
+                          {m.report_more()}
+                        </Button>
+                      }
+                      content={(close) => (
+                        <fieldset disabled={locked}>
+                          <div className={row}>
+                            <ExportConversation privateCopy conversation={conversation} />
+                            {saved && !published && (
+                              <Button
+                                type="button"
+                                disabled={locked || dirty}
+                                variant="ghost"
+                                onClick={() => {
+                                  close();
+                                  reset();
+                                  setMode('discard');
+                                }}
+                              >
+                                {m.conversation_discard()}
+                              </Button>
+                            )}
+                          </div>
+                        </fieldset>
+                      )}
+                    />
                   )}
                 </div>
                 {published && !stale && !branch && (

@@ -15,7 +15,7 @@ import { feedConversationActivity } from '../../threads/activity';
 import { subjectUrlForView } from '../../subject/subject-href';
 import { threadCommentsHref } from '../../threads/thread-href';
 import type { ReactionCommandRecovery } from '../../threads/contract/reaction-recovery';
-import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
+import { homeFeedDestination, homeFeedTitle } from './home-feed-destination';
 import type { FeedItem, FeedPage } from '../pages/home-feed-read';
 import { FeedActionBar, type FeedActionBarProps } from './action-bar';
 import { homeFeedReaction, homeFeedReactionStatus, homeNativeReactionAdviceInstalled } from './home-feed-reaction';

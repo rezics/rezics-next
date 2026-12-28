@@ -241,12 +241,12 @@ export function ComparisonTable(props: Props) {
           <Button
             type="button"
             className="ui-control-sm"
-            variant="outline"
-            aria-expanded={sources}
+            variant={sources ? 'secondary' : 'outline'}
+            aria-pressed={sources}
             aria-controls={table}
             onClick={() => showSources(!sources)}
           >
-            {sources ? m.screen_episode_reader_hide_evidence({}, o) : m.screen_episode_reader_inspect({}, o)}
+            {m.screen_episode_reader_inspect({}, o)}
           </Button>
         )}
       </div>

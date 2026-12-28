@@ -353,12 +353,15 @@ export const OrderStars: Story = {
     const panel = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_customize() });
     const stars = within(within(panel).getByRole('group', { name: m.sidebar_starred() }));
     await userEvent.click(stars.getByRole('button', { name: m.sidebar_star_manage() }));
-    const second = stars.getByRole('group', { name: 'Weekend projects' });
+    const shortcutsDialog = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_star_manage() }),
+    );
+    const second = shortcutsDialog.getByRole('group', { name: 'Weekend projects' });
     within(second)
       .getByRole('button', { name: m.editor_preferences_move_up() + ' · Weekend projects' })
       .focus();
     await userEvent.keyboard('{Enter}');
-    await expect(stars.getAllByRole('group')[0]).toBe(second);
+    await expect(shortcutsDialog.getAllByRole('group')[0]).toBe(second);
     await expect(second).toHaveFocus();
     await expect(readingPageFixture()!.current().sidebar).toMatchObject({
       favorites: shortcuts,
@@ -384,20 +387,26 @@ export const PersonalSections: Story = {
     const panel = await customize();
     const stars = within(panel.getByRole('group', { name: m.sidebar_starred() }));
     await userEvent.click(stars.getByRole('button', { name: m.sidebar_star_manage() }));
+    const manage = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.sidebar_star_manage(),
+    });
     await userEvent.click(
-      within(stars.getByRole('group', { name: m.library_subject_unavailable() })).getByRole('button', {
+      within(within(manage).getByRole('group', { name: m.library_subject_unavailable() })).getByRole('button', {
         name: m.sidebar_unstar() + ' · ' + m.library_subject_unavailable(),
       }),
     );
-    await userEvent.click(panel.getByRole('button', { name: m.editor_preferences_reset() }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await panel.findByRole('button', { name: m.editor_preferences_reset() }));
     await userEvent.click(panel.getByRole('checkbox', { name: m.following_kind_subject() }));
     await userEvent.type(panel.getByRole('textbox', { name: m.sidebar_section_name() }), 'Weekend');
     await userEvent.click(panel.getByRole('button', { name: m.sidebar_new() }));
-    const section = panel.getByRole('group', { name: 'Weekend' });
-    const editor = within(section);
+    const editor = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_options() + ' · Weekend' }),
+    );
     await userEvent.type(editor.getByRole('textbox', { name: m.sidebar_link_name() }), 'Browse this weekend');
     await userEvent.click(editor.getByRole('button', { name: m.sidebar_add_link() }));
-    await userEvent.click(panel.getByRole('button', { name: m.library_subject_save() }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await panel.findByRole('button', { name: m.library_subject_save() }));
     await expect(await rail.findByRole('link', { name: 'Browse this weekend' })).toHaveAttribute(
       'href',
       `/${getLocale()}${zonePath}`,

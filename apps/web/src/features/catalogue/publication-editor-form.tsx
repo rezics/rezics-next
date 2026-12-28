@@ -3,7 +3,7 @@ import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-l
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { AnchoredDisclosure } from '../anchored-disclosure';
 import { metaText } from '@rezics/ui/meta-line';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -763,9 +763,9 @@ function PublicationEditorLive({
           {read && (
             <>
               {currentProfile && !reviewing && (
-                <div className="flex flex-wrap items-center gap-x-5 border-b border-border pb-2 text-sm">
+                <div className="relative flex flex-wrap items-center gap-x-5 border-b border-border pb-2 text-sm">
                   {directBook && searchBooks && !locked && (
-                    <NativeDisclosure className="min-w-0 open:w-full" label={m.publication_change_work({}, o)}>
+                    <AnchoredDisclosure label={m.publication_change_work({}, o)}>
                       <PublicationBookPicker
                         inputId={changeWorkId}
                         work={work}
@@ -773,7 +773,7 @@ function PublicationEditorLive({
                         search={searchBooks}
                         onNavigate={onNavigate}
                       />
-                    </NativeDisclosure>
+                    </AnchoredDisclosure>
                   )}
                   <a
                     href={discoverySearchHref(locale, {
@@ -790,10 +790,10 @@ function PublicationEditorLive({
                     {m.publication_search({}, o)}
                     <ExternalLink aria-hidden className="size-3.5 shrink-0" />
                   </a>
-                  <NativeDisclosure className="open:w-full" label={m.rw_works_scope({}, o)}>
+                  <AnchoredDisclosure label={m.rw_works_scope({}, o)}>
                     <p>{m.publication_duplicate({}, o)}</p>
                     <p className="max-w-prose text-muted-foreground">{m.publication_intro({}, o)}</p>
-                  </NativeDisclosure>
+                  </AnchoredDisclosure>
                 </div>
               )}
               {!profile && (

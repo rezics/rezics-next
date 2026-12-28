@@ -8,7 +8,7 @@ import { defaultSidebar } from '../../../shell/sidebar-model';
 import { animeCandidateIds } from '../../../kernel/fake/zone-candidates/anime';
 import { animeShortRoute } from '../../../kernel/fake/zone-candidates/anime-discovery';
 import { PageStory } from '../../page';
-import type { TopicZone } from '../../../feeds/topics';
+import type { TopicZone } from '../../../feeds/topic-selection';
 
 const meta = {
   title: 'Feeds/Home/Zone lists',

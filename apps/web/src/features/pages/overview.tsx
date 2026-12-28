@@ -58,7 +58,8 @@ import { CharacterPreviewRows } from './work-character-preview';
 import { characterProperty } from './character-directory/model';
 import { spoilerLevel as appearanceSpoilerLevel } from './character-directory/profile';
 import { creditVisit, type CreditAssertion } from '../catalogue/credit-inspection/model';
-import { listView, profileWorkStream, readerViewLabel } from './views';
+import { listView } from './list-view';
+import { profileWorkStream } from './view-nodes';
 import { subjectStreamHref } from './subject-streams';
 import { RelationStream } from './relation-stream';
 import type { QualifiedNote } from '../../subject/qualified-relations';
@@ -237,6 +238,22 @@ export type Item = {
   /** Private Home controls are an in-memory projection and never part of a public relation identity. */
   supportSlot?: ReactNode;
 };
+
+/** A finite reading vocabulary, independent of the number of properties, kinds or populations. */
+function readerViewLabel(view: string, locale: string): string {
+  const options = { locale: locale as never };
+  const names: Record<string, () => string> = {
+    editions: () => m.subject_editions({}, options),
+    contents: () => m.subject_contents({}, options),
+    characters: () => m.subject_characters({}, options),
+    appearances: () => m.subject_appearances({}, options),
+    credits: () => m.subject_credits({}, options),
+    works: () => m.subject_works({}, options),
+    relations: () => m.subject_relations({}, options),
+    lists: () => m.subject_lists({}, options),
+  };
+  return names[view]?.() ?? '';
+}
 
 /** A native continuation belongs to exactly one configured node/property stream. */
 function StreamLink({

@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import type { ProfileRelationWindow } from '../../../features/pages/views';
+import type { ProfileRelationWindow } from '../../../features/pages/profile-relation-windows';
 import type { RelationDefinition } from '../../../subject/relations';
 
 // The projection needs no Workers bindings; match the existing Bun component-control environment.

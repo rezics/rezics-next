@@ -14,7 +14,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AccountManagementPage } from '../../../accounts/management/pages';
 import { PageStory, PatternStory } from '../../page';
-import { directoryLinkName, ready, reviewParameters } from '../managed-accounts/support';
+import { directoryLinkName, inspectChangeHelp, ready, reviewParameters } from '../managed-accounts/support';
 const meta = {
   title: 'Account/Organizations/Organization Management',
   id: 'pages-account-management-organization',
@@ -104,18 +104,7 @@ async function inspectOptions(canvasElement: HTMLElement, role: 'owner' | 'membe
   const main = within(within(canvasElement).getByRole('main'));
   const membership = main.getByText(m.acctdirectory_role());
   await expect(within(membership).getByText(role === 'owner' ? m.managed_owner() : m.managed_member())).toBeVisible();
-  const summary = main.getByText(m.managed_changes_title(), { selector: 'summary' });
-  const details = summary.closest('details')!;
-  await expect(details.open).toBe(false);
-  summary.focus();
-  await expect(summary).toHaveFocus();
-  // Synthetic key events do not run the browser's native summary activation.
-  await userEvent.click(summary);
-  await expect(details.open).toBe(true);
-  await expect(within(details).getByText(m.managed_operation_status())).toBeVisible();
-  await userEvent.click(summary);
-  await expect(details.open).toBe(false);
-  await expect(summary).toHaveFocus();
+  await inspectChangeHelp(canvasElement);
 }
 
 export const Owner: Story = {

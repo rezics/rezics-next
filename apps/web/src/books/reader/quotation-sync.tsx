@@ -155,7 +155,7 @@ export function QuotationSync({
     <NativeDisclosure
       ref={controls}
       data-bookmarks=""
-      className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
+      className="bg-background [&>summary]:px-2 [&>summary]:no-underline"
       onToggle={(event) => {
         if (event.target !== event.currentTarget) return;
         if (!event.currentTarget.open) {

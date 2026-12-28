@@ -1,5 +1,6 @@
 import { isSidebarSettings, type SidebarSettings } from '@rezics/client';
 import { toast } from '@rezics/ui/toaster';
+import { Menu } from '@rezics/ui/menu';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
@@ -18,7 +19,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
-import { firstPosition, targetPosition, type Position } from './reading';
+import { firstPosition, targetPosition, type Position } from './feed-trail';
 import { operations, Retry, useUpdateRead } from './update-read';
 import { ChooseWriters } from './choose-writers';
 import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';
@@ -121,7 +122,6 @@ export function AuthorUpdates() {
   const [handle, setHandle] = useState('');
   const [invalid, setInvalid] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const [finding, setFinding] = useState(false);
   const choose = useRef<HTMLButtonElement>(null);
   const restore = useRef(false);
   useLayoutEffect(() => {
@@ -129,7 +129,7 @@ export function AuthorUpdates() {
       restore.current = false;
       (choose.current ?? field.current)?.focus();
     }
-  }, [busy, subscriptions.length, position]);
+  }, [busy, subscriptions.length, position, handle]);
 
   const ids = subscriptions.map((row) => row.accountId);
   const signature = JSON.stringify(ids);
@@ -173,7 +173,6 @@ export function AuthorUpdates() {
     setInput('');
     setHandle('');
     setInvalid(false);
-    setFinding(false);
     select(id === 'inbox' ? undefined : id);
   }
   async function saveAuthors(authorUpdates: Subscription[]) {
@@ -208,10 +207,47 @@ export function AuthorUpdates() {
     move({ offset: 0, scans: {} });
     setInput('');
     select(next?.accountId);
-    setFinding(false);
     restore.current = true;
     return true;
   }
+
+  const lookup = (close?: () => void) => (
+    <div className="min-w-0 flex-1 basis-full space-y-2">
+      <form
+        className="flex min-w-0 flex-1 basis-full items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = input.trim().replace(/^@/, '').toLowerCase();
+          setInvalid(!isMentionHandle(value));
+          if (!isMentionHandle(value)) return;
+          if (close && value !== handle) restore.current = true;
+          close?.();
+          if (value === handle) void preview.refetch();
+          else setHandle(value);
+        }}
+      >
+        <Input
+          ref={field}
+          aria-label={m.knowledge_collaboration_account_handle()}
+          aria-invalid={invalid}
+          placeholder={'@' + m.knowledge_collaboration_account_handle()}
+          maxLength={65}
+          disabled={busy}
+          autoCapitalize="none"
+          autoComplete="off"
+          value={input}
+          onChange={(event) => {
+            setInvalid(false);
+            setInput(event.target.value);
+          }}
+        />
+        <Button variant="outline" type="submit" disabled={busy || !input.trim()}>
+          {m.search_preview()}
+        </Button>
+      </form>
+      {invalid && <p role="alert">{m.economy_wallet_recipient_invalid()}</p>}
+    </div>
+  );
 
   return (
     <div className="grid min-w-0 gap-3 px-3 sm:px-0">
@@ -254,51 +290,20 @@ export function AuthorUpdates() {
             start={startGroup}
           />
         )}
-        {(saved || inbox) && (
-          <Button
-            variant="outline"
-            className="ui-control"
-            aria-expanded={finding}
-            onClick={() => {
-              setInvalid(false);
-              setFinding(!finding);
-            }}
-          >
-            <Search aria-hidden />
-            {finding ? m.action_cancel() : m.access_find_account()}
-          </Button>
-        )}
-        {((!saved && !inbox) || finding) && (
-          <form
-            className="flex min-w-0 flex-1 basis-full items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const value = input.trim().replace(/^@/, '').toLowerCase();
-              setInvalid(!isMentionHandle(value));
-              if (!isMentionHandle(value)) return;
-              if (value === handle) void preview.refetch();
-              else setHandle(value);
-            }}
-          >
-            <Input
-              ref={field}
-              aria-label={m.knowledge_collaboration_account_handle()}
-              aria-invalid={invalid}
-              placeholder={'@' + m.knowledge_collaboration_account_handle()}
-              maxLength={65}
-              disabled={busy}
-              autoCapitalize="none"
-              autoComplete="off"
-              value={input}
-              onChange={(event) => {
-                setInvalid(false);
-                setInput(event.target.value);
-              }}
-            />
-            <Button variant="outline" type="submit" disabled={busy || !input.trim()}>
-              {m.search_preview()}
-            </Button>
-          </form>
+        {saved || inbox ? (
+          <Menu
+            title={m.access_find_account()}
+            onOpenChange={() => setInvalid(false)}
+            trigger={
+              <Button type="button" variant="outline" className="ui-control">
+                <Search aria-hidden />
+                {m.access_find_account()}
+              </Button>
+            }
+            content={lookup}
+          />
+        ) : (
+          lookup()
         )}
       </div>
       {!subscriptions.length && !accountId && (
@@ -311,7 +316,6 @@ export function AuthorUpdates() {
           {m.feeds_channels()} · {m.feeds_sources()}
         </ShellPathLink>
       )}
-      {invalid && <p role="alert">{m.economy_wallet_recipient_invalid()}</p>}
       {directory.isError && <Retry retry={() => void directory.refetch()} />}
       {handle &&
         (preview.isError ? (

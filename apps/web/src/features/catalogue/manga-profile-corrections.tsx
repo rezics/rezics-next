@@ -17,7 +17,7 @@ import {
   type AuthoringLocation,
 } from '../../threads/authoring-departure';
 import { subjectHref } from '../../subject/subject-href';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import type { FactsCurrent, FactsTransport, FactDraft } from './subject-facts';
 import { factChanged, factLimit, factLocked, sealFacts, sendFacts, stageFact } from './subject-facts';
 import { ExactReview, ExcludedFact, FactField, SelectedFacts } from './subject-facts-view';
@@ -327,7 +327,7 @@ function MangaCorrectionsLive({
           </WorkIdentity>
           {!hasFields ? <p role="status">{m.correction_no_fields({}, o)}</p> : null}
           {hasFields && (
-            <div className="flex min-w-0 flex-wrap items-center gap-x-6 border-y border-border">
+            <div className="relative flex min-w-0 flex-wrap items-center gap-x-6 border-y border-border">
               <SubjectFieldIndex
                 locale={locale}
                 label={m.candidate_choose_field({}, o)}

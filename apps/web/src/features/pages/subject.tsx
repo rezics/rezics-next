@@ -136,7 +136,7 @@ import {
 import { selectedSummary, synopsisChoices } from './subject-summary-reading/model';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { RelationDefinition } from '../../subject/relations';
-import type { Related, Subject, Summary } from '../../subject/types';
+import type { Related, Subject, Summary } from '../../subject/read-contract';
 import { accountHref, canonicalRedirect, subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -164,13 +164,9 @@ import {
   bookContentsFragment,
   editionReadingFragment,
 } from '../../books/reader/book-link';
-import {
-  profileRelationPages,
-  profileRelationWindows,
-  isWorkCharacterList,
-  isWorkCharacterPreview,
-  type ViewTab,
-} from './views';
+import { profileRelationPages, profileRelationWindows } from './profile-relation-windows';
+import { isWorkCharacterList, isWorkCharacterPreview } from './view-nodes';
+import type { ViewTab } from './views';
 import {
   SubjectCommunityContext,
   SubjectCommunityRefreshContext,

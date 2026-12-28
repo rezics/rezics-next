@@ -18,7 +18,7 @@ import { WorkIdentity } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import type { RelationTransport } from '../../subject/relation-candidates';
 import { subjectHref } from '../../subject/subject-href';
 import { albumFields, albumType, type AlbumTransport } from './album-profile';

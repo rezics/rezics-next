@@ -148,8 +148,9 @@ Following keeps the current kind above the matching rows, applying the
 so narrowing the list leaves the active choice in view. A narrow page offers the same links under its
 selected kind. The first terminal empty page names the selected kind. An empty continuation or local
 removal speaks only for that page. After removal, focus in the removed row moves to the next or prior
-visible Inspect control, falling back to the heading. One inspection precedes the list on phones and sits
-beside it on wide screens. Closing it restores the surviving row's Inspect control.
+visible Inspect control, falling back to the heading. Anchor one inspection to the selected row's Inspect
+control without resizing the directory. Escape and Close return focus to that control while it is current.
+An outside press leaves focus with the reader's next choice.
 
 For an agent Subject, All kinds, People and Organizations can supply a live account name, kind and current
 handle. Use the disclosed account ID only to match the profile avatar color. Search matches that handle with or without @. Include it when naming Inspect and visibility controls

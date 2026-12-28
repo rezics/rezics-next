@@ -105,7 +105,7 @@ export function GameClassificationAssertion({
         {compact && current.references.length > 0 && (
           <NativeDisclosure
             label={m.subject_sources({}, o) + ' (' + current.references.length + ')'}
-            className="scroll-mb-24 open:w-full"
+            className="w-full scroll-mb-24"
             onToggle={({ currentTarget }) => {
               if (currentTarget.open) currentTarget.scrollIntoView?.({ block: 'nearest' });
             }}

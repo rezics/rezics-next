@@ -5,7 +5,7 @@ import type { Pool } from 'pg';
 import pg from 'pg';
 import { partitionOf, routeOf, newId } from '../../src/route/route.ts';
 import { publicFilterCoverageKey } from '../../src/semantic/public-filter-coverage-pending.ts';
-import { readPublishedBookCards } from '../../src/semantic/book-card-publication-store.ts';
+import { readPublishedBookCards } from '../../src/semantic/book-summary-publication-inputs.ts';
 import { readConfig, startServer } from '../../src/server.ts';
 import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 import { workerTestEnv } from '../support/worker-env.ts';

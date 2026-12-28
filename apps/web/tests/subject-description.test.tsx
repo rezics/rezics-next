@@ -3,7 +3,7 @@ import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fromMarkdown } from '@rezics/document';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 import type { OverviewValue } from '../src/features/pages/overview';
 import type { Stmt } from '../src/features/pages/shared';
 import recording from '../src/kernel/recorded/subject-page.json';

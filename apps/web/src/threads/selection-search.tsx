@@ -1,11 +1,23 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { ExternalLinkIcon, XIcon } from 'lucide-react';
-import { useCallback, useId, useLayoutEffect, useRef, useState, type ComponentProps, type SyntheticEvent } from 'react';
+import { ChevronDown, ExternalLinkIcon, XIcon } from 'lucide-react';
+import {
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+  type SyntheticEvent,
+} from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import { sessionCsrfToken } from '../reader/lifetime';
+import { ResourceDetailsDialog } from '../resource-details';
+import { InDiscussionToolbar } from './discussion-sort';
 import { ConversationInspection } from './conversation-presentation';
 import { discussionQueryLimit } from './discussion-filter-values';
 import { replySearchTerm } from './reply-search-page';
@@ -37,10 +49,58 @@ function searchTitle({ intent, scope }: Props) {
 export function SelectionSearch(props: Props) {
   const [open, setOpen] = useState(!!props.initialText && !props.onResume);
   const title = searchTitle(props);
+  const toolbar = useContext(InDiscussionToolbar);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [recovered, setRecovered] = useState(props.initialText);
   function toggle(value: boolean) {
     if (!value) setRecovered(undefined);
     setOpen(value);
+  }
+  const content = open && (
+    <SearchWindow
+      {...props}
+      label={title}
+      input={input}
+      initialText={props.onResume ? props.initialText : recovered}
+      close={() => toggle(false)}
+    />
+  );
+  if (toolbar) {
+    return (
+      <>
+        <Button
+          type="button"
+          ref={trigger}
+          variant="ghost"
+          className="ui-control h-auto max-w-full px-0 whitespace-normal text-muted-foreground"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => toggle(true)}
+        >
+          {title}
+          <ChevronDown aria-hidden className="size-4" />
+        </Button>
+        <ResourceDetailsDialog
+          label={title}
+          open={open}
+          onOpenChange={toggle}
+          triggerRef={trigger}
+          onOpenChangeComplete={(shown) => {
+            const field = input.current;
+            if (!shown || !field || !props.isCurrent()) return;
+            const active = field.ownerDocument.activeElement;
+            if (
+              active === field.closest('[role="dialog"]') ||
+              active?.getAttribute('data-responsive-control-id') === 'responsive-dialog-close'
+            )
+              field.focus({ preventScroll: true });
+          }}
+        >
+          {content}
+        </ResourceDetailsDialog>
+      </>
+    );
   }
   return (
     <ConversationInspection
@@ -49,14 +109,7 @@ export function SelectionSearch(props: Props) {
       open={open}
       onOpenChange={toggle}
     >
-      {open && (
-        <SearchWindow
-          {...props}
-          label={title}
-          initialText={props.onResume ? props.initialText : recovered}
-          close={() => toggle(false)}
-        />
-      )}
+      {content}
     </ConversationInspection>
   );
 }
@@ -70,13 +123,14 @@ function SearchWindow({
   scope,
   initialText,
   label,
+  input,
   close,
   onResume,
   placeReturn,
   subjectReturn,
-}: Props & { label: string; close(): void }) {
+}: Props & { label: string; input: RefObject<HTMLInputElement | null>; close(): void }) {
+  const toolbar = useContext(InDiscussionToolbar);
   const id = useId();
-  const input = useRef<HTMLInputElement>(null);
   const summary = useRef<HTMLParagraphElement>(null);
   const owner = useRef(isCurrent);
   owner.current = isCurrent;
@@ -100,14 +154,14 @@ function SearchWindow({
     const field = input.current;
     if (field && owner.current()) {
       field.focus({ preventScroll: true });
-      field.closest('details')?.scrollIntoView?.({ block: 'nearest' });
+      if (!toolbar) field.closest('details')?.scrollIntoView?.({ block: 'nearest' });
     }
     window.addEventListener('pagehide', retire);
     return () => {
       window.removeEventListener('pagehide', retire);
       cancel();
     };
-  }, [cancel, retire]);
+  }, [cancel, retire, toolbar]);
   useLayoutEffect(() => {
     if (!denied && !isCurrent()) retire();
   });
@@ -115,8 +169,8 @@ function SearchWindow({
   useLayoutEffect(() => {
     const status = summary.current;
     if (page && !busy && status && status.ownerDocument.activeElement === status)
-      status.closest('details')?.scrollIntoView?.({ block: 'nearest' });
-  }, [page, busy]);
+      (toolbar ? status : status.closest('details'))?.scrollIntoView?.({ block: 'nearest' });
+  }, [page, busy, toolbar]);
 
   function edit(next: string) {
     cancel();
@@ -124,7 +178,8 @@ function SearchWindow({
     setText(next);
   }
   function current() {
-    return input.current?.closest('details')?.open && input.current.value === text && owner.current();
+    const field = input.current;
+    return field?.isConnected && (toolbar || field.closest('details')?.open) && field.value === text && owner.current();
   }
   function guard(event: SyntheticEvent) {
     if (current() && !pending.current) return;

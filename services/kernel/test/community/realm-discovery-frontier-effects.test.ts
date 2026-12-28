@@ -9,7 +9,8 @@ import {
   REALM_DISCOVERY_INVALIDATED,
   type RealmDiscoveryInvalidation,
 } from '../../src/community/realm-discovery-events.ts';
-import { effectWorkflowId, launchWork, registerEffects, relayEffects, shutdownWork } from '../../src/events/effects.ts';
+import { launchWork, registerEffects, relayEffects, shutdownWork } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { BATCH_ENVELOPES, type CloudEvent } from '../../src/events/log.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Release } from '@rezics/definitions';
-import type { Subject } from '../../../subject/types';
+import type { Subject } from '../../../subject/read-contract';
 import type { TermsPageAuthority } from '../subject-terms';
 import { PlainLink, type PageLink } from '../../pages/shared';
 import { subjectHref } from '../../../subject/subject-href';

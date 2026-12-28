@@ -607,7 +607,7 @@ function ConceptVisitView({
         </div>
       )}
       {read && (
-        <div className="space-y-6">
+        <div className="relative space-y-6">
           {read.admitted && (
             <WorkSections
               compact

@@ -44,10 +44,7 @@ export function LabelDirectoryWorkspace({
           <PersonalToolReturn locale={locale} />
           {privacy}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          {heading}
-          {createAction}
-        </div>
+        {heading}
         {description}
       </header>
       {state !== undefined ? (
@@ -55,6 +52,7 @@ export function LabelDirectoryWorkspace({
       ) : (
         <div className="min-w-0 space-y-3">
           {directoryTools}
+          {createAction}
           {createForm}
           <section className="min-w-0 space-y-3">
             {feedback}

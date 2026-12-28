@@ -1,13 +1,8 @@
 import { expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
-import {
-  EFFECTS_CONSUMER,
-  effectWorkflowId,
-  effectsRelay,
-  registerEffects,
-  type Effect,
-} from '../src/events/effects.ts';
+import { EFFECTS_CONSUMER, effectsRelay, registerEffects, type Effect } from '../src/events/effects.ts';
+import { effectWorkflowId } from '../src/events/effect-workflow-id.ts';
 import type { CloudEvent } from '../src/events/log.ts';
 import scanPartitions from '../src/events/scan-partitions.sql';
 import { readWorkerConfig, startWorker } from '../src/worker.ts';

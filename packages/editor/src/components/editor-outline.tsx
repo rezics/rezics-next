@@ -7,7 +7,7 @@ import type { Editor } from '@tiptap/core';
 import type { Node as DocumentNode } from '@tiptap/pm/model';
 import { AllSelection, TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, ListTree, X } from 'lucide-react';
 import { useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
 import { characterIndex } from './editor-character-counts.ts';
 import { editorLabel, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
@@ -168,7 +168,7 @@ function LocalOutline({
           const open = !collapsed.has(heading.id);
           return (
             <li key={heading.id}>
-              <div className="flex items-start gap-0.5">
+              <div className="grid min-w-0">
                 <Button
                   type="button"
                   variant={currentId === heading.id ? 'secondary' : 'ghost'}
@@ -182,10 +182,10 @@ function LocalOutline({
                 {heading.children.length ? (
                   <Button
                     type="button"
-                    size="icon"
+                    size="sm"
                     variant="ghost"
                     aria-expanded={open}
-                    className="ui-touch-target"
+                    className="ui-touch-target h-auto min-h-7 justify-start gap-1 px-3 text-xs text-muted-foreground tabular-nums"
                     aria-label={number ? number + ' ' + name : name}
                     onClick={() =>
                       setCollapsed((previous) => {
@@ -197,6 +197,8 @@ function LocalOutline({
                     }
                   >
                     <ChevronDown aria-hidden="true" className={open ? undefined : '-rotate-90'} />
+                    <ListTree aria-hidden="true" />
+                    {heading.children.length}
                   </Button>
                 ) : null}
               </div>

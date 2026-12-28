@@ -4,7 +4,7 @@ import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { FilterDocument } from '@rezics/filter';
-import type { Related, Subject } from '../src/subject/types';
+import type { Related, Subject } from '../src/subject/read-contract';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { locales } from '../src/paraglide/runtime.js';
 import { conceptWorksAdmission } from '../src/features/catalogue/source-concept-explorer';

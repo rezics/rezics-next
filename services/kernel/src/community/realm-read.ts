@@ -454,6 +454,11 @@ function realmViewerRead(accounts: readonly string[], actions?: RealmActionAvail
   };
 }
 
+/** Shared with display-only reads. A missing key vetoes disclosure even with an explicit grant. */
+export function realmViewerEligibility(actor: Actor, actions?: RealmActionAvailability) {
+  return realmViewerRead(realmReadBanAccounts(actor), actions);
+}
+
 export const realmViewerActionResource: RealmViewerResource = {
   readAction: 'realm:read',
   // Public discovery uses the anonymous floor directly. Viewer batches
@@ -463,7 +468,7 @@ export const realmViewerActionResource: RealmViewerResource = {
     const actions: RealmActionAvailability = {};
     return {
       readAction: 'realm:read',
-      read: realmViewerRead(realmReadBanAccounts(actor), actions),
+      read: realmViewerEligibility(actor, actions),
       async actionAvailability() {
         return actions;
       },

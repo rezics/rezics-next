@@ -14,21 +14,23 @@ import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { holdsCurrentStatements, type CurrentRelationRelease } from '../search/current-filter-plan.ts';
+import type {
+  CollectionCandidatePage,
+  CollectionCandidateProjection,
+  BookCandidateContentClosing,
+  BookSourcePositions,
+  IndexedSubject,
+  ReleaseActivation,
+  RetainedBookKeywordPage,
+  SubjectSnapshot,
+  SubjectSource,
+} from '../search/index.ts';
 import {
   BookAnchorSelectionPending,
   titleCardFields,
   COLLECTION_CANDIDATE_BATCH,
-  type CollectionCandidatePage,
-  type CollectionCandidateProjection,
   SUBJECT_CANDIDATE_BATCH,
-  type BookCandidateContentClosing,
-  type BookSourcePositions,
-  type IndexedSubject,
-  type ReleaseActivation,
-  type RetainedBookKeywordPage,
-  type SubjectSnapshot,
-  type SubjectSource,
-} from '../search/source.ts';
+} from '../search/subject-candidates.ts';
 import {
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,

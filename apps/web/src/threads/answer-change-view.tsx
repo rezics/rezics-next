@@ -1,3 +1,4 @@
+import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -47,13 +48,7 @@ export function AnswerChangeView({
   const [find, setFind] = useState(false);
   const [hit, setHit] = useState<Hit>();
   const findButton = useRef<HTMLButtonElement>(null);
-  const returnToFind = useRef(false);
-  useLayoutEffect(() => {
-    if (!find && returnToFind.current) {
-      returnToFind.current = false;
-      findButton.current?.focus();
-    }
-  }, [find]);
+  const jumping = useRef(false);
   const [edit, setEdit] = useState(0);
   function reset() {
     setFind(false);
@@ -130,6 +125,7 @@ export function AnswerChangeView({
   function jump() {
     if (!current() || !hit || matchedIndex < 0) return;
     const near = edits.findIndex((ranges) => ranges[hit.side].end > hit.start);
+    jumping.current = true;
     difference(matchedIndex);
     setEdit(near < 0 ? Math.max(0, edits.length - 1) : near);
     status.current?.focus({ preventScroll: true });
@@ -175,61 +171,68 @@ export function AnswerChangeView({
         </div>
         {ready && (
           <>
-            {find ? (
-              <AnswerFind
-                body={recorded.body}
-                ready={ready}
-                show={setHit}
-                jump={matchedIndex >= 0 && !text?.limited ? jump : undefined}
-                close={() => {
-                  setHit(undefined);
-                  setFind(false);
-                  returnToFind.current = true;
+            <div className="flex flex-wrap items-center gap-1">
+              <Popover
+                open={find}
+                onOpenChange={(next) => {
+                  if (next) jumping.current = false;
+                  else setHit(undefined);
+                  setFind(next);
                 }}
-              />
-            ) : (
-              <div className="flex flex-wrap items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={control}
-                  ref={findButton}
-                  onClick={() => setFind(true)}
-                >
+              >
+                <PopoverTrigger render={<Button type="button" variant="ghost" className={control} ref={findButton} />}>
                   <Search />
                   {m.answer_find_title()}
-                </Button>
-                {edits.length > 1 && (
-                  <>
-                    <span className="ms-auto text-sm" role="status">
-                      {m.answer_find_edit({ position: edit + 1, count: edits.length })}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      className="ui-touch-target"
-                      size="icon"
-                      type="button"
-                      title={m.answer_find_before()}
-                      aria-label={m.answer_find_before()}
-                      onClick={() => setEdit((edit + edits.length - 1) % edits.length)}
-                    >
-                      <ChevronLeft className="rtl:rotate-180" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="ui-touch-target"
-                      size="icon"
-                      type="button"
-                      title={m.answer_find_after()}
-                      aria-label={m.answer_find_after()}
-                      onClick={() => setEdit((edit + 1) % edits.length)}
-                    >
-                      <ChevronRight className="rtl:rotate-180" />
-                    </Button>
-                  </>
-                )}
-              </div>
-            )}
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  side="top"
+                  aria-label={m.answer_find_title()}
+                  finalFocus={() => (jumping.current ? status.current : findButton.current) ?? false}
+                  className="max-h-[var(--available-height)] w-sm max-w-[calc(100vw-2rem)] overflow-y-auto p-2"
+                >
+                  <AnswerFind
+                    body={recorded.body}
+                    ready={ready}
+                    show={setHit}
+                    jump={matchedIndex >= 0 && !text?.limited ? jump : undefined}
+                    close={() => {
+                      setHit(undefined);
+                      setFind(false);
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
+              {edits.length > 1 && (
+                <>
+                  <span className="ms-auto text-sm" role="status">
+                    {m.answer_find_edit({ position: edit + 1, count: edits.length })}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    className="ui-touch-target"
+                    size="icon"
+                    type="button"
+                    title={m.answer_find_before()}
+                    aria-label={m.answer_find_before()}
+                    onClick={() => setEdit((edit + edits.length - 1) % edits.length)}
+                  >
+                    <ChevronLeft className="rtl:rotate-180" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="ui-touch-target"
+                    size="icon"
+                    type="button"
+                    title={m.answer_find_after()}
+                    aria-label={m.answer_find_after()}
+                    onClick={() => setEdit((edit + 1) % edits.length)}
+                  >
+                    <ChevronRight className="rtl:rotate-180" />
+                  </Button>
+                </>
+              )}
+            </div>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-6">
               {([recorded.revisionId, ready.revisionId] as const).map((revisionId, i) => {
                 const entry = i === 0 ? pair?.left : pair?.right;
@@ -282,12 +285,12 @@ export function AnswerChangeView({
         )}
         {result && result !== 'loading' && (
           <div className="flex flex-wrap gap-2">
-            {!find && index > 0 && (
+            {index > 0 && (
               <Button className={control} variant="outline" type="button" onClick={() => difference(index - 1)}>
                 {m.knowledge_public_compare_previous()}
               </Button>
             )}
-            {!find && ready && index + 1 < ready.changes.length && (
+            {ready && index + 1 < ready.changes.length && (
               <Button className={control} variant="outline" type="button" onClick={() => difference(index + 1)}>
                 {m.rwkbblocks_next()}
               </Button>

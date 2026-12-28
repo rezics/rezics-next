@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { useEffect, useState } from 'react';
 import type { ZoneLanguage } from '@rezics/composition';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -46,6 +47,22 @@ export function BookEditorialWork({ locale, workId, locked, onSelect, disabled }
   }, [workId, locale, picked]);
 
   const selected = workId && isZoneSubjectId(workId) ? workId : undefined;
+  const picker = (
+    <EntityPicker
+      label={m.book_curate_search({}, options)}
+      src={coverSrc}
+      value={[]}
+      search={mapPicker(conditionEntityPicker(workType, { locale, available: true, workContext: true }), (items) =>
+        items.filter((item) => item.types[0] === workType[0] && isZoneSubjectId(item.id)),
+      )}
+      onValueChange={([work]) => {
+        if (!work) return;
+        setChanging(false);
+        setChoice(work);
+        onSelect(work.id);
+      }}
+    />
+  );
   return (
     <div className="min-w-0 space-y-2">
       {selected && (
@@ -66,35 +83,20 @@ export function BookEditorialWork({ locale, workId, locked, onSelect, disabled }
             </p>
           </div>
           {!locked && !disabled && (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control"
-              aria-expanded={changing}
-              onClick={() => setChanging(!changing)}
-            >
-              {changing ? m.action_cancel({}, options) : m.catalogue_terms_action({}, options)}
-            </Button>
+            <Dialog open={changing} onOpenChange={setChanging}>
+              <DialogTrigger render={<Button type="button" variant="outline" className="ui-control" />}>
+                {m.catalogue_terms_action({}, options)}
+              </DialogTrigger>
+              <DialogContent>
+                <DialogTitle>{m.subject_work({}, options)}</DialogTitle>
+                {picker}
+              </DialogContent>
+            </Dialog>
           )}
           {locked && <p className="basis-full text-sm text-muted-foreground">{m.book_curate_locked({}, options)}</p>}
         </div>
       )}
-      {!disabled && !locked && (!selected || changing) && (
-        <EntityPicker
-          label={m.book_curate_search({}, options)}
-          src={coverSrc}
-          value={[]}
-          search={mapPicker(conditionEntityPicker(workType, { locale, available: true, workContext: true }), (items) =>
-            items.filter((item) => item.types[0] === workType[0] && isZoneSubjectId(item.id)),
-          )}
-          onValueChange={([work]) => {
-            if (!work) return;
-            setChanging(false);
-            setChoice(work);
-            onSelect(work.id);
-          }}
-        />
-      )}
+      {!disabled && !locked && !selected && picker}
     </div>
   );
 }

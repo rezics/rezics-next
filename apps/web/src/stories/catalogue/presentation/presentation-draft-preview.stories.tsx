@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   PROFILE_FORMAT,
   planReads,
@@ -278,9 +278,12 @@ export const IdentityCorrection: Story = {
       name: m.draft_preview_correct({ handle: 'current-account' }),
     });
     await userEvent.click(controls.getByRole('button', { name: m.classification_search() }));
-    await userEvent.click(controls.getByRole('button', { name: m.realm_picker_choose() }));
+    const choose = controls.getByRole('button', { name: m.realm_picker_choose() });
     const recapture = controls.getByRole('button', { name: m.draft_preview_recapture() });
+    await userEvent.click(choose);
     await expect(recapture).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(choose).toHaveFocus());
     await userEvent.click(correction);
     const account = controls.getByRole('textbox', { name: m.draft_preview_account() });
     await expect(account).toHaveValue('current-account');

@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -29,7 +29,12 @@ mock.module('@tanstack/react-start', () => ({
   }),
 }));
 mock.module('@tanstack/react-start/server', () => start);
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'csrf' }) }));
+const headers = spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'csrf',
+}));
+afterAll(() => {
+  headers.mockRestore();
+});
 mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children),
   operationIsAdmitted: (operation: string, admitted?: readonly string[]) => {

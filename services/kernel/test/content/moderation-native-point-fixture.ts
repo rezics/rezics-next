@@ -13,7 +13,8 @@ const registerContent = createContentWorkModule({
   now: () => Date.now(),
 });
 import { readBatch, type Envelope } from '../../src/events/log.ts';
-import { effectWorkflowId, type Effect } from '../../src/events/effects.ts';
+import { type Effect } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/composition/work.ts';

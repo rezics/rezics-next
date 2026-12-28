@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { preset } from './model';
-import { firstPosition, targetPosition } from './reading';
+import { firstPosition, targetPosition } from './feed-trail';
 import { Retry, useUpdateRead } from './update-read';
 import { useFeed } from './use-feed';
 

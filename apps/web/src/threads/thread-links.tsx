@@ -1,9 +1,10 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import type { DiscussionLinksPage } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ChevronDown, Link2 } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useClassificationVisit } from '../community/realm-community/classification-visit';
 import { readDiscussionLinks } from '../community/realm-community/public-discussion-transport';
 import { useDiscussionVisit } from '../community/realm-discussion-return';
@@ -46,8 +47,7 @@ export function ThreadLinks({
   const [expanded, expand] = useState(false);
   const [message, report] = useState<string>();
   const reviewing = useRef<string | null>(null);
-  const section = useId();
-  const heading = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const notice = useRef<HTMLParagraphElement>(null);
   const focus = useRef<'heading' | 'notice' | null>(null);
   const { cursor, trail } = position;
@@ -151,6 +151,11 @@ export function ThreadLinks({
         }
       : null;
   if (!canonical && !more && !manager && !message) return null;
+  const feedback = message && (
+    <p ref={notice} role="status" tabIndex={-1} className="text-muted-foreground">
+      {message}
+    </p>
+  );
   function row(link: Link) {
     const href = threadLocation(locale, link, undefined, undefined, undefined, origin);
     const label =
@@ -200,60 +205,56 @@ export function ThreadLinks({
       {canonical && row(canonical)}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
         {more && (
-          <button
-            ref={heading}
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={section}
-            className="ui-control inline-flex items-center gap-1.5 font-medium hover:underline"
-            onClick={() => {
-              if (!resultCurrent()) return;
-              if (expanded && cursor) {
-                focus.current = 'heading';
-                move(start);
-              }
-              expand(!expanded);
+          <Dialog
+            open={expanded && active}
+            onOpenChange={(next) => {
+              if (next && !resultCurrent()) return;
+              if (!next && cursor) move(start);
+              expand(next);
             }}
           >
-            <Link2 className="size-4" aria-hidden />
-            {m.tlink_list()}
-            <ChevronDown aria-hidden className={expanded ? 'size-4 rotate-180' : 'size-4'} />
-          </button>
+            <DialogTrigger className="ui-control inline-flex items-center gap-1.5 font-medium hover:underline">
+              <Link2 className="size-4" aria-hidden />
+              {m.tlink_list()}
+              <ChevronDown aria-hidden className="size-4" />
+            </DialogTrigger>
+            <DialogContent
+              className="min-w-0 max-h-[90dvh] overflow-y-auto text-sm"
+              initialFocus={() => notice.current ?? heading.current ?? true}
+            >
+              <DialogTitle ref={heading} tabIndex={-1} className="pe-8">
+                {m.tlink_list()}
+              </DialogTitle>
+              {feedback}
+              {others.length ? (
+                <ul className="divide-y">
+                  {others.map((link) => (
+                    <li key={link.linkId} className="py-0.5">
+                      {row(link)}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground">{m.tlink_none()}</p>
+              )}
+              <VisitedPageNavigation
+                section={m.tlink_list()}
+                current={cursor}
+                trail={trail}
+                offered={page.nextCursor}
+                onSelect={(target, direction) => {
+                  if (!resultCurrent()) return;
+                  focus.current = 'heading';
+                  report(undefined);
+                  move({ cursor: target, trail: advanceTrail(trail, cursor, target, direction) });
+                }}
+              />
+            </DialogContent>
+          </Dialog>
         )}
         {manager && find === 'available' && <ThreadLinkEditor {...manager} />}
       </div>
-      {message && (
-        <p ref={notice} role="status" tabIndex={-1} className="text-muted-foreground">
-          {message}
-        </p>
-      )}
-      {more && expanded && (
-        <div id={section} className="min-w-0 border-s-2 ps-3">
-          {others.length ? (
-            <ul className="divide-y">
-              {others.map((link) => (
-                <li key={link.linkId} className="py-0.5">
-                  {row(link)}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground">{m.tlink_none()}</p>
-          )}
-          <VisitedPageNavigation
-            section={m.tlink_list()}
-            current={cursor}
-            trail={trail}
-            offered={page.nextCursor}
-            onSelect={(target, direction) => {
-              if (!resultCurrent()) return;
-              focus.current = 'heading';
-              report(undefined);
-              move({ cursor: target, trail: advanceTrail(trail, cursor, target, direction) });
-            }}
-          />
-        </div>
-      )}
+      {(!more || !expanded) && feedback}
     </div>
   );
 }

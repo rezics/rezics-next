@@ -10,12 +10,8 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createThread } from '../../src/content/commands.ts';
 import { reserveMedia } from '../../src/content/media.ts';
-import {
-  createContentOperationClient,
-  createContentWork,
-  CONTENT_COLLECTION_SCHEDULE,
-  CONTENT_OPERATION_PROGRESS,
-} from '../../src/content/work.ts';
+import { createContentWork, CONTENT_COLLECTION_SCHEDULE } from '../../src/content/work.ts';
+import { createContentOperationClient } from '../../src/content/operation-client.ts';
 import {
   contentWorkDependencies,
   createContentWorkAccess,
@@ -30,6 +26,7 @@ const registerContent = createContentWorkModule({
 import { contentEffects } from '../../src/content/relays.ts';
 import { readMembershipRouteKey } from '../../src/access/membership-work-config.ts';
 import {
+  CONTENT_OPERATION_PROGRESS,
   CONTENT_QUEUES,
   CONTENT_WORKFLOWS,
   contentWorkSource,

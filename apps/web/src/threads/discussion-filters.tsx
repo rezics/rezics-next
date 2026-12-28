@@ -1,6 +1,6 @@
-import { ListFilter } from 'lucide-react';
+import { ChevronDown, ListFilter } from 'lucide-react';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -69,14 +69,14 @@ export function DiscussionFilters({ value, answersEnabled, href, locale, origin 
   const listing = new URL(clear, 'https://rezics.invalid');
   const sort = listing.searchParams.get('sort');
   const active = (!mounted && value.query) || value.questionsOnly || value.replyStatus;
-  const form = (
+  const form = (close?: () => void) => (
     <form
       key={JSON.stringify([clear, value.query, value.questionsOnly, value.replyStatus, answersEnabled])}
       role={mounted ? 'group' : 'search'}
       aria-label={mounted ? m.search_filters({}, options) : label}
       method="get"
       action={listing.pathname}
-      className="flex min-w-0 basis-full flex-wrap items-end gap-2 py-1"
+      className="flex min-w-0 max-w-sm flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -86,6 +86,7 @@ export function DiscussionFilters({ value, answersEnabled, href, locale, origin 
           questionsOnly: questionsOnly.length === 1 ? questionsOnly[0] : undefined,
           replyStatus: data.get('replyStatus'),
         });
+        close?.();
         void router.navigate({ href: href(next), resetScroll: false });
       }}
     >
@@ -133,25 +134,33 @@ export function DiscussionFilters({ value, answersEnabled, href, locale, origin 
         </p>
       )}
       {active && !mounted ? (
-        form
+        form()
       ) : (
-        <NativeDisclosure
+        <Menu
           key={JSON.stringify([clear, value.questionsOnly, value.replyStatus])}
-          label={
-            mounted ? (
-              <span className="inline-flex max-w-full flex-wrap items-center gap-x-2">
-                <ListFilter aria-hidden className="size-4 shrink-0" />
-                {m.search_filters({}, options)}
-                {value.questionsOnly && <span>{m.board_discussion_questions_only({}, options)}</span>}
-                {value.replyStatus && <QuestionStatus status={value.replyStatus} answersEnabled={answersEnabled} />}
-              </span>
-            ) : (
-              m.board_discussion_find({}, options)
-            )
+          title={mounted ? m.search_filters({}, options) : m.board_discussion_find({}, options)}
+          closeOnNavigation
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-control h-auto max-w-full flex-wrap gap-x-2 px-0 whitespace-normal"
+            >
+              {mounted ? (
+                <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
+                  <ListFilter aria-hidden className="size-4 shrink-0" />
+                  {m.search_filters({}, options)}
+                  {value.questionsOnly && <span>{m.board_discussion_questions_only({}, options)}</span>}
+                  {value.replyStatus && <QuestionStatus status={value.replyStatus} answersEnabled={answersEnabled} />}
+                </span>
+              ) : (
+                m.board_discussion_find({}, options)
+              )}
+              <ChevronDown aria-hidden className="size-4" />
+            </Button>
           }
-        >
-          {form}
-        </NativeDisclosure>
+          content={form}
+        />
       )}
     </>
   );

@@ -123,6 +123,14 @@ const button = (container: HTMLElement, text: string) =>
     (item) => (item.getAttribute('aria-label') ?? item.textContent?.trim()) === text,
   )!;
 const click = (element: HTMLElement) => act(async () => element.click());
+const popup = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+const openScope = () => click(button(comments(), m.conversation_scope()));
+const closeScope = () =>
+  act(async () => {
+    popup().dispatchEvent(
+      new browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as unknown as KeyboardEvent,
+    );
+  });
 afterEach(async () => {
   if (root) await act(async () => root!.unmount());
   root = undefined;
@@ -160,15 +168,12 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
   await click(row(3).querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`)!);
   const composerContext = [...host.querySelectorAll('[data-slot="reply-context"]')].at(-1)!;
   expect(composerContext.querySelector('a')?.getAttribute('href')).toBe(`#post-${id(4)}`);
-  const path = row(3).querySelector<HTMLDetailsElement>('details')!;
-  expect(path.open).toBe(false);
-  expect(path.querySelector('summary')?.getAttribute('aria-label')).toBe(`#4 ${m.conversation_reply_path()}`);
-  await click(path.querySelector('summary')!);
-  await act(async () => {
-    path.dispatchEvent(new browser.Event('toggle') as unknown as Event);
-  });
+  const trigger = button(row(3), `#4 ${m.conversation_reply_path()}`);
+  expect(popup()).toBeNull();
+  await click(trigger);
+  const path = popup();
   expect(path.querySelector(`a[href="#post-${id(4)}"]`)?.textContent).toBe(m.thread_branch_position({ position: 4 }));
-  const follow = row(3).querySelector<HTMLAnchorElement>(`a[href="#post-${id(2)}"]`)!;
+  const follow = path.querySelector<HTMLAnchorElement>(`a[href="#post-${id(2)}"]`)!;
   follow.focus();
   await click(follow);
   expect(browser.document.activeElement?.id).toBe(`post-${id(2)}`);
@@ -182,14 +187,14 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
   const back = button(host, m.thread_branch_return({ position: 4 }));
   await click(back);
   expect(row(3).hidden).toBe(false);
-  expect(path.open).toBe(false);
-  expect(browser.document.activeElement).toBe(path.querySelector('summary'));
+  expect(browser.document.activeElement).toBe(trigger);
   expect(browser.location.hash).toBe(`#post-${id(4)}`);
   expect(browser.history.state).toEqual(entryState);
   expect(navigation).not.toHaveBeenCalled();
   expect([...host.querySelectorAll('[data-conversation-row]')]).toEqual(ordered);
   expect(host.contains(composer)).toBe(true);
-  const collapse = button(comments(), m.thread_branch_collapse({ count: 2 }));
+  await openScope();
+  const collapse = button(popup(), m.thread_branch_collapse({ count: 2 }));
   await act(async () =>
     collapse.dispatchEvent(
       new browser.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }) as unknown as KeyboardEvent,
@@ -213,15 +218,13 @@ test('external deep links reveal collapsed rows, modified parent clicks remain n
   await paint();
   const draft = row(3).querySelector('textarea')!;
   draft.value = 'Still mounted';
-  await click(button(comments(), m.thread_branch_collapse({ count: 2 })));
+  await openScope();
+  await click(button(popup(), m.thread_branch_collapse({ count: 2 })));
+  await closeScope();
   await paint({ hash: `#post-${id(4)}` });
   expect(row(3).hidden).toBe(false);
-  const path = row(3).querySelector<HTMLDetailsElement>('details')!;
-  await click(path.querySelector('summary')!);
-  await act(async () => {
-    path.dispatchEvent(new browser.Event('toggle') as unknown as Event);
-  });
-  const link = row(3).querySelector<HTMLAnchorElement>(`a[href="#post-${id(2)}"]`)!;
+  await click(button(row(3), `#4 ${m.conversation_reply_path()}`));
+  const link = popup().querySelector<HTMLAnchorElement>(`a[href="#post-${id(2)}"]`)!;
   await act(async () =>
     link.dispatchEvent(
       new browser.MouseEvent('click', { ctrlKey: true, bubbles: true, cancelable: true }) as unknown as MouseEvent,
@@ -373,15 +376,16 @@ test('page jumps reveal the first and last readable reply and keep the current c
   draft.value = 'My reading notes';
   expect(row(0).nextElementSibling).toBe(comments());
   expect(comments().nextElementSibling).toBe(row(1));
-  await click(comments().querySelector('summary')!);
-  const jumps = host.querySelectorAll<HTMLAnchorElement>('[data-slot="conversation-jumps"] a');
+  await openScope();
+  const jumps = popup().querySelectorAll<HTMLAnchorElement>('[data-slot="conversation-jumps"] a');
   expect([...jumps].map((link) => link.getAttribute('href'))).toEqual([`#post-${id(2)}`, `#post-${id(5)}`]);
-  await click(button(comments(), m.thread_branch_collapse({ count: 2 })));
+  await click(button(popup(), m.thread_branch_collapse({ count: 2 })));
   expect(row(1).hidden).toBe(true);
   await click(jumps[0]!);
   expect(row(1).hidden).toBe(false);
   expect(browser.document.activeElement?.id).toBe(`post-${id(2)}`);
-  await click(jumps[1]!);
+  await openScope();
+  await click(popup().querySelectorAll<HTMLAnchorElement>('[data-slot="conversation-jumps"] a')[1]!);
   expect(browser.document.activeElement?.id).toBe(`post-${id(5)}`);
   expect(browser.location.search).toBe('?cursor=opaque%2Fcursor');
   expect(host.querySelector('[data-slot="conversation-return-navigation"]')).toBeNull();

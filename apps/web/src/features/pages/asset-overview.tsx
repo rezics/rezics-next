@@ -7,7 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
 import { discoverySearchHref } from '../../search/search-params';
 import type { Reader } from '../../subject/reader';
-import { dividedSheet } from '../catalogue/asset-grid';
+import { dividedSheet } from '../catalogue/divided-sheet';
 import { assetCodeLabel } from '../catalogue/asset-codes';
 import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
@@ -320,7 +320,7 @@ function AssetLinks({ field, reading }: { field: AssetField; reading: Reading })
       </span>
       {rows.slice(0, 3).map(component)}
       {rows.length > 3 && (
-        <details className="min-w-0">
+        <details className="min-w-0 w-full">
           <NativeDisclosureSummary className="py-3">
             {m.disclosure_show_more({}, { locale: locale as never })}
           </NativeDisclosureSummary>

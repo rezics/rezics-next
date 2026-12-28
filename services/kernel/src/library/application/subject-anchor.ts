@@ -5,7 +5,7 @@ import {
   type SubjectIdentityObservation,
   type SubjectIdentityCapability,
   type SubjectPresentationCapability,
-} from '../contract/index.ts';
+} from '../contract/presentation.ts';
 import { mapPresentationBounded } from './presentation-bounds.ts';
 
 type AnchoredSubject = Readonly<{ resolved: ResolvedSubject; epoch: bigint }>;

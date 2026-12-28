@@ -13,7 +13,8 @@ import {
   prepareBookCardPublicationBundle,
   type BookCardPublication,
 } from '../../src/semantic/book-card-publication.ts';
-import { readPublishedBookCards, warmBookCardPublicationPage } from '../../src/semantic/book-card-publication-store.ts';
+import { warmBookCardPublicationPage } from '../../src/semantic/book-card-publication-store.ts';
+import { readPublishedBookCards } from '../../src/semantic/book-summary-publication-inputs.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { verifiedBaseRelease } from '../../src/semantic/definition-release-read.ts';
 import headers from '../../src/semantic/list-presentation-subjects.sql';

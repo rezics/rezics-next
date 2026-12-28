@@ -14,7 +14,7 @@ import {
   readHomeRealmChoice,
   readHomeQuestions,
 } from './home-queries';
-import { HomeFeedConsumer } from './home-feed';
+import { HomeFeedConsumer } from '../feed/home-feed';
 import type { HomeRealmRequest } from './realm-lookup';
 import { homeFeedViewer, type FeedInput } from './home-feed-read';
 

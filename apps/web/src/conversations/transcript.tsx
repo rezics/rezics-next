@@ -573,24 +573,36 @@ export function Transcript({
                   <SubjectLink id={generation.applicationSubjectId} labels={labels} fallback={m.conversation_app()} />
                 )}
                 {generation && (
-                  <NativeDisclosure
-                    className="max-w-full text-muted-foreground wrap-anywhere open:order-last open:w-full"
-                    label={generation.sourceModelName || m.conversation_generation()}
-                  >
-                    <p>
-                      {generation.provenance === 'imported' ? m.conversation_imported() : m.conversation_declared()}
-                    </p>
-                    <div className={row}>
-                      {generation.reasoningEffort && <span>{generation.reasoningEffort}</span>}
-                      {generation.durationMs !== undefined && <span>{generation.durationMs} ms</span>}
-                      {generation.inputTokens !== undefined && (
-                        <span>{m.conversation_input_tokens({ count: String(generation.inputTokens) })}</span>
-                      )}
-                      {generation.outputTokens !== undefined && (
-                        <span>{m.conversation_output_tokens({ count: String(generation.outputTokens) })}</span>
-                      )}
-                    </div>
-                  </NativeDisclosure>
+                  <Menu
+                    title={generation.sourceModelName || m.conversation_generation()}
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="ui-control-sm h-auto min-w-0 max-w-full gap-1 px-0 text-start font-normal whitespace-normal text-muted-foreground wrap-anywhere"
+                      >
+                        {generation.sourceModelName || m.conversation_generation()}
+                        <ChevronDown aria-hidden className="size-4 shrink-0" />
+                      </Button>
+                    }
+                    content={
+                      <div className="space-y-2 text-sm wrap-anywhere">
+                        <p>
+                          {generation.provenance === 'imported' ? m.conversation_imported() : m.conversation_declared()}
+                        </p>
+                        <div className={row}>
+                          {generation.reasoningEffort && <span>{generation.reasoningEffort}</span>}
+                          {generation.durationMs !== undefined && <span>{generation.durationMs} ms</span>}
+                          {generation.inputTokens !== undefined && (
+                            <span>{m.conversation_input_tokens({ count: String(generation.inputTokens) })}</span>
+                          )}
+                          {generation.outputTokens !== undefined && (
+                            <span>{m.conversation_output_tokens({ count: String(generation.outputTokens) })}</span>
+                          )}
+                        </div>
+                      </div>
+                    }
+                  />
                 )}
 
                 {replyTo && (!shared || replyTo !== parentId) && jump(replyTo, m.conversation_reply())}

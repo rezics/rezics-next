@@ -122,7 +122,12 @@ function SubjectLinks({ subjectIds, locale, isCurrent, expanded, estimate }: Pro
             : m.discussion_provenance_details_subject_unavailable({}, { locale })}
         </p>
       ) : null}
-      <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-2" aria-live="polite">
+      <ul
+        className={
+          estimate && 'reader' in estimate ? 'grid min-w-0 grid-cols-1 gap-2' : 'flex min-w-0 flex-wrap gap-x-4 gap-y-2'
+        }
+        aria-live="polite"
+      >
         {page.rows.map((subject) => (
           <li key={subject.id} className="min-w-0 wrap-anywhere">
             <a

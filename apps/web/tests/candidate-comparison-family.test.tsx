@@ -11,8 +11,7 @@ import { relationFixture } from '../src/kernel/fake/catalogue-relations';
 import { relationDescriptorReader } from '../src/kernel/fake/relation-descriptor';
 import { readRelationEditor } from '../src/subject/relation-candidates';
 import { candidateContext, selectCandidate } from '../src/subject/candidates';
-import type { CandidateCommand, CandidateRead, CandidateResult } from '../src/subject/candidates';
-import type { CandidateTransport } from '../src/subject/candidate-review';
+import type { CandidateCommand, CandidateRead, CandidateResult, CandidateTransport } from '../src/subject/candidates';
 
 // Base UI binds its layout effects during the Web preload, before the test callback.
 const { Window } = await import('happy-dom');

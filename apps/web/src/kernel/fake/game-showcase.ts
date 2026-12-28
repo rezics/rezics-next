@@ -765,7 +765,10 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/rating-questions',
-    story: () => (gameVisit ? { status: 200, ratingQuestions: reviewQuestions.slice(0, 2), next: null } : undefined),
+    story: ({ request }) =>
+      gameVisit && !new URL(request.url).searchParams.has('realm')
+        ? { status: 200, ratingQuestions: reviewQuestions.slice(0, 2), next: null }
+        : undefined,
   },
   {
     method: 'GET',

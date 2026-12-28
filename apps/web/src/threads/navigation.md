@@ -163,7 +163,8 @@ without exposing a replacement.
 Global and Realm share the same discussion rows and page controls. On narrow screens, only the title
 shares a line with row actions. Give the author, date and excerpt the full width. Show the number of
 visible discussions, including pins, beside the bottom controls. Keep navigation near the sort controls
-as well on longer lists. Opening a filter or reply picker gives that space to the task.
+as well on longer lists. Keep the buttons and page controls in place when Filters opens in its menu
+or Search replies opens in a dialog. A standalone reply search can expand on its own row.
 
 ### Return to the right page
 
@@ -242,7 +243,7 @@ tab preserves both. Switching to global search opens a separate draft and releas
 Find in loaded posts still follows branches within the loaded comments.
 
 Without a mounted header or in an embedded discussion, keep the field beside the order selector. Below
-28rem of conversation width, a magnifier opens it over the toolbar. In either placement, scroll results
+28rem of conversation width, a magnifier opens the field just below the toolbar. In either placement, scroll results
 independently of the comments. Escape and Close restore focus. Clicking outside dismisses the search
 without taking focus from the destination.
 

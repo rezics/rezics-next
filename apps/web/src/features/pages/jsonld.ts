@@ -14,7 +14,7 @@ import { publicCardImage } from '../../media/public-card';
 import { originalLanguage } from '../../subject/language.ts';
 import { subjectHref } from '../../subject/subject-href';
 import { timePresentation } from '../../subject/time-presentation';
-import type { Related, Subject, Summary } from '../../subject/types.ts';
+import type { Related, Subject, Summary } from '../../subject/read-contract.ts';
 
 export { originalLanguage, timePresentation };
 

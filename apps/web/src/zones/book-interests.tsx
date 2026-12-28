@@ -3,16 +3,22 @@ import { isBookList, pickZoneName, type CompositionNode } from '@rezics/composit
 import { useContext } from 'react';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { OverviewContext, type Section } from '../features/pages/overview';
-import { isRecord, pageText } from '../features/pages/shared';
-import { interestLabel } from '../feeds/interest-label';
-import { pinnedBookPlans } from '../feeds/book-pins';
+import { isRecord, pageText } from '../features/pages/reading-values';
+import { pinnedBookPlans } from '../feeds/pinned-book-plans';
 import { BookInterests } from '../feeds/book-discovery';
-import { zoneLists } from '../feeds/zone-lists';
+import { zoneLists } from './feed-lists';
 import { useRouter } from '@tanstack/react-router';
 import { useSession } from '../session/query';
 import { websiteSignInHref } from '../session/return-target';
-import { TopicAction } from '../feeds/topic-editor';
-import { interestKey, matchingInterests, visibleInterests, type Interest, type TopicZone } from '../feeds/topics';
+import { TopicAction } from '../feeds/topic-action';
+import {
+  interestKey,
+  interestLabel,
+  matchingInterests,
+  visibleInterests,
+  type Interest,
+  type TopicZone,
+} from '../feeds/topic-selection';
 import { SidebarContext } from '../shell/sidebar-controls';
 import type { ReceivedZonePage } from './receive';
 import { appliesBookFilters, type ZoneVisit } from './visit';

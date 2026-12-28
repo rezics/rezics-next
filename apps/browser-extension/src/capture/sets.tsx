@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { LocalPopoverContent } from '@rezics/ui/local-popover-content';
+import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogFooter } from '@rezics/ui/shadcn/alert-dialog';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, FolderOpen, RefreshCw, Trash2, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar } from '@rezics/ui/toolbar';
@@ -14,11 +16,13 @@ import { compareSetExport } from './set-export';
 
 export function SetList({
   picking,
+  popup,
   replace,
   select,
   removed,
 }: {
   picking?: boolean;
+  popup?: RefObject<HTMLDivElement | null> | undefined;
   replace: boolean;
   select: (set: ResearchSet) => void;
   removed?: (set: ResearchSet) => void;
@@ -72,7 +76,7 @@ export function SetList({
     trigger.current?.focus();
   }
 
-  return (
+  const content = (
     <aside className="clip-sets rounded-2xl">
       <div className="row justify-between">
         <h2 tabIndex={-1} ref={heading}>
@@ -133,52 +137,54 @@ export function SetList({
             )}
           </div>
           {confirm?.set === set && (
-            <div
-              className="notice"
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') cancel();
+            <AlertDialog
+              open
+              onOpenChange={(open) => {
+                if (!open && !busy) cancel();
               }}
             >
-              <p>
-                {confirm.action === 'remove'
-                  ? 'Delete this set? The clips will stay on this device.'
-                  : 'Replace your current selection? Unsaved changes will be lost.'}
-              </p>
-              <div className="row">
-                <Button
-                  className="ui-control-sm"
-                  autoFocus
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  onClick={cancel}
-                >
-                  Cancel
-                </Button>
-                {confirm.action === 'remove' ? (
+              <AlertDialogContent size="sm" finalFocus={trigger}>
+                <AlertDialogTitle>
+                  {confirm.action === 'remove'
+                    ? 'Delete this set? The clips will stay on this device.'
+                    : 'Replace your current selection? Unsaved changes will be lost.'}
+                </AlertDialogTitle>
+                <AlertDialogFooter>
                   <Button
                     className="ui-control-sm"
-                    variant="destructive"
+                    autoFocus
+                    variant="outline"
                     size="sm"
                     disabled={busy}
-                    onClick={() => void remove(set)}
+                    onClick={cancel}
                   >
-                    Delete set
+                    Cancel
                   </Button>
-                ) : (
-                  <Button
-                    className="ui-control-sm"
-                    size="sm"
-                    onClick={() => {
-                      ask(undefined);
-                      select(set);
-                    }}
-                  >
-                    Replace selection
-                  </Button>
-                )}
-              </div>
-            </div>
+                  {confirm.action === 'remove' ? (
+                    <Button
+                      className="ui-control-sm"
+                      variant="destructive"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void remove(set)}
+                    >
+                      Delete set
+                    </Button>
+                  ) : (
+                    <Button
+                      className="ui-control-sm"
+                      size="sm"
+                      onClick={() => {
+                        ask(undefined);
+                        select(set);
+                      }}
+                    >
+                      Replace selection
+                    </Button>
+                  )}
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
       ))}
@@ -205,6 +211,13 @@ export function SetList({
         </div>
       )}
     </aside>
+  );
+  return popup ? (
+    <LocalPopoverContent container={popup} keepMounted className="w-80" align="end" aria-label="Research sets">
+      {content}
+    </LocalPopoverContent>
+  ) : (
+    content
   );
 }
 

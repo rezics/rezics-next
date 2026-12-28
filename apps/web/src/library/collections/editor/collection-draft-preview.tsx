@@ -31,14 +31,15 @@ export function CollectionDraftPreview({
         ref={trigger}
         type="button"
         variant="ghost"
-        className="ui-control"
+        className="ui-control max-sm:size-11 max-sm:px-0"
+        title={m.collection_lists_preview()}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(true)}
       >
         <Eye aria-hidden />
-        {m.collection_lists_preview()}
+        <span className="max-sm:sr-only">{m.collection_lists_preview()}</span>
       </Button>
       <ResponsiveDialog
         id={id}

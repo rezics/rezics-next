@@ -173,10 +173,12 @@ async function compose(canvasElement: HTMLElement) {
   const fields = within(form);
   await userEvent.click(fields.getByRole('button', { name: m.realm_picker_choose() }));
   await userEvent.type(
-    fields.getByRole('textbox', { name: m.realm_picker_input() }),
+    await within(canvasElement.ownerDocument.body).findByRole('textbox', { name: m.realm_picker_input() }),
     '/en/realms/by-address/harbour{Enter}',
   );
-  await userEvent.click(await fields.findByRole('button', { name: m.home_realm_select() }));
+  await userEvent.click(
+    await within(canvasElement.ownerDocument.body).findByRole('button', { name: m.home_realm_select() }),
+  );
   await expect(fields.getByText('Harbour letters')).toBeVisible();
   await userEvent.type(fields.getByRole('textbox', { name: m.studio_account_title() }), title);
   const editor = await fields.findByRole('textbox', { name: m.studio_account_body() });
@@ -270,7 +272,9 @@ export const VisitReplacement: Story = {
     await expect(editor).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].newDraft }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_picker_choose() }));
-    const destination = canvas.getByRole('textbox', { name: m.realm_picker_input() });
+    const destination = await within(canvasElement.ownerDocument.body).findByRole('textbox', {
+      name: m.realm_picker_input(),
+    });
     await userEvent.click(destination);
     await expect(destination).toHaveValue('');
     await expect(destination).toHaveFocus();

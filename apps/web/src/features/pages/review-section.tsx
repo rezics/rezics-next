@@ -33,7 +33,12 @@ import {
 } from './subject-community-navigation';
 import { useCommunityWindow, type CommunityWindowProps } from './subject-community-window';
 import { SelectedReviewQuestion, useSelectedReviewQuestion } from './subject-review-criteria';
-import { focusFirstReview, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
+import {
+  focusFirstReview,
+  rememberOwnReviewReturn,
+  restoreBookReviewReturn,
+  revealBookReviewReturn,
+} from './subject-review-history';
 import { reviewThemesForWindow } from './subject-review-themes';
 import { StreamHeading } from './view-heading';
 import type { BookReviewStarFilter } from './work-rating-distribution';
@@ -97,10 +102,10 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
       : undefined,
   );
 
-  // The introduction changes height twice when a reader returns from the private subset.
+  // The summary can settle after the original controls return when a reader clears a filter.
   function revealFocusedControl() {
     const active = section.current?.querySelector<HTMLElement>(
-      '[data-slot="followed-reviews"]:focus, [data-slot="sort-selector"]:focus',
+      '[data-slot="followed-reviews"]:focus, [data-slot="sort-selector"]:focus, [data-review-criteria]:focus, [data-review-theme]:focus, [data-review-more]:focus, [data-own-reviews]:focus',
     );
     if (active) revealBookReviewReturn(active);
   }
@@ -220,7 +225,16 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
         !updatingReading &&
         publicRegion.state === 'ready' &&
         publicRegion.context.subjectId === subject.id && (
-          <OwnRatingReviews key={reading.key} subjectId={subject.id} locale={locale} returnTo={returnTo} />
+          <OwnRatingReviews
+            key={reading.key}
+            subjectId={subject.id}
+            locale={locale}
+            returnTo={returnTo}
+            onVisit={() => {
+              if (currentHref && section.current && reading.isCurrent())
+                rememberOwnReviewReturn(currentHref, section.current);
+            }}
+          />
         )}
     </>
   );
@@ -262,10 +276,9 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
     !updatingReading &&
     publicRegion.request?.threadKind === 'review' &&
     publicRegion.request.id === subject.id;
-  const filters = (compact: boolean) => (
+  const filters = (
     <ReviewFilters
       key={JSON.stringify([locale, region.request?.reviewQuery?.q])}
-      compact={compact}
       href={href}
       region={publicRegion}
       readReviews={rows.length && region.state === 'ready' && !updatingReading ? readReviews : undefined}
@@ -307,7 +320,7 @@ export function ReviewSection({ placement, ...props }: ReviewSectionProps) {
         ) : (
           <>
             {header()}
-            {filters(false)}
+            {filters}
           </>
         )
       ) : (

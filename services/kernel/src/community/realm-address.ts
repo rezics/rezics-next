@@ -59,6 +59,10 @@ function addressRoute(address: string): number {
   return createHash('sha256').update(address).digest().readUInt16BE(0);
 }
 
+export function realmAddressPartition(address: string) {
+  return partitionOf(addressRoute(normalizeAddress(address)));
+}
+
 function normalizeAddress(value: string): string {
   try {
     return normalizeHandle(value);

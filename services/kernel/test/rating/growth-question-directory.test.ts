@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { WorkQuestionDirectory } from '@rezics/client';
 import { assertGrowthAccessPaths, checkGrowth } from '../support/growth.ts';
 import {
   createGrowthQuestionDirectoryFixture,
@@ -220,3 +221,94 @@ test('rating-question directory pages retain bounded native Access work across s
     await fixture.close();
   }
 }, 1_800_000);
+
+test('a Work continuation seeks past unrelated earlier captions in 10,000 different communities', async () => {
+  const fixture = await createGrowthQuestionDirectoryFixture();
+  const name = 'Work question prefix across Realm homes';
+  const path = '/v1/rating-questions/work?prefix=Z&limit=20';
+  const read = async (url: string): Promise<WorkQuestionDirectory> => {
+    const response = await fixture.request(url, 'anonymous');
+    if (response.status !== 200) throw new Error(`Work directory ${response.status}: ${await response.text()}`);
+    return response.json();
+  };
+  let continuation = '';
+  try {
+    const report = await checkGrowth(fixture.database, {
+      name,
+      // One unit is a full 20-community page.
+      scales: [20, 100, 500],
+      repetitions: 2,
+      includeBackends: true,
+      bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+      byteBounds: { requestBytes: 'constant', responseBytes: 'constant' },
+      // One range, two Realm and revision pairs, plus definition, caption and lifecycle points per result.
+      indexProbes: 1 + 7 * 20,
+      grow: async ({ admin }, scale, previous) => {
+        // Fix both the selected and lookahead keys. All later insertions precede the prefix.
+        await admin.query(
+          `WITH ids AS MATERIALIZED (
+             SELECT n, lpad(to_hex(n), 4, '0') || '00000000' AS suffix
+             FROM generate_series($1::integer, $2::integer) AS n
+           ), realms AS (
+             INSERT INTO community.realm(route, realm_id, state, visibility, head_revision_id, created_at, creator)
+             SELECT n, ('a0000000-0000-7000-8000-' || suffix)::uuid, 'active', 'public',
+                    ('b0000000-0000-7000-8000-' || suffix)::uuid, transaction_timestamp(), $3
+             FROM ids RETURNING route, realm_id, head_revision_id, created_at, creator
+           ), revisions AS (
+             INSERT INTO community.realm_revision(route, realm_id, revision_id, title, summary, visibility, created_at, author)
+             SELECT route, realm_id, head_revision_id, 'Club', 'Books', 'public', created_at, creator
+             FROM realms RETURNING route, realm_id, author
+           )
+           INSERT INTO rating.question(id, owner_id, realm_id, meaning, revision, label, grain, minimum_units, maximum_units, step_units)
+           SELECT ('c0000000-0000-7000-8000-' || suffix)::uuid, author, realm_id, 'Pacing', 1,
+                  CASE WHEN n <= 41 THEN 'Z pacing' ELSE 'Earlier caption' END, 'work', 1, 5, 1
+           FROM revisions JOIN ids ON revisions.route = ids.n`,
+          [previous * 20 + 1, scale * 20, fixture.accountIds.reader],
+        );
+        if (!previous) {
+          const first = await read(path);
+          expect(first.rows).toHaveLength(20);
+          expect(first.next).toBeString();
+          continuation = path + '&cursor=' + encodeURIComponent(first.next!);
+        }
+      },
+      operation: async () => {
+        const page = await read(continuation);
+        expect(page.next).toBeString();
+        expect(
+          page.rows.map(({ question, community }) => {
+            expect(question.realmId).toBe(community.id);
+            return Number.parseInt(community.id.slice(24, 28), 16);
+          }),
+        ).toEqual(Array.from({ length: 20 }, (_, index) => index + 21));
+        return page;
+      },
+    });
+    assertGrowthAccessPaths(name, report.samples, [
+      'rating.question_label_head',
+      'rating.question',
+      'community.realm',
+      'community.realm_revision',
+    ]);
+    for (const sample of report.samples) {
+      for (const cost of sample.repetitions) {
+        expect(cost.relations['rating.question_label_head']!.rows).toBeLessThanOrEqual(41);
+        expect(cost.relations['rating.question']!.rows).toBeLessThanOrEqual(20);
+      }
+      for (const backends of sample.backendRepetitions) expect(new Set(backends).size).toBe(1);
+    }
+  } finally {
+    try {
+      await fixture.database.admin.query(
+        `WITH revisions AS (
+           DELETE FROM community.realm_revision WHERE author = $1 RETURNING route, realm_id
+         )
+         DELETE FROM community.realm r USING revisions v
+         WHERE r.creator = $1 AND r.route = v.route AND r.realm_id = v.realm_id`,
+        [fixture.accountIds.reader],
+      );
+    } finally {
+      await fixture.close();
+    }
+  }
+}, 180_000);

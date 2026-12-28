@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 import { chooseSortOption } from '../../support/sort-option';
@@ -22,21 +22,27 @@ export const RetainAndChange: StoryObj<typeof meta> = {
     const orderButton = (label: string) =>
       canvas.findByRole('button', { name: `${m.collection_discovery_order_label()} ${label}` });
     const newest = await orderButton(m.collection_discovery_order_recent());
-    const filters = () =>
-      canvasElement.querySelector<HTMLDetailsElement>('[data-slot="public-collection-discovery-refine-region"]')!;
+    const filters = () => canvas.getByRole('button', { name: m.collection_filters() });
+    const body = within(canvasElement.ownerDocument.body);
     const applied = () => canvasElement.querySelector('[data-slot="public-collection-discovery-applied-context"]')!;
+    const sortTop = newest.getBoundingClientRect().top;
+    await userEvent.click(filters());
+    await body.findByRole('dialog', { name: m.collection_filters() });
     await expect(applied()).toBeVisible();
-    await userEvent.click(filters().querySelector('summary')!);
-    await expect(applied()).not.toBeVisible();
+    await expect(newest.getBoundingClientRect().top).toBe(sortTop);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(filters()).toHaveFocus());
     await chooseSortOption(newest, m.collection_discovery_order_popular());
     await expect(await orderButton(m.collection_discovery_order_popular())).toBeVisible();
-    const panel = filters();
+    await userEvent.click(filters());
+    const panel = await body.findByRole('dialog', { name: m.collection_filters() });
     const fields = new FormData(panel.querySelector('form')!);
     const selection = new URL(args.path, 'https://rezics.invalid').searchParams;
     await expect(fields.get('curator')).toBe(selection.get('curator'));
     await expect(fields.get('subject')).toBe(selection.get('subject'));
     await expect(fields.get('order')).toBe('popular');
-    if (panel.open) await userEvent.click(panel.querySelector('summary')!);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(filters()).toHaveFocus());
     await expect(applied()).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.collection_filter_clear() })).toBeVisible();
   },

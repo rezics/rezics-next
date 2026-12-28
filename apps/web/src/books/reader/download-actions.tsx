@@ -1,8 +1,9 @@
 import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { Trash2 } from 'lucide-react';
+import { Ellipsis, Trash2 } from 'lucide-react';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -22,23 +23,73 @@ import type { DownloadedChapter } from './download-selection';
 type Choice = ReturnType<typeof downloadChoices>[number];
 type State = 'reading' | 'unavailable' | 'changed' | 'ready' | 'checking' | 'removing' | 'failed';
 
+export function DownloadMenu({
+  locale,
+  chapter,
+  open,
+  onOpenChange,
+  removing,
+  describedBy,
+  children,
+}: {
+  locale: Locale;
+  chapter: DownloadedChapter | Choice;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  removing: boolean;
+  describedBy?: string;
+  children: ReactNode;
+}) {
+  const label = m.library_copy_more_actions({}, { locale });
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!removing) onOpenChange(next);
+      }}
+    >
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-11 shrink-0"
+            aria-label={label}
+            aria-describedby={describedBy}
+            disabled={removing}
+          />
+        }
+      >
+        <Ellipsis aria-hidden />
+      </DialogTrigger>
+      <DialogContent
+        showCloseButton={!removing}
+        className="max-h-[85dvh] grid-cols-1 gap-3 overflow-y-auto wrap-anywhere"
+      >
+        <DialogTitle className="pe-8">{label}</DialogTitle>
+        <DialogDescription>
+          <bdi>{chapter.chapterTitle}</bdi> · <bdi>{chapter.publicationTitle}</bdi>
+        </DialogDescription>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Only the exact public metadata can be checked. Never look up readers or positions for a removal. */
 export function DownloadActions({
   bridge,
   chapter,
   locale,
-  describedBy,
   onBusy,
   onFocusAfterRemoval,
-  children,
 }: {
   bridge: NativeOfflineBookBridge;
   chapter: DownloadedChapter | Choice;
   locale: Locale;
-  describedBy?: string;
   onBusy: (busy: boolean) => void;
   onFocusAfterRemoval: () => void;
-  children?: ReactNode;
 }) {
   const session = readerSessionSource(useContext(QueryClientContext));
   const { href, publicationTitle, chapterTitle } = chapter;
@@ -139,20 +190,16 @@ export function DownloadActions({
 
   if (!state)
     return (
-      <>
-        {children}
-        <Button
-          ref={trigger}
-          type="button"
-          variant="outline"
-          className="ui-control gap-2"
-          aria-describedby={describedBy}
-          onClick={() => void check(false)}
-        >
-          <Trash2 aria-hidden="true" className="size-4 shrink-0" />
-          {m.book_reader_offline_remove({}, options)}
-        </Button>
-      </>
+      <Button
+        ref={trigger}
+        type="button"
+        variant="outline"
+        className="ui-control gap-2"
+        onClick={() => void check(false)}
+      >
+        <Trash2 aria-hidden="true" className="size-4 shrink-0" />
+        {m.book_reader_offline_remove({}, options)}
+      </Button>
     );
 
   const busy = state === 'removing';
@@ -171,11 +218,10 @@ export function DownloadActions({
       }}
     >
       <div id={id} className="grid min-w-0 gap-0.5">
-        <strong>
-          <bdi>{chapterTitle}</bdi>
-        </strong>
+        <span className="sr-only">
+          <bdi>{chapterTitle}</bdi> · <bdi>{publicationTitle}</bdi>
+        </span>
         <span className="flex flex-wrap gap-x-2">
-          <bdi>{publicationTitle}</bdi>
           {choice && (
             <>
               <bdi>{choice.language}</bdi>

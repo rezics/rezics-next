@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { personalRead } from '../kernel/query';
 import { useSession } from '../session/query';
 import { browserObservation } from '../reader/lifetime/index';
-import { csrfHeaders } from '../threads/composer';
+import { csrfHeaders } from '../session/browser-state';
 import { readReviewPage, readAccountVerificationPage, decideVerification } from './actions';
 import { AccountVerificationPageView, ReviewPageView } from './pages';
 import type { SubmitOperation } from './operation';

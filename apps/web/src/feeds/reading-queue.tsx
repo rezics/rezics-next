@@ -19,7 +19,7 @@ import { issueMarkAdapter, MarksUnavailable } from './issue-marks';
 import { issueStarAdapter } from './issue-stars';
 import { QueueRows } from './queue-rows';
 import { issueQueue, issueRef, reopenIssue, type IssueRef, type QueueFilter, type QueueRow } from './issue-queue';
-import { firstPosition, targetPosition, type Position } from './reading';
+import { firstPosition, targetPosition, type Position } from './feed-trail';
 import { operations, Retry, useUpdateRead } from './update-read';
 
 const scanLimit = 3;
@@ -404,7 +404,6 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         ids={ids}
         authorName={authorName}
         applied={applied}
-        reviewing={filter === 'changed'}
         submit={(query) => {
           if (
             query.phrase !== applied?.phrase ||

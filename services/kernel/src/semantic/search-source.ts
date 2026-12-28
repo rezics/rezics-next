@@ -72,7 +72,10 @@ export { readSearchCanonicalGeneration, readSearchCanonicalGenerationSql } from 
 
 // Search selects these signatures for its port. Composition binds the producers.
 export type SearchSubjectEnrollmentOperations = typeof import('./search-subject-enrollment.ts');
-export type SearchBookCardOperations = typeof import('./search-book-cards.ts');
+export type SearchBookCardOperations = Pick<
+  typeof import('./search-book-cards.ts'),
+  'openPublishedBookCards' | 'prepareBookCardMembership'
+>;
 
 type FactRow = {
   entry_kind: 'term' | 'compact' | 'expanded';

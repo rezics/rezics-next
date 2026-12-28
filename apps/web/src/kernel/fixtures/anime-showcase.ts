@@ -30,6 +30,9 @@ export const screenQuestion = {
   realmId: animeId(9220),
   lifecycle: { state: 'active', revision: 1 },
   label: 'How well does the animation convey movement?',
+  canonicalLabel: 'How well does the animation convey movement?',
+  labelRevision: 1,
+  meaning: 'Clarity of motion across the animated work.',
   scale: { min: 1, max: 5, displayStep: 1 },
 } as const;
 export const animeContext = animeId(41);

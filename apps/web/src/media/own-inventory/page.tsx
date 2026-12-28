@@ -787,62 +787,60 @@ export function OwnMediaInventoryWorkspace({
                 };
                 return (
                   <li key={entry.id} className="min-w-0 scroll-my-20 py-1">
-                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 @min-[42rem]/media:grid-cols-[1fr_7.5rem] @min-[42rem]/media:gap-x-4">
-                      <h2 className={linked ? 'min-w-0' : 'col-span-full min-w-0 @min-[42rem]/media:col-auto'}>
-                        <Button
-                          ref={(node) => {
-                            if (node) rowButtons.current.set(entry.id, node);
-                            else rowButtons.current.delete(entry.id);
-                          }}
-                          type="button"
-                          variant="ghost"
-                          className="ui-control h-auto w-full min-w-0 justify-start gap-2 rounded-lg px-1 py-2 text-start whitespace-normal aria-expanded:bg-muted"
-                          aria-expanded={expanded}
-                          aria-controls={expanded ? detailsId : undefined}
-                          onClick={() => choose(entry)}
-                        >
-                          <span className="hidden size-8 shrink-0 @min-[20rem]/media:flex items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                            <Icon aria-hidden="true" className="size-5" />
+                    <h2 className="min-w-0">
+                      <Button
+                        ref={(node) => {
+                          if (node) rowButtons.current.set(entry.id, node);
+                          else rowButtons.current.delete(entry.id);
+                        }}
+                        type="button"
+                        variant="ghost"
+                        className="ui-control h-auto w-full min-w-0 justify-start gap-2 rounded-lg px-1 py-2 text-start whitespace-normal aria-expanded:bg-muted"
+                        aria-expanded={expanded}
+                        aria-controls={expanded ? detailsId : undefined}
+                        onClick={() => choose(entry)}
+                      >
+                        <span className="hidden size-8 shrink-0 @min-[20rem]/media:flex items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                          <Icon aria-hidden="true" className="size-5" />
+                        </span>
+                        <span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1 @min-[42rem]/media:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
+                          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 @min-[42rem]/media:grid">
+                            <span className="text-base font-semibold">{purposeText(entry.purpose)}</span>
+                            {short && (
+                              <bdi className="font-mono text-xs font-normal text-muted-foreground">{short}</bdi>
+                            )}
                           </span>
-                          <span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1 @min-[42rem]/media:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
-                            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 @min-[42rem]/media:grid">
-                              <span className="text-base font-semibold">{purposeText(entry.purpose)}</span>
-                              {short && (
-                                <bdi className="font-mono text-xs font-normal text-muted-foreground">{short}</bdi>
-                              )}
-                            </span>
-                            <span className="flex items-center gap-1.5 text-sm">
-                              <span aria-hidden="true" className={stateDot(entry.state)} />
-                              {stateText(entry.state)}
-                            </span>
-                            <span className="flex min-w-0 flex-wrap gap-x-2 text-sm font-normal text-muted-foreground tabular-nums @min-[42rem]/media:grid">
-                              {created ? (
-                                <time dateTime={entry.createdAt} title={m.own_media_created({ date: created })}>
-                                  {dateText(entry.createdAt, locale, true)}
-                                </time>
-                              ) : null}
-                              {actualSize || declaredSize ? <span>{actualSize ?? declaredSize}</span> : null}
-                            </span>
+                          <span className="flex items-center gap-1.5 text-sm">
+                            <span aria-hidden="true" className={stateDot(entry.state)} />
+                            {stateText(entry.state)}
                           </span>
-                          <ChevronDownIcon aria-hidden="true" className={expanded ? 'rotate-180' : undefined} />
-                        </Button>
-                      </h2>
-                      {linked ? (
-                        <div className="min-w-16 max-w-24 text-end text-sm @min-[42rem]/media:max-w-none @min-[42rem]/media:text-start">
-                          {linked.kind === 'thread' ? (
-                            <Link {...linkProps} to="/threads/$id" params={{ id: linked.id }}>
-                              {usage} <ArrowUpRightIcon className="size-4" aria-hidden="true" />
-                            </Link>
-                          ) : linked.kind === 'realm' ? (
-                            <Link {...linkProps} to="/realms/$id" params={{ id: linked.id }}>
-                              {usage} <ArrowUpRightIcon className="size-4" aria-hidden="true" />
-                            </Link>
-                          ) : (
-                            <span className="text-muted-foreground">{usage}</span>
-                          )}
-                        </div>
-                      ) : null}
-                    </div>
+                          <span className="flex min-w-0 flex-wrap gap-x-2 text-sm font-normal text-muted-foreground tabular-nums @min-[42rem]/media:grid">
+                            {created ? (
+                              <time dateTime={entry.createdAt} title={m.own_media_created({ date: created })}>
+                                {dateText(entry.createdAt, locale, true)}
+                              </time>
+                            ) : null}
+                            {actualSize || declaredSize ? <span>{actualSize ?? declaredSize}</span> : null}
+                          </span>
+                        </span>
+                        <ChevronDownIcon aria-hidden="true" className={expanded ? 'rotate-180' : undefined} />
+                      </Button>
+                    </h2>
+                    {linked ? (
+                      <div className="min-w-0 px-1 text-sm @min-[20rem]/media:ps-12">
+                        {linked.kind === 'thread' ? (
+                          <Link {...linkProps} to="/threads/$id" params={{ id: linked.id }}>
+                            {usage} <ArrowUpRightIcon className="size-4" aria-hidden="true" />
+                          </Link>
+                        ) : linked.kind === 'realm' ? (
+                          <Link {...linkProps} to="/realms/$id" params={{ id: linked.id }}>
+                            {usage} <ArrowUpRightIcon className="size-4" aria-hidden="true" />
+                          </Link>
+                        ) : (
+                          <span className="text-muted-foreground">{usage}</span>
+                        )}
+                      </div>
+                    ) : null}
                     {expanded ? (
                       <div id={detailsId} className="grid min-w-0 gap-3 px-1 py-3 text-sm @min-[42rem]/media:ps-12">
                         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">

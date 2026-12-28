@@ -1,5 +1,5 @@
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
-import { libraryIdentityNativeOperationFootprint } from '../library/identity-native-bounds.ts';
+import { libraryIdentityNativeOperationFootprint } from '../library/identity-operation-cost.ts';
 import { memoizedValue } from '../memoized.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/contract.ts';
 import { identityChangeFirstInputsSQL, identityChangeTransformSQL } from './identity-epoch-store-change-transform.ts';

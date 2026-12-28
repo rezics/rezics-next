@@ -206,7 +206,8 @@ test('mounted result context stays on the executed request through draft edits a
         />,
       ),
     );
-    const coverage = host.querySelector('[data-search-coverage]')!;
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-search-coverage] button')!.click());
+    const coverage = document.querySelector('[data-search-criteria]')!;
     expect(coverage.textContent).toContain('Executed query');
     expect(coverage.textContent).not.toContain('Draft query');
     expect(coverage.textContent).toContain(m.search_context_scope({ scope: m.library_following_kind_collection() }));
@@ -228,7 +229,7 @@ test('mounted result context stays on the executed request through draft edits a
     expect(coverage.textContent).toContain('profile, kind, status');
     for (const privateId of privateOwnerIds) expect(coverage.textContent).not.toContain(privateId);
 
-    const refresh = host.querySelector<HTMLAnchorElement>('[data-search-coverage] a')!;
+    const refresh = coverage.querySelector<HTMLAnchorElement>('a')!;
     const refreshUrl = new URL(refresh.href, 'https://search.test');
     expect(refreshUrl.searchParams.get('q')).toBe(executed.query);
     expect(refreshUrl.searchParams.get('filter')).toBe(filter);
@@ -250,6 +251,7 @@ test('mounted result context stays on the executed request through draft edits a
       root.render(<SearchResultsRegion {...props} data={retired} retryState={executed} onRetry={() => undefined} />),
     );
     expect(host.querySelector('[data-search-coverage]')).toBeNull();
+    expect(document.querySelector('[data-search-criteria]')).toBeNull();
     expect(host.textContent).not.toContain('Retired private Type label');
     expect(host.textContent).not.toContain('Retired private value label');
   } finally {

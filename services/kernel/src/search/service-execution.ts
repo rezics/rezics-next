@@ -104,12 +104,8 @@ import {
 } from './query.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { admitHitPayload } from './query-payload.ts';
-import {
-  observeSearchIdentityEpoch,
-  pairedCanonicalKeyset,
-  resolveBookPreviewWindow,
-  resolveCanonicalKeyset,
-} from './canonical-keyset.ts';
+import { observeSearchIdentityEpoch } from './identity-epoch.ts';
+import { pairedCanonicalKeyset, resolveBookPreviewWindow, resolveCanonicalKeyset } from './canonical-keyset.ts';
 import { decodeRatingCursor, encodeRatingCursor, type RatingPhase } from './rating-cursor.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
 import { subjectConsumer } from './consumer-name.ts';
@@ -1124,10 +1120,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         !request.kindCursor &&
         !request.population;
       const rankedCatalogue =
-        Boolean(text) &&
-        sort === 'relevance' &&
-        !readContext?.savedCollection &&
-        hasPublicBookSearchShape(request);
+        Boolean(text) && sort === 'relevance' && !readContext?.savedCollection && hasPublicBookSearchShape(request);
       const freshRankedCatalogue = rankedCatalogue && request.cursor === undefined;
       const identityEpoch = await (bookPage
         ? (bookPage.identityEpoch ??= executedIdentity(deadline))

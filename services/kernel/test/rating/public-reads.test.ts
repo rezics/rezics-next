@@ -68,9 +68,9 @@ async function subject(): Promise<string> {
   ).subject.id;
 }
 
-async function realm(visibility: 'public' | 'protected') {
-  const realmId = newId(0x3310);
-  const revisionId = newId(0x3310);
+async function realm(visibility: 'public' | 'protected', route = 0x3310) {
+  const realmId = newId(route);
+  const revisionId = newId(route);
   const at = new Date().toISOString();
   const client = await database.admin.connect();
   try {
@@ -82,7 +82,7 @@ async function realm(visibility: 'public' | 'protected') {
     );
     await client.query(
       `INSERT INTO community.realm_revision(route, realm_id, revision_id, predecessor, title, summary, visibility, context_id, created_at, author)
-       VALUES ($1, $2, $3, NULL, 'Rating Realm', '', $4, $5, $6, $7)`,
+       VALUES ($1, $2, $3, NULL, 'Rating Realm', 'Reading   together', $4, $5, $6, $7)`,
       [routeOf(realmId), realmId, revisionId, visibility, GLOBAL_CONTEXT.id, at, accountIds.reader],
     );
     await client.query('COMMIT');
@@ -213,6 +213,8 @@ test('public rating reads declare their exposure and read actions', () => {
   const expected = [
     ['/v1/subjects/{id}/ratings', 'get', 'subject:read'],
     ['/v1/subjects/{id}/ratings/populations', 'get', 'subject:read'],
+    ['/v1/realms:labels', 'post', 'realm:read'],
+    ['/v1/rating-questions/work', 'get', 'realm:read'],
     ['/v1/rating-questions/{questionId}', 'get', 'definitions:read'],
     ['/v1/subjects/{id}/source-statistics', 'get', 'subject:read'],
   ] as const;
@@ -308,6 +310,82 @@ test('Realm figures and population entries follow public and protected read visi
     expect(populations).toContain(publicRealm);
     expect(populations.includes(protectedRealm)).toBe(persona === 'reader');
   }
+});
+
+test('Work question search consumes one private window and rechecks access before disclosing any source', async () => {
+  const hidden = await realm('protected');
+  const publicA = await realm('public', 0x1280);
+  const publicB = await realm('public', 0x8731);
+  const add = async (realmId: string, label: string, grain = 'work') => {
+    const id = newId(routeOf(realmId)!);
+    await database.admin.query(
+      `INSERT INTO rating.question(id, owner_id, realm_id, meaning, revision, label, grain, minimum_units, maximum_units, step_units)
+       VALUES ($1, $2, $3, 'Pacing', 1, $4, $5, 0, 10, 1)`,
+      [id, reader.accountId, realmId, label, grain],
+    );
+    return id;
+  };
+  const privateId = await add(hidden, 'P% A private measurement');
+  await add(publicB, 'P% A', 'release');
+  await add(publicA, 'Pacing');
+  const tied = [
+    { id: await add(publicA, 'P% B'), realmId: publicA },
+    { id: await add(publicB, 'P% B'), realmId: publicB },
+  ].sort((a, b) => a.id.localeCompare(b.id));
+  await add(hidden, 'P% C');
+  const route = '/v1/rating-questions/work';
+  const query = (cursor?: string) =>
+    route + '?limit=1&prefix=' + encodeURIComponent('Ｐ%') + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+  const response = await request('GET', query());
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  const sparse = await json(response);
+  expect(sparse.rows).toEqual([]);
+  expect(sparse.next).toBeString();
+  for (const path of [query(sparse.next).replace('limit=1', 'limit=2'), query(sparse.next).replace('%EF%BC%B0', 'p')])
+    expect((await json(await request('GET', path), 400)).code).toBe('invalid_cursor');
+  expect((await json(await request('GET', query(sparse.next), 'reader'), 400)).code).toBe('invalid_cursor');
+  for (const invalid of ['prefix=x&prefix=y', 'prefix=%00', 'realm=' + hidden, 'prefix=' + 'ﬀ'.repeat(33)])
+    expect((await request('GET', route + '?' + invalid)).status).toBe(400);
+
+  let cursor = sparse.next;
+  for (const source of tied) {
+    const page = await json(await request('GET', query(cursor)));
+    expect(page.rows).toHaveLength(1);
+    expect(page.rows[0].question).toMatchObject({
+      ...source,
+      label: 'P% B',
+      lifecycle: { state: 'active', revision: 1 },
+    });
+    expect(page.rows[0].community).toEqual({
+      id: source.realmId,
+      title: 'Rating Realm',
+      address: null,
+      summary: 'Reading together',
+    });
+    cursor = page.next;
+  }
+  expect(await json(await request('GET', query(cursor)))).toEqual({ rows: [], next: null });
+  const labels = async (who: Persona) =>
+    (
+      await json(
+        await request('POST', '/v1/realms:labels', who, {
+          ids: [publicB, hidden, publicA],
+        }),
+      )
+    ).realms.map(({ id }: { id: string }) => id);
+  expect(await labels('outsider')).toEqual([publicB, publicA]);
+  expect(await labels('reader')).toEqual([publicB, hidden, publicA]);
+  const first = await json(await request('GET', query(), 'reader'));
+  expect(first.rows[0].question.id).toBe(privateId);
+  const second = await json(await request('GET', query(first.next), 'reader'));
+  const third = await json(await request('GET', query(second.next), 'reader'));
+  await database.admin.query(
+    `INSERT INTO community.realm_ban(route,realm_id,account_id,valid,reason,transaction_id)
+     VALUES ($1,$2,$3,tstzrange(transaction_timestamp(),NULL,'[)'),'Viewer ban',$4)`,
+    [routeOf(hidden), hidden, reader.accountId, randomUUID()],
+  );
+  expect(await json(await request('GET', query(third.next), 'reader'))).toEqual({ rows: [], next: null });
+  expect(await labels('reader')).toEqual([publicB, publicA]);
 });
 
 test('anonymous readers cannot read a hidden subject rating', async () => {

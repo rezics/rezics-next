@@ -1,6 +1,6 @@
 import { Menu } from '@rezics/ui/menu';
 import { ChevronDownIcon, CheckIcon } from 'lucide-react';
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { DocumentMenu } from '../../features/document-menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, locales } from '../../paraglide/runtime.js';
@@ -128,14 +128,12 @@ export function ShelfStateFilter({
       <span className={view.state ? 'min-w-0 wrap-anywhere' : 'sr-only'}>{current}</span>
     </>
   );
-  if (!interactive) {
+  if (!interactive)
     return (
-      <details className="min-w-0">
-        <LibraryDisclosureSummary className="gap-2 text-sm">{label}</LibraryDisclosureSummary>
+      <DocumentMenu title={m.library_shelf_address_state()} label={label}>
         {options}
-      </details>
+      </DocumentMenu>
     );
-  }
   return (
     <Menu
       title={m.library_shelf_address_state()}

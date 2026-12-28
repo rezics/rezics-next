@@ -197,7 +197,7 @@ function GiveawayRow({ item, visit, peers }: { item: BookGiveaway; visit: Visit;
         }
       }}
     >
-      <div className="grid min-w-0 items-center gap-x-5 gap-y-2 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <div className="grid min-w-0 items-center gap-x-5 gap-y-2 @3xl:grid-cols-2">
         <div className="min-w-0">
           <h3 className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold">
             <a
@@ -242,7 +242,7 @@ function GiveawayRow({ item, visit, peers }: { item: BookGiveaway; visit: Visit;
           ref={trigger}
           variant="outline"
           size="sm"
-          className="ui-control-sm justify-self-start @3xl:justify-self-end"
+          className="ui-control-sm col-span-full w-full justify-between"
           aria-controls={panel}
           aria-expanded={open}
           onClick={() => (open ? close() : setOpen(true))}

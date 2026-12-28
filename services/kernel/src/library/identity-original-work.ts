@@ -10,7 +10,7 @@ import {
   type NativeSourceCustodyOperation,
   nativeSourceCustodyOperationBound,
 } from './native-source-custody-bounds.ts';
-import { nativePublicOutputFootprint } from './native-public-output-work.ts';
+import { nativePublicOutputFootprint } from './native-public-output-cost.ts';
 import {
   declareNativeIdentitySourceBasisStatements,
   libraryIdentitySelectedFootprint,

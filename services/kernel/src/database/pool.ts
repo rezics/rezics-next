@@ -20,6 +20,7 @@ export {
 } from './bounded-read-lifetime.ts';
 
 export { KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis };
+export { httpWriteSessions } from './http-pool.ts';
 
 export class NestedPoolCheckoutError extends Error {
   constructor() {

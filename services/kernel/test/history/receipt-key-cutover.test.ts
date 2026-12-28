@@ -36,7 +36,7 @@ import { readErasureInitiator, readWorkflowErasureOperation } from '../../src/co
 import { erasePostLogicalPageAsInitiator } from '../../src/content/erase-post.ts';
 import { pageAuthorErasurePosts } from '../../src/content/erasure-workflow.ts';
 import { bindAuthorErasureWorkflow } from '../../src/content/erasure-workflow-identity.ts';
-import { createContentOperationClient } from '../../src/content/work.ts';
+import { createContentOperationClient } from '../../src/content/operation-client.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { readBatch, type Envelope } from '../../src/events/log.ts';
 import {

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { createHomeFeedWindow, type FeedInput, type HomeFeedResult } from '../src/features/pages/home-feed-read';
+import { createHomeFeedWindow } from '../src/features/feed/home-feed-window';
+import type { FeedInput, HomeFeedResult } from '../src/features/pages/home-feed-read';
 
 const initial: HomeFeedResult = { state: 'loading', code: 'loading' };
 test('same-selection load is one request; retiring a viewer discards late private pages', async () => {

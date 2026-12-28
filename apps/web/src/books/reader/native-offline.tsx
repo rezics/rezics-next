@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Download, DownloadCloud, Ellipsis, RefreshCw } from 'lucide-react';
+import { Download, DownloadCloud, RefreshCw } from 'lucide-react';
 import * as v from 'valibot';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
@@ -10,7 +10,7 @@ import { readerSessionSource } from '../../reader/lifetime';
 import { exactChapter, hostedBookHref, type HostedBookVisitInput } from './address';
 import { deviceCheckpointResponseSchema, type DeviceCheckpoint } from './checkpoint-api';
 import type { CheckpointPosition } from './checkpoint-position';
-import { DownloadActions } from './download-actions';
+import { DownloadActions, DownloadMenu } from './download-actions';
 import {
   bridgeForNativeHost,
   notifyOfflineBookChange,
@@ -325,22 +325,17 @@ export function OfflineBookVisitView({
       <div className="mx-auto w-full max-w-3xl border-b px-5 pt-[env(safe-area-inset-top)] text-sm wrap-anywhere">
         <div className="flex items-center justify-between gap-2">
           <p className="text-muted-foreground">{m.book_reader_offline_saved({}, options)}</p>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-11 shrink-0"
-            aria-label={m.library_copy_more_actions({}, options)}
-            aria-expanded={actions}
-            disabled={removing}
-            onClick={() => setMenu(actions ? undefined : visit)}
+          <DownloadMenu
+            chapter={book.download}
+            locale={locale}
+            open={actions}
+            removing={removing}
+            onOpenChange={(open) => setMenu(open ? visit : undefined)}
           >
-            <Ellipsis aria-hidden="true" />
-          </Button>
-        </div>
-        {actions && (
-          <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
-            {bridge?.removeExactChapter && bridge.listExactChapters ? (
+            <div inert={removing} className="grid min-w-0 grid-cols-1 gap-2">
+              <RetryReading locale={locale} reload={reload} />
+            </div>
+            {bridge?.removeExactChapter && bridge.listExactChapters && (
               <DownloadActions
                 key={book.download.href}
                 bridge={bridge}
@@ -350,14 +345,10 @@ export function OfflineBookVisitView({
                 onFocusAfterRemoval={() => {
                   focusRetry.current = true;
                 }}
-              >
-                <RetryReading locale={locale} reload={reload} />
-              </DownloadActions>
-            ) : (
-              <RetryReading locale={locale} reload={reload} />
+              />
             )}
-          </div>
-        )}
+          </DownloadMenu>
+        </div>
       </div>
       <BookReaderSurface
         address={book.address}

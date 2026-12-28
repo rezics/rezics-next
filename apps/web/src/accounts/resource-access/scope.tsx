@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Menu } from '@rezics/ui/menu';
+import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -19,6 +20,11 @@ export function AccessScope({
   embedded?: boolean;
 }) {
   const router = useRouter({ warn: false });
+  const actor = page
+    ? m.access_acting_as({
+        name: identityName(page.identities.find((item) => item.id === page.authority.accountId)),
+      })
+    : null;
   const { kind, href } = accessDestination(page?.resource, from, getLocale());
   const label =
     kind === 'staff'
@@ -58,11 +64,7 @@ export function AccessScope({
             <div className="flex min-w-0 flex-wrap items-center gap-x-3">
               <ResourceIdentity page={page} heading />
             </div>
-            <p className="text-sm">
-              {m.access_acting_as({
-                name: identityName(page.identities.find((item) => item.id === page.authority.accountId)),
-              })}
-            </p>
+            <p className="text-sm">{actor}</p>
             {page.authority.principalId && (
               <p className="text-sm text-muted-foreground">
                 {m.access_delegated_by({
@@ -71,24 +73,30 @@ export function AccessScope({
               </p>
             )}
           </div>
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 [&>details[open]]:basis-full">
-            <details className="min-w-0 text-sm">
-              <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium text-primary">
-                <KeyRound className="me-2 inline size-4" aria-hidden="true" />
-                {m.rw_access_authority()}
-              </NativeDisclosureSummary>
-              <div className="min-w-0 space-y-3 pb-3">
-                <p className="max-w-prose text-muted-foreground">{m.access_authority_help()}</p>
-                <p>
-                  {m.rw_access_client()} <code className="break-all text-xs">{page.authority.clientId}</code>
-                </p>
-                {page.mutationState === 'ready' && page.actions.length ? (
-                  <PermissionExpansion actions={page.actions} />
-                ) : (
-                  <p>{m.rw_access_view_only()}</p>
-                )}
-              </div>
-            </details>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+            <Menu
+              title={m.rw_access_authority()}
+              sheetDescription={actor}
+              trigger={
+                <Button type="button" variant="link" className="ui-control px-0 text-start">
+                  <KeyRound aria-hidden />
+                  {m.rw_access_authority()}
+                </Button>
+              }
+              content={
+                <div className="min-w-0 space-y-3 text-sm wrap-anywhere">
+                  <p className="max-w-prose text-muted-foreground">{m.access_authority_help()}</p>
+                  <p>
+                    {m.rw_access_client()} <code className="break-all text-xs">{page.authority.clientId}</code>
+                  </p>
+                  {page.mutationState === 'ready' && page.actions.length ? (
+                    <PermissionExpansion actions={page.actions} />
+                  ) : (
+                    <p>{m.rw_access_view_only()}</p>
+                  )}
+                </div>
+              }
+            />
             <IdentityDetails
               entries={[
                 [m.access_identity_resource_id(), page.resource.id],

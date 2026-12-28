@@ -12,7 +12,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { QueryClientContext } from '@tanstack/react-query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { actionOnReport } from '../actions';
 import { createPrivateReaderLifetime, privateReaderSessionSource } from '../private-reader-lifetime';
 import type { ReportQueueAction } from '../reports-view-action';

@@ -680,10 +680,8 @@ export const InterruptedPassageDraft: Story = {
       await userEvent.click(save);
       await panel.findByText(m.book_reader_bookmark_saved({ name }));
       const jump = await panel.findByRole('button', { name, exact: true });
-      const bar = canvasElement.querySelector('[data-slot="reading-position"]')!;
-      await waitFor(() =>
-        expect(jump.getBoundingClientRect().bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().bottom + 1),
-      );
+      const panelBottom = () => jump.closest('[data-reader-panel]')!.getBoundingClientRect().bottom;
+      await waitFor(() => expect(jump.getBoundingClientRect().bottom).toBeLessThanOrEqual(panelBottom() + 1));
       await userEvent.click(jump);
       await waitFor(() => expect(device ? paragraph : original.paragraph).toHaveFocus());
       if (device) {
@@ -692,7 +690,10 @@ export const InterruptedPassageDraft: Story = {
         const remove = await reopened.panel.findByRole('button', { name: m.book_reader_bookmarks_remove({ name }) });
         await waitFor(() => expect(remove).toBeEnabled());
         await userEvent.click(remove);
-        await userEvent.click(reopened.panel.getByRole('button', { name: m.library_remove(), exact: true }));
+        const alert = await within(canvasElement.ownerDocument.body).findByRole('alertdialog', {
+          name: m.book_reader_bookmarks_remove({ name }),
+        });
+        await userEvent.click(within(alert).getByRole('button', { name: m.library_remove(), exact: true }));
         await waitFor(() => expect(reopened.panel.queryByRole('button', { name, exact: true })).toBeNull());
         await userEvent.click(reopened.tools);
       }
@@ -718,7 +719,19 @@ export const ChapterReadingTools: Story = {
     await expect(article).toHaveTextContent('Before leaving');
     const tools = await summaryFor(canvasElement, m.book_reader_tools());
     await expect(tools.parentElement).not.toHaveAttribute('open');
+    const checkpoint = canvasElement.querySelector<HTMLElement>('[data-slot="chapter-checkpoint"]')!;
+    const outline = canvasElement.querySelector<HTMLElement>('[data-slot="chapter-outline"] > summary')!;
+    const positions = () =>
+      [outline, checkpoint, tools, article].map((element) => {
+        const { x, y, width } = element.getBoundingClientRect();
+        return [x, y, width].map(Math.round);
+      });
+    const before = positions();
+    await userEvent.click(outline);
+    await expect(positions()).toEqual(before);
     await userEvent.click(tools);
+    await expect(outline.parentElement).not.toHaveAttribute('open');
+    await expect(positions()).toEqual(before);
     const find = canvas.getByRole('button', { name: m.reader_find_open() });
     await expect(find).toBeVisible();
     find.focus();
@@ -765,6 +778,7 @@ export const ChapterReadingTools: Story = {
     await userEvent.click(language);
     await expect(await within(language.parentElement!).findByText('Les volets de l’observatoire')).toBeVisible();
     await userEvent.click(language);
+    await userEvent.click(tools);
     await userEvent.click(progress);
     const amount = within(progress.parentElement!).getByRole('textbox', { name: m.library_progress_amount() });
     await userEvent.clear(amount);
@@ -773,7 +787,6 @@ export const ChapterReadingTools: Story = {
     await userEvent.click(progress);
     await expect(amount).toHaveValue('16');
     await userEvent.click(progress);
-    await userEvent.click(tools);
     await expect(canvas.getByRole('article')).toBe(article);
   },
 };

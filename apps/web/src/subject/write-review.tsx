@@ -1,7 +1,8 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
-import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ReviewCopyResult, ReviewWriting } from '../threads/local-writing-draft';
 import { ExistingReviewNotice } from '../threads/write-prompts';
 import { readSubjectPublicationPage } from '../threads/reads';
@@ -48,8 +49,6 @@ function WriteReviewVisitView({
   writing?: RefObject<ReviewWriting | null> | undefined;
   visit: ReturnType<typeof useWriteReviewVisit>;
 }) {
-  const panel = useId();
-  const toggle = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [realms, setRealms] = useState<RealmReadState>(() => ({ state: 'idle', pages: firstCursorPage() }));
@@ -82,7 +81,6 @@ function WriteReviewVisitView({
     pauseRead();
     show(null);
     setExpanded(false);
-    toggle.current?.focus();
   }
 
   function openChooser() {
@@ -234,242 +232,223 @@ function WriteReviewVisitView({
   if (!visit.ready) return <p role="alert">{m.thread_review_unavailable()}</p>;
 
   return (
-    <div
-      className="contents"
-      onKeyDown={(event) => {
-        if (expanded && event.key === 'Escape' && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          event.stopPropagation();
-          closeChooser();
-        }
-      }}
-    >
-      <Button
-        ref={toggle}
-        aria-controls={expanded ? panel : undefined}
-        type="button"
-        variant="link"
-        size="sm"
-        className="ui-control px-1"
-        onClick={expanded ? closeChooser : openChooser}
-        aria-expanded={expanded}
-      >
+    <Dialog open={expanded} onOpenChange={(open) => (open ? openChooser() : closeChooser())}>
+      <DialogTrigger render={<Button type="button" variant="link" size="sm" className="ui-control px-1" />}>
         {m.thread_review_change_place()}
-      </Button>
-      {expanded ? (
-        <div id={panel} className="@container min-w-0 basis-full space-y-3 border-y border-border py-3 wrap-anywhere">
-          {check ? (
-            <div className="space-y-3 font-normal">
-              <h2
-                ref={checkHeading}
-                tabIndex={-1}
-                className="scroll-mt-24 scroll-mb-48 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {m.thread_review_target({ place: check.destination.name })}
-                {check.destination.reference && (
-                  <bdi className="ms-2 text-sm font-normal text-muted-foreground">{check.destination.reference}</bdi>
-                )}
-                {check.visibility && (
-                  <span className="ms-2 text-sm font-normal">
-                    {check.visibility === 'protected' ? m.realm_setup_protected() : m.realm_setup_public()}
-                  </span>
-                )}
-              </h2>
-              {check.state === 'checking' ? (
-                <p role="status">{m.thread_review_checking()}</p>
-              ) : check.state === 'failed' ? (
-                <p role="alert">{m.thread_review_blocked()}</p>
-              ) : check.existingId ? (
-                <ExistingReviewNotice reviewId={check.existingId} returnTo={visit.target.returnTo} />
-              ) : check.copy === 'saved' ? (
-                <p role="status">{m.thread_review_copy_saved({ place: check.destination.name })}</p>
-              ) : check.copy ? (
-                <p role="alert">
-                  {check.copy === 'occupied'
-                    ? m.thread_review_copy_occupied()
-                    : check.copy === 'storage'
-                      ? m.thread_draft_storage_error()
-                      : check.copy === 'limit'
-                        ? m.thread_draft_limit()
-                        : check.copy === 'attachments'
-                          ? m.thread_review_copy_attachments()
-                          : m.thread_review_copy_wait()}
-                </p>
-              ) : (
-                <p>{m.thread_review_copy_help()}</p>
+      </DialogTrigger>
+      <DialogContent className="@container min-w-0 max-h-[85dvh] gap-3 overflow-y-auto overscroll-contain wrap-anywhere sm:max-w-2xl">
+        <DialogTitle className="pe-9">{m.thread_review_change_place()}</DialogTitle>
+        {check ? (
+          <div className="space-y-3 font-normal">
+            <h2
+              ref={checkHeading}
+              tabIndex={-1}
+              className="scroll-mt-24 scroll-mb-48 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {m.thread_review_target({ place: check.destination.name })}
+              {check.destination.reference && (
+                <bdi className="ms-2 text-sm font-normal text-muted-foreground">{check.destination.reference}</bdi>
               )}
-              <div className="flex min-w-0 flex-wrap gap-2">
-                {check.state === 'failed' && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                    onClick={() => void checkPlace(check.destination)}
-                  >
-                    {m.subject_view_retry()}
-                  </Button>
-                )}
-                {check.state === 'ready' && (
-                  <>
-                    {check.copy !== 'occupied' && check.copy !== 'attachments' && (
-                      <Button
-                        type="button"
-                        className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                        onClick={() => openReview(check, check.copy !== 'saved')}
-                      >
-                        {check.copy === 'saved' ? m.thread_review_open() : m.thread_review_copy_continue()}
-                      </Button>
-                    )}
-                    {check.copy !== 'saved' && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                        onClick={() => openReview(check, false)}
-                      >
-                        {m.thread_review_skip_copy()}
-                      </Button>
-                    )}
-                  </>
-                )}
+              {check.visibility && (
+                <span className="ms-2 text-sm font-normal">
+                  {check.visibility === 'protected' ? m.realm_setup_protected() : m.realm_setup_public()}
+                </span>
+              )}
+            </h2>
+            {check.state === 'checking' ? (
+              <p role="status">{m.thread_review_checking()}</p>
+            ) : check.state === 'failed' ? (
+              <p role="alert">{m.thread_review_blocked()}</p>
+            ) : check.existingId ? (
+              <ExistingReviewNotice reviewId={check.existingId} returnTo={visit.target.returnTo} />
+            ) : check.copy === 'saved' ? (
+              <p role="status">{m.thread_review_copy_saved({ place: check.destination.name })}</p>
+            ) : check.copy ? (
+              <p role="alert">
+                {check.copy === 'occupied'
+                  ? m.thread_review_copy_occupied()
+                  : check.copy === 'storage'
+                    ? m.thread_draft_storage_error()
+                    : check.copy === 'limit'
+                      ? m.thread_draft_limit()
+                      : check.copy === 'attachments'
+                        ? m.thread_review_copy_attachments()
+                        : m.thread_review_copy_wait()}
+              </p>
+            ) : (
+              <p>{m.thread_review_copy_help()}</p>
+            )}
+            <div className="flex min-w-0 flex-wrap gap-2">
+              {check.state === 'failed' && (
                 <Button
-                  type="button"
-                  variant="ghost"
-                  className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                  onClick={closeChooser}
-                >
-                  {m.thread_authoring_stay()}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <>
-              {visit.target.placeId !== PAGE_GLOBAL_CONTEXT && (
-                <Button
-                  className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
                   type="button"
                   variant="outline"
-                  onClick={() => choosePlace(PAGE_GLOBAL_CONTEXT, m.subject_discussion_global())}
+                  className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
+                  onClick={() => void checkPlace(check.destination)}
                 >
-                  {m.subject_discussion_global()}
+                  {m.subject_view_retry()}
                 </Button>
               )}
-              <section aria-labelledby="review-realm-heading" className="min-w-0 space-y-3">
-                <h2
-                  ref={heading}
-                  tabIndex={-1}
-                  id="review-realm-heading"
-                  className="scroll-mt-32 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  {m.thread_review_choose_realm()}
-                </h2>
-                <JoinedRealmLookup
-                  enabled={continued || realms.state === 'failed' || (realms.state === 'ready' && !!realms.next)}
-                  read={readJoined}
-                  currentRealmId={visit.target.placeId}
-                  onChoose={({ realmId, title, address }) =>
-                    choosePlace(realmId, title, realmReference(realmId, address))
-                  }
-                  onClear={() => {
-                    if (realms.state === 'idle') void readRealms(realms.pages, false);
-                  }}
-                >
-                  {realms.state === 'idle' || realms.state === 'loading' ? (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      {m.thread_review_realms_loading()}
+              {check.state === 'ready' && (
+                <>
+                  {check.copy !== 'occupied' && check.copy !== 'attachments' && (
+                    <Button
+                      type="button"
+                      className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
+                      onClick={() => openReview(check, check.copy !== 'saved')}
+                    >
+                      {check.copy === 'saved' ? m.thread_review_open() : m.thread_review_copy_continue()}
+                    </Button>
+                  )}
+                  {check.copy !== 'saved' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
+                      onClick={() => openReview(check, false)}
+                    >
+                      {m.thread_review_skip_copy()}
+                    </Button>
+                  )}
+                </>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
+                onClick={closeChooser}
+              >
+                {m.thread_authoring_stay()}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {visit.target.placeId !== PAGE_GLOBAL_CONTEXT && (
+              <Button
+                className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
+                type="button"
+                variant="outline"
+                onClick={() => choosePlace(PAGE_GLOBAL_CONTEXT, m.subject_discussion_global())}
+              >
+                {m.subject_discussion_global()}
+              </Button>
+            )}
+            <section aria-labelledby="review-realm-heading" className="min-w-0 space-y-3">
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                id="review-realm-heading"
+                className="scroll-mt-32 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {m.thread_review_choose_realm()}
+              </h2>
+              <JoinedRealmLookup
+                enabled={continued || realms.state === 'failed' || (realms.state === 'ready' && !!realms.next)}
+                read={readJoined}
+                currentRealmId={visit.target.placeId}
+                onChoose={({ realmId, title, address }) =>
+                  choosePlace(realmId, title, realmReference(realmId, address))
+                }
+                onClear={() => {
+                  if (realms.state === 'idle') void readRealms(realms.pages, false);
+                }}
+              >
+                {realms.state === 'idle' || realms.state === 'loading' ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {m.thread_review_realms_loading()}
+                  </p>
+                ) : null}
+                {realms.state === 'failed' ? (
+                  <div className="space-y-2">
+                    <p role="alert">
+                      {expiredRealmCursor ? m.thread_review_cursor_expired() : m.thread_review_unavailable()}
                     </p>
-                  ) : null}
-                  {realms.state === 'failed' ? (
-                    <div className="space-y-2">
-                      <p role="alert">
-                        {expiredRealmCursor ? m.thread_review_cursor_expired() : m.thread_review_unavailable()}
-                      </p>
-                      {!expiredRealmCursor && (
-                        <Button
-                          className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                          type="button"
-                          variant="outline"
-                          onClick={() => void readRealms(realms.pages)}
-                        >
-                          {m.subject_view_retry()}
-                        </Button>
-                      )}
-                    </div>
-                  ) : null}
-                  {repeated && <p role="alert">{m.thread_review_unavailable()}</p>}
-                  {realms.state === 'ready' && !repeated && realms.realms.length === 0 ? (
-                    <p role="status" className="text-sm text-muted-foreground">
-                      {realms.next
-                        ? m.public_account_realms_more()
-                        : continued
-                          ? m.thread_review_realms_end()
-                          : m.thread_review_no_realms()}
-                    </p>
-                  ) : null}
-                  {realms.state === 'ready' && realms.realms.length > 0 ? (
-                    <ul className="grid min-w-0 gap-2 @sm:grid-cols-2" aria-label={m.thread_review_choose_realm()}>
-                      {realms.realms.map((realm) => (
-                        <li key={realm.realmId} className="min-w-0">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="ui-control h-auto min-h-11 w-full justify-start text-start whitespace-normal wrap-anywhere"
-                            aria-current={visit.target.placeId === realm.realmId ? 'true' : undefined}
-                            disabled={visit.target.placeId === realm.realmId}
-                            onClick={() => choosePlace(realm.realmId, realm.name)}
-                          >
-                            <span className="min-w-0">
-                              <bdi>{realm.name}</bdi>
-                              {references.has(realm.realmId) && (
-                                <bdi className="block text-xs font-normal text-muted-foreground">
-                                  {references.get(realm.realmId)}
-                                </bdi>
-                              )}
-                            </span>
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  <div className="flex flex-wrap gap-2 empty:hidden">
-                    {previous && (
+                    {!expiredRealmCursor && (
                       <Button
                         className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
                         type="button"
                         variant="outline"
-                        onClick={() => void readRealms(realms.pages.slice(0, -1))}
+                        onClick={() => void readRealms(realms.pages)}
                       >
-                        {m.realm_members_previous()}
-                      </Button>
-                    )}
-                    {next && (
-                      <Button
-                        className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                        type="button"
-                        variant="outline"
-                        onClick={() => void readRealms(next)}
-                      >
-                        {m.realms_more()}
-                      </Button>
-                    )}
-                    {settled && (continued || expiredRealmCursor || repeated) && (
-                      <Button
-                        className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
-                        type="button"
-                        variant="outline"
-                        onClick={() => void readRealms(firstCursorPage())}
-                      >
-                        {expiredRealmCursor || repeated ? m.thread_review_restart() : m.realms_first_page()}
+                        {m.subject_view_retry()}
                       </Button>
                     )}
                   </div>
-                </JoinedRealmLookup>
-              </section>
-            </>
-          )}
-        </div>
-      ) : null}
-    </div>
+                ) : null}
+                {repeated && <p role="alert">{m.thread_review_unavailable()}</p>}
+                {realms.state === 'ready' && !repeated && realms.realms.length === 0 ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {realms.next
+                      ? m.public_account_realms_more()
+                      : continued
+                        ? m.thread_review_realms_end()
+                        : m.thread_review_no_realms()}
+                  </p>
+                ) : null}
+                {realms.state === 'ready' && realms.realms.length > 0 ? (
+                  <ul className="grid min-w-0 gap-2 @sm:grid-cols-2" aria-label={m.thread_review_choose_realm()}>
+                    {realms.realms.map((realm) => (
+                      <li key={realm.realmId} className="min-w-0">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="ui-control h-auto min-h-11 w-full justify-start text-start whitespace-normal wrap-anywhere"
+                          aria-current={visit.target.placeId === realm.realmId ? 'true' : undefined}
+                          disabled={visit.target.placeId === realm.realmId}
+                          onClick={() => choosePlace(realm.realmId, realm.name)}
+                        >
+                          <span className="min-w-0">
+                            <bdi>{realm.name}</bdi>
+                            {references.has(realm.realmId) && (
+                              <bdi className="block text-xs font-normal text-muted-foreground">
+                                {references.get(realm.realmId)}
+                              </bdi>
+                            )}
+                          </span>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <div className="flex flex-wrap gap-2 empty:hidden">
+                  {previous && (
+                    <Button
+                      className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
+                      type="button"
+                      variant="outline"
+                      onClick={() => void readRealms(realms.pages.slice(0, -1))}
+                    >
+                      {m.realm_members_previous()}
+                    </Button>
+                  )}
+                  {next && (
+                    <Button
+                      className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
+                      type="button"
+                      variant="outline"
+                      onClick={() => void readRealms(next)}
+                    >
+                      {m.realms_more()}
+                    </Button>
+                  )}
+                  {settled && (continued || expiredRealmCursor || repeated) && (
+                    <Button
+                      className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
+                      type="button"
+                      variant="outline"
+                      onClick={() => void readRealms(firstCursorPage())}
+                    >
+                      {expiredRealmCursor || repeated ? m.thread_review_restart() : m.realms_first_page()}
+                    </Button>
+                  )}
+                </div>
+              </JoinedRealmLookup>
+            </section>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

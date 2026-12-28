@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -143,7 +144,11 @@ export function ManuscriptOverview({
   const book = localizeHref(visit.editorHref, options);
   const busy = status === 'busy';
   const blocked = status === 'denied' || status === 'changed';
-  const [inspection, inspect] = useState<{ id: string } & Awaited<ReturnType<ReleaseComparison['inspectSave']>>>();
+  const previewTrigger = useRef<HTMLButtonElement>(null);
+  const [inspection, inspect] = useState<{
+    id: string;
+    versions?: Awaited<ReturnType<ReleaseComparison['inspectSave']>>;
+  }>();
   const add = arrangementCopy(locale);
   const [choice, pick] = useState<Arrangement>();
   const [organizer, organize] = useState<ArrangementEditor>();
@@ -157,8 +162,8 @@ export function ManuscriptOverview({
   function toggle(id: string) {
     const next = new Map(accepted);
     if (next.has(id)) next.delete(id);
-    else if (next.size < chapterGroupLimit && inspection?.id === id && inspection.source)
-      next.set(id, reviewedUpdate(audit, id, inspection.source, inspection.head));
+    else if (next.size < chapterGroupLimit && inspection?.id === id && inspection.versions?.source)
+      next.set(id, reviewedUpdate(audit, id, inspection.versions.source, inspection.versions.head));
     setAccepted(next);
   }
   useAuthoringDeparture(
@@ -387,7 +392,8 @@ export function ManuscriptOverview({
                   );
                   const operation = row?.differences.includes('unknown') ? undefined : row?.operation;
                   const key = row?.id ?? 'other-' + saved!.documentId;
-                  const inspecting = inspection?.id === key ? inspection : undefined;
+                  const previewing = inspection?.id === key;
+                  const inspecting = previewing ? inspection.versions : undefined;
                   const different = row?.differences.includes('privateEdit');
                   const included = accepted?.has(key);
                   const chosen = choice?.chapters.some((item) => item.saved.documentId === saved?.documentId);
@@ -466,7 +472,7 @@ export function ManuscriptOverview({
                         </NativeDisclosure>
                       </div>
                       <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1 sm:max-w-xs sm:flex-col sm:items-end">
-                        {accepted && included && !inspecting && (
+                        {accepted && included && (
                           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
                             <Checkbox checked disabled={busy} onCheckedChange={() => toggle(key)} />
                             {updates.use}
@@ -512,21 +518,23 @@ export function ManuscriptOverview({
                             type="button"
                             variant="link"
                             className={control + ' px-0'}
-                            disabled={busy}
-                            aria-expanded={!!inspecting}
-                            onClick={() => {
-                              if (inspecting) return inspect(undefined);
+                            disabled={busy && !previewing}
+                            aria-haspopup="dialog"
+                            aria-expanded={previewing}
+                            onClick={(event) => {
+                              previewTrigger.current = event.currentTarget;
+                              inspect({ id: key });
                               void run(async (signal) => {
-                                const pair = await audit.inspectSave(saved, signal, different ? row : undefined);
-                                if (!signal.aborted && visit.isCurrent()) inspect({ id: key, ...pair });
+                                const versions = await audit.inspectSave(saved, signal, different ? row : undefined);
+                                if (!signal.aborted && visit.isCurrent()) {
+                                  inspect((current) => (current?.id === key ? { id: key, versions } : current));
+                                }
+                              }).finally(() => {
+                                inspect((current) => (current?.id === key && !current.versions ? undefined : current));
                               });
                             }}
                           >
-                            {inspecting
-                              ? copy.close
-                              : different
-                                ? desk.compare
-                                : m.studio_workspace_preview({}, options)}
+                            {different ? desk.compare : m.studio_workspace_preview({}, options)}
                             {suffix}
                           </Button>
                         )}
@@ -558,50 +566,65 @@ export function ManuscriptOverview({
                           />
                         )}
                       </div>
-                      {inspecting && (
-                        <div className="sm:col-span-2">
-                          {inspecting.source ? (
-                            <>
-                              <ManuscriptComparison
-                                key={key}
-                                source={inspecting.source}
-                                head={inspecting.head}
-                                locale={locale}
-                                current={visit.isCurrent}
-                                initiallyOpen
-                              />
-                              {accepted && (
-                                <>
-                                  <ReadVersions source={inspecting.source} head={inspecting.head} audit={audit} />
-                                  <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-medium">
-                                    <Checkbox
-                                      checked={!!included}
-                                      disabled={busy || (!included && accepted.size >= chapterGroupLimit)}
-                                      onCheckedChange={() => toggle(key)}
-                                    />
-                                    {updates.use}
-                                    {suffix}
-                                  </label>
-                                </>
-                              )}
-                            </>
-                          ) : (
-                            <StudioDraftPreview
-                              heading="h3"
-                              locale={locale}
-                              title={inspecting.head.title}
-                              unsaved={false}
-                            >
-                              <DocumentBody
-                                document={inspecting.head.body}
-                                renderExtension={previewStudioExtension}
-                                locale={locale}
-                                visitKey={inspecting.head.revisionId}
-                              />
-                            </StudioDraftPreview>
+                      <Dialog
+                        open={previewing}
+                        onOpenChange={(next) => {
+                          if (!next) inspect(undefined);
+                        }}
+                      >
+                        <DialogContent className="gap-3 sm:max-w-5xl" finalFocus={previewTrigger}>
+                          <DialogTitle>
+                            {different ? desk.compare : m.studio_workspace_preview({}, options)} · <bdi>{name}</bdi>
+                          </DialogTitle>
+                          {previewing && !inspecting && (
+                            <p role="status">{m.studio_draft_point_loading({}, options)}</p>
                           )}
-                        </div>
-                      )}
+                          {inspecting && (
+                            <div className="min-w-0">
+                              {inspecting.source ? (
+                                <>
+                                  <ManuscriptComparison
+                                    key={key}
+                                    source={inspecting.source}
+                                    head={inspecting.head}
+                                    locale={locale}
+                                    current={visit.isCurrent}
+                                    initiallyOpen
+                                  />
+                                  {accepted && (
+                                    <>
+                                      <ReadVersions source={inspecting.source} head={inspecting.head} audit={audit} />
+                                      <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+                                        <Checkbox
+                                          checked={!!included}
+                                          disabled={busy || (!included && accepted.size >= chapterGroupLimit)}
+                                          onCheckedChange={() => toggle(key)}
+                                        />
+                                        {updates.use}
+                                        {suffix}
+                                      </label>
+                                    </>
+                                  )}
+                                </>
+                              ) : (
+                                <StudioDraftPreview
+                                  heading="h3"
+                                  locale={locale}
+                                  title={inspecting.head.title}
+                                  unsaved={false}
+                                >
+                                  <DocumentBody
+                                    document={inspecting.head.body}
+                                    renderExtension={previewStudioExtension}
+                                    locale={locale}
+                                    visitKey={inspecting.head.revisionId}
+                                  />
+                                </StudioDraftPreview>
+                              )}
+                            </div>
+                          )}
+                        </DialogContent>
+                      </Dialog>
                     </li>
                   );
                 })}

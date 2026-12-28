@@ -22,10 +22,11 @@ import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { SidebarContext } from '../shell/sidebar-controls';
-import { savedFeedPosition, useFeedContinuity } from './continuity';
+import { useFeedContinuity } from './continuity';
+import { savedFeedPosition } from './reading-place';
 import { feedPath } from './model';
-import { firstPosition, targetPosition, type Position } from './reading';
-import { editSearchFeed } from './search-editor';
+import { firstPosition, targetPosition, type Position } from './feed-trail';
+import { editSearchFeed } from './search-edit-visit';
 import { readSearchFeedQuery, type SearchFeed } from './search-query';
 
 const operations = ['follow.list'] as const;

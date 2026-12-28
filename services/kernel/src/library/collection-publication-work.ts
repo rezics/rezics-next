@@ -28,7 +28,7 @@ import {
   type CollectionPublicationLocator,
 } from './collection-publication-work-admission.ts';
 import { workStepDeadline } from './collection-command-work.ts';
-import { collectionPublicationScopeRuntime } from '../search/work.ts';
+import { collectionPublicationScopeRuntime } from '../search/scope-runtime.ts';
 import type { WorkContext } from '../work/registry.ts';
 
 type WorkflowInput = Readonly<CollectionPublicationLocator & { accounts: readonly [string] }>;

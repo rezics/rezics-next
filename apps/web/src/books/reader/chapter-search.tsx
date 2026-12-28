@@ -1,11 +1,12 @@
 import type { ChapterQuery, ChapterSearchPage } from '@rezics/client/chapter-discovery';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter } from '@tanstack/react-router';
 import { pill, useWindows } from './chapter-windows';
 import { ArrowLeft, Check, ChevronDown, Search, UsersRound, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { csrfHeaders } from '../../session/browser-state';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -228,7 +229,7 @@ function SearchResults({
   visit: DiscoveryVisit | undefined;
   renderChips: (labels: Choice[]) => ReactNode;
   restart: () => void;
-  recap: (labels: Choice[]) => void;
+  recap: (labels: Choice[], trigger: HTMLButtonElement) => void;
   chosenNames: Map<string, string>;
 }) {
   const router = useRouter({ warn: false });
@@ -321,7 +322,14 @@ function SearchResults({
             !selection.text &&
             !selection['schema:keywords'].length &&
             !selection['rezics:chapterKind'].length && (
-              <Button type="button" size="sm" variant="outline" className={pill} onClick={() => recap(page.labels)}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className={pill}
+                aria-haspopup="dialog"
+                onClick={(event) => recap(page.labels, event.currentTarget)}
+              >
                 {copy.recap}
               </Button>
             )}
@@ -499,18 +507,19 @@ function SearchPanel({
   );
   const [draft, setDraft] = useState(selection);
   const [field, setField] = useState<ChapterFacet>();
-  const [open, setOpen] = useState(false);
-  const [trail, setTrail] = useState(false);
+  const [panel, setPanel] = useState<'trail' | 'search'>();
+  const open = panel === 'search';
+  const trail = panel === 'trail';
   const [chosenNames, setChosenNames] = useState(new Map<string, string>());
-  const [stopping, setStopping] = useState<string[] | undefined>(() =>
-    !entry.visit && entry.start?.beginRecap ? entry.start['schema:character'] : undefined,
+  const [stopping, setStopping] = useState<{ people: string[]; initial?: true } | undefined>(() =>
+    !entry.visit && entry.start?.beginRecap ? { people: entry.start['schema:character'], initial: true } : undefined,
   );
   const copy = characterTrailCopy[entry.book.locale as Locale];
   const trigger = useRef<HTMLButtonElement>(null);
   const trailTrigger = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLButtonElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const id = useId();
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
   const active = filteredBy(selection);
   const [title, setTitle] = useState(selection.text);
   useEffect(() => {
@@ -519,10 +528,9 @@ function SearchPanel({
     return () => clearTimeout(timer);
   }, [open, draft.text]);
   const close = () => {
-    setOpen(false);
+    setPanel(undefined);
     setField(undefined);
-    setTrail(false);
-    (trail ? trailTrigger : trigger).current?.focus();
+    setStopping(undefined);
   };
   const restart = () => {
     forgetChapterSearch(visit);
@@ -532,41 +540,41 @@ function SearchPanel({
     setSelection(next);
     restart();
     close();
+    if (!panel && !stopping) trigger.current?.focus();
   };
   const begin = (people: string[]) => {
-    setStopping(people);
-    close();
+    setPanel(undefined);
+    setStopping({ people });
   };
   const exit = (next: ChapterFilters) => {
-    setStopping(undefined);
     if (next !== selection) commit(next);
-    requestAnimationFrame(() => (leave.current ?? trailTrigger.current)?.focus());
+    else close();
+    if (!stopping) requestAnimationFrame(() => trailTrigger.current?.focus());
   };
-  if (stopping)
-    return (
-      <StoppingPoint
-        entry={entry}
-        cancel={() => exit(selection)}
-        choose={(through, stopNumber) => {
-          const next = { ...noFilters, 'schema:character': stopping, allCharacters: true, through, stopNumber };
-          exit(next);
-          const token = crypto.randomUUID();
-          const history = router?.history.location.state.__TSR_key ?? null;
-          setVisit(
-            rememberChapterSearch(entry.book, entry.viewer, {
-              token,
-              history,
-              source: entry.source,
-              selection: next,
-              publicationCursor: null,
-              cursor: null,
-              row: stopRow,
-              top: 0,
-            }),
-          );
-        }}
-      />
-    );
+  const checkpoint = stopping && (
+    <StoppingPoint
+      entry={entry}
+      cancel={() => exit(selection)}
+      choose={(through, stopNumber) => {
+        const next = { ...noFilters, 'schema:character': stopping.people, allCharacters: true, through, stopNumber };
+        exit(next);
+        const token = crypto.randomUUID();
+        const history = router?.history.location.state.__TSR_key ?? null;
+        setVisit(
+          rememberChapterSearch(entry.book, entry.viewer, {
+            token,
+            history,
+            source: entry.source,
+            selection: next,
+            publicationCursor: null,
+            cursor: null,
+            row: stopRow,
+            top: 0,
+          }),
+        );
+      }}
+    />
+  );
   const chip = (title: string, next: ChapterFilters, key: string) => (
     <Button
       key={key}
@@ -626,7 +634,11 @@ function SearchPanel({
             variant="outline"
             size="sm"
             className={pill}
-            onClick={() => begin(selection['schema:character'])}
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              opener.current = event.currentTarget;
+              begin(selection['schema:character']);
+            }}
           >
             {copy.checkpoint}
           </Button>
@@ -656,14 +668,12 @@ function SearchPanel({
               variant={trail ? 'secondary' : 'ghost'}
               className={pill + ' px-2'}
               aria-expanded={trail}
-              aria-controls={id}
-              onClick={() => {
-                if (trail) return close();
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                opener.current = event.currentTarget;
                 const ids = selection['schema:character'];
                 setDraft({ ...noFilters, 'schema:character': ids.length < 3 ? ids : [], allCharacters: true });
-                setOpen(false);
-                setField(undefined);
-                setTrail(true);
+                setPanel('trail');
               }}
             >
               <UsersRound aria-hidden />
@@ -679,14 +689,13 @@ function SearchPanel({
             aria-label={m.book_chapter_search_open()}
             title={m.book_chapter_search_open()}
             aria-expanded={open}
-            aria-controls={id}
-            onClick={() => {
-              if (open) return close();
-              setTrail(false);
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              opener.current = event.currentTarget;
               setDraft(selection);
               setTitle(selection.text);
-              setOpen(true);
-              requestAnimationFrame(() => input.current?.focus());
+              setPanel('search');
+              requestAnimationFrame(() => titleInput.current?.focus());
             }}
           >
             <Search aria-hidden />
@@ -694,20 +703,25 @@ function SearchPanel({
           </Button>
         </div>
       )}
-      <div hidden={!open && !trail} id={id}>
+      <ResponsiveDialog
+        open={!!panel || !!stopping}
+        onOpenChange={(next) => {
+          if (!next) close();
+        }}
+        title={stopping ? copy.recap : trail ? copy.trail : m.book_chapter_search_open()}
+        description={<bdi>{entry.book.label}</bdi>}
+        closeLabel={m.post_sections_close()}
+        finalFocus={() =>
+          opener.current?.isConnected ? opener.current : (leave.current ?? trailTrigger.current ?? false)
+        }
+      >
+        {checkpoint}
         {trail && (
           <form
-            className="my-2 space-y-3 rounded-2xl bg-muted/60 p-3 text-sm sm:p-4"
+            className="min-w-0 space-y-3 text-sm wrap-anywhere"
             onSubmit={(event) => {
               event.preventDefault();
               if (draft['schema:character'].length) commit(draft);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                close();
-              }
             }}
           >
             <p>{copy.choose}</p>
@@ -750,22 +764,15 @@ function SearchPanel({
         )}
         {open && (
           <form
-            className="my-2 space-y-2 rounded-2xl bg-muted/60 p-3 sm:p-4"
+            className="min-w-0 space-y-2 wrap-anywhere"
             onSubmit={(event) => {
               event.preventDefault();
               commit({ ...draft, text: draft.text.trim() });
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                close();
-              }
-            }}
           >
             <div className="flex max-w-2xl items-center gap-2">
               <Input
-                ref={input}
+                ref={titleInput}
                 type="search"
                 className="ui-touch-target min-w-0 bg-background"
                 aria-label={m.book_chapter_search_title()}
@@ -779,40 +786,39 @@ function SearchPanel({
                 {m.search_submit()}
               </Button>
             </div>
-            <div className="flex flex-wrap gap-0.5">
+            <div className="grid min-w-0 grid-cols-1 divide-y">
               {facets.map((key) => (
-                <Button
-                  type="button"
-                  key={key}
-                  size="sm"
-                  variant="ghost"
-                  className={
-                    pill +
-                    ' bg-transparent px-1.5 text-muted-foreground aria-expanded:bg-background aria-expanded:text-foreground'
-                  }
-                  aria-expanded={key === field}
-                  onClick={() => setField(field === key ? undefined : key)}
-                >
-                  {facetName[key]()} {draft[key].length || null}
-                  <ChevronDown aria-hidden />
-                </Button>
+                <div className="min-w-0" key={key}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className={pill + ' w-full justify-between px-2 text-start'}
+                    aria-expanded={key === field}
+                    onClick={() => setField(field === key ? undefined : key)}
+                  >
+                    <span>
+                      {facetName[key]()} {draft[key].length || null}
+                    </span>
+                    <ChevronDown aria-hidden className={key === field ? 'rotate-180' : undefined} />
+                  </Button>
+                  {field === key && (
+                    <FacetOptions
+                      entry={entry}
+                      field={field}
+                      input={{ ...draft, text: title }}
+                      update={(changed) => setDraft({ ...changed, text: draft.text })}
+                    />
+                  )}
+                </div>
               ))}
             </div>
-            {field && (
-              <FacetOptions
-                key={field}
-                entry={entry}
-                field={field}
-                input={{ ...draft, text: title }}
-                update={(changed) => setDraft({ ...changed, text: draft.text })}
-              />
-            )}
             {entry.source.kind === 'hosted' && (
               <p className="text-sm text-muted-foreground">{m.book_chapter_search_hosted()}</p>
             )}
           </form>
         )}
-      </div>
+      </ResponsiveDialog>
       {active && (
         <SearchResults
           key={JSON.stringify([selection, visit?.token])}
@@ -822,7 +828,8 @@ function SearchPanel({
           renderChips={chips}
           restart={restart}
           chosenNames={chosenNames}
-          recap={(labels) => {
+          recap={(labels, button) => {
+            opener.current = button;
             setChosenNames(
               new Map(
                 labels
@@ -834,7 +841,8 @@ function SearchPanel({
           }}
         />
       )}
-      {!selection.through && <div hidden={active}>{children}</div>}
+      {/* A direct recap must not load the ordinary chapter titles behind the stopping-point picker. */}
+      {!selection.through && !stopping?.initial && <div hidden={active}>{children}</div>}
     </div>
   );
 }

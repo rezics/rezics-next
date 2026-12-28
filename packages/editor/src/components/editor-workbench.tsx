@@ -2,11 +2,13 @@
 
 import type { DocumentProfile } from '@rezics/document';
 import { cn } from '@rezics/ui/utils';
+import { LocalPopoverContent } from '@rezics/ui/local-popover-content';
+import { Popover, PopoverTrigger } from '@rezics/ui/menu-triggers';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import type { Editor } from '@tiptap/core';
 import { FilePlus2, Search, ListTree, Settings2, Ellipsis, Command as CommandIcon } from 'lucide-react';
-import { useCallback, useId, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   defaultEditorKeyboardBindings,
   editorCommandIds,
@@ -159,9 +161,9 @@ export function EditorWorkbench({
   const [findIntent, setFindIntent] = useState<EditorFindIntent | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const moreId = useId();
+  const tools = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
-  const utilities = useRef<HTMLDivElement>(null);
+  const morePanel = useRef<HTMLDivElement>(null);
   const showMore = !toolbarHidden && preset !== 'compact';
   const canInsertMarkdown = showMore && !readOnly && profile === 'blocks';
   const [markdown, setMarkdown] = useState<ReturnType<typeof prepareMarkdownInsertion>>();
@@ -170,7 +172,7 @@ export function EditorWorkbench({
     setMarkdown(prepareMarkdownInsertion(editor, isCurrent));
     return true;
   }, [canInsertMarkdown, editor, isCurrent]);
-  const foldUtilities = Boolean(primaryToolbar) && showMore && !moreOpen && !docked;
+  const foldUtilities = Boolean(primaryToolbar) && showMore && !readOnly && !docked;
   const moreLabel = labels.moreTools ?? productControlLabels.moreTools;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [outlineOverride, setOutlineOverride] = useState<boolean>();
@@ -189,6 +191,7 @@ export function EditorWorkbench({
   const find = useRef<EditorFindHandle>(null);
   const lastFindQuery = useRef('');
   const openFind = useCallback((intent: EditorFindIntent) => {
+    setMoreOpen(false);
     if (find.current) return find.current.activate(intent);
     setFindIntent(intent);
     return true;
@@ -359,6 +362,91 @@ export function EditorWorkbench({
   const finalFocus = () => (isCurrent() && !find.current ? editor.view.dom : false);
   const closeSettings = () => setSettingsOpen(false);
 
+  const utilityActions = (
+    <>
+      {preset !== 'compact' ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className={utilityButton}
+          aria-label={text.find}
+          title={text.find}
+          onClick={() => {
+            if (!isCurrent()) return;
+            setMoreOpen(false);
+            setFindIntent((intent) => (intent ? null : 'find'));
+          }}
+          aria-expanded={findIntent !== null}
+        >
+          <Search aria-hidden="true" />
+          <span className={utilityLabel}>{text.find}</span>
+        </Button>
+      ) : null}
+      {!readOnly ? (
+        <Button
+          type="button"
+          variant="ghost"
+          data-editor-commands
+          className={utilityButton}
+          aria-label={text.commandPalette}
+          title={text.commandPalette}
+          onClick={() => {
+            if (isCurrent()) setPaletteOpen(true);
+          }}
+        >
+          <CommandIcon aria-hidden="true" />
+          <span className={utilityLabel}>{text.commandPalette}</span>
+        </Button>
+      ) : null}
+      {!readOnly && !toolbarHidden ? (
+        <EditorEmojiPickerButton
+          className={utilityButton}
+          labelClassName={utilityLabel}
+          available={emoji.available}
+          label={emoji.label}
+          open={emoji.open}
+          isOpen={emoji.isOpen}
+        />
+      ) : null}
+      {preset !== 'compact' ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className={utilityButton}
+          aria-label={text.outline}
+          title={text.outline}
+          onClick={() => {
+            if (!isCurrent()) return;
+            setMoreOpen(false);
+            if (findIntent) {
+              setFindIntent(null);
+              setOutlineOverride(true);
+            } else setOutlineOverride(!outlineOpen);
+          }}
+          aria-expanded={outlineOpen && !findIntent}
+        >
+          <ListTree aria-hidden="true" />
+          <span className={utilityLabel}>{text.outline}</span>
+        </Button>
+      ) : null}
+      {!readOnly ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className={utilityButton}
+          aria-label={text.editorSettings}
+          title={text.editorSettings}
+          onClick={() => {
+            if (isCurrent()) setSettingsOpen(true);
+          }}
+        >
+          <Settings2 aria-hidden="true" />
+          <span className={utilityLabel}>{text.editorSettings}</span>
+        </Button>
+      ) : null}
+    </>
+  );
+
   return (
     <div
       data-slot="editor-workbench"
@@ -378,6 +466,7 @@ export function EditorWorkbench({
       }}
     >
       <div
+        ref={tools}
         className={toolsCollapsed ? 'hidden' : '@container/utilities flex min-w-0 flex-wrap items-center gap-1'}
         onKeyDown={(event) => {
           if (
@@ -412,176 +501,106 @@ export function EditorWorkbench({
           </div>
         ) : null}
         <div
-          ref={utilities}
-          id={moreId + '-utilities'}
           data-slot="editor-utility-actions"
           className={cn(
             '@container/editor-actions flex min-w-0 flex-1 flex-wrap items-center gap-0.5 px-1 py-1 text-muted-foreground pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11',
             foldUtilities && '@max-[30rem]/utilities:hidden focus-within:flex',
           )}
         >
-          {preset !== 'compact' ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className={utilityButton}
-              aria-label={text.find}
-              title={text.find}
-              onClick={() => {
-                if (isCurrent()) setFindIntent((intent) => (intent ? null : 'find'));
-              }}
-              aria-expanded={findIntent !== null}
-            >
-              <Search aria-hidden="true" />
-              <span className={utilityLabel}>{text.find}</span>
-            </Button>
-          ) : null}
-          {!readOnly ? (
-            <Button
-              type="button"
-              variant="ghost"
-              data-editor-commands
-              className={utilityButton}
-              aria-label={text.commandPalette}
-              title={text.commandPalette}
-              onClick={() => {
-                if (isCurrent()) setPaletteOpen(true);
-              }}
-            >
-              <CommandIcon aria-hidden="true" />
-              <span className={utilityLabel}>{text.commandPalette}</span>
-            </Button>
-          ) : null}
-          {!readOnly && !toolbarHidden ? (
-            <EditorEmojiPickerButton
-              className={utilityButton}
-              labelClassName={utilityLabel}
-              available={emoji.available}
-              label={emoji.label}
-              open={emoji.open}
-              isOpen={emoji.isOpen}
-            />
-          ) : null}
-          {preset !== 'compact' ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className={utilityButton}
-              aria-label={text.outline}
-              title={text.outline}
-              onClick={() => {
-                if (!isCurrent()) return;
-                if (findIntent) {
-                  setFindIntent(null);
-                  setOutlineOverride(true);
-                } else setOutlineOverride(!outlineOpen);
-              }}
-              aria-expanded={outlineOpen && !findIntent}
-            >
-              <ListTree aria-hidden="true" />
-              <span className={utilityLabel}>{text.outline}</span>
-            </Button>
-          ) : null}
-          {!readOnly ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className={utilityButton}
-              aria-label={text.editorSettings}
-              title={text.editorSettings}
-              onClick={() => {
-                if (isCurrent()) setSettingsOpen(true);
-              }}
-            >
-              <Settings2 aria-hidden="true" />
-              <span className={utilityLabel}>{text.editorSettings}</span>
-            </Button>
-          ) : null}
+          {utilityActions}
         </div>
-        {!readOnly && showMore ? (
-          <Button
-            ref={moreButton}
-            type="button"
-            variant="ghost"
-            aria-label={moreLabel}
-            title={moreLabel}
-            aria-expanded={moreOpen}
-            aria-controls={primaryToolbar ? moreId + '-utilities ' + moreId : moreId}
-            className="size-9 px-0 text-muted-foreground @min-[48rem]/utilities:w-auto @min-[48rem]/utilities:px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={(event) => {
-              if (!isCurrent()) return;
-              // At small widths More also reveals the utility buttons before this trigger in tab order.
-              if (!moreOpen && event.detail === 0 && !utilities.current?.getClientRects().length) {
-                requestAnimationFrame(() => {
-                  if (isCurrent() && moreButton.current?.ownerDocument.activeElement === moreButton.current)
-                    utilities.current?.querySelector('button')?.focus();
-                });
-              }
-              setMoreOpen((open) => !open);
+        {!readOnly ? (
+          <Popover
+            open={moreOpen && showMore && !toolsCollapsed}
+            onOpenChange={(next) => {
+              if (!next || isCurrent()) setMoreOpen(next);
             }}
           >
-            <Ellipsis aria-hidden="true" />
-            <span className="hidden @min-[48rem]/utilities:inline">{moreLabel}</span>
-          </Button>
-        ) : null}
-        {!readOnly ? (
-          <div
-            id={moreId}
-            className={
-              moreOpen && showMore
-                ? 'flex max-h-[min(16rem,32dvh)] min-w-0 basis-full flex-wrap items-center gap-2 overflow-y-auto overscroll-contain rounded-lg border bg-muted/20 p-2'
-                : 'hidden'
-            }
-          >
-            <DomainTextControls
-              editor={editor}
-              labels={labels}
-              isCurrent={isCurrent}
-              onCommands={acceptDomainActions}
-            />
-            <BlockActions
-              adjacentMoves={adjacentMoves}
-              editor={editor}
-              labels={labels}
-              isCurrent={isCurrent}
-              onCommands={acceptBlockActions}
-            />
-            <AuthorFormattingControls
-              editor={editor}
-              labels={labels}
-              isCurrent={isCurrent}
-              onCommands={acceptFormattingActions}
-            />
-            <EditorMediaControls
-              editor={editor}
-              labels={labels}
-              isCurrent={isCurrent}
-              onCommands={acceptMediaActions}
-            />
-            {canInsertMarkdown ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-auto min-h-9 max-w-full whitespace-normal text-start pointer-coarse:min-h-11"
-                aria-haspopup="dialog"
+            {showMore && (
+              <PopoverTrigger
+                ref={moreButton}
+                render={<Button variant="ghost" />}
+                aria-label={moreLabel}
+                title={moreLabel}
+                className="size-9 px-0 text-muted-foreground @min-[48rem]/utilities:w-auto @min-[48rem]/utilities:px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={openMarkdown}
               >
-                <FilePlus2 aria-hidden="true" data-icon="inline-start" />
-                {text.insertMarkdown}
-              </Button>
-            ) : null}
-            <EditorBlockSourceControl
-              editor={editor}
-              profile={profile}
-              isCurrent={isCurrent}
-              labels={text}
-              apply={labels.apply}
-              cancel={labels.cancel}
-              showTrigger={showMore}
-            />
-          </div>
+                <Ellipsis aria-hidden="true" />
+                <span className="hidden @min-[48rem]/utilities:inline">{moreLabel}</span>
+              </PopoverTrigger>
+            )}
+            {/* Commands also register shortcuts and palette entries while More tools is closed. */}
+            <LocalPopoverContent
+              container={tools}
+              keepMounted
+              align="end"
+              ref={morePanel}
+              initialFocus={() =>
+                morePanel.current?.querySelector<HTMLElement>('[data-slot="folded-utilities"] button')?.getClientRects()
+                  .length
+                  ? true
+                  : morePanel.current
+              }
+              aria-label={moreLabel}
+              className="flex w-[min(38rem,calc(100vw-2rem))] flex-wrap items-center gap-2"
+            >
+              {foldUtilities && (
+                <div
+                  data-slot="folded-utilities"
+                  className="@container/editor-actions flex w-full flex-wrap gap-1 border-b pb-2 text-muted-foreground @min-[30rem]/utilities:hidden pointer-coarse:[&>button]:min-h-11 pointer-coarse:[&>button]:min-w-11"
+                >
+                  {utilityActions}
+                </div>
+              )}
+              <DomainTextControls
+                editor={editor}
+                labels={labels}
+                isCurrent={isCurrent}
+                onCommands={acceptDomainActions}
+              />
+              <BlockActions
+                adjacentMoves={adjacentMoves}
+                editor={editor}
+                labels={labels}
+                isCurrent={isCurrent}
+                onCommands={acceptBlockActions}
+              />
+              <AuthorFormattingControls
+                editor={editor}
+                labels={labels}
+                isCurrent={isCurrent}
+                onCommands={acceptFormattingActions}
+              />
+              <EditorMediaControls
+                editor={editor}
+                labels={labels}
+                isCurrent={isCurrent}
+                onCommands={acceptMediaActions}
+              />
+              {canInsertMarkdown ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-auto min-h-9 max-w-full whitespace-normal text-start pointer-coarse:min-h-11"
+                  aria-haspopup="dialog"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={openMarkdown}
+                >
+                  <FilePlus2 aria-hidden="true" data-icon="inline-start" />
+                  {text.insertMarkdown}
+                </Button>
+              ) : null}
+              <EditorBlockSourceControl
+                editor={editor}
+                profile={profile}
+                isCurrent={isCurrent}
+                labels={text}
+                apply={labels.apply}
+                cancel={labels.cancel}
+                showTrigger={showMore}
+              />
+            </LocalPopoverContent>
+          </Popover>
         ) : null}
       </div>
       {pinned.length && !toolsCollapsed && !toolbarHidden && !readOnly ? (

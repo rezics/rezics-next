@@ -84,45 +84,43 @@ export function SavedChapterEnding({
       }}
       className="grid min-w-0 justify-items-start gap-1 scroll-mb-[calc(3rem+env(safe-area-inset-bottom))] text-sm wrap-anywhere"
     >
-      <div className="flex flex-wrap items-center gap-x-4">
-        <Button
-          ref={trigger}
-          variant="outline"
-          size="sm"
-          className="ui-control-sm whitespace-normal"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => {
-            if (isCurrent()) setOpen(!open);
-          }}
-        >
-          {m.library_serial_check({}, { locale })}
-          <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
-        </Button>
-        <ShellPathLink
-          path="/library/continue"
-          hash="library-hosted-books"
-          onClick={(event) => {
-            if (!isCurrent()) return event.preventDefault();
-            if (
-              returnToList &&
-              !event.defaultPrevented &&
-              event.button === 0 &&
-              !event.metaKey &&
-              !event.ctrlKey &&
-              !event.shiftKey &&
-              !event.altKey
-            ) {
-              event.preventDefault();
-              returnToList();
-            }
-          }}
-          className="ui-control-sm inline-flex items-center rounded-sm text-destination underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          href={`/${locale}/library/continue#library-hosted-books`}
-        >
-          {m.library_hosted_title({}, { locale })}
-        </ShellPathLink>
-      </div>
+      <ShellPathLink
+        path="/library/continue"
+        hash="library-hosted-books"
+        onClick={(event) => {
+          if (!isCurrent()) return event.preventDefault();
+          if (
+            returnToList &&
+            !event.defaultPrevented &&
+            event.button === 0 &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.shiftKey &&
+            !event.altKey
+          ) {
+            event.preventDefault();
+            returnToList();
+          }
+        }}
+        className="ui-control-sm inline-flex items-center rounded-sm text-destination underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+        href={`/${locale}/library/continue#library-hosted-books`}
+      >
+        {m.library_hosted_title({}, { locale })}
+      </ShellPathLink>
+      <Button
+        ref={trigger}
+        variant="outline"
+        size="sm"
+        className="ui-control-sm whitespace-normal"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => {
+          if (isCurrent()) setOpen(!open);
+        }}
+      >
+        {m.library_serial_check({}, { locale })}
+        <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
+      </Button>
       <div id={id} aria-live="polite" className="grid min-w-0 w-full justify-items-start gap-1 empty:hidden">
         {open && (
           <HostedCheckpointComparison

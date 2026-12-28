@@ -205,6 +205,7 @@ test('REZICS searches only on request, pins the signed selection, then shows the
     await click('Report release');
     expect(text()).toContain('Sign in to REZICS');
     expect(api.reportExtensionListing).not.toHaveBeenCalled();
+    await click('Close');
     await click('Review 2.0.0 from GitHub');
     const selection = { packageId: 'community.tools', releaseId: 'v2.0.0', signature: 'review-signature' };
     expect(api.previewListedExtension).toHaveBeenCalledWith(selection);

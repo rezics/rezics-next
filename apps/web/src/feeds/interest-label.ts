@@ -1,19 +1,7 @@
 import { m } from '../paraglide/messages.js';
-import { interestKey, type DiscoveryTerm, type Topic } from './topics';
-
-function plainLabel(value: string) {
-  return value
-    .toWellFormed()
-    .replace(/\p{Cc}+/gu, ' ')
-    .replace(/<(?=[a-z/!?])/gi, '‹')
-    .trim();
-}
-
-/** Keep the settings label as a short plain-text hint. Only the three identifiers select books. */
-export function interestLabel(value: string): string {
-  const text = plainLabel(value).slice(0, 120);
-  return (text.isWellFormed() ? text : text.slice(0, -1)).trimEnd();
-}
+import { plainLabel } from './plain-label';
+import { interestKey, type DiscoveryTerm } from './topic-selection';
+import type { Topic } from './topics';
 
 export function termName(term: DiscoveryTerm, choices: DiscoveryTerm[]) {
   const peers = choices.filter(({ label }) => label === term.label);

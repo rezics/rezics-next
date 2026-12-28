@@ -70,7 +70,7 @@ export function PostInspection({
       icon: <Bookmark />,
       onSelect: () => setPendingSave(guestSave.href),
     });
-  const conversation = useContext(ConversationMenu);
+  const conversation = useContext(ConversationMenu)?.(triggerRef);
   if (conversation) entries.push(conversation);
   for (const entry of extraEntries ?? []) if (entry) entries.push(entry);
   return (

@@ -73,6 +73,29 @@ messaging.
 - **Growth check:** The focused lifecycle test compares the returned retired revision with the unchanged authored
   definition; physical growth still needs measurement.
 
+### Work question discovery Cost
+
+With one question in each of 10,000 Realms, checking only joined or rated Realms can miss the
+first matching question entirely. The [Work window](../work-question-window.sql) seeks a single
+partial index of active Realm Work caption heads at the requested prefix or last consumed pair.
+One placement witness covers all 4,096 homes. It must be current on each read. The same repeatable
+snapshot covers at most 20 candidate keys plus one lookahead, the
+[Realm label batch](../../community/docs/discovery.md#resolve-known-realms) for at most 20 distinct
+Realm keys and [one batch of definitions](../work-question-definitions.sql) with caption and lifecycle
+points for at most 20 admitted questions. Account, membership and grant preparation uses the native
+Access bounds before checkout. Count all control, partition, address and denial work, including
+attempts returning no rows. Each definition retains the caption and meaning bounds below.
+
+Positioning grows logarithmically with caption heads. Creation, correction, retirement and
+restoration maintain a single additional index key for an eligible head. No per-Realm query or
+hidden refill occurs. Traversing 10,000 matching heads at 20 per page takes 500 requests even if
+all are withheld. A prefix with no matching heads takes one. `test/rating/public-reads.test.ts`
+exercises separate homes, tied names, sparse continuation and lost access on a one-connection
+pool. `test/rating/question-directory-currentness.test.ts` covers relabelling and retirement through
+the installed client. The growth scenario in `test/rating/growth-question-directory.test.ts`
+holds the second page and lookahead fixed across 400, 2,000 and 10,000 distinct Realms.
+Physical growth and invisible MVCC work remain unmeasured.
+
 ### Selectable directory Cost
 
 - **Touches:** UUID order uses one keyset query with one current caption and lifecycle lookup per question.

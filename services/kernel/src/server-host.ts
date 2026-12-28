@@ -28,8 +28,7 @@ import { classifyUnavailability } from './access/unavailable.ts';
 import type { WriteRateLimiter } from './access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from './access/write-rate-stage.ts';
 import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './database/pool.ts';
-import { fillPool } from './database/http-pool.ts';
-import { readHttpPoolPolicy, type HttpPoolPolicy } from './database/pool-settings.ts';
+import { fillPool, readHttpPoolPolicy, type HttpPoolPolicy } from './database/http-startup.ts';
 import type { Pool } from 'pg';
 import type { Kernel, KernelDependencies } from './http/kernel.ts';
 import { createSteamPlaytimeLookup } from './footprint/steam.ts';
@@ -41,12 +40,10 @@ import {
   type CommerceConfig,
   type TestStripePaymentProfilesConfig,
 } from './commerce/config.ts';
-import { createStripePort } from './commerce/stripe.ts';
-import { createCommerceWork } from './commerce/enqueue.ts';
+import { createStripePort, createCommerceWork } from './commerce/payment-host.ts';
 import { createWorkClient } from './work/client.ts';
 import { readContentConfig } from './content/config.ts';
 import type { ContentRuntime } from './content/runtime.ts';
-import type { NativeAuthorErasureWorkflows } from './content/operation-contract.ts';
 import { configureReceiptKeys, configuredReceiptKeys, readReceiptKeyRing } from './command/receipt-key.ts';
 import {
   createKernelCreditSearchSource,
@@ -67,23 +64,27 @@ import {
   createInstalledSearchService,
   type InstalledBookRankConfig,
 } from './search/installed-service.ts';
-import { setupSemantic } from './semantic/setup.ts';
+import { setupSemantic, shareSubjectWriterHomes } from './semantic/setup.ts';
 import { readRelease } from './semantic/definitions.ts';
-import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
 import { setupContent } from './content/setup.ts';
 import { createRealmSubjectSearchSource } from './content/index.ts';
 import { createOpenSearch } from './search/opensearch.ts';
-import { observeSearchIdentityEpoch } from './search/canonical-keyset.ts';
-import { readSearchConfig, type SearchConfig } from './search/work.ts';
-import { configuredBookRankLifetime, readBookRankReceiverKeys } from './search/config.ts';
-import type { AuthenticationConfig } from './access/authenticate.ts';
-import { createDefaultPublicFilterRuntime, type DefaultPublicFilterRuntime } from './search/public-runtime.ts';
-import { createPublicPreparationStore } from './search/public-preparation-store.ts';
+import { observeSearchIdentityEpoch } from './search/identity-epoch.ts';
 import {
+  readSearchConfig,
+  type SearchConfig,
+  configuredBookRankLifetime,
+  readBookRankReceiverKeys,
+} from './search/config.ts';
+import type { AuthenticationConfig } from './access/authenticate.ts';
+import {
+  createDefaultPublicFilterRuntime,
+  type DefaultPublicFilterRuntime,
+  createPublicPreparationStore,
   createDefaultDiscoverySearch,
   type DefaultDiscoverySearch,
   type DiscoveryServingObservation,
-} from './search/default-discovery.ts';
+} from './search/discovery-host.ts';
 import { createDiscoveryProducerEntry } from './composition/discovery.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
@@ -100,7 +101,7 @@ import {
 import { installNativeHistory } from './composition/history.ts';
 import type { SearchNativePorts } from './search/composition.ts';
 import type { BookCardPublicationReader } from './search/native-ports.ts';
-import { readPublishedBookCards } from './semantic/book-card-publication-store.ts';
+import { readPublishedBookCards } from './semantic/search-book-cards.ts';
 import type { KernelRuntimeDefaults } from './composition/runtime-defaults.ts';
 
 export { createKernelCreditSearchSource, createKernelRuntimeDefaults };
@@ -326,13 +327,16 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
   let workClient: ReturnType<typeof createWorkClient> | undefined;
+  type NativeAuthorErasureWorkflows = NonNullable<ContentRuntime['workflows']>;
   let contentWorkflows: Promise<NativeAuthorErasureWorkflows> | undefined;
   let shelfTitleAccess: Access | undefined;
   const workflows = (): Promise<NativeAuthorErasureWorkflows> =>
     (contentWorkflows ??= (async () => {
-      // Keep Sharp and the worker implementation out of API startup. This
-      // status/enqueue adapter is loaded only if an operation route uses it.
-      const [{ createContentOperationClient }, client] = await Promise.all([import('./content/work.ts'), workClient!]);
+      // Load the client on first use. A status request never registers worker jobs.
+      const [{ createContentOperationClient }, client] = await Promise.all([
+        import('./content/operation-client.ts'),
+        workClient!,
+      ]);
       return createContentOperationClient({ pool, client, clock: defaults.clock });
     })());
   const operationWorkflows: NativeAuthorErasureWorkflows = {

@@ -534,8 +534,16 @@ async function mountComposer(fixture = port(), initialInput = input()) {
   }
   const form = () => getByRole(host, 'form', { name: m.studio_account_create() });
   const field = (name: string) =>
-    getByRole(form(), name === m.own_drafts_subjects() ? 'combobox' : 'textbox', { name, exact: true });
-  const button = (name: string) => getByRole(form(), 'button', { name, exact: true }) as HTMLButtonElement;
+    getByRole(
+      name === m.realm_picker_input() ? document.body : form(),
+      name === m.own_drafts_subjects() ? 'combobox' : 'textbox',
+      { name, exact: true },
+    );
+  const button = (name: string) =>
+    getByRole(name === m.home_realm_lookup() || name === m.home_realm_select() ? document.body : form(), 'button', {
+      name,
+      exact: true,
+    }) as HTMLButtonElement;
   const change = async (name: string, value: string) => {
     await act(async () => {
       const control = field(name);

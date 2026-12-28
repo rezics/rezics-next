@@ -18,9 +18,9 @@ import {
   selectCandidate,
   type Candidate,
   type CandidateSlot,
+  type CandidateTransport,
 } from '../../subject/candidates';
 import { candidateSlotForStatement } from '../../subject/relation-candidates';
-import type { CandidateTransport } from '../../subject/candidate-review';
 import type { FakeRoute } from '../fake-modules';
 import { fixtureSlot, relationActions } from './catalogue-actions';
 import definitions from '../recorded/definitions-release.json';

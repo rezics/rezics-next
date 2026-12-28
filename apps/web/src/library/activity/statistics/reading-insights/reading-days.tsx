@@ -5,6 +5,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../../../search/catalogue-page-navigation';
+import { DocumentMenu } from '../../../../features/document-menu';
 import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import type { ReadingDaysApi } from './day-api';
 
@@ -256,10 +257,9 @@ function DayEditor({
           ))}
         </dl>
         <div className="flex flex-wrap items-start gap-x-4">
-          <details className="min-w-0">
-            <LibraryDisclosureSummary>{m.library_reading_days_about()}</LibraryDisclosureSummary>
+          <DocumentMenu interactive title={m.library_reading_days_about()}>
             <p className="max-w-prose text-muted-foreground">{m.library_reading_days_source()}</p>
-          </details>
+          </DocumentMenu>
           <Button
             type="button"
             className="ui-control px-0"

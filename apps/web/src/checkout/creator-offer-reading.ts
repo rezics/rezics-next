@@ -79,21 +79,12 @@ export function useCreatorOfferReading({ page, locale, cursor, guard }: ReadingP
     const restore = afterClose.current;
     afterClose.current = null;
     if (!current()) return;
-    // Restore after the list regains its full width and the rows reflow.
     if (!selected) {
       restore?.();
       return;
     }
-    const panel = heading.current?.closest('section');
     heading.current?.focus({ preventScroll: true });
-    if (panel && window.getComputedStyle(panel).position === 'sticky' && selected.trigger.isConnected) {
-      panel.scrollTop = 0;
-      selected.trigger.closest('li')?.scrollIntoView?.({ block: 'center' });
-      // The last row can push a sticky panel above the fixed shell.
-      panel.scrollIntoView?.({ block: 'nearest' });
-    } else {
-      heading.current?.scrollIntoView?.({ block: 'start' });
-    }
+    heading.current?.scrollIntoView?.({ block: 'start' });
   }, [selected]);
 
   function close(returnFocus = true) {

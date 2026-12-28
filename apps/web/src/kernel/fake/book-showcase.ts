@@ -133,6 +133,7 @@ export type BookScenario =
   | 'rating-retry'
   | 'narration'
   | 'rating-directory'
+  | 'rating-directory-sparse'
   | 'personal-rating-search'
   | 'narration-uncertain'
   | 'limited'

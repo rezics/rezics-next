@@ -12,7 +12,8 @@ import {
 import { recordLateErasureItem, resolveLateErasureItem } from '../../src/access/index.ts';
 import { LifecycleDeniedError } from '../../src/access/lifecycle.ts';
 import { runCommand, type CommandTransaction } from '../../src/command/command.ts';
-import { effectWorkflowId, relayEffects } from '../../src/events/effects.ts';
+import { relayEffects } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { LOCATOR_EFFECTS_QUEUE, WORK_QUEUES } from '../../src/work/queues.ts';

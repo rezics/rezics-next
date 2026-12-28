@@ -86,7 +86,9 @@ test('Label forms preserve revision and retry identity through rename, conflict,
   expect(fake.calls.filter((call) => call.path === '/v1/libraryLabels')).toHaveLength(1);
   expect(initial).toContain(`aria-label="${m.library_label_create()}"`);
   expect(initial).toContain('cursor=opaque%2Bnext%2Fcursor');
-  expect(initial.match(/<details\b[^>]*\bname="library-label-action"/g)).toHaveLength(4);
+  const panels = [...initial.matchAll(/<div id="([^"]+)" popover="auto"/g)];
+  expect(panels).toHaveLength(4);
+  for (const [, id] of panels) expect(initial).toContain(`popoverTarget="${id}"`);
   expect(initial).not.toMatch(/<details\b[^>]*\sopen(?:=|>)/);
   const filtered = markup({ ...page, query: 'Winter' });
   const filter = (filtered.match(/<form\b[^>]*>[\s\S]*?<\/form>/g) ?? []).find((form) =>

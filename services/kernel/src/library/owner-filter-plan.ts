@@ -15,7 +15,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { parseStrictJson } from '../http/strict-json.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import type { RelationFacetMatch } from '../search/source.ts';
+import type { RelationFacetMatch } from '../search/index.ts';
 import { createIdentityScopedObservations } from '../semantic/identity-scoped-observations.ts';
 import type { IdentityScopeObservation } from '../semantic/identity-scope-closure.ts';
 import type { LeafEvidence } from '../semantic/scope-leaf-evidence.ts';

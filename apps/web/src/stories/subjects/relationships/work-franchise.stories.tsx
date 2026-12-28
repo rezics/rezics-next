@@ -3,7 +3,7 @@ import publicBookMetadata from '../../../../../../specs/fixtures/imports/bangumi
 import recordedRelease from '../../../kernel/recorded/definitions-release.json';
 import { SubjectConceptTags } from '../../../features/pages/subject-slots';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { Subject, Related } from '../../../subject/types';
+import type { Subject, Related } from '../../../subject/read-contract';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { WorkFranchiseOverview } from '../../../features/pages/showcase-work/overview';

@@ -63,9 +63,30 @@ export type {
 } from './discovery-api.ts';
 export type { DiscoveryFilterDocument } from '@rezics/filter';
 export type { SerializableContinuation, Source, SourcePage } from './discovery-source-contract.ts';
-export type { IndexedSubject, SubjectListingSource, SubjectSnapshot, SubjectSource } from './source.ts';
-export type { IndexedStatement } from './source.ts';
-export type { RelationFacetMatch } from './source.ts';
+export type {
+  BookCandidateContentClosing,
+  BookKeywordAnchorClose,
+  BookKeywordIdentityClose,
+  BookKeywordReleaseCheck,
+  BookSourcePositions,
+  CollectionCandidatePage,
+  CollectionCandidateProjection,
+  CompleteWorkLinkReservation,
+  IndexedStatement,
+  IndexedSubject,
+  NativeWorkLinkEvidence,
+  NativeWorkLinkValue,
+  RelationFacetMatch,
+  RelationFacetProbe,
+  ReleaseActivation,
+  RetainedBookKeywordPage,
+  RetainedRelationFacetPage,
+  SubjectAnchor,
+  SubjectAnchorSnapshot,
+  SubjectListingSource,
+  SubjectSnapshot,
+  SubjectSource,
+} from './source.ts';
 export type { SearchPlan } from './query.ts';
 export type {
   PublicCanonicalCaptureInput,

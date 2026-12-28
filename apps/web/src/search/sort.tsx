@@ -69,6 +69,7 @@ export function SearchSort({
   formAction,
   hrefForState,
   onNavigate,
+  onApply,
 }: {
   sort: 'relevance' | 'rating' | 'distance';
   locale: string;
@@ -87,6 +88,7 @@ export function SearchSort({
   disabled?: boolean;
   formAction?: string | undefined;
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
+  onApply?: () => void;
   onNavigate?: ((href: string) => void) | undefined;
 }) {
   const sortId = useId();
@@ -139,6 +141,7 @@ export function SearchSort({
   };
   return (
     <form
+      data-search-order-form
       key={JSON.stringify([
         locale,
         state,
@@ -168,6 +171,7 @@ export function SearchSort({
           selected === 'rating' || selected === 'distance' ? selected : 'relevance',
           typeof population === 'string' ? population || null : undefined,
         );
+        onApply?.();
         onNavigate(hrefForState({ ...firstPage, ...next, ratingPopulation: next.ratingPopulation }));
       }}
       className={`grid w-full min-w-0 grid-cols-2 items-start gap-2 sm:grid-cols-[auto_minmax(0,24rem)_auto] sm:justify-end ${stacked ? 'max-sm:[&>div]:col-span-2' : ''}`}
@@ -268,7 +272,7 @@ export function SearchSort({
         </p>
       )}
       {!state?.geo && (
-        <details className="min-w-0 self-center text-sm text-muted-foreground open:col-span-2 sm:col-span-3">
+        <details className="col-span-full min-w-0 self-center text-sm text-muted-foreground">
           <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             {m.search_reader_rating_help_title({}, messageLocale)}
           </NativeDisclosureSummary>

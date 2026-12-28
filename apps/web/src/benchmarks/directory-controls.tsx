@@ -1,5 +1,5 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import type { BenchmarkQuery } from '@rezics/document/benchmarks';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { RefreshCw } from 'lucide-react';
@@ -71,32 +71,48 @@ export function DirectoryLookups({ query, canPublish }: DirectoryProps) {
   const locale = getLocale();
   const create = '/' + locale + '/catalogue/new';
   const scope = query.view ? { view: query.view } : {};
+  const label = m.nav_search() + ' · ' + m.benchmark_subject() + ' / ' + m.conversation_release();
   return (
-    <NativeDisclosure label={m.nav_search() + ' · ' + m.benchmark_subject() + ' / ' + m.conversation_release()}>
-      <div className={columns}>
-        <SubjectField
-          label={m.benchmark_subject()}
-          type="rezics:Benchmark"
-          onSelect={(subjectId) => void router.navigate({ href: href({ ...scope, subjectId }) })}
-        />
-        <SubjectField
-          label={m.conversation_release()}
-          type="rezics:AIModelRelease"
-          onSelect={(releaseId) => void router.navigate({ href: href({ ...scope, releaseId }) })}
-        />
-      </div>
-      <div className={row}>
-        <a className={link} href={searchPageHref(locale, new URLSearchParams({ type: 'rezics:Benchmark' }))}>
-          {m.benchmark_browse()}
-        </a>
-        <a
-          className={link}
-          href={canPublish ? create : websiteSignInHref(create)}
-          aria-description={canPublish ? undefined : m.account_sign_in()}
-        >
-          {m.catalogue_create_title()}
-        </a>
-      </div>
-    </NativeDisclosure>
+    <Dialog>
+      <DialogTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            className="ui-control-sm h-auto max-w-full justify-self-start whitespace-normal"
+          />
+        }
+      >
+        {label}
+      </DialogTrigger>
+      <DialogContent className="@container gap-3 sm:max-w-3xl">
+        <DialogTitle>{label}</DialogTitle>
+
+        <div className={columns}>
+          <SubjectField
+            label={m.benchmark_subject()}
+            type="rezics:Benchmark"
+            onSelect={(subjectId) => void router.navigate({ href: href({ ...scope, subjectId }) })}
+          />
+          <SubjectField
+            label={m.conversation_release()}
+            type="rezics:AIModelRelease"
+            onSelect={(releaseId) => void router.navigate({ href: href({ ...scope, releaseId }) })}
+          />
+        </div>
+        <div className={row}>
+          <a className={link} href={searchPageHref(locale, new URLSearchParams({ type: 'rezics:Benchmark' }))}>
+            {m.benchmark_browse()}
+          </a>
+          <a
+            className={link}
+            href={canPublish ? create : websiteSignInHref(create)}
+            aria-description={canPublish ? undefined : m.account_sign_in()}
+          >
+            {m.catalogue_create_title()}
+          </a>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -2,7 +2,7 @@ import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useId, useState } from 'react';
 import type { SubjectPageData } from '../../features/pages/page-model';
 import { subjectPageRealm } from '../../features/pages/subject-page-summary';
-import { profileRelationWindows, type ProfileRelationWindow } from '../../features/pages/views';
+import { profileRelationWindows, type ProfileRelationWindow } from '../../features/pages/profile-relation-windows';
 import { m } from '../../paraglide/messages.js';
 import { ContentsDisclosure, contentsPreviewSize } from './contents-disclosure';
 

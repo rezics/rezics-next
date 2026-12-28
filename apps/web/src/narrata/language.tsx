@@ -11,11 +11,13 @@ import type { GamebookSession, Reading } from './session';
 export type SelectLanguage = (preference: BookLanguagePreference) => void;
 
 export function ReadingLanguage({
+  groupName,
   session,
   reading,
   disabled,
   select,
 }: {
+  groupName: string;
   session: GamebookSession;
   reading: Reading;
   disabled: boolean;
@@ -74,7 +76,8 @@ export function ReadingLanguage({
   }
   return (
     <details
-      className="group/languages min-w-0 open:basis-full open:pb-3"
+      className="group/languages min-w-0"
+      name={groupName}
       ref={disclosure}
       onToggle={(e) => {
         if (e.currentTarget.open && !page && !loading) void more();
@@ -88,7 +91,7 @@ export function ReadingLanguage({
         <span>{chapter.language ? name(chapter.language) : m.book_reader_language_heading({}, options)}</span>
         <ChevronDown aria-hidden className="size-3.5 group-open/languages:rotate-180" />
       </NativeDisclosureSummary>
-      <div className="flex flex-wrap items-center gap-2 border-t py-3" aria-busy={loading}>
+      <div data-reader-panel="" className="start-0 flex max-w-md flex-wrap items-center gap-2 p-3" aria-busy={loading}>
         {languageButton(null)}
         {page?.items.map(languageButton)}
         {loading ? (

@@ -66,18 +66,8 @@ export function HistoryRow({
             m.producer_history_concealed({}, o)
           )}
         </ContentItemHeading>
-        <div className="relative z-10 flex flex-wrap items-center gap-2">
+        <div className="relative z-10 flex flex-wrap items-center gap-2 empty:hidden">
           {distinguish && reference}
-          <Button
-            variant={selected ? 'secondary' : 'outline'}
-            className={actionClass}
-            disabled={correctionLocked}
-            aria-expanded={selected}
-            aria-controls={`${headingId}-detail`}
-            onClick={(event) => select(event.currentTarget)}
-          >
-            {m.producer_history_inspect({}, o)}
-          </Button>
           {producerHistoryCorrection(row, stream) && (
             <Button
               className={actionClass}
@@ -89,6 +79,16 @@ export function HistoryRow({
             </Button>
           )}
         </div>
+        <Button
+          variant={selected ? 'secondary' : 'outline'}
+          className={actionClass + ' relative z-10 w-full justify-start'}
+          disabled={correctionLocked}
+          aria-expanded={selected}
+          aria-controls={`${headingId}-detail`}
+          onClick={(event) => select(event.currentTarget)}
+        >
+          {m.producer_history_inspect({}, o)}
+        </Button>
         {selected && (
           <section id={`${headingId}-detail`} aria-labelledby={headingId} className="relative z-10 space-y-3 text-sm">
             {!distinguish && reference}

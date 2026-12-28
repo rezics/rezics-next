@@ -4,17 +4,13 @@ import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { HomeFeedConsumer } from '../src/features/pages/home-feed';
-import { HomeFeedKindControl } from '../src/features/pages/home-feed-kind-control';
-import { HomeFeedQuestionControl } from '../src/features/pages/home-feed-question-control';
+import { HomeFeedConsumer } from '../src/features/feed/home-feed';
+import { HomeFeedKindControl } from '../src/features/feed/home-feed-kind-control';
+import { HomeFeedQuestionControl } from '../src/features/feed/home-feed-question-control';
 import { createHomeKindChoices, homeKindChoice } from '../src/features/pages/home-feed-kinds';
 import { createHomeQuestionChoices, type QuestionPointResult } from '../src/features/pages/home-feed-questions';
-import {
-  homeFeedHistoryState,
-  homeFeedNavigationDescriptor,
-  type FeedInput,
-  type HomeFeedResult,
-} from '../src/features/pages/home-feed-read';
+import { homeFeedHistoryState, homeFeedNavigationDescriptor } from '../src/features/feed/home-feed-window';
+import type { FeedInput, HomeFeedResult } from '../src/features/pages/home-feed-read';
 import {
   homeFeedStoryPage,
   homeKindStoryPage,
@@ -305,7 +301,8 @@ for (const [locale, phone] of [
         expect(selectValue(selectTrigger(view.filterSection(m.home_kind_label({}, o))))).toBe(kind.id);
       }
       const summary = view.panel().querySelector('[data-home-filter-summary]')!;
-      expect(view.host.querySelectorAll('[data-home-filter-summary]')).toHaveLength(1);
+      expect(view.host.querySelector('[inert] [data-home-filter-summary]')).not.toBeNull();
+      expect(summary.closest('[inert]')).toBeNull();
       expect(Boolean(opener.closest('[inert]') || opener.parentElement?.inert)).toBe(phone);
       expect(summary.textContent).toContain(homeStorySpace.title);
       const questionSection = view.filterSection(m.home_question_label({}, o));

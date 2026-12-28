@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ProblemError } from '../http/problem-error.ts';
-import { ORDINARY_COLLECTION_PAGE_LIMIT, type CompleteCollectionPopulation } from './contract/source.ts';
+import { ORDINARY_COLLECTION_PAGE_LIMIT } from './contract/collection-page-limits.ts';
+import type { CompleteCollectionPopulation } from './contract/index.ts';
 import type { NativeCollectionMetadata } from './collection-source-native.ts';
 import type { WorkAllowance, WorkReceipt } from './contract/work-dimensions.ts';
 

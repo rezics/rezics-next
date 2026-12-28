@@ -20,7 +20,7 @@ import { IDENTITY_EPOCH_ADMITTED } from '../../src/semantic/events.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { createSubjectIndex } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
-import { readSearchConfig } from '../../src/search/work.ts';
+import { readSearchConfig } from '../../src/search/config.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { digest, release } from '../semantic/support/identity-epoch.ts';

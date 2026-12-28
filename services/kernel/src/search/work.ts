@@ -1,5 +1,5 @@
 import { knowledgeDiscoveryEffect } from './knowledge-discovery-native.ts';
-import { collectionPublicationScopeRuntimes } from './scope-runtime.ts';
+import { collectionPublicationScopeRuntimes } from './scope-runtime-registry.ts';
 import { startServingPitRetirement } from './public-filter-custody.ts';
 import { configuredBookRankLifetime, readBookRankReceiverKeys, readSearchConfig } from './config.ts';
 import type { SubjectExecutor } from './subject-placement.ts';
@@ -111,10 +111,6 @@ export function registerPublicPreparationWork(
     { name: PUBLIC_PREPARATION_WORKFLOW },
   );
 }
-
-export { collectionPublicationScopeRuntime } from './scope-runtime.ts';
-
-export { readSearchConfig, type SearchConfig } from './config.ts';
 
 type SearchDiscoveryComposer = (input: {
   pool: Pool;

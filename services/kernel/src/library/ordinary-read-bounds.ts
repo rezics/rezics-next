@@ -6,7 +6,7 @@ export {
   COLLECTION_SOURCE_WORK_GROUP_LIMIT as ORDINARY_COLLECTION_PREFIX_GROUP_LIMIT,
   ORDINARY_COLLECTION_PAGE_LIMIT,
   ORDINARY_COLLECTION_PREFIX_ROUNDS,
-} from './contract/index.ts';
+} from './contract/collection-page-limits.ts';
 export {
   ordinaryCollectionPagePlan,
   ordinaryPageWorkDimensions,

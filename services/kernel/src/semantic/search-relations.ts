@@ -36,28 +36,30 @@ import { readFences } from '../content/source-fences.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { currentReadSnapshot, withReadTransaction, withSingleStatementObservation } from './read.ts';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
+import type {
+  BookKeywordAnchorClose,
+  BookCandidateContentClosing,
+  BookKeywordIdentityClose,
+  BookKeywordReleaseCheck,
+  CompleteWorkLinkReservation,
+  NativeWorkLinkEvidence,
+  NativeWorkLinkValue,
+  IndexedStatement,
+  ReleaseActivation,
+  RelationFacetMatch,
+  RelationFacetProbe,
+  RetainedBookKeywordPage,
+  RetainedRelationFacetPage,
+  SubjectAnchor,
+  SubjectAnchorSnapshot,
+} from '../search/index.ts';
 import {
   BOOK_KEYWORD_PREFIX_LIMIT,
   MAX_RELATION_FACET_PROBES,
   MAX_RELATION_FACET_VALUES,
   COLLECTION_CANDIDATE_BATCH,
   SUBJECT_CANDIDATE_BATCH,
-  type BookKeywordAnchorClose,
-  type BookCandidateContentClosing,
-  type BookKeywordIdentityClose,
-  type BookKeywordReleaseCheck,
-  type CompleteWorkLinkReservation,
-  type NativeWorkLinkEvidence,
-  type NativeWorkLinkValue,
-  type IndexedStatement,
-  type ReleaseActivation,
-  type RelationFacetMatch,
-  type RelationFacetProbe,
-  type RetainedBookKeywordPage,
-  type RetainedRelationFacetPage,
-  type SubjectAnchor,
-  type SubjectAnchorSnapshot,
-} from '../search/source.ts';
+} from '../search/subject-candidates.ts';
 import {
   activeRelease,
   ownsActiveRelationReleaseObserver,

@@ -1,8 +1,22 @@
+import { revealReadingTool } from './reader-workspace';
 import { isVisibleChapterBlock } from './chapter-find-text';
 
 function barBottom(controls: HTMLElement) {
   const panel = controls.closest<HTMLElement>('[data-slot="reading-position"]');
   return Math.max(0, panel?.getBoundingClientRect().bottom ?? 0);
+}
+
+/** Keep the selected line below Tools, even at the start of a chapter where scrolling stops. */
+export function fitPassagePanel(controls: HTMLElement | null, top: number, pinned: boolean) {
+  const panel = controls?.closest<HTMLElement>('[data-reader-panel]');
+  if (!panel || !panel.closest('details[open][data-slot="chapter-tools"]')) return 0;
+  const view = panel.ownerDocument.defaultView!;
+  // At high zoom the bar scrolls away with the line, so their distance is already fixed.
+  const available = top + (pinned ? view.scrollY : 0) - panel.getBoundingClientRect().top - 16;
+  panel.style.setProperty('--passage-space', Math.max(80, available) + 'px');
+  const active = panel.ownerDocument.activeElement;
+  if (active instanceof HTMLElement && panel.contains(active)) revealReadingTool(active);
+  return pinned ? panel.getBoundingClientRect().height : 0;
 }
 
 /** A short-lived text anchor survives line wrapping. Never persist a DOM offset as a Library position. */
@@ -62,7 +76,8 @@ export function revealChapterHit(block: HTMLElement, range: Range, controls: HTM
     return;
   }
   const bar = controls.closest<HTMLElement>('[data-slot="reading-position"]');
-  const top = bar && view.getComputedStyle(bar).position === 'sticky' ? barBottom(controls) : 0;
+  const pinned = !!bar && view.getComputedStyle(bar).position === 'sticky';
+  const top = (pinned ? barBottom(controls) : 0) + fitPassagePanel(controls, rect.top, pinned);
   const bottom = view.innerHeight - 48;
   view.scrollBy({ top: rect.top + rect.height / 2 - (top + bottom) / 2, behavior: 'instant' });
 }

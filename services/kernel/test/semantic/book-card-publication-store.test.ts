@@ -29,9 +29,9 @@ import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import { publicBookHolders, publicGlobalRelationPreviewSql } from '../../src/semantic/current-relations.ts';
 import {
   createBookCardPublicationEffect,
-  readPublishedBookCards,
   warmBookCardPublicationPage,
 } from '../../src/semantic/book-card-publication-store.ts';
+import { readPublishedBookCards } from '../../src/semantic/book-summary-publication-inputs.ts';
 import { withBoundedReadOnlyTransaction, withQueryAccounting } from '../../src/database/pool.ts';
 import { citedValue, createListPresentationFixture, listRouteKey } from './support/list-presentation-fixture.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';

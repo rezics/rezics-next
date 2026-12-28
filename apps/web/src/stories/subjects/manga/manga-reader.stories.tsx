@@ -3,10 +3,10 @@ import { mangaSelectedAddress } from '../../../features/catalogue/manga-reader/n
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 import { defaultReader } from '../../../subject/reader';
-import type { Subject } from '../../../subject/types';
+import type { Subject } from '../../../subject/read-contract';
 import { MangaReader } from '../../../features/catalogue/manga-reader/view';
 import { WorkReadingBinding } from '../../../features/pages/work-reading-binding';
-import type { ProfileRelationWindow } from '../../../features/pages/views';
+import type { ProfileRelationWindow } from '../../../features/pages/profile-relation-windows';
 import type { RelationDefinition } from '../../../subject/relations';
 import { dateText } from '../../../features/pages/overview';
 

@@ -6,13 +6,13 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { subjectHref } from '../../../subject/load-subject';
-import type { Related, Subject } from '../../../subject/types';
+import type { Related, Subject } from '../../../subject/read-contract';
 import type { RelationDefinition } from '../../../subject/relations';
 import type { Reader } from '../../../subject/reader';
 import { m } from '../../../paraglide/messages.js';
 import { bestRank, pageText, PlainLink, spoilerLevel, type PageLink } from '../../pages/shared';
 import { WorkReadingProvider, useWorkReading, type WorkReadingPort } from '../work-reading-port';
-import type { ProfileRelationWindow } from '../../pages/views';
+import type { ProfileRelationWindow } from '../../pages/profile-relation-windows';
 import {
   volumeShelf,
   mangaRelationGroup,
@@ -630,10 +630,10 @@ export function MangaReader({
                             rowControls.current.get(row.key)?.focus();
                           }}
                         >
-                          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                          <div className="grid min-w-0 gap-1">
                             <Link
                               href={href}
-                              className="group flex min-h-11 min-w-0 flex-1 basis-44 items-center gap-3 rounded-md underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+                              className="group flex min-h-11 min-w-0 items-center gap-3 rounded-md underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
                             >
                               {cover && (
                                 <span className="shrink-0">
@@ -672,7 +672,7 @@ export function MangaReader({
                               size="sm"
                               aria-expanded={selectedRow}
                               aria-describedby={`manga-label-${group.node}-${index}`}
-                              className="ui-control-sm ms-auto min-h-11 max-w-full gap-1 px-2 text-sm whitespace-normal text-muted-foreground wrap-anywhere"
+                              className="ui-control-sm min-h-11 w-full justify-start gap-1 px-0 text-sm whitespace-normal text-muted-foreground wrap-anywhere"
                               onClick={() => inspect(!selectedRow)}
                             >
                               {selectedRow ? m.manga_reader_close_inspection({}, o) : m.manga_reader_inspect({}, o)}

@@ -10,7 +10,8 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { validZoneCursor, zoneConfiguredRoute } from '../zones/visit';
 import { SEARCH_CURSOR_LIMIT } from '../search/search-window/history';
-import { bookFacetProperties, interestKey, type TopicPage, type BookFacets } from './topics';
+import { interestKey } from './topic-selection';
+import { bookFacetProperties, type TopicPage, type BookFacets } from './topics';
 import type { FeedDefinition, FeedPage } from './model';
 import { placeLimit } from './issue-passage';
 

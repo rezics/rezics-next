@@ -1,7 +1,7 @@
 import type { DocumentSnapshot } from '@rezics/document';
 import { pickLanguage } from '@rezics/composition';
 import { originalLanguage } from '../../../subject/language';
-import type { Subject } from '../../../subject/types';
+import type { Subject } from '../../../subject/read-contract';
 import { statementDocument } from '../documents';
 import { bestRank, isRecord, type Stmt } from '../shared';
 import { SUMMARY_PROPERTY } from './contract';

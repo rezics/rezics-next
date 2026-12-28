@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { AnchoredDisclosure } from '../anchored-disclosure';
 import { List } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -60,12 +60,16 @@ export function WorkSections({
   );
   if (!compact) return links;
   return (
-    <details className="min-w-0 open:w-full">
-      <NativeDisclosureSummary className="flex min-h-8 w-fit items-center gap-2 text-sm font-medium">
-        <List aria-hidden className="size-4" />
-        {m.thread_inspect_sections({}, o)}
-      </NativeDisclosureSummary>
+    <AnchoredDisclosure
+      summaryClassName="flex min-h-8 w-fit items-center gap-2 text-sm"
+      label={
+        <>
+          <List aria-hidden className="size-4" />
+          {m.thread_inspect_sections({}, o)}
+        </>
+      }
+    >
       {links}
-    </details>
+    </AnchoredDisclosure>
   );
 }

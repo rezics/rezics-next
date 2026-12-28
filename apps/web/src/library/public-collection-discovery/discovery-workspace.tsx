@@ -1,9 +1,10 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { DocumentMenu } from '../../features/document-menu';
+import { useHydrated } from '@tanstack/react-router';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactNode, Ref } from 'react';
-import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { PageHeading } from '../../shell/page-heading';
 import { collectionPresentationChoices } from '../../shell/collection-presentation';
 import { m } from '../../paraglide/messages.js';
@@ -19,7 +20,6 @@ export function PublicCollectionDiscoveryWorkspace({
   start,
   results,
   refinement,
-  filterPanel,
   resultRegion,
   onSelect,
 }: {
@@ -30,12 +30,12 @@ export function PublicCollectionDiscoveryWorkspace({
   start?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement> | undefined;
   results: ReactNode;
-  refinement: ReactNode;
-  filterPanel: Ref<HTMLDetailsElement>;
+  refinement: (close: () => void) => ReactNode;
   resultRegion: Ref<HTMLElement>;
   onSelect: (next: PublicCollectionDirectorySelection) => void;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
+  const hydrated = useHydrated();
   const order = selection.order ?? 'recent';
   const kind = collectionPresentationChoices(locale).find(({ value }) => value === selection.presentationKind)?.label;
   const applied = (
@@ -56,28 +56,25 @@ export function PublicCollectionDiscoveryWorkspace({
       </div>
       <ListToolbar
         label={m.collection_discovery_heading({}, options)}
-        className="peer grid grid-cols-2 items-start gap-x-2 border-y border-border"
+        className="justify-between gap-x-2 border-y border-border"
         filters={
-          <details
-            ref={filterPanel}
-            className="group/filters col-span-full row-start-1 min-w-0"
-            data-slot="public-collection-discovery-refine-region"
-          >
-            <NativeDisclosureSummary className="ui-control flex w-fit max-w-1/2 cursor-pointer items-center gap-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-              <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              {m.collection_filters({}, options)}
-              <ChevronDown
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted-foreground group-open/filters:rotate-180"
-              />
-            </NativeDisclosureSummary>
-            <div className="col-span-full min-w-0 border-t border-border/60 py-4">
-              <div className="max-w-3xl">{refinement}</div>
-            </div>
-          </details>
+          <div data-slot="public-collection-discovery-refine-region">
+            <DocumentMenu
+              title={m.collection_filters({}, options)}
+              interactive={hydrated}
+              label={
+                <>
+                  <SlidersHorizontal aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  {m.collection_filters({}, options)}
+                </>
+              }
+            >
+              {refinement}
+            </DocumentMenu>
+          </div>
         }
         sort={
-          <div className="col-start-2 row-start-1 flex min-w-0 justify-end">
+          <div className="ms-auto flex min-w-0 justify-end">
             <SortMenu
               label={m.collection_discovery_order_label({}, options)}
               value={order}
@@ -92,7 +89,7 @@ export function PublicCollectionDiscoveryWorkspace({
         }
       />
       {applied.length ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b py-2 text-sm peer-has-[>details[open]]:hidden">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b py-2 text-sm">
           <dl
             data-slot="public-collection-discovery-applied-context"
             className="flex min-w-0 flex-wrap gap-x-4 gap-y-2"

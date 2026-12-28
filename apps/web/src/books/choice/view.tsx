@@ -122,22 +122,22 @@ export function BookChoice({
             />
           )}
           <div className="grid min-w-0 gap-2 border-y py-2" ref={review} tabIndex={-1}>
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <h3 className="font-medium">{copy.filters}</h3>
+            <h3 className="font-medium" aria-label={copy.filters}>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 aria-expanded={edit}
-                className="ui-touch-target h-auto max-w-full whitespace-normal py-2"
+                className="ui-touch-target h-auto w-full justify-between whitespace-normal py-2"
                 onClick={() => {
                   setEdit(!edit);
                   if (edit) acknowledge(request);
                 }}
               >
+                <span aria-hidden>{copy.filters}</span>
                 {edit ? copy.done : summary ? copy.edit : copy.manual}
               </Button>
-            </div>
+            </h3>
             {summary && valid && (
               <p className="wrap-anywhere" aria-live="polite">
                 {summary}

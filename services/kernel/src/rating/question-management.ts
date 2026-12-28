@@ -1,6 +1,5 @@
 import type { RatingCapabilities } from './contract/capabilities.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
-import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import {
   deadlineClient,
@@ -22,11 +21,12 @@ import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor
 import type { KeyRing } from '../tokens/seal.ts';
 import {
   ratingQuestionView,
+  questionDirectoryAuthority,
   readSelectedQuestionDirectory,
   readVisibleRatingQuestion,
   requireRealmQuestionRead,
   type QuestionMetadata,
-  type RatingQuestionView,
+  requireRealmQuestionView,
 } from './question-directory.ts';
 import generationRead from './question-lifecycle-generation-read.sql';
 import questionRead from './question-read.sql';
@@ -43,25 +43,6 @@ const PAGE_SIZE = 20;
 const MAX_CURSOR = 4096;
 const MAX_BYTES = 1_048_576;
 const MAX_REVISION = 2_147_483_647;
-
-function managementQuestion(view: RatingQuestionView) {
-  if (
-    view.realmId === undefined ||
-    view.meaning === undefined ||
-    view.canonicalLabel === undefined ||
-    view.labelRevision === undefined ||
-    view.lifecycle === undefined
-  )
-    throw new AccessUnavailableError('overloaded');
-  return {
-    ...view,
-    realmId: view.realmId,
-    meaning: view.meaning,
-    canonicalLabel: view.canonicalLabel,
-    labelRevision: view.labelRevision,
-    lifecycle: view.lifecycle,
-  };
-}
 
 /** Advice is the native Realm manage formula, never a membership/creator shortcut.
  * Preparation releases its connections before the decision's checkout. Every
@@ -98,14 +79,13 @@ export async function readQuestionManagementPage(
     throw new ProblemError('not_found');
   if (cursor !== undefined && (cursor.length === 0 || cursor.length > MAX_CURSOR))
     throw new ProblemError('invalid_cursor');
-  const authority = { ...actor, scopes: [...new Set(actor.scopes)].sort() };
   const binding: CursorBinding = {
     operation: 'rating.question-management',
     parameters: {
       realm: realmId,
       selected: selectedQuestionId ?? null,
       limit: PAGE_SIZE,
-      authority: createHash('sha256').update(JSON.stringify(authority)).digest('hex'),
+      authority: questionDirectoryAuthority(actor),
     },
   };
   const now = () => ratingCapabilities(deps).clock().getTime();
@@ -161,7 +141,7 @@ export async function readQuestionManagementPage(
     },
     deadline,
   );
-  const question = selected === null ? null : managementQuestion(ratingQuestionView(selected));
+  const question = selected === null ? null : requireRealmQuestionView(ratingQuestionView(selected));
   const selectedBase = question === null ? null : `/v1/rating-questions/${question.id}`;
   const next =
     directory.hasMore && directory.after !== null
@@ -170,7 +150,7 @@ export async function readQuestionManagementPage(
   const page = {
     viewer: { accountId: actor.accountId },
     realmId,
-    directory: { ratingQuestions: directory.ratingQuestions.map(managementQuestion), next },
+    directory: { ratingQuestions: directory.ratingQuestions.map(requireRealmQuestionView), next },
     actions: {
       create: canManage ? { method: 'POST' as const, href: `/v1/realms/${realmId}/rating-questions` } : null,
     },

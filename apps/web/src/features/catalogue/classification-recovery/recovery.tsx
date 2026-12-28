@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { m } from '../../../paraglide/messages.js';
-import type { CandidateTransport } from '../../../subject/candidate-review';
+import type { CandidateTransport } from '../../../subject/candidates';
 import { AuthoringDepartureBoundary } from '../../../threads/authoring-departure';
 import { CharacterClassifications } from '../character-profile-classification';
 import { useCurrentReadingActive, useCurrentReadingVisible } from '../editor-lifetime';

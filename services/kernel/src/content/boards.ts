@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { limit as pageLimit, orderBy, sql, where } from 'reylo';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
+import { BOARD_RECENT_THREAD_LIMIT } from './contract/index.ts';
 import { discussionCursorReader } from './discussion-cursor.ts';
 import { discussionActivity, visibleReplies, type ReplyEvidence, type ReplyResume } from './discussion-activity.ts';
 import type { DiscussionActivity, ReplyStatus } from './discussion-activity-schema.ts';
@@ -167,8 +168,6 @@ function publicationKeys(oldest: boolean, limit: number, after: BoardCursorKey |
     take,
   );
 }
-
-export const BOARD_RECENT_THREAD_LIMIT = 3;
 
 /** A bounded Home preview takes ordered pins first, then distinct newest candidates. */
 export async function observeBoardRecentThreads(

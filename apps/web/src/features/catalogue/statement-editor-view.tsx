@@ -22,7 +22,7 @@ import {
   cropControlIncludes,
 } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
-import { assetMeasurementUnit } from './asset-specifications';
+import { assetMeasurementUnit } from './asset-measurement';
 import { FileSourceFields } from './file-source-fields';
 import { ProposalOutcomeLink } from './proposal-outcome-link';
 import { ReportedSourceCitation } from './reported-source-citation';
@@ -62,7 +62,8 @@ import { m } from '../../paraglide/messages.js';
 import { canSaveCounts, isBookCount } from './book-counts';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { DefinitionMeaning } from './definition-meaning';
-import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
+import { CandidateReview } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import { subjectHref } from '../../subject/load-subject';
 import { ContributionLifecycle } from './contribution-lifecycle-view';
 import type { ContributionAddress, ContributionTransport } from './contribution-lifecycle';
@@ -1624,10 +1625,10 @@ export function StatementFields({
           >
             {m.correction_add_reference({}, o)}
           </Button>
-          {allowUrl && readReports && (
-            <ReportedSourceCitation locale={locale} read={readReports} references={draft.references} cite={citeUrl} />
-          )}
         </div>
+        {allowUrl && readReports && (
+          <ReportedSourceCitation locale={locale} read={readReports} references={draft.references} cite={citeUrl} />
+        )}
       </section>
     </>
   );

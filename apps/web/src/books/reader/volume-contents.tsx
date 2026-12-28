@@ -74,24 +74,29 @@ export function VolumeContents({
               <bdi>{title}</bdi>
             </a>
           </ContentItemHeading>
-          {position && <p className="text-sm text-muted-foreground tabular-nums">{position}</p>}
+          <ListRowControl className="w-full">
+            <Button
+              variant="ghost"
+              ref={buttonRef}
+              type="button"
+              aria-expanded={open}
+              aria-label={chapters + ' · ' + title}
+              aria-controls={panel}
+              aria-describedby={position ? panel + '-position' : undefined}
+              className="ui-control-sm w-full justify-start gap-2 px-0 text-start whitespace-normal"
+              onClick={toggle}
+              onKeyDown={(event) => contentsBranchKeyDown(event, open, toggle)}
+            >
+              {position && (
+                <span id={panel + '-position'} className="me-auto min-w-0 text-muted-foreground tabular-nums">
+                  {position}
+                </span>
+              )}
+              {chapters}
+              <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
+            </Button>
+          </ListRowControl>
         </div>
-        <ListRowControl className="max-w-[38%] shrink-0">
-          <Button
-            variant="secondary"
-            ref={buttonRef}
-            type="button"
-            aria-expanded={open}
-            aria-label={chapters + ' · ' + title}
-            aria-controls={panel}
-            className="ui-control-sm max-w-full whitespace-normal"
-            onClick={toggle}
-            onKeyDown={(event) => contentsBranchKeyDown(event, open, toggle)}
-          >
-            {chapters}
-            <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
-          </Button>
-        </ListRowControl>
       </ContentItemFrame>
       <div id={panel} hidden={!open} className="mt-2 min-w-0 sm:ms-16">
         {open &&

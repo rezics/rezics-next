@@ -21,7 +21,7 @@ import nativeOwnerFacts from '../../src/library/collection-source-native-facts.s
 import identityLabelOriginals from '../../src/library/identity-native-label-originals.sql';
 import ownerLabelOriginals from '../../src/library/owner-index-native-label-originals.sql';
 import { readOwnerNativeFactPage } from '../../src/library/owner-index.ts';
-import { libraryIdentityNativeOperationFootprint } from '../../src/library/identity-native-bounds.ts';
+import { libraryIdentityNativeOperationFootprint } from '../../src/library/identity-operation-cost.ts';
 import { sql as compiledJobSQL } from '../../src/library/identity-native-planner-job.sql';
 import { sql as compiledPlanSQL } from '../../src/library/identity-native-planner-read.sql';
 import {

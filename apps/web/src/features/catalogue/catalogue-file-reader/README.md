@@ -20,7 +20,7 @@ location never supplies another location's values. Missing, conflicting or inexa
 cannot identify mirrors.
 
 The browser groups sources with the same complete declared SHA-256 and size. Open a comparison and
-choose a local file to check the bytes against that claim. The [local reader](../local-file-digest.tsx)
+choose a local file to check the bytes against that claim. The [local reader](../local-file-digest.ts)
 hashes one MiB at a time. Cancellation, clearing the result and leaving the comparison discard its
 local state. The result makes no change to Catalogue statements, acquisition rights or Library entries.
 

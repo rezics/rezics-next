@@ -16,10 +16,10 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { publicCollectionDirectoryHref } from '../../search/contracts/collection-directory';
-import { feedPostByline } from '../feed/card-attribution';
-import { feedCardLabel } from '../feed/card-presentation';
+import { feedPostByline } from './card-attribution';
+import { feedCardLabel } from './card-presentation';
 import { homeFeedDestination, homeFeedTitle, homeSubjectTitleLanguage } from './home-feed-destination';
-import type { FeedItem } from './home-feed-read';
+import type { FeedItem } from '../pages/home-feed-read';
 
 /** Keep discovery and personal source management in the same responsive navigation slot. */
 export function HomeExplore({

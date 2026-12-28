@@ -86,7 +86,7 @@ export function BookStory({
   const locale = getLocale();
   const prepareFixture = useCallback(() => {
     const release = prepareBookVisit(state, member && !realm);
-    if (subject !== 'book' || !['rich', 'rating-directory', 'narration', 'narration-uncertain'].includes(state))
+    if (subject !== 'book' || !['rich', 'rating-directory', 'rating-directory-sparse', 'narration', 'narration-uncertain'].includes(state))
       return release;
     const directory = prepareBookRatingDirectory(state);
     return () => { directory(); release(); };

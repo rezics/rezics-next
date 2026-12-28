@@ -1,4 +1,4 @@
-import { expect, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 
 export function directoryLinkName(account: { displayName: string; handle: string }) {
@@ -18,4 +18,12 @@ export const reviewParameters = {
 export async function ready({ canvasElement }: { canvasElement: HTMLElement }) {
   const main = within(await within(canvasElement).findByRole('main'));
   await expect(await main.findByRole('button', { name: m.managed_refresh() })).toBeVisible();
+}
+
+export async function inspectChangeHelp(canvasElement: HTMLElement) {
+  const help = within(canvasElement).getByRole('button', { name: m.managed_changes_title() });
+  await userEvent.click(help);
+  await waitFor(() => expect(screen.getByText(m.managed_operation_status())).toBeVisible());
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(help).toHaveFocus());
 }

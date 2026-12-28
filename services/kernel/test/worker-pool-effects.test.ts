@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Pool } from 'pg';
-import { effectWorkflowId, launchWork, registerEffects, relayEffects, shutdownWork } from '../src/events/effects.ts';
+import { launchWork, registerEffects, relayEffects, shutdownWork } from '../src/events/effects.ts';
+import { effectWorkflowId } from '../src/events/effect-workflow-id.ts';
 import type { CloudEvent } from '../src/events/log.ts';
 
 test('the effects relay releases the supplied runtime pool before the actual SDK enqueues work', async () => {

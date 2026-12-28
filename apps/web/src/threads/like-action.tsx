@@ -28,7 +28,7 @@ type Props = {
   };
   current?: () => boolean;
   onChange?: () => void;
-  collectionPanel?: (row: ReactNode, onOpenChange: (open: boolean) => void, editing: boolean) => ReactNode;
+  collectionPanel?: (row: ReactNode, onOpenChange: (open: boolean) => void) => ReactNode;
 };
 
 export function LikeAction(props: Props) {
@@ -82,7 +82,6 @@ function LikeControl({
   const finishEditing = () => {
     setEditing(false);
     const button = returnTo.current ?? trigger.current;
-    returnTo.current = null;
     if (
       button &&
       (button.ownerDocument.activeElement === button.ownerDocument.body ||
@@ -277,13 +276,39 @@ function LikeControl({
   );
 
   // The owner survives dismissal of the collection chooser, including an unconfirmed write.
+  const dialog = (
+    <Dialog
+      open={editing}
+      onOpenChange={(next) => {
+        if (!next && !busy) setEditing(false);
+      }}
+    >
+      <DialogContent
+        finalFocus={() => returnTo.current ?? visibilityTrigger.current ?? trigger.current ?? false}
+        className="max-h-[90dvh] overflow-y-auto"
+        showCloseButton={!busy}
+      >
+        <DialogTitle className="pe-8 wrap-anywhere">{m.library_manage_likes()}</DialogTitle>
+        {record && (
+          <div className="flex items-center gap-3">
+            {record.visual}
+            <p dir="auto" className="min-w-0 font-medium wrap-anywhere">
+              {record.title}
+            </p>
+          </div>
+        )}
+        {editor}
+        {editing && recovery}
+      </DialogContent>
+    </Dialog>
+  );
   if (collectionPanel || savePanel) {
     const row = (
       <div
         data-subject-like={collectionPanel ? true : undefined}
         className="grid min-w-0 gap-2 text-sm [&_button:not([role=radio])]:min-h-11"
         onKeyDown={(event) => {
-          if (editing && event.key === 'Escape') {
+          if (savePanel && editing && event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
             if (!busy) finishEditing();
@@ -300,66 +325,38 @@ function LikeControl({
                 variant="outline"
                 className="ui-control h-auto max-w-40 gap-1 px-3 whitespace-normal wrap-anywhere"
                 aria-label={m.library_manage_likes() + ' · ' + audienceLabel(display)}
+                aria-haspopup="dialog"
                 aria-expanded={editing}
                 aria-disabled={busy}
-                onClick={() => {
-                  if (busy) return;
-                  if (editing) finishEditing();
-                  else edit(visibilityTrigger.current);
-                }}
+                onClick={() => edit(visibilityTrigger.current)}
               >
                 {visibility}
-                <ChevronRight aria-hidden className={editing ? 'rotate-90' : 'rtl:rotate-180'} />
+                <ChevronRight aria-hidden className="rtl:rotate-180" />
               </Button>
             )}
           </div>
         ) : (
           control
         )}
-        {editing && editor}
-        {collectionPanel && !editing && audience === 'public' && !saved && (
-          <p className="text-muted-foreground">{note}</p>
-        )}
-        {recovery}
+        {collectionPanel ? dialog : editing && editor}
+        {collectionPanel && audience === 'public' && !saved && <p className="text-muted-foreground">{note}</p>}
+        {(!collectionPanel || !editing) && recovery}
       </div>
     );
     if (savePanel) return savePanel.render(row, editing);
-    return collectionPanel?.(
-      row,
-      (next) => {
-        setEditing(false);
-        if (next && !writing.current) {
-          setSaved(undefined);
-          setFailure(undefined);
-        }
-        setVisible(next);
-      },
-      editing,
-    );
+    return collectionPanel?.(row, (next) => {
+      setEditing(false);
+      if (next && !writing.current) {
+        setSaved(undefined);
+        setFailure(undefined);
+      }
+      setVisible(next);
+    });
   }
   return (
     <>
       {control}
-      <Dialog
-        open={editing}
-        onOpenChange={(next) => {
-          if (!next && !busy) setEditing(false);
-        }}
-      >
-        <DialogContent finalFocus={trigger} className="max-h-[90dvh] overflow-y-auto" showCloseButton={!busy}>
-          <DialogTitle className="pe-8 wrap-anywhere">{m.library_manage_likes()}</DialogTitle>
-          {record && (
-            <div className="flex items-center gap-3">
-              {record.visual}
-              <p dir="auto" className="min-w-0 font-medium wrap-anywhere">
-                {record.title}
-              </p>
-            </div>
-          )}
-          {editor}
-          {editing && recovery}
-        </DialogContent>
-      </Dialog>
+      {dialog}
     </>
   );
 }

@@ -242,24 +242,7 @@ export function FileRow({
           )}
           <FileIdentity target={target} peers={peers} compared {...reading} />
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 sm:flex-col sm:items-end">
-          <Button
-            ref={action}
-            type="button"
-            variant="ghost"
-            className="ui-touch-target justify-self-start px-1"
-            aria-controls={panel}
-            aria-expanded={open}
-            onClick={() => {
-              restore.current = document.activeElement === action.current;
-              if ((!open && !decision) || retry) void query.refetch();
-              setOpen(!open || retry);
-            }}
-          >
-            {retry ? m.release_fidelity_reload({}, o) : m.catalogue_file_technical({}, o)}
-            <span className="sr-only"> {name}</span>
-            <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
-          </Button>
+        <div className="grid min-w-0 justify-items-start gap-1">
           {onEdit && (
             <a
               className="ui-touch-target inline-flex min-w-0 max-w-full items-center gap-1 text-sm text-destination hover:underline focus-visible:underline"
@@ -285,6 +268,23 @@ export function FileRow({
               </span>
             </a>
           )}
+          <Button
+            ref={action}
+            type="button"
+            variant="ghost"
+            className="ui-touch-target w-full justify-start px-1"
+            aria-controls={panel}
+            aria-expanded={open}
+            onClick={() => {
+              restore.current = document.activeElement === action.current;
+              if ((!open && !decision) || retry) void query.refetch();
+              setOpen(!open || retry);
+            }}
+          >
+            {retry ? m.release_fidelity_reload({}, o) : m.catalogue_file_technical({}, o)}
+            <span className="sr-only"> {name}</span>
+            <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
+          </Button>
         </div>
       </div>
       <div hidden={!open} id={panel}>

@@ -25,7 +25,7 @@ import {
   catalogueFileSourceId,
   catalogueFileSourceReturnHref,
 } from '../catalogue-file-reader/navigation';
-import type { CandidateTransport } from '../../../subject/candidate-review';
+import type { CandidateTransport } from '../../../subject/candidates';
 import {
   relationDraft,
   validRelationSlot,
@@ -476,25 +476,7 @@ function CatalogueFileProfileLive({
                                   >
                                     {label.value}
                                   </span>
-                                  <ListRowControl className="flex min-w-0 flex-wrap gap-2">
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      className="ui-control-sm justify-start text-start"
-                                      disabled={busy}
-                                      aria-expanded={selected}
-                                      onClick={(event) => {
-                                        if (selected) {
-                                          setDetailRow(undefined);
-                                          detailId.current = undefined;
-                                        } else void load({ detail: target, row: row.statementId }, event);
-                                      }}
-                                    >
-                                      {selected
-                                        ? m.catalogue_file_inspection_close({}, o)
-                                        : m.release_fidelity_select_detail({}, o)}
-                                    </Button>
+                                  <ListRowControl className="grid w-full min-w-0 justify-items-start gap-2">
                                     {slot && row.statement && (
                                       <Button
                                         type="button"
@@ -517,6 +499,24 @@ function CatalogueFileProfileLive({
                                         {m.correction_title({}, o)}
                                       </Button>
                                     )}
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="ui-control-sm w-full justify-start text-start"
+                                      disabled={busy}
+                                      aria-expanded={selected}
+                                      onClick={(event) => {
+                                        if (selected) {
+                                          setDetailRow(undefined);
+                                          detailId.current = undefined;
+                                        } else void load({ detail: target, row: row.statementId }, event);
+                                      }}
+                                    >
+                                      {selected
+                                        ? m.catalogue_file_inspection_close({}, o)
+                                        : m.release_fidelity_select_detail({}, o)}
+                                    </Button>
                                   </ListRowControl>
                                 </ListRow>
                                 {selected &&

@@ -7,6 +7,7 @@ import {
   selectCandidate,
   type CandidateRead,
   type CandidateViewerActions,
+  type CandidateTransport,
 } from '../../subject/candidates';
 import {
   readStatementEditor,
@@ -14,7 +15,6 @@ import {
   type StatementInput,
   type SnakInput,
 } from '../../features/catalogue/statement-editor';
-import type { CandidateTransport } from '../../subject/candidate-review';
 import { pickText } from '@rezics/composition';
 import type { FakeRoute } from '../fake-modules';
 

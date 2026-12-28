@@ -11,10 +11,8 @@ import {
 import { NativeCollectionWork, instrumentNativeCollectionWork } from './collection-native-work.ts';
 import type { WorkAllowance, WorkDimensions } from './contract/work-dimensions.ts';
 import { peekLibraryDomain } from './domain-binding.ts';
-import {
-  isLibraryIdentityFullPartitionSQL,
-  libraryIdentityNativeOperationFootprint,
-} from './identity-native-bounds.ts';
+import { isLibraryIdentityFullPartitionSQL } from './identity-native-bounds.ts';
+import { libraryIdentityNativeOperationFootprint } from './identity-operation-cost.ts';
 
 type Binding = { pool?: Pool; deadline: number; assertLive?: () => void };
 const bindings = new WeakMap<NativeCollectionWork, Binding>();

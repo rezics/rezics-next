@@ -692,31 +692,7 @@ function KnowledgeOutlineBranchRows({
                     <span className="flex min-h-11 w-6 shrink-0 items-center justify-center">
                       {expanded && <ChevronRight aria-hidden className="size-4 rotate-90 text-muted-foreground" />}
                     </span>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="icon-lg"
-                      variant="ghost"
-                      className="ui-touch-target shrink-0 text-muted-foreground"
-                      title={
-                        expanded
-                          ? m.knowledge_navigation_collapse({}, options)
-                          : m.knowledge_navigation_children({}, options)
-                      }
-                      aria-expanded={expanded}
-                      aria-controls={regionId}
-                      disabled={branch.frontier.breadcrumbs.length >= 32}
-                      onClick={() => actions.toggle(row)}
-                    >
-                      <ChevronRight aria-hidden className={expanded ? 'rotate-90' : ''} />
-                      <span className="sr-only">
-                        {expanded
-                          ? m.knowledge_navigation_collapse({}, options)
-                          : m.knowledge_navigation_children({}, options)}
-                        : {placementTitle(row)}
-                      </span>
-                    </Button>
-                  )}
+                  ) : null}
                   <RowHeading
                     className={`min-w-0 flex-1 font-medium leading-snug ${match ? 'font-semibold' : filter ? 'text-muted-foreground' : ''}`}
                   >
@@ -800,6 +776,31 @@ function KnowledgeOutlineBranchRows({
                     </Link>
                   ) : null}
                 </div>
+                {!filter && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="ui-touch-target w-full justify-start gap-1 ps-2 text-muted-foreground"
+                    title={
+                      expanded
+                        ? m.knowledge_navigation_collapse({}, options)
+                        : m.knowledge_navigation_children({}, options)
+                    }
+                    aria-expanded={expanded}
+                    aria-controls={regionId}
+                    disabled={branch.frontier.breadcrumbs.length >= 32}
+                    onClick={() => actions.toggle(row)}
+                  >
+                    <ChevronRight aria-hidden className={expanded ? 'rotate-90' : ''} />
+                    <span>
+                      {expanded
+                        ? m.knowledge_navigation_collapse({}, options)
+                        : m.knowledge_navigation_children({}, options)}
+                      <span className="sr-only"> · {placementTitle(row)}</span>
+                    </span>
+                  </Button>
+                )}
                 <div
                   id={regionId}
                   hidden={!expanded}

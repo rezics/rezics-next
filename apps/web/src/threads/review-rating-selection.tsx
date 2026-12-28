@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
+import { ResourceDetailsDialog } from '../resource-details';
 import { RatingSourceField, useRatingSources } from '../features/pages/rating-source-field';
 import { WorkQuestionSearch } from '../features/pages/work-question-search';
 import type { RatingQuestion } from '../ratings/question-contract';
@@ -37,15 +38,19 @@ export function ReviewRatingSelection(props: Props) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const selectedRows = useRef<HTMLUListElement>(null);
+  const added = useRef<string | undefined>(undefined);
+  function selectionTarget(questionId?: string) {
+    const row = questionId
+      ? selectedRows.current?.querySelector<HTMLElement>(`[data-selected-question="${questionId}"]`)
+      : null;
+    return row ?? opener.current;
+  }
   function focusSelection(questionId?: string) {
     requestAnimationFrame(() => {
       const button = opener.current;
       if (!button || button.disabled || (document.activeElement !== document.body && document.activeElement !== button))
         return;
-      const row = questionId
-        ? selectedRows.current?.querySelector<HTMLElement>(`[data-selected-question="${questionId}"]`)
-        : null;
-      (row ?? button).focus();
+      selectionTarget(questionId)?.focus();
     });
   }
   const source = useRatingSources(props.expectedReader, open && !props.disabled, props.realmId);
@@ -86,13 +91,15 @@ export function ReviewRatingSelection(props: Props) {
     if (existing >= 0 && props.value[existing]!.revision >= vote.revision) return;
     setOpen(false);
     setLabels((previous) => ({ ...previous, [vote.questionId]: question }));
-    focusSelection(vote.questionId);
+    if (open) added.current = vote.questionId;
+    else focusSelection(vote.questionId);
     props.onChange(
       existing < 0 ? [...props.value, vote] : props.value.map((item, i) => (i === existing ? vote : item)),
     );
   }
 
   const id = useId();
+  const label = props.standard ? m.review_rating_cite_others() : m.review_rating_choose();
   return (
     <fieldset
       data-slot={props.published ? 'review-citation-edit' : undefined}
@@ -115,55 +122,57 @@ export function ReviewRatingSelection(props: Props) {
             type="button"
             disabled={props.disabled}
             aria-expanded={open}
-            aria-controls={open ? id : undefined}
+            aria-haspopup="dialog"
             onClick={() => {
-              if (current()) setOpen(!open);
+              if (!current()) return;
+              added.current = undefined;
+              setOpen(true);
             }}
           >
-            {props.standard ? m.review_rating_cite_others() : m.review_rating_choose()}
+            {label}
             <ChevronDown aria-hidden="true" className={open ? 'size-4 rotate-180' : 'size-4'} />
           </Button>
         )}
       </div>
-      {open && grain ? (
-        <div
-          id={id}
-          className="min-w-0 space-y-3 border-s-2 ps-3"
-          onKeyDown={(event) => {
-            if (event.defaultPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing || !current()) return;
-            event.preventDefault();
-            event.stopPropagation();
-            setOpen(false);
-            opener.current?.focus();
-          }}
+      {grain && (
+        <ResourceDetailsDialog
+          open={open}
+          label={label}
+          triggerRef={opener}
+          finalFocus={() => selectionTarget(added.current) ?? false}
+          onOpenChange={setOpen}
         >
-          <p className="text-sm text-muted-foreground">{m.review_rating_readers()}</p>
-          <RatingSourceField
-            source={source}
-            global
-            credential={props.credential}
-            locale={getLocale()}
-            disabled={props.disabled}
-            current={current}
-          />
-          <SourceQuestions
-            key={JSON.stringify([props.expectedReader, props.subjectId, realm, grain])}
-            {...props}
-            grain={grain}
-            realm={realm}
-            realmLabel={realmLabel}
-            onSelect={select}
-          />
-          <a
-            className="text-sm underline underline-offset-4"
-            href={`/${getLocale()}/library/ratings`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {m.library_my_ratings_heading()}
-          </a>
-        </div>
-      ) : null}
+          {open && (
+            <>
+              <p className="text-sm text-muted-foreground">{m.review_rating_readers()}</p>
+              <RatingSourceField
+                source={source}
+                global
+                credential={props.credential}
+                locale={getLocale()}
+                disabled={props.disabled}
+                current={current}
+              />
+              <SourceQuestions
+                key={JSON.stringify([props.expectedReader, props.subjectId, realm, grain])}
+                {...props}
+                grain={grain}
+                realm={realm}
+                realmLabel={realmLabel}
+                onSelect={select}
+              />
+              <a
+                className="text-sm underline underline-offset-4"
+                href={`/${getLocale()}/library/ratings`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {m.library_my_ratings_heading()}
+              </a>
+            </>
+          )}
+        </ResourceDetailsDialog>
+      )}
       {props.value.length ? (
         <ul ref={selectedRows} className="divide-y border-y">
           {props.value.map((vote, index) => {

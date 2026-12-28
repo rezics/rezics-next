@@ -3,7 +3,8 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg from 'pg';
 import { ERASURE_LOCATOR_EFFECTS } from '../src/access/erasure.ts';
 import { createPool } from '../src/database/pool.ts';
-import { effectWorkflowId, launchWork, registerEffects, shutdownWork } from '../src/events/effects.ts';
+import { launchWork, registerEffects, shutdownWork } from '../src/events/effects.ts';
+import { effectWorkflowId } from '../src/events/effect-workflow-id.ts';
 import type { CloudEvent, Envelope } from '../src/events/log.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from './support/growth.ts';
 

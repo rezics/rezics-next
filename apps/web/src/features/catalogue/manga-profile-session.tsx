@@ -11,7 +11,7 @@ import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { sessionQuery, useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { m } from '../../paraglide/messages.js';
 import { MangaProfileEditor } from './manga-profile-view';
 import { loadMangaProfile, createCatalogueManga } from './manga-profile-actions';

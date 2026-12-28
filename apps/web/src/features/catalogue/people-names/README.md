@@ -25,7 +25,7 @@ control.
 
 ## Choosing and copying a spelling
 
-Person and Character show **Names and aliases** alongside Details. Opening the name list keeps the
+Person and Character give **Names and aliases** its own row below the primary facts. Opening the list keeps the
 biography and identifying facts in view without opening the citation controls or secondary profile fields.
 The [Subject caller](../../pages/subject.tsx) keeps the same public reading across unrelated renders.
 A changed source, subject, related material, account or summary creates a new observation. Work overviews

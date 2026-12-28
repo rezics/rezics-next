@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,6 +11,7 @@ import type { Member, Message } from './model';
 const iconSize = 'ui-touch-target shrink-0';
 
 export function HistoryFind({
+  viewport,
   messages,
   members,
   viewerAccountId,
@@ -21,6 +22,7 @@ export function HistoryFind({
   select,
   latest,
 }: {
+  viewport: RefObject<HTMLDivElement | null>;
   messages: readonly Message[];
   members: readonly Member[] | undefined;
   viewerAccountId: string;
@@ -33,6 +35,7 @@ export function HistoryFind({
 }) {
   const [query, setQuery] = useState<string | null>(null);
   const open = query !== null;
+  const panel = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const helpId = useId();
@@ -69,8 +72,20 @@ export function HistoryFind({
   }, [lost]);
 
   useLayoutEffect(() => {
-    if (open) input.current?.focus();
-  }, [open]);
+    const popup = panel.current;
+    const history = viewport.current;
+    if (!open || !popup || !history) return;
+    input.current?.focus();
+    // Let the very first match scroll clear of the finder, including when the sender list wraps.
+    const measure = () => history.style.setProperty('--finder-height', `${popup.offsetHeight}px`);
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(popup);
+    return () => {
+      observer?.disconnect();
+      history.style.removeProperty('--finder-height');
+    };
+  }, [open, viewport]);
 
   useLayoutEffect(() => {
     if (selected && !matches.position) select(null);
@@ -96,9 +111,7 @@ export function HistoryFind({
 
   return (
     <div
-      role={open ? 'search' : undefined}
-      aria-label={open ? label : undefined}
-      className={open ? 'min-w-0 flex-1 basis-80' : 'min-w-0'}
+      className="min-w-0"
       onKeyDown={(event) => {
         if (
           open &&
@@ -112,9 +125,28 @@ export function HistoryFind({
         }
       }}
     >
-      <div className="flex flex-wrap items-center">
-        {open ? (
-          <>
+      <Button
+        ref={toggle}
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="ui-control-sm"
+        aria-expanded={open}
+        aria-controls={open ? helpId + '-search' : undefined}
+        onClick={() => (open ? dismiss() : setQuery(''))}
+      >
+        <Search aria-hidden />
+        {label}
+      </Button>
+      {open && (
+        <div
+          role="search"
+          ref={panel}
+          id={helpId + '-search'}
+          aria-label={label}
+          className="absolute inset-x-1 top-full z-20 mx-auto max-h-[min(35dvh,14rem)] max-w-lg overflow-y-auto overscroll-contain rounded-xl border bg-popover p-2 text-popover-foreground shadow-md"
+        >
+          <div className="flex flex-wrap items-center">
             <Input
               ref={input}
               type="search"
@@ -178,62 +210,51 @@ export function HistoryFind({
                 <ArrowDownToLine aria-hidden />
               </Button>
             ) : null}
-          </>
-        ) : null}
-        <Button
-          ref={toggle}
-          type="button"
-          variant="ghost"
-          size={open ? 'icon' : 'sm'}
-          className={open ? iconSize : 'ui-control-sm'}
-          aria-expanded={open}
-          aria-label={open ? close : label}
-          title={open ? close : label}
-          onClick={() => (open ? dismiss() : setQuery(''))}
-        >
-          {open ? (
-            <X aria-hidden />
-          ) : (
-            <>
-              <Search aria-hidden />
-              {label}
-            </>
-          )}
-        </Button>
-      </div>
-      {open ? (
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pb-2 text-xs wrap-anywhere">
-          <div className="flex min-w-0 flex-1 basis-72 items-center gap-2">
-            <span className="shrink-0 text-muted-foreground">{m.rwdmfind_from({}, options)}</span>
-            <ChoiceField
-              wrap
-              required
-              aria-label={m.rwdmfind_from({}, options)}
-              value={lost || speaker === 'lost' ? unavailable : (speaker?.label ?? anyone)}
-              items={[
-                { value: anyone, label: anyone },
-                ...(lost ? [{ value: unavailable, label: unavailable, disabled: true }] : []),
-                ...speakers.map(({ label }) => ({ value: label, label: <bdi>{label}</bdi> })),
-              ]}
-              onValueChange={(value) => {
-                const next = speakers.find((item) => item.label === value);
-                if (value !== anyone && !next) return;
-                select(null);
-                setSpeaker(next ?? null);
-              }}
-            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={iconSize}
+              aria-label={close}
+              title={close}
+              onClick={dismiss}
+            >
+              <X aria-hidden />
+            </Button>
           </div>
-          <span role="status" aria-atomic="true" className="font-medium tabular-nums empty:hidden">
-            {status}
-          </span>
-          <span
-            id={helpId}
-            className={query?.trim() && !matches.count && !hasOlder && !lost ? 'sr-only' : 'text-muted-foreground'}
-          >
-            {hasOlder ? m.rwdmfind_older({}, options) : m.rwdmfind_scope({}, options)}
-          </span>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pb-2 text-xs wrap-anywhere">
+            <div className="flex min-w-0 flex-1 basis-72 items-center gap-2">
+              <span className="shrink-0 text-muted-foreground">{m.rwdmfind_from({}, options)}</span>
+              <ChoiceField
+                wrap
+                required
+                aria-label={m.rwdmfind_from({}, options)}
+                value={lost || speaker === 'lost' ? unavailable : (speaker?.label ?? anyone)}
+                items={[
+                  { value: anyone, label: anyone },
+                  ...(lost ? [{ value: unavailable, label: unavailable, disabled: true }] : []),
+                  ...speakers.map(({ label }) => ({ value: label, label: <bdi>{label}</bdi> })),
+                ]}
+                onValueChange={(value) => {
+                  const next = speakers.find((item) => item.label === value);
+                  if (value !== anyone && !next) return;
+                  select(null);
+                  setSpeaker(next ?? null);
+                }}
+              />
+            </div>
+            <span role="status" aria-atomic="true" className="font-medium tabular-nums empty:hidden">
+              {status}
+            </span>
+            <span
+              id={helpId}
+              className={query?.trim() && !matches.count && !hasOlder && !lost ? 'sr-only' : 'text-muted-foreground'}
+            >
+              {hasOlder ? m.rwdmfind_older({}, options) : m.rwdmfind_scope({}, options)}
+            </span>
+          </div>
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

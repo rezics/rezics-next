@@ -12,7 +12,8 @@ const registerContent = createContentWorkModule({
   now: () => Date.now(),
 });
 import { setReaction } from '../../../src/content/reactions.ts';
-import { effectWorkflowId, type Effect } from '../../../src/events/effects.ts';
+import { type Effect } from '../../../src/events/effects.ts';
+import { effectWorkflowId } from '../../../src/events/effect-workflow-id.ts';
 import { readBatch, type Envelope } from '../../../src/events/log.ts';
 import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';

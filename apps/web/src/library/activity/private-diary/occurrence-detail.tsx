@@ -1408,7 +1408,7 @@ function JournalRemainingDraft({
       </div>
       <div
         role="group"
-        className="flex flex-col gap-2 @min-[32rem]/journal:flex-row @min-[32rem]/journal:flex-wrap"
+        className="grid justify-items-start gap-1"
         onKeyDown={(event) => {
           if (!confirming || event.key !== 'Escape') return;
           event.stopPropagation();

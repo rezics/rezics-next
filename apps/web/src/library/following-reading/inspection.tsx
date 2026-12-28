@@ -1,7 +1,8 @@
+import { Popover } from '@base-ui/react/popover';
 import { X } from 'lucide-react';
 import { SidebarItemActions } from '../../shell/sidebar-controls';
 import { ResourceDetails } from '../../resource-details';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { followingVisual } from './visual';
@@ -95,16 +96,14 @@ export function FollowingInspection({
   subject: string | null;
   locale: string;
   canReadCollection: boolean;
-  close: () => void;
+  close: (focus?: boolean) => void;
   readRealm?: FollowingRealmReader | undefined;
   returnFrontier?: FollowingReturnFrontier | null;
 }) {
+  const container = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { follow, title, targetKind, kind, reason, destination: supplied } = selection.row;
   const realm = useSelectedRealm(selection, subject, locale, readRealm);
-  useLayoutEffect(() => {
-    if (selection.current()) heading.current?.focus();
-  }, [selection]);
   if (!selection.current()) return null;
   const isRealm = follow.targetType === 'realm' && !!follow.target;
   const ready = isRealm && realm.result.state === 'ready' ? realm.result.realm : null;
@@ -131,23 +130,8 @@ export function FollowingInspection({
               ? m.following_reading_unavailable()
               : null;
   const collectionWithdrawn = supplied?.kind === 'collection' && !canReadCollection;
-  return (
-    <section
-      id="following-inspection"
-      role="dialog"
-      aria-labelledby={
-        supplied?.kind === 'realm_category'
-          ? 'following-inspection-title following-inspection-kind'
-          : 'following-inspection-title'
-      }
-      className="min-w-0 space-y-4 wrap-anywhere"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
-          event.stopPropagation();
-          close();
-        }
-      }}
-    >
+  const contents = (
+    <>
       <header className="space-y-4">
         <div className="flex min-w-0 items-start gap-4">
           {followingVisual(follow, true)}
@@ -216,7 +200,7 @@ export function FollowingInspection({
               variant="ghost"
               aria-label={m.following_reading_close()}
               title={m.following_reading_close()}
-              onClick={close}
+              onClick={() => close()}
             >
               <X aria-hidden />
             </Button>
@@ -328,6 +312,38 @@ export function FollowingInspection({
           </a>
         ) : null}
       </div>
-    </section>
+    </>
+  );
+  return (
+    <aside ref={container}>
+      <Popover.Root
+        open
+        onOpenChange={(open, details) => {
+          if (open || !selection.current()) return;
+          const target = details.event.target;
+          if (target instanceof Node && selection.trigger.contains(target)) return;
+          close(details.reason === 'escape-key');
+        }}
+      >
+        <Popover.Portal container={container}>
+          <Popover.Positioner anchor={selection.trigger} positionMethod="fixed" sideOffset={6} className="isolate z-50">
+            <Popover.Popup
+              id="following-inspection"
+              role="dialog"
+              aria-labelledby={
+                supplied?.kind === 'realm_category'
+                  ? 'following-inspection-title following-inspection-kind'
+                  : 'following-inspection-title'
+              }
+              initialFocus={heading}
+              finalFocus={false}
+              className="max-h-[var(--available-height)] w-96 max-w-[var(--available-width)] space-y-4 overflow-y-auto overscroll-contain rounded-2xl border bg-popover p-4 text-popover-foreground shadow-lg wrap-anywhere"
+            >
+              {contents}
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    </aside>
   );
 }

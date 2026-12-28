@@ -1,8 +1,8 @@
 import { useContext, useMemo, type ReactNode } from 'react';
 import { TypeListActionContext } from '../features/pages/type-list';
 import { SidebarContext } from '../shell/sidebar-controls';
-import { TopicAction } from '../feeds/topic-editor';
-import { zoneListName, zoneLists } from '../feeds/zone-lists';
+import { TopicAction } from '../feeds/topic-action';
+import { zoneListName, zoneLists } from './feed-lists';
 import type { ReceivedZonePage } from './receive';
 import type { ZoneVisit } from './visit';
 

@@ -10,7 +10,7 @@ import type { createSessionCommands } from './sessions.ts';
 import { ProgressConflictError, ProgressInvalidError } from './sessions.ts';
 import { LibraryConflictError } from './entry-errors.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
-import { SubjectIdentityUnavailableError } from './contract/index.ts';
+import { SubjectIdentityUnavailableError } from './contract/presentation.ts';
 
 export type ProgressSourceValue = {
   field: string;
