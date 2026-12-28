@@ -83,7 +83,7 @@ type AdmittedGallery = SubjectGalleryProps & {
   filmstrip?: { captionAction: (id: string) => ReactNode };
 };
 
-function GalleryBoundary(props: AdmittedGallery) {
+export function GalleryBoundary(props: AdmittedGallery) {
   const router = useRouter({ warn: false });
   return router && (props.section || props.filmstrip || props.carousel) ? (
     <OverviewArrival {...props} />
@@ -188,19 +188,27 @@ function GalleryVisit({
 }: AdmittedGallery & { canRead: boolean }) {
   const [expandable, setExpandable] = useState<string>();
   const [picked, setPicked] = useState<string>();
+  const byId = new Map<string, SubjectGalleryEntry>();
+  // A second statement for the same work needs a distinct title, even when the first has a caption.
+  const firstStatement = new Map<string, string>();
+  const repeated = new Set<string>();
+  for (const entry of admitted) {
+    byId.set(entry.id, entry);
+    if (entry.kind !== 'work') continue;
+    const work = entry.target.id;
+    if (!firstStatement.has(work)) firstStatement.set(work, entry.id);
+    else if (firstStatement.get(work) !== entry.id) repeated.add(work);
+  }
   const entries: GalleryEntry[] = admitted.map((entry, index) => ({
     ...entry,
     title:
       entry.title ??
       (entry.kind === 'work'
-        ? admitted.some(
-            (other) => other.kind === 'work' && other.target.id === entry.target.id && other.id !== entry.id,
-          )
+        ? repeated.has(entry.target.id)
           ? messages.entryTitle(entry.purpose ?? entry.medium, index + 1) + ' · ' + entry.target.label
           : entry.target.label
         : messages.entryTitle(entry.purpose ?? entry.kind, index + 1)),
   }));
-  const byId = new Map(admitted.map((item) => [item.id, item]));
   const title = pageText(subject.labels, locale).text;
   const selected = picked ?? target;
   const current = selected === undefined ? entries[0] : byId.get(selected);
