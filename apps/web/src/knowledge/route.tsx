@@ -27,7 +27,6 @@ export { knowledgeDocumentRequest, knowledgeDocumentSearch } from './document-re
 
 export { readKnowledgeDocument } from './public-read';
 export { KnowledgeDocumentPage } from './page';
-export { parseKnowledgePrivateAddress, parseKnowledgePrivateSubjectSearch } from './private-knowledge';
 export { KnowledgePrivateAccessEntry, KnowledgePrivatePage } from './private-page';
 
 export type KnowledgeDocumentVisit = {
@@ -334,7 +333,6 @@ export {
   parseKnowledgeDiscoveryReturnPath,
 } from './discovery-visit';
 
-export { isKnowledgeId } from './private-knowledge';
 export { KnowledgeNavigationEntry } from './navigation-page';
 export type { KnowledgeNavigationOperations } from './navigation-page';
 export type { OrganizationOperations, OrganizationRequest } from './organization-read';

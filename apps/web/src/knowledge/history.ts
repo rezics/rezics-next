@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import type { DocumentSnapshot } from '@rezics/document';
-import { admitKnowledgePrivateHead, isKnowledgeId, type KnowledgePrivateAddress } from './private-knowledge';
+import { admitKnowledgePrivateHead } from './private-document';
+import { isKnowledgeId, type KnowledgePrivateAddress } from './private-knowledge';
 import type { KnowledgeReference } from './reference-model';
 import type { KnowledgePublicProvenance } from './public-read';
 

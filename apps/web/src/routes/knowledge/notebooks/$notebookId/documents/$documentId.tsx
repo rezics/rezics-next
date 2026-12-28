@@ -1,8 +1,7 @@
 import { createFileRoute, notFound, useLoaderData } from '@tanstack/react-router';
 import { KnowledgeCollaborationDocumentRoute } from '../../../../../knowledge/notebook-collaboration-route';
-import { parseKnowledgePrivateAddress } from '../../../../../knowledge/private-knowledge';
+import { parseKnowledgePrivateAddress, privateKnowledgeId } from '../../../../../knowledge/notebook-address';
 import { KnowledgeReferenceRepairRoute } from '../../../../../knowledge/reference-repair';
-import { referenceRepairToken } from '../../../../../knowledge/reference-repair-selection';
 import { m } from '../../../../../paraglide/messages.js';
 import { pageHead } from '../../../../../shell/head';
 import { pageHeadContext } from '../../../../../shell/head-context';
@@ -12,7 +11,7 @@ export const Route = createFileRoute('/knowledge/notebooks/$notebookId/documents
   gcTime: 0,
   validateSearch: (search: Record<string, unknown>): { referenceRepair?: string } => {
     if (search.referenceRepair === undefined) return {};
-    const referenceRepair = referenceRepairToken(search.referenceRepair);
+    const referenceRepair = privateKnowledgeId(search.referenceRepair);
     if (!referenceRepair) throw notFound();
     return { referenceRepair };
   },
