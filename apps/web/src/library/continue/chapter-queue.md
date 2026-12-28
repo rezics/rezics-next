@@ -15,11 +15,27 @@ A shelf preview performs no queue reads.
   mark. When no unmarked link is visible, **Find unmarked** checks up to three
   further pages in that direction. Stop on a gap, sparse page, failed read,
   unmarked text or the end. An exhausted direction says nothing about chapters elsewhere.
-- Return through the reader or browser Back. Keep one work, checkpoint revision,
-  occurrence and directional cursor trail alongside the saved page in router memory
-  for the same entry, locale and reader observation. Read the work and chapter page
-  again. A changed save starts around its new location. A failed read can retry.
-  A changed publication or expired page can restart from the save.
+- Switch between **Before save** and **After save** to compare two pages.
+  **After save · Page 2** returns to the second page you visited on that side.
+  The pager below the chapters moves only on the visible side. **More books**
+  and **Previous books** preserve each book's last choice on this saved page.
+  [Compare a prequel with chapter ten](../../../../../docs/research/product-visits/chapterreturn.md).
+
+## Returning to a search
+
+Use **Back to saved chapters** or browser Back. The reader returns to the work
+and chapter link where possible. The queue reads the visible windows and local
+marks again. A failed connection offers retry. A changed publication or expired
+cursor drops both trails for that book. Retry starts from the save on the requested
+side. Loss of access also retires both trails.
+
+Keep only cursor positions for saves on this page, alongside the existing
+[reader return](hosted-checkpoint-return.ts) in memory for this entry, reader
+and locale. Match the save revision, catalogue, publication, occurrence and
+resolved language. Check the current release and structure before reusing a
+cursor. No hidden chapter rows, titles or links travel with the return.
+Closing Catch up, changing the saved page, refreshing the list or replacing
+a save starts a fresh comparison. Browser read marks have a separate lifetime.
 
 ## Mark a chapter in the reader
 
@@ -64,7 +80,9 @@ uses one checkpoint read, current metadata, one [directional navigation window](
 and a final head check. Require the saved revision and exact resolved language.
 Retain unavailable slots and a sparse continuation. Previous comes nearest first
 and displays in reading order within a group. The sixth chapter uses the native
-cursor with the same origin and limit. Keep eight predecessor cursors per direction
-in use. An ordinary read or one deliberate mark checks up to six exact keys and
-six occurrence prefixes in one IndexedDB transaction per work. Storage grows by
-one key per distinct marked text. No operation scans other marks or follows.
+cursor with the same origin and limit. Keep at most eight predecessor cursors
+plus the current cursor per direction for each of these twenty works.
+Switching sides requests only the chosen window. An ordinary read or one
+deliberate mark checks up to six exact keys and six occurrence prefixes in one
+IndexedDB transaction per work. Storage grows by one key per distinct marked
+text. No operation scans other marks or follows.
