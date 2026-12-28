@@ -17,16 +17,30 @@ export function publicLinkInputSql(route: string, id: string) {
 /** Caller supplies trusted SQL operands, a bounded roster, the current
  * activation, restore lineage and a fresh Access decision for every ID.
  * Require covered for any use of the Subject's anchored Link projection. */
-export function publicSubjectPointSql(route: string, id: string, scope: 'home' | 'verified-singleton' = 'home') {
+export function publicSubjectPointSql(
+  route: string,
+  id: string,
+  scope: 'home' | { verifiedSingletonKeyword: string } = 'home',
+) {
   // This exception requires the caller to reprove an existing self mapping
   // and its one-member group, including the associated positive targets.
-  const revision = scope === 'verified-singleton' ? 'coalesce(title.prior_revision,title.revision)' : 'title.revision';
+  const revision = scope === 'home' ? 'title.revision' : 'coalesce(title.prior_revision,title.revision)';
+  // Search checks the Book's links on the same rows that supply the digest.
+  // The keyword itself needs its full digest without the Book predicate.
+  const eligible =
+    scope === 'home'
+      ? ''
+      : `
+    HAVING ${id}=${scope.verifiedSingletonKeyword} OR count(*) FILTER (
+      WHERE property NOT IN ('schema:keywords','schema:wordCount')
+         OR (relation AND (target_subject_id<>${scope.verifiedSingletonKeyword} OR property<>'schema:keywords'))
+    )=0`;
   return `SELECT s.subject_id::text AS id, s.type, s.current_release AS release, home.epoch,
     home.position::text AS position, ${revision}::text AS revision,
     EXISTS (SELECT FROM core.consumer_checkpoint c
       WHERE c.partition_no=home.partition_no AND c.consumer='semantic_links'
         AND c.epoch=home.epoch AND c.position>=home.position) AS covered,
-    (${publicLinkInputSql(route, id)}) AS links
+    (${publicLinkInputSql(route, id)}${eligible}) AS links
   FROM core.partition home
   JOIN semantic.title_input_home_revision title USING (partition_no)
   CROSS JOIN LATERAL (
