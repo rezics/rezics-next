@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { resolve } from 'node:path';
+import { getConfig } from '@tanstack/router-generator';
 import { chromium, type Browser } from 'playwright';
 import { formatBuildOutput } from '../scripts/storybook-build-output.ts';
 import storybook from '../.storybook/cloudflare.config.ts';
@@ -28,9 +29,7 @@ let previewServer: ReturnType<typeof Bun.serve>;
 let expectedCommit: string;
 
 describe('Storybook route preparation', () => {
-  test('generates the complete current route tree with the current Start configuration without a runtime', async () => {
-    const production = readFileSync(resolve(app, 'vite.config.ts'), 'utf8');
-    expect(production).toContain('tanstackStart(),');
+  test('generates the current route tree without registering colocated helpers or starting a runtime', async () => {
     const sources = ['generate-routes.ts', 'route-generation.ts'].map((name) =>
       readFileSync(resolve(app, '.storybook', name), 'utf8'),
     );
@@ -45,13 +44,17 @@ describe('Storybook route preparation', () => {
 
     await generateRoutes(app);
     const tree = readFileSync(resolve(app, 'src/routeTree.gen.ts'), 'utf8');
-    const routeFiles = readdirSync(resolve(app, 'src/routes'), { recursive: true }).filter((name) =>
-      /\.(ts|tsx)$/.test(name),
-    );
+    const { routesDirectory, routeFileIgnorePrefix } = getConfig({}, app);
+    const routeFiles = readdirSync(routesDirectory, { recursive: true }).filter((name) => /\.(ts|tsx)$/.test(name));
     expect(routeFiles.length).toBeGreaterThan(0);
     for (const name of routeFiles) {
-      const modulePath = `./routes/${name.replaceAll('\\', '/').replace(/\.(ts|tsx)$/, '')}`;
-      expect(tree).toContain(`from '${modulePath}'`);
+      const path = name.replaceAll('\\', '/');
+      const routeImport = `from './routes/${path.replace(/\.(ts|tsx)$/, '')}'`;
+      if (routeFileIgnorePrefix && path.split('/').some((part) => part.startsWith(routeFileIgnorePrefix))) {
+        expect(tree).not.toContain(routeImport);
+      } else {
+        expect(tree).toContain(routeImport);
+      }
     }
     expect(tree).toContain("import type { getRouter } from './router.tsx'");
     expect(tree).toContain("import type { startInstance } from './start.ts'");

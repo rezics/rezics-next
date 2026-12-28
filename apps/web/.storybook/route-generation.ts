@@ -2,8 +2,7 @@ import { Generator, getConfig } from '@tanstack/router-generator';
 import { fileURLToPath } from 'node:url';
 
 export async function generateRoutes(app: string) {
-  // Production uses tanstackStart() without options: its router paths and filename/parameter rules are
-  // the generator defaults. Keep Start's public Register augmentation for the actual router/start entries.
+  // Keep Start's default route filename rules and public Register augmentation for the router/start entries.
   const config = getConfig(
     {
       target: 'react',
