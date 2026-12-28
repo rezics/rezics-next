@@ -1,3 +1,4 @@
+import { normalizeDocument, type DocumentNode } from '@rezics/document';
 import { editionAnalysis } from './edition-analysis';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -18,7 +19,9 @@ import {
 } from '../../../knowledge/private-page';
 import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
 import {
+  knowledgeAdmitted,
   knowledgeBody,
+  knowledgeSubjectId,
   knowledgeDocumentId,
   knowledgeRevisionId,
   knowledgePublicationId,
@@ -48,6 +51,10 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   publication: 'available',
 };
 type Scenario =
+  | 'CompareCorrection'
+  | 'CompareDenied'
+  | 'CompareReissued'
+  | 'CompareStalePreview'
   | 'Credit'
   | 'Review'
   | 'PublishedWithNewDraft'
@@ -55,6 +62,43 @@ type Scenario =
   | 'Uncertain'
   | 'Withdrawn'
   | 'InterruptedWithdrawal';
+
+function survey(saved: boolean) {
+  function paragraph(id: number, text: string, hidden = false): DocumentNode {
+    return {
+      type: 'paragraph',
+      attrs: { id: '0192f3a0-6c1e-7b2a-9d4e-' + String(id).padStart(12, '0') },
+      content: [{ type: 'text', text, ...(hidden ? { marks: [{ type: 'spoiler' }] } : {}) }],
+    };
+  }
+  return normalizeDocument({
+    version: 'rezics-document-v1',
+    profile: 'blocks',
+    doc: {
+      type: 'doc',
+      content: [
+        paragraph(1, 'Only ' + (saved ? '2%' : '12%') + ' of the flights arrived after midnight.'),
+        paragraph(2, saved ? 'Concealed outcome' : 'Concealed ending', true),
+        ...Array.from({ length: 24 }, (_, i) =>
+          paragraph(i + 3, 'Day ' + (i + 1) + '. The radio operator logged each landing in local time.'),
+        ),
+        paragraph(
+          27,
+          Array.from(
+            { length: 48 },
+            (_, i) => 'Flight ' + (i + 1) + ' landed before the end of the night shift. ',
+          ).join('') +
+            'The logs were checked by ' +
+            (saved ? 'Mira Bell' : 'the duty officer') +
+            ' at the end of the month.',
+        ),
+        saved
+          ? paragraph(29, 'The survey excludes cancelled flights.')
+          : paragraph(28, 'The sample includes test flights.'),
+      ],
+    },
+  });
+}
 
 function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations {
   let interrupted: Parameters<KnowledgePrivateOperations['selectPublication']>[0] | undefined;
@@ -77,13 +121,41 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     ),
   };
   if (scenario === 'Credit') head = { ...head, ...editionAnalysis() };
+  const comparing = scenario.startsWith('Compare');
+  if (comparing)
+    head = {
+      ...head,
+      publicationId: knowledgePublicationId,
+      revisionId: revisionB,
+      title: 'Night flights in May',
+      language: 'en-GB',
+      licence: 'CC-BY-4.0',
+      subjectIds: [prince.subject.id, knowledgeSubjectId],
+      body: survey(true),
+    };
+  let opened = false;
   return {
+    ...(comparing ? { readPublishedRevision: async () => knowledgeRevisionId } : {}),
+    readPublic: async () => {
+      opened = true;
+      if (scenario === 'CompareDenied' || !comparing) return { state: 'denied', status: 403 };
+      return {
+        state: 'ready',
+        document: knowledgeAdmitted({
+          title: 'Night flights',
+          subjectId: prince.subject.id,
+          subjectIds: [prince.subject.id, flight.subject.id],
+          body: survey(false),
+          ...(scenario === 'CompareReissued' ? { publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000015' } : {}),
+        }),
+      };
+    },
     prepare: async () => ({ state: 'ready', viewer, csrfToken, credential: 'illustrative-captured-credential' }),
     read: async () => ({ state: 'ready', viewer, csrfToken, credential: 'illustrative-captured-credential', head }),
     preview: async () => ({
       state: 'ready',
       preview: {
-        previewSha256: 'b'.repeat(64),
+        previewSha256: (opened && scenario === 'CompareStalePreview' ? 'c' : 'b').repeat(64),
         document: {
           documentId: head.documentId,
           revisionId: head.revisionId,
@@ -196,6 +268,11 @@ async function review(canvasElement: HTMLElement) {
   await expect(await canvas.findByText(m.knowledge_publication_private_review())).toBeVisible();
   return canvas;
 }
+
+export const CompareCorrection: Story = { args: { scenario: 'CompareCorrection' } };
+export const CompareDenied: Story = { args: { scenario: 'CompareDenied' } };
+export const CompareReissued: Story = { args: { scenario: 'CompareReissued' } };
+export const CompareStalePreview: Story = { args: { scenario: 'CompareStalePreview' } };
 
 export const ReviewEditionCredit: Story = { args: { scenario: 'Credit' } };
 

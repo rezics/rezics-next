@@ -33,8 +33,12 @@ function side({ documentId, revisionId, publicationId, sourceSha256, title, lang
   return { documentId, revisionId, publicationId, sourceSha256, title, language, publishedAt };
 }
 
+export function compareVisibleBlocks(selected: DocumentSnapshot, current: DocumentSnapshot) {
+  return compareIndexedBlocks(passages(selected), passages(current)).pairs;
+}
+
 export function comparePublicText(selected: KnowledgePublicDocument, current: KnowledgePublicDocument, blockId: string | undefined) {
-  const { pairs } = compareIndexedBlocks(passages(selected.body), passages(current.body));
+  const pairs = compareVisibleBlocks(selected.body, current.body);
   const cited = pairs.find((pair) => pair.id === blockId);
   return {
     selected: side(selected),
