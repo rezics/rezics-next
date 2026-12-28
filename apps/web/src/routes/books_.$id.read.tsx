@@ -6,6 +6,7 @@ import { bookWorkReturn, hostedBookHref, parseHostedBookSearch } from '../books/
 import { readHostedBookVisit } from '../books/reader/native-visit';
 import type { BookChapterPage } from '../books/reader/source';
 import { HostedReaderProgress } from '../books/reader/progress';
+import { offlineBookHref } from '../books/reader/offline-source';
 import { DownloadedBookChapters } from '../books/reader/downloaded-chapters';
 import { loadOfflineBookVisit, OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -89,7 +90,12 @@ function BookReaderRoute() {
   const reload = useCallback(() => void router.invalidate(), [router]);
   const navigate = (href: string) => void router.navigate({ href });
   useOfflineBookConnectivity({ catalogueId: id, locale, search }, reload);
-  const downloads = visit.state === 'opening' ? null : <DownloadedBookChapters locale={locale} navigate={navigate} />;
+  const currentHref =
+    visit.state === 'offline-ready' ? offlineBookHref(visit.book.address, visit.book.locale) : undefined;
+  const downloads =
+    visit.state === 'opening' ? null : (
+      <DownloadedBookChapters key={currentHref} locale={locale} navigate={navigate} currentHref={currentHref} />
+    );
   // Only the original account's admitted chapter can keep a pending jump through mount.
   useLayoutEffect(() => {
     if (
