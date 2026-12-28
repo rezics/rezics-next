@@ -25,8 +25,9 @@ the extra use just as often. Stop on any carryover of private details.
 asks for two chapters and a word count, then may edit the first chapter as a sample.
 A series author using the private development version of Local Editor can
 [choose two headings and review the proof](../../products/applications/local-editor.md#make-a-chapter-proof)
-from one local Markdown file. Check the final lines for unheaded author notes.
-Supply the full word count separately and agree on a format. The copy is Markdown.
+from one local Markdown file. A [local proof check](../../../examples/opportunities/writing.md#check-a-proof)
+also estimates the full manuscript and flags private phrases. Inspect the last lines
+for unheaded notes. Confirm the count and agree on a format. The copy is Markdown.
 This editor asks for Word for the full job. Try the next volume against copying in Word.
 Drop the pitch if conversion takes longer or a private note escapes.
 
@@ -158,9 +159,10 @@ The table neither reads scans nor updates a public edition.
 **Combine.** [Emendora](https://www.emendora.com/services-editoriaux) includes right-hand
 chapter starts in a French layout offer from €80. That buys a wider service.
 An author preparing a one-off excerpt in Studio can [print a paper proof](../../../apps/web/src/studio/manuscript-contract.md#print-a-paper-proof).
-Exclude chapter 13 before previewing the selection. For a left-bound book starting
-on a right page, count physical pages. If chapter 14 begins on the left, cancel
-printing and choose **Blank page before chapter** on 14. Preview again.
+Exclude chapter 13 before printing. For a left-bound book starting on the right,
+[check page placement](../../../examples/opportunities/writing.md#inspect-page-placement)
+using the selected PDF's extracted pages. If chapter 14 begins on the left, check for
+an existing blank before choosing **Blank page before chapter** on 14. Preview again.
 
 Check the private PDF for both placement and omissions. Add a paragraph to 12 and
 repeat. Print settings can move the break. For regular production compare
@@ -255,14 +257,15 @@ The comparison provides neither anonymous assessment nor a quality score.
 
 ### Count a submitted passage with two pricing rules
 
-**Combine.** [One ebook typesetter](https://clibo.tw/commissions/PxsgLl)
+**Direct.** [One ebook typesetter](https://clibo.tw/commissions/PxsgLl)
 excludes spaces, chapter headings and several other parts of the manuscript.
 [Another offer](https://rainrainsayhi.wixsite.com/rainrainsayhi/copy-of-%E5%A7%94%E8%A8%97-%E6%9B%B8%E5%B0%81%E6%8E%92%E7%89%88)
 includes spaces, punctuation and front matter in its first 20,000 characters.
 In Studio or a private notebook [select the body below the heading](../../editor.md#count-a-passage).
-Compare **Selection** with **Document** and read both counts. For separate
-passages, add only the agreed ranges. Repeat after adding a title and a
-full-width space. The two estimates should move differently.
+Compare **Selection** with **Document**. For separate passages in a local text file,
+[count all agreed ranges together](../../../examples/opportunities/writing.md#compare-counts)
+and compare with the whole document. Repeat after adding a title and a full-width
+space. The two estimates should move differently.
 
 Count Unicode code points here. Some emoji add several. Keep the provider's
 specified counter for the final figure. [Google Docs](https://support.google.com/docs/answer/39003?hl=en)

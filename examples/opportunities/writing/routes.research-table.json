@@ -1,0 +1,65 @@
+{
+  "format": "rezics.research-table.v1",
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Current version",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Copied version",
+      "type": "text"
+    }
+  ],
+  "rows": [
+    {
+      "id": 1,
+      "title": "Master",
+      "source": "",
+      "finding": "",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "v2"
+      }
+    },
+    {
+      "id": 2,
+      "title": "KadoKado",
+      "source": "Master",
+      "finding": "",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "k1",
+        "p2": "v1"
+      }
+    },
+    {
+      "id": 3,
+      "title": "vocus",
+      "source": "Master",
+      "finding": "",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "b1",
+        "p2": "v1"
+      }
+    },
+    {
+      "id": 4,
+      "title": "CxC",
+      "source": "vocus",
+      "finding": "",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "c1",
+        "p2": "b1"
+      }
+    }
+  ],
+  "nextId": 5
+}

@@ -445,7 +445,8 @@ list open in Cite.
 The files stay on this device. Cite reconstructs markers from the saved lists.
 It cannot tell which source you meant when you pasted one. Check the revised
 list with **Check & export** before replacing citations and their matching
-bibliography. Check every use of a repeated marker.
+bibliography. Check every use of a repeated marker. With a local text export and
+a trusted checkout, [find all earlier markers affected by changes](../../../examples/opportunities/writing.md#find-markers-and-interview-details).
 
 Writing in Studio? Open the book’s **Chapter drafts** and choose **Find in drafts**
 then **Compare Cite projects**. Choose the same two files there. Under **Before**,

@@ -189,6 +189,7 @@ start at the first paragraph below it. A caret or an object selection shows dash
 counts as four with spaces and three without. Some emoji and accented letters contain several
 code points. Embedded objects, paragraph boundaries and hard break markers add nothing.
 Word estimates, reading time and word targets still refer to the document.
+For several disjoint ranges in a local text file, [compare both counts with Bun](../examples/opportunities/writing.md#compare-counts).
 
 ### Arrange sections in a personal note
 

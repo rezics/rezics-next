@@ -1,0 +1,134 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 3,
+  "rows": [
+    {
+      "id": 1,
+      "title": "Mira",
+      "source": "first.md line 4",
+      "finding": "Use the full name from the second volume.",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "en",
+        "p2": "Mirabel",
+        "p3": "Name",
+        "p4": "Confirmed"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Mira",
+      "source": "second.md line 5",
+      "finding": "The flashback uses her old name.",
+      "status": "queue",
+      "year": null,
+      "answers": {
+        "p1": "en",
+        "p2": "Mira",
+        "p3": "Name",
+        "p4": "Exception"
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Language",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Preferred wording",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Kind",
+      "type": "choice",
+      "options": [
+        "Name",
+        "Place",
+        "Object",
+        "Phrase",
+        "Other"
+      ]
+    },
+    {
+      "key": "p4",
+      "name": "Decision",
+      "type": "choice",
+      "options": [
+        "Proposed",
+        "Confirmed",
+        "Exception",
+        "Retired"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "By original",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Unsettled",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Proposed"
+        },
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Before handoff",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "source": "missing",
+          "p1": "missing",
+          "p2": "missing",
+          "p4": "missing"
+        },
+        "anyMissing": true
+      }
+    },
+    {
+      "name": "Exceptions",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Exception"
+        },
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ]
+}

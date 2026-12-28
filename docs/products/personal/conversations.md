@@ -158,7 +158,9 @@ Check the selected count. Leave out earlier messages by clearing their checkboxe
 
 Search never changes the file. Replacements still match case. If a name survives in a
 different spelling, review it before adding a separate replacement. Other identifying
-details can remain even when a search finds nothing.
+details can remain even when a search finds nothing. With a trusted checkout you
+can [check the downloaded TXT for several spellings and likely links](../../../examples/opportunities/writing.md#find-markers-and-interview-details)
+in one pass. Inspect the actual messages before sharing.
 
 The excerpt leaves out spoilers, link destinations, model details and attachments.
 The separate **TXT → Download** format choice takes the entire open conversation

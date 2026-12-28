@@ -118,9 +118,10 @@ skip the extra preparation. A department has a stronger reason to reuse the list
 **Combine.** [The Science Writer](https://www.thesciencewriter.org/annotation-and-factchecking)
 asks for sources down to page or paragraph. A freelance checker can save a Cite project
 with each draft of a book excerpt, [compare the files](../../products/knowledge/cite.md#check-pasted-citations-after-revising-a-list)
-and inspect every flagged marker in the manuscript. Swap two editions while keeping
-`[1, p. 10]` unchanged. Would an editor pay for a second pass that catches this?
-Cite cannot see which marker was pasted into Word. Keep the annotated draft.
+and [locate changed markers in exported text](../../../examples/opportunities/writing.md#find-markers-and-interview-details).
+Swap two editions while keeping `[1, p. 10]` unchanged. Inspect every occurrence
+against the annotated Word draft. A match cannot tell which edition the author meant.
+Would an editor pay for a second pass that catches this?
 
 ### Identify plates for a picture request
 
@@ -380,8 +381,9 @@ Practise on invented text in guest [Dialogue](../../products/personal/conversati
 Use [Markdown headings](../../../packages/document/src/conversation-import.ts) `## Human Interviewer`
 and `## Human Narrator`. Select the messages yourself. [Pairing](../../../apps/web/src/conversations/transcript-choices.tsx)
 expects an agent answer. Replace the full sentence about work to preserve a second mention of
-the clock tower in a bus route. Replace München. Use **Review TXT → Find in TXT** for
-Minga and `https`. In a four-turn exercise, both survived in #4. Removing the host alone
+the clock tower in a bus route. Replace München. [Scan the final TXT](../../../examples/opportunities/writing.md#find-markers-and-interview-details)
+for both names, the landmark and likely links. Use **Find in TXT** to inspect the turn.
+In a four-turn exercise, Minga and `https` survived in #4. Removing the host alone
 still left the path. Read the whole excerpt again. Zero matches cannot establish anonymity.
 
 Try the next excerpt against [free QualiAnon](https://www.uni-giessen.de/ub/de/forlehr/fdm/angebote-services/tools/datenanonymisierung?set_language=de).

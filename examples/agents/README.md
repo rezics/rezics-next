@@ -39,7 +39,8 @@ The last command lists the enabled input schemas. The [focused conversation CLI]
 also accepts raw text for its short `import` command. The combined CLI uses full names and JSON throughout.
 The destinations tool returns paths for the main Website and arguments for
 [Desktop](../../apps/desktop/README.md#launch-arguments). It does not launch a process.
-For [a Local Editor session](../../docs/products/applications/local-editor.md#headless-markdown-session),
+For [local manuscript checks](../opportunities/writing.md),
+[a Local Editor session](../../docs/products/applications/local-editor.md#headless-markdown-session),
 [Studio import](../../apps/web/src/studio/works.md#preview-markdown-with-bun) or another locally
 authorized operation, choose the [host that owns the data](../../docs/architecture/agent-native.md#installed-clients-and-companion-hosts).
 The [API guide](../../apps/web/public/agents/skills/rezics-api/SKILL.md#work-with-a-selected-item)

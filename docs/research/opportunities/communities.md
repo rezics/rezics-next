@@ -656,8 +656,9 @@ describes revising charts after a key change. A leader writing original
 cues in Markdown can try [Proof in Local Editor](../../products/applications/local-editor.md#make-a-chapter-proof)
 on an eligible private desktop build. Give each version a separate
 heading. Find repeated titles by parent. Put the gig date and key inside
-each selection because parent names can disappear. Check the last lines
-for private notes. Save the proof and verify it before sharing.
+each selection because parent names can disappear. [Check both cues](../../../examples/opportunities/writing.md#check-a-proof)
+for the expected date, key and ending at each heading. Flag the fee label.
+Read the last lines for private notes. Verify the new copy before sharing.
 Change only Saturday's ending and key. Can a substitute identify both
 versions? Stop on a wrong cue or exposed fee. Keep
 [BandHelper](https://www.bandhelper.com/tutorials/building_set_lists.html)

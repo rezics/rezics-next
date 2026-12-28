@@ -695,8 +695,8 @@ commission [pin one passage](../../knowledge/research-table.md#check-the-source-
 of a saved private brief to each Research table record. Match returns by
 phrase ID and locale. Change full voicing to partial in the brief. Keep
 playtime unchanged in another paragraph. [Review sources](../../knowledge/research-table.md#review-sources-across-records)
-across both languages. A newer document can affect both citations.
-Identify just the two voice claims for the next commission. Recheck
+across both languages. [Compare the two briefs and the returns](../../../examples/opportunities/writing.md#review-translations)
+by phrase ID and locale. Confirm just the two voice claims need review. Recheck
 after a second revision. Keep [Crowdin](https://support.crowdin.com/file-management/)
 if it already handles the changes. Approval and store edits stay with the team.
 
