@@ -17,6 +17,8 @@ import { StudyTransfer } from './study-transfer';
 import { changedDeck, editStudySet, type StudyChange } from './study-log';
 import { StudyHolds } from './study-holds';
 import { StudyLog } from './study-log-view';
+import { StudyWindowPicker } from './study-window-picker';
+import { answerLimit, sameRange, studyAnswer, type StudyRange } from './study-window';
 import { StudyNavigation } from './study-navigation';
 import { StudyQuestion, StudySource, StudyRatings, studyReference } from './study-content';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
@@ -45,7 +47,13 @@ type Props = {
   open: (target: PassageKey, failed: (failure: PassageResult) => void) => void;
   denied: () => void;
 };
-type Draft = { previous?: StudyCard; target: PassageKey; prompt: string };
+type Draft = {
+  previous?: StudyCard;
+  target: PassageKey;
+  prompt: string;
+  range?: StudyRange | undefined;
+  browsing?: number | undefined;
+};
 type Undo = {
   deck: Deck;
   target: PassageKey | undefined;
@@ -216,7 +224,7 @@ export function useStudyCards({
     focus.current = false;
     const node = panel.current.querySelector('textarea') ?? panel.current;
     node.focus({ preventScroll: true });
-    if (mode === 'copied' || mode === 'log' || mode === 'held') {
+    if (draft?.browsing !== undefined || mode === 'copied' || mode === 'log' || mode === 'held') {
       panel.current.scrollIntoView({ block: 'start' });
       return;
     }
@@ -226,24 +234,32 @@ export function useStudyCards({
     ).scrollIntoView({ block: 'nearest' });
   });
 
-  async function reveal(target: PassageKey) {
+  async function reveal(target: PassageKey, range?: StudyRange, browsing?: number) {
     hideSource();
     const controller = new AbortController();
     pending.current = controller;
     setLoading(true);
     if (!draft && panel.current?.contains(document.activeElement)) focus.current = true;
-    const result = await request({ kind: 'study', target }, controller.signal);
+    const start = browsing ?? range?.start ?? 0;
+    const result = await request({ kind: 'study', target, start }, controller.signal);
     if (controller.signal.aborted) return;
     setLoading(false);
     if (result?.state === 'denied') return denied();
-    setSource(result ?? { state: 'unavailable' });
+    setSource(studyAnswer(result ?? { state: 'unavailable' }, browsing === undefined ? range : undefined));
     if (panel.current?.contains(document.activeElement)) focus.current = true;
   }
 
   function edit(target: PassageKey, previous?: StudyCard) {
     review(previous?.target);
-    setDraft({ target, prompt: previous?.prompt ?? '', ...(previous && { previous }) });
-    void reveal(target);
+    const range = previous && idOf(previous) === passageId(target) ? previous.range : undefined;
+    setDraft({ target, prompt: previous?.prompt ?? '', ...(previous && { previous }), range });
+    void reveal(target, range);
+  }
+
+  function preview(question: Draft, range: StudyRange | undefined, browsing?: number) {
+    setDraft({ ...question, range, browsing });
+    focus.current = true;
+    void reveal(question.target, range, browsing);
   }
 
   async function accessDeck(next?: Deck) {
@@ -311,10 +327,17 @@ export function useStudyCards({
 
   function save(question: Draft) {
     const prompt = question.prompt.trim();
-    if (!prompt || source?.state !== 'answer') return;
-    const { previous, target } = question;
-    const card = previous && idOf(previous) === passageId(target) ? { ...previous, prompt } : newCard(target, prompt);
-    void commit([...cards.filter((item) => item !== previous), card], target, previous?.target);
+    if (!prompt || source?.state !== 'answer' || question.browsing !== undefined) return;
+    const { previous, target, range } = question;
+    const same = previous && idOf(previous) === passageId(target);
+    const reset = same && !sameRange(previous.range, range);
+    const card = same && !reset ? { ...previous, prompt } : { ...newCard(target, prompt), ...(range && { range }) };
+    void commit(
+      [...cards.filter((item) => item !== previous), card],
+      target,
+      previous?.target,
+      reset ? { reset: passageId(target) } : undefined,
+    );
   }
 
   function reload() {
@@ -349,7 +372,14 @@ export function useStudyCards({
   const target = draft?.target ?? current?.target;
   const answer = source?.state === 'answer' ? source : undefined;
   const readable = target && (
-    <StudySource target={target} source={source} loading={loading} cards={cards} locale={locale} reveal={reveal} />
+    <StudySource
+      target={target}
+      source={source}
+      loading={loading}
+      cards={cards}
+      locale={locale}
+      reveal={(key) => reveal(key, draft ? draft.range : current?.range, draft?.browsing)}
+    />
   );
   const previousKey = undo?.target && !undo.imported && passageId(undo.target);
   const previous = previousKey && cards.find((card) => idOf(card) === previousKey);
@@ -434,7 +464,8 @@ export function useStudyCards({
             onKeyDown={(event) => {
               if (event.defaultPrevented || event.key !== 'Escape' || event.nativeEvent.isComposing || busy) return;
               event.preventDefault();
-              if (draft || mode !== 'review') cancel();
+              if (draft?.browsing !== undefined) preview(draft, draft.range);
+              else if (draft || mode !== 'review') cancel();
               else {
                 pauseStudy();
                 toggle.current?.focus();
@@ -533,6 +564,23 @@ export function useStudyCards({
                 }}
                 apply={(next, target, imported) => void commit(next, target, current?.target, { imported })}
               />
+            ) : draft?.browsing !== undefined ? (
+              <StudyWindowPicker
+                section={answer?.section && { ...answer, total: answer.section.total }}
+                status={readable}
+                start={draft.browsing}
+                limit={answerLimit}
+                move={(start) => preview(draft, draft.range, start)}
+                cancel={() => preview(draft, draft.range)}
+                choose={(start, end) => {
+                  if (!answer?.section) return;
+                  const range =
+                    !start && end === Math.min(answerLimit, answer.section.total)
+                      ? undefined
+                      : { start, end, fingerprint: answer.section.fingerprint };
+                  preview(draft, range);
+                }}
+              />
             ) : draft ? (
               <form
                 className="space-y-3"
@@ -542,6 +590,23 @@ export function useStudyCards({
                 }}
               >
                 {readable}
+                {(answer || source?.state === 'stale') && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      preview(
+                        draft,
+                        draft.range,
+                        answer && draft.range ? Math.max(0, draft.range.end - answerLimit, draft.range.start - 160) : 0,
+                      )
+                    }
+                  >
+                    {m.study_window_choose()}
+                  </Button>
+                )}
                 <label className="grid gap-1 font-medium">
                   {m.study_question()}
                   <Textarea
@@ -554,7 +619,12 @@ export function useStudyCards({
                   />
                 </label>
                 {!draft.previous && full && <p role="status">{m.study_full({ limit: cardLimit })}</p>}
-                {draft.previous && idOf(draft.previous) !== passageId(draft.target) && <p>{m.study_reset()}</p>}
+                {draft.previous &&
+                  (idOf(draft.previous) !== passageId(draft.target) ? (
+                    <p>{m.study_reset()}</p>
+                  ) : (
+                    !sameRange(draft.previous.range, draft.range) && <p role="status">{m.study_window_reset()}</p>
+                  ))}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="submit"
@@ -608,7 +678,7 @@ export function useStudyCards({
                     {readable}
                     <div className="flex flex-wrap gap-2">
                       {!source && !loading && (
-                        <Button onClick={() => void reveal(current.target)}>{m.study_reveal()}</Button>
+                        <Button onClick={() => void reveal(current.target, current.range)}>{m.study_reveal()}</Button>
                       )}
                       {!practice && onHold && (
                         <>

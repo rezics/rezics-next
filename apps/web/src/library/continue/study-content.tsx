@@ -69,10 +69,24 @@ export function StudySource({
   const answer = source?.state === 'answer' ? source : undefined;
   return answer ? (
     <figure className="space-y-1 border-s-2 border-primary ps-3">
-      <blockquote dir="auto" className="whitespace-pre-line text-base leading-relaxed" lang={answer.language}>
+      <blockquote
+        dir="auto"
+        className="max-h-56 overflow-auto text-base leading-relaxed whitespace-pre-wrap"
+        lang={answer.language}
+      >
         {answer.excerpt}
       </blockquote>
       <figcaption className="text-sm text-muted-foreground">
+        {answer.section && answer.section.total > Array.from(answer.excerpt).length && (
+          <>
+            {m.study_window_range({
+              start: answer.section.start + 1,
+              end: answer.section.start + Array.from(answer.excerpt).length,
+            })}{' '}
+            / {answer.section.total}
+            <br />
+          </>
+        )}
         {answer.book && (
           <>
             {m.library_passage_current()} · <bdi>{answer.book}</bdi>
@@ -91,9 +105,11 @@ export function StudySource({
     <div role="status" className="flex flex-wrap items-center gap-2">
       {source.state === 'missing'
         ? m.library_passage_missing()
-        : source.state === 'withheld'
-          ? m.library_passage_notebook_target_unavailable()
-          : m.library_passage_error()}
+        : source.state === 'stale'
+          ? m.study_window_changed()
+          : source.state === 'withheld'
+            ? m.library_passage_notebook_target_unavailable()
+            : m.library_passage_error()}
       <Button variant="outline" size="sm" onClick={() => void reveal(target)}>
         {m.library_progress_retry()}
       </Button>

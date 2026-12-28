@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { studyRange } from './study-window';
 import { hostedId } from '../../books/reader/native-api';
 import type { PassageKey } from './passage-directory-read';
 
@@ -10,6 +11,7 @@ const day = 1440 * minute;
 const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const card = v.strictObject({
   target: v.strictObject({ catalogueId: hostedId, publicationRevisionId: hostedId, id: hostedId }),
+  range: v.exactOptional(studyRange),
   prompt: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(promptLimit)),
   due: v.pipe(count, v.maxValue(8_640_000_000_000_000)),
   days: v.pipe(count, v.maxValue(365)),

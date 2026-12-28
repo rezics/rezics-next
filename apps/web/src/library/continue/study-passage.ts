@@ -3,6 +3,7 @@ import { nativeBookSelection } from '../../books/reader/languages';
 import type { HostedCatalogueApi } from '../../books/reader/native-api';
 import { bookSelectionFromNative, decodeHostedBookDocument } from '../../books/reader/native-mapper';
 import type { resolvePassage } from '../../books/reader/passage-resolution';
+import { answerLimit } from './study-window';
 
 type Admitted = Extract<Awaited<ReturnType<typeof resolvePassage>>, { state: 'ready' }>;
 
@@ -21,10 +22,28 @@ function* visibleBlocks(node: DocumentNode, only?: string): Generator<{ id: stri
 }
 
 function shorten(text: string) {
-  if (text.length <= 1200) return text;
-  const excerpt = Array.from(text.slice(0, 2401)).slice(0, 1200).join('');
+  if (text.length <= answerLimit) return text;
+  const excerpt = Array.from(text.slice(0, 2 * answerLimit + 1))
+    .slice(0, answerLimit)
+    .join('');
   return excerpt.length < text.length ? excerpt + '…' : excerpt;
 }
+
+// Offsets refer only to the visible projection. Avoid expanding a whole chapter into an array.
+async function studySection(text: string, address: Admitted['address'], start: number) {
+  let total = 0;
+  let excerpt = '';
+  for (const point of text) {
+    if (total >= start && total < start + answerLimit) excerpt += point;
+    total++;
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify([address, text]));
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  const fingerprint = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return { excerpt, section: { start, total, fingerprint } };
+}
+
+export type StudySection = { start: number; total: number; fingerprint: string };
 
 export type PassageSteps = {
   previous: string | null;
@@ -39,7 +58,8 @@ export async function studyPassage(
   api: HostedCatalogueApi,
   { address, publication, row }: Admitted,
   comparison?: { blockId?: string },
-) {
+  start = 0,
+): Promise<{ excerpt: string; section?: StudySection; steps?: PassageSteps } | undefined> {
   const { catalogueId, publicationRevisionId, occurrenceId, documentPosition } = address;
   const selection = bookSelectionFromNative(row, catalogueId);
   if (!selection || !api.body) return;
@@ -71,8 +91,8 @@ export async function studyPassage(
     total++;
     if (id === bookmark) foundBookmark = true;
     if (id === selected) {
+      if (!comparison) return studySection(text, address, start);
       excerpt = shorten(text);
-      if (!comparison) return { excerpt };
       index = total;
     } else if (!index) previous = id;
     else if (!next) next = id;
