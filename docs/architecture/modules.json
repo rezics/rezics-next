@@ -2429,6 +2429,7 @@
         "apps/web/src/knowledge/memo-passage.ts",
         "apps/web/src/knowledge/memo-route.tsx",
         "apps/web/src/knowledge/public-address.ts",
+        "apps/web/src/knowledge/public-reference.ts",
         "apps/web/src/knowledge/memo-visitor-export.ts",
         "apps/web/src/knowledge/research/draft.ts",
         "apps/web/src/knowledge/research/evidence.ts",

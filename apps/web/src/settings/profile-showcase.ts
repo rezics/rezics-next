@@ -1,5 +1,5 @@
 import { knowledgeIdPattern } from '../knowledge/public-address';
-import { sharedPublicationSources } from '../knowledge/public-reference';
+import { publicationSource } from '../knowledge/public-reference';
 import { reviewedSeries } from '../knowledge/series/address';
 import { routedIdPattern } from '../paths/address';
 import { siteLink } from '../paths/site-link';
@@ -14,9 +14,8 @@ export const showcaseId = new RegExp('^' + routedIdPattern + '$');
 export function profileNote(id: string) {
   const locale = id.split('/')[1];
   if (!locale) return;
-  const request = sharedPublicationSources('1|' + id, locale)?.[0];
-  if (request?.citation?.publicationId && !request.citation.blockId)
-    return { request, publicationId: request.citation.publicationId };
+  const request = publicationSource(id, locale);
+  if (request && !request.citation.blockId) return { request, publicationId: request.citation.publicationId };
 }
 
 export function showcaseIdentifier({ kind, id }: ShowcaseTarget) {

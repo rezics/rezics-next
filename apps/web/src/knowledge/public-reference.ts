@@ -105,6 +105,20 @@ export function publicNoteStart(search: Record<string, unknown>): PublicNoteStar
 export { samePassage, sharedSourceLimit };
 export const sharedAddressLimit = 6400;
 
+/** Read one exact public path. The reader still checks whether the publication is available. */
+export function publicationSource(link: string, locale: string) {
+  if (!link.startsWith('/')) return null;
+  const reference = parsePastedReference(link, 'https://rezics.invalid', 'revision');
+  if (!reference?.publicationId || reference.target.kind !== 'revision') return null;
+  const { documentId, revisionId, blockId, sha256 } = reference.target;
+  return {
+    documentId,
+    revisionId,
+    locale,
+    citation: { sha256, publicationId: reference.publicationId, ...(blockId ? { blockId } : {}) },
+  };
+}
+
 /** Research shares complete public citation sets. Reject truncation, repeated passages and workspace fields. */
 export function sharedPublicationSources(evidence: string, locale: string): KnowledgeReadRequest[] | null {
   if (evidence.length > sharedAddressLimit || new URLSearchParams({ evidence }).toString().length > sharedAddressLimit)
@@ -113,16 +127,8 @@ export function sharedPublicationSources(evidence: string, locale: string): Know
   if (!links.length || links.length > sharedSourceLimit || count !== String(links.length)) return null;
   const sources: KnowledgeReadRequest[] = [];
   for (const link of links) {
-    if (!link.startsWith('/')) return null;
-    const reference = parsePastedReference(link, 'https://rezics.invalid', 'revision');
-    if (!reference?.publicationId || reference.target.kind !== 'revision') return null;
-    const { documentId, revisionId, blockId, sha256 } = reference.target;
-    const request = {
-      documentId,
-      revisionId,
-      locale,
-      citation: { sha256, publicationId: reference.publicationId, ...(blockId ? { blockId } : {}) },
-    };
+    const request = publicationSource(link, locale);
+    if (!request) return null;
     if (sources.some((other) => samePassage(other, request))) return null;
     sources.push(request);
   }
