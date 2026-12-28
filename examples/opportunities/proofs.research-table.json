@@ -1,0 +1,254 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 15,
+  "rows": [
+    {
+      "id": 1,
+      "title": "Tide Line",
+      "source": "Track 01",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Master",
+        "p2": "T01-M1",
+        "p3": "T01-M1"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Tide Line",
+      "source": "Track 01",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Booklet",
+        "p2": "T01-B1",
+        "p3": "T01-B1"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Ferry in Rain",
+      "source": "Track 02",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Master",
+        "p2": "T02-M1",
+        "p3": "T02-M1"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Ferry in Rain",
+      "source": "Track 02",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Booklet",
+        "p2": "T02-B1",
+        "p3": "T02-B1"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Island Letter",
+      "source": "Track 03",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Master",
+        "p2": "T03-M1",
+        "p3": "T03-M1"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Island Letter",
+      "source": "Track 03",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Booklet",
+        "p2": "T03-B1",
+        "p3": "T03-B1"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Harbour Lights",
+      "source": "Track 04",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Master",
+        "p2": "T04-M1",
+        "p3": "T04-M1"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Harbour Lights",
+      "source": "Track 04",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Booklet",
+        "p2": "T04-B1",
+        "p3": "T04-B1"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Porthole",
+      "source": "Track 05",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Master",
+        "p2": "T05-M1",
+        "p3": "T05-M1"
+      }
+    },
+    {
+      "id": 10,
+      "title": "Porthole",
+      "source": "Track 05",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Booklet",
+        "p2": "T05-B1",
+        "p3": "T05-B1"
+      }
+    },
+    {
+      "id": 11,
+      "title": "Afternoon Ropes",
+      "source": "Track 06",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Master",
+        "p2": "T06-M1",
+        "p3": "T06-M1"
+      }
+    },
+    {
+      "id": 12,
+      "title": "Afternoon Ropes",
+      "source": "Track 06",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Booklet",
+        "p2": "T06-B1",
+        "p3": "T06-B1"
+      }
+    },
+    {
+      "id": 13,
+      "title": "Blue Bay",
+      "source": "Track 07",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Master",
+        "p2": "T07-M2",
+        "p3": "T07-M1"
+      }
+    },
+    {
+      "id": 14,
+      "title": "Blue Bay",
+      "source": "Track 07",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Booklet",
+        "p2": "T07-B1",
+        "p3": "T07-B1"
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Item",
+      "type": "choice",
+      "options": [
+        "Master",
+        "Booklet"
+      ]
+    },
+    {
+      "key": "p2",
+      "name": "Required",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Confirmed",
+      "type": "text"
+    }
+  ],
+  "views": [
+    {
+      "name": "All items",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "p1"
+      }
+    },
+    {
+      "name": "Master",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p1": "Master"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "p1"
+      }
+    },
+    {
+      "name": "Booklet",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p1": "Booklet"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "p1"
+      }
+    }
+  ]
+}

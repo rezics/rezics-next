@@ -699,3 +699,20 @@ across both languages. A newer document can affect both citations.
 Identify just the two voice claims for the next commission. Recheck
 after a second revision. Keep [Crowdin](https://support.crowdin.com/file-management/)
 if it already handles the changes. Approval and store edits stay with the team.
+
+## Before pressing a compilation
+
+### Check the master and booklet against separate replies
+
+**Direct.** [Fuji paid ¥7,000](https://note.com/fujigoko_7732/n/n79d40bf63f9e)
+to correct a jacket after printing. A [second organizer](https://note.com/yukue_records/n/nc05302932dbc)
+recommends checking lyrics with each contributor. Try the
+[seven-song example](../../../examples/opportunities/README.md#check-which-version-a-contributor-confirmed).
+In a Research table keep separate rows for each master and booklet entry.
+Record the version due and the version named in the latest explicit reply.
+
+In **Totals**, group by Item and [compare the two fields](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+All fourteen replies are in. Only the seventh master has changed. After a new reply,
+revise just the booklet credit. Reopen the table and identify which confirmation is now stale.
+Read the actual reply before sending anything. Stop on a missed correction or if two
+filled cells and [EXACT](https://support.google.com/docs/answer/3094073) in the usual sheet work as well.

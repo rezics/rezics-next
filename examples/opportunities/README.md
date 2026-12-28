@@ -124,6 +124,24 @@ replaces the first. Download a private copy before switching.
    Keep **Title**, clear **Year** and add **Shot code**. Preview two rows,
    grandparents P03 then parents P01. Leave out P02 and all crew notes.
 
+## Check which version a contributor confirmed
+
+Open the [album table](proofs.research-table.json). The seven contributors
+have each replied twice. One master changed after its contributor listened.
+
+1. In **Totals**, summarize Required, select Confirmed as the **Second field**
+   and group by Item. No code is missing and no pair repeats. Under Master,
+   open [**Fields differ**](../../docs/knowledge/research-table.md#compare-two-fields-in-each-record).
+   Record 13 has T07-M2 due and T07-M1 confirmed.
+2. After a reply for T07-M2, update Confirmed in that record. Check **Undo**,
+   apply the correction again and return to **Totals**.
+3. Open the seven Booklet records and go to the second page. Change Required
+   on record 14 to T07-B2. Keep the old reply. Save a copy and reopen it.
+   Check the same two fields. Only the booklet needs a new reply.
+4. Clear Confirmed on record 14. Check **Blank**. A missing reply can no
+   longer appear under **Fields differ**. Keep the actual replies outside this
+   exercise. The table compares labels and sends nothing.
+
 ## Find the note missing from a new file
 
 Two cafés have the same name. The owner remembers a side gate. Can a new

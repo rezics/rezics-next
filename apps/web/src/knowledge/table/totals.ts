@@ -7,7 +7,7 @@ export type Measure = Property | { type: 'text'; key: 'title' | 'source'; name: 
 export type TextMeasure = Extract<Measure, { type: 'text' }>;
 
 export type SummaryCell = {
-  kind: 'records' | 'sum' | 'known' | 'missing' | 'low' | 'high' | 'option' | 'repeated';
+  kind: 'records' | 'sum' | 'known' | 'missing' | 'low' | 'high' | 'option' | 'repeated' | 'different';
   option?: string;
   value: number | null;
   rows: Study[];
@@ -26,19 +26,23 @@ function cells(rows: Study[], measure: Measure | undefined, second?: TextMeasure
     );
     const lookup = indexKeys(keys);
     const repeated: Study[] = [];
+    const different: Study[] = [];
     const missing: Study[] = [];
     // Emit each complete set once in first-seen order, even if every row has the same key.
     keys.forEach((key, index) => {
       const peers = lookup(key);
-      if (!peers) missing.push(rows[index]!);
-      else if (peers.length > 1 && peers[0] === index) {
+      if (!peers) {
+        missing.push(rows[index]!);
+        return;
+      }
+      if (second && key[0] !== key[1]) different.push(rows[index]!);
+      if (peers.length > 1 && peers[0] === index) {
         for (const position of peers) repeated.push(rows[position]!);
       }
     });
-    result.push(
-      { kind: 'repeated', value: repeated.length, rows: repeated },
-      { kind: 'missing', value: missing.length, rows: missing },
-    );
+    result.push({ kind: 'repeated', value: repeated.length, rows: repeated });
+    if (second) result.push({ kind: 'different', value: different.length, rows: different });
+    result.push({ kind: 'missing', value: missing.length, rows: missing });
     return result;
   }
   const answer = (row: Study) => row.answers?.[measure.key];

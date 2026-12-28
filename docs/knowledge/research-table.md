@@ -333,7 +333,7 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
 ## Find repeated text
 
 1. In **Totals → Summarize**, pick Title, Source or page, or a text property.
-   Optionally choose **Also match by** for a second field. Both values must match
+   Optionally choose a **Second field**. For a repeated pair, both values must match
    exactly, including case, spaces and leading zeros. A missing or whitespace-only
    value in either field counts as blank.
 2. Open **Rows with repeats**. The first row checks the full filtered result.
@@ -342,6 +342,20 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    together in order of first appearance. Two pairs give four rows.
 3. Check each source. A match can be intentional, as in [two books by one author](../research/opportunities/reading.md#check-a-reading-bingo-card).
    Editing one code can clear a pair. **Undo** restores both. Nothing merges.
+
+## Compare two fields in each record
+
+1. In **Totals**, summarize Required and choose Confirmed as the **Second field**.
+   Use two text properties, or include Title or Source or page. In the
+   [album example](../../examples/opportunities/README.md#check-which-version-a-contributor-confirmed)
+   group by Item. Look at all results before narrowing the view.
+2. Open **Fields differ**. Every record here has two values. A leading zero,
+   extra space or change of case matters. Check **Blank** separately for either
+   value missing. A pair can repeat across records and still differ within
+   each of those records. The counts can overlap.
+3. Open a title and check the two codes against the actual reply. Changing
+   one can remove the record from this list. **Undo** brings it back.
+   Matching text alone cannot confirm receipt or approval.
 
 ## Change several statuses
 
@@ -512,7 +526,9 @@ A 201st record or exhausted ID sequence needs another file.
 [Totals](../../apps/web/src/knowledge/table/totals.ts) uses `matchingRows`.
 The overall line and up to seven groups each have at most eight figures with
 200 records per figure. Only six contributors mount. Index each text pair
-once per scope. The largest sum is 200 × 999,999,999 = 199,999,999,800, an exact integer.
+once per scope. Compare the two complete fields on that same pass through
+the index. A wrong version in row 13 stays visible even if all pairs are unique.
+The largest sum is 200 × 999,999,999 = 199,999,999,800, an exact integer.
 Use stored status or option keys and distinct markers for the whole result and
 a missing choice. Totals reads no notebook and adds nothing to the file.
 
