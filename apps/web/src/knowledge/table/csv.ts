@@ -14,10 +14,11 @@ import {
 
 export const maxColumns = 32;
 export const cellLimit = 4096;
+export type Delimiter = ',' | '\t' | ';';
 
 // The diary reader uses fixed column names. Here position is identity, including
 // blank and repeated headers. Bound the record and cell counts during the scan.
-export async function readCsv(file: File) {
+export async function readCsv(file: File, delimiter: Delimiter = ',') {
   if (file.size > fileLimit) throw new Error('File too large');
   const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
   if (text.includes('\0')) throw new Error('Invalid text');
@@ -44,7 +45,7 @@ export async function readCsv(file: File) {
         value = text.slice(start, cursor++).replaceAll('""', '"').replace(/\r\n?/g, '\n');
       } else {
         const start = cursor;
-        while (cursor < text.length && !',\r\n'.includes(text[cursor]!)) {
+        while (cursor < text.length && text[cursor] !== delimiter && !'\r\n'.includes(text[cursor]!)) {
           if (text[cursor] === '"' || cursor - start >= cellLimit) throw new Error('Invalid cell');
           cursor++;
         }
@@ -53,7 +54,7 @@ export async function readCsv(file: File) {
       if (value.length > (rows.length ? cellLimit : 160)) throw new Error('Cell too long');
       cells.push(value);
       const separator = text[cursor++];
-      if (separator === ',') continue;
+      if (separator === delimiter) continue;
       if (separator !== undefined && separator !== '\r' && separator !== '\n') throw new Error('Invalid separator');
       if (rows[0] && cells.length !== rows[0].length) throw new Error('Uneven record');
       rows.push(cells);

@@ -321,6 +321,78 @@ export const Spreadsheet: Story = {
   },
 };
 
+export const ListingReport: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two copies of Dunes share a title and disagree with a bookseller’s report. Change Separator to Tab. Match seller-sku to Source or page and quantity to Expected. Compare 007 and 7 on the second page of stock. Discard the proposals to keep the original counts.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+  play: async ({ canvas, canvasElement }) => {
+    const stock: ResearchTable = {
+      ...emptyTable,
+      nextId: 15,
+      properties: [{ key: 'p1', name: 'Expected', type: 'count' }],
+      rows: Array.from({ length: 14 }, (_, i) => ({
+        id: i + 1,
+        title: i < 12 ? 'Island Review · Vol. ' + (i + 1) : 'Dunes',
+        source: i < 12 ? 'IR-' + (i + 1) : i === 12 ? '007' : '7',
+        finding: i === 12 ? 'Donated' : 'In stock',
+        status: 'queue',
+        year: null,
+        answers: { p1: i === 12 ? 0 : 1 },
+      })),
+    };
+    const copy = tableCopy[getLocale()];
+    const words = csvCopy[getLocale()];
+    await canvas.findByRole('button', { name: copy.open });
+    await userEvent.upload(
+      canvas.getByLabelText(copy.open, { selector: 'input' }),
+      new File([JSON.stringify(stock)], 'Stock.json', { type: 'application/json' }),
+    );
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.open }));
+    await canvas.findByText('IR-1');
+    await userEvent.click(canvas.getByRole('button', { name: words.action }));
+    const report = [
+      'seller-sku\tquantity',
+      '007\t1',
+      '7\t0',
+      ...stock.rows.slice(0, 12).map((row) => row.source + '\t1'),
+    ];
+    const picker = await canvas.findByLabelText(words.choose, { selector: 'input' });
+    await userEvent.upload(picker, new File([report.join('\r\n')], 'ActiveListings.txt', { type: 'text/plain' }));
+    await canvas.findByRole('combobox', { name: '1 · seller-sku quantity' });
+  },
+};
+
+export const SemicolonFile: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Recover the rejected file by choosing Semicolon. Check the quoted punctuation, line break and leading zeros before adding both records.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+  play: async ({ canvas }) => {
+    const words = csvCopy[getLocale()];
+    await userEvent.click(await canvas.findByRole('button', { name: words.action }));
+    const picker = await canvas.findByLabelText(words.choose, { selector: 'input' });
+    const rows = [
+      'title;source;finding',
+      'Dunes;007;"Don, 2025; rayon ""Mer""\r\nExemplaire signé."',
+      'Dunes;7;En stock',
+    ];
+    await userEvent.upload(picker, new File([rows.join('\r\n')], 'Exemplaires.csv', { type: 'text/csv' }));
+    await canvas.findByText(words.bad, { exact: false });
+  },
+};
+
 function handoffTable(): ResearchTable {
   return {
     ...crossings,

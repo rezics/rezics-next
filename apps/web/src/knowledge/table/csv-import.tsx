@@ -6,7 +6,17 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
-import { available, destinations, readCsv, resolve, suggest, type Column, type Draft, type Sheet } from './csv';
+import {
+  available,
+  destinations,
+  readCsv,
+  resolve,
+  suggest,
+  type Column,
+  type Delimiter,
+  type Draft,
+  type Sheet,
+} from './csv';
 import { csvCopy } from './csv-copy';
 import { mappedKey } from './csv-match';
 import { matchCopy } from './csv-match-copy';
@@ -31,6 +41,30 @@ type Props = {
   append: (table: ResearchTable, count: number) => void;
 };
 
+type Separator = { value: Delimiter; change: (value: Delimiter) => void };
+
+function SeparatorField({ value, change, disabled }: Separator & { disabled?: boolean }) {
+  const words = csvCopy[getLocale()];
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="font-medium">{words.separator}</span>
+      <ChoiceField<Delimiter>
+        aria-label={words.separator}
+        className="w-auto"
+        wrap
+        disabled={disabled}
+        value={value}
+        onValueChange={change}
+        items={[
+          { value: ',', label: words.comma },
+          { value: '\t', label: words.tab },
+          { value: ';', label: words.semicolon },
+        ]}
+      />
+    </div>
+  );
+}
+
 export function CsvImport(props: Props) {
   const { table, copy, cancel } = props;
   const words = csvCopy[getLocale()];
@@ -38,7 +72,8 @@ export function CsvImport(props: Props) {
   const { key, access } = useNoteAccess();
   const intake = intakeCopy[getLocale()];
   const [picking, setPicking] = useState<string>();
-  const [file, setFile] = useState<Sheet>();
+  const [data, setData] = useState<{ source: File; file?: Sheet }>();
+  const [delimiter, setDelimiter] = useState<Delimiter>(',');
   const [notes, setNotes] = useState<MemoFile>();
   const [chosen, setChosen] = useState<Survey[]>();
   const [reading, setReading] = useState(false);
@@ -50,22 +85,33 @@ export function CsvImport(props: Props) {
   useLayoutEffect(() => {
     if (!reading) (failed === memo.bad ? memoButton : csvButton).current?.focus();
   }, [reading, failed, memo.bad, notes, picking]);
-  useTableDeparture(!!file || !!notes, copy);
+  useTableDeparture(!!data?.file || !!notes, copy);
 
-  async function open(input: HTMLInputElement, format: 'csv' | 'memo') {
+  function open(input: HTMLInputElement, format: 'csv' | 'memo') {
     const selected = input.files?.[0];
     input.value = '';
-    if (!selected || reading) return;
+    if (selected && !reading) void read(selected, format, delimiter);
+  }
+
+  async function read(selected: File, format: 'csv' | 'memo', separator: Delimiter) {
     setReading(true);
     setFailed(undefined);
+    setData(undefined);
     try {
       if (format === 'memo') setNotes(await readMemoSheet(selected));
-      else setFile(await readCsv(selected));
+      else setData({ source: selected, file: await readCsv(selected, separator) });
     } catch {
+      if (format === 'csv') setData({ source: selected });
       setFailed(format === 'memo' ? memo.bad : words.bad);
     } finally {
       setReading(false);
     }
+  }
+
+  function change(value: Delimiter) {
+    if (reading || delimiter === value) return;
+    setDelimiter(value);
+    if (data) void read(data.source, 'csv', value);
   }
 
   if (picking) {
@@ -80,7 +126,8 @@ export function CsvImport(props: Props) {
       );
     return <NoteIntake {...props} access={access} browse={access.browse} cancel={() => setPicking(undefined)} />;
   }
-  if (file) return <Mapping {...props} file={file} />;
+  if (data?.file)
+    return <Mapping key={delimiter} {...props} file={data.file} separator={{ value: delimiter, change }} />;
   if (notes && chosen?.length) {
     return (
       <Mapping
@@ -120,17 +167,25 @@ export function CsvImport(props: Props) {
             ref={csvPicker}
             aria-label={words.choose}
             type="file"
-            accept=".csv,text/csv"
-            onChange={(event) => void open(event.currentTarget, 'csv')}
+            accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+            onChange={(event) => open(event.currentTarget, 'csv')}
           />
-          <Button
-            ref={csvButton}
-            className={knowledgeControl}
-            disabled={reading}
-            onClick={() => csvPicker.current?.click()}
-          >
-            {words.choose}
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button
+              ref={csvButton}
+              className={knowledgeControl}
+              disabled={reading}
+              onClick={() => csvPicker.current?.click()}
+            >
+              {words.choose}
+            </Button>
+            <SeparatorField value={delimiter} change={change} disabled={reading} />
+          </div>
+          {data && failed && (
+            <p role="alert" className="wrap-anywhere text-destructive">
+              <bdi>{data.source.name.slice(0, 255)}</bdi> · {failed}
+            </p>
+          )}
           <p>{words.hint}</p>
           <p className="text-muted-foreground">{words.limits}</p>
         </div>
@@ -141,7 +196,7 @@ export function CsvImport(props: Props) {
             aria-label={memo.choose}
             type="file"
             accept=".json,application/json"
-            onChange={(event) => void open(event.currentTarget, 'memo')}
+            onChange={(event) => open(event.currentTarget, 'memo')}
           />
           <Button
             ref={memoButton}
@@ -156,7 +211,7 @@ export function CsvImport(props: Props) {
           <p className="text-muted-foreground">{memo.limits}</p>
         </div>
       </div>
-      {failed && (
+      {!data && failed && (
         <p role="alert" className="text-destructive">
           {failed}
         </p>
@@ -176,7 +231,8 @@ function Mapping({
   reconcile,
   file,
   sources,
-}: Props & { file: Sheet; sources?: Survey[] }) {
+  separator,
+}: Props & { file: Sheet; sources?: Survey[]; separator?: Separator }) {
   const words = csvCopy[getLocale()];
   const labels = matchCopy[getLocale()];
   const memo = memoSheetCopy[getLocale()];
@@ -185,21 +241,23 @@ function Mapping({
   const [second, setSecond] = useState<Column['target']>('');
   const [original] = useState(table);
   const properties = table.properties ?? [];
-  const [columns, setColumns] = useState<Column[]>(() => {
+  const [initialColumns] = useState<Column[]>(() => {
     const proposed = suggest(file.header, copy, properties);
     return sources
       ? proposed.map(({ name }, index) => ({ name, target: index === 0 && !table.rows.length ? 'title' : '' }))
       : proposed;
   });
+  const [columns, setColumns] = useState(initialColumns);
   const missingAnswer = !!sources && !columns.slice(1).some((column) => column.target);
   const [drafts, setDrafts] = useState<Draft[]>(() => file.rows.map((cells) => ({ cells, skip: false })));
+  const [pending, setPending] = useState<Delimiter>();
   const [review, setReview] = useState(false);
   const [page, setPage] = useState(1);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'nearest' });
-  }, [review]);
+  }, [review, pending]);
 
   if (table !== original)
     return (
@@ -224,17 +282,41 @@ function Mapping({
     setColumns(columns.map((col, i) => (i === index ? { ...col, ...change } : col)));
 
   const updateDraft = (index: number, next: Draft) => setDrafts(drafts.map((row, i) => (i === index ? next : row)));
+  const edited =
+    mode !== '' || columns !== initialColumns || drafts.some((row, i) => row.skip || row.cells !== file.rows[i]);
   return (
     <section className="space-y-3 border-t border-border pt-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 ref={heading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold">
           {review ? m.rw_knowledge_preview() : words.map}
         </h2>
-        <p>
+        <p className="wrap-anywhere">
           <bdi>{file.name}</bdi> · {copy.records} {drafts.length}
         </p>
       </div>
-      {review && mapping && (!match || key) ? (
+      {!review && separator && (
+        <SeparatorField
+          value={pending ?? separator.value}
+          change={(value) => {
+            if (value === separator.value) setPending(undefined);
+            else if (edited) setPending(value);
+            else separator.change(value);
+          }}
+        />
+      )}
+      {pending && separator ? (
+        <>
+          <p role="alert">{words.reset}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button className={knowledgeControl} variant="outline" onClick={() => setPending(undefined)}>
+              {m.editor_cancel()}
+            </Button>
+            <Button className={knowledgeControl} onClick={() => separator.change(pending)}>
+              {m.knowledge_retry()}
+            </Button>
+          </div>
+        </>
+      ) : review && mapping && (!match || key) ? (
         key ? (
           <CsvReconcile
             table={table}
@@ -309,8 +391,8 @@ function Mapping({
                   key={index}
                   className="grid items-center gap-2 py-2 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.4fr)] @2xl:gap-x-6"
                 >
-                  <bdi className="font-medium">{label}</bdi>
-                  <p className="line-clamp-2 whitespace-pre-wrap text-muted-foreground" dir="auto">
+                  <bdi className="font-medium wrap-anywhere">{label}</bdi>
+                  <p className="line-clamp-2 wrap-anywhere whitespace-pre-wrap text-muted-foreground" dir="auto">
                     {drafts
                       .slice(0, 2)
                       .map(
