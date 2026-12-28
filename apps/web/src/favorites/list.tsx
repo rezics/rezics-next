@@ -30,7 +30,8 @@ import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
 import { AddToCollection } from './save-dialog';
 import { LinkVisibility } from './link-visibility';
-import { SaveDetails, SavedItem, savedIdentities, type SavedIdentity } from './saved-item';
+import { SaveDetails, SavedItem } from './saved-item';
+import { savedIdentities, type SavedIdentity } from './saved-source';
 import { favoriteNoteLimit, type FavoriteCommand, type FavoriteEntry, type FavoriteSort } from './contract';
 import type { FavoriteMoveBatch } from './current';
 import { SelectedFavoriteLinks } from './selected-links';
@@ -118,7 +119,8 @@ export function FavoritesList({
     onEditing?.(editing);
     return () => onEditing?.(false);
   }, [editing, onEditing]);
-  const fold = (value: string) => value.normalize().toLocaleLowerCase(getLocale());
+  const locale = getLocale();
+  const fold = (value: string) => value.normalize().toLocaleLowerCase(locale);
   const needle = fold(filters.text.trim());
   const filtered = !!needle || filters.kind !== 'all';
   const showControls = entries.length > 0 || fromCursor || !!onNext || filtered;
@@ -148,7 +150,7 @@ export function FavoritesList({
       [label, scopeLabel, placeholder, filters.text, disabled, linkVisit],
     ),
   );
-  const identityFor = useMemo(() => savedIdentities(entries, lastSavedId), [entries, lastSavedId]);
+  const identityFor = useMemo(() => savedIdentities(entries, locale, lastSavedId), [entries, locale, lastSavedId]);
   const visible = entries.filter(({ id, target, note }) => {
     if (editing && editor === id) return true;
     const kind = !target
@@ -288,7 +290,7 @@ export function FavoritesList({
         {recovery}
       </>
     );
-  const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
   const copyLinks =
     linkVisit && !progress && !editing && !loading && !updating && targets.length > 0 ? (
       <SelectedFavoriteLinks

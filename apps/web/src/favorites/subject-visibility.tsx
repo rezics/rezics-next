@@ -2,7 +2,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useMemo } from 'react';
 import { RecordVisibility } from '../library/record-visibility';
 import { m } from '../paraglide/messages.js';
-import { useFavoriteAdmission, useFavoriteCommand, useFavoritesReader } from './current';
+import { useFavoriteAdmission, useFavoriteCommand } from './current';
+import { useFavoritesReader } from './reader';
 import { useFavoriteState } from './state';
 
 /** Review a save in place. The states read discloses the owner's exact save ID without reading the note. */
@@ -15,7 +16,7 @@ export function SubjectFavoriteVisibility({
   title: string;
   current: () => boolean;
 }) {
-  const reader = useFavoritesReader();
+  const { reader } = useFavoritesReader();
   const read = useFavoriteAdmission('states') === 'available';
   const update = useFavoriteAdmission('update') === 'available';
   const target = { family: 'subject', id: subjectId } as const;

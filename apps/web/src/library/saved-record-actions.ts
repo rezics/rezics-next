@@ -1,4 +1,4 @@
-import type { FavoriteTarget } from '../favorites/contract';
+import type { FavoriteTarget } from '../favorites/saved-source';
 import { presentSavedTargets } from '../favorites/subject';
 import { contentFavorites } from '@rezics/client';
 import { collectionTargetIdentity, libraryCollectionTarget } from '@rezics/operations/resource';

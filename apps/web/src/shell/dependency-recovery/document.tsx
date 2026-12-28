@@ -9,7 +9,8 @@ import {
   websiteSignInHref,
   websiteSignUpHref,
 } from '../../session/return-target';
-import { DEPENDENCY_UNAVAILABLE_CODE, recoveryReturnLocale, safeRecoveryReturn } from '../../session/unavailable';
+import { recoveryReturnLocale, safeRecoveryReturn } from '../../session/recovery-return';
+import { DEPENDENCY_UNAVAILABLE_CODE } from '../../session/unavailable';
 import { securityHeaders } from '../../security/headers.ts';
 import { isDocumentNavigation } from '../../security/document-navigation';
 import { createNonce } from '../../security/nonce.ts';

@@ -1,7 +1,7 @@
 import { isPlatformClosedError, type KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import type { SessionEnv } from '../session/client';
-import { discussionReaderSession } from './discussion-reader-session';
+import { prepareReaderSession } from '../session/request';
 
 const id = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u));
 const cursor = v.pipe(v.string(), v.maxLength(4096), v.regex(/^[!-~]+$/u));
@@ -36,7 +36,7 @@ export async function requestUnread(
   env: Partial<SessionEnv>,
   client: KernelClient,
 ): Promise<FrontierResult> {
-  const session = await discussionReaderSession(request, env, data.viewerId);
+  const session = await prepareReaderSession(request, env, data.viewerId);
   if (session.kind !== 'ready') return { kind: session.kind };
   const { authorization } = session;
   const endpoint = client.threads({ id: data.threadId })['read-frontier'];

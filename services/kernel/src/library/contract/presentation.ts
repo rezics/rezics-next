@@ -72,6 +72,22 @@ export type BuiltinOwnerAdmission<Client> = (
   scope?: BuiltinReadScope,
 ) => Promise<LibraryAccountActor | null>;
 
+/** The caller supplies disclosed targets. Library adds only the acting account's private follow state and advice. */
+export type FollowDiscoveryTarget = Readonly<{
+  targetId: string;
+  targetType: 'subject' | 'collection' | 'realm';
+  source: string;
+}>;
+type FollowDiscoveryRow = FollowDiscoveryTarget &
+  Readonly<{
+    following: boolean;
+    actions: Readonly<{ follow: boolean; unfollow: boolean }>;
+  }>;
+export type FollowDiscovery =
+  | Readonly<{ state: 'signed-out' }>
+  | Readonly<{ state: 'unavailable'; reason: 'identity' | 'changed' | 'native' }>
+  | Readonly<{ state: 'current'; accountId: string; partition: number; rows: readonly FollowDiscoveryRow[] }>;
+
 export type FollowingRealmDestination =
   | Readonly<{ kind: 'realm'; realmId: string; address: string | null }>
   | Readonly<{ kind: 'unavailable' }>;

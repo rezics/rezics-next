@@ -1645,19 +1645,15 @@ export function ThreadReadingPost({
   }
 
   const author = authorId === undefined ? undefined : postAuthors?.[authorId];
+  const authorName = postAuthorName(author?.id === authorId ? author : undefined);
   const postSource = savedPostSource(
     threadTitle || m.threads_untitled(),
     { createdAt: post.createdAt, isReply: post.parentId !== null },
-    postAuthorName(author?.id === authorId ? author : undefined),
+    authorName,
   );
   const contentTitle =
     target.kind === 'post'
-      ? [
-          m.thread_branch_position({ position: pageIndex + 1 }),
-          postAuthorName(author?.id === authorId ? author : undefined),
-        ]
-          .filter(Boolean)
-          .join(' · ')
+      ? [m.thread_branch_position({ position: pageIndex + 1 }), authorName].filter(Boolean).join(' · ')
       : (threadTitle ?? undefined);
   const guestReply =
     target.kind === 'post' && guestReplyHref

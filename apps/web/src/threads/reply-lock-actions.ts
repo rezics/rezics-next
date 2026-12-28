@@ -6,7 +6,7 @@ import * as v from 'valibot';
 import { kernelClient } from '../kernel/client';
 import { routedIdSchema } from '../kernel/routed-id';
 import type { SessionEnv } from '../session/client';
-import { discussionReaderSession } from './discussion-reader-session';
+import { prepareReaderSession } from '../session/request';
 
 const id = routedIdSchema();
 const version = v.nullable(v.pipe(v.string(), v.uuid()));
@@ -35,7 +35,7 @@ export const readReplyLock = createServerFn({ method: 'GET' })
       const session =
         data.viewerId === null
           ? null
-          : await discussionReaderSession(request, env as Partial<SessionEnv>, data.viewerId);
+          : await prepareReaderSession(request, env as Partial<SessionEnv>, data.viewerId);
       if (session && session.kind !== 'ready') return { state: session.kind };
       const authorization = session?.authorization;
       request.signal.throwIfAborted();
@@ -61,7 +61,7 @@ export const changeReplyLock = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<ReplyLockResult> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    const session = await discussionReaderSession(request, env as Partial<SessionEnv>, data.viewerId);
+    const session = await prepareReaderSession(request, env as Partial<SessionEnv>, data.viewerId);
     if (session.kind !== 'ready') return session.kind;
     if (request.signal.aborted) return 'unavailable';
     try {

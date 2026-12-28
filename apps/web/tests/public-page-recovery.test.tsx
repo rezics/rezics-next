@@ -12,7 +12,8 @@ const { subjectPageMessages } = await import('../src/features/pages/route-suppor
 const { PageReadState } = await import('../src/features/pages/page-read-state');
 const { loadPrivatePage } = await import('../src/session/private-page');
 const { routeFailure } = await import('../src/shell/error-state');
-const { isPreparingReadError, sessionRecoverySignInHref } = await import('../src/session/unavailable');
+const { isPreparingReadError } = await import('../src/session/unavailable');
+const { sessionRecoveryLinks } = await import('../src/session/return-target');
 const { m } = await import('../src/paraglide/messages.js');
 const { locales } = await import('../src/paraglide/runtime.js');
 
@@ -161,15 +162,18 @@ test('an indeterminate session never starts private work and its sign-in return 
   ).rejects.toMatchObject({ code: 'session_unavailable', status: 503 });
   expect(calls).toBe(0);
   for (const locale of locales) {
-    const href = sessionRecoverySignInHref(`/${locale}/settings?csrfToken=private&cursor=retired#credentials`);
+    const { retryHref, signInHref: href } = sessionRecoveryLinks(
+      `/${locale}/settings?csrfToken=private&cursor=retired#credentials`,
+    );
+    expect(retryHref).toBe(`/${locale}/settings`);
     const target = new URL(href, 'https://site.test');
     expect(target.pathname).toBe('/auth/sign-in');
     expect(target.searchParams.get('return_to')).toBe(`/${locale}/settings`);
     expect(href).not.toContain('private');
     expect(href).not.toContain('retired');
   }
-  expect(sessionRecoverySignInHref('/en/..//external.test/settings')).toBe('/auth/sign-in');
-  expect(sessionRecoverySignInHref('//external.test/settings')).toBe('/auth/sign-in');
+  expect(sessionRecoveryLinks('/en/..//external.test/settings')).toEqual({ signInHref: '/auth/sign-in' });
+  expect(sessionRecoveryLinks('//external.test/settings')).toEqual({ signInHref: '/auth/sign-in' });
 });
 
 test('a current subject read preserves native action advice without deriving it from route identity', async () => {

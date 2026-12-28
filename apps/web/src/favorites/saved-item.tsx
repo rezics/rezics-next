@@ -1,44 +1,13 @@
 import { isCatalogueTarget, isLibraryCollectionTarget } from '@rezics/operations/resource';
 import { BylinePortrait } from '../threads/byline-portrait';
-import { postAuthorName, savedPostByline } from './post';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { postAuthorName } from './post';
 import { Folder, Globe, MapPin, MessageCircle, MessagesSquare, Notebook, Unlink } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import { SubjectCover } from '../library/subject-row';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import type { FavoriteTarget } from './contract';
+import type { FavoriteTarget as Target, SavedIdentity } from './saved-source';
 import { resourceHref } from '../shell/resource-href';
-
-type Target = FavoriteTarget;
-type Entry = { target: Target | null; id?: string | undefined; addedAt?: string; savedAt?: string | undefined };
-export type SavedIdentity = {
-  title: string;
-  label: string;
-  saved?: string;
-  reference?: string;
-  lastSave?: string;
-  post?: { thread: string; time: string; createdAt: string };
-};
-function savedTime(entry: Entry) {
-  const time = entry.addedAt ?? entry.savedAt;
-  return time
-    ? new Date(time).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC'
-    : null;
-}
-
-function name(target: Target | null) {
-  if (!target) return m.favorites_content_unavailable();
-  if (target.family === 'post' || target.family === 'thread') {
-    const title = target.title || m.threads_untitled();
-    return target.family === 'post' ? m.favorites_post_in({ title }) : title;
-  }
-  return target.title || m.subject_value_unlabelled();
-}
-function source({ target, id }: Entry) {
-  if (!target) return id;
-  return target.id;
-}
 
 function kind(target: Target | null) {
   if (!target) return { label: null, Icon: Unlink };
@@ -57,104 +26,6 @@ function kind(target: Target | null) {
     case 'conversation':
       return { label: m.conversation_title(), Icon: MessagesSquare };
   }
-}
-
-function postIdentity(target: Target | null) {
-  if (!target || target.family !== 'post' || !target.post) return null;
-  const { title, time } = savedPostByline(target.post, postAuthorName(target.author));
-  const thread = target.title || m.threads_untitled();
-  return { title, label: [title, thread, time].join(' · '), post: { thread, time, createdAt: target.post.createdAt } };
-}
-
-// Group once across loaded saves, before a local filter can hide a namesake.
-// Only the owner receives a save ID and time. Never recover a withdrawn source.
-export function savedIdentities(rows: readonly Entry[], lastSavedId?: string) {
-  const unavailable = rows.flatMap((entry) =>
-    !entry.target && entry.id ? [{ id: entry.id, time: savedTime(entry) }] : [],
-  );
-  const details = new Map<string, { saved: string; reference?: string }>();
-  if (unavailable.length > 1) {
-    const peers = identityPeers(
-      unavailable,
-      (row) => row.id,
-      (row) => [row.time],
-    );
-    for (const { id, time } of unavailable) {
-      const matches = peers.get(id);
-      details.set(id, {
-        saved: time ?? shortenIdentifier(id, matches),
-        ...(time && matches ? { reference: shortenIdentifier(id, matches) } : {}),
-      });
-    }
-  }
-  return (entry: Entry): SavedIdentity => {
-    const identity = sourceIdentity(entry, rows, lastSavedId);
-    const detail = !entry.target && entry.id ? details.get(entry.id) : undefined;
-    if (detail) {
-      identity.saved = detail.saved;
-      identity.label += ' · ' + detail.saved;
-      if (detail.reference) {
-        identity.reference = detail.reference;
-        identity.label += ' · ' + detail.reference;
-      }
-    }
-    if (lastSavedId && entry.id === lastSavedId) {
-      identity.lastSave = m.favorites_last_save();
-      identity.label += ' · ' + identity.lastSave;
-    }
-    return identity;
-  };
-}
-
-// Add a suffix only when two visible sources would otherwise be indistinguishable.
-function sourceIdentity(entry: Entry, rows: readonly Entry[], lastSavedId?: string): SavedIdentity {
-  const title = name(entry.target);
-  const key = (value: string) => value.normalize().trim().replace(/\s+/gu, ' ').toLowerCase();
-  const id = source(entry);
-  if (!entry.target || !id) return { title, label: title };
-  const identity = postIdentity(entry.target);
-  if (identity) {
-    const same = rows.filter((other) => {
-      const target = other.target;
-      return (
-        source(other) !== id &&
-        target &&
-        target.family === 'post' &&
-        target.post?.createdAt.slice(0, 19) === identity.post.createdAt.slice(0, 19) &&
-        postIdentity(target)?.label === identity.label
-      );
-    });
-    if (!same.length) return identity;
-    const suffix =
-      ' · ' +
-      shortenIdentifier(
-        id,
-        same.flatMap((other) => source(other) ?? []),
-      );
-    return { ...identity, title: identity.title + suffix, label: identity.label + suffix };
-  }
-  // The receipt already distinguishes one row. Leave its namesake unchanged if this source closes.
-  const peers = rows.filter(
-    (other) =>
-      (!lastSavedId || (entry.id !== lastSavedId && other.id !== lastSavedId)) &&
-      source(other) !== id &&
-      key(name(other.target)) === key(title),
-  );
-  if (!peers.length && (!entry.target || entry.target.title)) return { title, label: title };
-  // Only the owner receives the save time. A visitor or a same-minute collision needs an exact reference.
-  const time = savedTime(entry);
-  if (time && !peers.some((other) => savedTime(other) === time)) {
-    const saved = m.favorites_saved() + ' · ' + time;
-    return { title, label: title + ' · ' + saved, saved };
-  }
-  const distinct =
-    title +
-    ' · ' +
-    shortenIdentifier(
-      id,
-      peers.flatMap((other) => source(other) ?? []),
-    );
-  return { title: distinct, label: distinct };
 }
 
 export function SaveDetails({ identity }: { identity: SavedIdentity }) {

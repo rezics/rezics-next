@@ -24,7 +24,7 @@ import { privateReaderFingerprint } from '../moderation/private-reader-origin';
 import { visibilityLabel } from '../library/collections/editor/collection-visibility-field';
 import { CollectionAddReview, collectionAddLabel } from '../library/collections/editor/collection-add-review';
 import { useOperationAdmission } from '../kernel/exposure';
-import { useFavoritesReader, type FavoritesReader } from './current';
+import { useFavoritesReader, type FavoritesReader } from './reader';
 import { useSaveDestinations } from './destinations';
 import { placeResource } from './transport';
 
@@ -96,7 +96,7 @@ export function SaveDialog({
   const preview = visit.target.family === 'thread' || visit.target.family === 'post' ? null : fixture;
   const { target, current, onOpenChange } = visit;
   const [busy, setBusy] = useState(false);
-  const reader = useFavoritesReader();
+  const { reader } = useFavoritesReader();
   const scope = JSON.stringify([reader?.id, resourceKey(target)]);
   const [placed, setPlaced] = useState<{ scope: string; ids: Set<string> }>();
   const notice = useRef<string | null>(null);

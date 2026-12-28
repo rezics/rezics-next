@@ -10,7 +10,7 @@ import {
   productionOwnership,
 } from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
-import { outsideCallers, sourceImportReview } from './architecture.ts';
+import { sourceCallers, sourceImportReview } from './architecture.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { capacityTerms, findJourneys, inJourneyTopic, journeyPath, journeyTopics } from './storybook/journeys.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
@@ -100,7 +100,7 @@ function ownerContext(path: string, all: boolean) {
     referencedBy = 'Unavailable outside a readable Git checkout.';
   }
   let directImports;
-  let callersOutsideProduction;
+  let callers;
   if (production && !production.issue && existsSync(join(root, file))) {
     try {
       directImports = sourceImportReview(root, manifest, file, all);
@@ -108,16 +108,16 @@ function ownerContext(path: string, all: boolean) {
       directImports = 'Could not read direct imports or the boundary baseline. Ownership is still available.';
     }
     try {
-      callersOutsideProduction = outsideCallers(root, manifest, file, all);
+      callers = sourceCallers(root, manifest, file, all);
     } catch {
-      callersOutsideProduction = 'Review scripts, stories and tests directly. Caller lookup was unavailable.';
+      callers = { callerReview: 'Caller lookup unavailable. Review production, scripts, stories and tests directly.' };
     }
   }
   return {
     path: file,
     referencedBy,
     directImports,
-    callersOutsideProduction,
+    ...callers,
     documents: [...documents],
     handbook: handbook(documents, file),
     growth: 'docs/architecture.md#bounded-operations',

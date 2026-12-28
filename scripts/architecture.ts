@@ -1929,10 +1929,9 @@ function callerCandidates(
   providers: ReadonlySet<string>,
   tracked: KnownFiles,
   maxFiles: number,
-  scope: string | ArchitectureManifest,
+  tip?: string,
   deleted?: ReadonlySet<string>,
 ) {
-  const tip = typeof scope === 'string' ? scope : undefined;
   const needles = new Set<string>();
   for (const file of providers) {
     const ext = extname(file);
@@ -1975,40 +1974,65 @@ function callerCandidates(
     const [key, line] = record.split('\0');
     if (!key || !line) continue;
     const file = tip ? key.slice(tip.length + 1) : key;
-    if (typeof scope !== 'string' && isProductionPath(file, scope)) continue;
     for (const match of line.matchAll(/['"](\.\.?\/[^'"\r\n]+)['"]/g)) {
+      // Skip unrelated directories before probing each resolution against the working tree.
+      if (!tip && !resolveCandidate(root, join(dirname(file), match[1]!), providers).length) continue;
       const provider = relativeProvider(root, file, match[1]!, tracked, deleted);
       if (provider && providers.has(provider)) callers.add(key);
     }
   }
   const selected = [...callers];
-  if (selected.length > maxFiles) throw new Error('Large caller set.');
+  if (tip && selected.length > maxFiles) throw new Error('Large caller set.');
   return selected;
 }
 
-/** Show named uses in tracked scripts, stories and other sources the production graph omits. */
-export function outsideCallers(root: string, manifest: ArchitectureManifest, file: string, all = false) {
+// Use one working-tree search. A popular production entry must not exhaust the
+// separate allowance for its tests, stories and scripts.
+export function sourceCallers(root: string, manifest: ArchitectureManifest, file: string, all = false) {
   if (!CODE_EXTENSIONS.has(extname(file)) || !isProductionPath(file, manifest)) return;
   const files = workingFiles(root);
   if (!files.has(file)) return;
-  const callers = callerCandidates(root, process.env, new Set([file]), files, 128, manifest);
-  const matches = new Map<string, Set<string>>();
-  let remaining = 8 * 1024 * 1024;
-  for (const caller of callers) {
-    if (!files.has(caller)) continue;
-    remaining -= lstatSync(join(root, caller)).size;
-    if (remaining < 0) throw new Error('Large caller set.');
-    const text = readText(join(root, caller));
-    namedUses(caller, text, (path, name, offset, typeOnly) => {
-      if (relativeProvider(root, caller, path, files) !== file) return;
-      const key = caller + ':' + text.slice(0, offset).split('\n').length;
-      if (!matches.has(key)) matches.set(key, new Set());
-      matches.get(key)!.add(typeOnly ? 'type ' + name : name);
-    });
+  const limit = 128;
+  const callers = callerCandidates(root, process.env, new Set([file]), files, limit);
+  if (!callers.length) return;
+  const maxBytes = 8 * 1024 * 1024;
+  const path = join(root, file);
+  const known = lstatSync(path).size <= maxBytes ? providerBindings(file, readText(path), new Set()) : undefined;
+  const missing = new Set<string>();
+  const production: string[] = [];
+  const outside: string[] = [];
+  for (const caller of callers) (isProductionPath(caller, manifest) ? production : outside).push(caller);
+
+  function list(group: string[]) {
+    if (group.length > limit) return 'Over ' + limit + ' candidate files. Inspect the callers directly.';
+    const matches = new Map<string, Set<string>>();
+    let remaining = maxBytes;
+    for (const caller of group) {
+      if (!files.has(caller)) continue;
+      remaining -= lstatSync(join(root, caller)).size;
+      if (remaining < 0) return 'Over 8 MiB of caller source. Inspect the callers directly.';
+      const text = readText(join(root, caller));
+      const parsed = namedUses(caller, text, (specifier, name, offset, typeOnly) => {
+        if (relativeProvider(root, caller, specifier, files) !== file) return;
+        const key = caller + ':' + text.slice(0, offset).split('\n').length;
+        if (!matches.has(key)) matches.set(key, new Set());
+        matches.get(key)!.add(typeOnly ? 'type ' + name : name);
+        if (known && name !== 'default' && !known.declarations.has(name) && !known.types.has(name))
+          missing.add(key + ' — ' + file + ' does not export ' + name);
+      });
+      if (parsed === false) matches.set(caller, new Set(['Check syntax before relying on this caller list.']));
+    }
+    return preview([...matches].map(([place, names]) => place + ' — ' + [...names].sort().join(', ')));
   }
-  if (!matches.size) return;
-  const uses = [...matches].map(([place, names]) => place + ' — ' + [...names].sort().join(', '));
-  return all || uses.length <= 4 ? uses : [...uses.slice(0, 4), 'Use --all for all ' + uses.length + ' locations.'];
+
+  function preview(rows: string[]) {
+    if (!rows.length) return;
+    return all || rows.length <= 4 ? rows : [...rows.slice(0, 4), 'Use --all for all ' + rows.length + ' locations.'];
+  }
+
+  const callersInProduction = list(production);
+  const callersOutsideProduction = list(outside);
+  return { missingExports: preview([...missing]), callersInProduction, callersOutsideProduction };
 }
 
 // Verify just newly imported names against unique, explicit local providers at the published tip.

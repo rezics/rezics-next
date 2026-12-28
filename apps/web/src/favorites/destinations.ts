@@ -17,7 +17,7 @@ import { privateReaderFingerprint, samePrivateReader } from '../moderation/priva
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
-import type { FavoritesReader } from './current';
+import type { FavoritesReader } from './reader';
 import { collectionTarget } from './contract';
 import { loadSaveDestinationPage } from '../library/save-destination-page';
 

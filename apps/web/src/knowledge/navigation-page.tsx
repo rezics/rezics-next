@@ -22,8 +22,7 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSync
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { websiteSignInHref } from '../session/return-target';
-import { sessionRecoverySignInHref } from '../session/unavailable';
+import { sessionRecoveryLinks, websiteSignInHref } from '../session/return-target';
 import { PageHeading } from '../shell/page-heading';
 import {
   KnowledgeNavigationReading,
@@ -195,7 +194,7 @@ export function KnowledgeNavigationEntry({
             href={
               address.kind === 'owned'
                 ? websiteSignInHref(`/${locale}/knowledge?view=notebooks`)
-                : sessionRecoverySignInHref(`/${locale}/knowledge/notebooks/${address.notebookId}`)
+                : sessionRecoveryLinks(`/${locale}/knowledge/notebooks/${address.notebookId}`).signInHref
             }
           >
             {address.kind === 'owned'

@@ -1291,6 +1291,7 @@
       ],
       "publicEntries": [
         "services/kernel/src/library/follows.ts",
+        "services/kernel/src/library/follow-discovery.ts",
         "services/kernel/src/library/index.ts",
         "services/kernel/src/library/viewer-personal-actions-schema.ts",
         "services/kernel/src/library/builtin-runtime.ts",
@@ -4288,6 +4289,7 @@
         "apps/web/src/session/recent-search-binding.ts",
         "apps/web/src/session/client.ts",
         "apps/web/src/session/request.ts",
+        "apps/web/src/session/unavailable.ts",
         "apps/web/src/subject/reader.ts",
         "apps/web/src/subject/reader-settings.ts",
         "apps/web/src/subject/native-quantity.ts",
@@ -4511,7 +4513,12 @@
         "apps/web/src/subject/book-count-properties.ts",
         "apps/web/src/subject/relation-summary.ts",
         "apps/web/src/knowledge/subject-discovery.tsx",
-        "apps/web/src/discovery/occupations.ts"
+        "apps/web/src/discovery/occupations.ts",
+        "apps/web/src/favorites/address.ts",
+        "apps/web/src/favorites/menu.tsx",
+        "apps/web/src/favorites/post.ts",
+        "apps/web/src/favorites/reader.ts",
+        "apps/web/src/favorites/saved-source.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

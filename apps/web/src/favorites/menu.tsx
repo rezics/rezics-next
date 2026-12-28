@@ -12,7 +12,6 @@ import { websiteSignInHref } from '../session/return-target';
 import { SaveDialog, SavedPagesContext } from './save-dialog';
 import { announceSavedLink, BookmarkIcon, useBookmark, type BookmarkBatch } from './toggle';
 import { useOperationAdmission } from '../kernel/exposure';
-export { SavedPagesContext };
 
 type Location = {
   current: () => boolean;

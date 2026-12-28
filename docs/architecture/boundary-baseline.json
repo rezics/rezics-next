@@ -735,11 +735,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/default-discovery.ts",
-          "edge": "value import \"../library/follow-discovery.ts\" #1 => services/kernel/src/library/follow-discovery.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/discovery-service.ts",
           "edge": "type import \"../content/feed-subject-scope.ts\" #1 => services/kernel/src/content/feed-subject-scope.ts"
         },
@@ -1275,11 +1270,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "apps/web/src/checkout/creator-sales.ts",
-          "edge": "value import \"../session/unavailable\" #1 => apps/web/src/session/unavailable.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/checkout/offer.server.ts",
           "edge": "value import \"../session/cookies\" #1 => apps/web/src/session/cookies.ts"
         },
@@ -1633,11 +1623,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/library/import-vndb.tsx",
           "edge": "value import \"../../library/personal-list-import/states\" #1 => apps/web/src/library/personal-list-import/states.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/library/index.tsx",
-          "edge": "value import \"../../session/unavailable\" #1 => apps/web/src/session/unavailable.ts"
         },
         {
           "rule": "rule 2",

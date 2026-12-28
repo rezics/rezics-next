@@ -7,16 +7,15 @@ import { useCallback, useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { RouteState } from '../shell/route-state';
-import { favoriteAddress, type FavoriteAddress } from './contract';
+import { favoriteAddress, type FavoriteAddress } from './address';
 import {
   favoritesKey,
   lastSavedFavorite,
   readCurrentFavorites,
   useFavoriteAdmission,
   useFavoriteCommand,
-  useFavoritesReader,
-  type FavoritesReader,
 } from './current';
+import { useFavoritesReader, type FavoritesReader } from './reader';
 import { FavoritesList, type FavoriteFilters } from './list';
 
 type FavoritesNavigation = { address: FavoriteAddress };
@@ -35,7 +34,7 @@ const noPrevious: FavoriteReturn['previous'] = [];
 const previousLimit = 20;
 
 export function FavoritesPage(props: FavoritesNavigation) {
-  const reader = useFavoritesReader();
+  const { reader } = useFavoritesReader();
   const admission = useFavoriteAdmission('list');
   if (admission === 'denied') return <RouteState kind="closed" />;
   if (admission === 'unavailable') return <RouteState kind="unavailable" heading={m.favorites_heading()} />;
@@ -128,7 +127,8 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
     refetchOnReconnect: 'always',
   });
   useLoadingFeedback(query.isPending && query.isFetching);
-  const page = query.data;
+  // Back can beat cache eviction. Keep rows through a refresh only after this visit has read them.
+  const page = query.isFetchedAfterMount && query.isSuccess ? query.data : undefined;
   const trackFilters = useCallback(
     (filters: FavoriteFilters) => {
       const location = router.history.location;
@@ -139,8 +139,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
     [reader, router, resolved, page, previous],
   );
   const failure = query.error?.message;
-  const refreshing = query.isFetching;
-  const unavailable = query.isError;
+  const refreshing = query.fetchStatus !== 'idle';
   // A transient list failure pauses recovery without retiring the same visit's command key.
   const manual = canUpdate && sort === 'manual' && failure !== 'closed' && failure !== 'missing';
   const visit = useMemo(() => ({}), [manual, canUpdate, reader, historyKey, sort, cursor]);
@@ -151,7 +150,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
   const command = useFavoriteCommand(
     reader,
     (action, expected, replayingMove) => {
-      if (!linkVisit() || !page || unavailable || refreshing || action.kind === 'save') return false;
+      if (!linkVisit() || !page || refreshing || action.kind === 'save') return false;
       if (action.kind === 'remove' ? !canRemove : !canUpdate) return false;
       // A prepend whose receipt was lost may already have taken that row off this page.
       // Only the identical request with its original receipt key may then be retried.
@@ -199,12 +198,12 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
     change(favoriteAddress({ sort, cursor: page.nextCursor }), [...previous, cursor].slice(-previousLimit), true);
   }
   if (!reader.current() || failure === 'closed') return <RouteState kind="closed" />;
-  const recovery = unavailable ? (
+  const recovery = query.isError ? (
     <RouteState
       kind="unavailable"
       heading={m.favorites_heading()}
       onRetry={() => void refresh()}
-      retrying={query.isFetching}
+      retrying={refreshing}
       recovery={
         cursor && !editing ? (
           <Button className="ui-control" type="button" variant="link" onClick={() => first(true)}>
@@ -218,7 +217,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
   return (
     <FavoritesList
       canAdd={canAdd}
-      linkVisit={page && !unavailable ? linkVisit : undefined}
+      linkVisit={page ? linkVisit : undefined}
       recovery={recovery}
       refresh={() => void refresh()}
       noteConflict={noteConflict}
@@ -253,12 +252,12 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
           returns.set(reader.snapshot, { key, href: location.href, previous, filters, entryId });
         void router.navigate({ href });
       }}
-      entries={unavailable ? [] : (page?.entries ?? [])}
+      entries={page?.entries ?? []}
       sort={sort}
       loading={refreshing || !page}
       updating={command.busy || !!command.batch}
       moves={
-        manual && page && !unavailable
+        manual && page
           ? {
               visit,
               progress: command.batch,

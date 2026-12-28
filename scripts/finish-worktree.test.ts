@@ -13,6 +13,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { loadManifest } from './architecture-map.ts';
+import { sourceCallers } from './architecture.ts';
 import { acquireDirectoryLease } from './directory-lease.ts';
 import { stageCheckGit } from './check-git.ts';
 
@@ -349,6 +351,14 @@ test('published Kernel initializers and removed native bindings stay visible wit
     caller,
     imports + "export type { MissingInput } from './limits';\nexport const size = count + limit;",
   );
+  // Let the owner see both groups in the task checkout before handing it off.
+  const manifest = loadManifest(f.work);
+  const uses = sourceCallers(f.work, manifest, provider, true);
+  expect(uses?.callersInProduction).toEqual([`${caller}:1 — count`]);
+  expect(uses?.callersOutsideProduction).toContain(`${native}:12 — type Snapshot, type Token`);
+  expect(sourceCallers(f.work, manifest, dir + '/limits.ts')?.missingExports).toEqual([
+    `${caller}:3 — ${dir}/limits.ts does not export MissingInput`,
+  ]);
   const result = f.finish(branch, f.work);
   expect(result.status, result.message).toBe(0);
   expect(result.message).toContain('size reads count from ./provider at load time');

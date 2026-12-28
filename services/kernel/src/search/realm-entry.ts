@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
-import type { FollowDiscovery, FollowDiscoveryTarget } from '../library/follow-discovery.ts';
+import type { FollowDiscovery, FollowDiscoveryTarget } from '../library/contract/presentation.ts';
 import { Compile } from 'typebox/compile';
 import { snapshotReadActor, type Actor } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -33,20 +33,22 @@ export function realmEntryFollowing(
     const before = await read(actor, targets, deadline);
     const rows = new Map<string, RealmEntryFollow>();
     if (before.state === 'current' && actor.kind === 'account' && before.accountId === actor.accountId) {
+      // Preserve request order and take only the first exact match for each disclosed target.
+      const pending = new Map<string, string>();
       for (const target of targets) {
-        const row = before.rows.find(
-          (row) => row.targetId === target.targetId && row.targetType === 'realm' && row.source === target.source,
-        );
-        rows.set(
-          target.targetId,
-          row
-            ? {
-                state: 'current',
-                following: row.following,
-                action: (row.following ? row.actions.unfollow : row.actions.follow) ? 'allowed' : 'disabled',
-              }
-            : { state: 'unavailable' },
-        );
+        pending.set(target.targetId, target.source);
+        rows.set(target.targetId, { state: 'unavailable' });
+      }
+      for (const row of before.rows) {
+        if (!pending.size) break;
+        const source = pending.get(row.targetId);
+        if (source === undefined || row.targetType !== 'realm' || row.source !== source) continue;
+        pending.delete(row.targetId);
+        rows.set(row.targetId, {
+          state: 'current',
+          following: row.following,
+          action: (row.following ? row.actions.unfollow : row.actions.follow) ? 'allowed' : 'disabled',
+        });
       }
     }
     return { rows, current: async () => isDeepStrictEqual(before, await read(actor, targets, deadline)) };
@@ -69,7 +71,8 @@ export async function observeSearchRealmEntries(input: {
   const hits = input.page.hits.filter((hit) => hit.summary.kind === 'realm');
   const ids = hits.map((hit) => hit.key.id);
   if (!ids.length) return { page: input.page, finish: async () => true };
-  if (ids.length > 100 || new Set(ids).size !== ids.length) throw new RangeError('Invalid Realm entry page');
+  const selectedIds = ids.length <= 100 ? new Set(ids) : undefined;
+  if (!selectedIds || selectedIds.size !== ids.length) throw new RangeError('Invalid Realm entry page');
   const actor = snapshotReadActor(input.actor);
   const initial = structuredClone(await input.read([...ids]));
   const checkPublic = () => {
@@ -103,7 +106,7 @@ export async function observeSearchRealmEntries(input: {
       following = { rows: structuredClone(observation.rows), current: () => observation.current() };
       for (const [id, row] of following.rows)
         if (
-          !ids.includes(id) ||
+          !selectedIds.has(id) ||
           !followValidator().Check(row) ||
           row.state === 'sign-in' ||
           (row.state === 'current' && row.action === 'sign-in')
