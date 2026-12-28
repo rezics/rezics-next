@@ -28,7 +28,7 @@ import {
   type StudioSelection,
   type HostedOwnedBook,
   type HostedStudioBinding,
-} from '../studio';
+} from './index';
 import {
   type OwnDraftPageData,
   isStudioDraft,
@@ -43,20 +43,20 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { historicalReaderSource, type HistoricalReaderSource } from '../threads/historical-reader-provenance';
-import { manuscriptCopy } from '../studio/manuscript-editor-copy';
-import type { OpeningObservation } from '../studio/manuscript-editor';
-import { ManuscriptOutlineEditor } from '../studio/manuscript-workspace';
-import { manuscriptNative } from '../studio/manuscript-actions';
-import { ManuscriptEraseReview } from '../studio/manuscript-erase-review';
-import { hostedOutlineWindowNative } from '../studio/hosted-actions';
-import { hostedReleaseTransport } from '../studio/hosted-release-preparation-actions';
-import { hostedReleaseActivationTransport } from '../studio/hosted-release-activation-actions';
-import { HostedBookImportEntry, HostedBookImportLink } from '../studio/hosted-import-entry';
-import { sameHostedViewer } from '../studio/hosted-contract';
-import { hostedBookAnchor, hostedOwnerBookHref } from '../studio/hosted-inventory';
-import { HostedWithdrawalEntry } from '../studio/hosted-withdrawal-entry';
-import { StudioMessage, StudioPreparing } from './-studio-state';
-import type { StudioSearch } from './studio';
+import { manuscriptCopy } from './manuscript-editor-copy';
+import type { OpeningObservation } from './manuscript-editor';
+import { ManuscriptOutlineEditor } from './manuscript-workspace';
+import { manuscriptNative } from './manuscript-actions';
+import { ManuscriptEraseReview } from './manuscript-erase-review';
+import { hostedOutlineWindowNative } from './hosted-actions';
+import { hostedReleaseTransport } from './hosted-release-preparation-actions';
+import { hostedReleaseActivationTransport } from './hosted-release-activation-actions';
+import { HostedBookImportEntry, HostedBookImportLink } from './hosted-import-entry';
+import { sameHostedViewer } from './hosted-contract';
+import { hostedBookAnchor, hostedOwnerBookHref } from './hosted-inventory';
+import { HostedWithdrawalEntry } from './hosted-withdrawal-entry';
+import { StudioMessage, StudioPreparing } from './visit-state';
+import type { StudioSearch } from './visit-search';
 
 export default function StudioVisit({
   search,
