@@ -131,7 +131,7 @@ export function DraftDecision({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {missing ? (
-              'Your draft is still here. Return to the catalogue to choose another release.'
+              'Your draft is still here. You can choose a different release later.'
             ) : (
               <>
                 {origin ? (

@@ -66,21 +66,21 @@ export function Editor({
         <a className="link ui-touch-target" href="#sdk">
           SDK reference <ArrowUpRight size={15} />
         </a>
+        <div className="tools basis-full sm:ms-auto sm:basis-auto">
+          {draft.text ? (
+            <Button variant="outline" className="ui-control" disabled={busy} onClick={() => reset('clear')}>
+              Clear editor
+            </Button>
+          ) : (
+            <Button variant="outline" className="ui-control" disabled={busy} onClick={() => reset('starter')}>
+              Use starter
+            </Button>
+          )}
+          <Button variant="ghost" className="ui-control" disabled={busy} onClick={() => reset('discard')}>
+            Discard draft
+          </Button>
+        </div>
       </FormActions>
-      <div className="tools">
-        {draft.text ? (
-          <Button variant="outline" className="ui-control" disabled={busy} onClick={() => reset('clear')}>
-            Clear editor
-          </Button>
-        ) : (
-          <Button variant="outline" className="ui-control" disabled={busy} onClick={() => reset('starter')}>
-            Use starter
-          </Button>
-        )}
-        <Button variant="ghost" className="ui-control" disabled={busy} onClick={() => reset('discard')}>
-          Discard draft
-        </Button>
-      </div>
     </FormSection>
   );
 }
