@@ -126,10 +126,17 @@ for a disclosed exact licence can accompany the IDs. [Try the interrupted second
 
 ## Choosing one file
 
-**Keep** adds a release to a shortlist in this tab. Start from different searches or pages.
-The first addition sets the task, operating system and licence. **Edit requirements** changes
-them for the whole list and can add a CPU architecture without sending another search. The
-platform filter belongs to discovery. A store can distribute several builds of one version.
+When you [already know two releases](../../../../../../docs/research/product-visits/keeprelease.md),
+use **Keep this release** on each ordinary Global release overview in the same tab. This adds
+the exact ID once and stays on the page. Open **On shortlist** to review the selection.
+Neither action needs Search. **Find alternatives** opens separately. A personal selection
+leaves the application’s designated release unchanged.
+
+The first direct addition starts with empty requirements. If you start with **Keep** in search
+results, the first addition sets the task, operating system and licence. Later additions from
+either path preserve the requirements and any file choice. **Edit requirements** changes them
+for the whole list and can add a CPU architecture without sending another search. The platform
+filter belongs to discovery. A store can distribute several builds of one version.
 
 Open the [shortlist](../software-alternatives/decision.tsx) from any ordinary Global software
 release in the same tab. Reacquire up to four public release overviews on entry, one per ID.
@@ -153,6 +160,12 @@ file and its sources again. **Confirm for current requirements** keeps that exac
 **Change file** previews alternatives until **Replace my choice**. A changed release or file
 revision also requires review. [Switching computers](../../../../../../docs/research/product-visits/repick.md)
 shows why two files with the same name can lead to different decisions.
+
+From the chosen release’s overview, reopening the shortlist resumes that file. From another
+release, the list opens first so you can still read other entries if a previous choice is
+unavailable. Use **Review file choice** on its row to return to the exact file. Removing the last
+item in direct review returns to **Keep this release**. Inside discovery it returns to the search
+visit.
 
 One reader-scoped [tab record](../software-alternatives/shortlist.ts) retains user requirements,
 release IDs and at most one choice with its statement IDs, file window position, release
