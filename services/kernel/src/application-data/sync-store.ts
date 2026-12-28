@@ -14,11 +14,12 @@ import { createApplicationDataStore, type Owner } from './store.ts';
 // One revision covers one complete document, including all of its pieces. Splitting UTF-8
 // before base64 keeps every encoded row below Application Data's 192 KiB record ceiling.
 const pieceBytes = 128 * 1024;
-const maxPieces = syncLimits.bytes / pieceBytes;
 type Piece = { count: number; data: string };
 type Key = { kind: 'entry' | 'piece'; id: string };
 
 function installed(area: SyncArea) {
+  const maxPieces = syncLimits.bytes / pieceBytes;
+
   return createApplicationDataStore<Key['kind'], Piece>({
     name: 'sync_' + area.replaceAll('-', '_'),
     isKey(input): input is Key {
