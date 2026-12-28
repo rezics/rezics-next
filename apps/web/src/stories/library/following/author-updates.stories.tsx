@@ -130,7 +130,7 @@ const dispatches = river.map(([title, text, day], index) => {
   };
 });
 
-function prepare(empty = false, inbox = false, queue = false, long = false, search = false) {
+function prepare(empty = false, inbox = false, queue = false, long = false, search: boolean | 'headlines' = false) {
   const harbour = search ? logs.map((row, i) => (i === 1 ? { ...row, title: rows[3]!.title } : row)) : logs;
   const reports = Array.from({ length: search ? 18 : long ? 200 : 0 }, (_, i) => {
     const threadId = id(100 + i);
@@ -156,7 +156,21 @@ function prepare(empty = false, inbox = false, queue = false, long = false, sear
       },
     };
   });
-  const journal = [...reports, ...dispatches];
+  // A writer used the same subject line twice on one day. Only one letter was saved for class.
+  const riverLetters =
+    search === 'headlines'
+      ? dispatches.map((row, index) => {
+          if (index === 0) return row;
+          const createdAt = dispatches[2]!.createdAt;
+          return {
+            ...row,
+            title: 'River notes · The lock keeper’s garden',
+            createdAt,
+            firstPost: { ...row.firstPost, createdAt },
+          };
+        })
+      : dispatches;
+  const journal = [...reports, ...riverLetters];
   const requests = prepareStoryServerRequests();
   const settings = prepareRoutedReadingFixture(
     owner,
@@ -305,6 +319,17 @@ export const SearchSubscriptions: StoryObj<typeof meta> = {
       accountId={owner}
       path="/feeds"
       prepareFixture={() => prepare(false, false, true, false, true)}
+    />
+  ),
+};
+
+export const RememberedHeadline: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path="/feeds"
+      prepareFixture={() => prepare(false, false, true, false, 'headlines')}
     />
   ),
 };
