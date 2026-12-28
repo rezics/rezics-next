@@ -62,6 +62,31 @@ evidence of population readiness.
 `realmId`, `meaning`, `canonicalLabel`, `labelRevision` and lifecycle state to the [Global shape](votes.md#http).
 `label` is the current caption.
 
+## Find a Work question across Realms
+
+Use `GET /v1/rating-questions/work?prefix=char&limit=20` or
+`client['rating-questions'].work.get({ query: { prefix: 'char', limit: 20 } })`.
+Omit the prefix to browse. A literal prefix can have up to 64 Unicode code points before and
+after NFKC normalization. The [reader](../work-question-directory.ts) seeks the first 64 code
+points of each lowercased NFKC current caption in C order, breaking ties by question ID.
+The page size is 1–20, default 20.
+
+Each row in `{ rows, next }` pairs the complete active Work definition in `question` with its
+[current community label](../../community/docs/discovery.md#resolve-known-realms) in `community`.
+Keep `question.id` and `question.realmId` together. The latter equals `community.id`. Two
+communities can use the same caption or title. Access uses the current reader's `realm:read`
+decision, including protected grants and bans. Guests can browse. The standard Global question,
+personal questions, other grains and retired definitions are outside this index. No existing vote,
+membership, follow or Subject placement is required to find an eligible public question.
+
+Pass a non-null `next` as `cursor` even when `rows` is empty. One page consumes one window of
+candidate keys. The encrypted 15-minute cursor binds the literal prefix, size, reader authority
+and placement generation. Restart after `invalid_cursor`. Missing co-located coverage gives
+`partition_unavailable`. Each page reads current state. Corrections can move a caption past a
+saved position in either direction. Deduplicate by ID, restart to see earlier insertions and
+refresh the exact selected question before acting. For the request bound see
+[Work question discovery Cost](question-lifecycle.md#work-question-discovery-cost).
+
 ## Find a question in one Realm
 
 Use `GET /v1/rating-questions?realm={realmId}&grain=work&prefix=char&limit=20` to find the club's

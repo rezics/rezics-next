@@ -470,7 +470,7 @@ ranges in the same statement without joining business rows across partitions. Pr
 the traversal order and shared edge limit. Batch partition metadata by key and handle a
 moved partition exactly as for its single-partition read.
 
-Two ordered readers can seek a bounded prefix of a single native index across homes when
+These ordered readers can seek a bounded prefix of a single native index across homes when
 `core.partition_coverage` certifies all 4,096 homes active and unmoved on the same database.
 
 - [Realm order](../services/kernel/src/search/realm-rating-native.md#complete-co-located-source)
@@ -482,8 +482,12 @@ Two ordered readers can seek a bounded prefix of a single native index across ho
   same native installation, restore and placement generation throughout. Combine only independent
   controls and ordered change keys. Check affected support against Library on the owner route.
   Missing coverage withholds the result.
+- [Work question discovery](../services/kernel/src/rating/docs/questions.md#find-a-work-question-across-realms)
+  reads up to 21 active caption keys. Validate placement on each page and bind the generation
+  to the cursor. Check current Realm disclosure and hydrate admitted definitions by exact key
+  on the same snapshot. Each question and its Realm share a home.
 
-Both exceptions are read-only. Keep business joins and all mutations local to their owning home.
+These exceptions are read-only. Keep business joins and all mutations local to their owning home.
 Charge all participating rows, controls, proofs and failed attempts, including empty seeks.
 
 Statement bounds for these reads are stated per database.

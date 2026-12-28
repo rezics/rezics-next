@@ -172,6 +172,16 @@ test('selected question pages requalify the caller and lifecycle after native so
       ratingQuestions: [relabelled],
       next: null,
     });
+    const crossRealm = (await directory.work.get({ query: { prefix: 'corrected display' } })).data!;
+    expect(crossRealm.rows).toEqual([
+      {
+        question: relabelled,
+        community: { id: realmId, title: 'Protected questions', address: null, summary: '' },
+      },
+    ]);
+    expect((await client.realms.$labels.post({ ids: [realmId] })).data).toEqual({
+      realms: [crossRealm.rows[0]!.community],
+    });
     expect((await directory.get({ query: { ...work, prefix: 'C%' } })).data).toEqual({
       ratingQuestions: [],
       next: null,
@@ -209,6 +219,11 @@ test('selected question pages requalify the caller and lifecycle after native so
     expect(resumed.data?.ratingQuestions).toHaveLength(1);
     expect((await directory.get(continuation)).data).toEqual(resumed.data);
     expect((await directory.get({ query: work })).data).toEqual(resumed.data);
+    expect(
+      (await directory.work.get({ query: { prefix: 'c' } })).data?.rows
+        .filter(({ community }) => community.id === realmId)
+        .map(({ question }) => question),
+    ).toEqual(resumed.data!.ratingQuestions);
     // Restore the raw first row so the observation races below select active definitions.
     await json(
       await call('POST', `/v1/rating-questions/${rawFirst.id}:restore`, fixture.member, {

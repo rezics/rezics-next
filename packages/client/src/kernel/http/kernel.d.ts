@@ -15470,7 +15470,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         body: unknown;
         headers: unknown;
         params: {};
-        query: { realm?: string; grain?: 'character' | 'episode' | 'release' | 'work'; prefix?: string; limit?: string | number; cursor?: string; };
+        query: { prefix?: string; limit?: string | number; cursor?: string; realm?: string; grain?: 'character' | 'episode' | 'release' | 'work'; };
         response: {
           200: { ratingQuestions: { id: string; revision: number; realmId?: string; canonicalLabel?: string; labelRevision?: number; meaning?: string; label: string; grain: 'character' | 'episode' | 'release' | 'work'; lifecycle?: { state: 'active' | 'retired'; revision: number; }; scale: { min: number; max: number; displayStep: number; }; }[]; next: string | null; };
           400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
@@ -15481,6 +15481,24 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           503: ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'>;
         };
         error: never;
+      };
+      "work": {
+        "get": { // rating.work_questions
+          body: unknown;
+          headers: unknown;
+          params: {};
+          query: { prefix?: string; limit?: string | number; cursor?: string; };
+          response: {
+            200: { rows: { question: { id: string; revision: number; label: string; scale: { min: number; max: number; displayStep: number; }; realmId: string; meaning: string; canonicalLabel: string; labelRevision: number; grain: 'work'; lifecycle: { revision: number; state: 'active'; }; }; community: { id: string; title: string; address: string | null; summary: string; }; }[]; next: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'>;
+            404: ProblemDocument<'not_found'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'>;
+          };
+          error: never;
+        };
       };
       ":questionId": {
         "get": { // rating.question_get
@@ -16779,6 +16797,24 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             error: never;
           };
+        };
+      };
+      "$labels": {
+        "post": { // realms.labels
+          body: { ids: string[]; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { realms: { id: string; title: string; address: string | null; summary: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            404: ProblemDocument<'not_found'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+          };
+          error: never;
         };
       };
     };

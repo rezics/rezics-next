@@ -4,6 +4,22 @@
 
 Use [the directory](../realm-directory.ts) for All and [the ranked reader](../discovery.ts) for Popular and Trending. See [original discussion evidence](discussion-publication.md) for qualification, retraction and repair. [Search](../realm-discovery.ts) uses separate native source keys.
 
+## Resolve known Realms
+
+Send `{ ids: [realmId, ...] }` to the read-only `POST /v1/realms:labels` for 1–20 distinct Realm IDs.
+The private response contains `{ realms: [{ id, title, address, summary }] }` in request order.
+Match by ID. Missing or unreadable Realms leave gaps. Only a current address claim supplies an
+address, otherwise it is null. Summary uses the 160-code-point plain discovery description.
+A follow or rating supplies only a candidate key. Guests and authenticated readers receive the
+same current `realm:read`, protected ban and lifecycle checks as the viewer resource.
+
+The [label reader](../realm-labels.ts) prepares Access once and checks at most 20 routed keys on
+one repeatable snapshot. Count the native account, membership and grant work, exact partition
+guards, Realm and current revision seeks, protected bans for the reader and any principal, and
+up to 20 active address claims. Unreadable keys consume the same window without refill. The
+[Work question directory](../../rating/docs/questions.md#find-a-work-question-across-realms)
+shares this reader and its snapshot. Physical growth remains unmeasured.
+
 ## Public Realm discovery
 
 The Realm directory uses `GET /v1/realms/discovery?sort=all` to browse active, explicitly public

@@ -1860,6 +1860,13 @@ CREATE INDEX question_realm_name_idx ON rating.question_label_head USING btree (
 
 
 --
+-- Name: question_work_name_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX question_work_name_idx ON rating.question_label_head USING btree ("left"(lower(NORMALIZE(label, NFKC)), 64) COLLATE "C", question_id) INCLUDE (realm_id) WHERE (selectable AND (realm_id IS NOT NULL) AND (grain = 'work'::text));
+
+
+--
 -- Name: realm_rank_generation_population_idx; Type: INDEX; Schema: rating; Owner: -
 --
 
