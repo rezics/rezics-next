@@ -245,7 +245,6 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
                     {edition && opened && (
                       <ReplyEditionChoice
                         id={id}
-                        path={path}
                         reply={reply}
                         reader={reader}
                         current={active}

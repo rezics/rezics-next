@@ -29,14 +29,14 @@ export function editionCorrectionReading({ subject, related }: SubjectRead, loca
   const date = timePresentation(value('schema:datePublished', 'time'), locale);
   const language = value('schema:inLanguage', 'string');
   const isbn = value('schema:isbn', 'external-id');
-  const count = quantityPresentation(value('schema:numberOfPages', 'quantity'), related);
+  const count = quantityPresentation(value('schema:numberOfPages', 'quantity'), related, locale);
   return {
     format:
       typeof format === 'string' && Object.hasOwn(related, format)
         ? pageText(related[format]?.labels, locale).text
         : '',
     date: date.state === 'supported' ? readingDateText(date, locale) : '',
-    language: typeof language === 'string' ? languageName(language, locale) : '',
+    language: typeof language === 'string' ? (languageName(language, locale) ?? '') : '',
     isbn: typeof isbn === 'string' ? isbn.trim() : '',
     pages: count?.unitLabel === '' && /^\+[1-9]\d*$/.test(count.numbers) ? count.numbers.slice(1) : '',
   };
