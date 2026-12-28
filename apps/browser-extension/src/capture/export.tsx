@@ -35,16 +35,19 @@ export function ClipOptions({ clip, include, change }: ClipExportSource & { chan
 }
 
 type CopyKind = 'Markdown' | 'citation';
-type Result = { output: string; status?: string; error?: string; manual?: CopyKind };
+type Range = [number, number];
+type Result = { output: string; status?: string; error?: string; manual?: CopyKind; range?: Range };
 
 export function ExportPreview({
   sources,
   webOrigin,
   verify,
+  guardSelection,
 }: {
   sources: readonly ClipExportSource[];
   webOrigin: string;
-  verify?: () => Promise<boolean>;
+  verify?: (signal: AbortSignal) => Promise<boolean>;
+  guardSelection?: boolean;
 }) {
   const { copy, download } = useConversations();
   const { share } = useCapture();
@@ -52,14 +55,30 @@ export function ExportPreview({
   const [busy, wait] = useState(false);
   const preview = useRef<HTMLTextAreaElement>(null);
   // A changed choice cancels the pending action even if the same text is selected again.
+  const manual = useRef<Range | null>(null);
   const pending = useRef<AbortController | null>(null);
-  useLayoutEffect(() => () => pending.current?.abort(), [verify]);
+  useLayoutEffect(() => {
+    function revoke() {
+      pending.current?.abort();
+      manual.current = null;
+    }
+    if (guardSelection) {
+      document.addEventListener('visibilitychange', revoke);
+      window.addEventListener('blur', revoke);
+    }
+    return () => {
+      revoke();
+      document.removeEventListener('visibilitychange', revoke);
+      window.removeEventListener('blur', revoke);
+    };
+  }, [verify, guardSelection]);
   const { markdown: output, citation, subjectId } = prepareClipExport(sources);
   const first = sources[0]!.clip;
   const single = citation !== null;
   const status = result?.output === output ? result : undefined;
 
   function select(field: HTMLTextAreaElement) {
+    if (status?.range) return field.setSelectionRange(...status.range);
     if (status?.manual !== 'citation') return field.select();
     if (citation === null) return;
     const start = field.value.indexOf(citation);
@@ -70,17 +89,23 @@ export function ExportPreview({
     if (result && !status) report(undefined);
     if (!busy && status?.manual) {
       preview.current?.focus();
-      if (preview.current) select(preview.current);
+      const field = preview.current;
+      if (field) {
+        select(field);
+        if (guardSelection) manual.current = [field.selectionStart, field.selectionEnd];
+      }
     }
   }, [busy, result, status]);
 
-  async function run(action: 'share' | 'download' | CopyKind) {
+  async function run(action: 'share' | 'download' | CopyKind, range?: Range) {
+    if (pending.current) return;
+    manual.current = null;
     const attempt = new AbortController();
     pending.current = attempt;
     if (verify) document.addEventListener('visibilitychange', () => attempt.abort(), { signal: attempt.signal });
     async function approved() {
       if (!verify) return true;
-      if (attempt.signal.aborted || !(await verify())) return false;
+      if (attempt.signal.aborted || !(await verify(attempt.signal))) return false;
       const field = preview.current;
       return !attempt.signal.aborted && !document.hidden && field?.value === output && !field.closest('[hidden]');
     }
@@ -97,13 +122,13 @@ export function ExportPreview({
         await share!({ title: single ? first.title : 'Research clips', text: output });
         report({ output, status: 'Sent to the selected app.' });
       } else {
-        const text = action === 'Markdown' ? output : citation;
+        const text = range ? output.slice(...range) : action === 'Markdown' ? output : citation;
         if (text === null) return;
         try {
           await copy(text);
         } catch {
           // Permission prompts can outlive the selection or the saved annotation.
-          if (!verify || (await approved())) report({ output, manual: action });
+          if (!verify || (await approved())) report({ output, manual: action, range });
           return;
         }
         report({ output, status: action === 'Markdown' ? 'Markdown copied.' : 'Citation copied.' });
@@ -122,7 +147,30 @@ export function ExportPreview({
     <div className="stack clip-output">
       <label className="field">
         Markdown preview
-        <Textarea ref={preview} readOnly value={output} onFocus={(e) => select(e.currentTarget)} />
+        <Textarea
+          ref={preview}
+          readOnly
+          value={output}
+          onFocus={(e) => select(e.currentTarget)}
+          onBlur={() => {
+            manual.current = null;
+          }}
+          onDragStart={guardSelection ? (event) => event.preventDefault() : undefined}
+          onCopy={
+            guardSelection
+              ? (event) => {
+                  const { selectionStart: start, selectionEnd: end } = event.currentTarget;
+                  // Native copy cannot wait for IndexedDB. Only the freshly checked fallback may
+                  // pass through once, without enlarging the range to include other private text.
+                  const allow = manual.current;
+                  manual.current = null;
+                  if (allow && start === allow[0] && end === allow[1]) return;
+                  event.preventDefault();
+                  if (start !== end) void run('Markdown', [start, end]);
+                }
+              : undefined
+          }
+        />
       </label>
       {status?.manual && <div role="alert">Clipboard unavailable. Copy the selected {status.manual} manually.</div>}
       {status?.error && <p role="alert">{status.error}</p>}
