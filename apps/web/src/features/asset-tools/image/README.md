@@ -5,6 +5,7 @@ lantern moth sheet. User files stay in the browser. No asset or source record ch
 
 - Choose an image, a 3 × 3 repeat or a sprite grid. The checkerboard shows transparency.
   Red, green, blue and alpha are separate grayscale views.
+- In a single image, [measure all four transparent margins](#transparent-margins).
 - In **3 × 3 tiles**, choose **Inspect joins** to place four corners together at 1:1.
   Arrow keys cross from one copy to the next. The marker follows the selected copy through
   zoom and channel changes. Coordinates and RGBA refer to the decoded image.
@@ -47,3 +48,24 @@ Play B or move its slider to cell 12. The 32 px export shows a transparent cell 
 In [Texture joins](../../../stories/catalogue/files-and-evidence/texture-joins.stories.tsx), the
 left edge of a pond background is transparent. From the selected corner, step left to gold,
 up to opaque black, right to translucent cyan and down to the transparent corner.
+
+## Transparent margins
+
+Two [paper boat stickers](../../../stories/catalogue/files-and-evidence/local-assets.stories.tsx)
+fit the same canvas. A has one extra pixel at (23, 92) with alpha 1 of 255.
+It disappears in the fitted channel preview. Open **Transparent margins** to count
+the completely clear columns and rows surrounding the decoded image. Select the left
+edge in A to focus that pixel at 8× or closer. Step left to alpha zero. **Fit** keeps
+the marker. In B the left edge now points to the boat. Ties go to the topmost pixel
+on vertical edges and leftmost on horizontal edges.
+
+The [measurement](margins.tsx) reads the original decoded raster, independent of
+zoom, visible channel and pan. On demand each pane reads at most 16,777,216 pixels
+in strips of up to 262,144 pixels (1 MiB of RGBA per read). Only the four extreme
+positions survive a strip. Yield before reading the next strip. Closing the disclosure,
+switching views or replacing the file cancels pending work. Even a single mark in the
+last row counts. A fully clear image has no edge to visit. A failed read gives no
+measurement. Reopen to retry.
+
+This finds where the outer margins end. Interior specks, intentional shadows,
+print thresholds, bleed and machine cutting paths still require separate checks.

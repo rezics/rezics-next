@@ -83,7 +83,7 @@ returns you to the item and releases both files.
 | Tool | What to check |
 | --- | --- |
 | Model | Orbit the object, inspect the wireframe or step through an animation. |
-| Image | Check a texture for visible seams or play a sprite grid. |
+| Image | [Check the clear border](#check-a-sticker-before-printing), look for seams or play a sprite grid. |
 | Audio | Loop a section to hear the transition or [give yourself time to repeat it](#repeat-a-phrase). |
 | Particles | Move the emitter and step through the effect. |
 
@@ -124,6 +124,20 @@ predicts rendering cost on your device.
 The tools work in your browser without fetching publisher files or uploading yours.
 Measurements describe the open file or sample. Even identical counts cannot establish
 that a file belongs to a published version. Previewing leaves the catalogue unchanged.
+
+## Check a sticker before printing
+
+Open the finished transparent PNG in **Images and sprites → Single image**.
+Expand **Transparent margins**. Each number is the distance in clear pixels
+from that side to the first pixel with any opacity. If one side looks short,
+choose it to zoom there. Read the last number in RGBA. Even 1 out of 255 can
+change the [measurement](../../../apps/web/src/features/asset-tools/image/README.md#transparent-margins).
+Choose **Fit** to see where that pixel lies on the sheet.
+
+Open the revised PNG in B. Compare all four numbers. An intentional shadow
+counts too. Use the printer's preview to check the cut line and your drawing
+app to make changes. The measurement leaves your files alone and can miss
+stray marks inside the outer edges.
 
 ## Repeat a phrase
 

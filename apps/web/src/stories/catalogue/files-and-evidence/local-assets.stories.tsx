@@ -6,6 +6,7 @@ import { m } from '../../../paraglide/messages.js';
 import { lanternIllustration } from './local-illustration';
 import { linkedLantern, localLantern } from './local-lantern';
 import { incompleteModel, localModels, repeatedModel } from './local-models';
+import { paperBoat } from './paper-boat';
 import { CatalogueFileCreateSession } from '../../../features/catalogue/catalogue-file-create-session';
 import { CatalogueCreatePage } from '../../../features/catalogue/create-subject-layout';
 import { allowedCreateAuthority } from '../../../features/catalogue/identity-intake';
@@ -106,6 +107,29 @@ async function addReference(canvasElement: HTMLElement) {
 
 export const CompareImages: Story = {
   render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=image" />,
+};
+
+export const ClearMargins: Story = {
+  ...CompareImages,
+  name: 'Check the clear border before ordering stickers',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two exports of the same sticker. Compare the left margins. Choose the 23 px edge in A, inspect the alpha value and return with Fit. The stray pixel is absent in B.',
+      },
+    },
+  },
+  play: async ({ canvasElement, canvas }) => {
+    await chooseFiles(canvasElement, await paperBoat(true), await paperBoat(false));
+    for (const side of ['A', 'B']) {
+      const pane = within(await canvas.findByRole('region', { name: m.asset_tool_image() + ' ' + side }));
+      const summary = await pane.findByText(m.asset_media_margins(), {}, { timeout: 15_000 });
+      await userEvent.click(summary);
+    }
+    const left = await canvas.findByRole('button', { name: m.asset_media_margins_left({ count: 23 }) });
+    left.scrollIntoView({ block: 'center' });
+  },
 };
 
 // An original walking parcel. The smaller export is missing the last pose of its fourth direction.
