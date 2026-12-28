@@ -1,7 +1,8 @@
 import type { Locale } from '../../paraglide/runtime.js';
 import type { CandidateSessionLease } from '../../subject/candidate-lifetime';
 import type { BookSubject } from '../book-subjects-read';
-import type { OpeningContentsResult, OpeningObservation } from './opening-contents-read';
+import { estimateFields, type EstimateProperty } from './estimate-comparison';
+import type { OpeningObservation } from './opening-contents-read';
 
 export type OpeningEstimate = OpeningObservation & {
   catalogueId: string;
@@ -12,13 +13,6 @@ export type OpeningEstimate = OpeningObservation & {
   reader: string;
 };
 
-export const estimateFields = {
-  'rezics:characterCount': 'characterCount',
-  'schema:wordCount': 'wordCount',
-  'rezics:chapterCount': 'chapterCount',
-} as const;
-
-export type EstimateProperty = keyof typeof estimateFields;
 type Choice = {
   source: OpeningEstimate;
   target: string;
@@ -27,23 +21,6 @@ type Choice = {
   amount: number;
   lease: CandidateSessionLease;
 };
-
-export function sameOpeningEstimate(
-  source: Pick<OpeningEstimate, 'release' | 'sourceRevisionId' | 'estimates'>,
-  current: OpeningContentsResult,
-) {
-  if (
-    !current ||
-    !('release' in current) ||
-    current.release !== source.release ||
-    !current.observation ||
-    current.observation.sourceRevisionId !== source.sourceRevisionId
-  )
-    return false;
-  // Restrictions can change the totals without changing either revision.
-  const { estimates } = current.observation;
-  return Object.values(estimateFields).every((field) => estimates[field] === source.estimates[field]);
-}
 
 // Only a browser gesture creates a choice. Neither the source nor the proposed
 // value travels through a URL, persisted storage or a server-side singleton.
