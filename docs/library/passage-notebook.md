@@ -44,7 +44,8 @@ it, choose **Delete** and confirm. The bookmark and any saved pair stay.
   before discarding the draft and reopening the current version.
 - Use a trusted browser profile. Clearing site data removes the notes.
   They do not sync or enter the bookmark archive, pair transfers, Study
-  cards or reports. Keep a separate private copy of important writing.
+  cards or reports. [Transfer important notes](#transfer-passage-notes)
+  before retiring a browser.
 
 [Passage notes](../../apps/web/src/library/continue/passage-notes.ts)
 keep up to 128 entries of 1,200 UTF-16 units per account in the existing
@@ -55,6 +56,49 @@ requires a current directory read. The finder searches local entries without
 fetching every source.
 
 [Why a visible paragraph can still be the wrong target](../research/product-visits/singlepassage.md)
+
+## Transfer passage notes
+
+1. In **Library → Continue → Account bookmarks**, choose **Transfer passage
+   notes**. Check the notes you want to take. **Review selection** shows the
+   personal text and private references for those notes. Uncheck anything
+   you want to leave behind. Choose **Download notes** and check your
+   downloads for `rezics-passage-notes.json`.
+2. Move the file privately. Anyone with it can read the unencrypted account
+   and bookmark identifiers, exact positions and selected words. The
+   [file](../../apps/web/src/library/continue/passage-note-file.ts) includes
+   no bookmark names, chapter text, local edit versions or credentials.
+   Anything you typed into the note travels with it.
+3. In the other browser, sign in with the same account and open **Transfer
+   passage notes**, even if you have no local notes yet. Choose your file
+   under **Preview a passage notes file (JSON)**. Use only a trusted file.
+   The account check prevents a mix-up. It cannot authenticate an edited file.
+4. Identical notes need no action. Select new notes individually or use
+   **Select new notes**. For each difference compare **This browser** with
+   **File**. Leave it unchecked to keep your wording. **Replace with file
+   version** overwrites the local note on import. There is no undo.
+5. Choose **Check positions** for up to ten notes. Inspect the chapter,
+   visible position and wording. A missing bookmark, changed paragraph,
+   different edition or withdrawn chapter cannot receive the note. You
+   can still copy your words manually or keep the file and retry later.
+   No transfer creates a bookmark, restores access or changes the source.
+6. Confirm **Import notes**. Use **Passage note** on a saved row to open it
+   and check it in Reader. Choose **Review file again** for another batch.
+   After an interrupted import, reopen the same file. Existing matches need
+   no further write. Verify the result before clearing the original browser.
+
+The version 1 format `https://rezics.com/formats/passage-notes` accepts
+1–128 distinct bookmark entries in a UTF-8 JSON file of at most 2 MiB.
+Only the chosen positions are sent for verification through the existing
+directory. Both review and import check each one sequentially against the
+exact body, chapter and actual bookmark block. A newly unavailable position
+stops the entire write. Review the smaller selection before confirming.
+One [local transaction](../../apps/web/src/library/continue/stored-notes.ts)
+checks capacity and expected versions together. A conflict requires fresh
+selection. Unrelated changes survive. Download also requires unchanged
+selected versions and current account access, even for a detached note.
+
+[Why a partial transfer preserves unrelated writing](../research/product-visits/passagefile.md)
 
 ## Reading report
 
