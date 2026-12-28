@@ -1,15 +1,26 @@
 import { expect } from 'bun:test';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect as browserExpect } from 'playwright/test';
-import type { Locator, Page } from 'playwright';
-import { bookCatalogueStage as stage, followBookLink, pageReady, subjectPathPrefix } from './book-catalogue-browser.ts';
+import type { Locator, Page, Request } from 'playwright';
+import { parseRetryAfterDeadline } from '../../src/kernel/retry-after.ts';
+import { settledWithin } from './lifecycle.ts';
+import {
+  bookCatalogueStage as stage,
+  followBookLink,
+  pageReady,
+  problemCode,
+  subjectPathPrefix,
+} from './book-catalogue-browser.ts';
 import { createBookCatalogueEdition, type BookCatalogueJourneyFixture } from './book-catalogue-journey-fixture.ts';
 import { closeGeneralSearch, pickerSubjectIds } from './book-picker.ts';
 import { createSubject } from './catalogue-relations-fixture.ts';
 import { launchPrivateBrowser } from './private-browser.ts';
-import type { NativeWebStack } from './stack.ts';
+import type { NativeKernelRequest, NativeWebStack } from './stack.ts';
 
 const isbn = '9780306406157';
 const intake = '[data-slot="book-isbn-intake"][aria-busy="false"]';
+const contributionHref = '/en/catalogue/publication?isbn=' + isbn;
+const contribution = (page: Page) => page.locator(intake + ' a[href="' + contributionHref + '"]');
 const field = (page: Page) => page.locator('[data-header-search] form').getByRole('searchbox');
 const action = (page: Page, id: string, kind: 'edition' | 'copy') =>
   page.locator(`[data-isbn-edition="${id}"] a[data-isbn-action="${kind}"]`);
@@ -80,19 +91,72 @@ async function resultRows(page: Page, ids: string[]) {
 async function backToBooks(page: Page, stack: NativeWebStack, ids: string[], focus: Locator, priorDocument?: number) {
   await stack.syncKernelRequests();
   const start = stack.kernelRequests().length;
+  const isLookup = (request: NativeKernelRequest) =>
+    !request.fixtureRequest && new URL(request.url, stack.web).pathname === '/v1/subjects/isbn';
   const destination = new URL('/en/books?isbn=' + isbn, stack.web).href;
   await page.goBack({ waitUntil: 'commit' });
   await page.waitForURL(destination, { waitUntil: 'commit' });
   await pageReady(page, 'Back to ISBN results');
   const documentTime = await resultRows(page, ids);
   if (priorDocument !== undefined) expect(documentTime).not.toBe(priorDocument);
-  await browserExpect(focus).toBeFocused();
+  const focusStart = performance.now();
+  try {
+    await browserExpect(focus).toBeFocused();
+    // An incomplete or unavailable read also has zero Edition rows. It must never offer contribution.
+    if (!ids.length) expect(await contribution(page).isVisible()).toBe(true);
+  } catch (error) {
+    const elapsedMs = Math.round(performance.now() - focusStart);
+    const [view, lookup] =
+      (await settledWithin(
+        Promise.allSettled([
+          page.evaluate(
+            ({ isbn, intake, href }) => {
+              const result = document.querySelector(intake);
+              const link = result?.querySelector('a[href="' + href + '"]');
+              const active = document.activeElement;
+              const bookmark = window.history.state?.bookIsbnReturn;
+              return {
+                contribution: !!link,
+                retry: !!result?.querySelector('button'),
+                focusedLink: !!link && active === link,
+                focusedStatus: !!active && active === result?.querySelector('[role=status]'),
+                resting: active === document.body || active === document.getElementById('main-content'),
+                bookmarked: bookmark?.isbn === isbn && bookmark?.action === 'contribute',
+              };
+            },
+            { isbn, intake, href: contributionHref },
+          ),
+          stack.sampleKernelRequests().then((requests) => {
+            const reads = requests.slice(start).filter(isLookup);
+            const read = reads[0];
+            const code = problemCode(read?.failure?.body);
+            return {
+              count: reads.length,
+              status: read?.responseStatus ?? 0,
+              exact: read?.url === '/v1/subjects/isbn?isbn=' + isbn,
+              refusal: [
+                'semantic_not_ready',
+                'overloaded',
+                'partition_unavailable',
+                'transaction_retry_exhausted',
+                'deadline_exceeded',
+                'rate_limited',
+              ].find((value) => value === code),
+            };
+          }),
+        ]),
+        5_000,
+      )) ?? [];
+    stage('ISBN return focus failure', {
+      elapsedMs,
+      ...(view?.status === 'fulfilled' && view.value),
+      ...(lookup?.status === 'fulfilled' && lookup.value),
+    });
+    throw error;
+  }
   await browserExpect(page).toHaveURL(destination);
   await stack.syncKernelRequests();
-  const reads = stack
-    .kernelRequests()
-    .slice(start)
-    .filter((request) => !request.fixtureRequest && new URL(request.url, stack.web).pathname === '/v1/subjects/isbn');
+  const reads = stack.kernelRequests().slice(start).filter(isLookup);
   expect(reads).toHaveLength(1);
   expect(reads[0]).toMatchObject({
     method: 'GET',
@@ -104,10 +168,91 @@ async function backToBooks(page: Page, stack: NativeWebStack, ids: string[], foc
   return documentTime;
 }
 
+// A fresh ISBN answer can arrive before the Book suggestions reflect both withdrawals.
+async function chooseBooks(page: Page, stack: NativeWebStack, prefix: string) {
+  const picker = page.locator('main [data-slot="entity-picker"]');
+  const input = picker.getByRole('combobox');
+  const choices = page.getByRole('listbox').getByRole('option');
+  const retry = picker.getByRole('button', { name: 'Try again', exact: true });
+  const destination = new URL(contributionHref, stack.web);
+  const filter = JSON.stringify({ type: { in: ['schema:Book'] } });
+  const suggestions = (url: URL) => url.origin === destination.origin && url.pathname === '/api/search/suggestions';
+  let attempts = 0;
+  const count = (request: Request) => {
+    if (suggestions(new URL(request.url()))) attempts++;
+  };
+  const controller = new AbortController();
+  const deadline = performance.now() + 30_000;
+  function remaining() {
+    const timeout = Math.floor(deadline - performance.now());
+    if (timeout <= 0) throw new Error('Book choices exceeded 30 seconds');
+    return { timeout };
+  }
+  async function read(action: () => Promise<void>) {
+    const [response] = await Promise.all([
+      page.waitForResponse((answer) => suggestions(new URL(answer.url())), {
+        ...remaining(),
+        signal: controller.signal,
+      }),
+      action(),
+    ]);
+    const query = new URL(response.url()).searchParams;
+    expect(response.request().method()).toBe('GET');
+    expect(
+      query.size === 3 && query.get('q') === prefix && query.get('locale') === 'en' && query.get('filter') === filter,
+    ).toBe(true);
+    return response;
+  }
+
+  page.on('request', count);
+  try {
+    const first = await read(() => input.fill(prefix, remaining()));
+    stage('ISBN Work suggestions', { attempts, status: first.status() });
+    if (first.status() === 503) {
+      const { startTime, responseStart } = first.request().timing();
+      expect(responseStart).toBeGreaterThanOrEqual(0);
+      const receivedAt = startTime + responseStart;
+      const retryAt = parseRetryAfterDeadline(first.headers()['retry-after'] ?? null, receivedAt);
+      if (retryAt === undefined || retryAt <= receivedAt) throw new Error('Missing positive suggestion retry delay');
+      const code = await settledWithin(
+        first.json().then(problemCode, () => undefined),
+        remaining().timeout,
+      );
+      expect(code === 'index_not_ready').toBe(true);
+      await browserExpect(retry).toBeDisabled(remaining());
+      await browserExpect(picker.getByText('The search failed.', { exact: true })).toBeVisible(remaining());
+      await browserExpect(retry).toBeVisible(remaining());
+      await browserExpect(retry).toBeEnabled(remaining());
+      expect(page.url() === destination.href).toBe(true);
+      expect((await input.inputValue(remaining())) === prefix).toBe(true);
+      expect(attempts).toBe(1);
+      const next = await read(() => retry.click(remaining()));
+      const sentAt = next.request().timing().startTime;
+      stage('ISBN Work recovery', {
+        attempts,
+        status: next.status(),
+        elapsedMs: Math.floor(sentAt - receivedAt),
+        retryAfterMs: Math.ceil(retryAt - receivedAt),
+      });
+      expect(sentAt).toBeGreaterThanOrEqual(retryAt);
+      expect(next.status()).toBe(200);
+    } else {
+      expect(first.status()).toBe(200);
+    }
+    await browserExpect(choices).toHaveCount(2, remaining());
+    expect(performance.now()).toBeLessThan(deadline);
+    expect(attempts).toBe(first.status() === 503 ? 2 : 1);
+    return choices;
+  } finally {
+    controller.abort();
+    page.off('request', count);
+  }
+}
+
 export async function assertBookIsbnReturn(page: Page, fixture: BookCatalogueJourneyFixture) {
   const {
     stack,
-    subjects: { book },
+    subjects: { book, namesake },
     marker,
   } = fixture;
   const prefix = await checkPickerScope(fixture);
@@ -146,7 +291,10 @@ export async function assertBookIsbnReturn(page: Page, fixture: BookCatalogueJou
   const status = (reader: Page) => reader.locator(intake + ' > [role=status]');
   const cache = await launchPrivateBrowser([stack.web], undefined, false, true);
   try {
-    const guest = await cache.browser.newPage();
+    // This separate guest browser also visits the private Book fixture's HTTPS origin.
+    const guest = await cache.browser.newPage({
+      ignoreHTTPSErrors: new URL(fixture.auth.origin).hostname === 'auth.native.rezics.com',
+    });
     await guest.addInitScript(() => {
       window.addEventListener('pageshow', (event) => {
         document.documentElement.dataset.isbnPersisted = String(event.persisted);
@@ -178,15 +326,18 @@ export async function assertBookIsbnReturn(page: Page, fixture: BookCatalogueJou
   await publicEditions(stack, []);
   documentTime = await backToBooks(page, stack, [], status(page), documentTime);
 
-  const contribute = page.locator(intake + ' a[href*="/catalogue/publication?"]');
+  const contribute = contribution(page);
   await followBookLink(page, contribute, 'ISBN contribution');
   await backToBooks(page, stack, [], contribute, documentTime);
   await followBookLink(page, contribute, 'choose a Book');
-  await page.getByRole('main').getByRole('combobox').fill(prefix);
-  const choices = page.getByRole('listbox').getByRole('option');
-  await browserExpect(choices).toHaveCount(1, { timeout: 30_000 });
-  await browserExpect(choices).toContainText(book.label);
-  await choices.click();
+  const choices = await chooseBooks(page, stack, prefix);
+  const peers = [book.id, namesake.id];
+  const choice = (id: string) => choices.filter({ has: page.getByText(shortenIdentifier(id, peers), { exact: true }) });
+  for (const work of [book, namesake]) {
+    await browserExpect(choice(work.id)).toBeVisible();
+    await browserExpect(choice(work.id)).toContainText(work.label);
+  }
+  await choice(book.id).click();
   await browserExpect(page).toHaveURL(
     new URL(`/en/catalogue/publication?work=${book.id}&isbn=${isbn}`, stack.web).href,
   );

@@ -7,10 +7,11 @@ import { PROBLEMS } from '../../../../services/kernel/src/http/problem-error.ts'
 import { readWebTestSelectionContext, webTestNamePatterns } from '../../scripts/selection.ts';
 import { SESSION_COOKIE } from '../../src/session/cookies.ts';
 import {
+  assertPrivateBookState,
   assertShelfPage,
-  exactShelfRow,
   exactType,
   followBookLink,
+  openBooksCatalogue,
   pageReady,
   problemCode,
 } from './book-catalogue-browser.ts';
@@ -90,6 +91,7 @@ nativeTest(
     await browserExpect(books.locator('[data-slot="book-catalogue"]')).toBeVisible();
     expect(new URL(books.url()).origin).toBe(origin);
     expect(new URL(books.url()).pathname).toBe('/en/books');
+    await openBooksCatalogue(books, stack.web);
 
     const { accountId } = await stack.authPersona('alice');
     await stack.syncKernelRequests();
@@ -132,9 +134,7 @@ nativeTest(
       await assertShelfPage(shelf, book.type);
       expect(new URL(shelf.url()).origin).toBe(origin);
       phase = 'checking exact planned Book';
-      const row = exactShelfRow(shelf, book);
-      await browserExpect(row.getByRole('link', { name: book.label, exact: true })).toBeVisible();
-      await browserExpect(row.getByText(bookPlanned.label, { exact: true })).toBeVisible();
+      await assertPrivateBookState(shelf, book, bookPlanned);
       phase = 'checking SSR and mounted native request';
       expect(browserResponses.some(({ boundary, status }) => boundary === 'document' && status === 200)).toBe(true);
       passed = true;
@@ -250,10 +250,7 @@ if (shelfReturnOnly) {
       expect(auth.pageAppProcess(), 'Auth UI retired after returning Alice to her shelf').toBeUndefined();
       await pageReady(alicePage, 'Alice’s exact Book shelf');
       await assertShelfPage(alicePage, 'schema:Book');
-      const row = exactShelfRow(alicePage, book);
-      const link = row.getByRole('link', { name: book.label, exact: true });
-      await browserExpect(link).toBeVisible();
-      await browserExpect(row.getByText(bookPlanned.label, { exact: true })).toBeVisible();
+      const link = await assertPrivateBookState(alicePage, book, bookPlanned);
       const href = await link.getAttribute('href');
       if (!href) throw new Error('Alice’s exact Book shelf row did not link to the public Book');
       await alice.context.close();

@@ -21,6 +21,7 @@ import { startNativeBookStack } from './book-stack.ts';
 import { type NativeWebStack } from './stack.ts';
 import { readSubjectPublicationFrontier } from './subject-publication-observation.ts';
 import { BookColdSearchTimeoutError } from './book-catalogue-acceptance.ts';
+import { createSubject as createCatalogueSubject, type NativeCatalogueSubject } from './catalogue-relations-fixture.ts';
 
 export type BookCatalogueType = 'schema:Book' | 'schema:BookSeries' | 'bf:Instance';
 export type BookCatalogueIdentity = {
@@ -31,7 +32,10 @@ export type BookCatalogueIdentity = {
 };
 type BookSearchIdentity = Pick<BookCatalogueIdentity, 'id' | 'label' | 'type'>;
 
-type NativeSearchRequest = Parameters<KernelClient['subjects']['$search']['post']>[0];
+type NativeSearchRequest = Extract<
+  Parameters<KernelClient['subjects']['$search']['post']>[0],
+  { representation?: never; geoClusters?: never }
+>;
 type NativeSearchPage = Extract<
   NonNullable<Awaited<ReturnType<KernelClient['subjects']['$search']['post']>>['data']>,
   { subjects: unknown }
@@ -65,7 +69,8 @@ export type BookCatalogueJourneyFixture = {
   stack: NativeWebStack;
   auth: NativeAuthStack;
   marker: string;
-  subjects: Record<'series' | 'book' | 'edition', BookCatalogueIdentity>;
+  subjects: Record<'series' | 'book' | 'namesake' | 'edition', BookCatalogueIdentity>;
+  authors: Record<'book' | 'namesake', NativeCatalogueSubject>;
   states: {
     bookPlanned: NativeState;
     bookCompleted: NativeState;
@@ -284,7 +289,7 @@ export function createBookCatalogueEdition(
 export async function readCreatedSubject(
   stack: Pick<NativeWebStack, 'kernel'>,
   expected: BookCatalogueIdentity,
-  relation?: { property: string; target: string },
+  ...relations: { property: string; target: string }[]
 ): Promise<void> {
   const path = `/v1/subjects/${encodeURIComponent(expected.id)}`;
   const relationDeadline = performance.now() + 60_000;
@@ -301,16 +306,17 @@ export async function readCreatedSubject(
     }>(await stack.kernel(path), 200, `GET ${path}`));
     if (subject.id !== expected.id || subject.type !== expected.type || subject.labels.en !== expected.label)
       throw new Error(`GET ${path} returned a different fixture identity`);
-    if (
-      !relation ||
-      subject.statements[relation.property]?.some(
-        (statement) => statement.value.type === 'value' && statement.value.content === relation.target,
-      )
-    )
-      break;
+    const { statements } = subject;
+    const missing = relations.find(
+      ({ property, target }) =>
+        !statements[property]?.some(
+          (statement) => statement.value.type === 'value' && statement.value.content === target,
+        ),
+    );
+    if (!missing) break;
     // A new Subject can be public before the durable worker has projected its relations.
     if (performance.now() >= relationDeadline)
-      throw new Error(`GET ${path} omitted ${relation.property} to ${relation.target} after waiting 60000ms`);
+      throw new Error(`GET ${path} omitted ${missing.property} to ${missing.target} after waiting 60000ms`);
     await Bun.sleep(250);
   }
   if (expected.type === 'bf:Instance') {
@@ -365,8 +371,9 @@ function releasedState(
     if (required) throw new Error(`GET /v1/definitions/releases: released ${type} has no personal Library profile`);
     return undefined;
   }
-  const states = release.release.libraryProfiles[profileId]?.entryStateSet?.states ?? [];
-  const state = states.find((candidate) => candidate.role === role);
+  const profile = release.release.libraryProfiles[profileId];
+  if (!required && profile && profile.entryStateSet === undefined) return undefined;
+  const state = profile?.entryStateSet?.states.find((candidate) => candidate.role === role);
   if (!state)
     throw new Error(`GET /v1/definitions/releases: ${type} Library profile ${profileId} has no ${role} state`);
   const label = state.labels.en;
@@ -587,44 +594,101 @@ async function readSearchFailureSnapshot(stack: NativeWebStack, expected: readon
   }
 }
 
+function groupedEditionSearch(edition: BookSearchIdentity, workId: string) {
+  const previous = new Map<string, string>();
+  let changes = 0;
+  return {
+    edition,
+    workId,
+    observe(
+      stage: 'grouped-title' | 'typed-edition',
+      sample: { status: number; count: number; present: number; exact: number },
+    ) {
+      // Bits follow the anonymous readbacks: Series, chosen Book, namesake Book, Edition.
+      const key = JSON.stringify(sample);
+      if (previous.get(stage) === key || changes >= 12) return;
+      changes++;
+      previous.set(stage, key);
+      console.info(
+        'book-search-timing',
+        JSON.stringify({ stage, atMs: performance.timeOrigin + performance.now(), ...sample }),
+      );
+    },
+  };
+}
+
+type GroupedEdition = ReturnType<typeof groupedEditionSearch>;
+
 async function readNativeSearch(
   stack: NativeWebStack,
   input: NativeSearchRequest,
   expected: readonly BookSearchIdentity[],
+  deadline: number,
+  grouped?: GroupedEdition,
 ): Promise<{ page?: NativeSearchPage; last: string }> {
-  const response = await stack.kernel('/v1/subjects:search', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  const text = await response.text();
-  const last = `HTTP ${response.status}: ${text.slice(0, 400)}`;
-  if (response.status === 200) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch (error) {
-      throw new Error(`POST /v1/subjects:search returned invalid JSON: ${text.slice(0, 400)}`, { cause: error });
+  async function read(request: NativeSearchRequest, stage: 'grouped-title' | 'typed-edition') {
+    const response = await stack.kernel('/v1/subjects:search', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const text = await response.text();
+    let page: NativeSearchPage | undefined;
+    if (response.status === 200) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch (error) {
+        throw new Error('POST /v1/subjects:search returned invalid JSON', { cause: error });
+      }
+      if (!isSearchPage(parsed)) throw new Error('POST /v1/subjects:search returned an invalid catalogue response');
+      page = parsed;
     }
-    if (!isSearchPage(parsed))
-      throw new Error(`POST /v1/subjects:search returned an invalid default response: ${text.slice(0, 400)}`);
-    const found = searchSubjectMap(parsed);
-    if (
-      expected.every((subject) => {
-        const hit = found.get(subject.id);
-        return hit?.type === subject.type && hit.labels.en === subject.label;
-      })
-    ) {
-      return { page: parsed, last };
+    const found = page ? searchSubjectMap(page) : new Map<string, NativeSearchSubject>();
+    const exact = new Set<string>();
+    const sample = { status: response.status, count: page?.subjects.length ?? 0, present: 0, exact: 0 };
+    for (const [index, subject] of expected.entries()) {
+      const hit = found.get(subject.id);
+      if (!hit) continue;
+      sample.present |= 1 << index;
+      if (hit.type !== subject.type || hit.labels.en !== subject.label) continue;
+      exact.add(subject.id);
+      sample.exact |= 1 << index;
     }
+    grouped?.observe(stage, sample);
+    const last = grouped ? stage + ' ' + JSON.stringify(sample) : 'HTTP ' + response.status + ': ' + text.slice(0, 400);
+    return { page, last, found, exact };
   }
-  return { last };
+
+  // Ordinary relevance groups the linked Edition under its matching Work. Its own
+  // Type search must independently resolve the same Edition before this poll can pass.
+  const title = await read(input, 'grouped-title');
+  const listed = expected.every(({ id }) => (id === grouped?.edition.id ? !title.found.has(id) : title.exact.has(id)));
+  if (!title.page || !listed || (grouped && performance.now() >= deadline)) return { last: title.last };
+  if (grouped) {
+    const scoped = await read(
+      {
+        ...input,
+        filter: { type: { in: [grouped.edition.type] } },
+        descriptions: true,
+        limit: 20,
+      },
+      'typed-edition',
+    );
+    if (!scoped.exact.has(grouped.edition.id)) return { last: title.last + ', ' + scoped.last };
+    const parents = scoped.found.get(grouped.edition.id)?.facts?.['schema:exampleOfWork'];
+    const parent = parents?.[0];
+    if (parents?.length && (parents.length !== 1 || parent?.kind !== 'item' || parent.id !== grouped.workId))
+      throw new Error('Edition Search projected a different Work from the anonymous Edition read');
+  }
+  return { page: title.page, last: title.last };
 }
 
 export async function waitForNativeSearch(
   stack: NativeWebStack,
   marker: string,
   expected: readonly BookSearchIdentity[],
+  grouped?: GroupedEdition,
 ): Promise<NativeSearchPage> {
   const input = { text: marker, languages: ['en'] } satisfies NativeSearchRequest;
   const deadline = performance.now() + 90_000;
@@ -641,8 +705,9 @@ export async function waitForNativeSearch(
         })}`,
       );
     }
-    const observation = await readNativeSearch(stack, input, expected);
+    const observation = await readNativeSearch(stack, input, expected, deadline, grouped);
     last = observation.last;
+    if (grouped && performance.now() >= deadline) break;
     if (observation.page) {
       console.info(
         `book-search-timing ${JSON.stringify({
@@ -675,7 +740,11 @@ export async function waitForNativeSearch(
         Promise.allSettled([
           stack.workerLogs(),
           readSearchFailureSnapshot(stack, expected),
-          readSubjectPublicationFrontier(stack, Date.now() + 4_000),
+          readSubjectPublicationFrontier(
+            stack,
+            Date.now() + 4_000,
+            grouped ? expected.filter(({ type }) => type === 'schema:Book').map(({ id }) => id) : [],
+          ),
         ]),
       false,
     );
@@ -686,7 +755,7 @@ export async function waitForNativeSearch(
     workerOutput = `Worker diagnostics unavailable: ${error instanceof Error ? error.message : String(error)}`;
   }
   throw new BookColdSearchTimeoutError(
-    `POST /v1/subjects:search did not return every fixture identity through the installed default Search response within 90000ms; last response ${last}\nSubject Search readiness: ${readiness}\nSubject publication frontier: ${JSON.stringify(frontier ?? null)}\nDurable Search worker output:\n${workerOutput}`,
+    `POST /v1/subjects:search did not resolve every fixture identity through the expected catalogue pages within 90000ms; last response ${last}\nSubject Search readiness: ${readiness}\nSubject publication frontier: ${JSON.stringify(frontier ?? null)}\nDurable Search worker output:\n${workerOutput}`,
   );
 }
 
@@ -695,13 +764,20 @@ async function waitForNativeSearchBeforeSetupDeadline(
   marker: string,
   expected: readonly BookCatalogueIdentity[],
   options: BookCatalogueJourneyOptions,
+  grouped: GroupedEdition,
 ): Promise<NativeSearchPage> {
   const input = { text: marker, languages: ['en'] } satisfies NativeSearchRequest;
   let last = 'no response';
   while (Date.now() < options.setupDeadline) {
     options.signal.throwIfAborted();
     try {
-      const observation = await readNativeSearch(stack, input, expected);
+      const observation = await readNativeSearch(
+        stack,
+        input,
+        expected,
+        options.setupDeadline - performance.timeOrigin,
+        grouped,
+      );
       last = observation.last;
       options.signal.throwIfAborted();
       if (Date.now() >= options.setupDeadline) break;
@@ -780,20 +856,31 @@ export async function startBookCatalogueJourneyFixture(
       `${prefix}: Greywater Lanterns`,
       'Three original books follow the keepers who mark fog channels around Greywater Sound.',
     );
-    const book = await createSubject(
-      stack,
-      marker,
-      'schema:Book',
-      `${prefix}: The Last Ferry`,
-      'On the last ferry to Gull Lantern, Mara finds a map written in the margin of an ordinary atlas.',
-      {
-        relations: {
-          'wdt:P179': [relation('wdt:P179', series.id, `https://example.org/native-book-catalogue/${marker}/series`)],
+    const createBook = (author?: NativeCatalogueSubject) =>
+      createSubject(
+        stack,
+        marker,
+        'schema:Book',
+        `${prefix}: The Last Ferry`,
+        'On the last ferry to Gull Lantern, Mara finds a map written in the margin of an ordinary atlas.',
+        {
+          relations: {
+            'wdt:P179': [relation('wdt:P179', series.id, `https://example.org/native-book-catalogue/${marker}/series`)],
+            ...(author && {
+              'schema:author': [
+                relation(
+                  'schema:author',
+                  author.id,
+                  `https://example.org/native-book-catalogue/${marker}/author/${author.id}`,
+                ),
+              ],
+            }),
+          },
         },
-      },
-    );
+      );
     if (shelfOnly) {
       // Retain the exact Book seed, including its Series relation. The first shelf only reads Alice's Book entry.
+      const book = await createBook();
       await readCreatedSubject(stack, book, { property: 'wdt:P179', target: series.id });
       const bookPlanned = releasedState(release, book.type, 'planned', true)!;
       await openLibraryGates(stack);
@@ -802,6 +889,13 @@ export async function startBookCatalogueJourneyFixture(
       auth = await startAuthStack(stack, observeShelfReturn ? { preparedMessages: true, useHeadlessShell: true } : {});
       return { stack, auth, book, bookPlanned, nativeShelf };
     }
+    // The two Works share a title, Series and synopsis. Only the credited author distinguishes the chosen row.
+    const authors = {
+      book: await createCatalogueSubject(stack, 'schema:Person', 'Nora Park'),
+      namesake: await createCatalogueSubject(stack, 'schema:Person', 'Cora Lin'),
+    };
+    const namesake = await createBook(authors.namesake);
+    const book = await createBook(authors.book);
     const edition = await createBookCatalogueEdition(
       stack,
       book.id,
@@ -809,9 +903,15 @@ export async function startBookCatalogueJourneyFixture(
       "A blue paper jacket preserves the author's first printed arrangement of The Last Ferry.",
       marker,
     );
-    const expected = [series, book, edition];
+    const expected = [series, book, namesake, edition];
     await readCreatedSubject(stack, series);
-    await readCreatedSubject(stack, book, { property: 'wdt:P179', target: series.id });
+    await readCreatedSubject(
+      stack,
+      book,
+      { property: 'wdt:P179', target: series.id },
+      { property: 'schema:author', target: authors.book.id },
+    );
+    await readCreatedSubject(stack, namesake, { property: 'schema:author', target: authors.namesake.id });
     await readCreatedSubject(stack, edition, { property: 'schema:exampleOfWork', target: book.id });
     console.info(
       `book-search-timing ${JSON.stringify({
@@ -827,7 +927,7 @@ export async function startBookCatalogueJourneyFixture(
         series: series.id,
         book: book.id,
         edition: edition.id,
-        relations: ['wdt:P179', 'schema:exampleOfWork'],
+        relations: ['wdt:P179', 'schema:author', 'schema:exampleOfWork'],
       }),
     );
 
@@ -841,15 +941,16 @@ export async function startBookCatalogueJourneyFixture(
     if (seriesPlanned) await createLibraryEntry(stack, series, seriesPlanned);
 
     await scope.recordColdSearch({ outcome: 'running' });
+    const grouped = groupedEditionSearch(edition, book.id);
     let search: NativeSearchPage | undefined;
     try {
-      search = await waitForNativeSearch(stack, marker, expected);
+      search = await waitForNativeSearch(stack, marker, expected, grouped);
     } catch (error) {
       await scope.recordColdSearch({ outcome: 'failed', error });
       scope.signal.throwIfAborted();
     }
     if (search === undefined) {
-      search = await waitForNativeSearchBeforeSetupDeadline(stack, marker, expected, scope);
+      search = await waitForNativeSearchBeforeSetupDeadline(stack, marker, expected, scope, grouped);
     } else await scope.recordColdSearch({ outcome: 'passed' });
     const nativeShelf = await readPlannedBookShelf(stack, book, bookPlanned);
     auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
@@ -860,11 +961,12 @@ export async function startBookCatalogueJourneyFixture(
         directBookShelfStatus: nativeShelf.status,
         definitions: active.digest,
         defaultSearchStatus: 200,
-        defaultSearchIdentities: expected.map(({ id, type, label }) => ({ id, type, label })),
+        defaultSearchIdentities: [series.type, book.type, namesake.type],
+        typedEdition: edition.type,
         releasedLibraryStates: {
           book: { planned: bookPlanned, completed: bookCompleted },
           edition: editionPlanned,
-          series: seriesPlanned ?? 'no personal Library profile in this release',
+          series: seriesPlanned ?? 'no Series reading state in this release',
         },
         searchContainer: searchContainer?.container ?? 'shared OPENSEARCH_URL',
       }),
@@ -873,7 +975,8 @@ export async function startBookCatalogueJourneyFixture(
       stack,
       auth,
       marker,
-      subjects: { series, book, edition },
+      subjects: { series, book, namesake, edition },
+      authors,
       states: { bookPlanned, bookCompleted, editionPlanned, ...(seriesPlanned ? { seriesPlanned } : {}) },
       initialBookEntry,
       search,

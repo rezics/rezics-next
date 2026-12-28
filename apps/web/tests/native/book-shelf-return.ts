@@ -3,6 +3,7 @@ import type { Response } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
 import type { NativeAuthStack } from './auth-stack.ts';
 import {
+  assertPrivateBookState,
   assertShelfPage,
   bookCatalogueStage as stage,
   exactShelfRow,
@@ -198,9 +199,7 @@ export async function assertBookShelfSignInReturn(
       await sessionPage.close();
     }
     phase = 'mounted Bob entry and Alice exclusion';
-    const row = exactShelfRow(bobPage, bobBook);
-    await browserExpect(row.getByRole('link', { name: bobBook.label, exact: true })).toBeVisible();
-    await browserExpect(row.getByText(bookPlanned.label, { exact: true })).toBeVisible();
+    await assertPrivateBookState(bobPage, bobBook, bookPlanned);
     await browserExpect(bobPage.getByRole('main')).not.toContainText(aliceBook.label);
     await browserExpect(exactShelfRow(bobPage, aliceBook)).toHaveCount(0);
     phase = 'native current shelf observation';

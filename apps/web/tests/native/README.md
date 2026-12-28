@@ -358,27 +358,34 @@ milliseconds. Interpret these as observations on the chosen host, with its curre
 
 ## Book catalogue discovery and shelves
 
-Fixture source revision: `d4e0b8ee26760c93f7456d866e4ef54c884850d7`.
+Run [W36](./book-catalogue-journey.host.test.ts) with the [independent host command](../../../../docs/areas/web/walk-evidence.md#independent-host-suites).
+The [fixture](./book-catalogue-journey-fixture.ts) expects two Books with the same title and their Series
+on the first grouped Search page. A separate Edition query must find the selected Work’s linked Edition.
+In the browser, verify both public author links, the selected reader and each shelf by type. Confirm the
+private status change with a separate Library read.
+[ISBN return](./book-isbn-return.ts) and [anonymous and second-reader access](./book-shelf-return.ts)
+exercise separate boundaries.
 
-Focused command:
+Keep the cold Search and browser outcomes separate. The execution checkout writes both to
+`.temp/book-catalogue-journey/verdicts.json`. Retain the revision, inputs, host receipt, reached
+steps and limits in the [private journal](../../../../docs/development/checks/evidence.md#evidence-and-repair)
+indexed by the primary checkout’s `.temp/verification/README.md`.
+[Web release qualification](../../../../docs/development/verification.md#web-release-qualification)
+requires its own evidence.
 
-```sh
-cd apps/web && bun scripts/focused.ts --private-network -- bun test tests/native/book-catalogue-journey.host.test.ts
-```
-
-To isolate the first signed-in Book shelf visit, run from the repository root on the selected candidate:
+Run the first signed-in Book shelf visit from the repository root on the selected candidate.
 
 ```sh
 bun apps/web/scripts/check.ts --host tests/native/book-shelf-boundary.host.test.ts
 ```
 
-This selection keeps the same Book seed, Alice's native sorted shelf read, the real Auth return to `/en/books`,
-and the first shelf link. It checks the exact planned Book row after the shelf hydrates. The private JSON at
+This selection seeds one Book in a Series. Alice returns from Auth to `/en/books`, opens Catalogue,
+and follows the Book shelf link. Check the planned row against her native sorted shelf read. The private JSON at
 `.temp/book-shelf-boundary/evidence.json` on the execution host records the shelf document and any observed
 server-function statuses, browser session evidence, and the corresponding native Kernel reads. A failed shelf
 assertion also records bounded browser and Worker diagnostics.
 
-To isolate the signed-out return to the typed Book shelf after Alice's signed-in and anonymous boundaries:
+Use the second selection to check the sign-in return to the Book shelf after Alice’s visit and an anonymous read.
 
 ```sh
 bun apps/web/scripts/check.ts --host tests/native/book-shelf-boundary.host.test.ts \
@@ -387,9 +394,3 @@ bun apps/web/scripts/check.ts --host tests/native/book-shelf-boundary.host.test.
 
 This selection uses the real Auth return and the same final shelf assertions as the full journey. The stage log
 records the mounted request's exact query, observed actor and returned Book row, including on assertion failure.
-
-Evidence status: the worker authored the native fixture and mounted journey but did not execute it. No browser or
-native outcome is claimed here. The controller must run this command on a containing candidate and record the
-fixture's actual Search identities, localized Books and type-filtered visits, literary reader identities, shelf
-command, independent Library readback, sign-in return and public authorization boundary. This record is separate
-from the existing Studio publication scenarios above.
