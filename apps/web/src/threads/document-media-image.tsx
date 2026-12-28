@@ -5,7 +5,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { documentImageSrc } from '../media/manuscript';
 import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
-import { DocumentImageGallery, DocumentImageInspector, type DocumentImageTile } from './document-image-inspector';
+import { DocumentImageInspector, type DocumentImageTile } from './document-image-inspector';
+import { DocumentImageGallery } from './document-image-gallery';
 import type { DocumentImageOccurrence } from '@rezics/editor/reader';
 
 type DocumentImageProps = {
