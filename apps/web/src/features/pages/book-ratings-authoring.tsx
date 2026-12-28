@@ -5,12 +5,12 @@ import { CoverRatingContext } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { suppliedRatingSources } from './subject-ratings';
 import {
-  RatingControlContext,
   RatingSourceStatus,
   RatingsContext,
   RatingsPreviewContext,
   RatingsRecoveryContext,
 } from './subject-ratings-view';
+import { RatingControlContext } from './rating-control-context';
 
 export const SubjectRatingContext = createContext<ReactNode>(null);
 

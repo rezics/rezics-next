@@ -14,8 +14,8 @@ import type { RatingControlState } from '../src/features/pages/rating-control';
 const { GLOBAL, QUESTION, preparedRatingReader, readOwnRating } = await import('../src/features/pages/subject-ratings');
 const { applyOptimisticRatingChange, RatingControlView } = await import('../src/features/pages/rating-control');
 const { RatingRecoveryView } = await import('../src/ratings/answer-recovery');
-const { RatingsSection, RatingsContext, RatingControlContext } =
-  await import('../src/features/pages/subject-ratings-view');
+const { RatingsSection, RatingsContext } = await import('../src/features/pages/subject-ratings-view');
+const { RatingControlContext } = await import('../src/features/pages/rating-control-context');
 const { WorkRatings } = await import('../src/features/pages/work-ratings');
 const { subjectOwnRatingQuery, subjectRatingQuery } = await import('../src/features/pages/subject-queries');
 const { m } = await import('../src/paraglide/messages.js');

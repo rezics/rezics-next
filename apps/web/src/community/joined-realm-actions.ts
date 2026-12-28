@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
-import { readHomeRealm, type HomeRealm, type HomeRealmRequest } from '../features/pages/home-feed-realms';
+import { readHomeRealm, type HomeRealm, type HomeRealmRequest } from '../features/pages/realm-lookup';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
@@ -12,7 +12,7 @@ import {
   validateReviewReaderExpectation,
   type ReviewReaderExpectation,
   type ReviewReaderProvenance,
-} from '../subject/write-review-lifetime';
+} from '../subject/review-reader';
 import { loadRealmMembership } from './realm-page-model';
 
 export type JoinedRealm = Pick<HomeRealm, 'realmId' | 'title' | 'address'>;

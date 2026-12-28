@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import type { HomeRealmRequest } from '../features/pages/home-feed-realms';
+import type { HomeRealmRequest } from '../features/pages/realm-lookup';
 import { m } from '../paraglide/messages.js';
 import type { JoinedRealm, JoinedRealmResult } from './joined-realm-actions';
 import { realmPickerQuery } from './realm-picker';

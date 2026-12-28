@@ -289,15 +289,18 @@ export async function suggestionResponse(
         return invalidEntityRead();
       const { kernelClient, requestLocale } = await import('../kernel/client.ts');
       const { readRelease } = await import('../subject/definitions.ts');
-      const { readPickerMatches } = await import('./picker-reads');
       const locale = searchParams.get('locale') ?? requestLocale(request) ?? 'en';
       const parameters = suggestionParameters(id ?? searchParams.get('q')!, searchParams, locale);
-      const page = await readPickerMatches(
-        kernelClient(locale, viewerCredential(request) ?? undefined),
-        parameters,
-        { locale, signal: request.signal, id: id?.toLowerCase(), cursor: cursor ?? undefined },
-        readRelease,
-      );
+      const client = kernelClient(locale, viewerCredential(request) ?? undefined);
+      const signal = request.signal;
+      const page =
+        id !== null
+          ? await (
+              await import('../subject/picker-point')
+            ).readPickerPoint(client, parameters, { locale, signal, id: id.toLowerCase() }, readRelease)
+          : await (
+              await import('./picker-reads')
+            ).readPickerMatches(client, parameters, { signal, cursor: cursor ?? undefined }, readRelease);
       return privateNoStore(Response.json(page));
     }
     if (searchParams.has('picker') && (conceptIds.length || entityIds.length))

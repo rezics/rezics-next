@@ -10,12 +10,11 @@ import { m } from '../../paraglide/messages.js';
 import { ratingCounts } from './rating-counts';
 import { WorkRatingSummary } from './work-rating-summary';
 import { WorkQuestionAnswer } from './work-question-answer';
-import { workQuestionTarget } from './work-question-vote';
+import { workQuestionTarget } from './work-question-domain';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
 import { useWorkRatingSources, type WorkRatingSource, type WorkRatingVisit } from './work-rating-sources';
 import {
-  RatingControlContext,
   RatingEvidence,
   useRatingNavigation,
   RatingSourceStatus,
@@ -23,6 +22,7 @@ import {
   RatingsPreviewContext,
   RatingsRecoveryContext,
 } from './subject-ratings-view';
+import { RatingControlContext } from './rating-control-context';
 import {
   GLOBAL,
   QUESTION,

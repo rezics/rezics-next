@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { loadRealmDiscovery } from '../../community/realm-discovery/source';
 import { isPublicationScopeId } from '../../threads/publication-scope';
-import { readHomeRealm } from './home-feed-realms';
+import { readHomeRealm } from './realm-lookup';
 
 export const connectChoicesPath = '/api/connect/choices';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
