@@ -3,7 +3,8 @@
 [Current contract](../../knowledge/research-table.md#change-several-statuses)
 
 **Use the local research table when one reader can identify the records to change.**
-A footnote cites two ships’ logs. Three sources have the title *The crossing*.
+A footnote cites two ships’ logs. Three sources have the title
+*The crossing from the islands to the mainland*.
 One is a diary that the author has yet to read. Marking every search result as
 cited would misrepresent the diary. Moving one card at a time also has a cost.
 If page two contains just the second log and the board shows unread sources,

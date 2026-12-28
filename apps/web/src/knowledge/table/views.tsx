@@ -32,12 +32,14 @@ export function StudyViews({
         <div className="min-w-0">
           <button
             type="button"
-            className={`${knowledgeActionLink} gap-1.5 text-start font-medium no-underline hover:underline`}
+            className={`${knowledgeActionLink} text-start font-medium no-underline hover:underline`}
             data-study={row.id}
             onClick={() => edit(row)}
           >
-            <span className="text-xs font-normal text-muted-foreground">#{row.id}</span>
-            <bdi className="min-w-0">{row.title}</bdi>
+            <span className="min-w-0">
+              <span className="text-xs font-normal whitespace-nowrap text-muted-foreground">#{row.id}</span>{' '}
+              <bdi>{row.title}</bdi>
+            </span>
           </button>
           {row.reference && (
             <p className="flex items-center gap-1 text-xs font-medium">

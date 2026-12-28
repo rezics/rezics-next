@@ -373,7 +373,7 @@ export const UnreadLogs: Story = {
     docs: {
       description: {
         story:
-          'Select The crossing #13, then switch to Board and select #14 on page two. Review a change to Cited. Keep the file with the private reference, undo and check both logs again. Leave #1 untouched.',
+          'Compare three sources with the same title. Select #13, then switch to Board and select #14 on page two. Review a change to Cited. Keep the file with the private reference, undo and check both logs again. Leave #1 untouched.',
       },
     },
   },
@@ -386,7 +386,7 @@ export const UnreadLogs: Story = {
     ];
     table.rows = table.rows.map((row) => ({
       ...row,
-      title: row.id === 1 ? 'The crossing' : row.title,
+      title: [1, 13, 14].includes(row.id) ? 'The crossing from the islands to the mainland' : row.title,
       status: row.id === 3 ? 'reading' : 'queue',
     }));
     const copy = tableCopy[getLocale()];
