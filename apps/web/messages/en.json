@@ -3759,6 +3759,8 @@
   "conversation_jump_reply": "Go to reply editor",
   "conversation_local_preview": "Preview on this device",
   "conversation_lookup_changed": "This draft changed. Return to Private drafts and search again.",
+  "conversation_lookup_choose": "Choose a passage from another draft.",
+  "conversation_lookup_compare": "Compare passages",
   "conversation_lookup_empty": "No matching visible messages in this draft.",
   "conversation_lookup_scope": "Choose up to three drafts on this page. Search loads only those drafts and checks visible text on all their branches.",
   "conversation_lookup_title": "Find in messages",

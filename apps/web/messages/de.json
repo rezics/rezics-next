@@ -3759,6 +3759,8 @@
   "conversation_jump_reply": "Zum Antworteditor",
   "conversation_local_preview": "Vorschau auf diesem Gerät",
   "conversation_lookup_changed": "Dieser Entwurf hat sich geändert. Kehre zu den privaten Entwürfen zurück und suche erneut.",
+  "conversation_lookup_choose": "Wähle eine Passage aus einem anderen Entwurf.",
+  "conversation_lookup_compare": "Passagen vergleichen",
   "conversation_lookup_empty": "Keine passenden sichtbaren Nachrichten in diesem Entwurf.",
   "conversation_lookup_scope": "Wähle bis zu drei Entwürfe auf dieser Seite. Die Suche lädt nur diese Entwürfe und prüft den sichtbaren Text in allen Zweigen.",
   "conversation_lookup_title": "In Nachrichten suchen",

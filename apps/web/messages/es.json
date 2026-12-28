@@ -3759,6 +3759,8 @@
   "conversation_jump_reply": "Ir al editor de respuestas",
   "conversation_local_preview": "Vista previa en este dispositivo",
   "conversation_lookup_changed": "Este borrador ha cambiado. Vuelve a los borradores privados y repite la búsqueda.",
+  "conversation_lookup_choose": "Elige un pasaje de otro borrador.",
+  "conversation_lookup_compare": "Comparar pasajes",
   "conversation_lookup_empty": "Ningún mensaje visible de este borrador coincide.",
   "conversation_lookup_scope": "Elige hasta tres borradores de esta página. La búsqueda carga solo esos borradores y revisa el texto visible de todas sus ramas.",
   "conversation_lookup_title": "Buscar en los mensajes",

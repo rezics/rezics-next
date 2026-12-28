@@ -3759,6 +3759,8 @@
   "conversation_jump_reply": "Aller à l’éditeur de réponse",
   "conversation_local_preview": "Aperçu sur cet appareil",
   "conversation_lookup_changed": "Ce brouillon a changé. Retournez aux brouillons privés et relancez la recherche.",
+  "conversation_lookup_choose": "Choisissez un passage dans un autre brouillon.",
+  "conversation_lookup_compare": "Comparer les passages",
   "conversation_lookup_empty": "Aucun message visible ne correspond dans ce brouillon.",
   "conversation_lookup_scope": "Choisissez jusqu’à trois brouillons sur cette page. La recherche charge uniquement ces brouillons et examine le texte visible de toutes leurs branches.",
   "conversation_lookup_title": "Rechercher dans les messages",
