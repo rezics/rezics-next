@@ -26,6 +26,7 @@ type Allocation = HoldKey &
     purpose: string;
     reference: string;
     amount: string;
+    captured: string;
     status: 'protected' | 'captured' | 'released';
   }>;
 type Journal = AssetRow & Readonly<{ transactionId: string; kind: string }>;
@@ -239,7 +240,8 @@ async function auditSnapshot(client: Query, bookId: string, limit: number) {
       client,
       meter,
       ([assetId, accountId, holdId, purpose, reference]) => [
-        `SELECT asset_id AS "assetId", account_id AS "accountId", hold_id AS "holdId", purpose, reference, amount::text, status
+        `SELECT asset_id AS "assetId", account_id AS "accountId", hold_id AS "holdId", purpose, reference,
+                amount::text, captured::text, status
            FROM economy.hold_allocation WHERE book_id = $1
             AND (asset_id, account_id, hold_id, purpose, reference) > ($2, $3::uuid, $4, $5, $6)
           ORDER BY asset_id, account_id, hold_id, purpose, reference LIMIT $7`,
@@ -251,7 +253,13 @@ async function auditSnapshot(client: Query, bookId: string, limit: number) {
       const key = holdKey(row);
       const { assetId, accountId, holdId } = row;
       const totals = allocations.get(key) ?? { assetId, accountId, holdId, protected: 0n, captured: 0n, released: 0n };
-      totals[row.status] += BigInt(row.amount);
+      const amount = BigInt(row.amount);
+      if (row.status === 'protected') totals.protected += amount;
+      else {
+        const captured = BigInt(row.captured);
+        totals.captured += captured;
+        totals.released += amount - captured;
+      }
       allocations.set(key, totals);
     }
 

@@ -711,11 +711,13 @@
       "paths": [
         "services/kernel/src/economy/asset-sale-contract.ts",
         "services/kernel/src/economy/contract.ts",
+        "services/kernel/src/economy/inference.ts",
         "services/kernel/src/economy/promotion-contract.ts"
       ],
       "publicEntries": [
         "services/kernel/src/economy/asset-sale-contract.ts",
         "services/kernel/src/economy/contract.ts",
+        "services/kernel/src/economy/inference.ts",
         "services/kernel/src/economy/promotion-contract.ts"
       ],
       "allowedDependencies": [],
@@ -769,6 +771,7 @@
         "services/kernel/src/economy/storage/funding-ledger.ts",
         "services/kernel/src/economy/storage/funding-test-rail.ts",
         "services/kernel/src/economy/storage/creator-contract.ts",
+        "services/kernel/src/economy/storage/inference.ts",
         "services/kernel/src/economy/storage/market-reads.ts",
         "services/kernel/src/economy/storage/market-store.ts",
         "services/kernel/src/economy/storage/market-runner.ts",
@@ -1835,6 +1838,8 @@
         "services/kernel/src/economy/inventory-routes.ts",
         "services/kernel/src/economy/spot-routes.ts",
         "services/kernel/src/economy/market-routes.ts",
+        "services/kernel/src/economy/inference-routes.ts",
+        "services/kernel/src/economy/inference-review-routes.ts",
         "services/kernel/src/economy/market-repair-routes.ts",
         "services/kernel/src/economy/test-funding-routes.ts",
         "services/kernel/src/events/**",
@@ -1873,6 +1878,8 @@
         "services/kernel/src/economy/spot-routes.ts",
         "services/kernel/src/economy/auction-routes.ts",
         "services/kernel/src/economy/market-routes.ts",
+        "services/kernel/src/economy/inference-routes.ts",
+        "services/kernel/src/economy/inference-review-routes.ts",
         "services/kernel/src/economy/market-repair-routes.ts",
         "services/kernel/src/economy/test-funding-routes.ts",
         "services/kernel/src/http/problem.ts",

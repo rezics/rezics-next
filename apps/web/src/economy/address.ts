@@ -1,5 +1,6 @@
 export type WalletSearch = {
   shopSubject?: string;
+  usage?: string;
   asset?: string;
   after?: string;
   before?: string;
@@ -92,6 +93,7 @@ export function walletSearch(value: Record<string, unknown>): WalletSearch {
   const { asset, after, before, operation, transaction, intent, shopSubject } = value;
   const walletAsset = isNativeEconomyId(asset) ? asset : undefined;
   return {
+    ...(cursor(value.usage) ? { usage: value.usage } : {}),
     ...(isShopSubject(shopSubject) ? { shopSubject } : {}),
     ...(walletAsset ? { asset: walletAsset } : {}),
     ...(isNativeEconomyId(after) ? { after } : {}),

@@ -263,6 +263,8 @@ export async function developmentWebsiteConfiguration(env?: Record<string, strin
     const config = await phase('catalogue-configuration', () => readConfig(environment));
     const pool = new Pool({ connectionString: config.databaseUrl });
     try {
+      const { bindEconomyInference } = await import('../../kernel/src/composition/economy-inference-binding.ts');
+      const inference = bindEconomyInference(pool, config);
       const economyTestFunding = bindEconomyTestFunding(pool, config, environment.NODE_ENV);
       const { bindAssetShop } = await import('../../kernel/src/composition/asset-shop.ts');
       const assetShop = bindAssetShop(pool, config, environment.NODE_ENV);
@@ -272,6 +274,7 @@ export async function developmentWebsiteConfiguration(env?: Record<string, strin
           pool,
           tokens: config.tokens,
           routeKey: config.routeKey,
+          ...inference,
           ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
           ...(assetShop === undefined ? {} : { assetShop }),
           ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
@@ -855,6 +858,8 @@ export async function assemble(options?: {
         return service.handler(new Request(jwksUrl, init));
       },
     };
+    const { bindEconomyInference } = await import('../../kernel/src/composition/economy-inference-binding.ts');
+    const inference = bindEconomyInference(kernelPool, config);
     const economyTestFunding = bindEconomyTestFunding(kernelPool, config, env.NODE_ENV);
     const { bindAssetShop } = await import('../../kernel/src/composition/asset-shop.ts');
     const assetShop = bindAssetShop(kernelPool, config, env.NODE_ENV);
@@ -862,6 +867,7 @@ export async function assemble(options?: {
       pool: kernelPool,
       tokens: config.tokens,
       routeKey: config.routeKey,
+      ...inference,
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
       ...(assetShop === undefined ? {} : { assetShop }),
       ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),

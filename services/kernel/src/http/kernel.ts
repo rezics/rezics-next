@@ -40,6 +40,9 @@ import { createNativeAchievementProfilePublicationReader } from '../achievement/
 import { payoutRoutes } from '../commerce/payout-routes.ts';
 import { commerceRoutes, type CommerceDependencies } from '../commerce/routes.ts';
 import { buyerPaymentMethodRoutes, type BuyerPaymentMethodsRail } from '../commerce/buyer-payment-method-routes.ts';
+import type { InferenceMeter } from '../economy/inference.ts';
+import { economyInferenceRoutes } from '../economy/inference-routes.ts';
+import { economyInferenceReviewRoutes, type EconomyInferenceReviewPort } from '../economy/inference-review-routes.ts';
 import { economyRoutes } from '../economy/routes.ts';
 import { inventoryBalanceRoutes, inventoryItemRoutes } from '../economy/inventory-routes.ts';
 import { geoRoutes } from '../geo/routes.ts';
@@ -209,6 +212,10 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   buyerPaymentMethods?: BuyerPaymentMethodsRail;
   achievementNode?: string;
   economy?: EconomyWalletPort;
+  inferenceMeter?: InferenceMeter;
+  inferenceHistory?: Pick<InferenceMeter, 'history'>;
+  economyInferenceReview?: EconomyInferenceReviewPort;
+  describeEconomyInference?: true;
   economyInventory?: EconomyInventoryPort;
   describeEconomyInventory?: true;
   geo?: KernelGeoDependencies;
@@ -440,6 +447,11 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     pool: dependencies.pool,
     ...(dependencies.economy === undefined ? {} : { economy: dependencies.economy }),
   });
+  const inferenceHistory = dependencies.inferenceMeter ?? dependencies.inferenceHistory;
+  if (inferenceHistory || dependencies.describeEconomyInference)
+    economyInferenceRoutes(app, dependencies.pool, inferenceHistory);
+  if (dependencies.economyInferenceReview || dependencies.describeEconomyInference)
+    economyInferenceReviewRoutes(app, dependencies.economyInferenceReview);
   // Auth derives the inventory scope from the default mount, including before a book is configured.
   const inventory = { pool: dependencies.pool, cursorKeys: tokens, clock, inventory: dependencies.economyInventory };
   inventoryBalanceRoutes(app, inventory);
@@ -1152,6 +1164,8 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof economySpotRoutes> &
   ReturnType<typeof economyMarketRoutes> &
   ReturnType<typeof economyAuctionRoutes> &
+  ReturnType<typeof economyInferenceRoutes> &
+  ReturnType<typeof economyInferenceReviewRoutes> &
   ReturnType<typeof economyMarketRepairRoutes> &
   ReturnType<typeof economyTestFundingRoutes> &
   ReturnType<typeof assetShopRoutes> &

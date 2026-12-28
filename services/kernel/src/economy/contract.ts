@@ -106,13 +106,14 @@ type WalletKey = Readonly<{ accountId: string; assetId: string }>;
 type WalletCommand = WalletKey & Readonly<{ operationId: string }>;
 type WalletHold = WalletCommand & Readonly<{ holdId: string }>;
 
-export type HoldAllocationPurpose = 'spot_fill' | 'market_trade' | 'withdrawal' | 'prediction_position';
+export type HoldAllocationPurpose = 'spot_fill' | 'market_trade' | 'withdrawal' | 'prediction_position' | 'inference';
 export type HoldAllocationKey = WalletKey &
   Readonly<{ holdId: string; purpose: HoldAllocationPurpose; reference: string }>;
 export type HoldAllocation = Readonly<{
   purpose: HoldAllocationPurpose;
   reference: string;
   amount: string;
+  captured: string;
   status: 'protected' | 'captured' | 'released';
   recipientId: string | null;
   allocatedAt: string;
@@ -248,8 +249,9 @@ export interface EconomyLedger extends EconomyWalletPort {
   releaseAmount(input: WalletHold & Readonly<{ amount: string }>): Promise<EconomyResult<EconomyReceipt>>;
   allocate(input: AllocationCommand & Readonly<{ amount: string }>): Promise<EconomyResult<EconomyReceipt>>;
   readAllocation(input: HoldAllocationKey): Promise<EconomyResult<HoldAllocation>>;
+  /** Inference may settle below the protected amount. A final capture releases the difference. */
   captureAllocation(
-    input: AllocationCommand & Readonly<{ recipientId: string }>,
+    input: AllocationCommand & Readonly<{ recipientId: string; amount?: string }>,
   ): Promise<EconomyResult<EconomyReceipt>>;
   releaseAllocation(input: AllocationCommand): Promise<EconomyResult<EconomyReceipt>>;
   settleSpotFill(input: SpotFillSettlement): Promise<EconomyResult<EconomyReceipt>>;
