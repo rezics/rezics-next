@@ -23,6 +23,7 @@ const draft = (n: number, status: string): CopyDraft => ({
   status,
   location: 'private box',
   source: 'private gift',
+  purchase: null,
   acquiredOn: '2026-10-01',
   disposedOn: null,
   note: 'private note',

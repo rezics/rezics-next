@@ -42,6 +42,18 @@ same selection, even on empty pages. Report `unavailable` rows and say when cove
   `versionSubjectId`. A null `read` cannot establish that a book is unread. A session can
   establish `started` even before a first update. Check `entryKnown` before interpreting
   `planned: false`. A null `started` leaves earlier reading unresolved.
+- Use `purchased` for the owner's answer across all owned copies of the exact book. True means
+  at least one explicit purchase. Null means unknown. Never infer a purchase from possession,
+  source text or payment activity. For a bought book the reader has yet to start, require
+  `purchased: true` and `started: false`.
+
+## Record how the owner got a copy
+
+Use `library_book_holdings` to review the exact copy's `id`, `revision` and private `purchase`.
+With a write grant and the owner's confirmation, send `copyId`, `revision`, a fresh UUID `key`
+and `confirmed: true` to `library_copy_purchase` with `purchase` set to `purchased` or `other`.
+To leave it unanswered, use `library_copy_purchase_clear` without `purchase`. This requires
+`allowDiscard`. Review conflicts again. Retry an uncertain action only with its original key and input.
 
 ## Manage plans and Read next
 

@@ -22,6 +22,7 @@ export async function postCopyForm(client: KernelClient, request: Request, env: 
     revision: Number(data.revision),
     location: data.location ?? null,
     source: data.source ?? null,
+    ...(data.purchase === '' ? { purchase: null } : {}),
     acquiredOn: data.acquiredOn ?? null,
     disposedOn: data.disposedOn ?? null,
     note: data.note ?? null,

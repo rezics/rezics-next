@@ -37,7 +37,7 @@ function library(example: Example): ShelfPort {
     }));
     return {
       subjectId,
-      title: name,
+      title: example === 'next' && (index === 2 || index === 3) ? 'English translation' : name,
       type: 'bf:Instance',
       languages: [language],
       workId: book.id,
@@ -52,11 +52,26 @@ function library(example: Example): ShelfPort {
       started: index === 0,
       read: index === 0,
       owned: index === 0,
+      purchased: index === 0,
       holdings:
         index === 0
           ? [
-              { id: bookId(500), kind: 'physical', kindLabel: 'Physical', kindLabelLanguage: 'en' },
-              { id: bookId(501), kind: 'digital', kindLabel: 'Digital', kindLabelLanguage: 'en' },
+              {
+                id: bookId(500),
+                revision: 1,
+                kind: 'physical',
+                purchase: 'purchased',
+                kindLabel: 'Physical',
+                kindLabelLanguage: 'en',
+              },
+              {
+                id: bookId(501),
+                revision: 1,
+                kind: 'digital',
+                purchase: null,
+                kindLabel: 'Digital',
+                kindLabelLanguage: 'en',
+              },
             ]
           : [],
       sessions: index === 0 ? sessions : [],

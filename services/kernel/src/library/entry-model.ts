@@ -1,4 +1,5 @@
 import type { CopyConditionFacts } from './copy-condition.ts';
+import type { CopyPurchase } from './contract/index.ts';
 
 export type EntryAudience = 'private' | 'public';
 export type EntryState = string;
@@ -52,6 +53,8 @@ export type CopyRow = {
   platformAccount?: string | null;
   location: string | null;
   source: string | null;
+  /** The owner's answer for this exact copy. A source or acquisition date supplies no answer. */
+  purchase: CopyPurchase;
   acquiredOn: string | null;
   disposedOn: string | null;
   note: string | null;
@@ -78,6 +81,7 @@ export type CopyDraft = {
   platformAccount?: string | null;
   location: string | null;
   source: string | null;
+  purchase: CopyPurchase;
   acquiredOn: string | null;
   disposedOn: string | null;
   note: string | null;

@@ -145,7 +145,7 @@ export async function createLibraryProfilesDriver(): Promise<LibraryProfilesDriv
         const copies = (
           await database.query<LibraryProfilesInspection['copies'][number]>(
             `SELECT account_id AS "accountId",copy_id AS id,subject_id AS "subjectId",kind,status,
-          location,source,acquired_on::text AS "acquiredOn",disposed_on::text AS "disposedOn",note,revision,created_at::text AS "createdAt",updated_at::text AS "updatedAt",
+          location,source,purchase,acquired_on::text AS "acquiredOn",disposed_on::text AS "disposedOn",note,revision,created_at::text AS "createdAt",updated_at::text AS "updatedAt",
           transaction_id AS "transactionId",library_profile_pin AS pin FROM library.copy WHERE route=$1 AND account_id=$2 ORDER BY copy_id`,
             args,
           )

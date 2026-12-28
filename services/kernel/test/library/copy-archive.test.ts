@@ -251,6 +251,7 @@ beforeAll(async () => {
           status: 'owned',
           note: '📚'.repeat(1000),
           source: 'gift',
+          ...(i < 2 && { purchase: i === 0 ? 'purchased' : 'other' }),
           acquiredOn: i === 0 ? '2020-02-29' : null,
           disposedOn: null,
         })
@@ -400,8 +401,10 @@ test('actual installed export retains independent holdings, all pins and exact d
       (r) => r.evidence.kind_profile_pin && r.evidence.status_profile_pin && r.evidence.library_profile_pin,
     ),
   ).toBe(true);
-  expect(parsed.holdings.some((r) => r.evidence.acquired_on === '2020-02-29')).toBe(true);
-  expect(parsed.holdings.some((r) => r.evidence.acquired_on === null)).toBe(true);
+  const holdings = parsed.holdings.map(({ evidence }) => evidence);
+  expect(holdings.find((copy) => copy.acquired_on === '2020-02-29')?.purchase).toBe('purchased');
+  expect(holdings.some((copy) => copy.acquired_on === null && copy.purchase === 'other')).toBe(true);
+  expect(holdings.filter((copy) => copy.purchase === null)).toHaveLength(10);
   expect(parsed.progress).toHaveLength(6);
   expect(parsed.progress.filter((r) => r.evidence.section === 'sessions')).toHaveLength(4);
   expect(parsed.progress.every((r) => r.evidence.section !== 'sessions' || r.evidence.subject_id === subjectId)).toBe(
@@ -480,6 +483,12 @@ test('installed final manifest, counts, envelopes and admission bounds are manda
   }, true);
   reject((a) => {
     delete holding(a).disposed_on;
+  }, true);
+  reject((a) => {
+    holding(a).purchase = 'owned';
+  }, true);
+  reject((a) => {
+    delete holding(a).purchase;
   }, true);
   reject((a) => {
     holding(a).note = 'x'.repeat(1001);
@@ -598,6 +607,11 @@ test('private paged inspection, original upload replay, cancellation, expiry and
   expect(firstRows.every((row) => row.resolution === 'unresolved')).toBe(true);
   const last = await json(await send('GET', `${suffix}?after=${first.next}`));
   expect(last.rows).toHaveLength(2);
+  expect([...firstRows, ...archiveInspectionRows(last.rows)]).toMatchObject(
+    artifact.records
+      .filter((row) => row.section === 'holdings')
+      .map(({ copy_id, purchase }) => ({ evidence: { copy_id, purchase } })),
+  );
   expect(last.next).toBeNull();
   expect(await json(await send('POST', suffix + ':cancel'))).toMatchObject({ cancelled: true });
   expect(await json(await send('GET', suffix))).toMatchObject({ state: 'cancelled', holdings: 12 });

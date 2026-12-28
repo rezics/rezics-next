@@ -76,10 +76,29 @@ test('private book reads, plan and queue edits and discards have independent gra
   await expect(writer.agent.call('library_read_next_remove', { ...member, removeNoteConfirmed: true })).rejects.toThrow(
     'disabled',
   );
+  const copy = { ...command, copyId: crypto.randomUUID(), confirmed: true };
+  await expect(writer.agent.call('library_copy_purchase_clear', copy)).rejects.toThrow('disabled');
+  await expect(writer.agent.call('library_copy_purchase', { ...copy, purchase: null })).rejects.toThrow(
+    'Invalid arguments',
+  );
   const discarder = host([], { ...selection, access: 'draft', allowDiscard: true });
   await expect(discarder.agent.call('library_read_next_remove', member)).rejects.toThrow('Invalid arguments');
   await expect(discarder.agent.call('library_book_plan_clear', plan)).rejects.toThrow('Invalid arguments');
   expect([...unselected.sent, ...reader.sent, ...writer.sent, ...discarder.sent]).toHaveLength(0);
+});
+
+test('the reviewed purchase answer changes one field and returns no Copy notes', async () => {
+  const copyId = crypto.randomUUID();
+  const key = crypto.randomUUID();
+  const { agent, sent } = host([json(200, { copy: { id: copyId, revision: 5, purchase: 'other', note: 'private' } })], {
+    topics: ['library'],
+    access: 'draft',
+  });
+  expect(
+    await agent.call('library_copy_purchase', { copyId, revision: 4, purchase: 'other', confirmed: true, key }),
+  ).toEqual({ copyId, revision: 5, purchase: 'other' });
+  expect(await sent[0]!.json()).toEqual({ revision: 4, purchase: 'other' });
+  expect(sent[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(key));
 });
 
 test('a denied queue read keeps private error details inside the host and cannot imply an empty queue', async () => {

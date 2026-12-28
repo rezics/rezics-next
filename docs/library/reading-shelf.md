@@ -34,7 +34,9 @@ Use the [private curated Collection](../../services/kernel/src/library/collectio
 for this account. Creation is lazy. An interrupted first addition can leave an empty queue.
 Retry the original command with its original operands and key, including revision zero for
 that first addition. Confirmed appends create separate [occurrences](collections.md). An
-occurrence can move across a page boundary. Remove only the reviewed occurrence and its note.
+occurrence can move across a page boundary. When titles coincide, compare the full edition
+IDs. The separate occurrence reference distinguishes repeated placements of the same edition.
+Remove only the reviewed occurrence and its note.
 The next read starts at the first page after a change. Recheck a stale queue before editing.
 Collection membership neither requires nor creates a reading status.
 
@@ -60,6 +62,11 @@ describes host grants, confirmation and recovery.
   newly opened one. Positive `read` needs a completed status or session. A negative result
   requires a known status or known absence and exhausted retained history on this Subject.
   An older page can supply positive evidence. These fields say nothing about erased history.
+- Each holding includes its revision and the owner's [purchase answer](copies.md#how-you-got-a-copy).
+  `BookCandidate.purchased` uses the private summary across all owned copies of the exact Subject.
+  An unanswered or unavailable result stays null unless a purchase is confirmed. Require both
+  `purchased === true` and `started === false` to identify a purchased, untouched edition.
+  Use `changeCopyPurchase` only after the owner reviews the specific copy and answer.
 - For additional copies or sessions use `readBookHoldings` or `readBookSessions` with the
   same exact Subject and its own cursor. Never pass the parent cursor into either list.
   The Web counts show a plus sign when a continuation exists and open the filtered record list.

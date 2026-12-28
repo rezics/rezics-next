@@ -5,6 +5,22 @@ different grades, locations and [loans](loans.md). A digital copy can sit alongs
 has its own revision, status and accepted kind. Removing one preserves the others and all independent
 [Library records](records.md).
 
+## How you got a copy
+
+Only the owner can record an acquisition answer. Private Copy reads, including BASIC, return
+`purchase` as `purchased`, `other` or `null` for unanswered. A new Copy defaults to unanswered.
+A revisioned patch keeps an omitted answer and clears it on explicit null. A source, date, price,
+gift description, order or refund never supplies or changes the answer. It grants no entitlement.
+
+On the first owner page of `GET /v1/copies`, request `view=BASIC`, an exact `subjectId`,
+`status=owned` and `purchaseSummary=true` with no other filters. The optional page field
+`purchased` covers every live owned copy of that Subject, even beyond the page. One explicit
+purchase gives true. Otherwise any missing answer gives null. All other cases give false,
+including no owned copies. A different edition cannot supply the answer.
+
+The answer follows its Copy through [export](export.md), [archive review](copy-archive-recovery.md),
+deletion, restore and final erasure. Public pages never receive it.
+
 ## Platform holdings
 
 In Library → Copies, select a work or edition, an admitted kind and a status. A digital or physical copy can

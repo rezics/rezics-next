@@ -3667,6 +3667,7 @@ CREATE TABLE library.copy (
     platform_account text,
     location text,
     source text,
+    purchase text,
     acquired_on date,
     disposed_on date,
     note text,
@@ -3696,6 +3697,7 @@ CREATE TABLE library.copy (
     CONSTRAINT copy_note_check CHECK (((note IS NULL) OR (char_length(note) <= 1000))),
     CONSTRAINT copy_packaging_condition_check CHECK (library.copy_condition_observation_valid(packaging_condition)),
     CONSTRAINT copy_platform_account_check CHECK (((platform_account IS NULL) OR ((platform_id IS NOT NULL) AND (char_length(platform_account) BETWEEN 1 AND 200)))),
+    CONSTRAINT copy_purchase_check CHECK (purchase IN ('purchased', 'other')),
     CONSTRAINT copy_retention_episode CHECK ((((deletion_id IS NULL) AND (deleted_at IS NULL) AND (restore_until IS NULL)) OR ((deletion_id IS NOT NULL) AND (deleted_at IS NOT NULL) AND (restore_until IS NOT NULL) AND (restore_until = (deleted_at + '720:00:00'::interval))))),
     CONSTRAINT copy_revision_check CHECK ((revision >= 1)),
     CONSTRAINT copy_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -6872,6 +6874,8 @@ CREATE INDEX copy_account_subject_created ON library.copy (route, account_id, su
 CREATE INDEX copy_account_subject_kind_created ON library.copy (route, account_id, subject_id, kind, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (kind IS NOT NULL));
 
 CREATE INDEX copy_account_subject_kind_status_created ON library.copy (route, account_id, subject_id, kind, status, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (kind IS NOT NULL));
+
+CREATE INDEX copy_account_subject_purchase ON library.copy (route, account_id, subject_id, purchase) WHERE deletion_id IS NULL AND status = 'owned';
 
 CREATE INDEX copy_account_subject_status_created ON library.copy (route, account_id, subject_id, status, created_at, copy_id) WHERE (deletion_id IS NULL);
 

@@ -23,6 +23,7 @@ import {
   bindCopyCommandOperation,
   consumeCopyCommandAttempt,
   copyDetailReadStatementPlan,
+  copyOwnedPurchaseStatementPlan,
   copyPrivateReadStatementPlan,
   copyRetentionReadStatementPlan,
   copyRetentionRestoreStatementPlan,
@@ -89,6 +90,7 @@ function merged(current: Copy, patch: CopyPatch): CopyChanges {
     status: patch.status ?? current.status,
     location: patch.location === undefined ? current.location : patch.location,
     source: patch.source === undefined ? current.source : patch.source,
+    purchase: patch.purchase === undefined ? current.purchase : patch.purchase,
     acquiredOn: patch.acquiredOn === undefined ? current.acquiredOn : patch.acquiredOn,
     disposedOn: patch.disposedOn === undefined ? current.disposedOn : patch.disposedOn,
     note: patch.note === undefined ? current.note : patch.note,
@@ -191,6 +193,7 @@ export function createNativeCopyPorts(
         const conditionFacts = decodeCopyConditionFacts(mediaCondition, packagingCondition);
         const copy: Copy = {
           ...value,
+          purchase: store.decodeCopyPurchase(value.purchase),
           createdAt: new Date(value.createdAt).toISOString(),
           updatedAt: new Date(value.updatedAt).toISOString(),
           ...(conditionFacts === undefined ? {} : { conditionFacts }),
@@ -383,6 +386,12 @@ export function createNativeCopyPorts(
     encodeCursor: (binding, cursor) => cursors.encode(tokens, binding, cursor),
     page: (tx, route, accountId, page, subjectId, kind, status, location, platformId) =>
       store.pageCopies(tx, route, accountId, page, subjectId, kind, status, location, platformId),
+    async ownedPurchase(tx, route, accountId, subjectId) {
+      const row = await copyOwnedPurchaseStatementPlan({ route, account_id: accountId, subject_id: subjectId }).run(tx);
+      if (!row || typeof row.purchased !== 'boolean' || typeof row.unanswered !== 'boolean')
+        throw new ProblemError('semantic_not_ready');
+      return row.purchased ? true : row.unanswered ? null : false;
+    },
     inventoryValues: readCopyInventoryValues,
     inventory: (values, deadline, languages) =>
       prepareCopyInventory(pool, values, deadline, languages, producers.definitions),

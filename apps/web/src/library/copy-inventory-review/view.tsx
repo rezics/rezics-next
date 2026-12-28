@@ -15,6 +15,7 @@ import { CopyInventoryHistory } from './history';
 import { CopyTextReader, dateText } from './text-reader';
 import type { CopyInventorySelection, RetiredCopy } from './selection';
 import { copyConditionDisplayText, kindAdmitsCondition } from '../copy-condition';
+import { copyPurchaseLabel } from '../copy-purchase';
 import type { CopyConditionDisplay } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 
@@ -86,6 +87,7 @@ function ReceivedCopy({
       | 'platformAccount'
       | 'location'
       | 'source'
+      | 'purchase'
       | 'note'
       | 'acquiredOn'
       | 'disposedOn',
@@ -200,6 +202,9 @@ function ReceivedCopy({
               collapseLabel={m.library_copy_note_reader_collapse_source()}
             />
           )}
+        </Fact>
+        <Fact label={m.library_copy_purchase()} different={different('purchase')}>
+          {copy.purchase ? copyPurchaseLabel(copy.purchase) : null}
         </Fact>
         <Fact label={m.library_copy_acquired()} different={different('acquiredOn')}>
           {copy.acquiredOn === null ? null : <time dateTime={copy.acquiredOn}>{dateText(copy.acquiredOn)}</time>}

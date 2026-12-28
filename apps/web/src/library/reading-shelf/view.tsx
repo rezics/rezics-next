@@ -218,7 +218,7 @@ function Books({
   );
 }
 
-type Moving = { memberId: string; label: string; revision: number };
+type Moving = { memberId: string; title: string; label: string; revision: number };
 function Queue({
   page,
   controls,
@@ -234,6 +234,11 @@ function Queue({
   const { can, visit, locked, send } = controls;
   const { revision } = page;
   const changed = moving && moving.revision !== revision;
+  const rows = page.members.map((member) => {
+    const book = page.books.find((item) => item.subjectId === member.subjectId);
+    const title = book ? titleOf(book) : member.title || m.library_subject_unavailable();
+    return { member, book, title };
+  });
   function move(after?: string | null) {
     if (!moving || changed || locked || !page.move) return;
     send({
@@ -275,17 +280,15 @@ function Queue({
       )}
       {!page.members.length && <p>{m.library_books_next_empty()}</p>}
       <ol className="divide-y">
-        {page.members.map((member, index) => {
-          const book = page.books.find((row) => row.subjectId === member.subjectId);
-          const title = book ? titleOf(book) : member.title || m.library_subject_unavailable();
-          const peers = page.members.filter(
-            (row) => row.title === member.title || (!!member.subjectId && member.subjectId === row.subjectId),
-          );
+        {rows.map(({ member, book, title }, index) => {
+          const collision =
+            rows.some((row) => row.member.id !== member.id && row.title === title) ||
+            (!!moving && moving.memberId !== member.id && moving.title === title);
           const reference = shortenIdentifier(
             member.id,
             page.members.map((row) => row.id),
           );
-          const label = [title, book && languageOf(book), reference].filter(Boolean).join(' · ');
+          const label = [title, book && languageOf(book), member.subjectId, reference].filter(Boolean).join(' · ');
           const actions = (
             <>
               {member.note && (
@@ -299,7 +302,7 @@ function Queue({
                     className="ui-control"
                     disabled={locked}
                     variant="outline"
-                    onClick={() => select({ revision, memberId: member.id, label })}
+                    onClick={() => select({ revision, memberId: member.id, title, label })}
                   >
                     {m.library_books_move()}
                   </Button>
@@ -341,7 +344,8 @@ function Queue({
                 <BookRow
                   book={book}
                   detail={shelfBooksHref(locale, { view: 'books', subjectId: book.subjectId })}
-                  reference={peers.length > 1 ? reference : undefined}
+                  reference={collision ? reference : undefined}
+                  showSubjectId={collision}
                   visit={visit(member.id, index)}
                 >
                   {actions}

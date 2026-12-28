@@ -80,6 +80,7 @@ test('FULL Copies page growth includes 64/512/4096 unrelated Semantic facts and 
               status: 'owned',
               location: null,
               source: null,
+              purchase: null,
               acquired_on: null,
               disposed_on: null,
               note: `unrelated ${ordinal}`,

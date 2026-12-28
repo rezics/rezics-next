@@ -187,6 +187,7 @@ export interface CopyApplicationPorts<N extends CopyNativeTypes> {
     location?: string | null,
     platformId?: string,
   ): Promise<N['copy'][]>;
+  ownedPurchase(tx: N['transaction'], route: number, accountId: string, subjectId: string): Promise<boolean | null>;
   inventoryValues(tx: N['transaction'], route: number, accountId: string): Promise<N['inventoryValues']>;
   inventory(values: N['inventoryValues'], deadline: number, languages: readonly string[]): Promise<N['inventory']>;
 }
@@ -213,7 +214,10 @@ export interface CopyApplication<N extends CopyNativeTypes> {
     languages: readonly string[],
     render: (copy: N['copy'], presentation: N['presentation'], disclosure: { subject: boolean }) => Promise<T>,
   ): Promise<T>;
-  listCopies(actor: LibraryActor, options?: CopyPageOptions): Promise<{ copies: N['copy'][]; next: string | null }>;
+  listCopies(
+    actor: LibraryActor,
+    options?: CopyPageOptions,
+  ): Promise<{ copies: N['copy'][]; next: string | null; purchased?: boolean | null }>;
   listCopiesWithObservation(
     actor: LibraryActor,
     options?: CopyPageOptions,
@@ -224,6 +228,7 @@ export interface CopyApplication<N extends CopyNativeTypes> {
     continuation: { epoch: number; after: readonly string[] } | null;
     accountEpoch: number | null;
     filterOptions: N['inventory'];
+    purchased?: boolean | null;
   }>;
 }
 
