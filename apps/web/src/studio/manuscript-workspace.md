@@ -282,6 +282,10 @@ actual text and the source notes at the end. If you left out chapter 13, check t
 **Change selection** returns to your choices. **Download .txt** requests a private file
 on this device. Closing clears the selection. Neither the outline nor a release changes.
 
+For a [plain text sample](manuscript-contract.md#preview-a-chapter-sample), choose **Chapter sample**.
+Five three-word chapters and a three-word opening give about 18 words in the manuscript and
+15 in the sample. Check the chapter text and estimate before choosing **Download sample .txt**.
+
 For another pass, use [Selection & order](manuscript-contract.md#reuse-a-selection) to save a private
 selection file before closing. After inserting a chapter, reopen the file against a fresh review.
 Check the old and new numbers before accepting. Moving chapters for the copy omits part headings.

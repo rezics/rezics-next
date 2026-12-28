@@ -184,6 +184,7 @@ export function selectManuscript(rows: readonly ReviewRow[], excluded: ReadonlyS
   const older: number[] = [];
   let chapters = 0;
   let words = 0;
+  let chapterWords = 0;
   for (const row of rows) {
     if ('part' in row) {
       if (!excluded.size) selected.push(row);
@@ -208,6 +209,7 @@ export function selectManuscript(rows: readonly ReviewRow[], excluded: ReadonlyS
     selected.push(row);
     if (row.number) {
       chapters++;
+      chapterWords += row.words;
       if (row.older) older.push(row.number);
       const previous = runs.at(-1);
       if (previous && row.number === previous.last + 1) previous.last = row.number;
@@ -216,10 +218,11 @@ export function selectManuscript(rows: readonly ReviewRow[], excluded: ReadonlyS
     words += row.words;
   }
   const ranges = runs.map(({ first, last }) => (first === last ? String(first) : first + '–' + last));
-  return { selected, blocked, chapters, words, older, ranges, subset: !!order || excluded.size > 0 };
+  return { selected, blocked, chapters, words, chapterWords, older, ranges, subset: !!order || excluded.size > 0 };
 }
 
 export const copyBytes = 32 * 1024 * 1024;
+export type ManuscriptTextKind = 'manuscript' | 'sample';
 
 /** One complete UTF-8 file. Keep source notes after the prose so the writer can edit uninterrupted. */
 export function manuscriptFile(
@@ -228,10 +231,27 @@ export function manuscriptFile(
   outline: string,
   options: ExportOptions,
   labels: ManuscriptFormat = englishManuscriptFormat,
+  kind: ManuscriptTextKind = 'manuscript',
 ) {
   const { selected: rows, blocked, subset, chapters: count } = selection;
   if (blocked) throw new ExportStopped(blocked.issue);
-  if (subset && !count) throw new ExportStopped('range');
+  if ((subset || kind === 'sample') && !count) throw new ExportStopped('range');
+  const chapters = subset
+    ? '-selection'
+    : options.range
+      ? '-' + options.range.first + (options.range.first === options.range.last ? '' : '-' + options.range.last)
+      : '';
+  const language = options.language ? '-' + options.language : '';
+  if (kind === 'sample') {
+    const contents: string[] = [];
+    for (const row of rows) {
+      if ('part' in row || !row.number) continue;
+      if (contents.length) contents.push('\n\n');
+      contents.push(row.text);
+    }
+    return textPreview(contents, 'Studio-sample' + chapters + language + '.txt', kind, selection.chapterWords);
+  }
+  if (kind !== 'manuscript') throw new ExportStopped('unsupported');
   const scope = subset ? labels.selected + ' · ' + selection.ranges.join(', ') : copyScope(options, labels);
   const contents = [[title, options.byline, scope].filter(Boolean).join('\n') + '\n'];
   const notes = [labels.credits, labels.structure + ' · ' + outline];
@@ -245,24 +265,27 @@ export function manuscriptFile(
     notes.push([name, row.language ?? labels.unknownLanguage, row.licence, row.revision].join(' · '));
   }
   contents.push('\n\n' + notes.join('\n') + '\n');
-  if (contents.some((part) => !part.isWellFormed() || part.includes('\0'))) throw new ExportStopped('unsupported');
-  const blob = new Blob(contents, { type: 'text/plain;charset=utf-8' });
-  if (blob.size > copyBytes) throw new ExportStopped('limit');
-  const chapters = subset
-    ? '-selection'
-    : options.range
-      ? '-' + options.range.first + (options.range.first === options.range.last ? '' : '-' + options.range.last)
-      : '';
-  const language = options.language ? '-' + options.language : '';
   const name = Array.from(title.replace(/[\p{Cc}\p{Cf}<>:"/\\|?*]/gu, '_').trim())
     .slice(0, 32)
     .join('');
+  const filename =
+    (labels.titleInFilename ? 'Studio-' + name + chapters + language : 'Studio-manuscript' + chapters) +
+    '-' +
+    outline.slice(-8) +
+    '.txt';
+  return textPreview(contents, filename, kind, selection.words);
+}
+
+function textPreview(contents: string[], filename: string, kind: ManuscriptTextKind, words: number) {
+  if (contents.some((part) => !part.isWellFormed() || part.includes('\0'))) throw new ExportStopped('unsupported');
+  const blob = new Blob(contents, { type: 'text/plain;charset=utf-8' });
+  if (blob.size > copyBytes) throw new ExportStopped('limit');
   // Preserve every character of the Blob in order. Keep the notes on their own page and
   // bound the mounted preview even for a document made of one very long paragraph.
   const pages: string[] = [];
   let page = '';
   for (const [index, chunk] of contents.entries()) {
-    if (page && (index === contents.length - 1 || page.length + chunk.length > 6000)) {
+    if (page && ((kind === 'manuscript' && index === contents.length - 1) || page.length + chunk.length > 6000)) {
       pages.push(page);
       page = '';
     }
@@ -276,13 +299,5 @@ export function manuscriptFile(
     page += chunk.slice(start);
   }
   if (page) pages.push(page);
-  return Object.freeze({
-    blob,
-    pages: Object.freeze(pages),
-    filename:
-      (labels.titleInFilename ? 'Studio-' + name + chapters + language : 'Studio-manuscript' + chapters) +
-      '-' +
-      outline.slice(-8) +
-      '.txt',
-  });
+  return Object.freeze({ kind, words, blob, pages: Object.freeze(pages), filename });
 }

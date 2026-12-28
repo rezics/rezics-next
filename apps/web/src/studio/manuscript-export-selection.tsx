@@ -60,7 +60,7 @@ export function ManuscriptSelection({
   const [query, setQuery] = useState('');
   const [shortest, setShortest] = useState(false);
   const [file, setFile] = useState<ManuscriptPreview>();
-  const [output, setOutput] = useState<'text' | 'paper' | 'epub'>('text');
+  const [output, setOutput] = useState<'text' | 'sample' | 'paper' | 'epub'>('text');
   const [epubTitle, setEpubTitle] = useState(title);
   const [previewPage, setPreviewPage] = useState(1);
   const [problem, setProblem] = useState<string>();
@@ -94,7 +94,7 @@ export function ManuscriptSelection({
 
   function preview(kind: typeof output) {
     try {
-      const ready = job.preview(excluded, order);
+      const ready = job.preview(excluded, order, kind === 'sample' ? 'sample' : 'manuscript');
       if (kind === 'paper' && !fitsProof(ready, selected)) {
         setProblem(proofCopy[locale].limit);
         return;
@@ -165,10 +165,12 @@ export function ManuscriptSelection({
       </SelectionOrder>
     );
 
+  const sample = file?.kind === 'sample';
+  const previewLabel = sample ? copy.sample : copy.preview;
   const notices = file && (
     <div className="grid gap-1 text-sm text-muted-foreground">
-      <p>{copy.format}</p>
-      {selected.some((row) => 'media' in row && row.media) && <p>{copy.media}</p>}
+      <p>{sample ? copy.sampleHelp : copy.format}</p>
+      {selected.some((row) => 'media' in row && row.media && (!sample || row.number > 0)) && <p>{copy.media}</p>}
       {older.length > 0 && (
         <p className="text-foreground">
           {m.studio_point_manuscript_newer({}, { locale })}{' '}
@@ -183,12 +185,20 @@ export function ManuscriptSelection({
   return (
     <>
       <header className="grid gap-1">
-        <h3 ref={heading} tabIndex={-1} className="work-title scroll-mt-36 text-xl outline-none">
-          <bdi>{title}</bdi>
-        </h3>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+          <h3 ref={heading} tabIndex={-1} className="work-title min-w-0 scroll-mt-36 text-xl outline-none">
+            <bdi>{title}</bdi>
+          </h3>
+          {!file && (
+            <Button type="button" className="ui-control" variant="ghost" onClick={onSettings}>
+              {copy.settings}
+            </Button>
+          )}
+        </div>
         <p role="status" className="tabular-nums">
-          {copy.selected} · {count} / {chapters}
-          {!blocked && !empty && ' · ' + words(selection.words, locale)}
+          {sample ? copy.sample : copy.selected} · {count} / {chapters}
+          {!blocked && !empty && ' · ' + words(file?.words ?? selection.words, locale)}
+          {!file && !blocked && !empty && chapters > 0 && ' (' + copy.withOpening + ')'}
         </p>
         {!file && (
           <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -257,7 +267,7 @@ export function ManuscriptSelection({
                     onClick={() => !busy && onDeliver(file)}
                   >
                     <Download aria-hidden />
-                    {busy ? manuscriptCopy[locale].confirming : copy.download}
+                    {busy ? manuscriptCopy[locale].confirming : sample ? copy.downloadSample : copy.download}
                   </Button>
                   <Button type="button" className="ui-control" variant="outline" disabled={busy} onClick={edit}>
                     {copy.edit}
@@ -268,12 +278,12 @@ export function ManuscriptSelection({
                 </p>
                 {children}
               </div>
-              <section aria-label={copy.preview} className="min-w-0 space-y-2">
+              <section aria-label={previewLabel} className="min-w-0 space-y-2">
                 <CataloguePageNavigation
                   page={previewPage}
                   pages={file.pages.length}
                   onPageChange={setPreviewPage}
-                  labels={{ ...pager, navigation: copy.preview }}
+                  labels={{ ...pager, navigation: previewLabel }}
                 />
                 <pre
                   key={previewPage}
@@ -300,6 +310,17 @@ export function ManuscriptSelection({
                 <FileText aria-hidden />
                 {copy.preview}
               </Button>
+              {chapters > 0 && (
+                <Button
+                  type="button"
+                  className="ui-control"
+                  variant="outline"
+                  disabled={!!blocked || empty}
+                  onClick={() => preview('sample')}
+                >
+                  {copy.sample}
+                </Button>
+              )}
               <Button
                 type="button"
                 className="ui-control"
@@ -322,9 +343,6 @@ export function ManuscriptSelection({
                   {epubCopy[locale].proof}
                 </Button>
               )}
-              <Button type="button" className="ui-control" variant="ghost" onClick={onSettings}>
-                {copy.settings}
-              </Button>
             </div>
             {!chapters && <p>{copy.empty}</p>}
             {empty && <p role="status">{copy.required}</p>}
