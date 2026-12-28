@@ -10,7 +10,7 @@ import type { AccessClient } from '../request/access.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import readRealmHead from '../community/realm-read.sql';
+import { readRealmIdentityAt } from '../community/realm.ts';
 import { InvalidDocumentError, validateContentBody, type ValidatedContentDocument } from './document.ts';
 import { RevisionPreconditionError } from './command-errors.ts';
 import {
@@ -59,8 +59,8 @@ export async function ficSourceAvailable(
 async function protectedRealm(client: AccessClient, id: string, at: string) {
   const route = routeOf(id);
   if (route === null) return;
-  const row = await readRealmHead.run(await partitionReadClient(client, partitionOf(route)), { route, id, at });
-  return row?.visibility === 'protected' ? row.head_revision_id : undefined;
+  const row = await readRealmIdentityAt(await partitionReadClient(client, partitionOf(route)), id, at);
+  return row?.visibility === 'protected' ? row.headRevisionId : undefined;
 }
 
 /** Run inside the existing publication transaction, after current participation and exact ancestry. */
