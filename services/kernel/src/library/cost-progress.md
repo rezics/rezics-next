@@ -246,6 +246,46 @@ and is reclaimed in place or by cancellation/terminal cleanup. Shared erasure cl
 See `test/library/diary.test.ts` and `test/library/diary-continuity.test.ts` for focused scenarios.
 Verify native three-scale behavior and the mounted journey independently.
 
+## Private reading reports
+
+[`GET /v1/libraryReadingReport`](reading-report-routes.ts) requires the signed owner, `reading_progress`
+and `progress_session:list`. Planned and owned pages also require `personal_library` with
+`library_entry:list` and `copy:list` respectively. Score comparison adds `personal_library` and
+`rating:vote`. [Each page](reading-report.ts) repeats admission, account lock, lifecycle, authentication
+epoch, active partition and [owner generation](reading-report-generation.sql) checks in two repeatable-read
+transactions around independent enrichment. Completed reads also verify reported-year coverage.
+The sealed 15-minute cursor binds caller, scopes, options, home epoch, generation and last examined key.
+Restart on stale data. The generation covers Library writes. Catalogue and rating observations are current
+per read and may change across pages.
+
+Use the smallest applicable page limit `k`. Catalogue allows 4 rows, shelf or score comparison 16, titles
+32 and other reads 64. Seek `k + 1` source rows before filtering. A stable population of `n` source rows costs
+`max(1, ceil(n / k))` pages, including pages with no eligible books. Continue to a null cursor.
+
+- [Completed](reading-report-read.sql) seeks `progress_session_reported_year_diary` by reported finish year,
+  then exact start timestamp and session. Check up to eight pinned measures per candidate. Optional repeat
+  classification probes `reading_report_certain` and `reading_report_possible` for another completion of the
+  same stored Subject across years. Overlapping dates can leave the result unknown.
+- [Abandoned](reading-report-abandoned.sql) seeks `reading_report_abandoned` by session across all years.
+- [Planned](reading-report-planned.sql) seeks `entry_pkey` by Subject and resolves the accepted state role.
+- [Owned](reading-report-owned.sql) seeks `copy_live_raw_source` by Subject and copy. Verify the accepted
+  status and carry the last counted Subject across pages.
+
+With matching indexes, charge `O((k + 1) L(N))` owner blocks plus up to `k` distinct shelf release reads.
+[Feedback](reading-report-feedback.sql) batches at most `k` owner keys, including unshared feedback.
+Optional titles batch up to `k` authorized summaries. [Catalogue](reading-report-catalogue.ts) reads at most
+two holders per row, each with Global Subject disclosure, up to five 13-key relation probes, 62 summary
+keys and closing checks. A thirteenth relation withholds that field. Configured
+[publication evidence](../semantic/book-lifecycle.md) can add eight public Subject reads per Work.
+[Scores](reading-report-scores.ts) pair at most 16 direct counted Work votes with ready Global figures
+and recheck both sources.
+
+The private, no-store response is capped at 128 KiB and may contain selected Subject keys, catalogue IDs
+and captions, assessments and feedback codes. It omits journal reflections. No report, navigation row or
+public log is written. The [client](../../../../packages/client/src/reading-report.ts) accumulates groups
+and distinct finish days in memory. Ownership comparisons retain selected keys and optional title review
+retains per-occurrence contributions until the walk is discarded.
+
 ## Session page
 
 - Touches: A snapshot, an admit, a partition-epoch read, and one live keyset on `progress_session_live_page` `(route, account_id, subject_id, started_at, session_id)`. Mutually exclusive first/timestamp/tie `LIMIT` branches fetch at most twice `min(100, s + 1)` candidate rows before the bounded merge. When `s` is 100 and the page is non-empty, a second limit-1 probe runs, because the first fetch is capped at 100. The cursor binds the operation, the account and the subject.

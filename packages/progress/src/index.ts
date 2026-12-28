@@ -4,3 +4,4 @@ export * from './intent.ts';
 export * from './journal.ts';
 export * from './journal-draft.ts';
 export * from './projection.ts';
+export * from './yearly-goal.ts';

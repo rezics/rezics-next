@@ -1,3 +1,12 @@
+import {
+  isYearlyGoalMetric,
+  validYearlyGoalTarget,
+  YEARLY_COMPLETION_GOAL_METRIC,
+  type YearlyGoalMetric,
+} from '@rezics/progress';
+import readTarget from './yearly-goal-read.sql';
+import insertTarget from './yearly-goal-insert.sql';
+import updateTarget from './yearly-goal-update.sql';
 import type { Pool, PoolClient } from 'pg';
 import { readAccount } from './access-port.ts';
 import type { KernelClock } from '../clock.ts';
@@ -16,15 +25,12 @@ import {
   type ReportedYearSummary,
 } from './reported-year-summary.ts';
 
-export const YEARLY_COMPLETION_GOAL_METRIC = 'completed_consumption_occurrences' as const;
-export const YEARLY_COMPLETION_GOAL_TARGET_MIN = 1;
-export const YEARLY_COMPLETION_GOAL_TARGET_MAX = 1000;
 const MAX_REVISION = 9_223_372_036_854_775_807n;
 const CHANGE_EVENT = 'com.rezics.library.yearly-goal.changed.v1';
 
 export type YearlyCompletionGoalChange = Readonly<{
   year: number;
-  metric: typeof YEARLY_COMPLETION_GOAL_METRIC;
+  metric: YearlyGoalMetric;
   target: number | null;
   expectedRevision: string | null;
 }>;
@@ -37,13 +43,14 @@ export type YearlyCompletionGoalTargetRead =
 export type YearlyCompletionGoalRead = Readonly<{
   target: YearlyCompletionGoalTargetRead;
   progress:
+    | Readonly<{ state: 'reading_report' }>
     | Readonly<{ state: 'available'; summary: ReportedYearSummary }>
     | Readonly<{ state: 'unavailable'; reason: 'summary_unavailable' }>;
 }>;
 
 export type YearlyCompletionGoalChangeResult = Readonly<{
   year: number;
-  metric: typeof YEARLY_COMPLETION_GOAL_METRIC;
+  metric: YearlyGoalMetric;
   target: number | null;
   revision: string;
 }>;
@@ -62,11 +69,8 @@ export function validateYearlyCompletionGoalChange(value: unknown): YearlyComple
     !Number.isInteger(value.year) ||
     (value.year as number) < 1 ||
     (value.year as number) > 9999 ||
-    value.metric !== YEARLY_COMPLETION_GOAL_METRIC ||
-    (value.target !== null &&
-      (!Number.isInteger(value.target) ||
-        (value.target as number) < YEARLY_COMPLETION_GOAL_TARGET_MIN ||
-        (value.target as number) > YEARLY_COMPLETION_GOAL_TARGET_MAX)) ||
+    !isYearlyGoalMetric(value.metric) ||
+    (value.target !== null && !validYearlyGoalTarget(value.metric, value.target)) ||
     (value.expectedRevision !== null &&
       (typeof value.expectedRevision !== 'string' || !/^[1-9][0-9]{0,18}$/.test(value.expectedRevision))) ||
     (value.target === null && value.expectedRevision === null)
@@ -90,10 +94,12 @@ export function createYearlyCompletionGoalReads(dependencies: { pool: Pool }) {
     year: number,
     deadline: number,
     signal: AbortSignal | undefined,
+    metric: YearlyGoalMetric,
     includeProgress: boolean,
     deliver: (value: YearlyCompletionGoalRead) => T,
   ): Promise<T> {
-    if (!Number.isInteger(year) || year < 1 || year > 9999) throw new ProblemError('invalid_request');
+    if (!isYearlyGoalMetric(metric) || !Number.isInteger(year) || year < 1 || year > 9999)
+      throw new ProblemError('invalid_request');
     if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
     const owner = { ...actor, scopes: [...actor.scopes] };
     const route = routeOf(owner.accountId);
@@ -127,15 +133,9 @@ export function createYearlyCompletionGoalReads(dependencies: { pool: Pool }) {
         await authorize(client);
         const { partition: home } = await partitionReadClientObservation(client, partitionOf(route));
         alive();
-        let row: { target: number | null; revision: string } | undefined;
+        let row;
         try {
-          row = (
-            await client.query<{ target: number | null; revision: string }>(
-              `SELECT target,revision::text FROM library.yearly_completion_goal
-                   WHERE route=$1 AND account_id=$2 AND year=$3`,
-              [route, owner.accountId, year],
-            )
-          ).rows[0];
+          row = await readTarget.run(client, { route, account_id: owner.accountId, year, metric });
         } catch (error) {
           if (isMissingInstallation(error)) throw new TargetInstallationUnavailableError(home);
           throw error;
@@ -155,7 +155,9 @@ export function createYearlyCompletionGoalReads(dependencies: { pool: Pool }) {
       captured = { target: { state: 'unavailable', reason: 'not_installed' }, home: error.home };
     }
     let progress: YearlyCompletionGoalRead['progress'] = { state: 'unavailable', reason: 'summary_unavailable' };
-    if (includeProgress) {
+    if (metric !== YEARLY_COMPLETION_GOAL_METRIC) {
+      progress = { state: 'reading_report' };
+    } else if (includeProgress) {
       alive();
       try {
         progress = { state: 'available', summary: await summaryReads.summary(owner, year, deadline, signal) };
@@ -203,18 +205,20 @@ export function createYearlyCompletionGoalReads(dependencies: { pool: Pool }) {
       year: number,
       deadline: number,
       signal?: AbortSignal,
+      metric: YearlyGoalMetric = YEARLY_COMPLETION_GOAL_METRIC,
     ): Promise<YearlyCompletionGoalTargetRead> {
-      return read(actor, year, deadline, signal, false, (value) => value.target);
+      return read(actor, year, deadline, signal, metric, false, (value) => value.target);
     },
     /** Delivery is synchronous so HTTP encoding remains inside final admission. */
     read<T = YearlyCompletionGoalRead>(
       actor: Actor,
       year: number,
+      metric: YearlyGoalMetric,
       deadline: number,
       signal?: AbortSignal,
       deliver?: (value: YearlyCompletionGoalRead) => T,
     ): Promise<T> {
-      return read(actor, year, deadline, signal, true, (value) => (deliver ? deliver(value) : (value as T)));
+      return read(actor, year, deadline, signal, metric, true, (value) => (deliver ? deliver(value) : (value as T)));
     },
   };
 }
@@ -230,7 +234,6 @@ export function createYearlyCompletionGoalCommands(dependencies: { pool: Pool; a
   return {
     async change(actor: Actor, input: YearlyCompletionGoalChange, requestKey: string) {
       const value = validateYearlyCompletionGoalChange(input);
-      if (value.target === null && value.expectedRevision === null) throw new ProblemError('invalid_request');
       const route = routeOf(actor.kind === 'account' ? actor.accountId : '');
       if (route === null || actor.kind !== 'account') throw new ProblemError('forbidden');
       return runner.ownAccount(
@@ -242,27 +245,19 @@ export function createYearlyCompletionGoalCommands(dependencies: { pool: Pool; a
           input: value,
         },
         async (tx): Promise<CommandResult<YearlyCompletionGoalChangeResult>> => {
-          let row: { target: number | null; revision: string } | undefined;
+          const params = {
+            route,
+            account_id: actor.accountId,
+            year: value.year,
+            metric: value.metric,
+            target: value.target,
+          };
+          let row;
           try {
-            const changed =
+            row =
               value.expectedRevision === null
-                ? await tx.query<{ target: number | null; revision: string }>(
-                    `INSERT INTO library.yearly_completion_goal(route,account_id,year,target,revision)
-                     VALUES($1,$2,$3,$4::integer,1)
-                     ON CONFLICT(route,account_id,year) DO NOTHING
-                     RETURNING target,revision::text`,
-                    [route, actor.accountId, value.year, value.target],
-                  )
-                : await tx.query<{ target: number | null; revision: string }>(
-                    `UPDATE library.yearly_completion_goal SET target=$4::integer,revision=revision+1,
-                       changed_at=clock_timestamp()
-                     WHERE route=$1 AND account_id=$2 AND year=$3
-                       AND revision=$5::bigint AND revision < 9223372036854775807
-                       AND (target IS NOT NULL OR $4::integer IS NOT NULL)
-                     RETURNING target,revision::text`,
-                    [route, actor.accountId, value.year, value.target, value.expectedRevision],
-                  );
-            row = changed.rows[0];
+                ? await insertTarget.run(tx, params)
+                : await updateTarget.run(tx, { ...params, expected_revision: value.expectedRevision });
           } catch (error) {
             if (isMissingInstallation(error)) throw new ProblemError('dependency_unavailable');
             throw error;
@@ -270,7 +265,7 @@ export function createYearlyCompletionGoalCommands(dependencies: { pool: Pool; a
           if (!row) throw new ProblemError('conflict');
           const changed = {
             year: value.year,
-            metric: YEARLY_COMPLETION_GOAL_METRIC,
+            metric: value.metric,
             target: row.target,
             revision: row.revision,
           } as const;
@@ -280,7 +275,7 @@ export function createYearlyCompletionGoalCommands(dependencies: { pool: Pool; a
               {
                 type: CHANGE_EVENT,
                 subject: actor.accountId,
-                data: { year: changed.year, revision: changed.revision },
+                data: { year: changed.year, metric: changed.metric, revision: changed.revision },
               },
             ],
           };

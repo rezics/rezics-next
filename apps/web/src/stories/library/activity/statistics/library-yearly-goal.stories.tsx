@@ -1,3 +1,5 @@
+import { YEARLY_COMPLETION_GOAL_METRIC, type YearlyGoalMetric } from '@rezics/progress';
+import { exampleBookPortraitReader } from '../../../../library/activity/statistics/reading-insights/book-story';
 import { AppShell } from '../../../../shell/shell';
 import { PatternStory } from '../../../page';
 import { getLocale } from '../../../../paraglide/runtime.js';
@@ -21,7 +23,7 @@ const meta = {
     (Story, { args }) => (
       <PatternStory
         visitor={args.sessionState === 'signed-in' ? 'Signed In' : 'Signed Out'}
-        path="/library/goals?year=2026"
+        path={`/library/goals?year=2026${args.metric ? `&metric=${args.metric}` : ''}`}
       >
         <AppShell>
           <Story />
@@ -85,6 +87,7 @@ function snapshot(year: number, target: YearlyGoalSnapshot['target'], unavailabl
 }
 
 type Scenario = {
+  metric?: YearlyGoalMetric;
   progressUnavailable?: boolean;
   firstWrite?: 'stale' | 'uncertain';
   readbackFails?: boolean;
@@ -93,6 +96,7 @@ type Scenario = {
 
 /** Contract-shaped HTTP responses enter the installed generated client, including command receipt replay. */
 function receiver(scenario: Scenario = {}) {
+  const metric = scenario.metric ?? YEARLY_COMPLETION_GOAL_METRIC;
   let active = true;
   let target: YearlyGoalSnapshot['target'] =
     scenario.target === undefined
@@ -112,12 +116,23 @@ function receiver(scenario: Scenario = {}) {
           failReadback = false;
           throw new TypeError('Readback unavailable');
         }
+        const query = new URL(request.url).searchParams;
+        if ((query.get('metric') ?? YEARLY_COMPLETION_GOAL_METRIC) !== metric)
+          return Response.json({ code: 'invalid_request' }, { status: 400 });
+        const result = snapshot(Number(query.get('year')), target, !!scenario.progressUnavailable);
         return Response.json(
-          snapshot(Number(new URL(request.url).searchParams.get('year')), target, !!scenario.progressUnavailable),
+          metric === YEARLY_COMPLETION_GOAL_METRIC
+            ? result
+            : {
+                ...result,
+                metric,
+                progress: { state: 'reading_report' },
+              },
         );
       }
       const body = await request.text();
       const command = JSON.parse(body);
+      if (command.metric !== metric) return Response.json({ code: 'invalid_request' }, { status: 400 });
       const key = request.headers.get('idempotency-key')!;
       const receipt = receipts.get(key);
       if (receipt)
@@ -150,10 +165,11 @@ function receiver(scenario: Scenario = {}) {
   });
   const visit = createYearlyGoalVisit({
     year: 2026,
+    metric,
     viewer: 'storybook-owner',
     csrfToken: 'storybook-csrf',
     current: () => active,
-    read: ({ year }, signal) => readYearlyGoal(client, 'Bearer story-owner', year, signal),
+    read: ({ year, metric }, signal) => readYearlyGoal(client, 'Bearer story-owner', year, signal, metric),
     sender: {
       prepare: async () => ({ state: 'ready', credential: 'sealed-story-credential' }),
       write: ({ command }, signal) => writeYearlyGoal(client, 'Bearer story-owner', command, signal),
@@ -171,7 +187,16 @@ function receiver(scenario: Scenario = {}) {
 function NativePage({ scenario }: { scenario: Scenario }) {
   const native = useMemo(() => receiver(scenario), [scenario]);
   useEffect(() => () => native.retire(), [native]);
-  return <YearlyGoalPage year={2026} sessionState="signed-in" viewerSubject="storybook-owner" api={native.api} />;
+  return (
+    <YearlyGoalPage
+      year={2026}
+      metric={scenario.metric}
+      reader={exampleBookPortraitReader}
+      sessionState="signed-in"
+      viewerSubject="storybook-owner"
+      api={native.api}
+    />
+  );
 }
 const available: Scenario = {};
 const unavailableProgress: Scenario = { progressUnavailable: true, target: 18 };
@@ -179,6 +204,17 @@ const uncertain: Scenario = { firstWrite: 'uncertain' };
 const stale: Scenario = { firstWrite: 'stale' };
 const failedReadback: Scenario = { readbackFails: true };
 
+const pages: Scenario = { metric: 'pages', target: 12500 };
+const listening: Scenario = { metric: 'seconds', target: 91800 };
+
+export const PageGoal: Story = {
+  args: { metric: 'pages' },
+  render: () => <NativePage scenario={pages} />,
+};
+export const ListeningTime: Story = {
+  args: { metric: 'seconds' },
+  render: () => <NativePage scenario={listening} />,
+};
 export const Unavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(within(canvasElement).getByRole('main'));

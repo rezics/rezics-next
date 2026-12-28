@@ -1,3 +1,4 @@
+import { YEARLY_COMPLETION_GOAL_METRIC, type YearlyGoalMetric } from '@rezics/progress';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useReaderVisit } from '../../../session';
@@ -45,12 +46,14 @@ type OriginalIntent = {
 /** The existing observer owns session/exposure replacement; this visit owns only its aborts and native intent. */
 export function createYearlyGoalVisit(input: {
   year: number;
+  metric?: YearlyGoalMetric;
   viewer: string;
   csrfToken: string | null;
   current: () => boolean;
   read: YearlyGoalReader;
   sender: YearlyGoalSender;
 }) {
+  const metric = input.metric ?? YEARLY_COMPLETION_GOAL_METRIC;
   let retired = false;
   let writing = false;
   let original: OriginalIntent | undefined;
@@ -72,7 +75,7 @@ export function createYearlyGoalVisit(input: {
       const abort = new AbortController();
       aborts.add(abort);
       try {
-        const result = await input.read({ year, viewer: input.viewer }, abort.signal);
+        const result = await input.read({ year, metric, viewer: input.viewer }, abort.signal);
         return current() ? result : { state: 'retired' };
       } catch {
         return { state: current() ? 'unavailable' : 'retired' };
@@ -81,7 +84,7 @@ export function createYearlyGoalVisit(input: {
       }
     },
     async write(command) {
-      if (!current() || command.year !== input.year) return { state: 'retired' };
+      if (!current() || command.year !== input.year || command.metric !== metric) return { state: 'retired' };
       if (!input.csrfToken) return { state: 'denied' };
       if (writing || (original && original.source !== command)) return { state: 'uncertain' };
       // Ownership is synchronous, before credential preparation or any request can yield.
@@ -134,7 +137,13 @@ export function createYearlyGoalVisit(input: {
   return { api, current, retire };
 }
 
-export function CurrentYearlyGoal({ year }: { year: number | undefined }) {
+export function CurrentYearlyGoal({
+  year,
+  metric = YEARLY_COMPLETION_GOAL_METRIC,
+}: {
+  year: number | undefined;
+  metric?: YearlyGoalMetric | undefined;
+}) {
   const client = useQueryClient();
   const application = useLibraryApplication();
   const session = application.useSession();
@@ -145,7 +154,7 @@ export function CurrentYearlyGoal({ year }: { year: number | undefined }) {
   const server = useMemo(() => ({ subject: null, csrfToken: null, identity: {} }), []);
   const observation = useSyncExternalStore(observer.subscribe, observer.read, () => server);
   const locale = getLocale();
-  const address = useReaderVisit(`yearly-goal:${year ?? 'invalid'}`, locale, getLocale);
+  const address = useReaderVisit(`yearly-goal:${year ?? 'invalid'}:${metric}`, locale, getLocale);
   const visit = useMemo(() => {
     if (
       year === undefined ||
@@ -157,6 +166,7 @@ export function CurrentYearlyGoal({ year }: { year: number | undefined }) {
       return undefined;
     return createYearlyGoalVisit({
       year,
+      metric,
       viewer: observation.subject,
       csrfToken: observation.csrfToken,
       read: readNative,
@@ -167,7 +177,7 @@ export function CurrentYearlyGoal({ year }: { year: number | undefined }) {
         store.allowed('progress_session.list') &&
         store.dispatchVersion('progress_session.list') === dispatch,
     });
-  }, [year, observation, session.state, observer, address, store, admitted, admission.subject, dispatch]);
+  }, [year, metric, observation, session.state, observer, address, store, admitted, admission.subject, dispatch]);
   const previous = useRef(visit);
   if (previous.current !== visit) previous.current?.retire();
   previous.current = visit;
@@ -184,6 +194,7 @@ export function CurrentYearlyGoal({ year }: { year: number | undefined }) {
   return (
     <YearlyGoalPage
       year={year}
+      metric={metric}
       sessionState={session.state}
       viewerSubject={observation.subject}
       api={visit?.current() ? visit.api : undefined}

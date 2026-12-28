@@ -1,3 +1,10 @@
+import {
+  YEARLY_COMPLETION_GOAL_METRIC,
+  YEARLY_GOAL_METRICS,
+  YEARLY_GOAL_LIMITS,
+  isYearlyGoalMetric,
+  type YearlyGoalMetric,
+} from '@rezics/progress';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -14,11 +21,13 @@ import type { Access, Actor } from '../request/access.ts';
 import {
   createYearlyCompletionGoalCommands,
   createYearlyCompletionGoalReads,
-  YEARLY_COMPLETION_GOAL_METRIC,
   type YearlyCompletionGoalTargetRead,
+  type YearlyCompletionGoalChange,
 } from './yearly-goal.ts';
 
 const closed = { additionalProperties: false } as const;
+const goalMetric = t.Unsafe<YearlyGoalMetric>(t.Union(YEARLY_GOAL_METRICS.map((metric) => t.Literal(metric))));
+const targetAmount = t.Integer({ minimum: 1, maximum: Math.max(...Object.values(YEARLY_GOAL_LIMITS)) });
 const decimal = t.String({ pattern: '^[0-9]{1,19}$' });
 const revision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
 const nullableRevision = t.Union([revision, t.Null()]);
@@ -63,7 +72,7 @@ const reportedYear = t.Object(
 );
 const target = t.Union([
   t.Object({ state: t.Literal('none'), revision: nullableRevision }, closed),
-  t.Object({ state: t.Literal('set'), target: t.Integer({ minimum: 1, maximum: 1000 }), revision }, closed),
+  t.Object({ state: t.Literal('set'), target: targetAmount, revision }, closed),
   t.Object({ state: t.Literal('unavailable'), reason: t.Literal('not_installed') }, closed),
 ]);
 const availableAction = t.Object({ allowed: t.Literal(true) }, closed);
@@ -72,7 +81,7 @@ const action = t.Union([
   t.Object(
     {
       allowed: t.Literal(false),
-      reason: t.Union([t.Literal('target_unavailable'), t.Literal('no_target')]),
+      reason: t.Union([t.Literal('target_unavailable'), t.Literal('no_target'), t.Literal('not_authorized')]),
     },
     closed,
   ),
@@ -82,7 +91,7 @@ function readResponse() {
     t.Object(
       {
         year: t.Integer({ minimum: 1, maximum: 9999 }),
-        metric: t.Literal(YEARLY_COMPLETION_GOAL_METRIC),
+        metric: goalMetric,
         viewer: t.Object(
           {
             state: t.Literal('owner'),
@@ -92,6 +101,7 @@ function readResponse() {
         ),
         target,
         progress: t.Union([
+          t.Object({ state: t.Literal('reading_report') }, closed),
           t.Object({ state: t.Literal('available'), summary: reportedYear }, closed),
           t.Object({ state: t.Literal('unavailable'), reason: t.Literal('summary_unavailable') }, closed),
         ]),
@@ -105,8 +115,8 @@ function changeResponse() {
     t.Object(
       {
         year: t.Integer({ minimum: 1, maximum: 9999 }),
-        metric: t.Literal(YEARLY_COMPLETION_GOAL_METRIC),
-        target: t.Union([t.Integer({ minimum: 1, maximum: 1000 }), t.Null()]),
+        metric: goalMetric,
+        target: t.Union([targetAmount, t.Null()]),
         revision,
       },
       closed,
@@ -166,12 +176,11 @@ function requireAccount(actor: Actor) {
   return actor;
 }
 
-function targetActions(value: YearlyCompletionGoalTargetRead) {
-  if (value.state === 'unavailable')
-    return {
-      editTarget: { allowed: false as const, reason: 'target_unavailable' as const },
-      clearTarget: { allowed: false as const, reason: 'target_unavailable' as const },
-    };
+function targetActions(value: YearlyCompletionGoalTargetRead, writable: boolean) {
+  if (!writable || value.state === 'unavailable') {
+    const denied = { allowed: false, reason: writable ? 'target_unavailable' : 'not_authorized' } as const;
+    return { editTarget: denied, clearTarget: denied };
+  }
   return {
     editTarget: { allowed: true as const },
     clearTarget:
@@ -208,12 +217,17 @@ export function yearlyCompletionGoalRoutes(
     .get(
       '/v1/libraryYearlyCompletionGoal',
       {
-        query: t.Object({ year: t.Numeric({ minimum: 1, maximum: 9999, multipleOf: 1 }) }, closed),
+        query: t.Object(
+          { year: t.Numeric({ minimum: 1, maximum: 9999, multipleOf: 1 }), metric: t.Optional(goalMetric) },
+          closed,
+        ),
         transform: ({ request, set }) => {
           set.headers['cache-control'] = 'private, no-store';
           const query = new URL(request.url).searchParams;
           if (
-            [...query.keys()].some((key) => key !== 'year') ||
+            [...query.keys()].some((key) => key !== 'year' && key !== 'metric') ||
+            query.getAll('metric').length > 1 ||
+            (query.has('metric') && !isYearlyGoalMetric(query.get('metric'))) ||
             query.getAll('year').length !== 1 ||
             !/^[1-9][0-9]{0,3}$/.test(query.get('year') ?? '')
           )
@@ -230,14 +244,18 @@ export function yearlyCompletionGoalRoutes(
       },
       async ({ actor, admission, job, query, request }) => {
         const owner = requireAccount(actor);
+        const metric = query.metric ?? YEARLY_COMPLETION_GOAL_METRIC;
         return admission.run('normal', job, () =>
-          reads.read(owner, query.year, job.deadline, request.signal, ({ target: currentTarget, progress }) => {
+          reads.read(owner, query.year, metric, job.deadline, request.signal, ({ target: currentTarget, progress }) => {
             const result = {
               year: query.year,
-              metric: YEARLY_COMPLETION_GOAL_METRIC,
+              metric,
               viewer: {
                 state: 'owner' as const,
-                actions: { ...targetActions(currentTarget), navigateYear: { allowed: true as const } },
+                actions: {
+                  ...targetActions(currentTarget, owner.scopes.includes('progress_session:update')),
+                  navigateYear: { allowed: true as const },
+                },
               },
               target: currentTarget,
               progress,
@@ -259,14 +277,20 @@ export function yearlyCompletionGoalRoutes(
         transform: ({ set }) => {
           set.headers['cache-control'] = 'private, no-store';
         },
-        body: t.Object(
-          {
-            year: t.Integer({ minimum: 1, maximum: 9999 }),
-            metric: t.Literal(YEARLY_COMPLETION_GOAL_METRIC),
-            target: t.Union([t.Integer({ minimum: 1, maximum: 1000 }), t.Null()]),
-            expectedRevision: t.Union([revision, t.Null()]),
-          },
-          closed,
+        body: t.Unsafe<YearlyCompletionGoalChange>(
+          t.Union(
+            YEARLY_GOAL_METRICS.map((metric) =>
+              t.Object(
+                {
+                  year: t.Integer({ minimum: 1, maximum: 9999 }),
+                  metric: t.Literal(metric),
+                  target: t.Union([t.Integer({ minimum: 1, maximum: YEARLY_GOAL_LIMITS[metric] }), t.Null()]),
+                  expectedRevision: nullableRevision,
+                },
+                closed,
+              ),
+            ),
+          ),
         ),
         response: {
           200: changeResponse(),

@@ -72,4 +72,20 @@ can help you review completed work. Recording a duration in [Footprints](footpri
 does not advance your page number. A public [review](../community/reviews.md) has its own
 audience. Your exact position and session history stay private.
 
+## Compare your reading
+
+In **Library → Activity → Statistics**, open **Reading Insights**. Choose a year and
+a month or date range. To compare the genres you finish with those on your shelf,
+choose **Genre**, then **Planned and owned**. Select a genre and switch to **Author**
+to explore that part of your reading. The chart counts each reread. A finish
+streak counts consecutive dates on which you finished books.
+
+Open **Yearly goals** or select a metric in the report to set a separate target
+for books, pages or listening time. A percentage alone leaves both pages and
+time unknown. [See how progress is counted](../../library/yearly-goals.md).
+
+For a month or year, select **Preview image**, choose the books and figures
+to include, then download the PNG. The image stays on your device. The
+[report guide](../../library/reading-report.md) covers privacy and comparisons.
+
 [Explore Books](../guides/books.md) · [Compare evidence](../knowledge/analytics.md)

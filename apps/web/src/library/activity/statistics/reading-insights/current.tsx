@@ -111,6 +111,7 @@ export function useInsightsReading(year: number | undefined, reader: InsightsRea
                 : { kind: 'loading' };
   return {
     result,
+    viewer: origin.subject,
     refreshing: result.kind === 'ready' && !!reading?.refreshing,
     refresh,
     current: () => !!reading?.current(),
