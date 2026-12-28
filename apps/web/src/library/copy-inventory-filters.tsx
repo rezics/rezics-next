@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -7,8 +7,10 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { ResourceIdentifier } from '../resource-identifier';
 import { copyFieldInputIsTooLong } from './copy-field-input';
 import { CopyPlatformPicker } from './copy-edition-picker';
+import { CatalogueField } from './library-identity-fields';
 import { copiesQuery, validCopiesLocation, type CopiesLocationFilter } from './copies-query';
 
 const exactMatch = {
@@ -131,6 +133,7 @@ function InventoryFilter({
 /** Native historical inventory choices are independent of the active create/edit profile. */
 export function CopyInventoryFilters({
   subjectId,
+  subjectTitle,
   kind,
   status,
   shelf,
@@ -139,6 +142,7 @@ export function CopyInventoryFilters({
   current,
 }: {
   subjectId: string | null;
+  subjectTitle?: ReactNode;
   kind: string | null;
   status: string | null;
   platformLabel?: string | undefined;
@@ -180,27 +184,45 @@ export function CopyInventoryFilters({
         }
       }}
     >
-      {subjectId ? <input type="hidden" name="subjectId" value={subjectId} /> : null}
-      <InventoryFilter
-        key={`kind:${kind}`}
-        name="kind"
-        label={m.library_copy_kind()}
-        selected={kind}
-        facet={filterOptions?.kinds}
-      />
-      <InventoryFilter
-        key={`status:${status}`}
-        name="status"
-        label={m.library_copy_status()}
-        selected={status}
-        facet={filterOptions?.statuses}
-      />
+      <div className="min-w-0 @min-[42rem]/copies:col-span-2">
+        <CatalogueField
+          key={subjectId}
+          label={m.library_copy_edition()}
+          name="subjectId"
+          current={subjectId ?? undefined}
+        >
+          {subjectId ? (
+            <>
+              {subjectTitle ?? m.library_subject_unavailable()}{' '}
+              <ResourceIdentifier value={subjectId} label={m.library_copy_edition()} />
+            </>
+          ) : null}
+        </CatalogueField>
+      </div>
       {platformId ? <input type="hidden" name="platformId" value={platformId} /> : null}
       <CopyPlatformPicker
         id={platformId}
         label={shelf?.platformId === platformId ? platformLabel : undefined}
         onChange={(id) => current() && setPlatformId(id)}
       />
+      {filterOptions || kind ? (
+        <InventoryFilter
+          key={`kind:${kind}`}
+          name="kind"
+          label={m.library_copy_kind()}
+          selected={kind}
+          facet={filterOptions?.kinds}
+        />
+      ) : null}
+      {filterOptions || status ? (
+        <InventoryFilter
+          key={`status:${status}`}
+          name="status"
+          label={m.library_copy_status()}
+          selected={status}
+          facet={filterOptions?.statuses}
+        />
+      ) : null}
       {shelf ? (
         <div className="min-w-0 space-y-2 sm:col-span-2 @min-[42rem]/copies:col-span-1">
           <Field>
@@ -241,11 +263,7 @@ export function CopyInventoryFilters({
           ) : null}
         </div>
       ) : null}
-      <Button
-        type="submit"
-        variant="outline"
-        className="ui-control col-span-full justify-self-start"
-      >
+      <Button type="submit" variant="outline" className="ui-control col-span-full justify-self-start">
         {m.library_copy_filter_apply()}
       </Button>
     </form>
