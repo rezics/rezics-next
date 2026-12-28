@@ -8,7 +8,6 @@ import {
   retainOriginalAndCleanupFailure,
   runDocker,
 } from '../../../scripts/compiler-database.ts';
-import { workerLocalContainerError } from '../../../scripts/stack-run.ts';
 import base from '../db/search/opensearch/image.json';
 
 const directory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -164,6 +163,8 @@ function containerExists(): boolean {
 }
 
 async function up(): Promise<void> {
+  // Rebuild and recovery also run in the release image, without local check placement.
+  const { workerLocalContainerError } = await import('../../../scripts/stack-run.ts');
   const refusal = await workerLocalContainerError(process.env, process.cwd());
   if (refusal) throw new Error(refusal);
   const image = buildSearchImage();

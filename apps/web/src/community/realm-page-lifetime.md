@@ -185,9 +185,10 @@ operations. It retains the credential captured by each sender and the native lan
 one explicit physical page read. Board and publication windows remain independent, sparse and ordered; unavailable
 Realm carriers never fall back to Global, and unpublished command preparation remains explicitly unavailable.
 
-`application/publication-completion.ts` owns the existing acknowledgement-to-refresh handoff. A saved receipt creates
+[Publication completion](application/publication-completion.ts) hands the acknowledgement to refresh. A saved receipt creates
 one refresh intent; only that intent's current admitted continuation and a committed render deliver completion once.
-`space-reading.ts` owns admitted return coordinates and the outer supplying-shelf handoff. Both completion predicates,
+[Realm reading](realm-reading.ts) returns focus to the supplying shelf using
+[admitted coordinates](realm-reading-return.ts). Both completion predicates,
 the current page admission, matching route, eligible focus intent and connected supplying region must still agree.
 The original admission, exact Query commit, equal replacements, ABA observation, locale/source/credential retirement
 and uncertain command occurrences retain their existing owners and guards. The capability binding changes none of

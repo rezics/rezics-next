@@ -4,6 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadManifest, MANIFEST_PATH, ownedModulesForPaths } from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
+import { findJourneys } from './storybook/journeys.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
 
 const root = join(import.meta.dir, '..');
@@ -97,7 +98,19 @@ function ownerContext(path: string, all: boolean) {
 async function guide(query: string, path?: string, all = false) {
   const words = query.trim().split(/\s+/).filter(Boolean);
   const context = path ? ownerContext(path, all) : undefined;
-  if (!words.length) return context ?? { tasks: decisions.map(({ task }) => task) };
+  if (!words.length) return context ?? { tasks: decisions.map(({ task }) => task), journeys: 'bun run guide journeys' };
+  if (words[0]?.toLowerCase() === 'journeys') {
+    const origin = 'https://storybook.rezics.com/?path=';
+    return {
+      guide: origin + '/docs/journeys--docs',
+      journeys: findJourneys(words.slice(1)).map(({ title, task, steps }) => ({
+        title,
+        task,
+        steps: steps.map((step) => ({ ...step, url: origin + '/story/' + step.story })),
+      })),
+      context,
+    };
+  }
   // A fresh checkout can resolve ownership and list tasks before installing the UI parser.
   const { uiInventory } = await import('./storybook/ui-inventory.ts');
   const modules = uiInventory();
@@ -143,6 +156,7 @@ if (import.meta.main) {
       'List tasks without arguments. Use --path for owner documents, handbook links, growth rules and examples.',
     );
     console.log('Use --all for the full entry and dependency lists of large modules.');
+    console.log('bun run guide journeys [topic or story ID]');
     console.log('bun run guide select --path apps/web/src/feeds/editor.tsx');
     console.log('bun run guide --path services/kernel/src/search/discovery.ts');
   } else {

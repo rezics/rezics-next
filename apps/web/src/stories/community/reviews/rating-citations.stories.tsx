@@ -2,14 +2,7 @@ import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BOOK_REVIEW_QUESTION_ID, PAGE_GLOBAL_CONTEXT, reviewTagIds, rankReviewThemes } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import {
-  documentText,
-  fromPlainText,
-  subjectDefinition,
-  subjectExtension,
-  normalizeDocument,
-  type DocumentSnapshot,
-} from '@rezics/document';
+import { documentText, fromPlainText, subjectDefinition, subjectExtension, normalizeDocument } from '@rezics/document';
 import { env } from '../../../../.storybook/cloudflare-workers';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import accountRecording from '../../../kernel/recorded/accounts.json';
@@ -17,18 +10,19 @@ import realmRecording from '../../../kernel/recorded/realm.json';
 import threadRecording from '../../../kernel/recorded/thread.json';
 import subjectRecording from '../../../kernel/recorded/subject.json';
 import { communityRegionAnchor, subjectPublicationHref } from '../../../features/pages/subject-community-navigation';
-import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
+import { newGameReviewId, prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { game, gameSummary } from '../../../kernel/fixtures/game-showcase';
 import { subjectViewHref } from '../../../subject/subject-href';
-import { authoredReadingPage } from '../../../kernel/fake/thread-reading-page';
+import { authoredReadingPage, prepareLinkedDiscussion } from '../../../kernel/fake/thread-reading-page';
 import { communityCurrentEntry, communityThreadPage } from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { recordedUnits } from '../../../threads/review-rating-display';
 import type { ReadingPage } from '../../../threads/thread-page';
-import type { VoteCitation } from '../../../threads/post-writes';
+import type { RevisePostInput, VoteCitation } from '../../../threads/post-writes';
 import { threadLocation } from '../../../threads/thread-href';
 import { PageStory } from '../../page';
+import { prepareReplyVisit } from '../../support/linked-replies';
 import { reviewMembership } from '../../support/review-membership';
 
 const workId = subjectRecording.subject.id;
@@ -101,7 +95,7 @@ function fixtureDirectoryPage<Row>(rows: Row[], search: URLSearchParams, directo
   return { rows: rows.slice(offset, end), next: end < rows.length ? directory + '/' + end + '+==' : null };
 }
 
-type Revision = { body: DocumentSnapshot; voteCitations?: VoteCitation[]; reviewTagIds?: string[] };
+type Revision = Pick<RevisePostInput, 'title' | 'body' | 'voteCitations' | 'reviewTagIds'>;
 const themeExamples = ['Friendship', 'Illustrations', 'Narrative voice', 'Memory', 'Translation'].map(
   (name, index) => ({
     id: directoryId(2020 + index),
@@ -141,7 +135,7 @@ const laterRating = { ...recordedRating, units: 17, revision: 3 };
 function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = 'default') {
   const large = scenario === 'large';
   const themes = scenario === 'themes';
-  const changed = scenario === 'changed';
+  const changed = scenario === 'changed' || large;
   const openingScores = changed ? [recordedRating, citations[1]!] : [...citations];
   let author = themeExamples.slice(0, 2);
   let version = 0;
@@ -194,6 +188,13 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
   config.WORK_RATING_SOURCES = JSON.stringify({
     questions: Object.fromEntries(questions.map((q) => [q.realmId, q.id])),
   });
+  const reader = {
+    id: reviewer,
+    displayName: reviewerIdentity.displayName,
+    handle: reviewerIdentity.handle,
+    avatar: null,
+  };
+  const releaseReplies = prepareReplyVisit(reader, [thread.id]);
   const previous = globalThis.fetch;
   const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -321,11 +322,8 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
       }
       if (pathname === `/v1/threads/${thread.id}`) return Response.json({ thread });
       if (pathname === `/v1/threads/${thread.id}/reading-page`) {
-        const page = authoredReadingPage(
-          thread,
-          [],
-          [{ id: reviewer, displayName: reviewerIdentity.displayName, handle: reviewerIdentity.handle, avatar: null }],
-        );
+        const page = authoredReadingPage(thread, [], [reader]);
+        prepareLinkedDiscussion(request, page);
         const source = { threadId: thread.id, postId: thread.firstPost.id, revisionId: thread.firstPost.revisionId };
         const items = thread.firstPost.voteCitations.map((vote) => ({
           state: 'available',
@@ -356,7 +354,12 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
             citations: {
               state: 'current',
               items: [
-                { postId: source.postId, sourceRevisionId: source.revisionId, citation: items[0], citations: items },
+                {
+                  postId: source.postId,
+                  sourceRevisionId: source.revisionId,
+                  citation: items[0] ?? { state: 'absent' },
+                  ...(items.length > 1 ? { citations: items } : {}),
+                },
               ],
             },
           },
@@ -369,6 +372,8 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
     }
     if (request.method === 'POST' && pathname === `/v1/posts/${thread.firstPost.id}/revisions`) {
       revision = (await request.json()) as Revision;
+      thread.title = revision.title ?? thread.title;
+      thread.firstPost.title = thread.title;
       thread.firstPost.body = revision.body;
       thread.firstPost.revisionId = directoryId(3000 + version++);
       if (revision.voteCitations) {
@@ -384,6 +389,7 @@ function installFixture(scenario: 'default' | 'large' | 'themes' | 'changed' = '
   globalThis.fetch = recorded;
   return () => {
     if (globalThis.fetch === recorded) globalThis.fetch = previous;
+    releaseReplies();
     if (priorConfig === undefined) delete config.WORK_RATING_SOURCES;
     else config.WORK_RATING_SOURCES = priorConfig;
   };
@@ -429,7 +435,15 @@ function selectedRow(canvas: HTMLElement, label: string) {
   return within(row);
 }
 
-const preparePrivateRating = () => prepareGameShowcase('small-community');
+function preparePrivateRating() {
+  const release = prepareGameShowcase('small-community');
+  const { id, handle, displayName } = accountRecording.accounts[0]!;
+  const releaseReplies = prepareReplyVisit({ id, handle, displayName, avatar: null }, [newGameReviewId()]);
+  return () => {
+    releaseReplies();
+    release();
+  };
+}
 
 export const Create: StoryObj<{ work: 'Harbour Lights' | 'The Little Prince' }> = {
   name: 'Write a review with a saved rating',
@@ -546,6 +560,19 @@ async function editOpening(canvasElement: HTMLElement) {
   return { save, body };
 }
 
+export const CompareSavedAnswer: Story = {
+  name: 'Compare the published score with the latest saved answer',
+  render: () => <ReviewStory edit scenario="changed" />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: m.thread_review_details_heading() });
+    await editOpening(canvasElement);
+    const rating = await waitFor(() => selectedRow(canvasElement, standardQuestion.label));
+    await userEvent.click(rating.getByText(m.library_my_ratings_review_original()));
+    const replace = await rating.findByRole('button', { name: m.review_rating_replace() });
+    replace.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  },
+};
+
 export const ChangeDraftCitations: Story = {
   tags: ['!dev', 'interaction'],
   render: () => <ReviewStory edit scenario="changed" />,
@@ -628,11 +655,20 @@ export const LargeRatingDirectories: Story = {
     docs: {
       description: {
         story:
-          'Open rating citations and select a source or question. Its selection stays visible when paging through the other choices.',
+          'Add a rating from Character Readers Guild to the existing review. A selected source or question stays visible when paging through the other choices.',
       },
     },
   },
-  render: () => <ReviewStory scenario="large" />,
+  render: () => <ReviewStory edit scenario="large" />,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('region', { name: m.thread_review_details_heading() }, { timeout: 10_000 });
+    await editOpening(canvasElement);
+    const draft = await canvas.findByRole('group', { name: m.review_rating_draft() });
+    await userEvent.click(within(draft).getByRole('button', { name: m.review_rating_choose() }));
+    await within(draft).findByRole('combobox', { name: m.home_question_label() });
+    await canvasElement.ownerDocument.fonts.ready;
+    draft.scrollIntoView({ block: 'center', behavior: 'instant' });
+  },
 };
 
 export const LargeRatingDirectoryPagination: Story = {

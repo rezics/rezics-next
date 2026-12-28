@@ -33,7 +33,7 @@ export function readLinkedReplies(request: Request, page: ReadingPage) {
   if (
     !discussion ||
     !reader ||
-    page.thread.kind !== 'discussion' ||
+    (page.thread.kind !== 'discussion' && page.thread.kind !== 'review') ||
     page.thread.visibility !== 'published' ||
     page.thread.firstPost.availability !== 'available'
   )

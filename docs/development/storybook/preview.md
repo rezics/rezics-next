@@ -40,6 +40,11 @@ manual phone/desktop and theme changes.
 
 ## Agent access
 
+For a complete reader task, start in [Journeys](https://storybook.rezics.com/?path=/docs/journeys--docs).
+Run `bun run guide journeys` to get the same tasks, steps, story IDs and links.
+For one decision, try `bun run guide journeys time loop` or pass a story ID after `journeys`.
+Each story starts with its own data. Stay in one preview to follow a write through to its result.
+
 Describe the intended effect in [UI Overview](https://storybook.rezics.com/ui/?path=/docs/overview--docs)
 or search the same choices from the repository root. Start with the task before browsing package exports.
 

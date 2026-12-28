@@ -10,8 +10,9 @@ import {
   type SubjectThreadSort,
 } from '@rezics/composition';
 import { documentTextOutsideSpoilers } from '@rezics/document';
+import type { RevisePostInput, StartThreadInput, VoteCitation } from '../../threads/post-writes';
 import type { FakeRoute } from '../fake-modules';
-import { communityAuthor, communityCurrentEntry, communityThreadPage, type communityThread } from './subject-community';
+import { communityAuthor, communityCurrentEntry, communityThreadPage, communityThread } from './subject-community';
 import { authoredReadingPage } from './thread-reading-page';
 import { GLOBAL, reviewQuestions } from './ratings';
 import { storyAccountId } from './identities';
@@ -66,9 +67,120 @@ export function assignAtlasThemes(thread: Thread, example: Example) {
 }
 
 export const reviewConcepts = Object.values(concepts).map(([id, name]) => ({ id, name }));
+const illustrations: Record<string, string> = {
+  en: concepts.maps[1],
+  'zh-Hant': '插圖',
+  'zh-Hans': '插图',
+  ja: '挿絵',
+};
 
-export function assignReviewTags(thread: Thread, tags: readonly string[]) {
-  assignments.set(thread.firstPost, reviewTagIds(tags, []));
+function themeName(id: string, locale: string) {
+  return (id === concepts.maps[0] && illustrations[locale]) || names.get(id);
+}
+
+type ReviewSubmission = Pick<
+  Extract<StartThreadInput, { kind: 'review' }>,
+  'title' | 'body' | 'reviewTagIds' | 'voteCitations' | 'voteCitation'
+>;
+
+/** One signed-in Global review per work and story visit. Later vote edits leave the cited revision intact. */
+export function workReviewVisit(
+  subject: { id: string; label: string },
+  threadId: string,
+  postId: (revision: number) => string,
+  voteFor: (questionId: string) => Pick<VoteCitation, 'units' | 'revision'> | undefined,
+) {
+  let thread: Thread | undefined;
+  let revision = 0;
+
+  function publish({ title, body, reviewTagIds: themes, voteCitations, voteCitation }: ReviewSubmission) {
+    if (thread) return { status: 409, existingThreadId: thread.id };
+    const citations = voteCitations ?? (voteCitation ? [voteCitation] : []);
+    for (const citation of citations) {
+      const vote = voteFor(citation.questionId);
+      if (!vote || vote.units !== citation.units || vote.revision !== citation.revision)
+        return { status: 409, code: 'conflict' };
+    }
+    const base = communityThread('review', false, subject);
+    const authorId = storyAccountId();
+    const createdAt = new Date().toISOString();
+    const licence = 'LicenseRef-rezics-terms';
+    thread = {
+      ...base,
+      id: threadId,
+      title,
+      authorId,
+      createdAt,
+      licence,
+      reactions: {},
+      viewerReaction: null,
+      firstPost: {
+        ...base.firstPost,
+        id: postId(0),
+        revisionId: postId(++revision),
+        threadId,
+        authorId,
+        createdAt,
+        licence,
+        body,
+        voteCitation: citations[0] ?? null,
+        voteCitations: citations,
+      },
+    };
+    assignments.set(thread.firstPost, reviewTagIds(themes ?? [], []));
+    return { status: 201, thread };
+  }
+
+  return {
+    get thread() {
+      return thread;
+    },
+    themes(locale: string) {
+      const tags = thread && assignments.get(thread.firstPost);
+      const author = Array.from(tags ?? []).flatMap((id) => {
+        const name = themeName(id, locale);
+        return name ? [{ id, name }] : [];
+      });
+      return { author, automatic: [] };
+    },
+    suggest(request: Request) {
+      const query = new URL(request.url).searchParams;
+      if (query.get('filter') !== JSON.stringify({ type: { in: ['skos:Concept'] } })) return;
+      const text = query.get('q')?.trim().toLowerCase();
+      const subjects = reviewConcepts.flatMap(({ id, name }) => {
+        const labels = id === concepts.maps[0] ? illustrations : { en: name };
+        return text && Object.values(labels).some((label) => label.toLowerCase().includes(text))
+          ? [{ id, type: 'skos:Concept', labels, summary: null }]
+          : [];
+      });
+      return { status: 200, subjects, as_of: '2026-11-10T12:00:00.000Z' };
+    },
+    publish,
+    async create(request: Request) {
+      if (!request.headers.has('authorization')) return;
+      const input = (await request.json()) as StartThreadInput;
+      if (input.kind !== 'review' || input.subjectId !== subject.id || input.placeId !== GLOBAL) return;
+      return publish(input);
+    },
+    async revise(request: Request) {
+      if (!thread || !request.headers.has('authorization') || thread.authorId !== storyAccountId()) return;
+      const input = (await request.json()) as RevisePostInput;
+      const previous = thread.firstPost;
+      if (request.headers.get('if-match') !== JSON.stringify(previous.revisionId)) return { status: 412 };
+      const post = {
+        ...previous,
+        body: input.body,
+        revisionId: postId(++revision),
+        revisedAt: new Date().toISOString(),
+        ...(input.voteCitations
+          ? { voteCitation: input.voteCitations[0] ?? null, voteCitations: input.voteCitations }
+          : {}),
+      };
+      thread = { ...thread, title: input.title ?? thread.title, firstPost: post };
+      assignments.set(post, input.reviewTagIds ? reviewTagIds(input.reviewTagIds, []) : assignments.get(previous)!);
+      return { status: 200, post };
+    },
+  };
 }
 
 export function assignHarbourThemes(thread: Thread, example: number) {
@@ -89,16 +201,21 @@ export function assignHarbourThemes(thread: Thread, example: number) {
   );
 }
 
-export function bookReviewThemes(rows: Thread[], query: SubjectReviewQuery | undefined, includeTotal: boolean) {
+export function bookReviewThemes(
+  rows: Thread[],
+  query: SubjectReviewQuery | undefined,
+  includeTotal: boolean,
+  locale = 'en',
+) {
   if (query?.reviewTagId) {
-    const name = names.get(query.reviewTagId);
+    const name = themeName(query.reviewTagId, locale);
     return name ? { selectedReviewTagName: name } : {};
   }
   if (!includeTotal) return {};
   const counts = new Map<string, number>();
   for (const row of rows)
     for (const id of assignments.get(row.firstPost) ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
-  return counts.size ? { reviewTags: rankReviewThemes(counts, (id) => names.get(id)) } : {};
+  return counts.size ? { reviewTags: rankReviewThemes(counts, (id) => themeName(id, locale)) } : {};
 }
 
 export function matchingBookReviews<T extends Thread>(

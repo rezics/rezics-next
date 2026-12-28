@@ -17,6 +17,12 @@ deletion. Keep the same operation, ID, revision, key and CSRF context on uncerta
 Adopt the acknowledged revision before the next command. Keep independent drafts during
 reconciliation and discard pending controls on session replacement.
 
+The [editor](../../apps/web/src/features/zones/editor/route.tsx) remounts when admission or
+session changes. In the [mounted example](../../apps/web/tests/semantic-lifecycle-zone.test.tsx),
+deleting revision 1 twice uses one intent. Restore uses revision 2 and a fresh key.
+After a save, retry an uncertain deletion against the saved revision. Replacing the
+owner must prevent the old result from reaching the new editor.
+
 At authoritative deletion time, keep the prior visibility and set `restoreUntil` to 720 hours
 later. Hide public metadata, routes and discovery immediately. Leave references as tombstones.
 Never delete the catalogue entry, mounted Collection or rights in an external resource.

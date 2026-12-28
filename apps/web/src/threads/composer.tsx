@@ -1726,8 +1726,10 @@ function PostComposerContent<T, Context = undefined>({
         'min-w-0 [container-type:inline-size] [overflow-wrap:anywhere]',
         onCollapse
           ? '[&_[contenteditable]]:scroll-mt-24 [&_[contenteditable]]:scroll-mb-[calc(var(--bottom-nav-height,0px)+5rem)]'
-          : 'border-t border-border pt-3 sm:pt-4',
-        opening && '[&_[contenteditable]]:scroll-mb-28',
+          : !opening?.review && 'border-t border-border pt-3 sm:pt-4',
+        opening?.review
+          ? '[&_input]:scroll-mt-24 [&_input]:scroll-mb-[calc(var(--bottom-nav-height,0px)+8rem)] [&_[contenteditable]]:scroll-mb-[calc(var(--bottom-nav-height,0px)+8rem)]'
+          : opening && '[&_[contenteditable]]:scroll-mb-28',
       )}
     >
       {isReply ? <h2 className="sr-only">{m.thread_reply_placeholder()}</h2> : null}
@@ -1735,6 +1737,7 @@ function PostComposerContent<T, Context = undefined>({
       {isReply && publishing.control}
       {hasPreview && <div className="mb-4">{recovery}</div>}
       {!publishing.author.publishingAs && opening?.subjectSuggestion}
+      {opening?.review && <div className="mb-3 min-w-0 border-b border-border pb-2">{opening.options}</div>}
       <form
         id={formId}
         className={titleRequired ? 'mb-3 min-w-0 wrap-anywhere' : 'min-w-0 wrap-anywhere'}
@@ -1833,7 +1836,7 @@ function PostComposerContent<T, Context = undefined>({
           />
         </div>
       </div>
-      {opening ? (
+      {opening && !opening.review ? (
         <div className="mt-4 min-w-0 space-y-3 [&_:focus]:scroll-mb-28">
           {(!publishing.author.publishingAs || publishingRestricted) && opening.options}
           {opening.reviewScope &&
@@ -1881,7 +1884,10 @@ function PostComposerContent<T, Context = undefined>({
       {opening ? (
         <div
           data-slot="publication-actions"
-          className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 min-w-0 border-t border-border bg-background py-3 md:bottom-0"
+          className={cn(
+            'sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 min-w-0 border-t border-border bg-background md:bottom-0',
+            opening.review ? 'py-1.5' : 'py-3',
+          )}
         >
           {existingReview ? (
             <div role="alert" className="min-w-0 basis-full text-sm">
@@ -1898,7 +1904,7 @@ function PostComposerContent<T, Context = undefined>({
           ) : (
             <ActionBar
               label={bodyLabel}
-              className="justify-end gap-2"
+              className={cn('justify-end gap-2', opening.review && 'gap-y-0')}
               primary={
                 mediaUpload.review ? (
                   <div className="flex min-w-0 max-w-full items-center justify-end gap-2">

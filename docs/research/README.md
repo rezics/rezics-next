@@ -46,6 +46,8 @@ REZICS decision. [Engineering reference](../reference.md) · [How to contribute 
 
 - **What does a shelf represent?** Compare [media types](membership-and-ownership/personal-libraries.md),
   [progress](membership-and-ownership/progress.md) and [activity order](membership-and-ownership/shelf-activity.md).
+- **Which record did I select?** Distinguish [awards with the same title](membership-and-ownership/award-identity.md)
+  and [saved links whose sources disappeared](reading-and-writing/unavailable-saves.md).
 - **What does a confirmation cover?** Trace [bulk actions](membership-and-ownership/bulk-actions.md),
   [purchase rights](membership-and-ownership/purchases.md) and [account closure](membership-and-ownership/closure.md).
 - **What can a second installation recover?** Compare [local membership](launcher/local-games.md),

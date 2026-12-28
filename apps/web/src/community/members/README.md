@@ -143,13 +143,11 @@ the result. An admitted confirmation refreshes the roster again. Denial or sessi
 
 ## References and remaining visit
 
-Read for this composition: the current Space page/management context, ban Panel/control/transport and lifetime,
-membership action/lifetime owners; `legacy-final:apps/web/features/manage/members-state.ts`, `members-view.tsx` and
-`members.stories.tsx`; the earlier app's `features/realms/realm-members.tsx`, `realm-permissions.ts` and
-`realm-settings-workspace.tsx`; the research documents `content-realms-spaces-design.md`, `design-status-content.md`
-and `page-needs-api-render-audit.md`, and the reference INDEX. The earlier apps inform exact-person recognition and
-keyboard recovery; their roles, search, bulk updates, invitations and duration controls are not native contracts here.
-No legacy code was ported.
+Follow the [roster read](../../../../../services/kernel/src/community/docs/members.md#realm-member-page)
+and [membership lifetime](../realm-membership-lifetime.md) for the selected Account.
+[Earlier interfaces](../../../../../ref/web/reference-structure.md#source-precedents) informed
+recognition and keyboard recovery. Check roles, search, invitations, bulk operations and ban duration
+against current native support before offering them.
 
 Connected stories exercise ready, long/private names, sparse, denied, selected unavailable, pending membership,
 revocation, and add rejection, uncertainty and accepted-pending through the existing membership command owner with

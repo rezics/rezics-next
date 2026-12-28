@@ -57,6 +57,14 @@ async function openAction(
 
 export const SignedIn: Story = {
   name: 'Signed In',
+  play: labelsReady,
+  render: () => <PageStory visitor="Signed In" path={pagePaths['library-labels']} labelsFixture="catalogue" />,
+};
+
+export const LabelActions: Story = {
+  ...SignedIn,
+  name: 'Interaction · reach label actions from the label link',
+  tags: ['!dev', 'interaction'],
   play: async (context) => {
     await labelsReady(context);
     const view = within(context.canvasElement);
@@ -79,8 +87,8 @@ export const SignedIn: Story = {
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
   },
-  render: () => <PageStory visitor="Signed In" path={pagePaths['library-labels']} labelsFixture="catalogue" />,
 };
+
 export const SignedOut: Story = {
   name: 'Signed Out',
   play: async (context) => {

@@ -9,6 +9,15 @@ import { PUBLIC_RATING_SCALE, QUESTION, type RatingQuestion } from './subject-ra
 
 export const CoverRatingContext = createContext(false);
 
+/** The cover can reach only a question actually mounted in this book's Overview. */
+export const BookRatingQuestions = createContext<{
+  subjectId: string;
+  locale: string;
+  overall: number | undefined;
+  first: HTMLHeadingElement | null;
+  register: (heading: HTMLHeadingElement | null) => void;
+} | null>(null);
+
 export function isStarRating(question: RatingQuestion) {
   const { min, max, displayStep } = question.scale;
   return question.id === QUESTION && min === 0 && max === 20 && displayStep === 1;
@@ -18,8 +27,9 @@ export function formatBookRating(score: number, locale: string) {
   return new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(score);
 }
 
-export function bookRatingText(score: number, locale: string) {
-  return m.subject_ratings_yours({ score: formatBookRating(score, locale) + ' / 10' }, { locale: locale as never });
+export function bookRatingText(score: number, locale: string, overall = false) {
+  const label = overall ? m.work_rating_your_overall : m.subject_ratings_yours;
+  return label({ score: formatBookRating(score, locale) + ' / 10' }, { locale: locale as never });
 }
 
 export function BookRatingAverage({

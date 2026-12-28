@@ -17,6 +17,7 @@ import {
   type CompilerPlacementDependencies,
 } from '../../../scripts/typecheck.ts';
 import { withCommandPhase } from '../../kernel/scripts/command-phases.ts';
+import { validateKernelMigrationVersions } from '../../kernel/scripts/migration-versions.ts';
 import { prepareReyloAnalysisCache, type ReyloAnalysisPreparation } from '../../kernel/scripts/reylo-cache.ts';
 
 const directory = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -145,6 +146,7 @@ export async function runAuthTypecheck(
   args: readonly string[] = process.argv.slice(2),
 ): Promise<number> {
   env = compilerEnvironment(env, args);
+  validateKernelMigrationVersions(kernelDirectory, new Date());
   const runCommands = dependencies.typecheck ?? typecheck;
   const prepareSqlAnalysis = dependencies.prepareSqlAnalysis ?? prepareAuthSqlAnalysis;
   const write = dependencies.write ?? ((chunk: string) => process.stdout.write(chunk));
