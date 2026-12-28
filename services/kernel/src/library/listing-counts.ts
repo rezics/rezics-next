@@ -1,4 +1,6 @@
 import type { Pool } from 'pg';
+import type { CommandTransaction } from '../command/command.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SubjectListingSource } from '../search/source.ts';
 import readCounts from './listing-counts.sql';
@@ -55,4 +57,15 @@ export function subjectListingSource(pool: Pool): SubjectListingSource {
   };
   nativeReaders.set(listing, { pool, read: listing.read });
   return listing;
+}
+
+type ListingCount = { subjectId: string; publicCollectionCount: number };
+
+/** Read one public count in the caller's existing identity preparation or dispatch transaction. */
+export async function readNativeSearchCollectionCount(tx: CommandTransaction, partition: number, id: string) {
+  const [listing] = (await nativeSourceQuery(tx, readCounts, {
+    partition_no: partition,
+    subject_ids: [id],
+  })) as ListingCount[];
+  return listing?.publicCollectionCount ?? 0;
 }
