@@ -14,6 +14,7 @@ import {
   bookIsbnReturn,
   changeBookIsbn,
   consumeBookGesture,
+  openBookEdition,
   writeBookIsbnReturn,
   type BookIsbnBookmark,
 } from './isbn-intake-history';
@@ -56,7 +57,7 @@ export function useBookLookup({
   const options = { locale };
 
   const lookup = useCallback(
-    async (isbn: string, source: 'submit' | 'link' | BookIsbnBookmark) => {
+    async function lookup(isbn: string, source: 'submit' | 'link' | BookIsbnBookmark): Promise<void> {
       if (!readIsbn) return;
       active.current?.abort();
       const key = router?.history.location.state.__TSR_key;
@@ -73,14 +74,20 @@ export function useBookLookup({
         key !== router?.history.location.state.__TSR_key
       )
         return;
-      active.current = null;
       if (next.state === 'unique' && source === 'submit') {
         writeBookIsbnReturn(window.history, { isbn, action: 'edition', editionId: next.edition.id });
         const href = subjectHref(next.edition, locale).href;
-        if (router) void router.navigate({ href });
-        else window.location.assign(href);
+        if (router) {
+          const bookmark = await openBookEdition(router, href, operation.signal);
+          if (operation.signal.aborted || active.current !== operation) return;
+          if (bookmark?.isbn === isbn && bookmark.action === 'edition' && bookmark.editionId === next.edition.id)
+            return lookup(isbn, bookmark);
+          setResult({ state: 'idle' });
+        } else window.location.assign(href);
+        active.current = null;
         return;
       }
+      active.current = null;
       const returned = typeof source === 'object' ? { bookmark: source } : {};
       if (next.state === 'ambiguous' || next.state === 'unique') {
         setResult({

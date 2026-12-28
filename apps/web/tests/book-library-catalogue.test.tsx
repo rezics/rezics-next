@@ -287,9 +287,12 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
   });
   const books = Route.update({ id: '/books', path: '/books', getParentRoute: () => parent } as never);
   // These destinations witness the anchors' exact handoff. The fixture owns no private copy draft.
+  const loadingEdition = deferred<void>();
   const edition = createRoute({
     getParentRoute: () => parent,
     path: '/subjects/$id/$slug',
+    pendingMs: Infinity,
+    loader: ({ params }) => (params.id === other.id ? loadingEdition.promise : undefined),
     component: () => <h1>{edition.useParams().id}</h1>,
   });
   const copies = createRoute({
@@ -400,13 +403,32 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     expect(intake()?.querySelector(`a[href*="${chosen.id}"]`)).toBeNull();
     expect(document.activeElement).toBe(intake()?.querySelector('[role="status"]'));
 
+    // Submit the only remaining Edition, then return while its destination is still loading.
+    const retained = input();
+    const destination = row(other.id)!.querySelector('a')!.getAttribute('href');
+    await act(async () => {
+      retained.focus();
+      await user.keyboard('{Enter}');
+    });
+    await reply([other]);
+    expect(visit.history.location.href).toBe(destination);
+    expect(visit.state.status).toBe('pending');
+    await back();
+    expect(input()).toBe(retained);
+    observeReads(6);
+    await act(async () => loadingEdition.resolve());
+    const updated = { ...other, label: `${other.label} (current)` };
+    await reply([updated]);
+    expect(row(other.id)?.querySelector('a')?.textContent).toBe(updated.label);
+    expect(document.activeElement).toBe(retained);
+
     await act(async () => user.click(bookForm().querySelector('button[type="submit"]')!));
     await reply([]);
     const contribute = intake()!.querySelector('a[href*="/catalogue/publication"]')!;
     await act(async () => user.click(contribute));
     expect(visit.state.location.publicHref).toBe(`/en/catalogue/publication?isbn=${normalized}`);
     await back();
-    observeReads(6);
+    observeReads(8);
     await reply([other]);
     expect(visit.state.location.publicHref).toBe(`/en/books?isbn=${normalized}`);
     expect(row(other.id)?.querySelector('a')?.textContent).toBe(other.label);
@@ -415,7 +437,7 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
 
     await act(async () => user.click(row(other.id)!.querySelector('a')!));
     await back();
-    observeReads(7);
+    observeReads(9);
     await act(async () => user.clear(input()));
     await reply([current, other]);
     expect(input().value).toBe('');

@@ -36,6 +36,38 @@ export function writeBookIsbnReturn(history: Pick<History, 'state' | 'replaceSta
   }
 }
 
+// Back can cancel an Edition while Books is still mounted. Only this unfinished
+// navigation needs an explicit return read. A committed visit restores on mount.
+export async function openBookEdition(router: AnyRouter, href: string, signal: AbortSignal) {
+  const origin = router.history.location;
+  const target = new URL(href, window.location.origin);
+  let pushed = false;
+  let arrival: typeof origin | undefined;
+  const stop = router.history.subscribe(({ action, location }) => {
+    if (!pushed && action.type === 'PUSH' && new URL(location.href, target).href === target.href) {
+      pushed = true;
+      return;
+    }
+    stop();
+    if (
+      pushed &&
+      (action.type === 'BACK' || action.type === 'GO') &&
+      origin.state.__TSR_key &&
+      location.state.__TSR_key === origin.state.__TSR_key &&
+      location.href === origin.href
+    )
+      arrival = location;
+  });
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    await router.navigate({ href });
+  } finally {
+    signal.removeEventListener('abort', stop);
+    stop();
+  }
+  if (arrival === router.history.location && !signal.aborted) return bookIsbnReturn(window.history.state);
+}
+
 // A same-page change may remount the route. Only the next pushed entry can consume
 // the submit or clear gesture. Its URL and browser state never authorize a redirect.
 const gestures = new WeakMap<AnyRouter, { key: string; stop(): void }>();

@@ -115,9 +115,9 @@ If the link is gone, focus can move to the result status. A persisted departure 
 before freezing. Editing the ISBN or submitting again clears the return bookmark. History retains no labels,
 candidate list or private draft data.
 
-The [mounted catalogue fixture](../../../tests/book-library-catalogue.test.tsx) describes an Edition return
-after a label and order change, a copy return with and without the selected Edition, and a contribution
-return when a match becomes available. It also covers editing during a delayed return read.
+The [mounted catalogue fixture](../../../tests/book-library-catalogue.test.tsx) covers Back during Edition
+loading, changed labels and order, a copy return with or without the selected Edition, a new match after
+contribution and edits during a delayed return read.
 
 ### Native ISBN returns
 
@@ -126,13 +126,12 @@ creative work pickers with general Search open and closed. It then uses the loca
 general Search closed. A signed-in reader enters an ISBN-10 and follows the Edition and Add a copy links
 for two distinct Editions. The copy draft must carry exactly the chosen Edition ID.
 
-Back reconstructs the Books document and makes one anonymous ISBN-13 read. The corresponding link
-regains focus. Withdrawing an Edition while the reader is away must remove both of its actions and leave
+Back makes one anonymous ISBN-13 read, even if it interrupts an Edition opening before Books unmounts.
+Withdrawing an Edition while the reader is away must remove both of its actions and leave
 the remaining Edition available without automatically opening it. A second browser with back-forward
 cache enabled records whether the browser actually restored the page. Only a new submission can open
 the single match automatically. With both Editions withdrawn, the empty result receives focus and offers
 contribution. The reader can return to that link and choose the Book for a draft with the same ISBN.
-The mounted fixture covers editing during an outstanding return read.
 
 ## Personal Library handoff
 
