@@ -67,15 +67,14 @@ world scope. The preview compares the destination with both the recorded instanc
 release found in the backed-up worlds' `level.dat` files. It shows the newer version that requires confirmation.
 Restore checks the versions against the staged backup before creating the recovery snapshot or replacing files.
 The game determines actual world compatibility.
-New local backups and imported backups keep a SHA-256 for each save root. Restore checks the copied files,
-paths and empty directories in staging before it backs up or replaces live saves. Export checks the same
-record before writing a portable backup. Older local backups can still be restored using their recorded file
-and byte counts. If verification fails, the current saves and the backup remain available. Hashing reads each
-file once as it is copied. Listing backups reads only snapshot metadata. New backups retain the world release
-summary for previews. Older Minecraft backups read only the applicable `level.dat` metadata for this comparison.
-Save history validates each local snapshot record independently. An unreadable record keeps its directory
-and appears with its ID and issue alongside the readable backups. Records with file counts and no digest
-remain readable. History reads only metadata and remains available while a live restore journal needs
+Every local backup, including an imported copy, requires a SHA-256 digest for each save root.
+Restore checks the copied files, paths and empty directories in staging before it backs up or replaces live saves.
+Export checks the same record before writing a portable backup. If verification fails, the current saves and
+the backup remain available. Hashing reads each file once as it is copied. Minecraft backups retain the world
+release summary for previews.
+Save history reads only metadata and validates each local snapshot independently. A missing digest or
+unreadable record leaves its directory untouched and appears with its ID and issue alongside the readable backups.
+History remains available while a live restore journal needs
 attention. The Host CLI's `list-backups` keeps its array of readable records and `backup-history` returns
 both the records and their issues.
 

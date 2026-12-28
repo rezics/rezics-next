@@ -40,14 +40,11 @@ test('the CLI shares the running host and restores only the reviewed world', asy
     const selection = { instanceId, snapshotId: snapshot.id };
     const home = join(dataDir, 'instances', instanceId);
     const stored = join(home, 'snapshots', snapshot.id, 'snapshot.json');
-    const earlier = JSON.parse(await readFile(stored, 'utf8'));
-    delete earlier.roots[0].sha256;
-    await writeFile(stored, JSON.stringify(earlier));
     for (const id of ['snapshot-damaged', 'snapshot-mismatched', 'snapshot-missing']) {
       await mkdir(join(home, 'snapshots', id));
     }
     await writeFile(join(home, 'snapshots', 'snapshot-damaged', 'snapshot.json'), '{"id":');
-    await writeFile(join(home, 'snapshots', 'snapshot-mismatched', 'snapshot.json'), JSON.stringify(earlier));
+    await writeFile(join(home, 'snapshots', 'snapshot-mismatched', 'snapshot.json'), await readFile(stored));
     const journal = join(home, 'restore-journal.json');
     await writeFile(journal, '{"phase":');
     expect(await cli('backup-history', instanceId, 2)).toEqual({

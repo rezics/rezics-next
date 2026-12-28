@@ -12,7 +12,7 @@ export const portableSaveLimits = { entries: 250_000, bytes: 64 * 1024 ** 3, dep
 
 type TreeCounts = { files: number; bytes: number };
 type TreeDigest = TreeCounts & { sha256: string };
-export type SnapshotRoot = TreeCounts & { id: string; sha256?: string; locationDigest?: string };
+export type SnapshotRoot = TreeDigest & { id: string; locationDigest?: string };
 type CopyOptions = {
   portable?: { entries: number; bytes: number };
   signal?: AbortSignal | undefined;
@@ -20,11 +20,7 @@ type CopyOptions = {
 };
 
 export function matchesSaveTree(expected: SnapshotRoot, copied: TreeDigest) {
-  return (
-    copied.files === expected.files &&
-    copied.bytes === expected.bytes &&
-    (expected.sha256 === undefined || copied.sha256 === expected.sha256)
-  );
+  return copied.files === expected.files && copied.bytes === expected.bytes && copied.sha256 === expected.sha256;
 }
 
 async function readFileWithHash(
