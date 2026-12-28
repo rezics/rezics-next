@@ -87,22 +87,23 @@ and their diagnostics. Only the `rezics-check-*.scope`/`.slice` namespace is eli
 their stderr redirection so a failed later command cannot become silent. These changes establish admission health,
 not a native product result or cleanup proof for a different original invocation.
 
-Throwaway Kernel/compiler PostgreSQL uses `--rm` plus exact owner and create-nonce labels. A timed-out removal is a
-request, not observed absence: ordinary cleanup retries a bounded number of times and verifies the container and its
-nonce-labelled volume are absent. A failed Docker listing or inspect stays an unsettled cleanup result with its actual
-error; it never certifies absence. Native command status and diagnostics remain separate from cleanup failures, and
-terminal result publication follows observed cleanup. `docker run`, `volume create` and `rm -f` use Auth's 120-second spawn timeout,
-including host-lifetime Python cleanup; inspect/exec/ps/port probes use 5 seconds. Signal-path removal is detached so
-a 200ms SIGKILL cannot abort it. Failed creates reconcile each nonce before retrying with a new one. Data stays on a
-labelled volume, not a 1 GiB tmpfs. Compiler/Kernel create named volumes with the physical check-run label so host
-lifetime cleanup can recover a volume after its container disappears. It reconciles containers and volumes independently
-in three attempts; a successful fresh listing is the only absence proof, while Docker command failures retain stderr and
-keep settlement unknown. Unsettled host cleanup records `.owned-resources-incomplete.json`, retains the root exit and
-does not publish terminal `exit-status`. A later listing that proves removal still retains the earlier request error as
-cleanup evidence. Isolated-stack databases attach with `container:<id>`, never `ns:/proc/...`, and publish
-PostgreSQL through an independent TCP-to-Unix child rather than a same-process proxy, and wait for in-container
-`pg_isready` plus a protocol reply before migrations. Empty-directory source and result manifests share the
-`directory\0` digest.
+Auth fixture hooks start removal and return. The [Auth and Web binding checks](../../../services/auth/scripts/database.ts)
+wait for these requests, then verify the absence of all containers and volumes with their owner label.
+
+Kernel and compiler PostgreSQL use `--rm`, an owner label and a fresh nonce per create attempt.
+Reconcile a failed create before retrying. Named disk volumes carry the nonce and physical run label for
+recovery even after container removal. Ordinary cleanup verifies absence after bounded retries.
+Docker and host Python cleanup allow 120 seconds for run, volume create and forced removal, 5 seconds for
+inspect, exec, ps and port probes. Detached signal cleanup survives a SIGKILL after 200 ms.
+
+Host cleanup checks containers and volumes independently in up to three attempts. Only a successful fresh
+observation proves absence. A timeout or failed probe leaves cleanup unknown. Preserve stderr and request
+failures even after recovery. Keep the native exit and diagnostic separate. Unsettled host cleanup records
+`.owned-resources-incomplete.json` and withholds terminal `exit-status`.
+
+Isolated stacks attach with `container:<id>`, never `ns:/proc/...`. An independent TCP-to-Unix child serves
+PostgreSQL. Require in-container `pg_isready` and a protocol reply before migrations. Empty directories in
+source and result manifests share the `directory\0` digest.
 Owned compiler databases are rechecked inside their exact container and at the host-facing endpoint before each mapper
 workspace. The first post-failure readiness error includes the container identity, later mapper consumers stop when it
 fails, and the compiler result remains primary.
