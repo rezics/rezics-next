@@ -82,6 +82,19 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
     return () => cancelAnimationFrame(frame);
   }, [place, busy, editing, confirm]);
 
+  // A growing field and the phone keyboard can both move the caret below the sheet.
+  useLayoutEffect(() => {
+    if (!editing || confirm) return;
+    const reveal = () => panel.current?.querySelector('textarea:focus')?.scrollIntoView({ block: 'nearest' });
+    const resize = new ResizeObserver(reveal);
+    if (panel.current) resize.observe(panel.current);
+    window.visualViewport?.addEventListener('resize', reveal);
+    return () => {
+      resize.disconnect();
+      window.visualViewport?.removeEventListener('resize', reveal);
+    };
+  }, [editing, confirm]);
+
   function close() {
     operation.current?.abort();
     setPlace(undefined);
@@ -254,7 +267,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
   const action = (pin: NotePlace) =>
     enabled && (
       <Button
-        className="ui-control-sm"
+        className="ui-control-sm scroll-my-24"
         variant="outline"
         size="sm"
         disabled={disabled}
@@ -273,6 +286,13 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
       closeLabel={m.library_destination_close()}
       onOpenChange={(value) => {
         if (!value) dismiss();
+      }}
+      onOpenChangeComplete={(open) => {
+        // The first save inserts a finder above the returning bookmark.
+        if (!open)
+          requestAnimationFrame(() => {
+            if (opener.current === document.activeElement) opener.current?.scrollIntoView({ block: 'nearest' });
+          });
       }}
       finalFocus={() =>
         opener.current?.isConnected
@@ -305,7 +325,8 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
               </span>
               <Textarea
                 dir="auto"
-                className="min-h-28 max-h-[36dvh] bg-background"
+                className="min-h-28 max-h-[36dvh] scroll-mb-16 bg-background"
+                spellCheck={false}
                 autoComplete="off"
                 maxLength={passageNoteLimit}
                 value={draft}
