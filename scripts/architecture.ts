@@ -1899,6 +1899,22 @@ function publishedExceptionAdvice(
   return notices;
 }
 
+// A directory index, emitted extension or declaration can still supply a moved file.
+// Only look among deletions when the published tree has no resolution at all.
+function relativeProvider(
+  root: string,
+  file: string,
+  path: string,
+  tracked: KnownFiles,
+  deleted?: ReadonlySet<string>,
+) {
+  if (!/^\.\.?\//.test(path)) return;
+  const candidate = join(dirname(file), path);
+  let found = resolveCandidate(root, candidate, tracked);
+  if (!found.length && deleted?.size) found = resolveCandidate(root, candidate, deleted);
+  if (found.length && found.every((target) => target === found[0])) return found[0];
+}
+
 // Keep the pre-edit guide and the published check on the same literal path rules.
 function callerCandidates(
   root: string,
@@ -1907,6 +1923,7 @@ function callerCandidates(
   tracked: KnownFiles,
   maxFiles: number,
   scope: string | ArchitectureManifest,
+  deleted?: ReadonlySet<string>,
 ) {
   const tip = typeof scope === 'string' ? scope : undefined;
   const needles = new Set<string>();
@@ -1953,8 +1970,8 @@ function callerCandidates(
     const file = tip ? key.slice(tip.length + 1) : key;
     if (typeof scope !== 'string' && isProductionPath(file, scope)) continue;
     for (const match of line.matchAll(/['"](\.\.?\/[^'"\r\n]+)['"]/g)) {
-      const candidates = resolveCandidate(root, join(dirname(file), match[1]!), tracked);
-      if (candidates.length === 1 && providers.has(candidates[0]!)) callers.add(key);
+      const provider = relativeProvider(root, file, match[1]!, tracked, deleted);
+      if (provider && providers.has(provider)) callers.add(key);
     }
   }
   const selected = [...callers];
@@ -1976,9 +1993,7 @@ export function outsideCallers(root: string, manifest: ArchitectureManifest, fil
     if (remaining < 0) throw new Error('Large caller set.');
     const text = readText(join(root, caller));
     namedUses(caller, text, (path, name, offset) => {
-      if (!/^\.\.?\//.test(path)) return;
-      const targets = resolveCandidate(root, join(dirname(caller), path), files);
-      if (targets.length !== 1 || targets[0] !== file) return;
+      if (relativeProvider(root, caller, path, files) !== file) return;
       const key = caller + ':' + text.slice(0, offset).split('\n').length;
       if (!matches.has(key)) matches.set(key, new Set());
       matches.get(key)!.add(name);
@@ -1991,24 +2006,38 @@ export function outsideCallers(root: string, manifest: ArchitectureManifest, fil
 
 // A moved export can leave an unchanged caller outside production roots.
 // Read only literal candidates in the published tree, including native fixtures.
-function movedExportAdvice(
+function movedProviderAdvice(
   root: string,
   env: NodeJS.ProcessEnv,
   tip: string,
   removed: Map<string, Set<string>>,
+  deleted: ReadonlySet<string>,
   tracked: KnownFiles,
   maxFiles: number,
+  incomplete: Set<string>,
 ) {
-  const selected = callerCandidates(root, env, new Set(removed.keys()), tracked, maxFiles, tip);
+  const providers = new Set([...removed.keys(), ...deleted]);
+  const selected = callerCandidates(root, env, providers, tracked, maxFiles, tip, deleted);
   const notices = new Set<string>();
   for (let i = 0; i < selected.length; i += 64) {
     for (const [key, text] of publicationBlobs(root, env, selected.slice(i, i + 64))) {
       const file = key.slice(tip.length + 1);
+      if (deleted.size) {
+        const { imports, errors } = collectImports(text, file);
+        if (errors.length) {
+          incomplete.add(file);
+          continue;
+        }
+        for (const edge of imports) {
+          const provider = relativeProvider(root, file, edge.specifier, tracked, deleted);
+          if (provider && deleted.has(provider))
+            notices.add(file + ':' + edge.line + ' — ' + edge.specifier + ' still points to deleted ' + provider);
+        }
+      }
+      if (!removed.size) continue;
       namedUses(file, text, (path, name, offset) => {
-        if (!/^\.\.?\//.test(path)) return;
-        const targets = resolveCandidate(root, join(dirname(file), path), tracked);
-        const provider = targets[0];
-        if (targets.length !== 1 || !provider || !removed.get(provider)?.has(name)) return;
+        const provider = relativeProvider(root, file, path, tracked);
+        if (!provider || !removed.get(provider)?.has(name)) return;
         const line = text.slice(0, offset).split('\n').length;
         notices.add(file + ':' + line + ' — ' + provider + ' no longer exports ' + name);
       });
@@ -2031,8 +2060,11 @@ export function reviewPublishedImports(
   const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
   const detached = new Map<string, Set<string>>();
   const removedExports = new Map<string, Set<string>>();
+  const incomplete = new Set<string>();
+  const generated = architectureTargets(manifest, []);
+  const deleted = new Set(removed.filter((path) => CODE_EXTENSIONS.has(extname(path)) && !generated.has(path)));
   let parserUnavailable = false;
-  if (files.length > maxFiles) throw new Error('Large publication.');
+  if (files.length + deleted.size > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
   const kernel = new Map<string, ImportEdge[]>();
   // Bound the source bytes retained at once even for a multi-workspace publication.
@@ -2063,7 +2095,12 @@ export function reviewPublishedImports(
       }
       const before = collectImports(previous ?? '', file);
       const after = collectImports(source, file);
-      if (before.errors.length || after.errors.length) throw new Error('Incomplete import list.');
+      // A malformed historical source must not hide unrelated broken callers.
+      // Keep the comparison incomplete even when the tip repaired that source.
+      if (before.errors.length || after.errors.length) {
+        incomplete.add(file);
+        continue;
+      }
       if (file.startsWith('services/kernel/src/') && after.imports.length) kernel.set(file, after.imports);
       const existing = new Set(before.imports.map((edge) => stableEdge(edge, '')));
       const added = after.imports.filter((edge) => !existing.has(stableEdge(edge, '')));
@@ -2090,8 +2127,8 @@ export function reviewPublishedImports(
     ];
   }
   if (parserUnavailable) exceptions.unshift('Review removed exports manually. The syntax parser was unavailable.');
-  if (!additions.size && !kernel.size && !removedExports.size)
-    return { issues: [], outsideRoots: [], initializers: [], exceptions };
+  if (!additions.size && !kernel.size && !removedExports.size && !deleted.size)
+    return { issues: [], outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete] };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
     env,
@@ -2103,18 +2140,20 @@ export function reviewPublishedImports(
   // Resolve only the names the changed imports can reach. Do not classify the entire tree.
   const tracked = new Set(tree.stdout.split('\0'));
   const moved: string[] = [];
-  if (removedExports.size) {
+  if (removedExports.size || deleted.size) {
     try {
-      moved.push(...movedExportAdvice(root, env, tip, removedExports, tracked, maxFiles));
+      const supplied = { has: (path: string) => tracked.has(path) || generated.has(path) };
+      moved.push(...movedProviderAdvice(root, env, tip, removedExports, deleted, supplied, maxFiles, incomplete));
     } catch {
       exceptions.unshift(
         Number.isFinite(maxFiles)
-          ? 'Check remaining callers of removed exports with bun scripts/architecture.ts --imports ' + base + ' ' + tip
-          : 'Review callers of removed exports directly. The published caller list was unavailable.',
+          ? 'Check callers of removed files and exports with bun scripts/architecture.ts --imports ' + base + ' ' + tip
+          : 'Review callers of removed files and exports directly. The published caller list was unavailable.',
       );
     }
   }
-  if (!additions.size && !kernel.size) return { issues: moved, outsideRoots: [], initializers: [], exceptions };
+  if (!additions.size && !kernel.size)
+    return { issues: moved, outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete] };
   const inputs = [...architectureEnvironmentPaths(manifest), 'tsconfig.json'];
   const config = publicationBlobs(
     root,
@@ -2134,7 +2173,7 @@ export function reviewPublishedImports(
         },
       }),
   );
-  return { issues: [...moved, ...issues], outsideRoots, initializers, exceptions };
+  return { issues: [...moved, ...issues], outsideRoots, initializers, exceptions, incomplete: [...incomplete] };
 }
 
 function auditArchitectureBase(
@@ -2379,7 +2418,7 @@ async function main(): Promise<void> {
       const paths: string[] = [];
       const removed: string[] = [];
       for (let i = 0; i + 1 < changes.length; i += 2) (changes[i] === 'D' ? removed : paths).push(changes[i + 1]!);
-      const { issues, outsideRoots, initializers, exceptions } = reviewPublishedImports(
+      const { issues, outsideRoots, initializers, exceptions, incomplete } = reviewPublishedImports(
         root,
         captured,
         paths,
@@ -2393,8 +2432,11 @@ async function main(): Promise<void> {
       for (const notice of initializers) console.warn('Review ' + notice);
       for (const path of outsideRoots) console.warn('Check whether this file ships: ' + path);
       for (const notice of exceptions) console.warn(notice);
-      console.log(`${issues.length} new direct import issues between ${base} and ${tip}.`);
-      if (issues.length) process.exitCode = 1;
+      for (const path of incomplete)
+        console.error('Incomplete import comparison. Check syntax in both revisions of ' + path);
+      console.log(`${issues.length} direct import issues found between ${base} and ${tip}.`);
+      if (incomplete.length) process.exitCode = 2;
+      else if (issues.length) process.exitCode = 1;
       return;
     }
   } catch (error) {
