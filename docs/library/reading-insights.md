@@ -30,9 +30,10 @@ failures remain the existing 403 problem contract. Invalid/missing/duplicate yea
 Delivery failures and changed source/current authority are never converted to empty results.
 
 The selected year is an explicit Gregorian reported finish year in 1..9999. Only retained native sessions whose
-actual state is completed and whose explicit journal finish is valid contribute. A missing or unsupported finish is
-unallocated, not assigned using the audit clock. The independently mounted reported-year summary owns those
-unallocated coverage counts, twelve months, month precision and global distinct/repeat counters. This panel does not
+actual state is completed and whose explicit journal finish is valid contribute. A year-only finish counts in
+that year’s month-unallocated bucket. Missing and unsupported finishes have separate owner-wide coverage counts.
+The audit clock supplies neither year nor month. The independently mounted [reported-year summary](reported-year-summary.md)
+owns those counts, twelve months, month precision and global distinct/repeat counters. This panel does not
 replace them or assert a common snapshot with a separately accepted summary generation.
 
 An available result has `scope:selected_reported_year`, `dateSource:explicitly_reported_journal_finish`,

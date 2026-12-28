@@ -38,6 +38,29 @@ identifiers, revisions and the private assessment. A supported null score shows 
 projection cannot tell a first reading without a score from one whose score was removed. The member’s reported dates never reorder entries.
 The page size and response budget remain transport limits.
 
+## Reviewing missing finish dates
+
+The [reported-year coverage](../../../../../../docs/library/reported-year-summary.md#coverage-installation-and-lifecycle)
+in Reading Insights and Yearly completion goal counts completed sessions without a finish across **all years**.
+Open the counted link above the months, or start from History’s missing finish dates link. Choose Show all entries
+to leave the review. A year without a month already belongs to the year. Keep it in the row below December.
+
+History accepts `review=undated` outside a selected year. For each admitted unfiltered window show only completed
+occurrences with available reported dates and an explicitly null finish. Keep the native ordering and continuation,
+even with no matches. The match count is local to the page. An unavailable projection cannot confirm absence.
+A nonempty unsupported date has its own coverage count. Neither the report nor the review derives a date from
+the recording time, and the review never seeks ahead automatically.
+
+Use the recorded UTC time, edition and recording details to distinguish repeats. Open that session’s private
+journal and review only the changes intended. A year or year and month suffice. Keep the finish blank when unknown.
+The [comparison of media logs and repeat readings](../../../../../../docs/research/product-visits/missingfinish.md)
+explains why a title or last-played date cannot identify this occurrence.
+
+Return to the review to continue on that page. An entry that no longer matches leaves focus at the heading.
+A successful save also offers the saved period and, for a report visit, a direct return to the original year.
+Reread that report on return. A finish reported in another year can reduce missing coverage without increasing
+the original year’s total. No report value, draft or private journal text travels in the return address.
+
 ## Comparing viewings of a film
 
 Two viewings can share a title and even the same recording day. In Activity history the first
@@ -119,8 +142,9 @@ is persisted separately.
 Decision: bind the incoming request signal to the diary page and its selected summary, with private no-store and
 manual redirects on every generated native GET. Keep cancellation commands independent of the abandoned read.
 
-One visit requests exactly one page of 25 in its period at the supplied cursor or starting session, plus the all-time
-summary or the selected year's summary. The siblings run independently: one native refusal or transport failure
+Each visit requests one page of up to 25 entries at the supplied cursor or starting session. Missing finish
+review uses only the unfiltered page. Other visits also request the all-time or selected year's summary.
+The two reads run independently. One native refusal or transport failure
 does not discard the other's useful result. A redirect remains an unavailable read and is never followed with the
 reader's authorization. The BFF response remains private/no-store; existing page and summary admission budgets stay
 with their reading owners.
