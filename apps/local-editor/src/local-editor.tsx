@@ -15,6 +15,8 @@ import {
   Pencil,
   SavePen,
   Search,
+  Square,
+  SquareCheck,
   TriangleAlert,
 } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
@@ -86,6 +88,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
     setPause(undefined);
     setDialog(review);
   }, []);
+  const [task, setTask] = useState<boolean | null>(null);
   const [windowError, setWindowError] = useState(false);
   const manuscript = useRef<ManuscriptControls>(null);
   const navigation = useMemo(() => new ManuscriptNavigation(), [session.visit]);
@@ -355,6 +358,19 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
               compact
               onClick={() => show(session.mode === 'source' ? 'preview' : 'source')}
             />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={`ui-touch-target aria-pressed:bg-muted ${open ? 'max-[60rem]:hidden' : ''} ${session.mode === 'preview' ? 'max-[45rem]:hidden' : ''}`}
+              aria-label="Toggle task"
+              aria-pressed={task ?? false}
+              aria-keyshortcuts={isMac ? 'Meta+Shift+Enter' : 'Control+Shift+Enter'}
+              title={`${task === null ? 'Place the caret on a task' : task ? 'Reopen task' : 'Mark task complete'} (${isMac ? '⇧⌘Enter' : 'Ctrl+Shift+Enter'})`}
+              disabled={busy || task === null}
+              onClick={() => manuscript.current?.toggleTask()}
+            >
+              {task ? <SquareCheck aria-hidden /> : <Square aria-hidden />}
+            </Button>
             <ToolbarButton
               label="Proof"
               icon={<BookCheck />}
@@ -493,6 +509,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
         links={
           dialog === 'links' ? 'all' : dialog && typeof dialog === 'object' && 'links' in dialog ? dialog.links : null
         }
+        onTask={setTask}
         onLinks={(links) => setDialog({ links })}
         move={dialog && typeof dialog === 'object' && 'move' in dialog ? dialog.move : undefined}
         onMove={(move) => setDialog({ move })}

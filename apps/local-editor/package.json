@@ -13,10 +13,12 @@
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.5",
     "@fontsource-variable/geist-mono": "6.0.1",
     "@fontsource-variable/manrope": "6.0.0",
+    "@lezer/markdown": "1.6.3",
     "@rezics/document": "workspace:*",
     "@rezics/editor": "workspace:*",
     "@rezics/ui": "workspace:*",

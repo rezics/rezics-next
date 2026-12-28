@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { FileSearch } from 'lucide-react';
 import { fileLinks, type FileLink } from './file-links.ts';
 import type { Text } from '@codemirror/state';
-import { fromMarkdown, type DocumentNode } from '@rezics/document';
+import { fromMarkdown, fromMarkdownWithTasks, type DocumentNode } from '@rezics/document';
 import { DocumentBody } from '@rezics/editor/reader';
 import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { PassageNavigation } from './passage-navigation.tsx';
@@ -12,9 +12,19 @@ import type { PreviewPosition } from './manuscript-navigation.ts';
 
 export type PreviewTarget = { doc: Text; heading: Heading; levels: string } | { doc: Text; position: PreviewPosition };
 
+function readPreview(source: string) {
+  try {
+    return fromMarkdownWithTasks(source).body;
+  } catch {
+    // The task reader rejects zero-based ordered lists. Keep the plain
+    // projection available for manuscripts the original reader accepts.
+    return fromMarkdown(source);
+  }
+}
+
 function project(source: string, visit: number) {
   try {
-    const document = fromMarkdown(source.replace(/^\uFEFF/u, ''));
+    const document = readPreview(source.replace(/^\uFEFF/u, ''));
     const ids: string[] = [];
     let levels = '';
     function collect(node: DocumentNode) {
