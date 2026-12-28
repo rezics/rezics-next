@@ -4,7 +4,7 @@ import { hostedImportLimits, readUtf8 } from './hosted-import-archive';
 
 export type IntakeIssue = 'file' | 'size' | 'empty' | 'read' | 'range' | 'format' | 'limit';
 export type Passage = { first: number; last: number };
-export type Boundary = Passage & { title: string; level?: number; parent?: string };
+export type Boundary = Passage & { title: string; level?: number; parentIndex?: number };
 export type ManuscriptSource = { lines: string[]; headings: Boundary[] };
 export type IntakeSelection = Passage & { markdown: boolean; moveTitle: boolean };
 export type IntakeDraft = { body: DocumentSnapshot; title: string | null };
@@ -31,13 +31,18 @@ export async function readManuscriptSource(file: File): Promise<ManuscriptSource
     if (lines.length > maxLines) return 'size';
     if (/\.txt$/iu.test(file.name)) return { lines, headings: [] };
     const { indexSections } = await import('@rezics/document/markdown-outline');
-    const headings = indexSections(raw).map(({ line, lastLine, level, parent, title }) => ({
-      first: line,
-      last: lastLine,
-      level,
-      title,
-      ...(parent ? { parent: parent.title } : {}),
-    }));
+    // Share parent titles by index. A long parent can have thousands of children in the worker reply.
+    const latest: number[] = [];
+    const headings = indexSections(raw).map(({ line, lastLine, level, parent, title }, index) => {
+      latest[level] = index;
+      return {
+        first: line,
+        last: lastLine,
+        level,
+        title,
+        ...(parent ? { parentIndex: latest[parent.level]! } : {}),
+      };
+    });
     return { lines, headings };
   } catch {
     return 'read';

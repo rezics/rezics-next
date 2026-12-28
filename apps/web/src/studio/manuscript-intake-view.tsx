@@ -106,12 +106,15 @@ function PickFile(props: Destination) {
     <div className="grid min-w-0 gap-3 text-sm wrap-anywhere" data-private-writing>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          {file && (
+          {file ? (
             <strong className="block truncate">
               <bdi>{file.name}</bdi>
             </strong>
+          ) : (
+            <p className="text-muted-foreground">
+              UTF-8 · .txt · .md · .markdown · <span className="whitespace-nowrap">≤ 4 MiB</span>
+            </p>
           )}
-          <p className="text-muted-foreground">UTF-8 · .txt · .md · .markdown · ≤ 4 MiB</p>
         </div>
         <input
           ref={input}
@@ -165,6 +168,20 @@ function Pager({
       }}
     />
   ) : null;
+}
+
+function adjacentLine(lines: string[], index: number, direction: -1 | 1) {
+  for (; index >= 0 && index < lines.length; index += direction) {
+    const line = lines[index]!;
+    if (line.trim()) {
+      return (
+        <p className="truncate">
+          {index + 1} · <bdi>{line}</bdi>
+        </p>
+      );
+    }
+  }
+  return null;
 }
 
 type Reply = { source: ManuscriptSource | IntakeIssue } | { id: number; draft: IntakeDraft | IntakeIssue };
@@ -260,7 +277,7 @@ function PickPassage({ file, locale, title, apply }: Destination & { file: File 
   if (!source) return reading;
   if (typeof source === 'string') return issue(source);
 
-  const { lines } = source;
+  const { lines, headings } = source;
   const total = lines.length;
   const size = 5;
   function select(passage: Passage) {
@@ -348,7 +365,7 @@ function PickPassage({ file, locale, title, apply }: Destination & { file: File 
                       <span className="block truncate text-xs text-muted-foreground">
                         {row.level && 'H' + row.level + ' · '}
                         {copy.lines} {row.first}–{row.last}
-                        {row.parent && ' · ' + row.parent}
+                        {row.parentIndex !== undefined && ' · ' + headings[row.parentIndex]!.title}
                       </span>
                     </span>
                     <ChevronRight />
@@ -373,6 +390,7 @@ function PickPassage({ file, locale, title, apply }: Destination & { file: File 
   const preview = result && typeof result !== 'string' ? result : null;
   const blocks = preview?.body.doc.content ?? [];
   const start = (proofPage - 1) * 40;
+  const lineOffset = first - 1 + (moveTitle && offer ? offer.skip : 0) + start;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -407,19 +425,11 @@ function PickPassage({ file, locale, title, apply }: Destination & { file: File 
           <p>
             {copy.omitted} · {omitted.join(', ')}
           </p>
-          {first > 1 && (
-            <p className="truncate">
-              {first - 1} · <bdi>{lines[first - 2]}</bdi>
-            </p>
-          )}
-          {last < total && (
-            <p className="truncate">
-              {last + 1} · <bdi>{lines[last]}</bdi>
-            </p>
-          )}
+          {adjacentLine(lines, first - 2, -1)}
+          {adjacentLine(lines, last, 1)}
         </div>
       )}
-      <div>
+      <div className="grid gap-1">
         {offer && (
           <label className="ui-touch-target flex items-center gap-2">
             <Checkbox
@@ -465,14 +475,18 @@ function PickPassage({ file, locale, title, apply }: Destination & { file: File 
                 document={{ ...result.body, doc: { ...result.body.doc, content: blocks.slice(start, start + 40) } }}
               />
             ) : (
-              <pre className="font-serif whitespace-pre-wrap">
-                {lines
-                  .slice(
-                    first - 1 + (moveTitle && offer ? offer.skip : 0) + start,
-                    Math.min(last, first - 1 + (moveTitle && offer ? offer.skip : 0) + start + 40),
-                  )
-                  .join('\n')}
-              </pre>
+              <ol start={lineOffset + 1} className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3">
+                {lines.slice(lineOffset, Math.min(last, lineOffset + 40)).map((line, index) => (
+                  <li key={lineOffset + index} className="col-span-full grid grid-cols-subgrid items-baseline">
+                    <span className="text-end text-xs text-muted-foreground tabular-nums select-none">
+                      {lineOffset + index + 1}
+                    </span>
+                    <span dir="auto" className="min-h-[1lh] font-serif whitespace-pre-wrap">
+                      {line}
+                    </span>
+                  </li>
+                ))}
+              </ol>
             )}
           </div>
         </>

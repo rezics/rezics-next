@@ -374,6 +374,14 @@ export class ManuscriptEditorVisit {
       : null;
   }
 
+  canStartNextChapter = (state: EditorState) =>
+    this.state === state &&
+    this.selection.kind === 'chapter' &&
+    !this.selection.documentId &&
+    !this.selection.placement &&
+    !state.error &&
+    this.reviewBase() !== null;
+
   canCopyVersion = () => this.reviewBase() !== null;
 
   /** Recheck the inspected bytes and the current head. Save still targets the original editing baseline. */
