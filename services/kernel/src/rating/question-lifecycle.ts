@@ -145,7 +145,7 @@ async function transition(
       authorization: {
         ...native,
         async prepare(attempt) {
-          await native.prepare!(attempt);
+          const proof = await native.prepare!(attempt);
           const current = await readQuestion(deps.pool, body.questionId, commandAttemptDeadline(attempt));
           if (!current || current.realmId !== realmId || immutableIdentity(current) !== questionIdentity)
             throw new QuestionLifecycleNotFoundError();
@@ -156,6 +156,7 @@ async function transition(
           const freshCommand =
             current.lifecycleRevision === body.expectedRevision && current.lifecycleState === expectedCurrentState;
           if (!freshCommand && !exactReplay) throw new QuestionLifecycleConflictError();
+          return proof;
         },
       },
     },

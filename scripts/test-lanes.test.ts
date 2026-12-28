@@ -46,6 +46,9 @@ test('test commands emit dots and file bounds follow recorded test, hook and wal
     '.temp/module-import-timing.ts',
     '--timeout',
   ]);
+  const selected = testCommand('test/a.test.ts', 'a.xml', undefined, ['-t', '^selected case$']);
+  expect(selected.slice(1, 3)).toEqual(['--timeout', '60000']);
+  expect(selected.slice(-3)).toEqual(['-t', '^selected case$', './test/a.test.ts']);
   expect(fileBounds()).toEqual({ silence: 1800, wall: 7200 });
   expect(fileBounds({ ...timing(100), outsideTests: 250, tests: [{ name: 'slow', time: 400 }] })).toEqual({
     silence: 1200,
