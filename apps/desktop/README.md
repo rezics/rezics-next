@@ -160,6 +160,14 @@ The [page-specific exports](src/export-page.ts) also require a Chromium user ges
 on the loaded, visible, focused main frame of the active Web window. These files use only
 their producer’s filename, media type and page. Web decides which records to include.
 
+- [Loan due dates](../web/src/library/loan-calendar-download.tsx) use `loan-due.ics` up to 128 KiB
+  from Loans or Copies. [Lists](../../docs/library/collections.md#a-calendar-for-selected-readings)
+  suggests `reading-YYYY-MM-DD.ics` for the first selected date. A [Realm agenda](../web/src/community/reading-schedule-copy-calendar.ts)
+  uses `reading-agenda.ics` from About. Both allow 256 KiB. All three require `text/calendar`.
+  [What happens after import](../../docs/research/product-visits/calendarout.md)
+- In Research the [public sources](../web/src/knowledge/research/citation-list.tsx) use
+  `rezics-citations.md` up to 128 KiB. The [complete checklist](../web/src/library/collections/reader/collection-export.tsx)
+  uses `collection-<id>.md` up to 2 MiB on that exact collection. Both require `text/markdown`.
 - [Film import progress](../web/src/library/activity/private-diary/film-transfer/resume.tsx)
   on History, [episodes](../web/src/library/episode-checklist/file-export.tsx) in one
   progress session and [Bangumi pairing progress](../web/src/library/episode-checklist/bangumi-review.tsx)

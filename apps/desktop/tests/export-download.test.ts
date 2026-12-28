@@ -143,12 +143,26 @@ test('limits reviewed files to their issuing page, format and known byte budget'
   const subject = '/subjects/' + exportId + '/the-crossing';
   const pair = `/catalogue/compare?left=${exportId}&right=${blobId}`;
   const holding = '/library/copies/' + exportId;
+  const guide = '/collections/' + exportId;
+  const chapter = guide + '/members/' + blobId;
+  const types: Record<string, string> = {
+    txt: 'text/plain',
+    csv: 'text/csv',
+    md: 'text/markdown',
+    ics: 'text/calendar',
+  };
   const book = '/studio?catalogueId=' + exportId;
   const drafts = book + '&ownerAccount=' + exportId + '&ownerEpoch=2&chapter=drafts';
   const dialogue = '/studio/conversations';
   const publication = '/conversations/' + blobId;
   const message = publication + '?revisionId=' + exportId + '#message-m1';
   for (const [filename, page, limit, other] of [
+    ['loan-due.ics', '/library/loans?direction=lent&dueThrough=2028-02-29', 128, '/library/loans?filter=history'],
+    ['loan-due.ics', holding, 128, '/library'],
+    ['reading-2028-02-29.ics', chapter + '#collection-member-' + blobId, 256, chapter + '?view=context'],
+    ['reading-agenda.ics', '/realms/by-address/readers-realm?view=about', 256, '/realms/' + exportId + '/manage'],
+    ['rezics-citations.md', '/knowledge/research', 128, '/cite'],
+    [`collection-${exportId}.md`, guide + '?layout=grid', 2048, '/collections/' + blobId],
     ['Studio-manuscript-selection-00000072.txt', drafts, 32768, '/studio?books=1'],
     ['Studio-manuscript-2-4-00000072.txt', book, 32768, book + '&ownerEpoch=2'],
     ['transcript.txt', dialogue, 4096, publication],
@@ -167,11 +181,7 @@ test('limits reviewed files to their issuing page, format and known byte budget'
     ['rezics-decision.txt', model, 128, model + '&sheet=1'],
     ['shopping.json', subject + '/recipe', 1024, subject],
   ] as const) {
-    const mediaType = filename.endsWith('.txt')
-      ? 'text/plain'
-      : filename.endsWith('.csv')
-        ? 'text/csv'
-        : 'application/json';
+    const mediaType = types[filename.slice(filename.lastIndexOf('.') + 1)] ?? 'application/json';
     const file = { ...library, filename, mediaType, totalBytes: limit * 1024 };
     const url = webOrigin + '/en' + page;
     expect(admittedExportFilename(webOrigin, file, url)).toBe(filename);

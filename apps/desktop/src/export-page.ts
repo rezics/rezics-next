@@ -5,6 +5,11 @@ const id = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 const documentPage = new RegExp('^/knowledge/notebooks/' + id + '/documents/' + id + '$', 'u');
 const collection = new RegExp('^/collections/' + id + '$', 'u');
 const member = new RegExp('^/collections/' + id + '/members/' + id + '$', 'u');
+const holding = new RegExp('^/library/copies/' + id + '$', 'u');
+const loan = new RegExp('^/library/loans/' + id + '$', 'u');
+const realm = new RegExp('^/realms/(?:' + id + '|by-address/[A-Za-z0-9][A-Za-z0-9_-]{0,63})$', 'u');
+const meeting = new RegExp('^#realm-reading-schedule(?:-' + id + ')?$', 'u');
+const placement = new RegExp('^#(?:collection-member|find-member|find-subject)-' + id + '$', 'u');
 const session = new RegExp('^/library/progress/' + id + '$', 'u');
 const atlas = new RegExp('^/atlases/' + id + '$', 'u');
 const profile = new RegExp('^/accounts/' + id + '/profile$', 'u');
@@ -45,6 +50,46 @@ function copiesList(path: string, query: URLSearchParams) {
       'cursor',
       'copyFailure',
     ])
+  );
+}
+
+function calendarDay(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(value) || value.startsWith('0000')) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function loanCalendar(path: string, query: URLSearchParams) {
+  if (copiesList(path, query)) return true;
+  if (holding.test(path)) return fields(query, ['loanFilter', 'loanDirection', 'loanDueThrough', 'loanCursor']);
+  const exact = loan.test(path);
+  if (!exact && path !== '/library/loans') return false;
+  const filter = query.get('filter');
+  const direction = query.get('direction');
+  const day = query.get('dueThrough');
+  return (
+    fields(query, ['filter', 'direction', 'dueThrough', 'cursor']) &&
+    (filter === null || filter === 'open' || (exact && filter === 'history')) &&
+    (direction === null || direction === 'borrowed' || direction === 'lent') &&
+    (day === null || (filter !== 'history' && calendarDay(day))) &&
+    (query.get('cursor')?.length ?? 0) <= 4096
+  );
+}
+
+// Calendar selections can span pages. A checklist requires the whole public first page.
+function guidePage(path: string, query: URLSearchParams, hash: string, checklist: boolean) {
+  const layout = query.get('layout');
+  if (layout !== null && layout !== 'list' && layout !== 'grid') return false;
+  if (!checklist && member.test(path)) {
+    return fields(query, ['layout']) && (!hash || hash === '#collection-member-' + path.split('/').at(-1));
+  }
+  const back = query.get('returnTo');
+  return (
+    collection.test(path) &&
+    (!hash || placement.test(hash)) &&
+    fields(query, checklist ? ['layout', 'returnTo'] : ['layout', 'returnTo', 'cursor']) &&
+    (query.get('cursor')?.length ?? 0) <= 4096 &&
+    (back === null || /^\/[^/?#]+\/(?:collections\/mine|library\/collections)(?:\?[^#]*)?$/u.test(back))
   );
 }
 
@@ -173,6 +218,29 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
   const query = url.searchParams;
   // Chromium reports zero when the size is unknown. Check bounded transfers before offering Save.
   const fits = (kib: number) => Number.isSafeInteger(totalBytes) && totalBytes > 0 && totalBytes <= kib * 1024;
+  if (mediaType === 'text/calendar') {
+    if (filename === 'loan-due.ics') return !url.hash && fits(128) && loanCalendar(path, query);
+    if (filename === 'reading-agenda.ics') {
+      return (
+        fits(256) &&
+        realm.test(path) &&
+        (!url.search || url.search === '?view=about') &&
+        (!url.hash || meeting.test(url.hash))
+      );
+    }
+    const day = /^reading-(\d{4}-\d{2}-\d{2})\.ics$/u.exec(filename)?.[1];
+    return !!day && calendarDay(day) && fits(256) && guidePage(path, query, url.hash, false);
+  }
+  if (mediaType === 'text/markdown') {
+    if (filename === 'rezics-citations.md') {
+      return fits(128) && path === '/knowledge/research' && !url.hash && fields(query, ['evidence']);
+    }
+    return (
+      fits(2048) &&
+      guidePage(path, query, url.hash, true) &&
+      filename === 'collection-' + path.slice('/collections/'.length) + '.md'
+    );
+  }
   if (mediaType === 'text/csv') {
     return (
       filename === 'rezics-shelf.csv' &&

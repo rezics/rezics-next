@@ -87,6 +87,8 @@ function CollectionExportActions({
     markdown: captures.markdown ? new CollectionExportAttempt(captures.markdown) : null,
   }));
   const inFlight = useRef<object | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const feedback = useRef<HTMLParagraphElement | null>(null);
   const prepared = useRef<Partial<Record<CollectionExportFormat, CollectionExportFile>>>({});
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
@@ -100,6 +102,18 @@ function CollectionExportActions({
     [attempts],
   );
 
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    if (pending || !button?.isConnected) return;
+    const { activeElement, body, documentElement } = button.ownerDocument;
+    if (activeElement !== button && activeElement !== body) return;
+    const bounds = button.getBoundingClientRect();
+    if (bounds.bottom <= 0 || bounds.top >= documentElement.clientHeight) return;
+    // Disabling the action temporarily drops keyboard focus. Keep its result in reach on a phone.
+    if (activeElement === body) button.focus({ preventScroll: true });
+    if (notice) feedback.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [pending, notice]);
+
   function cancel() {
     for (const attempt of Object.values(attempts)) attempt?.cancel();
     inFlight.current = null;
@@ -108,9 +122,14 @@ function CollectionExportActions({
     setNotice('');
   }
 
-  async function perform(kind: 'download' | 'copy', format: CollectionExportFormat = 'item-list') {
+  async function perform(
+    button: HTMLButtonElement,
+    kind: 'download' | 'copy',
+    format: CollectionExportFormat = 'item-list',
+  ) {
     const attempt = attempts[format];
     if (!attempt || inFlight.current) return;
+    trigger.current = button;
     const operation = {};
     inFlight.current = operation;
     setPending(true);
@@ -182,7 +201,7 @@ function CollectionExportActions({
               className={buttonClass}
               disabled={pending}
               aria-describedby={itemListDescription}
-              onClick={() => void perform('download')}
+              onClick={(event) => void perform(event.currentTarget, 'download')}
             >
               {m.library_collection_export_download({}, messageOptions)}
             </Button>
@@ -192,7 +211,7 @@ function CollectionExportActions({
               className={buttonClass}
               disabled={pending}
               aria-describedby={itemListDescription}
-              onClick={() => void perform('copy')}
+              onClick={(event) => void perform(event.currentTarget, 'copy')}
             >
               {m.library_collection_export_copy({}, messageOptions)}
             </Button>
@@ -206,7 +225,7 @@ function CollectionExportActions({
               className={buttonClass}
               disabled={pending}
               aria-describedby={markdownDescription}
-              onClick={() => void perform('download', 'markdown')}
+              onClick={(event) => void perform(event.currentTarget, 'download', 'markdown')}
             >
               {m.notes_export_download({}, messageOptions)} Markdown
             </Button>
@@ -216,7 +235,7 @@ function CollectionExportActions({
               className={buttonClass}
               disabled={pending}
               aria-describedby={markdownDescription}
-              onClick={() => void perform('copy', 'markdown')}
+              onClick={(event) => void perform(event.currentTarget, 'copy', 'markdown')}
             >
               {m.library_collection_export_markdown_copy({}, messageOptions)}
             </Button>
@@ -228,7 +247,7 @@ function CollectionExportActions({
           </Button>
         ) : null}
       </div>
-      <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
+      <p ref={feedback} role="status" aria-live="polite" aria-atomic="true" className="text-sm">
         {notice}
       </p>
     </div>
