@@ -110,7 +110,7 @@ export function useShortlist(owner: string, current: () => boolean) {
     save(ids.length ? { ...list, ids, chosen: list.chosen?.release === id ? undefined : list.chosen } : undefined);
   }
 
-  function keep(id: string, { text, system, license }: Needs) {
+  function keep(id: string, { text, system, license }: Omit<Needs, 'store'> = { text: '', system: '', license: '' }) {
     if (list?.ids.includes(id) || list?.ids.length === capacity || !subjectId.test(id)) return;
     save(list ? { ...list, ids: [...list.ids, id] } : { ids: [id], needs: { text, system, cpu: '', license } });
   }

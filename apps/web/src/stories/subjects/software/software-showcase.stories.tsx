@@ -53,7 +53,7 @@ function SoftwareShowcase({
   artworkRetry?: boolean;
   current?: 'available' | 'withheld' | 'unavailable';
   view?: 'overview' | 'gallery' | 'credits' | 'releases';
-  release?: boolean;
+  release?: boolean | 'preview';
   fileChoices?: boolean;
   pagedFiles?: boolean;
   paperClockTerms?: 'allowed' | 'denied';
@@ -65,7 +65,7 @@ function SoftwareShowcase({
   presentation?: boolean;
 }) {
   const locale = getLocale();
-  const item = release ? fieldnotesCurrent : rich ? fieldnotes : paperClock;
+  const item = release === 'preview' ? fieldnotesPreview : release ? fieldnotesCurrent : rich ? fieldnotes : paperClock;
   const label = item === fieldnotes && locale === 'ja' ? '野帳ノート' : item.label;
   const prepare = useCallback(
     () =>
@@ -78,6 +78,7 @@ function SoftwareShowcase({
         pagedHistory,
         winterHistory,
         pairMode,
+        revisit: release === 'preview',
         current,
         ...(member ? { suitability: 'show' } : {}),
       }),
@@ -90,6 +91,7 @@ function SoftwareShowcase({
       pagedHistory,
       winterHistory,
       pairMode,
+      release,
       current,
       member,
     ],
@@ -394,6 +396,18 @@ export const WithdrawnBuild: Story = {
     await files.findByText('application/zip');
     expect(fileActivity.reads).toHaveLength(2);
     expect(fileActivity.reads[1]).toBe(fieldnotesFile.id);
+  },
+};
+
+export const KeepAnotherRelease: Story = {
+  args: { release: 'preview', member: false, fileChoices: true, pairMode: true },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'In Build Choices, keep Winter Notes 2.4.0 and choose its desktop file. Open this preview in the same tab. Keep the preview with the same name, open the shortlist and retry the unavailable stable release. Review its new title and revision before confirming the file again.',
+      },
+    },
   },
 };
 
