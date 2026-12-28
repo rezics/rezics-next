@@ -960,3 +960,44 @@
     padding-inline: 6px;
   }
 }
+
+.session-links {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rail .session:has(.session-link-failure) {
+  max-height: max(26vh, 210px);
+}
+#game-link-failure {
+  padding: 3px 4px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.session-link-failure {
+  color: var(--foreground);
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-weight: 650;
+}
+.session-link-failure svg {
+  width: 15px;
+  height: 15px;
+  color: var(--destructive);
+}
+.launcher-top .show-session-links {
+  display: none;
+}
+@media (width < 680px) {
+  .launcher-top .show-session-links {
+    grid-column: 1/-1;
+    display: flex;
+    height: auto;
+    min-height: 36px;
+    flex-wrap: wrap;
+    padding-block: 5px;
+    color: var(--destination);
+    font-size: 12px;
+  }
+}

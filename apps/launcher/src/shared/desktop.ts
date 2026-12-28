@@ -6,6 +6,7 @@ import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
   CreativeToolsApi,
+  DestinationId,
   CatalogInstallPreview,
   Instance,
   InstalledOverlayExtension,
@@ -92,6 +93,10 @@ export type OverlayStatus =
       | { state: 'disabled' }
       | { state: 'failed'; reason: OverlayFailure }
     ));
+
+export type DesktopOverlayStatus = OverlayStatus & {
+  failedLink?: { sessionId: string; destination: DestinationId };
+};
 
 import type { TaskHubApi } from './task-hub';
 import type { MarketplaceApi } from './marketplace';
@@ -251,7 +256,7 @@ export type DesktopApi = CreativeToolsApi &
     repairModrinthPack(instanceId: string, attemptId: string): Promise<number | null>;
     exportModrinthPack(instanceId: string): Promise<boolean>;
     pickPath(kind: Picker): Promise<string | null>;
-    overlayStatus(): Promise<OverlayStatus>;
+    overlayStatus(): Promise<DesktopOverlayStatus>;
     overlayPreferences(): Promise<OverlayPreferences>;
     updateOverlayPreferences(patch: Partial<OverlayPreferences>): Promise<OverlayPreferences>;
     restartOverlay(sessionId: string): Promise<void>;
@@ -263,7 +268,7 @@ export type DesktopApi = CreativeToolsApi &
     ): Promise<(LaunchSummary & Pick<LaunchReport, 'visualNovelSetup'> & { action: LaunchIssue['action'] }) | null>;
     copyLaunchDiagnostic(instanceId: string): Promise<boolean>;
     onSession(listener: (session: Session | null) => void): () => void;
-    onOverlayStatus(listener: (value: OverlayStatus) => void): () => void;
+    onOverlayStatus(listener: (value: DesktopOverlayStatus) => void): () => void;
     onOverlayPreferences(listener: (value: OverlayPreferences) => void): () => void;
     onMinecraftSignInChanged(listener: () => void): () => void;
     onMinecraftDownloadSourceChanged(listener: () => void): () => void;

@@ -316,7 +316,7 @@ test('a prepared Minecraft installation opens its game panels and Overlay contro
   withDesktop(async ({ root, click, text }) => {
     const { LauncherMode } = await import('./launcher-mode');
     const { bundledGamePanels } = await import('../plugins/builtin-plugins');
-    const { OverlayControls, OverlayPreferencePanel } = await import('./overlay-controls');
+    const { OverlayControls, OverlayPreferencePanel, useOverlayStatus } = await import('./overlay-controls');
     const { LoadingFeedbackProvider } = await import('@rezics/ui/loading-feedback');
     const instance: Instance = {
       id: 'fabric',
@@ -362,6 +362,9 @@ test('a prepared Minecraft installation opens its game panels and Overlay contro
     const api = new Proxy(local as DesktopApi, {
       get: (target, key) => Reflect.get(target, key) ?? (() => unexpected(String(key))),
     });
+    function ActiveOverlay() {
+      return <OverlayControls api={api} sessionId="session" status={useOverlayStatus(api)} />;
+    }
     const panels = bundledGamePanels(instance);
     await act(async () =>
       root.render(
@@ -370,7 +373,7 @@ test('a prepared Minecraft installation opens its game panels and Overlay contro
             {() => (
               <>
                 <OverlayPreferencePanel api={api} />
-                <OverlayControls api={api} sessionId="session" />
+                <ActiveOverlay />
                 {panels.map(({ id, Component }) => (
                   <Component
                     key={id}
