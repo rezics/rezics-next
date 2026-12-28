@@ -1,4 +1,4 @@
-import { identityPeers } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useRouter } from '@tanstack/react-router';
 import { ResourceIdentifier } from '../resource-identifier';
 import {
@@ -41,6 +41,8 @@ import {
 } from './hosted-contract';
 import { HostedHistoryDisclosure } from './hosted-history-view';
 import { ManuscriptFilter, matchingTitles } from './manuscript-filter';
+import { workSearchCopy } from './work-search-copy';
+import { WorkSearch } from './work-search-view';
 import { ManuscriptResume } from './manuscript-resume';
 import { writingDeskCopy } from './writing-desk-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
@@ -74,16 +76,18 @@ function BookActions({
   label,
   canWrite,
   onFollow,
+  continuation,
 }: {
   book: HostedOwnerBook;
   viewer: HostedOwnerViewer;
   locale: Locale;
   label: string;
   canWrite: boolean;
+  continuation: string;
   onFollow: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const options = { locale };
-  const href = hostedOwnerBookHref(book, viewer);
+  const href = hostedOwnerBookHref(book, viewer) + continuation;
   const insights = localizeHref(`/insights/studio?catalogueId=${encodeURIComponent(book.catalogueId)}`, options);
   if (!canWrite)
     return (
@@ -190,7 +194,11 @@ function BookRow({
   historyNative,
   sameTitle,
   peers,
+  keep,
+  selected,
 }: InventoryProps & {
+  selected: boolean;
+  keep?: ((id: string) => void) | undefined;
   canWrite: boolean;
   sameTitle: boolean;
   peers: readonly string[] | undefined;
@@ -215,6 +223,7 @@ function BookRow({
       !visit.isCurrent()
     )
       return;
+    keep?.(book.catalogueId);
     // Back and the editor's Works link return to the same native page, even after a full navigation.
     const address = new URL(window.location.href);
     if (address.searchParams.get('books') !== '1') return;
@@ -228,6 +237,8 @@ function BookRow({
     ? book.title
     : m.studio_books_open({ id: new Date(book.createdAt).toLocaleString(locale) }, options);
   const created = new Date(book.createdAt).toLocaleString(locale);
+  const actionLabel =
+    keep && sameTitle ? label + ' · ' + (peers ? shortenIdentifier(book.catalogueId, peers) : created) : label;
   const ownerSearch = hostedOwnerBookSearch(book, page.viewer);
   const copy = manuscriptCopy[locale];
   const history = useMemo(
@@ -272,7 +283,7 @@ function BookRow({
     >
       {chapter === 'new' ? <Plus aria-hidden="true" /> : null}
       {chapter === 'drafts' ? copy.chapters : copy.newChapter}
-      <span className="sr-only"> — {label}</span>
+      <span className="sr-only"> — {actionLabel}</span>
     </ShellPathLink>
   );
   return (
@@ -281,13 +292,20 @@ function BookRow({
         <div className="group relative flex min-w-0 items-center gap-3 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
           <BookOpen className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="grid min-w-0 flex-1 gap-1">
-            {section === 'overview' && book.threadId === null ? (
+            {keep ? (
+              <ShellPathLink
+                {...titleLink}
+                path="/studio"
+                search={{ ...ownerSearch, ...(cursor ? { cursor } : {}) }}
+                onClick={preserveReturn}
+              />
+            ) : section === 'overview' && book.threadId === null ? (
               <ShellPathLink {...titleLink} path="/studio" search={ownerSearch} />
             ) : (
               <a {...titleLink} ref={title} onClick={preserveReturn} />
             )}
             <span id={anchor + '-status'} className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              {sameTitle && section !== 'history' && book.title?.trim() && (
+              {(sameTitle || keep) && section !== 'history' && book.title?.trim() && (
                 <time dateTime={book.createdAt}>{created}</time>
               )}
               {peers && peers.length > 1 && (
@@ -299,10 +317,11 @@ function BookRow({
                   peers={peers}
                 />
               )}
+              {selected && <span className="font-medium text-primary">{workSearchCopy(locale).selected}</span>}
               {book.threadId === null && book.openingChanged ? <span>{copy.pendingOpening}</span> : null}
               {section === 'works' && book.threadId === null && (book.publicationId || opening === 'published') && (
                 <span>
-                  {book.publicationId ? m.rw_studio_release_record({}, options) : m.rw_studio_no_release({}, options)}
+                  {book.publicationId ? m.rw_studio_release_record({}, options) : workSearchCopy(locale).noRelease}
                 </span>
               )}
               {section === 'history' ? (
@@ -358,9 +377,10 @@ function BookRow({
             book={book}
             viewer={page.viewer}
             locale={locale}
-            label={label}
+            label={actionLabel}
             canWrite={canWrite}
             onFollow={preserveReturn}
+            continuation={continuation}
           />
         ) : null}
       </div>
@@ -407,16 +427,6 @@ export function HostedBookInventory(props: InventoryProps) {
     paging.current = true;
     void request();
   };
-  const titles = identityPeers(
-    items,
-    (item) => item.catalogueId,
-    (item) => [item.title ?? ''],
-  );
-  const peers = identityPeers(
-    items,
-    (item) => item.catalogueId,
-    (item) => [item.title ?? '', new Date(item.createdAt).toLocaleString(locale)],
-  );
   const inventory = useRef<HTMLElement>(null);
   const returning = useRef(true);
   useLayoutEffect(() => {
@@ -453,7 +463,7 @@ export function HostedBookInventory(props: InventoryProps) {
       document.getElementById(hash)?.focus();
       return;
     }
-    if (!hash?.startsWith('studio-book-')) return;
+    if (!hash?.startsWith('studio-book-') || inventory.current?.querySelector('[data-work-results]')) return;
     const book = state.kind === 'ready' && state.page.items.find((item) => hostedBookAnchor(item.catalogueId) === hash);
     const target = book ? document.getElementById(hostedBookAnchor(book.catalogueId)) : inventory.current;
     target?.focus({ preventScroll: true });
@@ -470,6 +480,111 @@ export function HostedBookInventory(props: InventoryProps) {
   const viewer = section === 'history' ? undefined : visit.authorViewer();
   const direct = section === 'works' && props.startCreating;
   const creation = viewer ? props.createBook?.(viewer) : null;
+  function list(
+    shown: readonly HostedOwnerBook[],
+    compared = shown,
+    cursors?: Map<string, string | null>,
+    keep?: (id: string) => void,
+    selected?: string,
+  ) {
+    if (!page) return null;
+    const titles = identityPeers(
+      compared,
+      (item) => item.catalogueId,
+      (item) => [item.title ?? ''],
+    );
+    const peers = identityPeers(
+      compared,
+      (item) => item.catalogueId,
+      (item) => [item.title ?? '', new Date(item.createdAt).toLocaleString(locale)],
+    );
+    return (
+      <ol className="studio-book-list min-w-0 divide-y border-t" inert={state.kind === 'loading'}>
+        {shown.map((book) => (
+          <BookRow
+            key={book.catalogueId}
+            {...props}
+            section={section}
+            canWrite={Boolean(viewer) && state.kind === 'ready'}
+            cursor={cursors ? (cursors.get(book.catalogueId) ?? null) : cursor}
+            keep={keep}
+            selected={selected === book.catalogueId}
+            book={book}
+            sameTitle={titles.has(book.catalogueId)}
+            peers={peers.get(book.catalogueId)}
+            page={page}
+          />
+        ))}
+      </ol>
+    );
+  }
+  const browse = page && (
+    <>
+      {section === 'history' && (page.items.length > 6 || page.nextCursor || cursor || filter) ? (
+        <ManuscriptFilter
+          locale={locale}
+          value={filter}
+          change={setFilter}
+          shown={items.length}
+          total={page.items.length}
+        />
+      ) : null}
+      {page.items.length ? (
+        <>
+          {section === 'history' ? <p className="studio-help">{m.rw_studio_record_help({}, options)}</p> : null}
+          {list(items)}
+        </>
+      ) : empty && creation ? (
+        <div className="studio-return">
+          <div className="grid gap-2">
+            <p className="font-work-title text-xl leading-snug">{writingDeskCopy[locale].intro}</p>
+            <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
+          </div>
+        </div>
+      ) : (
+        <p className="studio-help">
+          {empty ? m.studio_books_empty({}, options) : m.studio_books_empty_page({}, options)}
+        </p>
+      )}
+      <div className="studio-action-row empty:hidden">
+        {!overview && cursor !== null && (
+          <>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="ghost"
+              disabled={state.kind === 'loading'}
+              onClick={() => move(() => visit.load(null))}
+            >
+              {m.av_first_page({}, options)}
+            </Button>
+            {visit.hasPrevious() && (
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                disabled={state.kind === 'loading'}
+                onClick={() => move(visit.previous)}
+              >
+                {m.av_previous_page({}, options)}
+              </Button>
+            )}
+          </>
+        )}
+        {page.nextCursor !== null && (!overview || !page.items.length) ? (
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            aria-disabled={state.kind === 'loading'}
+            onClick={() => move(visit.next)}
+          >
+            {state.kind === 'loading' ? m.studio_books_loading({}, options) : m.studio_books_more({}, options)}
+          </Button>
+        ) : null}
+      </div>
+    </>
+  );
   return (
     <section
       ref={inventory}
@@ -556,83 +671,13 @@ export function HostedBookInventory(props: InventoryProps) {
                 : m.studio_books_same_home({}, options)}
             </p>
           ) : null}
-          {!overview && (page.items.length > 6 || page.nextCursor || cursor || filter) ? (
-            <ManuscriptFilter
-              locale={locale}
-              value={filter}
-              change={setFilter}
-              shown={items.length}
-              total={page.items.length}
-            />
-          ) : null}
-          {page.items.length ? (
-            <>
-              {section === 'history' ? <p className="studio-help">{m.rw_studio_record_help({}, options)}</p> : null}
-              <ol className="studio-book-list min-w-0 divide-y border-t" inert={state.kind === 'loading'}>
-                {items.map((book) => (
-                  <BookRow
-                    key={book.catalogueId}
-                    {...props}
-                    section={section}
-                    canWrite={Boolean(viewer) && state.kind === 'ready'}
-                    cursor={state.kind === 'ready' ? state.cursor : null}
-                    book={book}
-                    sameTitle={titles.has(book.catalogueId)}
-                    peers={peers.get(book.catalogueId)}
-                    page={page}
-                  />
-                ))}
-              </ol>
-            </>
-          ) : empty && creation ? (
-            <div className="studio-return">
-              <div className="grid gap-2">
-                <p className="font-work-title text-xl leading-snug">{writingDeskCopy[locale].intro}</p>
-                <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
-              </div>
-            </div>
+          {section === 'works' && state.kind === 'ready' && !empty ? (
+            <WorkSearch page={page} visit={visit} locale={locale} results={list}>
+              {browse}
+            </WorkSearch>
           ) : (
-            <p className="studio-help">
-              {empty ? m.studio_books_empty({}, options) : m.studio_books_empty_page({}, options)}
-            </p>
+            browse
           )}
-          <div className="studio-action-row empty:hidden">
-            {!overview && cursor !== null && (
-              <>
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="ghost"
-                  disabled={state.kind === 'loading'}
-                  onClick={() => move(() => visit.load(null))}
-                >
-                  {m.av_first_page({}, options)}
-                </Button>
-                {visit.hasPrevious() && (
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    variant="outline"
-                    disabled={state.kind === 'loading'}
-                    onClick={() => move(visit.previous)}
-                  >
-                    {m.av_previous_page({}, options)}
-                  </Button>
-                )}
-              </>
-            )}
-            {page.nextCursor !== null && (!overview || !page.items.length) ? (
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                aria-disabled={state.kind === 'loading'}
-                onClick={() => move(visit.next)}
-              >
-                {state.kind === 'loading' ? m.studio_books_loading({}, options) : m.studio_books_more({}, options)}
-              </Button>
-            ) : null}
-          </div>
         </>
       ) : null}
       {!overview &&
