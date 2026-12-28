@@ -8,7 +8,8 @@ import { folderLimits, readFolder, returningFolder, type FolderSource } from './
 import { folderPlan } from './folder-plan';
 import { folderDestination, FolderTransfer, type FolderDestination, type ImportStatus } from './folder-transfer';
 import { prepareFolderRecord, readFolderRecord, withReceipts, type FolderRecord } from './folder-record';
-import { currentFolderTargets, recoverFolder, type FolderRecovery } from './folder-recovery';
+import { FolderComparison } from './folder-comparison';
+import { currentFolderTargets, recoverFolder, SharedFolder, type FolderRecovery } from './folder-recovery';
 import { RecordPicker, RecordDownload, RecoverySummary } from './folder-return';
 import { FolderReview, PlannedPages } from './folder-review';
 
@@ -26,6 +27,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState<FolderSource>();
   const [recovery, setRecovery] = useState<FolderRecovery>();
+  const [comparison, compare] = useState<{ path: string; trigger: HTMLButtonElement }>();
   const [record, setRecord] = useState<FolderRecord>();
   const [checking, setChecking] = useState('');
   const [blocked, setBlocked] = useState(false);
@@ -57,6 +59,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
       job.current?.abort();
       setOpen(false);
       setRetired(true);
+      compare(undefined);
       setSource(undefined);
       setRecord(undefined);
       setRecovery(undefined);
@@ -87,6 +90,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
   }, [source, destination, open, error, transfer, active, recovery, loading]);
 
   function clear() {
+    compare(undefined);
     job.current?.abort();
     setSource(undefined);
     setRecord(undefined);
@@ -160,8 +164,12 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
       setStatus(undefined);
       setDestination(undefined);
       if (transfer) refresh();
-    } catch {
-      if (live()) setError(m.knowledge_folder_invalid());
+    } catch (e) {
+      if (live()) {
+        if (!transfer) setRecovery(undefined);
+        if (!transfer) select(new Set());
+        setError(e instanceof SharedFolder ? m.knowledge_folder_shared() : m.knowledge_folder_invalid());
+      }
     } finally {
       if (live()) {
         setLoading(false);
@@ -180,6 +188,10 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
       const target = await folderDestination(notebookId, { viewer, csrfToken });
       if (reader.signal.aborted || !current()) return;
       if (!target) throw new Error();
+      if (!target.unshared) {
+        setError(m.knowledge_folder_shared());
+        return;
+      }
       if (
         recovery &&
         (target.subjectId !== recovery.record.subjectId ||
@@ -290,8 +302,29 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                 </div>
               </>
             )}
+            {source && recovery && comparison && (
+              <FolderComparison
+                path={comparison.path}
+                current={current}
+                viewer={viewer}
+                csrfToken={csrfToken}
+                source={source}
+                recovery={recovery}
+                back={(copy) => {
+                  if (copy) select(new Set([...selected, comparison.path]));
+                  compare(undefined);
+                  const { trigger } = comparison;
+                  requestAnimationFrame(() => {
+                    if (trigger.isConnected) {
+                      trigger.focus({ preventScroll: true });
+                      trigger.scrollIntoView({ block: 'center' });
+                    }
+                  });
+                }}
+              />
+            )}
             {source && !destination && (
-              <>
+              <div hidden={!!comparison} className="space-y-3">
                 {!!source.notes.length && <p>{m.knowledge_page_import_literal()}</p>}
                 {loading && <p role="status">{checking || m.knowledge_restore_preparing()}</p>}
                 <div className="flex flex-wrap gap-2">
@@ -316,6 +349,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                       if (!loading && !blocked) select(next);
                     }}
                     recovery={recovery}
+                    compare={(path, trigger) => compare({ path, trigger })}
                   />
                 </fieldset>
                 <footer className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-border bg-popover pt-2 shadow-[0_24px_0_var(--popover)]">
@@ -331,7 +365,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                     {m.notes_import_clear()}
                   </Button>
                 </footer>
-              </>
+              </div>
             )}
             {loading && (!source || destination) && <p role="status">{checking || m.knowledge_restore_preparing()}</p>}
             {destination && (

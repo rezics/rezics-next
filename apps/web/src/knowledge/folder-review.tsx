@@ -18,9 +18,11 @@ export function FolderReview({
   selected,
   change,
   recovery,
+  compare,
 }: {
   source: FolderSource;
   recovery: FolderRecovery | undefined;
+  compare: (path: string, trigger: HTMLButtonElement) => void;
   selected: Set<string>;
   change: (next: Set<string>) => void;
 }) {
@@ -127,6 +129,15 @@ export function FolderReview({
               </span>
             </label>
             <div className="ms-8">
+              {recovery?.findings.get(path) === 'changed' && (
+                <Button
+                  variant="outline"
+                  className={knowledgeControl}
+                  onClick={(event) => compare(path, event.currentTarget)}
+                >
+                  {m.knowledge_folder_compare()}
+                </Button>
+              )}
               {links.map(({ raw, target, ambiguous }, i) => (
                 <p key={i} className="py-0.5 text-sm">
                   <bdi>{raw}</bdi> →{' '}
