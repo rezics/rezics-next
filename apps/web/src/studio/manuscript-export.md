@@ -72,13 +72,19 @@ function openCopy(
   Inspect chapter text, word count, occurrence ID, document ID, revision, digest and language
   before choosing. Return `new Set([13])` to omit only chapter 13, even if another chapter
   shares its title or pin. Numbers refer to the original outline including unavailable slots.
-  The opening stays in the file. A subset keeps ancestors in order and drops empty branches.
+  The default manuscript keeps the opening. A subset keeps ancestors in order and drops empty branches.
   To approve a different sequence for one copy, pass the checked numbers in the intended order
   as the second argument to `job.preview`. For a 12–14 range, `job.preview(new Set([13]), [14, 12])`
   retains the opening and source numbers and omits part headings. Duplicates, omissions and extra
   numbers stop the preview. The host still owns selection and consent.
-- Verify that chapter 14 follows 12 in `preview.pages` and that the final version and licence
-  notes describe the chosen placements. A new preview invalidates the previous one. Pass the
+- For a private [chapter sample](manuscript-contract.md#preview-a-chapter-sample), use
+  `job.preview(new Set([13]), [14, 12], 'sample')` in that range. Pass `undefined` for the
+  order to keep outline order. Check `preview.kind`, the estimated `preview.words` and
+  the actual text in `preview.pages`. Expect chapter 14 then 12, separated by a blank line.
+  No opening or credits accompany a sample. The host still needs permission for the entire
+  reviewed scope. A sample requires at least one readable chapter.
+- For a manuscript, verify the requested sequence and the final version and licence
+  notes. A new preview of either kind invalidates the previous one. Pass the
   approved object itself to `deliver`. Its result includes the identical UTF-8 Blob, a suggested
   filename and exact text equal to `preview.pages.join('')`. Nothing is written, sent or
   published. Before any later transfer, recheck the destination grant and use a create-only

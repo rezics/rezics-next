@@ -1,0 +1,55 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 3,
+  "rows": [
+    {
+      "id": 1,
+      "title": "An Apricot on the Signal Box",
+      "source": "R17 · Studio take",
+      "year": null,
+      "status": "queue",
+      "finding": "",
+      "answers": { "p1": "Disliked" }
+    },
+    {
+      "id": 2,
+      "title": "An Apricot on the Signal Box",
+      "source": "R71 · Live take",
+      "year": null,
+      "status": "queue",
+      "finding": "",
+      "answers": { "p1": "Undecided" }
+    }
+  ],
+  "properties": [
+    { "key": "p1", "name": "My decision", "type": "choice", "options": ["Undecided", "Disliked", "Liked"] }
+  ],
+  "views": [
+    {
+      "name": "Both takes",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p1"
+      }
+    },
+    {
+      "name": "Next listen",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": { "p1": "Undecided" },
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p1"
+      }
+    }
+  ]
+}

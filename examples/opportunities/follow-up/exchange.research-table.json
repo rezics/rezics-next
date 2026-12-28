@@ -1,0 +1,108 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 4,
+  "rows": [
+    {
+      "id": 1,
+      "title": "P7",
+      "source": "",
+      "finding": "Opening check. The moderator confirmed a writer.",
+      "answers": {
+        "p1": "Confirmed",
+        "p2": "Pending"
+      },
+      "status": "queue",
+      "year": null
+    },
+    {
+      "id": 2,
+      "title": "P8",
+      "source": "",
+      "finding": "Opening check. No writer assigned.",
+      "answers": {
+        "p1": "Needed",
+        "p2": "Pending"
+      },
+      "status": "queue",
+      "year": null
+    },
+    {
+      "id": 3,
+      "title": "P9",
+      "source": "",
+      "finding": "The story is already posted.",
+      "answers": {
+        "p1": "Confirmed",
+        "p2": "Posted"
+      },
+      "status": "queue",
+      "year": null
+    }
+  ],
+  "views": [
+    {
+      "name": "Every request",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Needs a writer",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p1": "Needed",
+          "p2": "Pending"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Awaiting a story",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p2": "Pending"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Writer",
+      "type": "choice",
+      "options": [
+        "Needed",
+        "Confirmed"
+      ]
+    },
+    {
+      "key": "p2",
+      "name": "Delivery",
+      "type": "choice",
+      "options": [
+        "Pending",
+        "Posted"
+      ]
+    }
+  ]
+}

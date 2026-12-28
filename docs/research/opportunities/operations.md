@@ -347,7 +347,9 @@ On Wednesday, [compare a new CSV](../../knowledge/research-table.md#compare-a-re
 which closes the first search for 00004 and starts a new one for the
 same copy a week later. Match on barcode and Missing together. The old
 shelf checks in Finding belong to the first search. Save and check the
-next list. Repeated records for the same date need human review. Keep the
+next list. In [two searches for one barcode](../../../examples/opportunities/follow-up/README.md#two-searches-for-one-barcode)
+a wrong branch gives the right count. Check the desk too.
+Repeated records for the same date need human review. Keep the
 [library's own process](https://libguides.uark.edu/almaprimo/missing) if it already follows each disappearance.
 The table cannot decide when a library should replace the book.
 
@@ -363,9 +365,12 @@ after a delivery switches the two endings. Totals still agree.
 
 Restore the titles and reverse playback within one interview. Reordering
 the file alone shows four unchanged records. Record the actual positions
-to expose both changes. Listen again. Stop if the vendor's quality sheet
-is faster or if the pieces lack stable identifiers. Keep files and access
-decisions with the archive.
+to expose both changes. With identical lines in two saved transcripts,
+[review the cited passages](../../knowledge/research-table.md#review-sources-across-records)
+and their preceding text. If the headings changed places, choose the
+correct passage before updating. Listen again. Stop if the vendor's
+quality sheet is faster or if the pieces lack stable identifiers.
+Keep files and access decisions with the archive.
 
 ## Match a physical change to a list
 

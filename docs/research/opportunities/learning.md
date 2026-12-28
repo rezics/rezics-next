@@ -29,7 +29,9 @@ and date yourself. Use YYYY-MM-DD for date order. Explain the use and complete
 the course form.
 [Try two identical prompts](../../../examples/opportunities/README.md#recover-two-answers-to-the-same-prompt)
 and one omitted question. Check a [revised writing block](transfers.md#find-an-answer-left-behind-on-a-different-branch)
-against the student’s own saved copy. [Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
+against the student’s own saved copy. In the [kite parade](../../../examples/opportunities/follow-up/README.md#a-percentage-missing-its-evidence)
+a revised caption and a rejected reply are absent for different reasons.
+[Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
 gives an example of disclosing prompts, outputs and where they were used.
 For [a Tsinghua programming project](https://edu.cs.tsinghua.edu.cn/ai-prog/course/project/)
 that needs complete AI interactions and Git history, a selected TXT cannot meet the requirement.
@@ -565,3 +567,18 @@ saved side agrees, open **Surrounding text** and check the original
 heading. Keep both copies if needed. Compare against the offline copy
 even without a warning when the date matters. A match on one side can
 survive a change in meaning. Stop if a dated local copy is quicker.
+
+### Follow up on two sources that still disagree
+
+**Combine.** A [community directory](https://everythingmorgantown.org/how-it-works/)
+documents two live pages giving 3:25 and 3:30 as closing time. Its
+[operator](https://everythingmorgantown.org/about/) pays the running costs.
+Automated link checks cannot settle the discrepancy.
+
+Try a [Research table](../../knowledge/research-table.md#keep-a-working-table)
+with one full URL per row. In the [source example](../../../examples/opportunities/README.md#recheck-the-sources-behind-a-decision)
+keep the competing facts in Finding. Mark both for review. Give one a date.
+Tomorrow check **Next checks** and **Set a date**. Can a substitute recover
+both pages after one title changes? Confirm the fact directly with the
+responsible party before changing a public listing. Keep [Calc](https://help.libreoffice.org/latest/en-US/text/scalc/01/func_today.html)
+when the desk needs automatic overdue highlighting.

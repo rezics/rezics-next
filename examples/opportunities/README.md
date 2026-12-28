@@ -19,6 +19,7 @@ property for your own decision. The example files are in English in every locale
 | Starter | One row | What to check when you return |
 | --- | --- | --- |
 | [Fic log](fic-log.research-table.json) | Compare this standalone sheet with [Fic](../../docs/products/personal/fic.md). Give one reading of one version your own title. Use Source or page for a clean work link if appropriate. Note who recommended it in your own words. Set **Reading** and the last chapter you actually finished. | In **Waiting for updates**, move one reading from Caught up to Finished. Use Year only for a known finish. For a reread, add a new row. **Finishes by year** lists readings, including rereads. The two tools use separate files. |
+| [Two-edition host](host-blank.research-table.json) | Use one record per meeting. Put the common scene in Source or page. Give each edition a labelled stop. | [Move the meeting](#hand-over-the-second-meeting) once. Export the one date, both stops and the scene with the meeting title. Keep private preparation out. |
 | [Club](club.research-table.json) | Enter one meeting and edition. Put the neutral book title in Title, a locator in Source or page and your private question in Finding. Use `YYYY-MM-DD` for lexical day order. | Compare two rows for the same date. **Before sharing** finds a missing day, edition or stopping point. Put only the agreed details into a [schedule](../../docs/products/personal/collections.md#plan-a-reading-club). |
 | [Review dates](review-dates.research-table.json) | Give one event a row. Use a book code in Title, an outlet code in Source or page and a day in `YYYY-MM-DD` when known. | [Compare two outlets](#check-a-review-promise). A file can expire before a requested review window. Confirm instructions before changing any agreement. |
 | [Bingo](bingo.research-table.json) | Start with A1–E5. Add a short prompt, a book and edition in Source or page and consistent work and author codes. Use Finding for exceptions. Give a second candidate the same square title and set Pick to Spare. | Choose **On the card**. Under [Totals](../../docs/knowledge/research-table.md#find-repeated-text), check **Rows with repeats** separately for Title, Work code and Author code. Check blanks too. A repeated author can be allowed. Verify the rules before replacing a pick. |
@@ -37,12 +38,38 @@ may see your entries. A view hides rows on screen only. A full backup keeps all 
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
 
+[Ten more return visits](follow-up/README.md) cover a Sunday substitution,
+a partial refund, revised card backs, a listening queue, two ways to buy a
+game, recurring library searches, a gift exchange, convention pickups,
+a narrator's guess and a missing draft caption.
+
 ## Hand over the second meeting
 
 A substitute host needs the new date and two stopping points. A private
 question in **Finding** should stay with the first host. This example needs
 only a temporary table. The [group trial](../../docs/research/product-visits/opportunitytrials.md#change-the-date-and-the-host)
 also checks the actual copies and permissions.
+
+### One host and two editions
+
+Open the [two-meeting example](host.research-table.json) in an empty temporary
+table. Each record holds both editions. For another book use the
+[blank host table](host-blank.research-table.json).
+
+1. In **Next meetings**, change only the second **Meeting day** from 14 March
+   to `2027-03-21`. The first stays on 7 March. **Before sharing** catches
+   an empty date, scene or stop. A wrong page can still pass.
+2. Check #2 only. Choose **Export selected**. Leave Title checked, remove
+   Year and add Source or page, Meeting day, Edition A through and Edition B through.
+   Check for one row with five columns. Look for the private question before sending.
+3. Give another person [just that row](host-check.csv). Can they identify the
+   agreed date and last scene? Blue ends at chapter 5. Stop Gold after the bell
+   on page 67 of chapter 7. Page 68 gives the next scene away.
+
+### Preparing each edition separately
+
+Use this option for independent preparation states or more editions. Repeat the
+handoff with one row per edition. Allow time for a second check of the dates.
 
 1. Open [Club](club.research-table.json). Choose **Import rows → Choose CSV, TSV or TXT**.
    Use the [two meetings](club.csv), check the seven column assignments and
@@ -212,13 +239,21 @@ Keep each line as one plain paragraph.
    “Two lamps still lit the west gate.” Keep all headers, numbers and line breaks.
 3. Compare B's return first. Check **Context in the original review copy**. Leave
    [2] alone. Choose [5], apply and check that the east gate still has the original
-   sentence. Save once. Compare A's return. Expect a different chapter or version warning.
+   sentence. Save once. Compare A's return. Studio reports a first-line mismatch.
 4. Check the first save in **Version history**. The passage preceded the lock there.
    In your own table put the exact revision from each download screen in **Manuscript
-   version** instead of the sample labels Copy 1 and Copy 2. Select the short revision
-   to copy its full ID. Keep that record private. The visible title and time can match.
+   version** instead of the sample labels Copy 1 and Copy 2. At handoff, choose
+   **Current saved draft** to copy the full ID. This identifies the open revision.
+   It cannot identify a returned file. Keep the record private.
 5. Keep the deck question open for [the author's next visit](../../docs/research/product-visits/opportunitytrials.md#check-a-late-correction).
    If you have no evidence for the location, ask the author. The table cannot decide it.
+
+When several files come back, give each reader a code. In **Source or page**
+keep the first line of the **outgoing** TXT beside the paragraph number.
+Search the table for that line when a renamed copy arrives. Confirm each
+candidate with the retained original and the reader's message. Two readers
+can have identical headers. A trailing space can also prevent comparison.
+Check any selected image descriptions. Never change a header to force a match.
 
 ## Recover two answers to the same prompt
 
@@ -381,6 +416,30 @@ the new file says **Not yet ranked**. Only B has a score in the new file.
 Neither unavailable pair contributes a preference. Keep the two reasons separate
 when asking whether the panel has finished.
 
+### Correct a single answer
+
+Load the original five again, in order, without your own answer.
+The committee confirms reviewer 3 will pass on C. Keep the other
+three scores on that return. The chair has a
+[replacement file](panel/control/third-correction.rezics-board.json).
+
+1. In **Sources**, deliberately use **More actions → Replace** on #4.
+   Open the replacement. A and C would change. Choose **Cancel**.
+2. On #3 [repeat the comparison](../../docs/products/community/boards.md#replace-one-answer).
+   Only C should change. Choose **Replace #3**. The number and
+   inclusion stay the same. Check that exactly five answers count.
+3. In **View comparison** check both pairs.
+
+| Pair | First higher | Second higher | Tie | Cannot compare |
+| --- | ---: | ---: | ---: | ---: |
+| C and D | 2 | 1 | 1 | 1 |
+| A and B | 3 | 0 | 1 | 1 |
+
+Adding a sixth file preserves the apparent split. Replacing #4 instead
+gives the expected C and D totals but silently changes A's pass.
+A filename alone cannot identify a reviewer. Verify who sent the correction
+and keep the decision in the committee's system.
+
 ## Try a repeated observation
 
 Use [a plot record](plot.txt) for two garden trials, [a tasting note](tasting.txt) for
@@ -447,6 +506,7 @@ bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .tem
 bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
 bun examples/opportunities/catalogue.ts --updates-since HEAD~1 > .temp/changes.research-table.json
 bun examples/opportunities/catalogue.ts --since HEAD~1 > .temp/revisit.research-table.json
+bun examples/opportunities/catalogue.ts --without-idea --fit Direct > .temp/ungrouped.research-table.json
 bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.json
 ```
 
@@ -455,6 +515,12 @@ bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.j
   with an [article name](../../docs/research/opportunities/reading.md) without the extension.
   Fit and topic describe a job. A proposal can include different fits or topics.
   Use `--ideas --trials` to read the corresponding proposals.
+- **Find jobs outside the proposals.** Use `--without-idea` on the job list.
+  It excludes every case linked directly from a current proposal, even on another
+  page or in a different topic. Two jobs can share a tool and still address
+  different people. Add `--fit Direct` to try writing instructions for an existing
+  action. Add `--updates-since` to narrow this result to new or revised jobs.
+  Removing a link in a proposal alone leaves the job unchanged.
 - **Revisit a proposal.** With `--ideas`, `--owner` and `--since` follow direct links
   in each proposal and in the jobs it names. For example, an owner can be one case
   including its anchor, or the same Research table guide linked by several cases.
@@ -493,3 +559,55 @@ page means no matches. A shared file is a review lead. A study can cover a singl
 control, repeat a job in another client or describe a proposal. Check the current
 owner and [look for independent evidence](../../docs/opportunities.md#discovery)
 before adding a job. Keep unsupported requests and release limits visible.
+
+## Recheck the sources behind a decision
+
+When a price, policy or example changes, ask which decisions relied on that page.
+Generate a separate file. These commands read local citations without contacting any site.
+
+```sh
+mkdir -p .temp
+bun examples/opportunities/catalogue.ts --ideas --trials --sources > .temp/first-sources.research-table.json
+bun examples/opportunities/catalogue.ts --domain worldanvil.com --sources > .temp/map-sources.research-table.json
+bun examples/opportunities/catalogue.ts --visits --sources > .temp/study-sources.research-table.json
+```
+
+- Without `--ideas` or `--visits`, **Related entries** counts distinct jobs.
+  With `--ideas`, a citation in a linked job also counts for that proposal.
+  With `--visits`, only the study's own citations count. The same entry counts
+  once per URL. Read **Finding** for every affected path in that selection.
+- Open **Most entries**. Check the full URL in **Source or page**. Two sites can
+  have the same label. Two reviews on a listing can have different fragments.
+  The map example has two URLs even though the headings match.
+  `--domain` keeps matching URLs only. Grouping happens before the 200-row page
+  limit. Get each remaining page in its own file.
+- In **To check**, open one item. Read the page yourself. Add a short note beside
+  each affected path. Record **Checked on** and **Review**. Use **Revisit** for a
+  changed claim, **Could not check** for missing evidence. Either removes the row
+  from **To check**. The ordinary reading status is separate.
+- Enter **Next check** as `YYYY-MM-DD`. **Next checks** sorts those text values
+  with the earliest first. **Set a date** shows undated revisits. Choose
+  **Oldest checks** to review earlier work. There is no automatic date check or reminder.
+  [Keep a copy](../../docs/knowledge/research-table.md#keep-the-whole-table)
+  before leaving.
+
+Keep that annotated file. Generate future selections under **new names**.
+With `--updates-since`, counts only include the selected entries and each contributes
+all its current citations. To check overall impact, repeat with the domain alone in
+the same catalogue. Match by full URL, including the fragment. If one claim moved,
+read both pages before changing the earlier note.
+
+For one change, update the paths and count together in your working file. Leave
+the note and dates in place. For a batch, keep the original untouched snapshot too.
+
+1. Generate the **same selection** again and check every page. One missing or
+   reordered line can have the same count. A narrower filter can change the title.
+2. [Export all records](../../docs/knowledge/research-table.md#send-selected-columns)
+   from the new file with only **Source or page**, **Finding** and **Related entries**.
+   Leaving out Title blocks additions. Leaving out Status preserves reading progress.
+3. [Compare by Source or page](../../docs/knowledge/research-table.md#compare-a-revised-spreadsheet)
+   against the untouched snapshot first. Preview without applying. Resolve duplicate
+   URLs and investigate removals separately. An absent row stays in the old file.
+4. Repeat on a copy of your annotated file for the confirmed changes. Edit the
+   proposed Finding to keep your notes before accepting it. A note alone can
+   make an unchanged citation appear different.

@@ -157,12 +157,17 @@ and verify the scene in both copies. For a split chapter,
 Choose **Review → Reading plan → All selected (3)**. The default pair omits one part.
 Check the order before
 [Club assignment](../../products/personal/collections.md#plan-a-reading-club) → **Copy text**.
-Add page numbers by hand to the copied line and [club table](../../../examples/opportunities/club.research-table.json).
+Add page numbers by hand. For one host and two editions use
+[one date for both stops](../../../examples/opportunities/README.md#one-host-and-two-editions).
+[Separate rows](../../../examples/opportunities/club.research-table.json) allow
+independent preparation. Check both dates again before handing them over.
 
 Have a manager set two [Realm meetings](../../products/community/realms.md#plan-a-reading-in-a-realm).
 Choose one edition per meeting. Fit both stops into **Reading assignment** within 300 characters.
-Move the second meeting. Count readers who find the right scene unaided. Stop if a prompt
-or public link exposes a private meeting.
+Move the second meeting. If the edition changes, review the retained
+assignment, guide, discussion and poll before saving. The schedule
+cannot decide which still apply. Count readers who find the right
+scene unaided. Stop if a prompt or public link exposes a private meeting.
 
 ### Prepare a question without sharing progress
 
@@ -222,7 +227,8 @@ and a translated volume. Keep the guide only if a fan editor can explain the omi
 **Direct.** Readers [fear wiki spoilers](https://www.reddit.com/r/WoT/comments/1h0q5ty)
 and [want a refresher after a long gap](https://www.reddit.com/r/Fantasy/comments/1efqjma).
 In Contents use [Character trail → Catch me up](../../products/personal/collections.md#follow-one-or-two-characters).
-Select the exact last printed chapter. Follow earlier appearances. The result is a set of
+Start at the lowest spoiler setting. Select the exact last printed chapter.
+If 1601 occurs twice, state which entry you finished. Follow earlier appearances. The result is a set of
 locations, with no generated synopsis. The underlying pages can disclose more.
 Ask a returning reader to recover two characters before the next volume. Stop if
 appearance data is too sparse or identifying a character already reveals a twist.
@@ -491,8 +497,17 @@ words, like “Second visit to the pier, after the ferry leaves.” Fic cannot v
 
 Try two invented stories with repeated scenes. Close the tab and edit one story.
 On another device, read the cue in the same account before visiting the site.
+A [Narō bookmark](https://blog.syosetu.com/article/view/article_id/4463/)
+can already follow an episode through renumbering. In Fic, check the
+destination first. With readings saved, try replacing `/412` with `/421`
+in `https://stories.example/works/412` while fixing the label. Before saving,
+[Restore saved link](../../../apps/web/src/library/fic/README.md#external-source-review)
+keeps the label change. A saved mistake has no such undo.
+
 Use [the date and number of each reading](#find-the-note-i-wrote-before-rereading-the-ending)
-to recover a private cue. Compare with a plain note and Find. Count wrong scenes and abandoned returns.
+to recover a private cue. Try a distinctive place name in the site's Find
+and check both occurrences. Leave your private reaction in the note.
+Compare with a plain note and Find. Count wrong scenes and abandoned returns.
 Keep the simpler method if it works as well.
 
 ## Return to a long catalogue
@@ -529,7 +544,8 @@ what matters, stay in the reader or [Files](https://support.apple.com/zh-cn/guid
 ### Find the note I wrote before rereading the ending
 
 **Direct.** [An AO3 reader](https://www.reddit.com/r/AO3/comments/1yu9g84/comment/19uq0tpricgg4/)
-keeps private reminders of scenes to reread. In [Fic](../../products/personal/fic.md#find-it-again),
+keeps private reminders of scenes to reread. A [tracker buyer](https://www.etsy.com/listing/4434327140/ao3-reading-tracker-google-sheets)
+wanted to avoid an accidental reread. In [Fic](../../products/personal/fic.md#find-it-again),
 use an invented version you can already view. Under **My readings** save
 “pier after rain” on the first reading and again on the third, with
 different dates and guesses. Leave those words out of the title and version note.
@@ -576,3 +592,22 @@ you later stopped. It should stay out. Open the right version and check
 the scene at the source before correcting progress. Pausing does not cancel
 an external subscription. Prefer a phone note or [MyFableVault](https://myfablevault.com/chapter-tracking)
 if they recover the next chapter with less work.
+
+## Check a reprint against the shelf at home
+
+### Recognize a story after its title changes
+
+**Combine.** A [collector](https://hballoon.hatenablog.com/entry/2006/09/03/235527) identified three changed titles in volume
+six of a manga collection. One former title also named a different story
+in volume three. The [publisher's contents](https://www.shogakukan.co.jp/pr/fzenshu/lineup/doraemon/) offer another place
+to check.
+
+[BookLive warns](https://booklive.jp/product/index/title_id/1417891/vol_no/001) that a separately sold extra is in volume two.
+For a book with indexed chapters, save the story that would justify buying
+a reprint to a private list. At home open [My lists → Details → Compare editions](../../products/personal/collections.md#pick-up-a-story-in-your-edition)
+on the unfiltered list. Follow the edition link to the exact chapter.
+Skip **Confirm change** to keep your saved location. Check the
+opening against your own copy. Try again with the identically named
+story. The comparison follows a shared chapter record. A title match
+alone cannot establish it. Keep the printed contents when records are
+missing or when a different translation matters.

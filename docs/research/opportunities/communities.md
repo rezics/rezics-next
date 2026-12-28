@@ -27,7 +27,9 @@ In **Differences only**, the [overview](../../../apps/web/src/threads/subject-bo
 puts choices with the most disputed pairs first. The
 [existing counts](../../../apps/web/src/threads/subject-boards/rank-circle-model.ts)
 include ties against a preference. Check how many files rank both talks. A skipped
-comparison supplies no vote. [Exchange up to 16 files manually](../../../apps/web/src/threads/subject-boards/README.md#group-comparison).
+comparison supplies no vote. [Replace one answer](../../products/community/boards.md#replace-one-answer)
+when a reviewer corrects a pass. Verify the sender independently and check
+any other changed choices before accepting. [Exchange up to 16 files manually](../../../apps/web/src/threads/subject-boards/README.md#group-comparison).
 
 The [same organizer](https://github.com/pretalx/pretalx/issues/2222#issuecomment-3631023836)
 says a median would have fixed the ranking. Two reviewers who score A and B as 3 and 2,
@@ -473,8 +475,10 @@ one known conversation. Enter the proposed time. In **From**, check the handle b
 selecting one of two speakers with the same name.
 
 At the next rehearsal, put the delivery time in one message and the speaker's confirmation
-farther back. **Load older messages** until the relevant exchange appears. Check its
-context. If the sender is ambiguous, use **Anyone** and verify directly. A later group
+farther back. **Load older messages** until the relevant exchange appears.
+If a later withdrawal leaves the loaded pages, follow the return hint
+before relying on an older acceptance. Check the latest reply. If the
+sender is ambiguous, use **Anyone** and verify directly. A later group
 invitation cannot recover an earlier membership period. This requires no new messages.
 
 ### Catch up on watched threads after a shift
@@ -806,3 +810,40 @@ Next time, is B cut or just hidden? A–C–D can be a partial export or a
 complete show. [Rundown Studio can hide a cue](https://rundownstudio.app/docs/sharing/csv/#hide-cues-from-exports). Never infer the
 previous cue from a filtered list. Stop without confirmation of scope or
 if preparing both columns takes longer than checking the book.
+
+## Substitute for another organizer
+
+### Check a substitute before announcing the players
+
+**Direct.** A [buyer](https://www.etsy.com/listing/4470243182/12-player-pickleball-round-robin) described running a pickleball round robin
+from a purchased schedule. [Another organizer](https://www.reddit.com/r/Pickleball/comments/1qia6ay/comment/o1582gy/) reported paying
+$14.99 monthly to manage several large groups. A small club might
+only need its paper list.
+
+Use [two Sundays](../../../examples/opportunities/follow-up/README.md#a-substitute-on-sunday)
+in a temporary table. Compare a change by date and slot. A player who
+covered S3 last week volunteers again. On a disposable copy apply
+the change and check [repeated pairs](../../knowledge/research-table.md#find-repeated-text)
+across **all** records. Date with slot is clear. Date with player catches
+P09 at both S3 and S8. Undo the change.
+
+Next Sunday have a substitute captain check a different offer against
+the printed list. Stop if crossing off players works as well.
+Leave invitations, court rotation and scoring with the club.
+
+## Hand over a gift exchange
+
+### Find the writing request that needs cover again
+
+**Direct.** [Yuletide's moderator instructions](https://groups.google.com/g/yt-ph) distinguish
+a volunteer's offer from a confirmed assignment. In December the group
+reported waiting for two stories while no requests needed a writer.
+Keep assignments in the exchange inbox.
+
+Open the [three invented requests](../../../examples/opportunities/follow-up/README.md#one-vacancy-and-two-undelivered-stories)
+in a [private table](../../knowledge/research-table.md#keep-a-working-table).
+A writer withdraws. An extra gift is offered. A different writer
+receives confirmation. Reopen both views before the moderator calls
+for help. One vacancy remains, but it has moved from P8 to P7.
+Both stories are still due. Keep the inbox alone if it answers as
+quickly. Leave people, prompts and the correspondence out of the file.

@@ -32,7 +32,9 @@ separate a participant's time from a purchasing decision.
 
 ### Reading plans across editions
 
-Start with a bilingual host who already reconciles two sets of page numbers.
+A bilingual host may already reconcile two published schedules.
+[Week one](https://forums.learnnatively.com/t/week-1-of/4920) and the [club home](https://forums.learnnatively.com/t/home-thread-for/4864) agree on Japanese page 22
+while giving different Korean page numbers. Verify the scene in both books.
 [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/) can plan by
 edition. Have a substitute host [recover a split chapter](../opportunities/reading.md#host-a-bilingual-readalong) after a date change
 while each member [keeps a question private](../opportunities/reading.md#prepare-a-question-without-sharing-progress). Ask the club which repeated
@@ -43,7 +45,8 @@ Keep [calendar updates](../opportunities/reading.md#keep-a-changed-reading-date-
 ### Private fan recommendations
 
 Start with two circles already using chat. [WIP Inbox](https://wipinbox.com/) offers
-a free recap. [An annual count](../opportunities/reading.md#count-a-year-of-reading-across-sites) gives little reason to migrate together.
+a free recap. A [tracker buyer](https://www.etsy.com/listing/4434327140/ao3-reading-tracker-google-sheets) wanted to avoid accidental rereads.
+[An annual count](../opportunities/reading.md#count-a-year-of-reading-across-sites) gives little reason to migrate together.
 When both groups recommend the same version, can a reader [find the right sender](../opportunities/reading.md#pass-a-recommendation-around-a-small-circle)
 after [waiting for the right chapter](../opportunities/reading.md#hold-a-recommendation-until-the-right-chapter)? Try a private index with both groups
 still in chat. For Apple groups willing to show progress, [Spoilerless](https://apps.apple.com/jp/app/spoilerless-%E8%AA%AD%E6%9B%B8%E4%BC%9A/id6847465031)
@@ -56,6 +59,8 @@ before any commercial discussion.
 
 ### Late comments on a novel
 
+One [author](https://evelynfrey.substack.com/p/what-i-learned-from-betabooks) paid $15 for a month of feedback tools.
+[Another](https://jamifairleigh.com/2021/01/29/software-review-betabooks/) received a refund after an import failed in 2021.
 Find a freelance editor already comparing returns for an author.
 [BetaBooks](https://betabooks.co/pricing) offers three readers on one book free.
 [Scribiary](https://support.scribiary.com/hc/user-guide/articles/suggestions) keeps suggestions
@@ -69,15 +74,21 @@ until the last response is cheaper.
 
 Work with a program chair after submissions close. [Sessionize](https://sessionize.com/pricing/)
 offers qualifying community events a free platform. Keep submissions there.
+ITP 2023 [budgeted €370](https://itp-conference.github.io/assets/downloads/ITP-23-report.pdf#page=13) for EasyChair. [Conflicts](https://itp-conference.github.io/assets/downloads/ITP-23-report.pdf#page=6)
+can change who can make a decision. Keep that determination with the chair.
 Use Rank to [distinguish a genuine split from a tie and a pass](../opportunities/communities.md#find-the-talks-that-split-a-panel). Would an event
 producer repeat the meeting after counting every reviewer's time?
 Compare two panels with identical score distributions, one split and the other
 tied. Add an unfinished answer. Can the chair distinguish waiting from a deliberate
-pass? Include the chair's spreadsheet formula. Keep it if that is faster.
+pass? When one reviewer corrects a pass, [check both affected pairs](../../../examples/opportunities/README.md#correct-a-single-answer)
+against the committee's record. Include the chair's spreadsheet formula.
+Keep it if that is faster.
 
 ### A record of AI use in an assignment
 
-Start with a writing tutor whose actual course permits the work. Compare
+Start with a writing tutor whose actual course permits the work.
+[One Texas State syllabus](https://api.hb2504.txst.edu/py/getsyllabus.py?class=271010682#page=4) rejects partial logs for the named assignments.
+Stop before extracting an example if the proposed handout cannot serve its purpose. Compare
 [McMaster's log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook)
 with [a selected exchange and a note on its use](../opportunities/learning.md#document-ai-use-in-an-assignment). Try to find
 [the earlier reply after a question changed](../opportunities/transfers.md#find-an-answer-left-behind-on-a-different-branch) on the next assignment.
@@ -468,6 +479,38 @@ studying the guide again? Use the guide alone if it works as well.
 Ask a guide maker about repeated questions before offering a service.
 Camera alignment is outside this trial.
 
+### A Sunday substitute already on the roster
+
+One [round robin buyer](https://www.etsy.com/listing/4470243182/12-player-pickleball-round-robin) used a purchased schedule. Another
+[organizer](https://www.reddit.com/r/Pickleball/comments/1qia6ay/comment/o1582gy/) paid $14.99 monthly for Pickleheads Pro to run
+several large groups. Ask two captains who still pass around a paper
+sheet. Have the first captain [try a substitute](../opportunities/communities.md#check-a-substitute-before-announcing-the-players). Ask the second
+to announce the players on 11 April. Checking date with position passes.
+Checking date with player catches P09 at S3 and S8. Repeat on the third
+Sunday. Keep the printed sheet if the captains spot the conflict as
+quickly. Neither purchase establishes a price for that check.
+
+### A library volunteer reopening a search
+
+[Volunteers](https://churchlibrarians.ning.com/QandA/inventory-what-s-first) reconcile a catalogue with checkout cards and logs.
+One [library worker](https://www.reddit.com/r/librarians/comments/tykror/comment/i43r6a8/) describes handing a failed search to another
+person. Try [the next missing list](../opportunities/operations.md#restart-a-missing-book-search-after-a-second-disappearance) with a pair who already receive
+dated exports. Both lists contain two open searches. Ask who should go
+back to the shelf. North starts a new search for 00004. South refers
+00040 to the lead. Accepting every update sends the second person to
+the wrong branch. Keep the register if both people reach the right
+desk as quickly. Leave replacement decisions with staff.
+
+### A rereader helping a newcomer between meetings
+
+A [Wheel of Time group](https://www.reddit.com/r/WoT/comments/qgz0rk/) separated new readers from veterans.
+The [Compendium developer](https://www.reddit.com/r/WoT/comments/gidumo/) describes a tradeoff between precise
+stops and extra choices. Try one question in the existing chat. Where
+did Mira last appear? At the lowest spoiler setting, [look back through the first entry numbered 1601](../opportunities/reading.md#recall-a-character-without-reading-ahead). Send 1600. After the second
+entry, send 1601 with the entry number. The same printed number
+admits different answers. Stop if choosing a name spoils anything,
+appearances are sparse or the group's free companion answers as well.
+
 ## Start with a guide or a file
 
 The smallest useful delivery may be a link, a worked example or a blank file.
@@ -746,7 +789,9 @@ copy. No subscription is needed to try the example.
 
 One [Trace reviewer](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345?platform=iphone&see-all=reviews)
 reports buying a year for private notes, ratings and tags. Another describes
-hours of setup before discovering a limit. Show what a file holds and who
+hours of setup before discovering a limit. A [Sheets buyer](https://www.etsy.com/listing/4434327140/ao3-reading-tracker-google-sheets)
+left Google Docs to track length and recognize stories already read.
+Show what a file holds and who
 can read it before entering a title. [Keep the reason](../opportunities/reading.md#remember-the-fic-behind-an-old-recommendation) for the original
 and a translation. [Retrieve the earlier of two matching notes](../opportunities/reading.md#find-the-note-i-wrote-before-rereading-the-ending).
 [Check a private copy](../opportunities/transfers.md#move-selected-fic-readings-into-a-private-account) without adding duplicates. Count time saved over
@@ -787,6 +832,61 @@ parcel arrives. Check the existing [Artwork Archive record](https://help.artwork
 and the physical handover both times. Leave only the directions if that
 already works. A planned return, a selection decision or an empty
 calendar cannot establish who holds the work.
+
+### The second pouch after a partial refund
+
+One [buyer](https://www.etsy.com/listing/1849554233/purchases-returns-tracker-spreadsheet) needed help opening a returns workbook in Sheets.
+Ask a shopper who already checks refunds to [reopen two orders](../opportunities/everyday.md#find-the-one-refund-still-open-after-two-parcels-arrived).
+Both yellow pouches arrived. The second line on Ash still needs the
+balance. A retained item has no refund either. After an agreed store
+credit settles the balance, ask the shopper to close just that line
+and find the earlier note. Include setup in the comparison with their
+order emails. Keep the directions free if they find the right line
+as quickly. The purchase tells us nothing about repeat use.
+
+### The next month of advance chapters
+
+[A reader](https://www.reddit.com/r/ProgressionFantasy/comments/1uus34l/comment/ox5u7gc/) reported three subscriptions for about $15 a month.
+Ask someone rotating authors to [recover a paused chapter](../opportunities/reading.md#recover-a-paused-subscription-read-after-chapters-move) after
+renumbering. For a reader who wants 20 new paid chapters, assume the
+free list ends at 132 and the paid list at 152. The reader already
+finished through 134 except for a moved interlude at 126. Read that
+free and wait. Only 18 paid chapters are new. Check again at 134 and
+154. Require the actual order. Keep a phone note or [MyFableVault](https://myfablevault.com/chapter-tracking)
+where that suffices. The reader handles payment separately.
+
+### A story already on the shelf under another title
+
+[One collector](https://www.reddit.com/r/bookshelf/comments/1ke0x1t/comment/mqg8hap/) pays annually for CLZ Books after buying
+duplicates. [Another](https://www.reddit.com/r/bookshelf/comments/1ke0x1t/comment/mqg5zrw/) checks a Google Doc. Try a reader choosing
+an anthology for one story. [Follow the chapter into the owned edition](../opportunities/reading.md#recognize-a-story-after-its-title-changes)
+and verify its opening. Repeat with an unrelated story bearing the same
+title. Now ask whether the reader still wants [a second physical copy](../opportunities/reading.md#distinguish-a-duplicate-from-a-second-copy).
+Count a deliberate purchase as a choice. Keep the contents pages and
+phone list if they answer as quickly or if the catalogue lacks a reliable
+link. CLZ spending covers a wider collection.
+
+### A boxed game assembled from several offers
+
+A [buyer](https://makaimuranotami.livedoor.blog/archives/86455696.html) spent another ¥1,500 completing a ¥4,000 purchase.
+[A different box](https://makaimuranotami.livedoor.blog/archives/88546620.html) came with a manual and a play sheet. Before
+a collector orders, [check which paper is missing](../opportunities/media.md#find-the-copy-still-missing-its-inserts). Try
+[the two offers](../opportunities/media.md#price-a-boxed-game-before-ordering-separate-parts) on a phone. With no manual price the answer must
+wait. The separate route loses by ¥210 at ¥600 and wins by ¥390 if
+the manual comes with the box. Ask the buyer to recover the reason
+after reopening the file. Keep the calculator and listing photos if
+they resolve both changes as fast.
+
+### A listening queue after a service move
+
+One [listener](https://www.reddit.com/r/YoutubeMusic/comments/ky9qf8/a_script_i_commissioned/) commissioned a script to take both positive and
+negative decisions out of a playlist. The fee is unknown. Ask someone
+with two identically titled recordings to [choose the next listen](../opportunities/media.md#distinguish-a-rejected-recording-from-one-still-waiting).
+Neither is a favourite. Only R71 is pending. Reject it and reopen both
+decisions. Clear that answer and try again. Both queues look empty,
+but only one has two explicit rejections. Keep the existing sheet if
+it catches the blank. Stop if the listener needs the changes to reach
+the music service automatically.
 
 ## When to wait
 

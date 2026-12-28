@@ -104,7 +104,10 @@ A serial writer can [publish just the opening](../../products/creation/publishin
 and send its link while chapter one is private. Test two originals with the same name.
 Ask readers to return after the first chapter goes live. [Full title lookup](../../products/creation/publishing.md#help-readers-find-an-opening-by-title)
 is optional. Turning it off still leaves the public link readable.
-Do not use a public opening for a confidential review.
+For a confidential review, use [Chapter sample](../../../apps/web/src/studio/manuscript-contract.md#preview-a-chapter-sample)
+in **Export & print**. Check the revised first chapter in the preview.
+The plain text leaves out the separate opening and source notes. Review
+what the recipient will actually see before sending it yourself.
 
 ### Make a byline lead to the right reading order
 
@@ -216,8 +219,11 @@ This cannot recall copies, schedule a return or establish eligibility for a comp
 
 **Direct.** [French writers](https://cocyclics.tremplinsdelimaginaire.com/viewtopic.php?t=205683)
 save cut passages separately. [One Scrivener user](https://nathaliebagadey.fr/5-raisons-pour-lesquelles-jutilise-scrivener/)
-describes keeping reusable material. Save the revised ending in a private chapter. In Studio
-[inspect an earlier version and insert a scene](../../../apps/web/src/studio/manuscript-workspace.md#insert-an-earlier-scene).
+describes keeping reusable material. A [writer searching snapshots](https://forum.literatureandlatte.com/t/feature-version-control-branching-inheritance-of-sections/139484?page=2)
+needed to find lost wording. Save the revised ending in a private chapter.
+In Studio use [Find in earlier versions](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut).
+Place the phrase seven saves back. Continue past the first five, then
+[inspect the earlier version and insert a scene](../../../apps/web/src/studio/manuscript-workspace.md#insert-an-earlier-scene).
 Choose between two identical headings using the surrounding text. Check the insertion point,
 then undo before saving. Move the destination and repeat. Confirm the ending stayed intact.
 
@@ -398,8 +404,10 @@ activating the approved whole release.
 
 On the next pass leave the second edit saved but unpinned. Withhold the
 release if either change is missing. A saved draft can differ from the
-selected version. The editor cannot infer which scenes depend on the new
-rule. Keep a separate change list if it catches more omissions.
+selected version. After a late change prepare again and
+[read both published passages](../../products/creation/publishing.md#check-what-a-reader-can-open)
+before announcing the correction. The editor cannot infer which scenes
+depend on the new rule. Keep a separate change list if it catches more omissions.
 
 ### Catch a viewpoint slip after an author removes a hedge
 
@@ -414,4 +422,23 @@ and find “Dan feared I had read the letter.” Choose **Go to draft**.
 Could Mara know that? An editor can decide to describe a visible action
 instead. **Back** restores the previous place. No automated viewpoint
 judgment is made. Try another scene against [VS Code](https://code.visualstudio.com/docs/editing/codebasics#compare-files).
-Stop if either slip survives or if the dialogue gets changed by mistake.
+Try a [new narrator](../../../examples/opportunities/follow-up/README.md#a-narrator-who-knows-too-much)
+without naming the changed sentence. Stop if either slip survives or if
+the dialogue gets changed by mistake.
+
+## Prepare an annotated reading lesson
+
+### Find a word whose characters each have a pronunciation
+
+**Direct.** A [teacher writing a Chinese story](https://note.com/tkwangluo/n/n87b9f956bc8b) found that
+pinyin could conceal an earlier use from Word search. A [novelist](https://kakuyomu.jp/users/k-d-k-w-yoro/news/16818622174338753407)
+reported putting readings on later appearances by mistake. Try a passage where
+渡 and 船 have separate readings and another where 渡船 appears without them.
+
+While writing a different chapter in Studio, open [Reference → Find in drafts](../../../apps/web/src/studio/manuscript-contract.md#find-a-passage-while-writing)
+and search for 渡船. Continue past the first results. Read both passages in
+context. Check the planned lesson order yourself. **Write** resumes the current
+chapter. Next lesson, compare a word split across two paragraphs. It should
+stay out. The reference search omits the pronunciations. Editable search
+still stops at a ruby boundary. Skip this step if a known lesson and a
+single character suffice.

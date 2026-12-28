@@ -142,8 +142,10 @@ shows why a time and an opening alone cannot settle the choice.
 
 **Select unmatched** checks the first occurrence of each text on this page unless an earlier
 occurrence exists elsewhere in the review, a copy in the group was saved or a saved excerpt
-matched. A comparison leaves existing selections alone. **Deselect matches** drops flagged
-selections on the displayed page. Select an item individually to keep a distinct capture.
+matched. A comparison leaves existing selections alone. **Possible matches selected**
+counts checked items flagged for review. An item can stay flagged when its opening
+matches but the ending differs. **Deselect matches** unchecks flagged items on the
+displayed page. Select an item individually to keep a distinct capture.
 Deselecting leaves it unresolved. **Skip this item** removes it from the selection and
 records the decision. **Undo skip** returns it to review unchecked.
 
@@ -151,12 +153,15 @@ records the decision. **Undo skip** returns it to review unchecked.
 
 **Save page** sends only checked rows visible on this page. For more than ten items, clear
 the selection and finish the active comparison to enable **Review next group** in All or
-Unresolved. This stages up to 100 entries in file order. Inspect them ten at a time. It
-leaves out repeated text, possible matches, warnings, individual edits (including
+Unresolved. This selects up to 100 entries in file order. The group leaves out
+repeated text, possible matches, warnings, individual edits (including
 assigned flomo dates), prior attempts, skips and saved items.
-A manifest count mismatch prevents grouping. **Save group** sends
-checked rows across all pages of that group. **Leave group** drops the group selection.
-Neither staging nor leaving sends writing.
+A manifest count mismatch prevents grouping.
+
+Comparing excerpts can miss edited copies. Review the entries ten at a time and
+uncheck any you want to leave out. **Save group** sends checked items on every
+page of the group, including pages you haven't opened. **Leave group** clears
+the group selection. Neither opening nor leaving the group sends writing.
 
 Stop leaves unsent choices selected. A save already sent can finish. If its result is
 unknown, retry the exact request. Only that row is sent. Resume the rest separately.

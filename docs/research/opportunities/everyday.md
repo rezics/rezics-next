@@ -460,3 +460,20 @@ The critic’s G is now 06. The new 07 belongs to F.
 Check the print itself. Changed positions say nothing about a corrected
 halo. Keep stable labels and edit the same board. A fresh paste loses
 identity. Drop this exercise if the two contact sheets alone settle it.
+
+## Check a return by item
+
+### Find the one refund still open after two parcels arrived
+
+**Direct.** A [returns workbook buyer](https://www.etsy.com/listing/1849554233/purchases-returns-tracker-spreadsheet) described needing the seller's
+help opening it in Sheets. [Another shopper](https://www.reddit.com/r/amazonprime/comments/1fzpw37) kept an itemized list
+and followed up when two returns stalled. Try the [four-line example](../../../examples/opportunities/follow-up/README.md#a-refund-with-two-identical-items).
+
+In a [Research table](../../knowledge/research-table.md#find-incomplete-sources)
+keep each order line separate. Two identical pouches went back in different
+parcels. The courier says both arrived. Look for returned items with a blank
+final settlement. The ruler stayed home. Only the pouch on Ash line 2 has
+a partial refund. After the shopper checks and accepts a full credit, update
+just that answer. Repeat with a second order. Count setup help and compare
+with the shopper's usual sheet. The record cannot verify a payment or start
+a claim.

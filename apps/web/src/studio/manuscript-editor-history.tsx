@@ -1,7 +1,9 @@
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { HistoryScene, type HistorySceneHost } from './history-scene-view';
+import { HistoryFind } from './history-find';
+import { historyFindCopy } from './history-find-copy';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
-import { Eye, Search } from 'lucide-react';
+import { ArrowLeft, Eye, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -171,6 +173,19 @@ export function ManuscriptList(props: Listing) {
   const [filter, setFilter] = useState(props.kind === 'chapters' ? (props.returnTo?.filter ?? '') : '');
   const visible = matchingTitles(page?.items ?? [], filter, locale);
   const [exact, setExact] = useState<ManuscriptView>();
+  const [historyQuery, setHistoryQuery] = useState<string>();
+  const canFindEarlier =
+    props.kind === 'history' &&
+    !!props.scene &&
+    !stale &&
+    props.head.authorId === viewer.accountId &&
+    props.head.catalogueId === catalogueId &&
+    props.head.documentId === documentId &&
+    documentId !== catalogueId &&
+    props.head.visibility === 'draft' &&
+    props.head.headRevisionId === props.head.revisionId;
+  const searchingHistory = canFindEarlier && historyQuery !== undefined;
+  const earlier = canFindEarlier ? page?.items.filter((row) => row.revisionId !== head?.revisionId) : undefined;
   const [request, setRequest] = useState<{
     navigation: VersionNavigation;
     target?: HostedDocumentTarget;
@@ -333,6 +348,21 @@ export function ManuscriptList(props: Listing) {
     setExact(undefined);
     setError(undefined);
   }
+  function closeInspection() {
+    // An unavailable exact read clears the headers. Retrying only restores the selected body.
+    if (!page) {
+      heading.current?.focus();
+      load({ navigation });
+      return;
+    }
+    setExact(undefined);
+    const button = opener.current;
+    if (searchingHistory)
+      requestAnimationFrame(() => {
+        if (current() && document.activeElement === document.body) button?.focus();
+      });
+    else button?.focus();
+  }
   const listId = useId();
   if (find && props.kind === 'chapters')
     return (
@@ -397,17 +427,32 @@ export function ManuscriptList(props: Listing) {
           />
         </div>
       )}
-      {props.kind === 'history' && props.pinned ? (
-        <Button
-          className="ui-control"
-          type="button"
-          variant="outline"
-          disabled={loading}
-          onClick={(event) => inspect(props.pinned!, event.currentTarget)}
-        >
-          {m.studio_book_history_pinned({}, options)}
-        </Button>
-      ) : null}
+      {props.kind === 'history' && (
+        <div className="studio-action-row empty:hidden">
+          {!searchingHistory && props.pinned && (
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={(event) => inspect(props.pinned!, event.currentTarget)}
+            >
+              {m.studio_book_history_pinned({}, options)}
+            </Button>
+          )}
+          {canFindEarlier && !exact && (searchingHistory || !!earlier?.length) && (
+            <ToolbarButton
+              label={searchingHistory ? m.header_search_close({}, options) : historyFindCopy[locale].title}
+              icon={searchingHistory ? <X /> : <Search />}
+              className="h-auto whitespace-normal"
+              disabled={loading}
+              onClick={() => {
+                if (current()) setHistoryQuery(searchingHistory ? undefined : '');
+              }}
+            />
+          )}
+        </div>
+      )}
       {loading && !chapterPreview ? (
         <div role="status">
           {request.target
@@ -436,6 +481,13 @@ export function ManuscriptList(props: Listing) {
       ) : null}
       {documentId && exact && current() ? (
         <div className="studio-stack rounded-md bg-muted/40 p-4" tabIndex={-1} ref={preview}>
+          {searchingHistory && (
+            <ToolbarButton
+              label={m.search_results({}, options)}
+              icon={<ArrowLeft className="rtl:rotate-180" />}
+              onClick={closeInspection}
+            />
+          )}
           <p className="studio-help">{m.studio_book_history_readonly_help({}, options)}</p>
           {head &&
           !stale &&
@@ -460,6 +512,7 @@ export function ManuscriptList(props: Listing) {
                 key={'scene-' + exact.revisionId}
                 {...props.scene}
                 source={exact}
+                blockQuery={searchingHistory ? historyQuery : undefined}
                 locale={locale}
                 disabled={loading || props.copyBlocked !== undefined}
               />
@@ -487,21 +540,7 @@ export function ManuscriptList(props: Listing) {
               )}
             </>
           ) : null}
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            onClick={() => {
-              // An unavailable exact read clears the headers. Retrying only restores the selected body.
-              if (!page) {
-                heading.current?.focus();
-                load({ navigation });
-                return;
-              }
-              setExact(undefined);
-              opener.current?.focus();
-            }}
-          >
+          <Button className="ui-control" type="button" variant="outline" onClick={closeInspection}>
             {m.studio_book_history_close_title({ title: exact.title }, options)}
           </Button>
         </div>
@@ -510,7 +549,7 @@ export function ManuscriptList(props: Listing) {
         <div role="status" tabIndex={-1} ref={notice}>
           {m.arc_entry_chapters_missing({}, options)}
         </div>
-      ) : page && !page.items.length ? (
+      ) : page && (!page.items.length || (searchingHistory && !earlier?.length)) ? (
         <p>{documentId ? m.studio_book_history_page_empty({}, options) : m.studio_workspace_empty_page({}, options)}</p>
       ) : null}
       {props.kind === 'chapters' && page && (page.items.length > 6 || page.nextCursor || cursor || filter) ? (
@@ -522,7 +561,23 @@ export function ManuscriptList(props: Listing) {
           total={page.items.length}
         />
       ) : null}
-      {page ? (
+      {props.kind === 'history' && searchingHistory && earlier?.length ? (
+        <div hidden={!!exact}>
+          <HistoryFind
+            binding={binding}
+            head={props.head}
+            rows={earlier}
+            query={historyQuery}
+            change={setHistoryQuery}
+            disabled={loading}
+            current={current}
+            denied={denied}
+            observeHistoryHead={props.observeHistoryHead}
+            inspect={inspect}
+          />
+        </div>
+      ) : null}
+      {page && !searchingHistory ? (
         <ol className="min-w-0 divide-y">
           {visible.map((item) => {
             const date = new Date(item.updatedAt).toLocaleString(locale);
@@ -708,7 +763,7 @@ export function ManuscriptList(props: Listing) {
           })}
         </ol>
       ) : null}
-      <div className="studio-action-row">
+      <div className="studio-action-row" hidden={searchingHistory && !!exact}>
         {cursor || (documentId && error && request.target) ? (
           <Button
             className="ui-control"
@@ -739,7 +794,11 @@ export function ManuscriptList(props: Listing) {
             disabled={loading}
             onClick={() => move('next')}
           >
-            {documentId ? m.studio_book_history_older({}, options) : m.studio_workspace_next({}, options)}
+            {searchingHistory
+              ? m.studio_revision_next({}, options)
+              : documentId
+                ? m.studio_book_history_older({}, options)
+                : m.studio_workspace_next({}, options)}
           </Button>
         ) : null}
       </div>

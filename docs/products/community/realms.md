@@ -42,6 +42,10 @@ For two translations, name both stops in the assignment. You can [copy both chap
 from Compare](../personal/collections.md#plan-a-reading-club) and paste them here.
 If the assignment exceeds 300 characters, shorten it before saving. The draft keeps the entire pasted text.
 
+When you change an existing meeting’s edition, a reminder below the picker lists any reading
+assignment or links to a Collection entry, discussion or poll carried over from the saved edition.
+Keep what still applies and edit or clear the rest. Members can use the same meeting link after you save.
+
 Choose **Repeat this Edition** for weekly or fortnightly meetings. Review the
 dates, including skipped dates for that edition. Choose **Add to draft** and
 fill in each new assignment. **Save schedule** saves up to 12 meetings. If someone changed

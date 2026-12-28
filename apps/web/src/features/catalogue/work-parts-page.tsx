@@ -737,6 +737,7 @@ function WorkPartsPageLive({
                     >
                       <WorkPartsOrderingBoard
                         stream={stream}
+                        rows={read.rows}
                         cursor={cursor.current}
                         labels={read.labels}
                         locale={locale}

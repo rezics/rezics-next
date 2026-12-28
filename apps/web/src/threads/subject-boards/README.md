@@ -229,6 +229,16 @@ reading. Report malformed files individually. Compare layout kind and the
 sequence of occurrence keys, identities and levels to reject copies. Independent
 downloads with fresh keys can agree exactly. This cannot establish authorship.
 
+[Replace one file](rank-circle-files.tsx) only on an imported row. At capacity,
+removing first would lose that row on a failed read. Validate one pending file
+against every other signature, including unchecked files and the host. The target
+may share its own keys and levels when a pass or shared reason changes.
+[Review](rank-circle-review.tsx) the evidence for each of the host’s choices
+(up to 200) using the same placements and reasons as the pair view. Confirming
+updates the row in place with its number and inclusion intact. Cancellation,
+a failed read or leaving Sources drops the pending file. See the
+[chair’s steps](../../../../../docs/products/community/boards.md#replace-one-answer).
+
 [Count pairs](rank-circle-model.ts) only between active choices uniquely
 placed together in each checked answer. A repeated identity makes just that
 choice ambiguous in that file. A pair is disputed if the observed relations

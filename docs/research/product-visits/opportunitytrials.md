@@ -56,6 +56,35 @@ record the actual unit they buy, the frequency, the free fallback, who bears sup
 and what would make them switch back. A second use can warrant a better entry point even
 if it never warrants a subscription.
 
+## Which costs have people actually incurred?
+
+- **Two editions.** A [Ridi reader](https://forums.learnnatively.com/t/home-thread-for/4864?page=3) explained why resizing the window made
+  page counts unreliable. For the same scene the [weekly post](https://forums.learnnatively.com/t/week-1-of/4920) and
+  [club home](https://forums.learnnatively.com/t/home-thread-for/4864) agree on Japanese page 22 but give Korean pages 14 and 26.
+  A participant [worked out print locators](https://forums.learnnatively.com/t/home-thread-for/4864?page=4). Give the substitute both
+  old messages. Require a scene checked in both copies before announcing it.
+  One member buying the book shows spending on reading. Coordination remains
+  volunteer work in this example.
+- **A private shelf.** [Two personal purchases](fic.md#try-a-private-shelf-first)
+  show why to ask about privacy and recalling plots separately. Someone who
+  pays to recognize a translation can keep making recommendations in chat.
+- **Beta reading.** [Evelyn Frey](https://evelynfrey.substack.com/p/what-i-learned-from-betabooks) paid $15 for a month of BetaBooks
+  and valued filtering and tracking. [Jami Fairleigh](https://jamifairleigh.com/2021/01/29/software-review-betabooks/) reported a refund
+  in 2021 after a failed HTML import and switched to Google Docs.
+  [Rosalind B. Sterling](https://www.authorrosalindbsterling.com/blog/how-i-published-a-book-at-19-costs-advice-process-from-start-to-finish-and-more) reports $314.47 for beta readers. Count that as
+  human feedback. Before paying for more, check whether any reader has yet
+  reached the revised scene.
+- **Program committee.** ITP 2023 listed [€370 for EasyChair](https://itp-conference.github.io/assets/downloads/ITP-23-report.pdf#page=13) in
+  provisional expenses. The [chairs](https://itp-conference.github.io/assets/downloads/ITP-23-report.pdf#page=6) handed a conflicted paper to another
+  person. [PyCon JP 2020](https://pyconjp.blogspot.com/2021/02/thankyou-sessionize-part2.html) built its own three-way decision scale.
+  Compare against the chair's existing process. A conference platform budget
+  gives no price for discussing a tie.
+- **Teaching.** A [Texas State computing syllabus](https://api.hb2504.txst.edu/py/getsyllabus.py?class=271010682#page=4) explicitly excludes
+  selected exchanges as a substitute for the full record. Assignments also
+  require a video explanation. Ask the tutor to recognize the constraint
+  before starting. Keep a permitted retrieval exercise separate from a
+  submission, and drop it if it only adds another copy.
+
 ## Change the date and the host
 
 One club reads Blue through chapter 4 and Gold through chapter 6. A second stop falls halfway
@@ -63,14 +92,18 @@ through a chapter in Gold. Use the same final scene in both editions as the answ
 For an actual split chapter, [one club names the page and closing line](https://community.wanikani.com/t/%E5%A4%9C%E3%82%AB%E3%83%95%E3%82%A7-chapter-2-beginner-book-club/56435).
 Compare a pinned message and the [ReadNext export](https://www.readnextguide.com/tools/book-club-edition-planner/)
 with the [club table handoff](../../../examples/opportunities/README.md#hand-over-the-second-meeting).
-Give the alternatives one row per meeting with both locators and a single date.
+Give each method one row per meeting with both locators and a single date.
+Try the [two-meeting file](../../../examples/opportunities/host.research-table.json)
+first. Ask the substitute to decide from just [one exported row](../../../examples/opportunities/host-check.csv).
 For a group on [StoryGraph](https://roadmap.thestorygraph.com/es/changelog/buddy-reads-and-readalongs-are-now-one-),
 use a discussion with the verified stops. Let a [co-host](https://roadmap.thestorygraph.com/changelog/bigger-buddy-reads-community-reads-)
 revise the date. Try the same revision in one chat message. The host's ability
 to edit is common to both comparisons. Charge the time for checking both books
 to every method that needs it.
-Use a Web browser for the CSV handoff. The four practice rows supply a page
-boundary. For the live exercise bring two readable indexed editions.
+Use a Web browser for the CSV handoff. For the live exercise bring two readable indexed editions.
+
+Only use the [four-row alternative](../../../examples/opportunities/README.md#preparing-each-edition-separately)
+when someone needs to track preparation by edition.
 In the local example I changed Gold first. **Before sharing** was empty while
 Blue still showed the old date. Checking both rows caught the mismatch. The
 download with five selected columns left both private questions out.
@@ -117,12 +150,19 @@ Keep recruitment outside this comparison.
 2. B returns first with the same change in paragraphs 2 and 5. Leave 2 unchecked.
    On the second page check the context, choose **Use this paragraph** on 5,
    **Apply to draft** and save. Rename A's return to suggest it is current.
-   It must fail the version check. Read A's original file alongside the
+   Its first line must fail the comparison. Match A's copy to the retained
+   download before interpreting the warning. Read the original alongside the
    [earlier draft](../../products/creation/studio.md#return-to-a-chapter) and
    decide whether the concern still applies. Recreate any relevant change by hand.
 3. In [Beta notes](../../../examples/opportunities/beta-notes.research-table.json) keep each
    reader code, version, paragraph and decision separate. Sort by scene in **Compare readers**.
    Leave A at **Recheck**. Tomorrow reopen **After editing** and find the unresolved concern.
+   B reached the scene before the last edit. A read only version one.
+   Ask who has seen the new wording. Neither return settles that question.
+
+Repeat with a new review of the **current** chapter and append a space
+to its first line. Can the editor distinguish a changed header from an older
+draft? Verify the handout and reader separately. Stop on false attribution.
 
 Test the strongest alternative the author can use. For [a frozen Scribiary version](https://support.scribiary.com/hc/user-guide/articles/beta-reading-for-authors),
 change paragraph 5 in the live draft while keeping the original sentence at 2.
@@ -180,6 +220,11 @@ One return says **Passed**, one says **Not yet ranked**. The pair still has
 three preferences for A, one tie and none for B. The new line in the sheet should
 give `check`. If the original system loses the distinction, report unscored
 pairs and leave the reason open.
+
+Then [correct just one answer](../../../examples/opportunities/README.md#correct-a-single-answer)
+in the five original returns. Reviewer 3 passes on C. Count how often a chair
+accepts a sixth ballot or changes a second decision in error. Include
+checking who sent the replacement and recording it outside Rank.
 
 Ask the chair to explain **which pair needs discussion and why** without
 naming it first. Count false alarms, including mistaking a pass for a vote.

@@ -819,7 +819,8 @@ Next time change the back of `007` and increase `7` to two. Compare by
 Source. Two changes mean **three** double-sided prints. Check the unchanged
 quantity of `007` in **Edit record**. Verify sleeves before applying. Applying
 early hides a missed replacement on the next import. Keep layout and proofing
-in the design tool. Stop if [selective printing](https://decklab.ai/blog/reprint-only-the-cards-that-changed) handles both edits.
+in the design tool. In the [practice deck](../../../examples/opportunities/follow-up/README.md#a-deck-with-a-changed-back),
+a later blank back needs confirmation. Stop if [selective printing](https://decklab.ai/blog/reprint-only-the-cards-that-changed) handles both edits.
 
 ### Reset one game box for a second campaign
 
@@ -884,3 +885,57 @@ Distinguish what this return displaced from another similar backup.
 Verify progress in the game. Repeat with a new build. Do not use a live
 player save. Stop on any wrong target or if [Ludusavi](https://github.com/mtkennerly/ludusavi/blob/master/docs/help/redirects.md)
 and named copies suffice. An unrecorded overwrite is outside this trial.
+
+## Correct a printed track list
+
+### Keep the right track order on the right release
+
+**Combine.** [Iceage](https://iceage.bandcamp.com/album/shake-the-feeling-outtakes-rarities-2015-2021) reported a CD delay over the printed list.
+The download deliberately excludes tracks 5 and 9. [Oluja](https://oluja.bandcamp.com/album/the-emperor) describes
+a wrong printed sequence on a disc that plays correctly.
+
+For a catalogue copied from an incorrect sleeve, check the physical disc first.
+With proposal access, open [Edit work parts](../../catalogue/relationships.md#work-parts)
+on that release. On the same page move position 5 to 6. Review the named
+member still at 6. Include its move to 5 and check the hint clears.
+Two members can intentionally share a position. Another page or pressing
+can hide a conflict. Review the evidence and both proposals separately.
+
+Next batch, [compare the two releases](../../catalogue/music.md#compare-two-track-lists).
+Check the shorter download still omits the song. Keep the band's notice
+alone if it answers the question.
+
+## Recover a listening queue
+
+### Distinguish a rejected recording from one still waiting
+
+**Direct.** After a service move [one listener](https://www.reddit.com/r/YoutubeMusic/comments/ky9qf8/a_script_i_commissioned/) commissioned
+a way to remove both liked and disliked recordings from the listening
+queue. [The transfer](https://blog.youtube/news-and-events/youtube-music-transfer-google-play-music-library/?hl=en_GB) included ratings. The listener had lost a
+convenient way to act on them.
+
+Open [two takes](../../../examples/opportunities/follow-up/README.md#a-listening-queue-without-favourites)
+in a [Research table](../../knowledge/research-table.md#compare-and-return).
+Use the exact recording code and one explicit decision each. Neither is
+a favourite. Only R71 is undecided. After the listener rejects that take,
+confirm both decisions before closing the queue. A blank can also remove
+a take from a filtered list. Keep the original playlist if it already
+handles the next batch, or if the listener needs automatic synchronization.
+The file makes no change in a music service.
+
+## Buy a complete edition
+
+### Price a boxed game before ordering separate parts
+
+**Direct.** A [collector](https://makaimuranotami.livedoor.blog/archives/86455696.html) paid ¥4,000 for a boxed game and
+another ¥1,500 including delivery for the missing manual. Later the
+same collector [bought boxes with their papers](https://makaimuranotami.livedoor.blog/archives/88546620.html). Try pricing
+one complete set against several listings for the same printing.
+
+Open [four rows](../../../examples/opportunities/follow-up/README.md#a-complete-game-or-separate-parts).
+[Total the delivered prices](../../knowledge/research-table.md#reconcile-totals)
+by buying route in one currency. Read every blank. A free card
+and an unpriced manual need different answers. When a photo arrives,
+check the edition and change just the manual. A quote of ¥600 favours
+the complete set. A confirmed inclusion at zero reverses that choice.
+Keep the calculator if it preserves the evidence as easily.

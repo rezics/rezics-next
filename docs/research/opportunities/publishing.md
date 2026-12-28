@@ -384,3 +384,38 @@ Choose **Channel → Grayscale**. Rounded [CSS values](https://www.w3.org/TR/fil
 54 merge in A. In B, 54 and 149 separate. Restore color and compare
 actual swatches. A screen preview cannot measure dye, lighting or scale.
 Keep the phone camera if it works as well on the next substitution.
+
+## Check where a passage landed
+
+### Repair a book index after a figure moves
+
+**Gap.** [Jessamyn West](https://www.inthelibrarywiththeleadpipe.org/2011/on-the-internet-with-the-exploded-text/) paid an indexer extra when pages moved
+between proofs. [Bloomsbury](https://media.bloomsbury.com/rep/files/ba-indexing-guidelines-for-authors-and-editors-jan-18.pdf#page=4) explains how an illustration can shift
+the text. In a parallel edition, [an author](https://www.sarahgmatthews.com/2026/04/28/gloamwood-post-publishing-retrospective/)
+had to reposition EPUB page markers after small edits.
+
+Use [Local Editor](../../products/applications/local-editor.md#find-words-across-chapters)
+on a Markdown draft. Ada Wells attends a meeting and later demonstrates
+her lock. Both passages were on page 37. Move a figure. Her name still
+appears on 37, but the demonstration moves to 38. REZICS can locate the
+discussion in the draft. Verify the revised PDF and correct the index by
+hand. Recheck any page link in the EPUB separately. On the next proof
+remove the demonstration. Drop its reference if all that remains is
+attendance. Keep a layout-aware indexing tool for pagination.
+
+## Recheck an event bundle
+
+### Verify a missing bonus after the buyer corrects the show
+
+**Combine.** In a [Taiwan Doujin Center exchange](https://www.doujin.com.tw/books/info/8509), one buyer
+corrected the show from CWT34 to CWT33. The seller explained that
+the earlier bundle included a folder. The discussion does not
+establish that a replacement changed hands.
+
+Try the [two invented claims](../../../examples/opportunities/follow-up/README.md#a-corrected-convention-pickup)
+with a seller who handles repeat requests. Keep proof in the original
+channel. Use [Totals](../../knowledge/research-table.md#compare-two-fields-in-each-record)
+to compare what the offer promised with what the buyer reports.
+Check the show before filling a blank. Both buyers report a card.
+Only A warrants a folder check. Keep the original thread if it
+settles that question just as quickly.

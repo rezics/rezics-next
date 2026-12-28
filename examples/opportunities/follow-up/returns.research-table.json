@@ -1,0 +1,132 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 5,
+  "rows": [
+    {
+      "id": 1,
+      "title": "Canvas roll",
+      "source": "Order Ash · line 1",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Return",
+        "p2": "Teal",
+        "p3": "Received",
+        "p4": "Original payment"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Yellow pouch",
+      "source": "Order Ash · line 2",
+      "finding": "Day one. Only part of the refund was accepted.",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Return",
+        "p2": "Teal",
+        "p3": "Received"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Pocket ruler",
+      "source": "Order Elm · line 1",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Keep"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Yellow pouch",
+      "source": "Order Elm · line 2",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "Return",
+        "p2": "Gold",
+        "p3": "Received",
+        "p4": "Original payment"
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Item plan",
+      "type": "choice",
+      "options": ["Return", "Keep"]
+    },
+    {
+      "key": "p2",
+      "name": "Parcel",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Parcel status",
+      "type": "choice",
+      "options": ["In transit", "Received"]
+    },
+    {
+      "key": "p4",
+      "name": "Full refund accepted as",
+      "type": "choice",
+      "options": ["Original payment", "Store credit"]
+    }
+  ],
+  "views": [
+    {
+      "name": "Both orders",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Blank confirmations",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "presence": {
+          "p4": "missing"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Still open",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p1": "Return"
+        },
+        "presence": {
+          "p4": "missing"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ]
+}

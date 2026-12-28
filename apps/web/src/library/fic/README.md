@@ -85,6 +85,12 @@ for a private record. Show the full HTTPS destination before navigation and supp
 An address check cannot establish publication rights or predict a redirect. Readers must check the
 path for private information. Do not fetch the work, extract its text or observe offsite progress.
 
+In [Edit record](editor.tsx), replacing or clearing a saved link keeps every reading and its
+notes on that record. When readings exist, show the saved address beside the proposed change.
+**Restore saved link** resets only that field before saving. Keep the comparison out of covered,
+stale or locked views. After saving, the editor cannot recover the previous link. Give a
+different edition its own record.
+
 For a **group destination**, leave `REZICS_FIC_NOTICES` unset on Web and Kernel until both the
 source and the particular edition have been reviewed. Keep private evidence with the operator.
 Require a public, author-controlled opt-in that identifies the exact work and the permitted use.

@@ -4,12 +4,23 @@ import { lengths, type Study } from '../../packages/definitions/src/research-tab
 export type Candidate = {
   row: Pick<Study, 'title' | 'source' | 'finding' | 'answers'>;
   links: string[];
-  sources: URL[];
+  sources: { href: string; hostname: string; label: string }[];
   change?: 'Added' | 'Revised' | 'Linked case';
 };
 
 export function publicSources(markdown: string) {
-  return [...markdown.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)].map(([, url]) => new URL(url!));
+  const matches = markdown.matchAll(/(?:\[([^[\]]*))?\]\((https?:\/\/[^)\s]+)\)/g);
+  return Array.from(matches, ([, label, target]) => {
+    const { hostname, href } = new URL(target!);
+    return {
+      hostname,
+      href,
+      label: (label ?? '')
+        .replace(/\*\*|`/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    };
+  });
 }
 
 export function fileOf(target: string) {
