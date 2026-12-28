@@ -133,6 +133,47 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
       viewer, csrfToken: session.csrfToken, credential,
     });
   }
+  if (scenario.startsWith('writing')) {
+    const placement = {
+      placementId: nextRevisionId,
+      structureRevisionId: knowledgeRevisionId,
+      notebookSubjectId: knowledgeSubjectId,
+      notebookTitle: 'Field notes',
+    };
+    const metadataRevisionId = nextRevisionId;
+    let saved: KnowledgePrivateHead = { ...riverJournal(), placement, sha256: 'a'.repeat(64) };
+    let lost: Parameters<KnowledgePrivateOperations['revise']>[0] | undefined;
+    let first = true;
+    return {
+      ...scenarioOperations('sections'),
+      readNotebook: async () => ({
+        state: 'ready',
+        metadata: { notebookId, metadataRevisionId, subjectId: knowledgeSubjectId, title: placement.notebookTitle, unshared: true },
+      }),
+      read: async () => ({ state: 'ready', viewer, csrfToken: session.csrfToken, credential, head: saved }),
+      revise: async (intent) => {
+        // Leave time to type another sentence while the first snapshot is travelling.
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        const guard = intent.unsharedDestination;
+        if (lost && JSON.stringify(lost) === JSON.stringify(intent)) {
+          lost = undefined;
+        } else {
+          if (intent.expectedHeadRevisionId !== saved.revisionId ||
+            guard?.notebookId !== notebookId || guard.placementId !== placement.placementId ||
+            guard.structureRevisionId !== placement.structureRevisionId || guard.metadataRevisionId !== metadataRevisionId)
+            return { state: 'conflict', status: 412 };
+          const { title, body, language, licence, subjectIds, references } = intent;
+          saved = { ...saved, title, body, language, licence, subjectIds, references, revisionId: crypto.randomUUID() };
+          if (first && scenario === 'writing-retry') {
+            first = false;
+            lost = structuredClone(intent);
+            return { state: 'unavailable', status: 503 };
+          }
+        }
+        return { state: 'acknowledged', receipt: { documentId: saved.documentId, revisionId: saved.revisionId } };
+      },
+    };
+  }
   let currentHead = scenario === 'sections' ? riverJournal() : head;
   let failNextRead = scenario === 'create';
   let wrongDocument = false;
@@ -208,7 +249,7 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
   const operations = useMemo(() => scenarioOperations(scenario), [scenario]);
   const address = useMemo(
     () =>
-      scenario.startsWith('extract') || ['resume', 'sections', 'conflict', 'uncertain', 'readback', 'retired'].includes(scenario)
+      scenario.startsWith('writing') || scenario.startsWith('extract') || ['resume', 'sections', 'conflict', 'uncertain', 'readback', 'retired'].includes(scenario)
         ? { kind: 'resume' as const, notebookId, documentId: knowledgeDocumentId }
         : { kind: 'create' as const, subjectId: knowledgeSubjectId },
     [scenario],
@@ -217,6 +258,8 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
     () =>
       scenario === 'signed-out'
         ? { state: 'signed-out' }
+        : scenario.startsWith('writing')
+          ? { ...session, metadata: 'available' }
         : scenario === 'extract'
           ? { ...session, history: 'available', backlinks: 'available', compare: 'available' }
           : session,
@@ -230,7 +273,7 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
       return <KnowledgePrivateAccessEntry address={current} access={access} locale={locale} operations={operations} />;
     }
     const root = createRootRoute({ component: Outlet });
-    if (scenario === 'sections' || scenario.startsWith('extract')) {
+    if (scenario === 'sections' || scenario.startsWith('writing') || scenario.startsWith('extract')) {
       const document = createRoute({
         getParentRoute: () => root,
         path: '/knowledge/notebooks/$notebookId/documents/$documentId',
@@ -380,6 +423,9 @@ export const ResumedEditor: Story = {
     await expect(canvas.getByText('A private note prepared for this Subject.', { selector: 'p' })).toBeVisible();
   },
 };
+
+export const WriteContinuously: Story = { args: { scenario: 'writing' } };
+export const RetryWhileWriting: Story = { args: { scenario: 'writing-retry' } };
 
 export const JournalSections: Story = {
   name: 'Arrange field journal sections (illustrative)',

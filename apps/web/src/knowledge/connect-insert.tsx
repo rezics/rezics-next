@@ -13,6 +13,7 @@ import { excerptLabels } from './connect-excerpt-labels';
 import { ConnectExcerpts } from './connect-excerpts';
 import { revisionAudience } from './revision-audience';
 import { RevisionLocation, type RevisionTarget } from './revision-destination';
+import { useWritingReview } from './note-autosave';
 import { knowledgeControl } from './workspace';
 
 type NewNote = {
@@ -28,6 +29,7 @@ type Append = {
   check: () => Promise<'shared' | 'location' | 'failed' | undefined>;
 };
 type Props = {
+  reviewing?: (value: boolean) => void;
   locale: string;
   title: string;
   insert: (body: DocumentSnapshot, title: string) => void | 'large' | 'draft';
@@ -36,6 +38,7 @@ type Props = {
 
 export function PasteConnectClips(props: Props) {
   const [open, setOpen] = useState(false);
+  useWritingReview(open, props.reviewing);
   const [addedId, setAddedId] = useState<string>();
   const added = props.check && addedId && props.draft.doc.content?.at(-1)?.attrs?.id === addedId;
   const opener = useRef<HTMLButtonElement>(null);
