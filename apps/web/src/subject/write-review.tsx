@@ -6,6 +6,7 @@ import type { ReviewCopyResult, ReviewWriting } from '../threads/local-writing-d
 import { ExistingReviewNotice } from '../threads/write-prompts';
 import { readSubjectPublicationPage } from '../threads/reads';
 import { readMyRealmsPageForReview } from '../community/realm-actions';
+import { realmChoiceReferences } from '../community/realm-place';
 import type { RealmLink } from '../community/realm-page-model';
 import { m } from '../paraglide/messages.js';
 import { subjectPublicationHref } from '../features/pages/subject-community-navigation';
@@ -28,9 +29,10 @@ type RealmReadState =
   | { state: 'loading'; cursor?: string }
   | { state: 'failed'; cursor?: string; expired: boolean }
   | { state: 'ready'; realms: RealmLink[]; next: string | null; continued: boolean };
-type Destination = { id: string; name: string; href: string };
+type Destination = { id: string; name: string; href: string; reference?: string | undefined };
 type PlaceCheck = {
   destination: Destination;
+  visibility?: 'public' | 'protected' | undefined;
   state: 'checking' | 'failed' | 'ready' | 'existing';
   existingId?: string;
   copy?: ReviewCopyResult;
@@ -159,12 +161,13 @@ function WriteReviewVisitView({
         navigate(destination.href);
         return;
       }
-      const name = page.place.kind === 'realm' ? page.place.title : m.rating_population_source_global();
+      const name = page.place.kind === 'realm' ? page.place.title : m.subject_discussion_global();
+      const visibility = page.place.kind === 'realm' ? page.place.visibility : undefined;
       if (page.existingReview?.placeId === destination.id) {
-        show({ destination: { ...destination, name }, state: 'existing', existingId: page.existingReview.id });
+        show({ destination: { ...destination, name }, visibility, state: 'existing', existingId: page.existingReview.id });
         return;
       }
-      show({ destination: { ...destination, name }, state: 'ready' });
+      show({ destination: { ...destination, name }, visibility, state: 'ready' });
     } catch {
       if (reviewEntryReadIsCurrent(ticket)) show({ destination, state: 'failed' });
     } finally {
@@ -172,6 +175,8 @@ function WriteReviewVisitView({
       if (pending.current === ticket) pending.current = null;
     }
   }
+
+  const references = realmChoiceReferences(realms.state === 'ready' ? realms.realms : []);
 
   function choosePlace(placeId: string, name: string) {
     const { locale, subjectId, returnTo } = visit.target;
@@ -183,7 +188,7 @@ function WriteReviewVisitView({
       kind: 'review',
       ...(returnTo ? { returnTo } : {}),
     });
-    if (writing) void checkPlace({ id: placeId, name, href });
+    if (writing) void checkPlace({ id: placeId, name, href, reference: references.get(placeId) });
     else navigate(href);
   }
 
@@ -209,7 +214,7 @@ function WriteReviewVisitView({
 
   return (
     <div
-      className="flex min-w-0 max-w-full flex-wrap items-center gap-2 [overflow-wrap:anywhere]"
+      className="contents"
       onKeyDown={(event) => {
         if (expanded && event.key === 'Escape' && !event.nativeEvent.isComposing) {
           event.preventDefault();
@@ -224,14 +229,14 @@ function WriteReviewVisitView({
         type="button"
         variant="link"
         size="sm"
-        className="ui-control-sm px-1"
+        className="ui-control px-1"
         onClick={expanded ? closeChooser : openChooser}
         aria-expanded={expanded}
       >
         {m.thread_review_change_place()}
       </Button>
       {expanded ? (
-        <div id={panel} className="min-w-0 basis-full space-y-3 border-y border-border py-3">
+        <div id={panel} className="@container min-w-0 basis-full space-y-3 border-y border-border py-3 wrap-anywhere">
           {check ? (
             <div className="space-y-3 font-normal">
               <h2
@@ -240,6 +245,14 @@ function WriteReviewVisitView({
                 className="scroll-mt-24 scroll-mb-48 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {m.thread_review_target({ place: check.destination.name })}
+                {check.destination.reference && (
+                  <bdi className="ms-2 text-sm font-normal text-muted-foreground">{check.destination.reference}</bdi>
+                )}
+                {check.visibility && (
+                  <span className="ms-2 text-sm font-normal">
+                    {check.visibility === 'protected' ? m.realm_setup_protected() : m.realm_setup_public()}
+                  </span>
+                )}
               </h2>
               {check.state === 'checking' ? (
                 <p role="status">{m.thread_review_checking()}</p>
@@ -315,9 +328,9 @@ function WriteReviewVisitView({
                   className="ui-control h-auto min-h-10 max-w-full whitespace-normal"
                   type="button"
                   variant="outline"
-                  onClick={() => choosePlace(PAGE_GLOBAL_CONTEXT, m.rating_population_source_global())}
+                  onClick={() => choosePlace(PAGE_GLOBAL_CONTEXT, m.subject_discussion_global())}
                 >
-                  {m.rating_population_source_global()}
+                  {m.subject_discussion_global()}
                 </Button>
               )}
               <section aria-labelledby="review-realm-heading" className="min-w-0 space-y-3">
@@ -361,7 +374,7 @@ function WriteReviewVisitView({
                   </p>
                 ) : null}
                 {realms.state === 'ready' && realms.realms.length > 0 ? (
-                  <ul className="grid min-w-0 gap-2 sm:grid-cols-2" aria-label={m.thread_review_choose_realm()}>
+                  <ul className="grid min-w-0 gap-2 @sm:grid-cols-2" aria-label={m.thread_review_choose_realm()}>
                     {realms.realms.map((realm) => (
                       <li key={realm.realmId} className="min-w-0">
                         <Button
@@ -372,8 +385,13 @@ function WriteReviewVisitView({
                           disabled={visit.target.placeId === realm.realmId}
                           onClick={() => choosePlace(realm.realmId, realm.name)}
                         >
-                          <span dir="auto" className="block min-w-0 max-w-full">
-                            {realm.name}
+                          <span className="min-w-0">
+                            <bdi>{realm.name}</bdi>
+                            {references.has(realm.realmId) && (
+                              <bdi className="block text-xs font-normal text-muted-foreground">
+                                {references.get(realm.realmId)}
+                              </bdi>
+                            )}
                           </span>
                         </Button>
                       </li>

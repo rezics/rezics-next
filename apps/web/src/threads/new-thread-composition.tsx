@@ -35,6 +35,7 @@ import { STANDARD_QUESTION_ID } from './review-vote';
 import { citationScore } from './review-rating-display';
 import { WrittenRating } from './own-rating-reviews';
 import { LocalWritingPreview } from './local-writing-draft-controls';
+import { ResourceIdentifier } from '../resource-identifier';
 import { realmReference } from '../community/realm-place';
 import { ReviewDestination } from '../subject/write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
@@ -340,6 +341,12 @@ function NewThreadEditor({
         : m.thread_new_heading();
   const place = bound ? (label ?? m.own_drafts_board_unavailable()) : m.own_drafts_board_unavailable();
   const reference = discussionHome ? realmReference(placeId, board.realmAddress) : null;
+  const subjectRealm = bound && origin.subjectRoot && board.realmId === placeId;
+  const visibility = board.visibility === 'protected'
+    ? m.realm_setup_protected()
+    : subjectRealm && board.visibility === 'public'
+      ? m.realm_setup_public()
+      : null;
   const community = visibleDestination?.community;
   const realm = community?.state === 'available' ? community : null;
   const realmLink = realm ? (
@@ -546,16 +553,17 @@ function NewThreadEditor({
               tabIndex={-1}
               className="flex min-w-0 scroll-mt-24 flex-wrap gap-x-6 gap-y-1 text-sm"
             >
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-2">
                 <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
-                <dd className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium">
+                <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 font-medium wrap-anywhere">
                   {realm?.name === place && !realmReturn ? realmLink : place}
                   {reference && (
                     <bdi dir="ltr" className="min-w-0 wrap-anywhere text-muted-foreground">
                       {reference}
                     </bdi>
                   )}
-                  {board.visibility === 'protected' && <span>{m.realm_setup_protected()}</span>}
+                  {visibility && <span className="text-muted-foreground">{visibility}</span>}
+                  {subjectRealm && <ResourceIdentifier label={m.realm_resource_label()} value={placeId} />}
                   {review && editable && !ratingPending && bound && origin.subjectRoot && (
                     <ReviewDestination
                       writing={existing ? undefined : reviewWriting}
@@ -688,7 +696,12 @@ function NewThreadEditor({
                       reviewReturn: review ? origin.returnTo : undefined,
                       reviewWriting: review ? reviewWriting : undefined,
                       reviewReminder: submissionContext && 'kind' in submissionContext && bound && !choosingPlace && (
-                        <ReviewReminder place={place} target={destinationHeading} review={submissionContext} />
+                        <ReviewReminder
+                          place={place}
+                          visibility={visibility}
+                          target={destinationHeading}
+                          review={submissionContext}
+                        />
                       ),
                       reviewScope:
                         !review && !question && editable && admitted && discussionTargets.length === 1
@@ -929,10 +942,12 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
 /** Keep the destination and selected scores beside Publish while the place chooser is above the viewport. */
 function ReviewReminder({
   place,
+  visibility,
   target,
   review,
 }: {
   place: string;
+  visibility: string | null;
   target: RefObject<HTMLDListElement | null>;
   review: Extract<ThreadSubmissionContext, { kind: 'review' }>;
 }) {
@@ -964,6 +979,7 @@ function ReviewReminder({
       }}
     >
       <span className="truncate">{m.thread_review_target({ place })}</span>
+      {visibility && <span className="shrink-0">{visibility}</span>}
       {(standard || otherCount > 0) && (
         <span className="shrink-0 tabular-nums">
           <span aria-hidden="true">· </span>

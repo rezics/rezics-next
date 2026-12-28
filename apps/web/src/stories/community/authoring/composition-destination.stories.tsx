@@ -140,7 +140,7 @@ export const QuestionPreview = {
     });
     const reader = await within(dialog).findByRole('region', { name: m.thread_inspection_reader() });
     await expect(reader).toHaveTextContent(communitySubject.label);
-    await expect(reader).toHaveTextContent(m.rating_population_source_global());
+    await expect(reader).toHaveTextContent(m.subject_discussion_global());
     await expect(reader).toHaveTextContent(question);
     await expect(reader).toHaveTextContent(detail);
     await userEvent.click(within(dialog).getByRole('button', { name: m.thread_inspection_return() }));

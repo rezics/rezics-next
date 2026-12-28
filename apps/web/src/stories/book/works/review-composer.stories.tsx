@@ -120,6 +120,44 @@ export const WriteAReview: Story = {
   },
 };
 
+function prepareDestinationPages(empty: boolean) {
+  const original = globalThis.fetch;
+  let retry = false;
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.origin !== storyKernelOrigin || url.pathname !== '/v1/me/realms') return original(input, init);
+    if (empty) return Response.json({ items: [], next: null });
+    if (!retry) {
+      retry = true;
+      return Response.json({ code: 'unavailable' }, { status: 503 });
+    }
+    const cursor = url.searchParams.get('cursor');
+    if (!cursor) return Response.json({ items: [], next: 'reading-circles' });
+    if (cursor === 'reading-circles')
+      return Response.json({
+        items: [
+          reviewMembership(memberships.items[0]!.realmId, chamberRealm.title),
+          reviewMembership(chamberRealm.id, chamberRealm.title),
+        ],
+        next: 'end',
+      });
+    return Response.json({ items: [], next: null });
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+  };
+}
+
+export const NoMemberships: Story = {
+  ...WriteAReview,
+  beforeEach: () => prepareDestinationPages(true),
+};
+
+export const MatchingNames: Story = {
+  ...WriteAReview,
+  beforeEach: () => prepareDestinationPages(false),
+};
+
 async function ratedDraft(context: { canvasElement: HTMLElement }) {
   const back = await composerReady(context);
   const writer = within(back.closest('article')!);
