@@ -3,7 +3,7 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { RecordedVote } from '../../threads/recorded-vote';
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
-import { AccountPreview } from '../../accounts/preview/account-preview';
+import { AccountPreview } from '../../threads/post-author-preview';
 import { LanguageTag, SpoilerBlur } from '../pages/values';
 import { accountLookupHref, subjectHref } from '../../subject/subject-href';
 import { coverSrc } from '../../media/cover-src';
