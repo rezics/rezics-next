@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { XIcon } from 'lucide-react';
 import {
   readingCharts,
@@ -226,7 +226,7 @@ function Distribution({
   table,
 }: {
   report: ReadingReport;
-  choose: (filter: Filter) => void;
+  choose: (filter: Filter, keyboard: boolean) => void;
   table: boolean;
 }) {
   const { chart } = report;
@@ -288,7 +288,7 @@ function Distribution({
                     type="button"
                     className="ui-control min-h-11 w-full cursor-pointer text-start text-destination underline-offset-4 hover:underline"
                     aria-label={m.library_portrait_only({ label })}
-                    onClick={() => choose({ chart, key, label })}
+                    onClick={(event) => choose({ chart, key, label }, event.detail === 0)}
                   >
                     <bdi>{label}</bdi>
                   </button>
@@ -526,9 +526,9 @@ function DateFields({
   year?: number;
 }) {
   return (
-    <fieldset className="flex min-w-0 flex-wrap items-end gap-2 text-sm">
+    <fieldset className="flex min-w-0 flex-1 basis-84 flex-wrap items-end gap-2 text-sm">
       <legend className="mb-1 font-medium">{name}</legend>
-      <label className="min-w-0 space-y-1">
+      <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
         {m.library_portrait_from()}
         <Input
           type="date"
@@ -539,7 +539,7 @@ function DateFields({
           onChange={(e) => change({ ...dates, from: e.target.value })}
         />
       </label>
-      <label className="min-w-0 space-y-1">
+      <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
         {m.library_portrait_through()}
         <Input
           type="date"
@@ -578,6 +578,15 @@ export function BookPortrait({
   const [compare, select] = useState<Comparison>('none');
   const [other, setOther] = useState(year === 1 ? 2 : year - 1);
   const [filters, filter] = useState<Filter[]>([]);
+  const monthField = useRef<HTMLButtonElement>(null);
+  const groupingField = useRef<HTMLButtonElement>(null);
+  const lastFilter = useRef<HTMLButtonElement>(null);
+  const followFilter = useRef(false);
+  useLayoutEffect(() => {
+    if (!followFilter.current) return;
+    followFilter.current = false;
+    (lastFilter.current ?? groupingField.current)?.focus();
+  }, [filters]);
   const [draft, change] = useState(String(other));
   const invalid = !/^[1-9][0-9]{0,3}$/.test(draft) || Number(draft) === year;
   const shelf = compare === 'shelves';
@@ -596,11 +605,13 @@ export function BookPortrait({
     select(mode);
     if (!allowed(chart, mode)) setChart(mode === 'abandoned' ? 'reason' : 'genre');
   }
-  const choose = (item: Filter) => {
+  const choose = (item: Filter, keyboard: boolean) => {
     if (item.chart === 'month') {
       setMonth(Number(item.key));
+      if (keyboard) monthField.current?.focus();
       return;
     }
+    followFilter.current = keyboard;
     filter((list) => [...list.filter((active) => active.chart !== item.chart), item]);
   };
   const period = custom ? rangeLabel(range) : month ? monthName(month) + ' ' + year : String(year);
@@ -618,6 +629,7 @@ export function BookPortrait({
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-3 @min-[44rem]/portrait:grid-cols-4">
         <ChoiceField
+          ref={monthField}
           label={m.library_insights_month()}
           items={[
             { value: '0', label: m.library_portrait_year() },
@@ -633,6 +645,7 @@ export function BookPortrait({
           }}
         />
         <ChoiceField
+          ref={groupingField}
           label={m.library_portrait_by()}
           wrap
           items={readingCharts
@@ -791,8 +804,12 @@ export function BookPortrait({
               type="button"
               variant="secondary"
               key={item.chart}
-              className="h-auto max-w-full whitespace-normal"
-              onClick={() => filter((list) => list.filter((value) => value !== item))}
+              ref={item === filters.at(-1) ? lastFilter : undefined}
+              className="h-auto max-w-full scroll-mt-20 whitespace-normal"
+              onClick={(event) => {
+                followFilter.current = event.detail === 0;
+                filter((list) => list.filter((value) => value !== item));
+              }}
             >
               <span className="sr-only">{m.library_portrait_filtered()}</span>
               {chartTitle(item.chart)} · {item.label}
