@@ -5,45 +5,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { historySpeakers, type HistorySpeaker } from './history-speakers';
+import { historySpeakers, findLoadedHistory, type HistoryMatch, type HistorySpeaker } from './history-search';
 import type { Member, Message } from './model';
-
-export type HistoryMatch = { id: string; start: number; end: number };
-
-// Keep only the neighbouring positions, even for a single character in a long history.
-function historyMatches(
-  messages: readonly Message[],
-  text: string,
-  selected: HistoryMatch | null,
-  sender: string | null,
-) {
-  let count = 0;
-  let position = 0;
-  let first: HistoryMatch | null = null;
-  let last: HistoryMatch | null = null;
-  let previous: HistoryMatch | null = null;
-  let next: HistoryMatch | null = null;
-  if (text.trim() && messages.some(({ body }) => body && body.length >= text.length)) {
-    const literal = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
-    for (const { id, body, senderAccountId } of messages) {
-      if (!body || (sender !== null && senderAccountId !== sender)) continue;
-      for (const match of body.matchAll(literal)) {
-        const start = match.index;
-        const end = start + match[0].length;
-        count++;
-        const current = { id, start, end };
-        if (position && !next) next = current;
-        if (selected?.id === id && selected.start === start && selected.end === end) {
-          position = count;
-          previous = last;
-        }
-        last = current;
-        first ??= last;
-      }
-    }
-  }
-  return { count, position, previous: previous ?? last, next: next ?? first };
-}
 
 const iconSize = 'ui-touch-target shrink-0';
 
@@ -83,23 +46,27 @@ export function HistoryFind({
   const unavailable = m.rwdmfind_unavailable({}, options);
   const [speaker, setSpeaker] = useState<HistorySpeaker | 'lost' | null>(null);
   const speakers = useMemo(
-    () => (open ? historySpeakers(messages, members, viewerAccountId, self, [anyone, unavailable]) : []),
-    [open, messages, members, viewerAccountId, self, anyone, unavailable],
+    () =>
+      open
+        ? historySpeakers(messages, members, viewerAccountId, self, [
+            anyone,
+            unavailable,
+            m.messaging_chat_unknown_sender({}, { locale }),
+            m.messaging_page_unavailable_account({}, { locale }),
+          ])
+        : [],
+    [open, messages, members, viewerAccountId, self, anyone, unavailable, locale],
   );
-  const reviewed = speaker === null || speaker === 'lost' ? null : speaker;
-  const lost =
-    speaker === 'lost' ||
-    (!!reviewed && !speakers.some((item) => item.accountId === reviewed.accountId && item.label === reviewed.label));
-  const sender = reviewed?.accountId ?? null;
   const matches = useMemo(
-    () => historyMatches(lost ? [] : messages, query ?? '', selected, sender),
-    [lost, messages, query, selected, sender],
+    () => findLoadedHistory(messages, query ?? '', selected, speakers, speaker),
+    [messages, query, selected, speakers, speaker],
   );
+  const { lost } = matches;
 
   // Never broaden a narrowed search or reapply it if the member later reappears.
   useLayoutEffect(() => {
-    if (lost && reviewed) setSpeaker('lost');
-  }, [lost, reviewed]);
+    if (lost) setSpeaker('lost');
+  }, [lost]);
 
   useLayoutEffect(() => {
     if (open) input.current?.focus();
@@ -235,14 +202,14 @@ export function HistoryFind({
         </Button>
       </div>
       {open ? (
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs wrap-anywhere">
-          <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pb-2 text-xs wrap-anywhere">
+          <div className="flex min-w-0 flex-1 basis-72 items-center gap-2">
             <span className="shrink-0 text-muted-foreground">{m.rwdmfind_from({}, options)}</span>
             <ChoiceField
               wrap
               required
               aria-label={m.rwdmfind_from({}, options)}
-              value={lost ? unavailable : (reviewed?.label ?? anyone)}
+              value={lost || speaker === 'lost' ? unavailable : (speaker?.label ?? anyone)}
               items={[
                 { value: anyone, label: anyone },
                 ...(lost ? [{ value: unavailable, label: unavailable, disabled: true }] : []),
@@ -256,10 +223,13 @@ export function HistoryFind({
               }}
             />
           </div>
-          <span role="status" aria-atomic="true" className="font-medium tabular-nums">
+          <span role="status" aria-atomic="true" className="font-medium tabular-nums empty:hidden">
             {status}
           </span>
-          <span id={helpId} className="text-muted-foreground">
+          <span
+            id={helpId}
+            className={query?.trim() && !matches.count && !hasOlder && !lost ? 'sr-only' : 'text-muted-foreground'}
+          >
             {hasOlder ? m.rwdmfind_older({}, options) : m.rwdmfind_scope({}, options)}
           </span>
         </div>

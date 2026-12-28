@@ -18,7 +18,8 @@ import {
 } from '@rezics/ui/shadcn/message-scroller';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { HistoryFind, type HistoryMatch } from './history-find';
+import { HistoryFind } from './history-find';
+import type { HistoryMatch } from './history-search';
 import type { Member, Message, PendingMessage } from './model';
 
 export type ChatHistoryCopy = {
@@ -144,6 +145,8 @@ function LoadedHistory({
   const timeFormat = useMemo(() => new Intl.DateTimeFormat(locale, { timeStyle: 'short' }), [locale]);
   const [selected, select] = useState<HistoryMatch | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
+  const tools = useRef<HTMLDivElement>(null);
+  const olderAction = useRef<HTMLButtonElement>(null);
   const highlight = useRef<HTMLElement>(null);
   const latest = useRef<HTMLDivElement>(null);
   const last = messages.findLast((message) => !!message.body);
@@ -152,6 +155,11 @@ function LoadedHistory({
   function reveal(element: HTMLElement | null, align: 'center' | 'end') {
     const container = viewport.current;
     if (!container || !element || !container.contains(element)) return;
+    // Include the trailing padding so the scroll button clears the last bubble.
+    if (align === 'end' && last === messages.at(-1) && !pending.length) {
+      container.scrollTop = container.scrollHeight;
+      return;
+    }
     const bounds = container.getBoundingClientRect();
     const target = element.getBoundingClientRect();
     container.scrollTop +=
@@ -159,12 +167,24 @@ function LoadedHistory({
   }
 
   useLayoutEffect(() => {
+    if (hasOlder) return;
+    const source = olderAction.current;
+    olderAction.current = null;
+    if (source && !source.isConnected && source.ownerDocument.activeElement === source.ownerDocument.body) {
+      tools.current?.querySelector<HTMLElement>('input[type="search"], button')?.focus({ preventScroll: true });
+    }
+  }, [hasOlder]);
+
+  useLayoutEffect(() => {
     if (selected) reveal(highlight.current, 'center');
   }, [selected]);
 
   return (
     <>
-      <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-2 pt-2 empty:hidden">
+      <div
+        ref={tools}
+        className="flex min-w-0 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 px-2 pt-2 empty:hidden"
+      >
         {hasOlder && onLoadOlder ? (
           <>
             {olderError ? (
@@ -178,8 +198,11 @@ function LoadedHistory({
               size="sm"
               className="ui-control-sm"
               aria-disabled={loadingOlder}
-              onClick={() => {
-                if (!loadingOlder) onLoadOlder();
+              onClick={(event) => {
+                if (loadingOlder) return;
+                const button = event.currentTarget;
+                olderAction.current = button.ownerDocument.activeElement === button ? button : null;
+                onLoadOlder();
               }}
             >
               {loadingOlder ? copy.loadingOlder : copy.loadOlder}
