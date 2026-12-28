@@ -7354,6 +7354,7 @@
   "knowledge_memo_compact": "Éditeur compact",
   "knowledge_memo_confirm": "Mettre ce mémo à la corbeille ? Vous aurez 30 jours pour le restaurer.",
   "knowledge_memo_empty": "Vos mémos enregistrés apparaîtront ici.",
+  "knowledge_memo_append_access": "Après cet ajout, même annulé, le premier enregistrement exige un carnet non partagé. Les personnes qui y auront accès plus tard pourront lire cette note.",
   "knowledge_memo_append_added": "Ajouté à la fin",
   "knowledge_memo_append_changed": "Le brouillon n’est pas prêt. Fermez cette fenêtre et vérifiez la note avant d’ajouter à nouveau l’extrait.",
   "knowledge_memo_append_confirm": "Ajouter à la fin du brouillon",

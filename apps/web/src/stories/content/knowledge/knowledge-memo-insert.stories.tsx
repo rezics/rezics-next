@@ -28,12 +28,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function screen(shared: boolean, lost = false, fromMemo = false) {
+function screen(shared: boolean, lost = false, fromMemo = false, first?: 'draft' | 'grant') {
   const prepare = () => {
     const requests = prepareStoryServerRequests();
     const directory = prepareNotebookDirectory({ shared });
-    const memos = prepareMemos(fromMemo ? 'passage' : 'recent');
-    const writing = prepareKnowledgeCreateFixture(true, knowledgeCreateSubject.id, lost);
+    const memos = prepareMemos(fromMemo || first ? 'passage' : 'recent');
+    const writing = prepareKnowledgeCreateFixture(true, knowledgeCreateSubject.id, lost, first === 'grant');
     return () => {
       writing();
       memos();
@@ -102,4 +102,30 @@ export const LostResponse: Story = {
     },
   },
   render: screen(false, true),
+};
+
+export const FirstPassage: Story = {
+  parameters: {
+    admitted: [...admitted, 'knowledge_notebook.metadata'],
+    docs: {
+      description: {
+        story:
+          'Create a notebook. Type a sentence or choose Scene, select words in the editor, then add a passage from the second matching memo. Undo and redo before saving. For a Markdown start, confirm the location after importing.',
+      },
+    },
+  },
+  render: screen(false, false, false, 'draft'),
+};
+
+export const SharedAfterAppend: Story = {
+  parameters: {
+    admitted: [...admitted, 'knowledge_notebook.metadata'],
+    docs: {
+      description: {
+        story:
+          'Write a sentence and add one passage. A grant arrives between review and first save. Even after undo the guarded save must report the sharing conflict and keep the draft.',
+      },
+    },
+  },
+  render: screen(false, false, false, 'grant'),
 };

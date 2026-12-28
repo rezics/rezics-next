@@ -7354,6 +7354,7 @@
   "knowledge_memo_compact": "精簡編輯器",
   "knowledge_memo_confirm": "要將這則隨記移到垃圾桶嗎？30 天內可以還原。",
   "knowledge_memo_empty": "儲存的隨記會顯示在這裡。",
+  "knowledge_memo_append_access": "加入片段後，即使復原，也只能首次儲存到未共用的筆記本。日後取得存取權限的人可以閱讀這篇筆記。",
   "knowledge_memo_append_added": "已加到文末",
   "knowledge_memo_append_changed": "草稿尚未就緒。請關閉此視窗，確認筆記後再加入這段文字。",
   "knowledge_memo_append_confirm": "加到草稿末尾",

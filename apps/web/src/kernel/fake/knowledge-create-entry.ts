@@ -27,6 +27,7 @@ const exactHeadPath = `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebook
 type Fixture = {
   admitted: boolean;
   loseFirstResponse: boolean;
+  shareBeforeSave: boolean;
   subjectId: string;
   calls: ('create-notebook' | 'create-document' | 'read-exact-head' | 'read-lifecycle')[];
   notebook?: { key: string; title: string };
@@ -46,8 +47,9 @@ export function prepareKnowledgeCreateFixture(
   admitted: boolean,
   subjectId: string = knowledgeCreateSubject.id,
   loseFirstResponse = false,
+  shareBeforeSave = false,
 ) {
-  const fixture: Fixture = { admitted, subjectId, calls: [], loseFirstResponse };
+  const fixture: Fixture = { admitted, subjectId, calls: [], loseFirstResponse, shareBeforeSave };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -82,6 +84,23 @@ function idempotencyKey(request: Request) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebooks/${notebookId}`,
+    story: ({ request }) => {
+      if (!active?.notebook) return;
+      if (!currentWriter(request) || !active.admitted) return denied;
+      return {
+        status: 200,
+        headers: privateHeaders,
+        notebookId,
+        subjectId: active.subjectId,
+        metadataRevisionId: initialStructure,
+        title: active.notebook.title,
+        unshared: true,
+      };
+    },
+  },
   {
     method: 'POST',
     path: notebookPath,
@@ -133,6 +152,17 @@ export const routes: FakeRoute[] = [
       )
         return invalid;
 
+      // A concurrent grant can arrive after a successful owner metadata read.
+      if (fixture.shareBeforeSave) {
+        if (body.requireUnshared !== true) return invalid;
+        return {
+          status: 412,
+          code: 'precondition_failed',
+          reason: 'notebook_shared',
+          effect_status: 'not_applied',
+          headers: privateHeaders,
+        };
+      }
       let canonical: string;
       let references: readonly KnowledgeReference[] | null;
       try {

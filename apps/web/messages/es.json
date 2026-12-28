@@ -7354,6 +7354,7 @@
   "knowledge_memo_compact": "Editor compacto",
   "knowledge_memo_confirm": "¿Quieres mover esta nota a la papelera? Podrás restaurarla durante 30 días.",
   "knowledge_memo_empty": "Aquí aparecerán tus notas guardadas.",
+  "knowledge_memo_append_access": "Al añadir un pasaje, solo podrás guardar por primera vez en un cuaderno sin compartir, aunque deshagas la acción. Quienes reciban acceso más tarde podrán leer la nota.",
   "knowledge_memo_append_added": "Añadido al final",
   "knowledge_memo_append_changed": "El borrador aún no está listo. Cierra esta ventana y revisa el documento antes de volver a añadir el fragmento.",
   "knowledge_memo_append_confirm": "Añadir al final del borrador",

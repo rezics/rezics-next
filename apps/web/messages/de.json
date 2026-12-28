@@ -7354,6 +7354,7 @@
   "knowledge_memo_compact": "Kompakter Editor",
   "knowledge_memo_confirm": "Diese Notiz in den Papierkorb verschieben? Du kannst sie 30 Tage lang wiederherstellen.",
   "knowledge_memo_empty": "Hier erscheinen deine gespeicherten Notizen.",
+  "knowledge_memo_append_access": "Nach dem Hinzufügen kannst du die Notiz auch nach dem Rückgängigmachen erstmals nur in einem nicht geteilten Notizbuch speichern. Wer später Zugriff erhält, kann sie lesen.",
   "knowledge_memo_append_added": "Am Ende ergänzt",
   "knowledge_memo_append_changed": "Der Entwurf ist noch nicht bereit. Schließe das Fenster und prüfe die Notiz, bevor du die Passage erneut einfügst.",
   "knowledge_memo_append_confirm": "Am Entwurfsende einfügen",

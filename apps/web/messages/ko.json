@@ -7354,6 +7354,7 @@
   "knowledge_memo_compact": "간편 편집기",
   "knowledge_memo_confirm": "이 메모를 휴지통으로 옮길까요? 30일 이내에 복원할 수 있어요.",
   "knowledge_memo_empty": "저장한 메모가 여기에 표시돼요.",
+  "knowledge_memo_append_access": "구절을 추가한 뒤에는 실행을 취소해도 공유하지 않은 노트북에만 처음 저장할 수 있습니다. 나중에 공유받은 사람은 이 노트를 읽을 수 있습니다.",
   "knowledge_memo_append_added": "끝에 추가했습니다",
   "knowledge_memo_append_changed": "초안이 아직 준비되지 않았습니다. 이 창을 닫고 노트를 확인한 뒤 다시 추가하세요.",
   "knowledge_memo_append_confirm": "초안 끝에 추가",
