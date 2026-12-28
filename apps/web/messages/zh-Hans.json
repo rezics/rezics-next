@@ -7364,6 +7364,7 @@
   "knowledge_memo_compact": "简洁编辑器",
   "knowledge_memo_confirm": "将这条随记移至回收站？30 天内可以恢复。",
   "knowledge_memo_empty": "保存的随记会显示在这里。",
+  "knowledge_memo_append_access": "添加片段后，即使撤销，也只能首次保存到未共享的笔记本。以后获得访问权限的人可以阅读这篇笔记。",
   "knowledge_memo_append_added": "已添加到文末",
   "knowledge_memo_append_changed": "草稿尚未就绪。请关闭此窗口，检查笔记后再添加这段文字。",
   "knowledge_memo_append_confirm": "添加到草稿末尾",

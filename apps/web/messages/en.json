@@ -7364,6 +7364,7 @@
   "knowledge_memo_compact": "Compact editor",
   "knowledge_memo_confirm": "Move this memo to the trash? You can restore it for 30 days.",
   "knowledge_memo_empty": "Your saved memos will appear here.",
+  "knowledge_memo_append_access": "Adding a passage limits the first save to an unshared notebook, even after undo. People you share it with later can read the note.",
   "knowledge_memo_append_added": "Added at the end",
   "knowledge_memo_append_changed": "The draft isn’t ready. Close this dialog and review the note before adding the passage again.",
   "knowledge_memo_append_confirm": "Add to end of draft",

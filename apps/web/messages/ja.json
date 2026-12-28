@@ -7364,6 +7364,7 @@
   "knowledge_memo_compact": "簡易エディター",
   "knowledge_memo_confirm": "このメモをゴミ箱に移動しますか？30 日以内なら復元できます。",
   "knowledge_memo_empty": "保存したメモがここに表示されます。",
+  "knowledge_memo_append_access": "文章を追加すると、元に戻しても初回は共有していないノートブックにのみ保存できます。後から共有した相手はこのノートを読めます。",
   "knowledge_memo_append_added": "末尾に追加しました",
   "knowledge_memo_append_changed": "下書きの準備ができていません。この画面を閉じ、ノートを確認してからもう一度追加してください。",
   "knowledge_memo_append_confirm": "下書きの末尾に追加",
