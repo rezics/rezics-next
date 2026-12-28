@@ -512,3 +512,45 @@
     max-height: calc(100dvh - 130px);
   }
 }
+
+.clipper .clip-inbox {
+  gap: 4px;
+}
+.clipper .clip-inbox button {
+  padding-inline: 9px;
+}
+.clipper .clip-inbox label.check {
+  margin-inline-start: auto;
+  min-height: 36px;
+}
+.clipper .clip-inbox-action {
+  margin-block-start: 4px;
+  color: var(--primary);
+  max-width: 34%;
+  white-space: normal;
+  height: auto;
+}
+.clipper .clip-inbox-notice {
+  padding: 4px 8px 4px 12px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.clipper .clip-inbox-notice p {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container connect (width < 590px) {
+  .clipper .clip-inbox-action {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .clipper .clip-inbox-action span {
+    display: none;
+  }
+  .clipper .clip-inbox label.check {
+    min-height: 44px;
+  }
+}

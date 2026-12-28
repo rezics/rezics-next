@@ -33,7 +33,7 @@ export function Editor({
   highlight?: number;
   openSaved: (clip: SavedClip) => void;
   webOrigin: string;
-  close: (saved?: SavedClip, deleted?: boolean) => void;
+  close: (saved?: SavedClip, deleted?: boolean, finishedFrom?: SavedClip['reading']) => void;
 }) {
   const { updateClip, locate, getClip } = useCapture();
   const [comparing, compare] = useState(false);
@@ -99,6 +99,7 @@ export function Editor({
     if ('duplicate' in next) throw Error('Reopen the saved clip.');
     set(next);
     remember(next);
+    return next;
   }
 
   function move(reading: SavedClip['reading']) {
@@ -182,7 +183,9 @@ export function Editor({
           fail('');
           report('');
         }}
-        saveDraft={(highlightDraft) => updateReading({ highlightDraft })}
+        saveDraft={async (highlightDraft) => {
+          await updateReading({ highlightDraft });
+        }}
         saveMarks={(highlights) =>
           run(async () => {
             await updateReading({ highlights, highlightDraft: undefined });
@@ -190,6 +193,18 @@ export function Editor({
           })
         }
         move={move}
+        finish={
+          fromQueue && saved.reading && !saved.reading.finished
+            ? () => {
+                const reading = saved.reading!;
+                void run(async () => {
+                  const next = await updateReading({ reading: { ...reading, finished: true } });
+                  close(next, false, reading);
+                  return '';
+                });
+              }
+            : undefined
+        }
       />
     );
 

@@ -141,7 +141,7 @@ export const ReadLater: Story = {
     docs: {
       description: {
         story:
-          'Choose Read later. Resume the sound walk, compare two copies of the same passage, then reopen a log beyond the first page.',
+          'Choose Read later → In progress. Resume the sound walk, mark it read and return. Undo, then use Unread and Single part to compare two copies and reach the next page.',
       },
     },
   },

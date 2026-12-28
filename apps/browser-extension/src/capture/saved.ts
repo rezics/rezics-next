@@ -1,7 +1,15 @@
 import type { Clipping } from '@rezics/web-clipper';
 import { carry, type Transfer } from './snapshots';
 import { setLimit, validSelection } from './selection';
-import { readingParts, excerpt, highlightError, location, savedText, type Highlight } from './highlights';
+import {
+  readingParts,
+  readingPartSize,
+  excerpt,
+  highlightError,
+  location,
+  savedText,
+  type Highlight,
+} from './highlights';
 import { placeLabel, progress, type ReadingPlace } from './position';
 
 export interface SavedClip extends Clipping {
@@ -31,6 +39,8 @@ export interface ResearchSet {
 }
 
 export interface Entry {
+  revision: number;
+  canQueue?: boolean;
   highlight?: { start: number; end: number; exact: string; label: string; note: string; revision: number };
   highlightCount?: number;
   matchedNote: boolean;
@@ -213,7 +223,8 @@ export { readingParts } from './highlights';
 export type ClipFilters = {
   highlights?: boolean;
   later?: boolean;
-  progress?: ReturnType<typeof progress>;
+  progress?: 'To read' | ReturnType<typeof progress>;
+  singlePart?: boolean;
   mode?: Clipping['mode'];
   tag?: string;
   annotated?: boolean;
@@ -229,7 +240,12 @@ function snippet(text: string, term: string, size = 126) {
 
 export function matchingEntries(item: SavedClip, term: string, filters: ClipFilters = {}, after?: ClipCursor): Entry[] {
   const { id, title, originalTitle, site, captured, tags, mode, subjectHint } = item;
-  if (filters.later && (!item.reading || (filters.progress && progress(item.reading) !== filters.progress))) return [];
+  if (filters.later) {
+    if (!item.reading) return [];
+    const state = filters.progress;
+    if (state === 'To read' ? item.reading.finished : state && progress(item.reading) !== state) return [];
+    if (filters.singlePart && savedText(item).length > readingPartSize) return [];
+  }
   if (filters.mode && filters.mode !== mode) return [];
   const tag = filters.tag?.trim().toLowerCase();
   if (tag && !tags.split(',').some((value) => value.trim().toLowerCase() === tag)) return [];
@@ -252,6 +268,7 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
       parts ??= readingParts(text);
       const { label } = location(parts, mark.start);
       results.push({
+        revision: item.revision,
         id,
         title,
         host,
@@ -308,6 +325,8 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
         : body;
     return [
       {
+        revision: item.revision,
+        canQueue: !!item.markdown && !item.reading,
         highlightCount: item.highlights?.length,
         id,
         title,
