@@ -15,6 +15,7 @@ import type { IdentityEpochState } from '../semantic/identity-adapters/identity-
 import { SEMANTIC_EVENTS, SUBJECT_MERGED } from '../semantic/events.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
+import { IDENTITY_RATING_VOTE_EVENT as VOTE_CHANGED } from './events.ts';
 import { readVotePopulations } from './voter-realms.ts';
 import { readPopulationVoters } from './aggregate-effect.ts';
 import voteLock from './vote-lock.sql';
@@ -24,7 +25,6 @@ import resolveTarget from './subject-resolve-target.sql';
 
 export const RATING_SUBJECT_MERGE_WORKFLOW = 'rating.subjectMerge';
 export const RATING_SUBJECT_MERGE_PAGE_SIZE = 100;
-const VOTE_CHANGED = 'com.rezics.rating.vote.changed.v1';
 const PAGE_COMPLETED = 'com.rezics.rating.subject-merge.page.v1';
 
 export type RatingMergeCursor = { questionId: string; voterId: string };

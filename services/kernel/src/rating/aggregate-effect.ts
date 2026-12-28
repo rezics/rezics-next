@@ -7,7 +7,7 @@ import { withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { RATING_EVENTS } from './events.ts';
+import { IDENTITY_RATING_VOTE_EVENT as VOTE_CHANGED, RATING_EVENTS } from './events.ts';
 import { acknowledgeRatingErasurePage } from './erasure-status.ts';
 import applyComponent from './aggregate-component-apply.sql';
 import insertComponent from './aggregate-component-insert.sql';
@@ -38,7 +38,6 @@ import { STANDARD_QUESTION_ID } from './standard-question.ts';
 import { advanceRatingSource, ratingSourcePosition, type RatingSourcePosition } from './realm-rank-delivery.ts';
 import { convergeRatingErasureFigures } from './realm-rank-convergence.ts';
 
-const VOTE_CHANGED = 'com.rezics.rating.vote.changed.v1';
 const AGGREGATE_APPLIED = 'com.rezics.rating.aggregate.applied.v1';
 const SEGMENT_PAGE = 'com.rezics.rating.segment.page.v1';
 
