@@ -41,7 +41,7 @@ export function ActivityMonth({
       }}
     >
       <Input
-        className="w-auto max-w-full"
+        className="w-40 max-w-full"
         type="month"
         min="0001-01"
         max="9999-11"
@@ -52,9 +52,11 @@ export function ActivityMonth({
         disabled={disabled}
         onChange={(event) => setMonth(event.target.value)}
       />
-      <Button type="submit" className="ui-control" variant="outline" disabled={disabled || !bounds || applied}>
-        {m.footprint_review_month()}
-      </Button>
+      {!applied && (
+        <Button type="submit" className="ui-control" variant="outline" disabled={disabled || !bounds}>
+          {m.footprint_review_month()}
+        </Button>
+      )}
       {(address.fromDay || address.beforeDay) && (
         <Button
           type="button"
