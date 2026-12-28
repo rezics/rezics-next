@@ -1,4 +1,6 @@
-import { SyncCapacityError, syncChanged, type SyncAdapter } from '../account-sync';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { SyncCapacityError, syncChanged, syncLimits, type SyncAdapter } from '../account-sync';
+import { m } from '../paraglide/messages.js';
 import { isPublicationScopeId } from '../threads/publication-scope';
 import { positionKey } from './position-key';
 
@@ -157,7 +159,7 @@ export async function setIssuesRead(
   return conflict ? ('conflict' as const) : ok;
 }
 
-const limit = 4096;
+const limit = syncLimits.entries;
 const serialize = (mark: string | true) => JSON.stringify({ mark });
 
 function decode(value: string): ReadMark {
@@ -198,6 +200,16 @@ export function issueMarkAdapter(owner: string): SyncAdapter {
   return {
     owner,
     area: 'issue-marks',
+    // Both sides of a revision conflict share one issue ID. Distinguish the
+    // reviewed versions without looking up a title outside an admitted page.
+    describe(id, value) {
+      const mark = decode(value);
+      if (mark === undefined) return '';
+      return [
+        shortenIdentifier(id),
+        mark === true ? m.feeds_changedissue_unknown() : m.feeds_queue_read() + ' · ' + shortenIdentifier(mark),
+      ].join(' · ');
+    },
     read: (signal) =>
       readJournal(scope, signal, (_, mark) => {
         if (!validMark(mark)) throw new MarksUnavailable();

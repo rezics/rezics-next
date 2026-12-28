@@ -1,4 +1,7 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { syncChanged, type SyncAdapter } from '../account-sync';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { isPublicationScopeId } from '../threads/publication-scope';
 import { editMarks, issueKey, lookupMarks, MarksUnavailable, readJournal, withMarks, writeMarks } from './issue-marks';
 import { positionKey } from './position-key';
@@ -21,7 +24,8 @@ function valid(reader: string, id: string, value: unknown): value is Star {
     isPublicationScopeId(star?.accountId) &&
     isPublicationScopeId(star?.threadId) &&
     issueKey(reader, star.accountId, star.threadId) === id &&
-    (star.savedAt === null || (sequence(star.savedAt) && star.savedAt > 0))
+    (star.savedAt === null ||
+      (sequence(star.savedAt) && star.savedAt > 0 && Number.isFinite(new Date(star.savedAt).getTime())))
   );
 }
 
@@ -144,6 +148,16 @@ export function issueStarAdapter(owner: string): SyncAdapter {
   if (!isPublicationScopeId(owner)) throw new MarksUnavailable();
   return {
     area: 'issue-stars',
+    describe(id, value) {
+      const star = decode(owner, id, value);
+      if (!star) return '';
+      const label = [m.feeds_queue_starred(), shortenIdentifier(id)];
+      if (star.savedAt !== null)
+        label.push(
+          new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(star.savedAt),
+        );
+      return label.join(' · ');
+    },
     owner,
     read: (signal) =>
       readJournal(journal(owner), signal, (id, value) => {
