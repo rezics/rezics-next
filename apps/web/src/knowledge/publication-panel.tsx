@@ -1,4 +1,6 @@
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { PublicationComparison } from './publication-comparison';
+import { PublicationSubjects } from './publication-subjects';
+import type { KnowledgeReadRequest, KnowledgeReadState } from './public-read';
 import { knowledgeAuthoringImageSelection } from './media';
 import { KnowledgeDetails, KnowledgeIdentity, KnowledgeValue, knowledgeControl, knowledgeLink } from './workspace';
 import { startSeriesHref } from './series/address';
@@ -15,9 +17,6 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { KnowledgeReferenceBody, KnowledgeReuseProvenance } from './reference-view';
 import { m } from '../paraglide/messages.js';
-import { bookSubjectPageSize } from '../books/book-subjects-read';
-import { useSubjectLabels } from '../subject/public-labels';
-import { subjectHref } from '../subject/subject-href';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { KnowledgePrivateHead } from './private-knowledge';
 import type { KnowledgePrivateVisitRead } from './private-server';
@@ -54,6 +53,7 @@ export type KnowledgePublicationOperations = Readonly<{
     address: { notebookId: string; documentId: string },
     expected: Pick<KnowledgePublicationBinding, 'viewer' | 'csrfToken'>,
   ) => Promise<KnowledgePrivateVisitRead>;
+  readPublic?: (request: KnowledgeReadRequest) => Promise<KnowledgeReadState>;
   readPublishedRevision?: (
     selection: KnowledgePublicationSelection,
     expected: Pick<KnowledgePublicationBinding, 'viewer' | 'csrfToken'>,
@@ -67,60 +67,6 @@ export type KnowledgePublicationOperations = Readonly<{
 
 const control = knowledgeControl;
 const link = knowledgeLink;
-
-function PublicationSubjectLinks({ ids, locale }: { ids: string[]; locale: string }) {
-  const labels = useSubjectLabels(ids);
-  const duplicates = identityPeers(
-    ids,
-    (id) => id,
-    (id) => [labels.get(id)],
-  );
-  return ids.map((id) => {
-    const label = labels.get(id);
-    return (
-      <li key={id}>
-        <a
-          className={`${link} ${control}`}
-          href={subjectHref({ id, label: label ?? '' }, locale).href}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <bdi>{label ?? shortenIdentifier(id, ids)}</bdi>
-          {label && duplicates.has(id) && (
-            <span className="ms-2 font-mono text-xs text-muted-foreground">{shortenIdentifier(id, ids)}</span>
-          )}
-        </a>
-      </li>
-    );
-  });
-}
-
-/** The preview owns membership. Public labels are optional, fetched four at a time. */
-function PublicationSubjects({ ids, locale }: { ids: string[]; locale: string }) {
-  const [pages, setPages] = useState(1);
-  const options = { locale: locale as never };
-  return (
-    <div className="min-w-0 border-t border-border pt-3 text-sm">
-      <p className="font-medium">
-        {m.knowledge_publication_subjects({}, options)} ({ids.length})
-      </p>
-      <ul className="flex min-w-0 flex-wrap gap-x-4">
-        {Array.from({ length: pages }, (_, page) => (
-          <PublicationSubjectLinks
-            key={page}
-            ids={ids.slice(page * bookSubjectPageSize, (page + 1) * bookSubjectPageSize)}
-            locale={locale}
-          />
-        ))}
-      </ul>
-      {pages * bookSubjectPageSize < ids.length && (
-        <Button type="button" variant="outline" className={control} onClick={() => setPages(pages + 1)}>
-          {m.disclosure_show_more({}, options)}
-        </Button>
-      )}
-    </div>
-  );
-}
 
 /** This panel receives saved observations only; the editor draft is deliberately absent from its interface. */
 export function KnowledgePublicationPanel({
@@ -168,6 +114,8 @@ export function KnowledgePublicationPanel({
   const nextPresentationId = useRef(0);
   const opener = useRef<{ element: HTMLElement; source: object } | null>(null);
   const [review, setReview] = useState<Review | null>(null);
+  const [comparison, setComparison] = useState<Review | null>(null);
+  const comparisonButton = useRef<HTMLButtonElement>(null);
   const previewRequest = useRef<{ source: object } | null>(null);
   const [previewState, setPreviewState] = useState<{ source: object; state: PreviewState } | null>(null);
   const [intent, setIntent] = useState<KnowledgePublicationIntent | null>(null);
@@ -309,7 +257,10 @@ export function KnowledgePublicationPanel({
   });
 
   useEffect(() => {
-    if (review && !currentReview) setReview(null);
+    if (review && !currentReview) {
+      setReview(null);
+      setComparison(null);
+    }
     // Keep a replay receipt available for matching readback without presenting it as current.
     if (receipt && !currentReceipt && !(receipt.before === null && needsRead)) setReceipt(null);
   }, [review, currentReview, receipt, currentReceipt, needsRead]);
@@ -383,6 +334,7 @@ export function KnowledgePublicationPanel({
   }
 
   function resetPreview() {
+    setComparison(null);
     previewRequest.current = null;
     setPreviewState(null);
   }
@@ -625,6 +577,17 @@ export function KnowledgePublicationPanel({
   };
   const canReview = admission === 'available' && !blocked && !unresolved && !reading && !needsRead;
   const reviewDocument = currentReview?.kind === 'publish' ? currentReview.document : null;
+  const compare =
+    canReview &&
+    currentReview?.kind === 'publish' &&
+    head.accountId === viewer &&
+    head.publicationId &&
+    publishedId === head.publicationId &&
+    publishedRevisionId &&
+    operations.preview
+      ? { review: currentReview, revision: publishedRevisionId, preview: operations.preview }
+      : null;
+  const comparing = compare && comparison === compare.review;
   const reviewSubjects = reviewDocument ? [...new Set([reviewDocument.subjectId, ...reviewDocument.subjectIds])] : [];
   const failure = !['idle', 'pending', 'acknowledged'].includes(state);
   const commandMessage =
@@ -859,95 +822,145 @@ export function KnowledgePublicationPanel({
               <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
                 {m.knowledge_publication_private_review({}, options)}
               </p>
-              <p className="text-xl font-semibold leading-snug">{reviewDocument.title}</p>
+              {compare && (
+                <Button
+                  ref={comparisonButton}
+                  type="button"
+                  variant="outline"
+                  className={control}
+                  aria-expanded={!!comparing}
+                  onClick={() => {
+                    setComparison(comparing ? null : compare.review);
+                    comparisonButton.current?.scrollIntoView({ block: 'start' });
+                  }}
+                >
+                  {comparing ? m.guide_close_compare({}, options) : m.knowledge_public_compare({}, options)}
+                </Button>
+              )}
+              {!comparing && <p className="text-xl font-semibold leading-snug">{reviewDocument.title}</p>}
             </>
           ) : null}
-          {currentReview.kind === 'withdraw' ? (
-            <div className="max-w-prose space-y-2">
-              <p>{m.knowledge_publication_withdraw_scope({}, options)}</p>
-              <p>{m.knowledge_publication_withdraw_citations({}, options)}</p>
-              <p>{m.knowledge_series_withdraw({}, options)}</p>
-            </div>
+          {comparing ? (
+            <PublicationComparison
+              key={compare.review.intent.idempotencyKey}
+              review={compare.review}
+              revision={compare.revision}
+              notebookId={head.notebookId}
+              locale={locale}
+              readPublic={operations.readPublic}
+              preview={compare.preview}
+              onClose={() => {
+                setComparison(null);
+                comparisonButton.current?.focus();
+                comparisonButton.current?.scrollIntoView({ block: 'center' });
+              }}
+              onFailure={(reason) => {
+                clearReview();
+                setReceipt(null);
+                setObservedSelection(null);
+                if (reason === 'retired' || reason === 'signed-out') {
+                  onRetire(reason);
+                  return;
+                }
+                setNeedsRead(true);
+                setReadState(reason === 'denied' ? 'idle' : reason);
+                if (reason === 'denied') setPreviewState({ source: previewSource.current, state: 'denied' });
+              }}
+            />
           ) : (
-            <div className="min-w-0 max-w-prose border-t border-border pt-4">
-              <KnowledgeReferenceBody
-                openInNewTab
-                document={currentReview.document.body}
-                references={currentReview.document.references}
-                locale={locale}
-                mediaSelection={knowledgeAuthoringImageSelection({
-                  documentId: currentReview.document.documentId,
-                  revisionId: currentReview.document.revisionId,
-                  sha256: currentReview.document.sourceSha256,
-                })}
-                inspectable="facts"
-              />
-              {currentReview.document.provenance ? (
-                <KnowledgeReuseProvenance openInNewTab provenance={currentReview.document.provenance} locale={locale} />
-              ) : null}
-            </div>
-          )}
-          {reviewDocument && (
-            <div className="min-w-0 space-y-3">
-              <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-                <KnowledgeValue
-                  label={m.knowledge_private_language({}, options)}
-                  value={reviewDocument.language ?? '—'}
-                />
-                <KnowledgeValue label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
-              </dl>
-              <PublicationSubjects key={currentReview.intent.idempotencyKey} ids={reviewSubjects} locale={locale} />
-            </div>
-          )}
-          <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
-            <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <KnowledgeIdentity
-                locale={locale}
-                label={m.knowledge_private_document_id({}, options)}
-                value={currentReview.intent.documentId}
-              />
-              <KnowledgeIdentity
-                locale={locale}
-                label={m.knowledge_workspace_saved({}, options)}
-                value={currentReview.intent.expectedHeadRevisionId}
-              />
-              <KnowledgeIdentity
-                locale={locale}
-                label={m.knowledge_publication_identity({}, options)}
-                value={currentReview.intent.expectedPublicationId}
-              />
-              {reviewDocument ? (
-                <KnowledgeIdentity
-                  locale={locale}
-                  label={m.knowledge_private_revision({}, options)}
-                  value={reviewDocument.revisionId}
-                />
+            <>
+              {currentReview.kind === 'withdraw' ? (
+                <div className="max-w-prose space-y-2">
+                  <p>{m.knowledge_publication_withdraw_scope({}, options)}</p>
+                  <p>{m.knowledge_publication_withdraw_citations({}, options)}</p>
+                  <p>{m.knowledge_series_withdraw({}, options)}</p>
+                </div>
               ) : (
-                <KnowledgeIdentity
-                  locale={locale}
-                  label={m.knowledge_publication_revision({}, options)}
-                  value={publishedRevisionId}
-                  fallback={m.knowledge_publication_revision_unverified({}, options)}
-                />
+                <div className="min-w-0 max-w-prose border-t border-border pt-4">
+                  <KnowledgeReferenceBody
+                    openInNewTab
+                    document={currentReview.document.body}
+                    references={currentReview.document.references}
+                    locale={locale}
+                    mediaSelection={knowledgeAuthoringImageSelection({
+                      documentId: currentReview.document.documentId,
+                      revisionId: currentReview.document.revisionId,
+                      sha256: currentReview.document.sourceSha256,
+                    })}
+                    inspectable="facts"
+                  />
+                  {currentReview.document.provenance ? (
+                    <KnowledgeReuseProvenance
+                      openInNewTab
+                      provenance={currentReview.document.provenance}
+                      locale={locale}
+                    />
+                  ) : null}
+                </div>
               )}
-            </dl>
-          </KnowledgeDetails>
-          <div className="flex min-w-0 flex-wrap gap-3">
-            <Button
-              type="button"
-              variant={currentReview.kind === 'withdraw' ? 'destructive' : 'default'}
-              className={control}
-              disabled={!canReview}
-              onClick={(event) => void submit(false, event)}
-            >
-              {currentReview.kind === 'withdraw'
-                ? m.knowledge_publication_confirm_withdraw({}, options)
-                : m.knowledge_publication_confirm({}, options)}
-            </Button>
-            <Button type="button" variant="outline" className={control} onClick={(event) => clearReview(event)}>
-              {m.editor_cancel({}, options)}
-            </Button>
-          </div>
+              {reviewDocument && (
+                <div className="min-w-0 space-y-3">
+                  <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+                    <KnowledgeValue
+                      label={m.knowledge_private_language({}, options)}
+                      value={reviewDocument.language ?? '—'}
+                    />
+                    <KnowledgeValue label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
+                  </dl>
+                  <PublicationSubjects key={currentReview.intent.idempotencyKey} ids={reviewSubjects} locale={locale} />
+                </div>
+              )}
+              <KnowledgeDetails label={m.knowledge_workspace_details({}, options)}>
+                <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
+                  <KnowledgeIdentity
+                    locale={locale}
+                    label={m.knowledge_private_document_id({}, options)}
+                    value={currentReview.intent.documentId}
+                  />
+                  <KnowledgeIdentity
+                    locale={locale}
+                    label={m.knowledge_workspace_saved({}, options)}
+                    value={currentReview.intent.expectedHeadRevisionId}
+                  />
+                  <KnowledgeIdentity
+                    locale={locale}
+                    label={m.knowledge_publication_identity({}, options)}
+                    value={currentReview.intent.expectedPublicationId}
+                  />
+                  {reviewDocument ? (
+                    <KnowledgeIdentity
+                      locale={locale}
+                      label={m.knowledge_private_revision({}, options)}
+                      value={reviewDocument.revisionId}
+                    />
+                  ) : (
+                    <KnowledgeIdentity
+                      locale={locale}
+                      label={m.knowledge_publication_revision({}, options)}
+                      value={publishedRevisionId}
+                      fallback={m.knowledge_publication_revision_unverified({}, options)}
+                    />
+                  )}
+                </dl>
+              </KnowledgeDetails>
+              <div className="flex min-w-0 flex-wrap gap-3">
+                <Button
+                  type="button"
+                  variant={currentReview.kind === 'withdraw' ? 'destructive' : 'default'}
+                  className={control}
+                  disabled={!canReview}
+                  onClick={(event) => void submit(false, event)}
+                >
+                  {currentReview.kind === 'withdraw'
+                    ? m.knowledge_publication_confirm_withdraw({}, options)
+                    : m.knowledge_publication_confirm({}, options)}
+                </Button>
+                <Button type="button" variant="outline" className={control} onClick={(event) => clearReview(event)}>
+                  {m.editor_cancel({}, options)}
+                </Button>
+              </div>
+            </>
+          )}
         </section>
       ) : null}
     </section>
