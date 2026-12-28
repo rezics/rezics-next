@@ -396,7 +396,8 @@ private memo with its own history. Check the results before continuing.
 
 In Notes, choose **New private note** and start typing. On a phone, open
 the menu named after your current view, such as **Recent memos**. You can
-leave the title as **Untitled note**. Until you save, keep this tab open.
+leave the title as **Untitled note**. Before leaving, save or
+[keep a draft file](#finish-a-new-page-later).
 
 To start with a particular memo, finish any open or paused edits, open the
 saved memo and choose **Write in a notebook** → **Review this memo**.
@@ -431,6 +432,29 @@ other memos and saving in this visit. After a reload, find it in Notes again.
 Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
 destination, then decide whether to insert the chapter link.
+
+### Finish a new page later
+
+Start with **New private note** in Notes. Before closing the tab, choose
+**Keep draft file**. Check the title, time, text and any link destinations.
+Approve any private identifiers or hidden text. Choose **Download** and
+check that `rezics-unfinished-page.json` arrived. If needed, expand
+**Copy manually to a .json file** and save all the text as UTF-8.
+
+Anyone with the file can read your writing, addresses and account ID.
+Keep it private. Take a fresh copy after more edits. The file does not
+save the page in a notebook or turn off the warning when you leave.
+
+In the same account, start a blank **New private note**. Choose **Open
+draft file** → **Choose recovery file**. Check the preview, approve the
+links and choose **Continue writing**. You can close the review instead.
+A page you have already edited only offers to keep a copy.
+
+[Resume the train notes](../../research/product-visits/unfinishedpage.md),
+edit the checklist, choose a notebook and save. Delete the local file
+yourself after checking the result. The limit is 2 MiB. For a page with
+mentions, media, unsupported blocks or rejected links, keep the tab open
+and save to a notebook.
 
 ### Keep writing while a page saves
 
