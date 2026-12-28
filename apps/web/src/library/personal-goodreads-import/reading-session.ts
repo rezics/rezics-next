@@ -3,13 +3,10 @@ import type { JournalCommandResult, JournalReadResult } from '../activity/privat
 import { progressAddressId } from '../activity/progress/progress-address';
 import type { CurrentViewerProgressIndex } from '../activity/progress/progress-server';
 import type { VndbVisit } from '../personal-list-import/visit';
-import type { Decision } from './decisions';
 import { GOODREADS_PAGE_SIZE } from './limits';
 import type { GoodreadsPort } from './port';
-import type { dateSource } from './progress-file';
+import type { SourceEvidence, Receipt } from './progress-file';
 
-export type Receipt = Extract<Decision, { kind: 'retained' | 'applied' }>;
-export type DateSource = ReturnType<typeof dateSource>;
 export type Correction = {
   sessionId: string;
   key: string;
@@ -49,7 +46,7 @@ export type Reading = {
   start: string;
   finish: string;
 };
-type Context = { port: GoodreadsPort; source: DateSource; item: Receipt; visit: VndbVisit; current: () => boolean };
+type Context = { port: GoodreadsPort; source: SourceEvidence; item: Receipt; visit: VndbVisit; current: () => boolean };
 
 export async function readReading({
   port,
