@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./reader": "./src/reader.ts",
+    "./reader-input": "./src/reader-input.ts",
     "./schema": "./src/schema.ts",
     "./styles.css": "./src/styles.css",
     "./preferences": "./src/preferences.ts"

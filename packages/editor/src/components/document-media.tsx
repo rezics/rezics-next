@@ -1,28 +1,14 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState, type ReactNode } from 'react';
+import type { DocumentImageOccurrence, DocumentImageRenderer as ImageRenderer } from '../reader-input.ts';
 
-/** Authored occurrence facts, independent of permission to resolve the referenced media. */
-export type DocumentImageOccurrence = Readonly<{
-  id: string;
-  src: string;
-  /** Alias retained for existing reader callbacks. */
-  mediaId: string;
-  alt: string;
-  /** Only an explicitly empty alternative marks an authored decoration. */
-  decorative?: true;
-  title: string | null;
-  width: number | null;
-  height: number | null;
-  conceal: boolean;
-}>;
 export type DocumentMediaOccurrence = Readonly<{
   id: string;
   src: string;
   kind: 'audio' | 'video' | 'file';
   caption: string;
 }>;
-/** Null means no admitted presentation; an editor may still have an accepted visit-owned local preview. */
-export type DocumentImageRenderer = (image: DocumentImageOccurrence) => ReactNode;
+export type DocumentImageRenderer = ImageRenderer<ReactNode>;
 export type DocumentMediaRenderer = (media: DocumentMediaOccurrence) => ReactNode;
 
 type Attributed = { attrs?: Readonly<Record<string, unknown>> };
