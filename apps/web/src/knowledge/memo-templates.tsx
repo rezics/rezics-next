@@ -13,7 +13,7 @@ import { readTemplateFile, savedTemplate, templateBody, templateFile, type Templ
 import { TemplateReview, type TemplateChoice } from './memo-template-review';
 import type { MemoOperations } from './memo-workspace';
 import { isKnowledgeId } from './private-knowledge';
-import { knowledgeControl, knowledgeSummary } from './workspace';
+import { knowledgeControl, knowledgeSummary, memoShortcut } from './workspace';
 
 type Props = {
   operations: MemoOperations;
@@ -33,7 +33,7 @@ export function MemoTemplates(props: Props) {
       <Button
         ref={trigger}
         variant="ghost"
-        className={knowledgeControl}
+        className={memoShortcut + ' @4xl:ms-auto'}
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={props.disabled}

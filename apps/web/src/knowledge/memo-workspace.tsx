@@ -1,10 +1,12 @@
 import { findSnapshotPassages, type EditorEditPosition, type EditorEditPositionRestorer } from '@rezics/editor';
 import type { MemoHit } from './memo-match';
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ToolbarButton } from '@rezics/ui/toolbar';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import {
+  Ellipsis,
   Pause,
   Check,
   CopyPlus,
@@ -128,6 +130,51 @@ function LinkSubject({ add, disabled }: { add: (id: string) => void; disabled: b
         </div>
       )}
     </div>
+  );
+}
+
+/** Keep each dialog and its return target mounted when the available width changes. */
+function MemoTools({ children }: { children: ReactNode }) {
+  const id = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <>
+      <ToolbarButton
+        ref={toggle}
+        icon={<Ellipsis className="size-4" />}
+        label={m.knowledge_navigation_more()}
+        aria-expanded={expanded}
+        aria-controls={id}
+        className="flex-col gap-1 px-1 text-xs leading-snug @4xl:hidden [&:has(+div:empty)]:hidden"
+        onClick={() => setExpanded((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && expanded) {
+            event.preventDefault();
+            setExpanded(false);
+          }
+        }}
+      />
+      <div
+        id={id}
+        className={`${expanded ? 'flex' : 'hidden'} w-full flex-wrap items-center justify-between gap-x-1 @max-sm:[&>button]:px-1.5 @4xl:flex @4xl:w-auto`}
+        onKeyDown={(event) => {
+          if (
+            event.key === 'Escape' &&
+            !event.defaultPrevented &&
+            toggle.current?.offsetWidth &&
+            event.target instanceof Node &&
+            event.currentTarget.contains(event.target)
+          ) {
+            event.preventDefault();
+            setExpanded(false);
+            toggle.current.focus();
+          }
+        }}
+      >
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -606,12 +653,9 @@ export function MemoWorkspace({
     (!progress.review.receipt || (!head && !valid && !dirty));
   return (
     <>
-      <header
-        ref={workspaceHeader}
-        className="flex scroll-mt-28 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2 lg:scroll-mt-20"
-      >
+      <header ref={workspaceHeader} className="@container scroll-mt-28 border-b border-border pb-2 lg:scroll-mt-20">
         <ProductHeading product="notes" />
-        <div className="ms-auto flex flex-wrap items-center gap-x-2">
+        <div className="flex flex-wrap items-start gap-x-1 @4xl:items-center">
           {notebooks}
           {!capture && operations.can('create') && (
             <MemoTemplates
@@ -623,37 +667,39 @@ export function MemoWorkspace({
               insert={insertTemplate}
             />
           )}
-          {!capture && listAvailable && operations.can('read') && operations.can('revise') && (
-            <MemoTagBatch
-              locale={locale}
+          <MemoTools>
+            {!capture && listAvailable && operations.can('read') && operations.can('revise') && (
+              <MemoTagBatch
+                locale={locale}
+                operations={operations}
+                disabled={blocked}
+                openId={head?.memoId}
+                initial={() => place.active}
+                refresh={() => setRefresh((n) => n + 1)}
+                find={(tag) => {
+                  place.active = firstMemos({ tag });
+                  setTimeline((n) => n + 1);
+                  showState('active');
+                }}
+                results={() => timelineRef.current?.querySelector('h2') ?? false}
+              />
+            )}
+            <MemoPortability
               operations={operations}
-              disabled={blocked}
-              openId={head?.memoId}
-              initial={() => place.active}
-              refresh={() => setRefresh((n) => n + 1)}
-              find={(tag) => {
-                place.active = firstMemos({ tag });
-                setTimeline((n) => n + 1);
-                showState('active');
+              locale={locale}
+              head={head}
+              disabled={dirty || blocked}
+              onImported={() => {
+                if (operations.current()) includeNewCaptures();
               }}
-              results={() => timelineRef.current?.querySelector('h2') ?? false}
             />
-          )}
-          <MemoPortability
-            operations={operations}
-            locale={locale}
-            head={head}
-            disabled={dirty || blocked}
-            onImported={() => {
-              if (operations.current()) includeNewCaptures();
-            }}
-          />
-          <MemoHelp
-            writable={operations.can('create')}
-            searchable={listAvailable && operations.can('search')}
-            canDevelop={canDevelop}
-            trash={listAvailable && operations.can('restore')}
-          />
+            <MemoHelp
+              writable={operations.can('create')}
+              searchable={listAvailable && operations.can('search')}
+              canDevelop={canDevelop}
+              trash={listAvailable && operations.can('restore')}
+            />
+          </MemoTools>
         </div>
       </header>
       <div
