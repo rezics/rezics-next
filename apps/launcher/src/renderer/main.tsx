@@ -913,10 +913,22 @@ function Launcher({ account }: { account: ReactNode }) {
         )}
       </main>
       {game &&
-        journal.prompt([game.name, library.index.editionLabels.get(game.id)].filter(Boolean).join(' · '), () => {
-          setRailOpen(false);
-          setView({ type: 'game', instance: game, navigation: { panel: 'journal', focusId: 'vn-journal-heading' } });
-        })}
+        journal.prompt(
+          [game.name, library.index.editionLabels.get(game.id)].filter(Boolean).join(' · '),
+          workspaces.dialog
+            ? undefined
+            : () => {
+                setRailOpen(false);
+                setView({
+                  type: 'game',
+                  instance: game,
+                  navigation: {
+                    panel: 'journal',
+                    focusId: journal.status === 'Import review' ? 'vn-journal-import' : 'vn-journal-heading',
+                  },
+                });
+              },
+        )}
       <LibraryDialogs library={library} />
       {adding && (
         <AddExisting state={workspaces} apps={apps} tools={tools} library={library} close={() => setAdding(false)} />
@@ -1172,7 +1184,12 @@ function GameWorkspace({
         content: <Component {...panelProps} />,
       })),
   ];
-  const sections = composeGameSurfaces(baseSections, { ...panelProps, manageSurface, focusId: navigation?.focusId });
+  const sections = composeGameSurfaces(baseSections, {
+    ...panelProps,
+    manageSurface,
+    focusId: navigation?.focusId,
+    focusRequest: navigation,
+  });
   const navigationSections = journal.status
     ? sections.map((section) =>
         section.id === 'journal' ? { ...section, label: section.label + ' · ' + journal.status } : section,
@@ -1184,6 +1201,7 @@ function GameWorkspace({
     if (!extensions.pending && navigation?.panel !== selectedPanel) setNavigation({ panel: selectedPanel });
   }, [extensions.pending, navigation?.panel, selectedPanel]);
   const backingUp = automaticBackup.status?.state === 'running';
+  const archiveDisabled = action.pending || repair.pending || activeSession !== null || backingUp;
 
   return (
     <div className="stack">
@@ -1214,8 +1232,8 @@ function GameWorkspace({
               Profile and sync
             </Button>
           )}
-          {journal.status ? (
-            <Button variant="outline" size="sm" onClick={journal.beforeArchive}>
+          {journal.beforeArchive ? (
+            <Button variant="outline" size="sm" disabled={archiveDisabled} onClick={journal.beforeArchive}>
               Archive instance
             </Button>
           ) : (
@@ -1224,7 +1242,7 @@ function GameWorkspace({
                 label="Archive instance"
                 title={`Archive ${[instance.name, edition].filter(Boolean).join(' · ')}?`}
                 description="This removes the instance from Installed and keeps its REZICS link and backup history. The game and its saves stay in their current folders."
-                disabled={action.pending || repair.pending || activeSession !== null || backingUp}
+                disabled={archiveDisabled}
                 confirm={async () => {
                   await api.setLocalGameArchived(instance.id, true);
                   refresh();
@@ -1283,7 +1301,7 @@ function GameWorkspace({
             <Button
               id="open-source-repair"
               variant="outline"
-              disabled={action.pending || repair.pending || activeSession !== null || backingUp}
+              disabled={archiveDisabled}
               onClick={() => {
                 setRepaired(false);
                 void repair.run(async () => {

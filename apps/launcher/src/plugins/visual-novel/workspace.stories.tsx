@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { LauncherApp } from '../../renderer/main';
 import { presetFixture } from './presets.fixture';
+import { interruptedJournal } from './journal.fixture';
 import { libraryFor, journalsFor } from '../../renderer/stories/library';
 import { withDesktop } from '../../renderer/stories/desktop';
 
@@ -527,5 +528,17 @@ export const MissingPresetAtPlay: Story = {
     await ReadingAndSaves.play!(context);
     await context.userEvent.click(await context.canvas.findByRole('button', { name: 'Play' }));
     await expect(await context.canvas.findByRole('button', { name: /Review Coastal edition/ })).toBeVisible();
+  },
+};
+
+export const InterruptedJournal: Story = {
+  beforeEach: withDesktop('copies', interruptedJournal),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open the Reading copy of Night Train. Write a note and switch to Saves. Return and save, then try Library while waiting. The first save fails. Retry, review an import and compare the other installation.',
+      },
+    },
   },
 };
