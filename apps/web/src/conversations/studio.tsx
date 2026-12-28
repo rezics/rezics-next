@@ -31,6 +31,7 @@ type StudioProps = {
   viewer: Viewer;
   draft?: ConversationDraft;
   initial?: Conversation;
+  landing?: ArchiveFocus | undefined;
   imported?: ArchiveFocus | undefined;
   warning?: boolean;
   blank?: boolean;
@@ -40,7 +41,7 @@ type StudioProps = {
 type Intent = { action: Command; key: string };
 type Mode = 'edit' | 'publication' | 'withdraw' | 'discard';
 
-function Workspace({ viewer, draft, initial, imported, warning, withdrawn, showWithdrawal }: StudioProps) {
+function Workspace({ viewer, draft, initial, landing, imported, warning, withdrawn, showWithdrawal }: StudioProps) {
   const locale = getLocale();
   const navigate = useNavigate();
   const [saved, setSaved] = useState(draft);
@@ -48,7 +49,7 @@ function Workspace({ viewer, draft, initial, imported, warning, withdrawn, showW
   const [mode, setMode] = useState<Mode>('edit');
   // Keep the shared prompt as the return destination if a comparison review is cancelled.
   const [excerpt, setExcerpt] = useState<string[]>();
-  const [branch, setBranch] = useState<string>();
+  const [branch, setBranch] = useState(landing?.id);
   const [turn, setTurn] = useState<number | null>(null);
   const [preview, setPreview] = useState<Preview>();
   const [error, report] = useState<Failure>();
@@ -309,6 +310,7 @@ function Workspace({ viewer, draft, initial, imported, warning, withdrawn, showW
             <DraftEditor
               branch={branch}
               initialFocus={excerpt?.[0]}
+              landing={draft?.conversation === conversation ? landing : undefined}
               imported={initial === conversation ? imported : undefined}
               review={canReview ? review : undefined}
               setBranch={setBranch}
@@ -391,11 +393,17 @@ export function Fork({
   });
   return initial ? <Workspace viewer={viewer} initial={initial} /> : <p role="alert">{m.conversation_missing()}</p>;
 }
-export function Studio({ viewer, draft, blank, withdrawn, showWithdrawal = false }: StudioProps) {
+export function Studio({ viewer, draft, landing, blank, withdrawn, showWithdrawal = false }: StudioProps) {
   const [input, setInput] = useState<{ initial: Conversation; warning: boolean; imported: ArchiveFocus | undefined }>();
   if (draft)
     return (
-      <Workspace viewer={viewer} draft={draft} showWithdrawal={showWithdrawal} {...(withdrawn && { withdrawn })} />
+      <Workspace
+        viewer={viewer}
+        draft={draft}
+        landing={landing}
+        showWithdrawal={showWithdrawal}
+        {...(withdrawn && { withdrawn })}
+      />
     );
   if (blank)
     return (
