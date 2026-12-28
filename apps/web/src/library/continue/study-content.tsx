@@ -6,7 +6,7 @@ import { languageName } from '../../subject/language';
 import type { PassageKey, PassageResult } from './passage-directory-read';
 import { schedule, type Decision, type StudyCard } from './study-deck';
 
-export function studyReference(target: PassageKey, cards: StudyCard[]) {
+export function studyReference(target: PassageKey, cards: Pick<StudyCard, 'target'>[]) {
   const peers = cards.filter(({ target: other }) => target.publicationRevisionId === other.publicationRevisionId);
   const reference = m.library_passage_release({
     ref: shortenIdentifier(

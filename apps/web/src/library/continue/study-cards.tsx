@@ -80,7 +80,9 @@ export function useStudyCards({
   const [now, setNow] = useState(Date.now);
   const [undo, setUndo] = useState<Undo>();
   const [draft, setDraft] = useState<Draft>();
-  const [mode, setMode] = useState<'review' | 'remove' | 'replace' | 'transfer' | 'choose' | 'log' | 'held'>('review');
+  const [mode, setMode] = useState<'review' | 'remove' | 'replace' | 'transfer' | 'copied' | 'choose' | 'log' | 'held'>(
+    'review',
+  );
   const [source, setSource] = useState<PassageResult>();
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -100,7 +102,8 @@ export function useStudyCards({
   const queuedDue = queue.filter((card) => card.due <= now).length;
   const due = cards.filter((card) => card.due <= now).length;
   const busy = saving || opening;
-  const managing = mode === 'transfer' || mode === 'choose' || mode === 'log' || mode === 'held';
+  const choosing = mode === 'choose' || mode === 'copied';
+  const managing = mode === 'transfer' || choosing || mode === 'log' || mode === 'held';
   const editing = enabled && (!!draft || managing || saving);
 
   function hideSource() {
@@ -141,7 +144,7 @@ export function useStudyCards({
 
   function move(next?: Practice) {
     setPractice(next);
-    if ((!next || mode === 'choose' || mode === 'log') && undo?.practice) setUndo({ ...undo, practice: undefined });
+    if ((!next || choosing || mode === 'log') && undo?.practice) setUndo({ ...undo, practice: undefined });
     review();
   }
 
@@ -213,7 +216,7 @@ export function useStudyCards({
     focus.current = false;
     const node = panel.current.querySelector('textarea') ?? panel.current;
     node.focus({ preventScroll: true });
-    if (mode === 'log' || mode === 'held') {
+    if (mode === 'copied' || mode === 'log' || mode === 'held') {
       panel.current.scrollIntoView({ block: 'start' });
       return;
     }
@@ -491,12 +494,13 @@ export function useStudyCards({
                 open={review}
                 start={move}
               />
-            ) : mode === 'choose' ? (
+            ) : choosing ? (
               <StudySelection
                 cards={cards}
                 held={held}
                 sets={deck.sets ?? []}
                 save={saveSet}
+                copied={mode === 'copied'}
                 initial={practice?.selection}
                 locale={locale}
                 now={now}
@@ -520,6 +524,12 @@ export function useStudyCards({
                 conflict={() => {
                   focus.current = true;
                   setStorage('conflict');
+                }}
+                create={async (set) => {
+                  if (await saveSet(undefined, set)) {
+                    focus.current = true;
+                    setMode('copied');
+                  }
                 }}
                 apply={(next, target, imported) => void commit(next, target, current?.target, { imported })}
               />
