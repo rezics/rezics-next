@@ -42,7 +42,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
   const suggestCopy = typeof notice !== 'string';
   const [busy, setBusy] = useState(false);
   const operation = useRef<AbortController | null>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const focus = useRef<string | undefined>(undefined);
   const title = m.library_report_title();
@@ -168,6 +168,19 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
     }
   }
 
+  const full = active.length >= reportLimit ? m.library_report_limit({ count: reportLimit }) : undefined;
+  function append(trigger: HTMLElement | null, places: Place[], comment: string, label?: string) {
+    if (disabled || revoked) return;
+    opener.current = trigger;
+    if (full) setNotice(full);
+    else {
+      const key = crypto.randomUUID();
+      focus.current = key;
+      update([...rows, { key, places, comment, include: false, ...(label && { label }) }]);
+    }
+    setOpen(true);
+  }
+
   const add = (places: Place[], comment = '', label?: string) => (
     <Button
       className="ui-control-sm"
@@ -175,15 +188,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       size="sm"
       aria-haspopup="dialog"
       disabled={disabled}
-      onClick={(event) => {
-        opener.current = event.currentTarget;
-        if (active.length < reportLimit) {
-          const key = crypto.randomUUID();
-          focus.current = key;
-          update([...rows, { key, places, comment, include: false, ...(label && { label }) }]);
-        } else setNotice(m.library_report_limit({ count: reportLimit }));
-        setOpen(true);
-      }}
+      onClick={(event) => append(event.currentTarget, places, comment, label)}
     >
       <FilePlus2Icon aria-hidden />
       {places.length === 2 ? m.library_report_pair() : m.library_report_add()}
@@ -422,5 +427,5 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       )}
     </ResponsiveDialog>
   );
-  return { rows, add, control, dialog };
+  return { rows, add, append, full, control, dialog };
 }

@@ -285,6 +285,18 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     disabled: opening || editing,
     request,
     denied,
+    reportFull: report.full,
+    addExcerpt: (place, excerpt, opener) => {
+      if (observer.read() !== session) return;
+      const target = noteTarget(place);
+      const label = page?.items
+        .find(
+          (group) =>
+            group.catalogueId === target.catalogueId && group.publicationRevisionId === target.publicationRevisionId,
+        )
+        ?.rows.find((row) => row.id === target.id)?.name;
+      report.append(opener, [{ target, address: place.address }], excerpt, label);
+    },
     read: (place) => jump(noteTarget(place), place.address, 'directory'),
   });
   const refresh = () => {
