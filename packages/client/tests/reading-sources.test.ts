@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { emptyReadingPlan } from '@rezics/operations/reading-choice';
+import { mergeReadingChoices, readReadingChoices, startReadingChoices } from '../src/reading-choice.ts';
 import { readChoiceSource } from '../src/reading-sources.ts';
 import { json, recordingClient } from './recording-client.ts';
 
@@ -366,4 +368,48 @@ test('automatic continuation checks both finish sources and releases only proven
     .map((request) => new URL(request.url))
     .filter((url) => url.searchParams.get('state') === 'completed');
   expect(sources.map((source) => source.pathname)).toEqual(['/v1/libraryRecords', '/v1/progressSessionDiscovery']);
+});
+
+test('a repeated completion retires the same next volume if it has since been started', async () => {
+  const selection = { source: { kind: 'continuations' }, language, plan: emptyReadingPlan() } as const;
+  const viewer = { accountId: crypto.randomUUID() };
+  const completed = { subjectId: work, subject: { id: work, type: 'schema:Book' }, state: 'completed' };
+  const paused = { subjectId: later, subject: { id: later, type: 'schema:Book' }, state: 'paused', revision: 1 };
+  const reference = membership(1);
+  const nextVolume = volume(later, 2);
+  let started = false;
+  const { client, sent } = recordingClient((request) => {
+    const { pathname, searchParams } = new URL(request.url);
+    const exact = searchParams.get('subjectId') === later;
+    if (pathname.endsWith('/libraryRecords'))
+      return json(200, { records: exact ? (started ? [paused] : []) : [completed], next: null });
+    if (pathname.endsWith('/progressSessionDiscovery')) {
+      const progressSessions = exact ? [] : [{ ...completed, id: crypto.randomUUID() }];
+      return json(200, { viewerState: 'signed_in', progressSessions, next: null });
+    }
+    if (pathname.endsWith('/copies')) return json(200, { copies: [], next: null });
+    if (pathname.endsWith('/relations'))
+      return json(200, {
+        relations: [{ statement: reference, target: series, summary: { id: series, type: 'schema:BookSeries' } }],
+        freshness,
+        next: null,
+      });
+    if (pathname.endsWith('/links')) return json(200, { links: [nextVolume], freshness, next: null });
+    if (pathname.endsWith('/readingSignals')) return json(404, {});
+    return subject(pathname.split('/').at(-1)!);
+  });
+  const first = mergeReadingChoices(startReadingChoices(), await readReadingChoices(client, selection, viewer));
+  expect(first.matches.map((row) => row.book.subjectId)).toEqual([later]);
+  started = true;
+  const repeated = await readReadingChoices(client, { ...selection, cursor: first.cursor! }, viewer);
+  expect(repeated.examinedSubjects).toEqual([later]);
+  expect(mergeReadingChoices(first, repeated)).toMatchObject({
+    matches: [],
+    uncertain: [],
+    examined: 1,
+    unavailable: 0,
+    rejected: 0,
+    ended: true,
+  });
+  expect(sent.filter((request) => new URL(request.url).pathname.endsWith('/readingSignals'))).toHaveLength(1);
 });

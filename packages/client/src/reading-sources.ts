@@ -175,11 +175,17 @@ export async function readChoiceSource(
       input,
       page.books.map((book) => book.subjectId),
     );
-    const books = page.books.flatMap((book) => {
-      const current = records.get(book.subjectId);
-      return current?.type === 'bf:Instance' && current.workId === source.id ? [current] : [];
+    const current = page.books.flatMap((book) => {
+      const edition = records.get(book.subjectId);
+      return edition?.type === 'bf:Instance' ? [edition] : [];
     });
-    return { ...page, books, unavailable: page.unavailable + page.books.length - books.length };
+    const books = current.filter((book) => book.workId === source.id);
+    return {
+      ...page,
+      books,
+      ...(current.length !== books.length && { examinedSubjects: current.map((book) => book.subjectId) }),
+      unavailable: page.unavailable + page.books.length - books.length,
+    };
   }
 
   const { rows, ...page } = await references(client, source, input);

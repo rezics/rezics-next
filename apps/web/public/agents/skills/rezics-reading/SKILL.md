@@ -38,6 +38,7 @@ A personal model or service may have its own terms.
    `next` as `cursor`, even for an empty window. Observe any retry delay. Report a partial search if stopped early.
    A null cursor ends the selection. Count unavailable records separately. Before adding results,
    remove earlier placements of every ID in `examinedSubjects`, including items now ruled out.
+   An unavailable row gives no identity to compare. Check current access and facts again before acting.
 4. Keep up to five exact matches in stable order, preferring the most confirmed preferences. Use the subject
    ID to collapse repeated placements of the same edition. State which details came from catalogue facts,
    personal records, creator statements and reader votes. Use `purchased` for a reader-marked purchase and `owned` for any owned copy. A copy can be a gift. A missing record cannot establish

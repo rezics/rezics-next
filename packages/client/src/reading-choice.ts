@@ -63,7 +63,7 @@ export const ReadingSelectionSchema = t.Object(
 );
 export type ReadingSelection = Static<typeof ReadingSelectionSchema>;
 export type ReadingChoicePage = {
-  /** Includes exclusions so a later occurrence can replace an earlier result. */
+  /** Retire earlier placements. Count plan assessments independently of source eligibility. */
   examinedSubjects: string[];
   matches: ChoiceEvidence[];
   uncertain: ChoiceEvidence[];
@@ -144,11 +144,11 @@ export async function readReadingChoices(
   if (!Value.Check(ReadingSelectionSchema, selection)) throw new ChoiceSourceError(400);
   if (usesPersonalLibrary(selection) && !accountId) throw new ChoiceSourceError(401);
   signal?.throwIfAborted();
-  const { books, ...continuation } = await loadBooks(client, selection, accountId, signal);
+  const { books, examinedSubjects, ...continuation } = await loadBooks(client, selection, accountId, signal);
   signal?.throwIfAborted();
   if (continuation.next && continuation.next === selection.cursor) throw new ChoiceSourceError(502);
   const result: ReadingChoicePage = {
-    examinedSubjects: books.map((book) => book.subjectId),
+    examinedSubjects: examinedSubjects ?? books.map((book) => book.subjectId),
     matches: [],
     uncertain: [],
     rejected: 0,

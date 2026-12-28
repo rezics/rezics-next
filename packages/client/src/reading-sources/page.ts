@@ -60,6 +60,8 @@ export type ChoiceBook = BookIdentity & {
 };
 export type ChoiceSourcePage = {
   books: ChoiceBook[];
+  /** Exact, currently readable IDs before source eligibility filters, when different from books. */
+  examinedSubjects?: string[];
   next: string | null;
   unavailable: number;
   retryAfterSeconds?: number;

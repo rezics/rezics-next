@@ -63,6 +63,9 @@ match can replace an earlier suggestion. Use **Compare more books** or, for a pe
 selected list, **Compare the rest**. Pause and resume in this visit. A busy source retains
 the current step. Restart after access or source changes. A sparse page with a continuation
 leaves the search open. The count describes checked records, including repeated placements.
+When the same visible volume appears again, a fresh start or a changed edition link can remove
+the old suggestion without adding a new match. An unavailable row discloses no identity. An
+earlier result is a snapshot, so recheck the edition before acting on it.
 
 A book's **Personal introduction** uses a separately reviewed request and a short list
 of public facts. Skip this control for a fully manual choice. Review a specific edition and

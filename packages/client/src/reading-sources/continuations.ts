@@ -131,5 +131,9 @@ export async function readContinuations(client: KernelClient, input: ChoiceWindo
       reference: { subjectId: book.subjectId, title: book.title },
     });
   }
+  // A completion may recur through both a status and a session. Retire a previous
+  // suggestion even when this check can no longer establish that it is unstarted.
+  const current = candidates.books.filter((book) => book.type === 'schema:Book');
+  if (current.length !== result.books.length) result.examinedSubjects = current.map((book) => book.subjectId);
   return result;
 }
