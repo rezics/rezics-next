@@ -4,7 +4,7 @@ import type { Related, Subject } from '../../../subject/types';
 import type { Reader } from '../../../subject/reader';
 import { defaultReader } from '../../../subject/reader';
 import type { PageLink } from '../../pages/shared';
-import type { ProfileRelationWindow } from '../../pages/views';
+import type { ProfileRelationWindow } from '../../pages/profile-relation-windows';
 import { ArrowDown, ArrowLeft } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import { mangaCurrentAddress, mangaReaderAddress, mangaSelectedAddress } from './navigation';

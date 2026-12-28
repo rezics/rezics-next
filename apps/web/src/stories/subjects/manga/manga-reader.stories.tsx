@@ -6,7 +6,7 @@ import { defaultReader } from '../../../subject/reader';
 import type { Subject } from '../../../subject/types';
 import { MangaReader } from '../../../features/catalogue/manga-reader/view';
 import { WorkReadingBinding } from '../../../features/pages/work-reading-binding';
-import type { ProfileRelationWindow } from '../../../features/pages/views';
+import type { ProfileRelationWindow } from '../../../features/pages/profile-relation-windows';
 import type { RelationDefinition } from '../../../subject/relations';
 import { dateText } from '../../../features/pages/overview';
 

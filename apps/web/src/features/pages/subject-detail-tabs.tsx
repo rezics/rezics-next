@@ -16,7 +16,7 @@ import { bookContentsChaptersFragment } from './subject-visit-return';
 import { subjectBody } from './subject-read';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { SubjectStreamDirectory, subjectStreamHref } from './subject-streams';
-import { profileRelationWindows } from './views';
+import { profileRelationWindows } from './profile-relation-windows';
 import { detailTabViews, viewNavigationHref, type ViewNavigation } from './view-tabs';
 
 export type DetailSelection = ReturnType<typeof detailTabViews>[number] | 'chapters';

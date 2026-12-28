@@ -6,7 +6,7 @@ import type { Related, Subject } from '../../../subject/types';
 import { relationSummaryId } from '../../../subject/relation-summary';
 import { bestRank, isRecord, type Stmt } from '../shared';
 import { relationItemRows } from '../relation-item-identity';
-import type { ProfileRelationWindow } from '../views';
+import type { ProfileRelationWindow } from '../profile-relation-windows';
 
 /** Relation target kinds. `showcaseWorkKind` decides whether a Subject is a Work; `workTargetKind` adds people, organizations and episodes. */
 export type ShowcaseWorkKind =

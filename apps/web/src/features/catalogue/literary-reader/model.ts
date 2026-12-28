@@ -80,7 +80,7 @@ export function literaryAuthorityKey(session: {
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { Related } from '../../../subject/types';
 import type { Reader } from '../../../subject/reader';
-import type { ProfileRelationWindow } from '../../pages/views';
+import type { ProfileRelationWindow } from '../../pages/profile-relation-windows';
 import { isRecord, spoilerLevel, type Stmt } from '../../pages/shared';
 import { relationItemRows } from '../../pages/relation-item-identity';
 import { literarySelected, type LiteraryDefinitions } from './selection';

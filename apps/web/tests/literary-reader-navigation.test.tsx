@@ -3,7 +3,7 @@ import { planReads, platformRegistry, type CompositionDocument } from '@rezics/c
 import { literaryAddress, literaryDestination } from '../src/features/catalogue/literary-reader/navigation';
 import { literaryIds } from '../src/stories/support/literary-reader-examples';
 import { literaryVisitLocation } from '../src/features/catalogue/literary-visit/navigation';
-import { profileRelationWindows } from '../src/features/pages/views';
+import { profileRelationWindows } from '../src/features/pages/profile-relation-windows';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 
 test('destination return preserves the selected stream row address and never borrows a different node cursor', () => {

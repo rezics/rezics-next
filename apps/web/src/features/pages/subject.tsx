@@ -164,13 +164,9 @@ import {
   bookContentsFragment,
   editionReadingFragment,
 } from '../../books/reader/book-link';
-import {
-  profileRelationPages,
-  profileRelationWindows,
-  isWorkCharacterList,
-  isWorkCharacterPreview,
-  type ViewTab,
-} from './views';
+import { profileRelationPages, profileRelationWindows } from './profile-relation-windows';
+import { isWorkCharacterList, isWorkCharacterPreview } from './view-nodes';
+import type { ViewTab } from './views';
 import {
   SubjectCommunityContext,
   SubjectCommunityRefreshContext,
