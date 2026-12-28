@@ -1,7 +1,7 @@
 import { durableIdentityBridges, durableIdentityProofs } from './identity-bridge-maps.ts';
 import { nativeReceiptKeyCandidates } from '../command/receipt-key.ts';
 import { MAX_CONSENTED_SCOPES } from '@rezics/auth-contract';
-import { DurableInitiatorUnavailableError } from './durable-initiator.ts';
+import { DurableInitiatorUnavailableError } from './contract/index.ts';
 import { accessEvidence } from './evidence.ts';
 import { ACCESS_EVIDENCE_TTL_MS, accessEvidenceDeadline } from './evidence-deadline.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from './unavailable.ts';
