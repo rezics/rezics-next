@@ -40,7 +40,10 @@ function selectionAfter(selection: EditorSelection, swap: Swap) {
 export function movePlace(place: Place, swap: Swap) {
   place.selection = selectionAfter(place.selection, swap);
   place.scroll = undefined;
-  if (place.preview) place.preview.at = relocate(place.preview.at, swap);
+  if (place.preview) {
+    place.preview.at = relocate(place.preview.at, swap);
+    if (place.preview.heading !== undefined) place.preview.heading = relocate(place.preview.heading, swap);
+  }
 }
 
 export function moveTransaction(state: EditorState, source: string, review: Exclude<MoveReview, string>) {
