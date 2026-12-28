@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { systemClock, type KernelClock } from '../clock.ts';
 import type { Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { discardConnection, withConnection } from '../database/pool.ts';
+import { beginTransaction, discardConnection, withConnection } from '../database/pool.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { notificationAllowed, readAccount, deadlineClient, within } from './access-port.ts';
 import { deleteDiscussionViews } from './discussion-view-store.ts';
@@ -89,7 +89,7 @@ export async function withWritableNoticeRoute<T>(
   const run = () =>
     withConnection(pool, async (connection) => {
       const client = deadline === undefined ? connection : deadlineClient(connection, deadline);
-      await client.query('BEGIN');
+      await beginTransaction(connection, client, 'BEGIN');
       try {
         const partition = partitionOf(route);
         const state = await noticePartitionState.run(client, {
@@ -312,7 +312,7 @@ async function finalizeRecipientNotice(
   return within(deadline, () =>
     withConnection(pool, async (connection) => {
       const client = deadlineClient(connection, deadline);
-      await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+      await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL READ COMMITTED');
       try {
         const partition = partitionOf(route);
         const state = await noticePartitionState.run(client, {

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { lockAccountAuthority, deadlineClient, within } from './access-port.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
 import type { CommandResult } from '../command/command.ts';
-import { boundedReadWindow, withConnection } from '../database/pool.ts';
+import { boundedReadWindow, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
@@ -199,7 +199,7 @@ export async function withHostedReadingOwnerHome<T>(
         committed = true;
         return result;
       } catch (error) {
-        if (!committed) await connection.query('ROLLBACK');
+        if (!committed) await rollbackTransaction(connection);
         throw error;
       }
     }),

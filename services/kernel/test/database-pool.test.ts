@@ -1,12 +1,19 @@
 import { expect, test } from 'bun:test';
 import { ConfigError, readConfig, startServer } from '../src/server.ts';
-import { createPool, NestedPoolCheckoutError, withConnection } from '../src/database/pool.ts';
+import {
+  beginTransaction,
+  createPool,
+  NestedPoolCheckoutError,
+  rollbackTransaction,
+  withConnection,
+} from '../src/database/pool.ts';
 import { newId } from '../src/route/route.ts';
 import { configureTestReceiptKeys, testReceiptKeysEnv } from './support/receipt-keys.ts';
 import { configuredReceiptKeys } from '../src/command/receipt-key.ts';
 import { fillPool, httpWriteSessions } from '../src/database/http-pool.ts';
 import { createApp } from '../src/http/app.ts';
 import { withIndependentReadSnapshots, withReadTransaction, withRequestDeadline } from '../src/semantic/read.ts';
+import { deadlineClient } from '../src/access/deadline.ts';
 import { AccessUnavailableError } from '../src/access/unavailable.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -209,6 +216,25 @@ test('serialized writers leave a pool slot for other targets and continue after 
     expect((await second).rows).toEqual([{ value: 1 }]);
   } finally {
     finish.resolve();
+    await pool.end();
+  }
+});
+
+test('an expired rollback discards the open transaction even when the deadline blocks dispatch', async () => {
+  const pool = createPool(databaseUrl!, { max: 1 });
+  const releases: (Error | undefined)[] = [];
+  pool.on('release', (error) => releases.push(error));
+  try {
+    const failure = await withConnection(pool, async (connection) => {
+      await beginTransaction(connection, connection, 'BEGIN');
+      await rollbackTransaction(connection, deadlineClient(connection, 0));
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(AccessUnavailableError);
+    expect(failure).toMatchObject({ reason: 'deadline' });
+    expect(releases).toHaveLength(1);
+    expect(releases[0]).toBe(failure);
+    expect(pool.totalCount).toBe(0);
+  } finally {
     await pool.end();
   }
 });

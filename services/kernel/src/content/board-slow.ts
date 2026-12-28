@@ -11,7 +11,7 @@ import {
   type CommandOutcome,
   type CommandTransaction,
 } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
+import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import type { Actor, AccessExplicitCheck, AccessClient } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -136,14 +136,14 @@ function sameDigest(actual: Uint8Array, expected: Uint8Array): boolean {
 async function serializable<T>(pool: Pool, deadline: number, action: (client: AccessClient) => Promise<T>): Promise<T> {
   return withConnection(pool, async (connection) => {
     const client = deadlineClient(connection, deadline);
-    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL SERIALIZABLE');
     try {
       const result = await action(client);
       await client.query('COMMIT');
       return result;
     } catch (error) {
       try {
-        await client.query('ROLLBACK');
+        await rollbackTransaction(connection, client);
       } catch {
         /* The original transaction error remains the command result. */
       }

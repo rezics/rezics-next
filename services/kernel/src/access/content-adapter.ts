@@ -18,6 +18,8 @@ import { shareAccount, shareAdmittedAccount } from './account-share.ts';
 export type { shareAccount, shareAdmittedAccount } from './account-share.ts';
 import { accessRoot } from './derived-access.ts';
 export type { accessRoot } from './derived-access.ts';
+import { accessClock } from './access-clock.ts';
+export type { accessClock } from './access-clock.ts';
 import {
   lockAccountAuthority,
   readAccount,
@@ -154,6 +156,7 @@ export function createNativeContentAccess(): ContentAccessPort {
   return {
     accessCheck,
     accessRoot,
+    accessClock,
     accessExplicitCheck,
     accessCommandAuthorization,
     actorOf,

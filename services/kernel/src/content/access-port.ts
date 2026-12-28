@@ -6,6 +6,7 @@ export type { ManuscriptEditor, ManuscriptEditorRecipient, ManuscriptEditorScope
 
 export interface ContentAccessPort {
   readonly accessRoot: typeof NativeAccess.accessRoot;
+  readonly accessClock: typeof NativeAccess.accessClock;
   readonly accessCheck: typeof NativeAccess.accessCheck;
   readonly accessExplicitCheck: typeof NativeAccess.accessExplicitCheck;
   readonly accessCommandAuthorization: typeof NativeAccess.accessCommandAuthorization;
@@ -90,6 +91,7 @@ function forward<K extends keyof ContentAccessPort>(key: K): ContentAccessPort[K
 }
 
 export const accessRoot = forward('accessRoot');
+export const accessClock = forward('accessClock');
 export const accessCheck = forward('accessCheck');
 export const accessExplicitCheck = forward('accessExplicitCheck');
 export const accessCommandAuthorization = forward('accessCommandAuthorization');
