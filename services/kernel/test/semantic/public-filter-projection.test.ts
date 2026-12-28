@@ -31,7 +31,7 @@ import bookContent from '../../src/semantic/search-candidate-content.sql';
 import bookTerms from '../../src/semantic/search-candidate-terms.sql';
 import {
   openingBookTermKeywordPage,
-  openingBookTermRelease,
+  openingBookTermObservation,
   searchCandidatePage,
 } from '../../src/semantic/search-candidate-page.ts';
 import bookStatements from '../../src/semantic/search-candidate-statements.sql';
@@ -1528,7 +1528,9 @@ test('native public Subject identity batches retain the same anchors without cre
       throw new Error('The current identity snapshot must own the Book terms');
     expect(callbackHead).toBeDefined();
     const freshObserver = createActiveRelationReleaseObserver(f.db.pool, freshContext.deadline);
-    expect(openingBookTermRelease(afterPreparation.bookTerms, freshObserver, freshContext.deadline)).toMatchObject({
+    expect(
+      openingBookTermObservation(afterPreparation.bookTerms, freshObserver, freshContext.deadline)?.release,
+    ).toMatchObject({
       digest,
       head: callbackHead,
     });

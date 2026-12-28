@@ -2,11 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import {
-  openingBookTermContentClose,
-  openingBookTermKeywordPage,
-  openingBookTermRelease,
-} from '../semantic/search-candidate-page.ts';
+import { openingBookTermKeywordPage, openingBookTermObservation } from '../semantic/search-candidate-page.ts';
 import type { BookPageSummaries } from '../semantic/summaries.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
@@ -560,14 +556,12 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         ? await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead)
         : null;
     const terms = context.initialBookTerms ?? fallback?.terms;
-    const openingRelationRelease =
+    const termOpening =
       context.initialBookTerms && observeRelationRelease
-        ? openingBookTermRelease(context.initialBookTerms, observeRelationRelease, context.deadline)
+        ? openingBookTermObservation(context.initialBookTerms, observeRelationRelease, context.deadline)
         : undefined;
-    const closeContent =
-      context.initialBookTerms && observeRelationRelease
-        ? openingBookTermContentClose(context.initialBookTerms, observeRelationRelease, context.deadline)
-        : undefined;
+    const openingRelationRelease = termOpening?.release;
+    const closeContent = termOpening?.content;
     function requireCurrentContent(current: boolean) {
       if (current) return;
       context.observeSubjectRefusal?.('subject_values_changed');
