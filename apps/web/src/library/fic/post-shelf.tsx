@@ -124,7 +124,7 @@ function Reference({ postId, children, waiting, cover }: Props) {
           }}
         />
       ) : mode === 'progress' && item ? (
-        <QuickProgress key={item.id} item={item} close={close} />
+        <QuickProgress key={item.id} item={item} close={close} waiting={waiting} cover={cover} />
       ) : (
         links.page && (
           <div className="flex flex-wrap items-center gap-2">

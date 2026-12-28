@@ -3,7 +3,7 @@ import type { FicItem, FicPoint } from '@rezics/operations/fic';
 import { ficAddress } from '../src/library/fic/address';
 import { findFic, initialFilter, type Filter } from '../src/library/fic/discovery/match';
 import { addYearPage, startYear, yearText } from '../src/library/fic/discovery/recap';
-import { ficDraft, pointReadiness, withProgress, withReading } from '../src/library/fic/model';
+import { ficDraft, needsNewReveal, pointReadiness, withProgress, withReading } from '../src/library/fic/model';
 import { portableFile, portableVersion, readFicFile } from '../src/library/fic/portable';
 import { savedLinks } from '../src/library/fic/saved-links';
 import type { FicShelf } from '../src/library/fic/shelf';
@@ -49,6 +49,10 @@ test('a finished version gains a new reading and a correction does not replace t
   const draft = withReading(ficDraft(entry), first);
   const again = withProgress(draft, { status: 'reading', chapter: 1 }, '2026-01-01');
   const moved = withProgress(again, { status: 'paused', chapter: 3 }, '2026-01-02');
+  expect(needsNewReveal(draft, again)).toBe(true);
+  expect(needsNewReveal(again, moved)).toBe(false);
+  expect(needsNewReveal(moved, again)).toBe(true);
+  expect(needsNewReveal({ ...entry, canon: point }, { ...entry, canon: { ...point, unit: 'episode' } })).toBe(true);
   const corrected = withReading(moved, { ...first, chapter: 9 }, 0);
   expect(draft.readings).toEqual([first]);
   expect(corrected.readings).toEqual([

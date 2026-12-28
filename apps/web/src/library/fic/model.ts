@@ -43,6 +43,16 @@ export function currentFicReading(item: FicDraft) {
   return item.readings?.at(-1);
 }
 
+/** A fresh reading or an earlier or incomparable position closes a previous one-time reveal. */
+export function needsNewReveal(before: FicDraft, after: FicDraft) {
+  if (before.canon && pointReadiness(before.canon, after.canon) !== 'ready') return true;
+  if (!before.readings?.length) return false;
+  return (
+    (after.readings?.length ?? 0) !== before.readings.length ||
+    (currentFicReading(before)?.chapter ?? 0) > (currentFicReading(after)?.chapter ?? 0)
+  );
+}
+
 export type FicStatus = FicReading['status'] | 'later';
 export function ficStatus(item: FicDraft): FicStatus {
   return currentFicReading(item)?.status ?? 'later';
