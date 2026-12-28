@@ -7,12 +7,8 @@ import { subjectHref } from '../../subject/subject-href';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
-import {
-  classificationAddressKey,
-  classificationPair,
-  classificationSearch,
-  indexOwnClassifications,
-} from './inventory';
+import { classificationAddressKey, classificationSearch, indexOwnClassifications } from './inventory';
+import { classificationPair, OWN_CLASSIFICATIONS_PATH } from './selection';
 import type { ClassificationCommands, ClassificationReceipt } from './editor';
 import { ClassificationInspection, ClassificationAvailability, OwnState, classificationControl } from './inspection';
 import { classificationActionAllowed } from './intent';
@@ -182,7 +178,7 @@ export function OwnClassificationsWorkspace({
     commands?.retire?.();
     onNext({ cursor, selected: frontier.selected }, keyboard);
   }
-  const path = `/${options.locale}/library/classification-assessments`;
+  const path = `/${options.locale}${OWN_CLASSIFICATIONS_PATH}`;
   function visitHref(address: ClassificationFrontier) {
     const search = new URLSearchParams(classificationSearch(address));
     return search.size ? `${path}?${search}` : path;

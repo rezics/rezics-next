@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { readFeaturedWorkRatings } from '../src/features/pages/work-rating-sources-read';
-import { resolveWorkQuestionVote, type WorkQuestionRequest } from '../src/features/pages/work-question-vote';
+import type { WorkQuestionRequest } from '../src/features/pages/work-question-vote';
+import { resolveWorkQuestionVote } from '../src/ratings/own-votes/work-question';
 import { preparedRatingReader } from '../src/features/pages/subject-ratings';
 import { QUESTION } from '../src/ratings/question-ids';
 
