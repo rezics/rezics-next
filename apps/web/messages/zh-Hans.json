@@ -2862,6 +2862,7 @@
   "cite_merge_resolve": "还有 {count} 个来源需要选择作者名单。",
   "cite_merge_result": "合并后的书目",
   "cite_merge_summary": "新增引文 {count} 条 · 更改作者名单 {names} 份",
+  "cite_merge_unavailable": "记录暂不可用。勾选的引文需要在导出前核对。",
   "cite_merge_unchanged": "未选择任何更改。当前书目保持不变。",
   "cite_missing": "条目缺少 · {fields}",
   "cite_moved": "已移至第 {position} 位。",
