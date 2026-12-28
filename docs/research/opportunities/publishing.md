@@ -82,7 +82,9 @@ if the author has to retype every reading there.
 offers proofing for $35 per finished hour as an add-on, with a spreadsheet of retakes.
 A producer can prepare two short excerpts, open `/{locale}/catalogue/tools?tool=audio`,
 choose **Add a second local file** and [loop each join](../../../apps/web/src/features/asset-tools/audio/README.md)
-at normal speed. Move one timestamp after a cut. Mark the correct take by hand.
+at normal speed. Or [prepare paired listening clips](../../../examples/assets/README.md#prepare-paired-listening-clips)
+with one command. Give the second take a new start after a cut. Each WAV plays
+both sides, with space in the review file for the listener's decision.
 Both files must decode in the browser, each at most five minutes and 32 MiB.
 Time a second correction against [Pozotron's pickup packets](https://support.pozotron.com/helpcenter/what-is-my-best-pricing-plan-as-a-pozotron-user?hsLang=en).
 Drop it if extracting clips costs more time than the listener saves.

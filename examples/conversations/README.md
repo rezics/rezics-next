@@ -207,3 +207,28 @@ With no configured origin, only local import, projection and text export are ava
 also permits private reads and preview. Grant `draft` to save, append or update drafts, and `publish` to allow publication
 and withdrawal. A grant controls which tools the caller can invoke during that session. Use the least authority
 needed and keep publication disabled until the intended recipient and content are authorized.
+
+## Prepare an AI use appendix
+
+For a course that permits selected excerpts, use one reviewed native Conversation or an
+array of them. Choose the conversation by its one-based position and list every included
+message ID. A question is included only if you name it. Use the [fictional assignment](../opportunities/assignment.json)
+to practise keeping the second reply in the second conversation and omitting the question in the third.
+
+```sh
+mkdir -p .temp
+bun --no-env-file examples/conversations/appendix.ts examples/opportunities/assignment.json 2 m1,m3 .temp/chart
+bun --no-env-file examples/conversations/appendix.ts examples/opportunities/assignment.json 3 m2 .temp/cause
+```
+
+Each [run](appendix.ts) needs a new folder. It writes one uniquely named English TXT
+and an [AI use table](../opportunities/ai-use.research-table.json) with one locator per agent
+answer. Check Answer #2 with Prompt #1 in the first file and Answer #1 with an unavailable
+prompt in the second. Pairing uses the same parent path as **Choose exchanges**. Filenames
+and positions refer to the excerpt, never the original message IDs.
+
+Inspect every selected line for personal material, including pasted context. This command
+uses the input file directly. Unsaved Web redactions are absent. Open the generated
+`ai-use.research-table.json` in a temporary Research table. Add the tool, date, purpose,
+decision and revisions yourself. Keep the original records for course requirements beyond
+a selected excerpt. Use up to 200 answers per table and 8 MiB of source JSON.

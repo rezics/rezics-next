@@ -205,11 +205,15 @@ async function originalFolder(source: LibrarySource, folder: string) {
   if (anchor !== source.anchor) throw new Error('Choose the original folder for this source.');
   return root;
 }
-function selected(source: LibrarySource, path: string) {
-  libraryPath(path);
-  const file = source.files.find((row) => row.path === path);
-  if (!file) throw new Error('File missing from this source. Refresh and review again.');
-  return file;
+function selected(source: LibrarySource, paths: readonly string[]) {
+  const wanted = new Set(paths.map(libraryPath));
+  const matches = new Map<string, LibraryFile>();
+  for (const file of source.files) {
+    if (wanted.has(file.path)) matches.set(file.path, file);
+    if (matches.size === wanted.size) break;
+  }
+  if (matches.size !== wanted.size) throw new Error('File missing from this source. Refresh and review again.');
+  return paths.map((path) => matches.get(path)!);
 }
 
 export async function verifyLibrarySelection(source: LibrarySource, folder: string, paths: readonly string[]) {
@@ -217,8 +221,8 @@ export async function verifyLibrarySelection(source: LibrarySource, folder: stri
     throw new Error('Choose 1 to 2048 distinct local files.');
   const root = await originalFolder(source, folder);
   const files = [];
-  for (const path of paths) {
-    const pin = selected(source, path);
+  for (const pin of selected(source, paths)) {
+    const { path } = pin;
     const { sha256 } = await readBytes(join(root, path), pin.stamp, pin.size);
     if (sha256 !== pin.sha256) throw new LibraryScanInterrupted();
     files.push({ path, sha256, size: pin.size });
@@ -237,8 +241,8 @@ export async function draftLibrarySelection(
   const root = await originalFolder(source, folder);
   const files: IntakeFile[] = [];
   let total = 0;
-  for (const path of paths) {
-    const pin = selected(source, path);
+  for (const pin of selected(source, paths)) {
+    const { path } = pin;
     if (pin.size > intakeLimits.perFile || (total += pin.size) > intakeLimits.total)
       throw new Error('Selection exceeds intake limits.');
     const { bytes, sha256 } = await readBytes(join(root, path), pin.stamp, pin.size, { buffer: true });
@@ -257,7 +261,7 @@ export async function stageLibraryFile(
   output: string,
 ) {
   const root = await originalFolder(source, folder);
-  const file = selected(source, path);
+  const file = selected(source, [path])[0]!;
   if (file.sha256 !== sha256) throw new Error('Review the current digest before copying.');
   const target = resolve(output);
   outsideFolder(target, root);

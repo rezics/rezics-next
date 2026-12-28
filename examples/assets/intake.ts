@@ -3,6 +3,9 @@ import { constants } from 'node:fs';
 import { lstat, open, realpath, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { compareDelivery, compareStl } from './delivery.ts';
+import { read } from './project-read.ts';
+import { selection } from './selection.ts';
 import { checkedIntake } from './intake-review.ts';
 import { readProfile } from '../../apps/web/src/features/asset-tools/particles/profile.ts';
 import { draftAssetIntake, intakeLimits, intakePath, type IntakeFile } from '../../packages/distribution/src/intake.ts';
@@ -48,6 +51,10 @@ async function main() {
       root: string,
       file: { ...string, multiple: true },
       version: string,
+      manifest: string,
+      against: string,
+      'compare-stl': { type: 'boolean' },
+      'fail-on-issues': { type: 'boolean' },
       pack: string,
       'public-base': string,
       images: string,
@@ -56,9 +63,10 @@ async function main() {
     },
   });
   const { root, file, version, pack, images, output } = values;
-  if (!root || !file || !version)
-    throw new Error('Use --root DIR --version VERSION --file PATH. Repeat --file for related files.');
-  if (values.sha256 !== undefined && (file.length !== 1 || !/^[a-f0-9]{64}$/.test(values.sha256)))
+  if (!root || !version)
+    throw new Error('Use --root DIR --version VERSION with --manifest LIST.json or repeated --file PATH.');
+  const paths = await selection(file, values.manifest);
+  if (values.sha256 !== undefined && (paths.length !== 1 || !/^[a-f0-9]{64}$/.test(values.sha256)))
     throw new Error('Use --sha256 with one file and its reviewed lowercase SHA-256 digest.');
   if (
     images !== undefined &&
@@ -69,7 +77,7 @@ async function main() {
     images !== 'icon'
   )
     throw new Error('Choose art, texture, sprite, ui or icon for --images.');
-  const files = await select(root, file);
+  const files = await select(root, paths);
   const result = await draftAssetIntake(files, {
     version,
     pack,
@@ -79,8 +87,14 @@ async function main() {
   });
   if (values.sha256 !== undefined && result.files[0]?.sha256 !== values.sha256)
     throw new Error('The selected file differs from the reviewed export.');
-  const review = JSON.stringify(checkedIntake(result), null, 2) + '\n';
+  const report = {
+    ...checkedIntake(result),
+    ...(values.against !== undefined && { comparison: await compareDelivery(await read(values.against), result) }),
+    ...(values['compare-stl'] && { stl: compareStl(files) }),
+  };
+  const review = JSON.stringify(report, null, 2) + '\n';
   if (output === undefined) process.stdout.write(review);
   else await writeFile(output, review, { flag: 'wx', mode: 0o600 });
+  if (values['fail-on-issues'] && (result.issues.length || report.comparison?.updates.length)) process.exitCode = 2;
 }
 await main();

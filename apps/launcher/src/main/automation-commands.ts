@@ -14,6 +14,7 @@ import type {
   PluginAutomationHandlers,
 } from './automation-types';
 import { automationError } from './automation-types';
+import { installationReview } from './installation-review';
 import { agentCommands } from './agent-commands';
 import { catalogCommands } from './catalog-automation';
 import { workbenchCommands } from './workbench-automation';
@@ -87,6 +88,7 @@ const pluginCommands = {
 type PluginCommand = { [Id in BundledPluginId]: BundledHostCommand<Id> }[BundledPluginId];
 type AutomationCommand =
   | keyof typeof hostCommands
+  | keyof typeof installationReview
   | keyof typeof agentCommands
   | keyof typeof catalogCommands
   | keyof typeof workbenchCommands
@@ -102,6 +104,7 @@ function register(name: string, entry: RegisteredCommand) {
 
 for (const [name, declaration] of Object.entries(hostCommands)) register(name, { declaration });
 for (const [name, { run, ...declaration }] of [
+  ...Object.entries(installationReview),
   ...Object.entries(agentCommands),
   ...Object.entries(catalogCommands),
   ...Object.entries(workbenchCommands),
@@ -335,13 +338,16 @@ export async function runAutomation(
       const fields = record(argument);
       const instanceId = text(fields.instanceId);
       const snapshotId = text(fields.snapshotId);
-      await core.restoreSnapshot(
+      const { recoverySnapshotId } = await core.restoreSnapshot(
         instanceId,
         snapshotId,
         minecraftRestoreConfirmation(fields.confirmation),
         saveRestoreReview(fields.review),
       );
-      return { value: { status: 'restored', instanceId, snapshotId }, saveHistoryChanged: instanceId };
+      return {
+        value: { status: 'restored', instanceId, snapshotId, recoverySnapshotId },
+        saveHistoryChanged: instanceId,
+      };
     }
   }
   throw new Error('This Launcher command is unavailable.');

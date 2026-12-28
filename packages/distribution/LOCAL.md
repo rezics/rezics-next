@@ -168,3 +168,33 @@ and 256 projects in a 64 MiB index. One source admits up to 100,000 visited entr
 levels, 128 GiB of recognized files and 2 GiB per file. A tracked project may have 4,096 distinct
 pins. A local selection accepts 2,048 paths. The lower [intake limits](INTAKE.md#reuse-the-reader)
 apply to drafts. A failed or incomplete scan never replaces the saved index.
+
+## Record a release or episode
+
+After **sync**, choose the final approved files. The `record` command verifies each
+selected path against the registered folder, captures a project in a new private file
+and tracks that project in the index. Use one unique project name per release or episode.
+
+```sh
+bun --no-env-file examples/assets/library.ts record --library "$INDEX" --source studio --root "$ART" \
+  --file studio-bells.wav --name release-1 --output .temp/release-1.json
+bun --no-env-file examples/assets/library.ts record --library "$INDEX" --source studio --root "$ART" \
+  --manifest fonts.json --name episode-3 --output .temp/episode-3.json
+bun --no-env-file examples/assets/library.ts sync --library "$INDEX" --source studio --root "$ART" --full
+bun --no-env-file examples/assets/library.ts find --library "$INDEX" --kind audio --query vocal --unused
+```
+
+Use a trusted [file list](INTAKE.md#recheck-a-delivery) such as `["titles.ttf","dialogue.otf"]`
+instead of repeated `--file` arguments for `record`, `pins` or `draft`. The respective
+selection limits still apply. With two files near the end of a large index, a separate
+search for each path would scan that source twice. One pass now resolves all requested
+paths in input order with at most 2,048 retained pins. Selected bytes are verified as before.
+The snapshot is saved first. If the index changed, review
+that file and retry with `track`. Use the existing replacement procedure to revise a name.
+
+Each sync lists `affectedProjects` once per project with a changed or removed old pin,
+including changes beyond the 100 examples. It excludes unique unchanged relocations.
+The list is conservative when mirrors remain or moves are ambiguous. The extra scan
+visits the existing change records and their project matches, retaining at most 256
+names. Re-render affected scenes separately. Unused audio omits identical renamed
+copies, while a fresh render can escape the filter.
