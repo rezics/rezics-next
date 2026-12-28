@@ -32,14 +32,72 @@ export function isFicSource(value: string): boolean {
 }
 
 /** Public author notices are separate from readers' private bookmarks. Each edition needs its own review. */
-export type FicSourceNotice = { source: string; postId: string; threadId: string; revisionId: string };
-const notices: readonly FicSourceNotice[] = [];
+export type FicSourceNotice = {
+  source: string;
+  authorId: string;
+  postId: string;
+  threadId: string;
+  revisionId: string;
+};
+const routed = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-export function ficSourceNotice(link: string): FicSourceNotice | undefined {
-  if (isFicSource(link)) return notices.find(({ source }) => source === link);
+/** A small, operator-reviewed pilot. A bad binding cannot silently approve a prefix or part of a batch.
+ * Dropping a row suspends that edition. Removing a host stops every destination on it. */
+export function reviewedFicSources(raw: unknown): readonly FicSourceNotice[] {
+  if (typeof raw !== 'string' || !raw || raw.length > 32768) return [];
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      Object.keys(data).length !== 2 ||
+      !('hosts' in data) ||
+      !('notices' in data)
+    )
+      return [];
+    if (
+      !Array.isArray(data.hosts) ||
+      !Array.isArray(data.notices) ||
+      data.hosts.length > 32 ||
+      data.notices.length > 64
+    )
+      return [];
+    const hosts = new Set<string>();
+    for (const host of data.hosts) {
+      if (
+        typeof host !== 'string' ||
+        hosts.has(host) ||
+        !isFicSource('https://' + host + '/work') ||
+        new URL('https://' + host).hostname !== host
+      )
+        return [];
+      hosts.add(host);
+    }
+    const known = new Set<string>();
+    const notices: FicSourceNotice[] = [];
+    for (const item of data.notices) {
+      if (
+        !item ||
+        typeof item !== 'object' ||
+        Object.keys(item).length !== 5 ||
+        typeof item.source !== 'string' ||
+        !isFicSource(item.source) ||
+        known.has(item.source) ||
+        ![item.authorId, item.threadId, item.postId, item.revisionId].every(
+          (id) => typeof id === 'string' && routed.test(id),
+        )
+      )
+        return [];
+      known.add(item.source);
+      if (hosts.has(new URL(item.source).hostname)) notices.push(item);
+    }
+    return notices;
+  } catch {
+    return [];
+  }
 }
 
 /** Admission alone never establishes access to a notice or its current revision. */
-export function isSharedFicSource(value: string): boolean {
-  return ficSourceNotice(value) !== undefined;
+export function ficSourceNotice(link: string, binding: unknown): FicSourceNotice | undefined {
+  if (isFicSource(link)) return reviewedFicSources(binding).find(({ source }) => source === link);
 }

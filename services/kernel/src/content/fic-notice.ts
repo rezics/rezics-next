@@ -9,7 +9,7 @@ export async function checkFicNotice(
   context: ReadContext,
   input: { source: string; sourceNotice: { postId: string; revisionId: string } },
 ): Promise<boolean> {
-  const notice = ficSourceNotice(input.source);
+  const notice = ficSourceNotice(input.source, process.env.REZICS_FIC_NOTICES);
   if (!notice || notice.postId !== input.sourceNotice.postId || notice.revisionId !== input.sourceNotice.revisionId) {
     return false;
   }
@@ -21,6 +21,10 @@ export async function checkFicNotice(
     !!head.value &&
     !head.value.isReply &&
     !head.value.publishedByDelegate &&
+    head.value.visibility === 'published' &&
+    head.value.authorId === notice.authorId &&
+    head.value.threadId === notice.threadId &&
+    head.value.id === notice.postId &&
     head.value.kind === 'discussion' &&
     head.value.revisionId === notice.revisionId
   );
