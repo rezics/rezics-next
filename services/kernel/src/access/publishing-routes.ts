@@ -1,6 +1,7 @@
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
+import { memoizedValue } from '../memoized.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import {
   idempotencyKeyOf,
@@ -22,8 +23,6 @@ const collection = '/v1/accounts/:accountId/publishing-grants';
 const entry = `${collection}/:grantId` as const;
 const closed = { additionalProperties: false } as const;
 const id = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' });
-const account = strict(t.Object({ accountId: id }, closed));
-const reference = strict(t.Object({ accountId: id, grantId: id }, closed));
 const pairing = t.String({ pattern: '^[A-Za-z0-9_-]{43}$' });
 const fields = {
   recipient: t.Union([
@@ -50,8 +49,17 @@ const grant = t.Object(
   closed,
 );
 const envelope = t.Object({ grant }, closed);
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
-const sessionHeader = { [SESSION_HEADER]: t.String() };
+
+function publishingSchemas() {
+  return memoizedValue(publishingSchemas, () => {
+    const account = strict(t.Object({ accountId: id }, closed));
+    const reference = strict(t.Object({ accountId: id, grantId: id }, closed));
+    const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
+    const sessionHeader = { [SESSION_HEADER]: t.String() };
+    return { account, reference, headers, sessionHeader };
+  });
+}
+
 function detail(verb: string, action: 'read' | 'manage' | 'claim') {
   return {
     operationId: `publishing_grant.${verb}`,
@@ -74,6 +82,7 @@ type Config = { pool: Pool; access(): Access; clock(): Date };
 type Context = { job: JobContext; admission: Admission; actor: Actor; set: { headers: Record<string, unknown> } };
 
 export function publishingRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const { account, reference, headers, sessionHeader } = publishingSchemas();
   const failures = {
     400: problemSchema('invalid_request'),
     401: problemSchema('authentication_required', 'invalid_credentials'),
