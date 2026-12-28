@@ -4,33 +4,10 @@ import { DocumentBody } from '@rezics/editor/reader';
 import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { PassageNavigation } from './passage-navigation.tsx';
 import { indexHeadings, type Heading } from './outline-index.ts';
-import { fullPreview } from './markdown-buffer.ts';
+import { excerpt } from './preview-excerpt.ts';
 import type { PreviewPosition } from './manuscript-navigation.ts';
 
 export type PreviewTarget = { doc: Text; heading: Heading; levels: string } | { doc: Text; position: PreviewPosition };
-
-// Bound both the number of blocks mounted and the cost of a single huge line.
-// The excerpt is a reading aid only. File commands always use the full buffer.
-const maxLines = 500;
-const maxChars = 64_000;
-
-function excerpt(doc: Text, at: number, previous: boolean) {
-  if (fullPreview(doc)) return { from: 0, to: doc.length };
-  if ((previous && at > 0) || at === doc.length) {
-    const first = Math.max(1, doc.lineAt(at).number - maxLines);
-    const start = Math.max(doc.line(first).from, at - maxChars);
-    const line = doc.lineAt(start);
-    const from = start > line.from && line.to + 1 < at ? line.to + 1 : start;
-    return { from, to: at };
-  }
-  const from = at;
-  const line = doc.lineAt(from).number;
-  let to = Math.min(doc.length, from + maxChars);
-  if (line + maxLines <= doc.lines) to = Math.min(to, doc.line(line + maxLines).from);
-  const boundary = doc.lineAt(to).from;
-  if (to < doc.length && boundary > from) to = boundary;
-  return { from, to };
-}
 
 function project(source: string, visit: number) {
   try {
@@ -65,8 +42,13 @@ function project(source: string, visit: number) {
     let aligned: Heading[] | undefined;
     function headings() {
       if (!aligned) {
-        const index = indexHeadings(source);
-        aligned = index.previewLevels === levels ? index.headings.filter((item) => item.previewIndex >= 0) : [];
+        try {
+          const index = indexHeadings(source);
+          aligned = index.previewLevels === levels ? index.headings.filter((item) => item.previewIndex >= 0) : [];
+        } catch {
+          // A readable projection can still lack a reliable source map.
+          aligned = [];
+        }
       }
       return aligned;
     }

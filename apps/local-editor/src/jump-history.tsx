@@ -3,19 +3,22 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowLeft, ArrowRight, Eye, Pencil, X } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { excerpt } from './preview-excerpt.ts';
 import { useManuscriptList } from './manuscript-list.ts';
 import type { ManuscriptNavigation, Place } from './manuscript-navigation.ts';
 
 // Derive labels only while the dialog is open. Take a short window even
 // when a writer selected an entire chapter or pasted one very long line.
 function describe(doc: Text, { selection, preview }: Place) {
-  const at = preview?.heading ?? preview?.at ?? selection.main.from;
+  const page = preview && excerpt(doc, preview.at, preview.previous);
+  const partial = page && (page.from !== 0 || page.to !== doc.length);
+  const at = partial ? page.from : (preview?.heading ?? preview?.at ?? selection.main.from);
   const line = doc.lineAt(at);
   const end = preview ? at : Math.min(selection.main.to, at + 64);
-  const from = Math.max(line.from, at - 24);
+  const from = partial ? at : Math.max(line.from, at - 24);
   const context = preview && line.number < doc.lines ? doc.line(line.number + 1).to : line.to;
-  const to = Math.min(Math.max(context, end), end + 80);
+  const to = Math.min(Math.max(context, end), end + 80, page?.to ?? doc.length);
   const before = doc.sliceString(from, at).replace(/^[\uDC00-\uDFFF]/, '');
   const marked = doc.sliceString(at, end).replace(/[\uD800-\uDBFF]$/, '');
   const after = doc
@@ -23,7 +26,11 @@ function describe(doc: Text, { selection, preview }: Place) {
     .replace(/[\uD800-\uDBFF]$/, '')
     .replace(/\n/g, ' ');
   const mode = preview ? 'Preview' : 'Source';
-  const location = 'Line ' + line.number + (at > line.from ? ' · Col ' + (at - line.from + 1) : '');
+  const lastLine = partial ? doc.lineAt(page.to - 1).number : line.number;
+  const location =
+    lastLine === line.number
+      ? 'Line ' + line.number + (at > line.from ? ' · Col ' + (at - line.from + 1) : '')
+      : 'Lines ' + line.number + '–' + lastLine;
   const text = before + marked + after;
   return { before, marked, after, mode, location, search: (mode + ' ' + location + ' ' + text).toLowerCase() };
 }
@@ -64,6 +71,22 @@ export function JumpHistory({
     pageSize: 5,
     onEnter: () => jump(active),
   });
+
+  // The selected stop can fall below the viewport when the window shrinks.
+  const observeList = useCallback(
+    (items: HTMLOListElement) => {
+      list.current = items;
+      const resize = new ResizeObserver(() => {
+        items.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      });
+      resize.observe(items);
+      return () => {
+        resize.disconnect();
+        list.current = null;
+      };
+    },
+    [list],
+  );
 
   return (
     <Dialog
@@ -108,7 +131,7 @@ export function JumpHistory({
               }}
             />
             {matches.length ? (
-              <ol ref={list} className="min-h-0 overflow-auto overscroll-contain">
+              <ol ref={observeList} className="min-h-0 overflow-auto overscroll-contain [overflow-anchor:none]">
                 {matches.map(({ direction, steps, mode, location, before, marked, after }, index) => {
                   const Arrow = direction === 'back' ? ArrowLeft : ArrowRight;
                   const View = mode === 'Preview' ? Eye : Pencil;
@@ -116,13 +139,13 @@ export function JumpHistory({
                     <li key={direction + steps}>
                       <Button
                         variant="ghost"
-                        className="ui-control grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-start font-normal ring-inset aria-current:bg-muted"
+                        className="ui-control relative grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-start font-normal ring-inset aria-current:bg-muted"
                         tabIndex={active === index ? 0 : -1}
                         aria-current={active === index || undefined}
                         onFocus={() => setActive(index)}
                         onClick={() => jump(index)}
                       >
-                        <span className="row-span-2 flex items-center gap-1 text-muted-foreground tabular-nums">
+                        <span className="row-span-2 flex w-10 items-center gap-1 text-muted-foreground tabular-nums">
                           <Arrow aria-hidden />
                           <span className="sr-only">{direction}</span>
                           {steps}
@@ -130,6 +153,9 @@ export function JumpHistory({
                         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                           <View aria-hidden className="size-3.5" />
                           {mode}
+                          {matches[index] === stops[0] && (
+                            <span className="font-semibold text-foreground">· Return</span>
+                          )}
                           <span className="ms-auto tabular-nums">{location}</span>
                         </span>
                         <bdi className="block truncate">
@@ -148,7 +174,10 @@ export function JumpHistory({
               </p>
             )}
             <p className="shrink-0 text-xs text-muted-foreground" role="status">
-              {matches.length} of {stops.length} · ↑ ↓ to choose · Enter to jump
+              {query.trim()
+                ? matches.length + ' of ' + stops.length
+                : stops.length + (stops.length === 1 ? ' place' : ' places')}{' '}
+              · ↑ ↓ to choose · Enter to jump
             </p>
           </>
         ) : (
