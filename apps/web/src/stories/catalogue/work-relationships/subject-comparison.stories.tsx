@@ -15,6 +15,8 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import { classifySubjectInput } from '../../../subject/pasted-reference';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareChapterPlans } from '../../../kernel/fake/a-chapter-plans';
 import { interruptEditionContents } from '../../../kernel/fake/chapter-search';
 import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { longSerial, prepareLongSerial } from '../../../kernel/fixtures/classic-books';
@@ -382,6 +384,7 @@ function editionContents(prepare: () => () => void, visitor: 'Signed Out' | 'Sig
   return (
     <PageStory
       visitor={visitor}
+      {...(visitor === 'Signed In' && { accountId: catalogueContributor, credentialMode: 'session' as const })}
       onReady={observeVisit}
       prepareFixture={prepare}
       audienceFixture="classic"
@@ -409,9 +412,49 @@ export const EditionContents: Story = {
   render: () => editionContents(prepareClassicBookFixture),
 };
 
+function prepareComparisonPlan() {
+  const requests = prepareStoryServerRequests();
+  const close = prepareClassicBookFixture();
+  const plans = prepareChapterPlans();
+  return () => {
+    plans();
+    close();
+    requests();
+  };
+}
+
 export const ChapterSelection: Story = {
   name: 'Translations · compare one chapter with both entries numbered 3 as a member',
-  render: () => editionContents(prepareClassicBookFixture, 'Signed In'),
+  render: () => editionContents(prepareComparisonPlan, 'Signed In'),
+};
+
+// Read the directory, the active pair and then the full group before the next request changes.
+function planInterruption(withdrawn: boolean) {
+  return () => {
+    const close = prepareComparisonPlan();
+    const release = interruptEditionContents(
+      longSerial.revised,
+      3,
+      withdrawn ? longSerial.membership(2013) : undefined,
+    );
+    return () => {
+      release();
+      close();
+    };
+  };
+}
+
+const interruptedPlan = planInterruption(false);
+const withdrawnInterlude = planInterruption(true);
+
+export const InterruptedPlan: Story = {
+  name: 'Reading plan · retry after returning to all three entries',
+  render: () => editionContents(interruptedPlan),
+};
+
+export const WithdrawnInterlude: Story = {
+  name: 'Reading plan · the second 3 disappears on save',
+  render: () => editionContents(withdrawnInterlude, 'Signed In'),
 };
 
 export const InterruptedEdition: Story = {

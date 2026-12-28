@@ -121,11 +121,12 @@ async function records(id: string, query: ChapterQuery, request: Request) {
   return matches;
 }
 
-let interrupted: string | undefined;
-export function interruptEditionContents(id: string) {
-  interrupted = id;
+let interrupted: { id: string; after: number; hide?: string | undefined } | undefined;
+export function interruptEditionContents(id: string, after = 0, hide?: string) {
+  const visit = { id, after, hide };
+  interrupted = visit;
   return () => {
-    interrupted = undefined;
+    if (interrupted === visit) interrupted = undefined;
   };
 }
 
@@ -136,9 +137,16 @@ export const routes: FakeRoute[] = [
     story: async ({ request, match }) => {
       const id = match![1]!;
       const query = (await request.json()) as ChapterQuery | ChapterFacetQuery;
-      if (id === interrupted && query.scope.kind === 'catalogue' && !('facets' in query)) {
+      let hidden: string | undefined;
+      if (
+        interrupted?.id === id &&
+        query.scope.kind === 'catalogue' &&
+        !('facets' in query) &&
+        interrupted.after-- === 0
+      ) {
+        hidden = interrupted.hide;
         interrupted = undefined;
-        return { status: 503, code: 'index_not_ready' };
+        if (!hidden) return { status: 503, code: 'index_not_ready' };
       }
       // Sparse tag searches exercise the same explicit continuation as native index preparation.
       if (!('facets' in query) && id === longSerial.id && query.filter) {
@@ -168,7 +176,11 @@ export const routes: FakeRoute[] = [
             return { property, ...slice(options, cursor, size) };
           }),
         };
-      const { items, next } = slice(rows, query.cursor, query.limit);
+      const { items, next } = slice(
+        hidden ? rows.filter(({ placement }) => placement.statement !== hidden) : rows,
+        query.cursor,
+        query.limit,
+      );
       const keys = items.flatMap(({ matched }) => [
         ...matched.characters,
         ...matched.tags,
