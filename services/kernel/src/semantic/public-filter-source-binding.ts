@@ -161,10 +161,14 @@ import type {
   RankedBookPitOwner,
 } from './source-binding-port.ts';
 import {
-  DISCOVERY_BOOK_RANK_CLAIM_KEYS,
-  DISCOVERY_BOOK_RANK_CUT_KEYS,
+  analyzedBookPitClaim,
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
-} from './source-binding-port.ts';
+  openRankedBookPitClaim,
+  openScopedBookPitClaim,
+  scopedBookRankClaimKeys,
+  scopedBookRankClaimPoints,
+} from './public-filter-book-rank-claim.ts';
+export { openRankedBookPitClaim, openScopedBookPitClaim };
 import { sourceBindingApplication } from './source-binding-application.ts';
 import {
   hasPublicFilterMeaningShape,
@@ -845,27 +849,9 @@ export type FreshPitBookAdoption = Readonly<{
     plan: NamedBookPagePlan,
   ): Promise<PrivacyReductionObservation>;
 }>;
-/** Lock the exact unissued claim before classifying its current Book rank proof. */
-const bookRankClaimPoints = 6 + DISCOVERY_BOOK_RANK_CUT_KEYS;
-const scopedBookRankClaimPoints = bookRankClaimPoints + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
-const scopedBookRankClaimKeys = DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
 // An active Book attachment can spend the named proof before trying mixed coverage.
 const bookAttachPoints = 50;
 const bookAttachKeys = 70;
-function rankedBookPitClaim(scoped: boolean, analyzed = false) {
-  return {
-    name: analyzed
-      ? 'semantic_open_analyzed_book_pit_claim_v1'
-      : scoped
-        ? 'semantic_open_scoped_book_pit_claim_v3'
-        : 'semantic_open_ranked_book_pit_claim_v2',
-    text: `/* semantic.native-keyed:${scoped ? scopedBookRankClaimPoints : bookRankClaimPoints}:${scoped ? scopedBookRankClaimKeys : DISCOVERY_BOOK_RANK_CLAIM_KEYS}:1 */
-      SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,${scoped}${analyzed ? ',$8::jsonb' : ''})`,
-  };
-}
-export const openRankedBookPitClaim = rankedBookPitClaim(false);
-export const openScopedBookPitClaim = rankedBookPitClaim(true);
-const analyzedBookPitClaim = rankedBookPitClaim(true, true);
 export type NativePublicFilterPreparation =
   | (Extract<PublicSourceBootstrapResult, { status: 'begun' }> & {
       enrollmentAdvanced?: true;
