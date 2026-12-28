@@ -9,7 +9,7 @@ import { realmPresentation } from '../community/presentation.ts';
 import { readRealmMemberCount } from '../community/member-count-read.ts';
 import type { CommunityPresentation } from './community-presentation-model.ts';
 import type { ReadContext } from './model.ts';
-import { readRealmPresentationHeads } from './realm-presentation-heads.ts';
+import { readRealmPresentationHeads } from '../community/active-realm-head.ts';
 import memberships from './community-presentation-membership.sql';
 import bans from './ban-current-many-batch.sql';
 
@@ -22,7 +22,6 @@ export type CommunityPresentationDependencies = Readonly<{
 export const none = { state: 'none', value: null } as const;
 export const unavailable = { state: 'unavailable', value: null } as const;
 export const unknownMembers = { state: 'unknown', count: null, version: null } as const;
-const keys = (ids: readonly string[]) => JSON.stringify([...new Set(ids)].map((id) => ({ route: routeOf(id), id })));
 
 function isSettledServerError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
@@ -66,7 +65,8 @@ export function prepareCommunityPresentationRound(
         const client = connection as AccessClient;
         const time = await mintReadTime(client, deps.clock);
         const at = authoritativeTimeValue(time);
-        const realms = await readRealmPresentationHeads(client, { keys: keys(ids) });
+        const keys = [...new Set(ids)].map((id) => ({ route: routeOf(id), id }));
+        const realms = await readRealmPresentationHeads(client, keys);
         const partitionIds = [...new Set(ids.map((id) => partitionOf(routeOf(id)!)))];
         const partitions = await readPartitions(client, partitionIds);
         if (partitions.length !== partitionIds.length || partitions.some((p) => p.writeState === 'moved'))
@@ -103,7 +103,7 @@ export function prepareCommunityPresentationRound(
         const currentMemberships =
           includeJoin && context.actor.kind === 'account'
             ? await memberships.run(client, {
-                keys: keys(ids),
+                keys: JSON.stringify(keys),
                 account_id: context.actor.accountId,
                 at,
               })

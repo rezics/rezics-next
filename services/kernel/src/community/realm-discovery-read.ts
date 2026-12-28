@@ -5,7 +5,7 @@ import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 import type { ReadDecisions } from '../request/access.ts';
-import { readRealmPresentationHeads } from '../content/realm-presentation-heads.ts';
+import { readRealmPresentationHeads } from './active-realm-head.ts';
 import { discoveryDescription } from './contract/index.ts';
 import { readRealmDiscoveryGate } from './discovery-source.ts';
 import { realmPresentation } from './presentation.ts';
@@ -88,7 +88,7 @@ export async function realmDiscoveryRound(
     if (!requested.length) return { position: anchor.position, cards, next };
     const time = await mintReadTime(client, deps.clock);
     const at = authoritativeTimeValue(time);
-    const realms = await readRealmPresentationHeads(client, { keys: JSON.stringify(requested) });
+    const realms = await readRealmPresentationHeads(client, requested);
     const allowed = await decisions.decide(
       client,
       {

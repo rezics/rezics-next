@@ -5,7 +5,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../../../search/catalogue-page-navigation';
-import { DocumentMenu } from '../../../document-menu';
+import { DocumentMenu } from '../../../../features/document-menu';
 import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import type { ReadingDaysApi } from './day-api';
 

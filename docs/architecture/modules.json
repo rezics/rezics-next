@@ -958,7 +958,6 @@
         "services/kernel/src/content/read-cover-reference.sql",
         "services/kernel/src/content/read-source-fences.sql",
         "services/kernel/src/content/realm-community.ts",
-        "services/kernel/src/content/realm-presentation-heads.ts",
         "services/kernel/src/content/source-fences.ts"
       ],
       "allowedDependencies": [
@@ -4081,7 +4080,9 @@
         "apps/web/src/shell/collection-presentation.tsx",
         "apps/web/src/session/auth-page-routes.ts",
         "apps/web/src/session/csrf.ts",
+        "apps/web/src/features/anchored-disclosure.tsx",
         "apps/web/src/features/count.ts",
+        "apps/web/src/features/document-menu.tsx",
         "apps/web/src/report/contract/contribution-actions.ts",
         "apps/web/src/report/submission.tsx",
         "apps/web/src/report/verification-config.ts",
