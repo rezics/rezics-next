@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 import { quantityPresentation } from '../src/subject/quantity-presentation';
 import { GREGORIAN_CALENDAR, JULIAN_CALENDAR, timePresentation } from '../src/subject/time-presentation';
 

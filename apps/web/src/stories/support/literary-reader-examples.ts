@@ -18,7 +18,7 @@ export const literaryWorkExample = {
 
 import type { SelectedContext } from '@rezics/composition';
 import type { Release, ReleasedRelationDirectionResult } from '@rezics/definitions';
-import type { Subject, Related } from '../../subject/types';
+import type { Subject, Related } from '../../subject/read-contract';
 import type { ProfileRelationWindow } from '../../features/pages/views';
 import type { Stmt } from '../../features/pages/shared';
 import recorded from '../../kernel/recorded/definitions-release.json';

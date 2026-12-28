@@ -4,7 +4,7 @@ import type { PagePaths } from '../shell/head';
 import { m } from '../paraglide/messages.js';
 import { locales, type Locale } from '../paraglide/runtime.js';
 import { originalLanguage } from './language';
-import type { Subject } from './types';
+import type { Subject } from './read-contract';
 import { accountHref, subjectHref } from './subject-href';
 export {
   accountHref,

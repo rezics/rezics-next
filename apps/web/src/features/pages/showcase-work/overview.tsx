@@ -6,7 +6,7 @@ import { selectWorkFranchiseRegion, type WorkFranchiseSelection } from './select
 import { pickText } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
-import type { Related, Subject } from '../../../subject/types';
+import type { Related, Subject } from '../../../subject/read-contract';
 import type { RelationDefinition } from '../../../subject/relations';
 import { PlainLink, spoilerLevel, type PageLink } from '../shared';
 import { SpoilerBlur } from '../values';

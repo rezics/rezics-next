@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { Subject } from '../../../subject/types';
+import type { Subject } from '../../../subject/read-contract';
 import { workNames } from '../../../features/catalogue/work-names/model';
 import { WorkNamesView } from '../../../features/catalogue/work-names/view';
 import { locales } from '../../../paraglide/runtime';

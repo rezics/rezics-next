@@ -5,7 +5,7 @@ import { act, createElement as h } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { SubjectPageData } from '../src/features/pages/subject';
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 import type { OverviewValue } from '../src/features/pages/overview';
 import type { ProfileRelationWindow } from '../src/features/pages/views';
 import { workFranchiseGroups } from '../src/features/pages/showcase-work/model';

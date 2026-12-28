@@ -16,7 +16,7 @@ import { AppShell } from '../../shell/app-shell';
 import { PatternStory } from '../page';
 import { getLocale } from '../../paraglide/runtime.js';
 import { defaultReader } from '../../subject/reader';
-import type { Related } from '../../subject/types';
+import type { Related } from '../../subject/read-contract';
 import { PageStory } from '../page';
 import { musicLookup } from '../support/subject-lookup';
 

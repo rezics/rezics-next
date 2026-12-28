@@ -13,7 +13,7 @@ import {
   summaryReadingReturn,
   subjectVisitReturn,
 } from '../src/features/pages/subject-visit-navigation';
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 
 const subjectId = '00000000-0000-4000-8000-000000000001';
 const digest = 'a'.repeat(64);
