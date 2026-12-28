@@ -1,0 +1,167 @@
+import { ReadingPlanSchema, readingLanguageSchema } from '@rezics/operations/reading-choice';
+import { Type as t, type Static } from 'typebox';
+import { Value } from 'typebox/value';
+import type { KernelClient } from './index.ts';
+import { readNextPage } from './read-next.ts';
+import { readBookCandidates, readBookShelf, readSelectedBooks, type BookShelfPage } from './reading-shelf.ts';
+import { isPlatformClosedError } from './platform-closed.ts';
+import { readReadingSignals, ReadingSignalsError } from './reading-signals.ts';
+import {
+  ChoiceSourceError,
+  ChoiceSourceSchema,
+  projectChoiceBook,
+  readChoiceSource,
+  type ChoiceSourcePage,
+} from './reading-sources.ts';
+import { assessReadingChoice, type ChoiceEvidence, type Criterion } from './reading-match.ts';
+
+export {
+  ChoiceSourceError,
+  ChoiceSourceSchema,
+  readChoiceSource,
+  type ChoiceBook,
+  type ChoiceSource,
+} from './reading-sources.ts';
+export {
+  readReadingTaste,
+  readReadingTastePage,
+  mergeReadingTaste,
+  finishReadingTaste,
+  walkReadingTaste,
+  type ReadingTaste,
+  type ReadingTasteAccumulator,
+  type ReadingTastePage,
+} from './reading-taste.ts';
+export {
+  assessReadingChoice,
+  shortlist,
+  previewFacts,
+  type ChoiceEvidence,
+  type ChoiceAssessment,
+  type Criterion,
+} from './reading-match.ts';
+
+const closed = { additionalProperties: false } as const;
+const personalSource = t.Object(
+  { kind: t.Union([t.Literal('shelf'), t.Literal('planned'), t.Literal('owned'), t.Literal('next')]) },
+  closed,
+);
+export const ReadingSourceSchema = t.Union([ChoiceSourceSchema, personalSource]);
+export type ReadingSource = Static<typeof ReadingSourceSchema>;
+export const ReadingSelectionSchema = t.Object(
+  {
+    source: ReadingSourceSchema,
+    plan: ReadingPlanSchema,
+    language: readingLanguageSchema,
+    cursor: t.Optional(t.String({ minLength: 1, maxLength: 32_768 })),
+    includeLibrary: t.Optional(
+      t.Boolean({ description: 'Explicitly use my copies and reading state for these exact subjects.' }),
+    ),
+  },
+  closed,
+);
+export type ReadingSelection = Static<typeof ReadingSelectionSchema>;
+export type ReadingChoicePage = {
+  /** Includes exclusions so a later occurrence can replace an earlier result. */
+  examinedSubjects: string[];
+  matches: ChoiceEvidence[];
+  uncertain: ChoiceEvidence[];
+  rejected: number;
+  exclusions: Partial<Record<Criterion, number>>;
+  unavailable: number;
+  next: string | null;
+  retryAfterSeconds?: number;
+};
+
+export function usesPersonalLibrary({ source, includeLibrary }: ReadingSelection) {
+  return (
+    includeLibrary === true || ['shelf', 'planned', 'owned', 'next', 'stalled', 'continuations'].includes(source.kind)
+  );
+}
+
+function privatePage(page: BookShelfPage, kind: 'shelf' | 'owned' | 'planned' | 'next'): ChoiceSourcePage {
+  const books = page.books.map(projectChoiceBook);
+  return {
+    books: kind === 'owned' || kind === 'planned' ? books.filter((book) => book[kind]) : books,
+    next: page.next,
+    unavailable:
+      page.unavailable +
+      (kind === 'owned' || kind === 'planned' ? books.filter((book) => book[kind] === null).length : 0),
+  };
+}
+
+async function loadBooks(
+  client: KernelClient,
+  { source, includeLibrary, language, cursor }: ReadingSelection,
+  accountId?: string,
+  signal?: AbortSignal,
+): Promise<ChoiceSourcePage> {
+  const request = { language, ...(signal && { signal }) };
+  const window = { ...request, ...(cursor && { cursor }) };
+  switch (source.kind) {
+    case 'shelf':
+      return privatePage(await readBookShelf(client, window), source.kind);
+    case 'owned':
+    case 'planned':
+      return privatePage(await readBookCandidates(client, window), source.kind);
+    case 'next': {
+      if (!accountId) throw new ChoiceSourceError(401);
+      const queue = await readNextPage(
+        client,
+        { accountId, ...(signal && { signal }) },
+        { limit: 5, ...(cursor && { cursor }) },
+      );
+      const subjectIds = queue.members.flatMap((member) => (member.subjectId ? [member.subjectId] : []));
+      const page = await readSelectedBooks(client, { ...request, subjectIds });
+      return privatePage(
+        { ...page, next: queue.next, unavailable: page.unavailable + queue.members.length - subjectIds.length },
+        'next',
+      );
+    }
+    default:
+      return readChoiceSource(client, { ...window, source, ...(includeLibrary && { includeLibrary }) });
+  }
+}
+
+/** One complete source window. Preserve the selection and use next even on a page with zero results. */
+export async function readReadingChoices(
+  client: KernelClient,
+  selection: ReadingSelection,
+  { accountId, signal }: { accountId?: string; signal?: AbortSignal } = {},
+): Promise<ReadingChoicePage> {
+  if (!Value.Check(ReadingSelectionSchema, selection)) throw new ChoiceSourceError(400);
+  if (usesPersonalLibrary(selection) && !accountId) throw new ChoiceSourceError(401);
+  signal?.throwIfAborted();
+  const { books, ...continuation } = await loadBooks(client, selection, accountId, signal);
+  if (continuation.next && continuation.next === selection.cursor) throw new ChoiceSourceError(502);
+  const result: ReadingChoicePage = {
+    examinedSubjects: books.map((book) => book.subjectId),
+    matches: [],
+    uncertain: [],
+    rejected: 0,
+    exclusions: {},
+    ...continuation,
+  };
+  const facts = new Map<string, ReturnType<typeof readReadingSignals>>();
+  const assessments = await Promise.all(
+    books.map(async (book) => {
+      signal?.throwIfAborted();
+      const pending = facts.get(book.subjectId) ?? readReadingSignals(client, book.subjectId, signal);
+      facts.set(book.subjectId, pending);
+      const signals = await pending.catch((error: unknown) => {
+        if (isPlatformClosedError(error) || (error instanceof ReadingSignalsError && error.status === 401)) throw error;
+        return null;
+      });
+      signal?.throwIfAborted();
+      return assessReadingChoice(book, signals, selection.plan);
+    }),
+  );
+  for (const { rejected, evidence } of assessments) {
+    if (rejected.length) {
+      result.rejected++;
+      for (const criterion of rejected) result.exclusions[criterion] = (result.exclusions[criterion] ?? 0) + 1;
+    } else if (evidence.missing.length) result.uncertain.push(evidence);
+    else result.matches.push(evidence);
+  }
+  return result;
+}

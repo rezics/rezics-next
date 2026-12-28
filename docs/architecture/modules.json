@@ -861,6 +861,15 @@
       "capabilities": ["benchmark-report-ingestion", "benchmark-report-disclosure"]
     },
     {
+      "id": "kernel-inference-provider",
+      "kind": "adapter",
+      "owner": "platform",
+      "paths": ["services/kernel/src/ai/provider.ts"],
+      "publicEntries": ["services/kernel/src/ai/provider.ts"],
+      "allowedDependencies": ["kernel-strict-json"],
+      "capabilities": []
+    },
+    {
       "id": "kernel-benchmark-provider",
       "kind": "adapter",
       "owner": "content",
@@ -1829,6 +1838,8 @@
         "services/kernel/src/history/command-evidence.ts",
         "services/kernel/src/work/**",
         "services/kernel/src/http/**",
+        "services/kernel/src/ai/run.ts",
+        "services/kernel/src/ai/routes.ts",
         "services/kernel/src/economy/routes.ts",
         "services/kernel/src/economy/auction-routes.ts",
         "services/kernel/src/economy/prediction-routes.ts",
@@ -1945,6 +1956,7 @@
         "services/kernel/src/database/normalize-native-statement.ts"
       ],
       "allowedDependencies": [
+        "kernel-inference-provider",
         "auth-contract",
         "bounds",
         "definitions",
@@ -2013,6 +2025,7 @@
         "services/kernel/src/application-data/sync.ts",
         "services/kernel/src/economy/inventory-routes.ts",
         "services/kernel/src/economy/prediction-routes.ts",
+        "services/kernel/src/ai/routes.ts",
         "services/kernel/src/economy/routes.ts",
         "services/kernel/src/http/app.ts",
         "services/kernel/src/http/kernel-access.ts",
@@ -2050,6 +2063,7 @@
       ],
       "publicEntries": [],
       "allowedDependencies": [
+        "kernel-inference-provider",
         "auth-contract",
         "definitions",
         "definitions-compiler",
@@ -4172,6 +4186,8 @@
       "kind": "contract",
       "owner": "platform",
       "paths": [
+        "packages/operations/src/inference.ts",
+        "packages/operations/src/reading-choice.ts",
         "packages/operations/src/account-sync.ts",
         "packages/operations/src/resource.ts",
         "packages/operations/src/reading-schedule.ts",
@@ -4182,6 +4198,8 @@
         "packages/operations/src/fic-post.ts"
       ],
       "publicEntries": [
+        "@rezics/operations/inference",
+        "@rezics/operations/reading-choice",
         "@rezics/operations/account-sync",
         "@rezics/operations/resource",
         "@rezics/operations/paths",
@@ -4227,6 +4245,8 @@
       "owner": "performance",
       "paths": ["packages/operations/src/**"],
       "excludes": [
+        "packages/operations/src/inference.ts",
+        "packages/operations/src/reading-choice.ts",
         "packages/operations/src/account-sync.ts",
         "packages/operations/src/resource.ts",
         "packages/operations/src/reading-schedule.ts",
@@ -4575,6 +4595,8 @@
         "@rezics/client/account-key",
         "@rezics/client/automation",
         "@rezics/client/chapter-discovery",
+        "@rezics/client/inference",
+        "@rezics/client/reading-choice",
         "@rezics/client/feed-tuning",
         "@rezics/client/offline-queue",
         "@rezics/client/problem",

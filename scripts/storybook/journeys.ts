@@ -563,6 +563,31 @@ export const journeys: Journey[] = [
   },
   {
     topic: 'discovery',
+    title: 'Pick a book with your own model',
+    capacity: 'Read beyond an empty window. A later purchased edition can replace an earlier match.',
+    terms: ['personal agent', 'reading', 'AI', 'mood', '帮我挑一本', '幫我挑一本', '选书'],
+    task: 'Find a light Chinese book up to 200,000 characters. Avoid tragedy. Compare purchase and reading evidence.',
+    steps: [
+      { label: 'Review the public source', story: 'books-choice--guest' },
+      { label: 'Check book and edition evidence', story: 'books-choice--my-shelf' },
+      { label: 'Resume a search and an uncertain queue save', story: 'books-choice--interrupted' },
+    ],
+  },
+  {
+    topic: 'discovery',
+    title: 'Review an optional hosted suggestion',
+    capacity: 'One approval authorizes one bounded prompt. Retry a lost reply with the same key.',
+    terms: ['usage', 'AI', 'Wallet', '计费', '額度'],
+    task: 'Check the price and prompt. Inspect the difference between an old quote, a pending hold and a replay.',
+    steps: [
+      { label: 'Inspect a proposed book introduction', story: 'patterns-ai-hosted--book-preview' },
+      { label: 'Refuse a stale prompt', story: 'patterns-ai-hosted--changed-prompt' },
+      { label: 'Read the previous receipt', story: 'patterns-ai-hosted--lost-response' },
+      { label: 'Look up a pending hold', story: 'patterns-ai-hosted--unconfirmed' },
+    ],
+  },
+  {
+    topic: 'discovery',
     title: 'Find books by tags',
     capacity: 'Keep a short suggestions list. An exact choice must survive changes to another filter.',
     terms: ['search', 'filters', '搜索', '标签筛选', '搜寻', '搜尋', '標籤篩選'],

@@ -10,6 +10,10 @@ request, return protocol and work limits.
 - [List meanings](#what-each-list-measures) · [Nine configured regions](#capability-inventory)
 - [Cost of a visit](#journeys-shared-by-the-nine-regions) · [Acceptance](#delivery-and-acceptance)
 
+[Pick a book](library/reading-choice.md) starts from the current Discover draft or the
+reader's private shelf. It checks proposed preferences against exact works and editions.
+Custom Zone lists keep their own scope and never acquire this broader search implicitly.
+
 ## Entry points and current data
 
 The [Books shortcut](../apps/web/src/routes/books.tsx) uses the same [site entry rules](zones.md#public-directory)

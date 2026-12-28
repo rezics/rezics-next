@@ -28,6 +28,7 @@ export async function kernelDocument() {
         describeEconomyInventory: true,
         describeAssetShop: true,
         describeAssetWorkspace: true,
+        describeHostedInference: true,
       }),
     );
     const ids = new Set<string>();

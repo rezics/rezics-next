@@ -427,9 +427,10 @@ Returning from a detail page rechecks access and uses those counts only for the 
 selection and sequence. Clear them in the panel. Reloading or changing reader ends the
 session. Learned signals stay in the browser.
 
-Use [your own AI](../apps/web/src/feeds/model-assist.md) for requests that depend on
-meaning. A browser model or a model in another app can review up to 20 chosen summaries.
-Inspect the result before applying. REZICS runs no model automatically.
+Use [AI suggestions](../apps/web/src/feeds/model-assist.md) for requests that depend on
+meaning. A browser model, a model in another app or an explicitly approved
+[hosted request](ai.md) can review up to 20 chosen summaries. Inspect the result
+before applying. REZICS runs no model automatically.
 
 ### Configure with an agent
 

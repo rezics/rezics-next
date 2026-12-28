@@ -11,6 +11,8 @@
     "./account-key": "./src/account-key.ts",
     "./automation": "./src/automation.ts",
     "./agent": "./src/agent/index.ts",
+    "./inference": "./src/inference.ts",
+    "./reading-choice": "./src/reading-choice.ts",
     "./feed-tuning": "./src/feed-tuning.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",
     "./conversation-agent": "./src/conversation-agent.ts",
