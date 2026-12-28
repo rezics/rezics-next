@@ -3584,6 +3584,8 @@
   "conversation_import_current": "Source branch to #{number}",
   "conversation_import_details": "Import details",
   "conversation_import_discard": "Clear this local review?",
+  "conversation_import_discard_changes": "Discard changes to this conversation?",
+  "conversation_import_discard_help": "You’ll lose this selection and any edits. The imported conversations will stay available.",
   "conversation_import_download_failed": "Could not prepare the download. Your preview is still here. Try again.",
   "conversation_import_duplicate": "Use each search phrase only once.",
   "conversation_import_examples": "ChatGPT, Claude, Gemini, Grok, DeepSeek, Codex, Telegram, Discord and REZICS. In Markdown, start messages with ## User or ## Assistant.",

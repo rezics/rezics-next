@@ -3584,6 +3584,8 @@
   "conversation_import_current": "原始分支至第 {number} 条",
   "conversation_import_details": "导入详情",
   "conversation_import_discard": "清除本地审阅内容？",
+  "conversation_import_discard_changes": "放弃对这段对话的更改？",
+  "conversation_import_discard_help": "本次选择和编辑会丢失。已导入的对话仍可查看。",
   "conversation_import_download_failed": "无法准备下载。预览仍在，请重试。",
   "conversation_import_duplicate": "查找文本不能重复。",
   "conversation_import_examples": "支持 ChatGPT、Claude、Gemini、Grok、DeepSeek、Codex、Telegram、Discord 和 REZICS。Markdown 消息以 ## User 或 ## Assistant 开头。",

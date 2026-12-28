@@ -3584,6 +3584,8 @@
   "conversation_import_current": "元の分岐（#{number} まで）",
   "conversation_import_details": "読み込みの詳細",
   "conversation_import_discard": "端末の確認内容を破棄しますか？",
+  "conversation_import_discard_changes": "この会話の変更を破棄しますか？",
+  "conversation_import_discard_help": "今回の選択内容と編集内容は失われます。読み込んだ会話は引き続き確認できます。",
   "conversation_import_download_failed": "ダウンロードを準備できませんでした。プレビューは保持されています。もう一度お試しください。",
   "conversation_import_duplicate": "同じ検索語は一度だけ指定してください。",
   "conversation_import_examples": "ChatGPT、Claude、Gemini、Grok、DeepSeek、Codex、Telegram、Discord、REZICS に対応。Markdown の各発言は ## User または ## Assistant で始めてください。",

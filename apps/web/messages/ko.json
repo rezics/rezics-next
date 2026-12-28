@@ -3584,6 +3584,8 @@
   "conversation_import_current": "원본 분기(#{number}까지)",
   "conversation_import_details": "가져오기 세부 정보",
   "conversation_import_discard": "이 기기의 검토 내용을 지울까요?",
+  "conversation_import_discard_changes": "이 대화의 변경 사항을 버릴까요?",
+  "conversation_import_discard_help": "지금 선택하고 편집한 내용이 사라집니다. 가져온 대화는 계속 확인할 수 있습니다.",
   "conversation_import_download_failed": "다운로드를 준비하지 못했습니다. 미리보기는 유지됩니다. 다시 시도하세요.",
   "conversation_import_duplicate": "같은 검색어는 한 번만 사용하세요.",
   "conversation_import_examples": "ChatGPT, Claude, Gemini, Grok, DeepSeek, Codex, Telegram, Discord, REZICS를 지원합니다. Markdown 메시지는 ## User 또는 ## Assistant로 시작하세요.",

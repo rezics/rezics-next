@@ -32,8 +32,12 @@ from **Private drafts**. The review runs on this device. Leaving the page clears
 
 To continue as a member, download the JSON before choosing **Sign in to import a reviewed copy**.
 If you still need the file, choose **Stay** in the warning. **Leave** clears the review and
-continues to sign-in. Choose the downloaded file again when you return. **Clear import** lets you
-discard the local review without leaving the page. Your original files stay unchanged.
+continues to sign-in. Choose the downloaded file again when you return.
+
+When you open several conversations, **All conversations** returns to the list. If asked,
+choose **Discard changes** to lose just this selection and its edits. The imported conversations
+are still available. **Clear import** removes the whole import from this page.
+Your original files stay unchanged.
 
 After signing in, **Open in draft editor** starts an unsaved copy at the matched message if
 you kept it. Its number may have changed. If you replaced text or the phrase spans paragraphs,
