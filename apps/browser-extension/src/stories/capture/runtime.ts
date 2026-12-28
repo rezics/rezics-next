@@ -4,6 +4,7 @@ import {
   matchingEntries,
   sameCapture,
   setConflict,
+  validSetPlace,
   setPageSize,
   type ResearchSet,
   type SavedClip,
@@ -56,9 +57,13 @@ export function createCapture(record: (message: string) => void, options: Option
       const error = setConflict(previous, sets.get(key));
       if (error) throw Error(error);
       if ('remove' in change) sets.delete(key);
-      else sets.set(key, change.save);
+      else {
+        if (change.save.place && !validSetPlace(change.save, clips.get(change.save.place.id)))
+          throw Error('This part is no longer available. Return to the set.');
+        sets.set(key, change.save);
+      }
     },
-    async readSelection(selection) {
+    async readSelection(selection, member) {
       const ids = Array.isArray(selection) ? selection : selection.ids;
       if (!Array.isArray(selection)) {
         const conflict = setConflict(selection, sets.get(selection.key));
@@ -68,7 +73,12 @@ export function createCapture(record: (message: string) => void, options: Option
         failRead = false;
         throw Error('Could not read clips.');
       }
-      return new Map([...clips.entries()].filter(([id]) => ids.includes(id)));
+      const selected = new Map<string, SavedClip>();
+      for (const id of ids) {
+        const clip = clips.get(id);
+        if (clip && (member === undefined || member === id)) selected.set(id, clip);
+      }
+      return selected;
     },
     async scanClips(after, later, signal, visit) {
       const time = (item: SavedClip) => (later ? (item.reading?.added ?? '') : item.captured);
