@@ -394,7 +394,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
               )}
             </div>
           )}
-          {started || view.text || view.status || view.year || view.sort ? (
+          {started || view.text || view.status || view.year || view.sort || view.presence ? (
             <ViewControls
               copy={copy}
               table={table}

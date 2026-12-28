@@ -17,6 +17,7 @@ import {
   removeProperty,
   type Property,
   type ResearchTable,
+  withPresence,
   type View,
 } from './records';
 
@@ -60,7 +61,9 @@ export function PropertyEditor({
     .map((s) => s.trim())
     .filter(Boolean);
   const views = table.views ?? [];
-  const linked = views.filter(({ view }) => view.group === key || view.sort === key || view.where[key] !== undefined);
+  const linked = views.filter(
+    ({ view }) => view.group === key || view.sort === key || view.where[key] !== undefined || view.presence?.[key],
+  );
   const values = table.rows.map((row) => row.answers?.[key]).filter((value) => value !== undefined);
   const used = [...values, view.where[key], ...views.map((v) => v.view.where[key])];
   function validationError() {
@@ -160,13 +163,10 @@ export function PropertyEditor({
               className={knowledgeControl}
               variant="destructive"
               onClick={() => {
-                const where = { ...view.where };
-                delete where[key];
                 commit(
                   removeProperty(table, key),
                   {
-                    ...view,
-                    where,
+                    ...withPresence(view, key, ''),
                     group: view.group === key ? 'status' : view.group,
                     sort: view.sort === key ? '' : view.sort,
                   },

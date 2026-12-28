@@ -51,11 +51,30 @@ const answers = v.pipe(
   v.check((value) => !Array.isArray(value)),
   v.strictObject({ p1: answer, p2: answer, p3: answer, p4: answer }),
 );
+const presenceRule = v.exactOptional(v.picklist(['missing', 'answered']));
+const presence = v.pipe(
+  v.unknown(),
+  v.check((value) => !Array.isArray(value)),
+  v.strictObject({
+    source: presenceRule,
+    year: presenceRule,
+    finding: presenceRule,
+    p1: presenceRule,
+    p2: presenceRule,
+    p3: presenceRule,
+    p4: presenceRule,
+  }),
+  v.check((rules) => Object.keys(rules).length > 0),
+);
+export type Presence = v.InferOutput<typeof presence>;
+export type PresenceField = keyof Presence;
 const view = v.strictObject({
   text: singleLine(lengths.title),
   status: v.picklist(['', ...stages]),
   year: v.pipe(v.string(), v.regex(/^(?:[1-9][0-9]{0,3})?$/)),
   where: answers,
+  presence: v.exactOptional(presence),
+  anyMissing: v.exactOptional(v.literal(true)),
   sort: v.picklist(['', 'title', 'year', 'status', ...keys]),
   descending: v.boolean(),
   board: v.boolean(),
@@ -159,6 +178,14 @@ export function readTable(bytes: Uint8Array): ResearchTable {
     throw new Error('Duplicate property, choice or view');
   for (const { view } of views) {
     checkAnswers(view.where, properties);
+    if (
+      (view.presence?.year && view.year) ||
+      (view.anyMissing && missingFields(view).length < 2) ||
+      keys.some(
+        (key) => view.presence?.[key] && (view.where[key] !== undefined || !properties.some((p) => p.key === key)),
+      )
+    )
+      throw new Error('Invalid presence condition');
     if (view.group !== 'status' && !properties.some((p) => p.key === view.group && p.type === 'choice'))
       throw new Error('Invalid group');
     if (
@@ -208,6 +235,34 @@ export function removeProperty(table: ResearchTable, key: PropertyKey) {
   };
 }
 
+function presenceFields(view: View) {
+  return Object.keys(view.presence ?? {}) as PresenceField[];
+}
+
+export function missingFields(view: View) {
+  return presenceFields(view).filter((key) => view.presence?.[key] === 'missing');
+}
+
+// Replacing a condition must also clear its old operand, even when it was zero.
+export function withPresence(view: View, field: PresenceField, rule: 'missing' | 'answered' | ''): View {
+  const next = { ...view };
+  const rules = { ...view.presence };
+  if (rule) rules[field] = rule;
+  else delete rules[field];
+  if (Object.keys(rules).length) next.presence = rules;
+  else delete next.presence;
+  if (missingFields(next).length < 2) delete next.anyMissing;
+  if (field === 'year') next.year = '';
+  else if (field !== 'source' && field !== 'finding') next.where = withAnswer(view.where, field, undefined);
+  return next;
+}
+
+function answered(row: Study, field: PresenceField) {
+  if (field === 'year') return row.year !== null;
+  if (field === 'source' || field === 'finding') return !!row[field].trim();
+  return row.answers?.[field] !== undefined;
+}
+
 function sortValue(row: Study, sort: View['sort'], property: Property | undefined) {
   if (!sort) return null;
   if (sort === 'year') return row.year;
@@ -222,8 +277,15 @@ function sortValue(row: Study, sort: View['sort'], property: Property | undefine
 export function matchingRows(table: ResearchTable, view: View) {
   const text = view.text.trim().toLowerCase();
   const properties = table.properties ?? [];
+  const missing = missingFields(view);
+  const required = presenceFields(view).filter((key) => view.presence?.[key] === 'answered');
   const matches = table.rows.filter((row) => {
     if ((view.status && view.status !== row.status) || (view.year && row.year !== Number(view.year))) return false;
+    if (required.some((field) => !answered(row, field))) return false;
+    if (
+      view.anyMissing ? missing.every((field) => answered(row, field)) : missing.some((field) => answered(row, field))
+    )
+      return false;
     for (const { key, type } of properties) {
       const condition = view.where[key];
       if (condition === undefined) continue;
