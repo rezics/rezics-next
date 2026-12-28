@@ -62,6 +62,34 @@ A completed batch reopens the current page under current access. During page
 review, wait for submit or cancel. A changed selection fails its whole write
 and offers reload. Search drafts, the page trail and picks remain in the visit.
 
+## Syncing saved letters
+
+Use the separate **Starred** control or the control in a subscribed author’s
+archive. Both sync areas stay active in Reading queue when enabled. The
+[Feedly and Miniflux comparison](../../../../docs/research/product-visits/authorqueue.md#what-the-other-readers-offer)
+informed save-time order, separate commands and a stable second sort key.
+A device sequence cannot establish save order on another device.
+
+The [star journal](issue-stars.ts) uses the same bounded snapshot pattern in
+its own reader range. Each record contains a writer account ID, a thread ID
+and the originating device’s save time or an explicit unknown. Validate the
+reader, writer and thread fingerprint on import. The timestamp orders the
+list and depends on the device clock. Two saves of the same opening retain
+the later time. A removal competing with a new save needs review.
+
+Only a matching earlier membership and reverse lookup can establish a previous
+save. Adopt that pair when the reader obtains the opening through current
+author access. A received save of the same item can replace a matching pair
+without uploading any local fields. Keep an old ordinal locally for an
+undated item. Save or remove the journal row and reverse lookup atomically.
+The reverse key includes the fingerprint so simultaneous or undated arrivals
+cannot overwrite one another or skip a page.
+
+[Starred](issue-queue.ts) rechecks the directory, writer list and exact opening,
+then checks membership again before displaying the post. A failed read never
+deletes a star. Neither the sync record nor its ordering supplies access.
+See [Starred posts](../../../../docs/feeds.md#starred-posts) for paging limits.
+
 ## Reading Book updates
 
 Follow a book to see its direct editions, or a series to see its direct volumes. A single edition

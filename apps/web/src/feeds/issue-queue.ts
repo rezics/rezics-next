@@ -120,10 +120,7 @@ export function issueQueue(
     const remaining = sources.map((writer) => writer.start);
     const unavailable = authors.filter((_, i) => remaining[i] === 'unavailable');
     const visible = rows.filter((row) => !unavailable.includes(row.accountId));
-    const stars = await readStars(
-      db,
-      visible.map((row) => row.key),
-    );
+    const stars = await readStars(db, reader, visible, signal);
     return {
       rows: visible.map((row, i) => ({ ...row, starred: stars[i]! })),
       unavailable,
@@ -143,9 +140,12 @@ async function starredIssues(
   return withMarks(async (db) => {
     const { items, next } = await savedReferences(db, reader, authors, cursor);
     const { rows, unavailable } = await resolveReferences(items, read);
-    const marks = await readMarks(db, reader, rows, signal);
+    // A second device can remove a star while the exact opening is loading.
+    const stars = await readStars(db, reader, rows, signal);
+    const admitted = rows.filter((_, i) => stars[i]);
+    const marks = await readMarks(db, reader, admitted, signal);
     return {
-      rows: rows.map((row, i) => ({ ...row, mark: marks[i], starred: true })),
+      rows: admitted.map((row, i) => ({ ...row, mark: marks[i], starred: true })),
       unavailable,
       next,
     };
@@ -163,7 +163,7 @@ export async function reopenIssue(
   if (!row) return;
   return withMarks(async (db) => {
     const [mark] = await readMarks(db, reader, [row], signal);
-    const [starred] = await readStars(db, [row.key]);
+    const [starred] = await readStars(db, reader, [row], signal);
     return { ...row, mark, starred: starred! };
   });
 }

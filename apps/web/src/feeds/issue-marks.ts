@@ -58,7 +58,7 @@ const prefix = (reader: string) => ['read', positionKey(reader)];
 const markKey = (reader: string, id: string) => [...prefix(reader), id];
 const confirmed = (reader: string, item: Admitted) => issueKey(reader, item.accountId, item.threadId) === item.key;
 
-function editMarks(db: IDBDatabase, edit: (rows: IDBObjectStore) => void, signal?: AbortSignal) {
+export function editMarks(db: IDBDatabase, edit: (rows: IDBObjectStore) => void, signal?: AbortSignal) {
   return new Promise<boolean>((resolve) => {
     signal?.throwIfAborted();
     const tx = db.transaction(store, 'readwrite');
@@ -170,6 +170,28 @@ function decode(value: string): ReadMark {
   }
 }
 
+export function readJournal(scope: string[], signal: AbortSignal, encode: (id: string, value: unknown) => string) {
+  return withMarks(async (db) => {
+    signal.throwIfAborted();
+    const rows = db.transaction(store).objectStore(store);
+    const range = IDBKeyRange.bound(scope, [...scope, []], false, true);
+    const keys = rows.getAllKeys(range, limit + 1);
+    const values = rows.getAll(range, limit + 1);
+    await new Promise<void>((resolve, reject) => {
+      rows.transaction.oncomplete = () => resolve();
+      rows.transaction.onabort = () => reject(new MarksUnavailable());
+    });
+    signal.throwIfAborted();
+    if (keys.result.length > limit) throw new SyncCapacityError();
+    const snapshot = new Map<string, string>();
+    for (const [i, key] of keys.result.entries()) {
+      if (!Array.isArray(key) || key.length !== 3 || !fingerprint(key[2])) throw new MarksUnavailable();
+      snapshot.set(key[2], encode(key[2], values.result[i]));
+    }
+    return snapshot;
+  });
+}
+
 export function issueMarkAdapter(owner: string): SyncAdapter {
   if (!isPublicationScopeId(owner)) throw new MarksUnavailable();
   const scope = prefix(owner);
@@ -177,26 +199,9 @@ export function issueMarkAdapter(owner: string): SyncAdapter {
     owner,
     area: 'issue-marks',
     read: (signal) =>
-      withMarks(async (db) => {
-        signal.throwIfAborted();
-        const rows = db.transaction(store).objectStore(store);
-        const range = IDBKeyRange.bound(scope, [...scope, []], false, true);
-        const keys = rows.getAllKeys(range, limit + 1);
-        const values = rows.getAll(range, limit + 1);
-        await new Promise<void>((resolve, reject) => {
-          rows.transaction.oncomplete = () => resolve();
-          rows.transaction.onabort = () => reject(new MarksUnavailable());
-        });
-        signal.throwIfAborted();
-        if (keys.result.length > limit) throw new SyncCapacityError();
-        const snapshot = new Map<string, string>();
-        for (const [i, key] of keys.result.entries()) {
-          const mark: unknown = values.result[i];
-          if (!Array.isArray(key) || key.length !== 3 || !fingerprint(key[2]) || !validMark(mark))
-            throw new MarksUnavailable();
-          snapshot.set(key[2], serialize(mark));
-        }
-        return snapshot;
+      readJournal(scope, signal, (_, mark) => {
+        if (!validMark(mark)) throw new MarksUnavailable();
+        return serialize(mark);
       }),
     async apply(id, expected, next, signal) {
       if (!fingerprint(id)) return false;

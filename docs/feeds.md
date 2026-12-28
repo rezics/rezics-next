@@ -175,16 +175,26 @@ snapshot is implied. Refresh starts over for new posts and changes in another ta
 
 Use the star beside an opening in the queue or a subscribed author’s archive.
 [Stars](../apps/web/src/feeds/issue-stars.ts) are independent of read status and saved
-places. They stay in this browser for this account even with read mark sync enabled. Unsubscribing hides
-that writer’s stars. Resubscribing restores them subject to current access.
+places. Unsubscribing hides that writer’s stars. Resubscribing restores them
+subject to current access.
 [Why review a page and keep stars separately?](research/product-visits/authorqueue.md)
 
+**Keep a reading list across devices.** Select **Starred** in Reading queue or
+open a subscribed author’s archive. Turn on sync for stars on each device.
+This permission covers saved references, including earlier ones when the
+reader opens them again. Turn on sync for read marks separately. Removing
+a star leaves the read mark and saved place alone.
+
 An opening outside the latest five cannot be recovered from a fingerprint alone.
-Store a thread ID under a fingerprint of reader and writer, with a per-reader
-sequence for newest save first. Update membership and retrieval together. Store
-no author name, title or excerpt. For each of up to 16 active subscriptions, read
-at most six references before the current sequence, merge by sequence and take
-five. A sixth offers another page. Deleting an earlier star cannot shift a later
+Keep the author and thread IDs and save time, without a title, name or excerpt.
+Update membership and the writer’s retrieval index together. Order by save time
+on the originating device, newest first, with the issue fingerprint breaking
+ties. Undated earlier stars keep their local order. On a new device, those
+references follow dated stars in fingerprint order.
+
+For each of up to 16 active subscriptions, read at most six references after the
+current time and fingerprint boundary in this order, merge and take five.
+A sixth offers another page. Removing an earlier star cannot shift a later
 one past that boundary. Refresh to include newer stars.
 
 Refresh the directory of subscriptions on every Starred page. Reopen each

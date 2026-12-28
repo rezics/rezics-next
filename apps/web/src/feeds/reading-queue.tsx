@@ -5,7 +5,7 @@ import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, RefreshCw, X } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { AccountSync } from '../account-sync';
+import { AccountSync, useAccountSync } from '../account-sync';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useReaderCurrentOrigin } from '../session/reader';
@@ -16,6 +16,7 @@ import { IssueFind, matchTitle, type IssueQuery } from './issue-find';
 import { placeLimit, type PassagePlace } from './issue-passage';
 import { issueMarkHints } from './issue-mark-hints';
 import { issueMarkAdapter, MarksUnavailable } from './issue-marks';
+import { issueStarAdapter } from './issue-stars';
 import { QueueRows } from './queue-rows';
 import { issueQueue, issueRef, reopenIssue, type IssueRef, type QueueFilter, type QueueRow } from './issue-queue';
 import { firstPosition, targetPosition, type Position } from './reading';
@@ -110,6 +111,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   const origin = useReaderCurrentOrigin('queue-marks', operations);
   const reader = origin.current(0, false) ? origin.subject : null;
   const adapter = useMemo(() => (isPublicationScopeId(reader) ? issueMarkAdapter(reader) : null), [reader]);
+  const stars = useMemo(() => (isPublicationScopeId(reader) ? issueStarAdapter(reader) : null), [reader]);
   const hints = issueMarkHints[getLocale()];
   // Reopen the same page, including the native admission checks. A reader
   // reviewing a selection must keep the exact observed marks until submit or cancel.
@@ -127,7 +129,11 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       setRevision((value) => value + 1);
     }
   }, []);
-  const sync = adapter && <AccountSync key={adapter.owner} adapter={adapter} onApplied={onApplied} />;
+  // Keep both areas current, with the control for the selected list.
+  const saved = filter === 'starred';
+  useAccountSync(saved ? adapter : stars, onApplied);
+  const visible = saved ? stars : adapter;
+  const sync = visible && <AccountSync key={visible.owner + visible.area} adapter={visible} onApplied={onApplied} />;
 
   // Leave the in-flight query on Stop so its signal is aborted. Keep the
   // interrupted position as the target for an explicit single-page retry.
@@ -419,7 +425,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       />
       <div className="my-2 flex items-center gap-2">
         <p className="text-sm text-muted-foreground">
-          {filter === 'changed' ? hints.changed : filter === 'starred' ? m.feeds_queue_star_device() : hints.order}
+          {filter === 'changed' ? hints.changed : saved ? hints.saved : hints.order}
         </p>
         <Button
           className="ui-touch-target ms-auto"
