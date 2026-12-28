@@ -1,4 +1,5 @@
 import type { SubjectBoard } from '@rezics/document';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -72,18 +73,41 @@ export function BoardFile({
   );
 }
 
-export function SavedBoards({
+export type SnapshotChoice = { row: SavedBoard; reference: string };
+type Choices = {
+  onOpen?: ((saved: SavedBoard) => void) | undefined;
+  onCompare?: ((choice: SnapshotChoice) => void) | undefined;
+  onDelete?: ((id: string) => void) | undefined;
+};
+
+export function SavedBoards({ close, ...props }: Choices & { close: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent className={panel} showCloseButton={!busy}>
+        <DialogTitle className="pe-7">{m.rank_saved_boards()}</DialogTitle>
+        <DialogDescription>{m.rank_device_help()}</DialogDescription>
+        {props.onCompare ? <p className="text-sm">{m.rank_snapshot_picker()}</p> : null}
+        <SavedBoardChoices {...props} busy={busy} setBusy={setBusy} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function SavedBoardChoices({
   onOpen,
   onDelete,
-  close,
-}: {
-  onOpen: (saved: SavedBoard) => void;
-  onDelete?: (id: string) => void;
-  close: () => void;
-}) {
+  onCompare,
+  busy = false,
+  setBusy,
+}: Choices & { busy?: boolean; setBusy?: (busy: boolean) => void }) {
   const [rows, setRows] = useState<SavedBoard[]>();
   const [confirm, setConfirm] = useState<SavedBoard>();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
@@ -97,102 +121,123 @@ export function SavedBoards({
     };
   }, []);
   async function remove(row: SavedBoard) {
-    setBusy(true);
+    setBusy?.(true);
     const result = await deviceBoards({ kind: 'delete', previous: row });
     if (result.kind === 'ready') {
       onDelete?.(row.id);
       setRows(result.rows);
       setError('');
     } else setError(result.kind === 'changed' ? m.rank_conflict() : m.rank_storage_error());
-    setBusy(false);
+    setBusy?.(false);
     setConfirm(undefined);
   }
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) close();
-      }}
-    >
-      <DialogContent className={panel} showCloseButton={!busy}>
-        <DialogTitle className="pe-7">{m.rank_saved_boards()}</DialogTitle>
-        <DialogDescription>{m.rank_device_help()}</DialogDescription>
-        {error ? <p role="alert">{error}</p> : null}
-        {!rows && !error ? <p role="status">{m.candidate_loading()}</p> : null}
-        {rows && !rows.length ? <p role="status">{m.rank_empty()}</p> : null}
-        {rows?.length ? (
-          <ul className="min-w-0 divide-y">
-            {rows.map((row) => {
-              const title = row.board.title.trim() || boardNames()[row.board.kind];
-              const when = new Date(row.updated).toLocaleString(getLocale(), {
-                dateStyle: 'medium',
-                timeStyle: 'medium',
-              });
-              return (
-                <li key={row.id} className="flex min-w-0 flex-wrap items-center gap-2 py-2">
-                  <button
+    <>
+      {error ? <p role="alert">{error}</p> : null}
+      {!rows && !error ? <p role="status">{m.candidate_loading()}</p> : null}
+      {rows && !rows.length ? <p role="status">{m.rank_empty()}</p> : null}
+      {rows?.length ? (
+        <ul className="min-w-0 divide-y">
+          {rows.map((row) => {
+            const title = row.board.title.trim() || boardNames()[row.board.kind];
+            const when = new Date(row.updated).toLocaleString(getLocale(), {
+              dateStyle: 'medium',
+              timeStyle: 'medium',
+            });
+            const reference = shortenIdentifier(
+              row.version,
+              rows.map((r) => r.version),
+              6,
+            );
+            const description = (
+              <>
+                <span className="block font-medium wrap-anywhere" dir="auto">
+                  {title}
+                </span>
+                <span className="block text-sm text-muted-foreground">
+                  {boardNames()[row.board.kind]} · {m.rank_count({ count: row.board.items.length })} · {when}
+                  {onCompare ? (
+                    <>
+                      {' '}
+                      · <bdi>{reference}</bdi>
+                    </>
+                  ) : null}
+                </span>
+                <span className="line-clamp-2 text-sm wrap-anywhere">
+                  {row.board.items
+                    .map((item) => item.label)
+                    .filter(Boolean)
+                    .slice(0, 3)
+                    .join(' · ')}
+                </span>
+              </>
+            );
+            return (
+              <li key={row.id} className="flex min-w-0 flex-wrap items-center gap-2 py-2">
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 rounded-lg p-2 text-start hover:bg-muted focus-visible:ring-2"
+                  disabled={busy}
+                  onClick={() => (onOpen ? onOpen(row) : onCompare?.({ row, reference }))}
+                >
+                  {description}
+                </button>
+                {onCompare && onOpen ? (
+                  <Button
                     type="button"
-                    className="min-w-0 flex-1 rounded-lg p-2 text-start hover:bg-muted focus-visible:ring-2"
+                    variant="outline"
+                    className="ui-control-sm"
                     disabled={busy}
-                    onClick={() => onOpen(row)}
+                    onClick={() => onCompare({ row, reference })}
                   >
-                    <span className="block font-medium wrap-anywhere" dir="auto">
-                      {title}
+                    {m.board_compare_action()}
+                    <span className="sr-only">
+                      {title} · {reference}
                     </span>
-                    <span className="block text-sm text-muted-foreground">
-                      {boardNames()[row.board.kind]} · {m.rank_count({ count: row.board.items.length })} · {when}
-                    </span>
-                    <span className="line-clamp-2 text-sm wrap-anywhere">
-                      {row.board.items
-                        .map((item) => item.label)
-                        .filter(Boolean)
-                        .slice(0, 3)
-                        .join(' · ')}
-                    </span>
-                  </button>
-                  {onDelete ? (
+                  </Button>
+                ) : null}
+                {onDelete ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="ui-touch-target"
+                    size="icon"
+                    disabled={busy}
+                    aria-label={m.library_remove() + ' ' + title}
+                    onClick={() => setConfirm(row)}
+                  >
+                    <Trash2 aria-hidden />
+                  </Button>
+                ) : null}
+                {confirm === row ? (
+                  <div className="flex basis-full flex-wrap items-center justify-end gap-2">
+                    <p className="me-auto text-sm">{m.rank_remove_confirm()}</p>
                     <Button
                       type="button"
-                      variant="ghost"
-                      className="ui-touch-target"
-                      size="icon"
+                      variant="outline"
+                      className="ui-control"
                       disabled={busy}
-                      aria-label={m.library_remove() + ' ' + title}
-                      onClick={() => setConfirm(row)}
+                      onClick={() => setConfirm(undefined)}
                     >
-                      <Trash2 aria-hidden />
+                      {m.action_cancel()}
                     </Button>
-                  ) : null}
-                  {confirm === row ? (
-                    <div className="flex basis-full flex-wrap items-center justify-end gap-2">
-                      <p className="me-auto text-sm">{m.rank_remove_confirm()}</p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="ui-control"
-                        disabled={busy}
-                        onClick={() => setConfirm(undefined)}
-                      >
-                        {m.action_cancel()}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        className="ui-control"
-                        disabled={busy}
-                        onClick={() => void remove(row)}
-                      >
-                        {m.library_remove()}
-                      </Button>
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-      </DialogContent>
-    </Dialog>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="ui-control"
+                      disabled={busy}
+                      onClick={() => void remove(row)}
+                    >
+                      {m.library_remove()}
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </>
   );
 }
 

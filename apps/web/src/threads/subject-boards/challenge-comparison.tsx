@@ -26,6 +26,7 @@ type Props = {
   other: SubjectBoard;
   filename: string;
   earlier: boolean;
+  saved?: boolean;
   name: (item: BoardItem) => string;
   correct: (next: SubjectBoard) => void;
   undo: (() => void) | undefined;
@@ -87,7 +88,7 @@ function Correction({
   );
 }
 
-export function ChallengeComparison({ board, other, earlier, filename, name, correct, undo }: Props) {
+export function ChallengeComparison({ board, other, earlier, saved, filename, name, correct, undo }: Props) {
   const { rows, counts, shared, scale } = useMemo(() => compareAnswers(board, other, earlier), [board, other, earlier]);
   const [query, search] = useState('');
   const [scope, filter] = useState('all');
@@ -98,7 +99,7 @@ export function ChallengeComparison({ board, other, earlier, filename, name, cor
   const trigger = useRef<HTMLButtonElement>(null);
   const focused = rows.find((row) => row.yours && row.yours.item.key === selected);
   const entry = focused?.yours?.item;
-  const peer = earlier ? m.rank_history_earlier() : m.rank_challenge_friend();
+  const peer = saved ? m.rank_snapshot_saved() : earlier ? m.rank_history_earlier() : m.rank_challenge_friend();
   const needle = query.trim().normalize('NFC').toLowerCase();
   const options = [
     { value: 'all', label: m.rank_history_all(), rows },
@@ -120,9 +121,9 @@ export function ChallengeComparison({ board, other, earlier, filename, name, cor
           return row !== focused && (result === 'split' || result === 'reversed' || result === 'tied');
         }),
       ]
-    : options.find((option) => option.value === scope)!.rows.filter((row) =>
-        name(candidate(row)).normalize('NFC').toLowerCase().includes(needle),
-      );
+    : options
+        .find((option) => option.value === scope)!
+        .rows.filter((row) => name(candidate(row)).normalize('NFC').toLowerCase().includes(needle));
 
   useLayoutEffect(() => {
     if (editing && board.kind === 'ranking') return;
@@ -187,7 +188,9 @@ export function ChallengeComparison({ board, other, earlier, filename, name, cor
           ) : (
             <>
               <div className="space-y-1">
-                <p className="font-semibold">{m.rank_challenge_shared({ count: shared, omitted: rows.length - shared })}</p>
+                <p className="font-semibold">
+                  {m.rank_challenge_shared({ count: shared, omitted: rows.length - shared })}
+                </p>
                 <p>{shared < 2 ? m.rank_challenge_no_pairs() : m.rank_challenge_pairs(counts)}</p>
                 <p className="text-muted-foreground">{earlier ? m.rank_history_method() : m.rank_challenge_method()}</p>
               </div>
@@ -279,7 +282,9 @@ export function ChallengeComparison({ board, other, earlier, filename, name, cor
                             <span className="sr-only">{here}</span>
                             <ChevronRight aria-hidden />
                           </Button>
-                        ) : label}
+                        ) : (
+                          label
+                        )}
                       </TableCell>
                       <TableCell className={cell}>{position(other, row.theirs, row.ambiguous)}</TableCell>
                       <TableCell className={cell}>
