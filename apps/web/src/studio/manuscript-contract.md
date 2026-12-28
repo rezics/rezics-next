@@ -382,11 +382,19 @@ fingerprint of catalogue, document, revision and canonical digest. This detects 
 source without disclosing raw IDs. It cannot authenticate the reviewer. Text is untrusted and
 rendered literally. Neither the file nor its name supplies an address or permission.
 
-One UTF-8 file up to 1 MiB contains the header, title and one numbered line per plain
-paragraph. Rich runs, embedded content, extra, missing or reordered markers, deleted text
-and malformed input cannot silently change structure. The saved block IDs locate the
-corresponding live paragraphs. Local changes prevent adoption of those blocks. Other edits
-preserve the working title, metadata, paragraph attributes, order and unrelated content.
+Each UTF-8 file up to 1 MiB contains the header, title and one numbered line per saved
+top-level block. Plain chapters keep the original format. A mixed chapter adds a line of
+instructions and protects each bold, italic, underlined or struck text run with numbered
+⟦…⟧ delimiters. A paragraph with other marks, non-text children, reserved delimiters,
+unsafe line content or ambiguous run boundaries becomes one ⟦—⟧ placeholder, as does
+any other block type. Mixed runs must fit 32 runs and 8,192 UTF-16 units per paragraph.
+A copy needs at least one editable paragraph.
+
+Require the original sequence, exact protected spans and nonempty replacements in existing
+plain text runs. Check grapheme boundaries before and after. Reject a damaged return as a
+whole. The saved block IDs locate the live paragraphs. Local changes prevent adoption of
+those blocks. Patch only the selected plain runs, preserving marks, attributes, order,
+working title, metadata and unrelated content.
 
 [Review](manuscript-return-view.tsx) shows one changed paragraph per page. The comparison and
 replacement scan the bounded file and chapter linearly. The resulting snapshot must fit in
