@@ -401,6 +401,13 @@ export async function nativeCapacity({
       followCounts: health.rows,
     });
   }
+  // Keep cluster and checkpoint counters on the existing one-second query.
+  // Insert position includes WAL page headers and can lead the statistics view.
+  const walActivity = settings?.wal_compression
+    ? `(SELECT to_jsonb(w) FROM pg_stat_wal AS w) AS cluster_wal,
+      (SELECT to_jsonb(c) FROM pg_stat_checkpointer AS c) AS cluster_checkpoints,
+      pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'0/0')::bigint AS wal_insert_bytes,`
+    : '';
   async function sample() {
     const time = Date.now();
     const usage = service?.();
@@ -413,7 +420,7 @@ export async function nativeCapacity({
       rows: [engine],
     } = await pool.query(`SELECT xact_commit, xact_rollback, blks_read, blks_hit, tup_returned, tup_fetched,
       tup_inserted,tup_updated,tup_deleted, temp_bytes, deadlocks,
-      (SELECT wal_bytes FROM pg_stat_wal) AS cluster_wal_bytes,
+      (SELECT wal_bytes FROM pg_stat_wal) AS cluster_wal_bytes,${walActivity}
       (SELECT count(*)::int FROM dbos.workflow_status WHERE name='effect' AND status IN ('PENDING','ENQUEUED','DELAYED')) AS unfinished,
       (SELECT count(*)::int FROM dbos.workflow_status WHERE name='effect' AND status NOT IN ('PENDING','ENQUEUED','DELAYED','SUCCESS')) AS failed,
       (SELECT count(*)::int FROM semantic.partition_subjects WHERE canonical_announcement_pending) AS canonical,

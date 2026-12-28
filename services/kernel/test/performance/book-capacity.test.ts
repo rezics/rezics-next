@@ -238,6 +238,17 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         max_wal_size: '256MB',
         work_mem: '8MB',
       });
+      const compression = process.env.REZICS_CAPACITY_WAL_COMPRESSION;
+      if (compression !== undefined) {
+        const {
+          rows: [wal],
+        } = await pool.query(`SELECT current_setting('wal_compression') AS wal_compression,
+          current_setting('wal_level') AS wal_level, current_setting('wal_buffers') AS wal_buffers,
+          current_setting('checkpoint_timeout') AS checkpoint_timeout,
+          current_setting('checkpoint_completion_target') AS checkpoint_completion_target`);
+        expect(wal?.wal_compression).toBe(compression);
+        Object.assign(settings!, wal);
+      }
       await fixtures.openFeatures(['search', 'search_advanced']);
       const expected = await seed(driver);
       console.info('Capacity seed', expected.detailIds.length);
