@@ -89,6 +89,32 @@ From a Catalogue overview, **Compare with another entry** can also start a compa
 Choose **Open comparison** to continue with a site-wide pair. Realm comparisons stay on
 the original overview.
 
+## Check a story without opening the ending
+
+In **Products → Reading**, open **Find a story for me**. Add up to six titles or releases.
+The catalogue supplies their identities. Readers supply the ending guides and sources.
+If you want to avoid spoilers, ask someone who has finished the story for a guide.
+
+1. Choose **Import a guide** or **View or write guide · spoilers**. Check the release.
+   Different versions can have different endings. Treat a guide file as a spoiler.
+2. Under **What matters to me**, choose **Required** for what must happen and **Exclude**
+   for what must be absent. **Preferred** helps order eligible stories. Leave questions
+   you do not care about on **No preference**.
+3. Choose **At least one ending** or **Every ending**. For example, if one ending has a
+   shared relationship and another has mutual affection, requiring both still needs a
+   single ending with both. A guide covering just one good ending cannot confirm every
+   ending. Missing evidence can leave the answer **Unknown**.
+4. Keep the results hidden until you want an answer. **Verdicts only** can still give
+   away part of the plot. **Rank matches by preference** can also reveal differences.
+   **Choose titles for Rank** sends only the titles you explicitly select to a file.
+   Open it in [Rank](../community/boards.md#keep-an-editable-copy) to arrange them yourself.
+
+Choose **Save in this browser** to keep the guides, your criteria and any progress in
+[Routes and endings](../../catalogue/games.md#follow-a-walkthrough). People who share
+your browser profile may see them. A downloaded guide includes one release, its sources
+and all its paths. Review the wording before sharing. Your personal preferences and
+checkmarks stay out of the file.
+
 ## Count the right thing
 
 Suppose a course puts one novel on its [reading list](../personal/collections.md) twice.

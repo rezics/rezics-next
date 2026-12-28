@@ -253,7 +253,8 @@ at `/collections?view=plan`, choose chapters in Contents or return from the epis
 Use a character trail to find an appearance or a pair, or choose a stopping point for a recap.
 Lists remembers the chosen placements. A private copy can show a changed guide without overwriting it.
 
-[Find a story for me and Routes and endings](../apps/web/src/features/catalogue/subject-comparison/endings/README.md)
+[Find a story for me](products/knowledge/analytics.md#check-a-story-without-opening-the-ending) and
+[Routes and endings](catalogue/games.md#follow-a-walkthrough)
 start at `/catalogue/compare?story=find` and `/catalogue/compare?story=routes`. Compare evaluates
 the reader’s selected titles and cited guides. Keep each ending’s evidence together. Choose titles
 for an unplaced Rank board independently of the private rule. A guide checklist never moves a game save.

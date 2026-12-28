@@ -46,6 +46,18 @@ For example, an episode might use parts of chapters 10 and 13. If the bilingual 
 chapter 13 as chapter 7, keep that volume’s entry. Check chapter 10 before continuing if you want
 the earlier material. A source credit alone cannot tell you how far the episode got.
 
+### Follow one or two characters
+
+Open **Character trail** in **Contents** and choose a character. Add a second one and
+choose **Find shared chapters** to see where both appear. They might be in separate scenes.
+Open **Evidence** to check the recorded appearances. Select the chapters you want, check
+the order and download or save your plan.
+
+To recall an earlier part of a book, choose **Catch me up** and enter the last printed
+chapter you finished. If the number occurs twice, select the right entry. The list starts
+there and works backwards. It leaves out chapter titles and plot summaries. Opening a source
+or a chapter can reveal more. Changing your stopping point here leaves your progress alone.
+
 ## Make a reading list
 
 1. Sign in and open **My lists**. Choose **New list**, enter a title and select who can see it.

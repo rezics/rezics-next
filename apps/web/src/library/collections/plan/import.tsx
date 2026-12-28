@@ -20,7 +20,7 @@ import { ChapterDestination } from './destination';
 import { PlanOrder } from './order';
 import { PlanActions } from './save';
 
-function PlanStart() {
+function PlanStart({ isCurrent }: { isCurrent: () => boolean }) {
   const [selection, select] = useState<ProgressPickerSubject[]>([]);
   const item = selection[0];
   const locale = getLocale();
@@ -34,6 +34,7 @@ function PlanStart() {
       <ProgressPicker
         label={m.book_curate_search()}
         value={selection}
+        isCurrent={isCurrent}
         onValueChange={(next) => select(next.slice(-1))}
       />
       {book && (
@@ -85,7 +86,7 @@ export function ReadingPlanPage() {
         </div>
         <p className="max-w-prose leading-relaxed text-muted-foreground">{copy.start}</p>
       </header>
-      <PlanStart />
+      <PlanStart key={admission.owner} isCurrent={admission.retained} />
       <Import key={JSON.stringify([viewer, admission.owner])} viewer={viewer} admission={admission} />
       <a
         href={publicCollectionDirectoryHref(locale)}
