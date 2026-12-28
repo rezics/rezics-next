@@ -30,6 +30,7 @@ type Props = {
   licenseLabel: string;
   shortlist: Shortlist;
   review: boolean;
+  direct: boolean;
   show: (review: boolean) => void;
   viewer: string | undefined;
 };
@@ -327,6 +328,7 @@ export default function Finder(props: Props) {
       </div>
     );
   }
+  if (props.direct && !list) return null;
   return (
     <div ref={panel} className="min-h-0 min-w-0 overflow-y-auto overscroll-contain p-1 wrap-anywhere">
       {list && temporary && <p role="alert">{m.software_choice_temporary({}, o)}</p>}
@@ -346,11 +348,13 @@ export default function Finder(props: Props) {
             viewer={props.viewer}
             back={() => show(false)}
             backLabel={
-              !visit
-                ? m.software_alt_find({}, o)
-                : selected
-                  ? m.subject_compare_return({}, o)
-                  : m.software_alt_back({}, o)
+              props.direct
+                ? m.subject_connections_return({}, o)
+                : !visit
+                  ? m.software_alt_find({}, o)
+                  : selected
+                    ? m.subject_compare_return({}, o)
+                    : m.software_alt_back({}, o)
             }
             remove={(id) => {
               if (list.ids.length === 1) show(false);

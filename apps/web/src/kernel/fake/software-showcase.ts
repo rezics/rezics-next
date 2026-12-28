@@ -697,6 +697,7 @@ let winterHistory = false;
 let pairMode = false;
 let fileChoices = false;
 let pagedFiles = false;
+let interruptStable = false;
 let paperClockTerms: 'allowed' | 'denied' | undefined;
 const savedTerms = new Map<string, Pick<Subject, 'revision' | 'labels' | 'aliases' | 'descriptions'>>();
 export const fileActivity = { lists: 0, reads: [] as string[], withdrawn: false, failNext: false };
@@ -720,6 +721,7 @@ export function prepareSoftwareShowcase(
     pagedFiles?: boolean;
     paperClockTerms?: 'allowed' | 'denied' | undefined;
     current?: typeof currentMode;
+    revisit?: boolean;
     suitability?: 'show' | 'blur';
   } = {},
 ) {
@@ -730,6 +732,15 @@ export function prepareSoftwareShowcase(
   pagedFiles = !!settings.pagedFiles;
   paperClockTerms = settings.paperClockTerms;
   savedTerms.clear();
+  interruptStable = !!settings.revisit;
+  if (settings.revisit) {
+    savedTerms.set(fieldnotesCurrent.id, {
+      revision: 2,
+      labels: { en: 'Fieldnotes Winter Notes · Stable' },
+      aliases: {},
+      descriptions: {},
+    });
+  }
   fileActivity.lists = 0;
   fileActivity.reads = [];
   fileActivity.withdrawn = false;
@@ -747,6 +758,7 @@ export function prepareSoftwareShowcase(
     pagedFiles = false;
     paperClockTerms = undefined;
     savedTerms.clear();
+    interruptStable = false;
     longAbout = false;
     currentMode = 'available';
     suitability = undefined;
@@ -878,6 +890,10 @@ export const routes: FakeRoute[] = [
         fileActivity.reads.push(software.id);
         if ((software === mac || software === previewLinux) && fileActivity.withdrawn)
           return { status: 404, code: 'not_found' };
+      }
+      if (software === fieldnotesCurrent && interruptStable) {
+        interruptStable = false;
+        return { status: 503, code: 'dependency_unavailable' };
       }
       if (software === fieldnotesCurrent && currentMode === 'withheld') return { status: 404, code: 'not_found' };
       return { status: 200, ...softwareShowcasePage(software, languages?.[0], target?.view, continuation, stream) };
