@@ -15,6 +15,7 @@ import { editionDocumentDigest, loadContentEdition } from '../src/content-editio
 import { ContentEditionReader } from '../src/content-editions/edition-view';
 import { fixedEditionTerms, mappedEntitlement, activeEntitlement } from '../src/kernel/fake/entitlements';
 import paid from '../src/kernel/recorded/order-paid.json';
+import { receiptUnknownTotals } from '../src/kernel/fake/checkout';
 import { locales, setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
@@ -43,7 +44,7 @@ mock.module('@tanstack/react-start/server', () => ({
 }));
 const { loadOffer } = await import('../src/checkout/offer.server');
 const { loadOrderPage } = await import('../src/checkout/order.server');
-const { loadBuyerEntitlement, loadBuyerEntitlements } = await import('../src/checkout/entitlements');
+const { loadBuyerEntitlementCurrent, loadBuyerEntitlementsCurrent } = await import('../src/checkout/entitlements');
 
 const buyer = 'Bearer current-buyer';
 const renderReceipt = (order: Parameters<typeof OrderPage>[0]['order']) => {
@@ -62,7 +63,7 @@ const paths = (calls: Request[]) => calls.map((call) => new URL(call.url).pathna
 const newRequest = (path: string, authorization: string | null = buyer) =>
   new Request(`https://site.test/en${path}`, { headers: authorization ? { authorization } : {} });
 
-test('A buyer reviews the actual captured fixed edition and reaches its real guarded reader while legacy unknown or revoked purchases never claim a usable target', async () => {
+test('A buyer reviews the actual captured fixed edition and reaches its real guarded reader while unmapped or revoked purchases never claim a usable target', async () => {
   setLocale('en', { reload: false });
   const body = fromPlainText('The captured edition body is delivered only by Content.');
   const terms = {
@@ -93,6 +94,8 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
           unitAmountMinor: 1299,
           moneyUnit: { system: 'stripe-api', exponent: 2, factsVersion: 'stripe-money-v1' },
           state: 'active',
+          taxBehavior: null,
+          contentPost: null,
           contentEdition: purchaseTerms,
         },
       });
@@ -102,7 +105,9 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
       });
     if (call.headers.get('authorization') !== buyer) return Response.json({ code: 'not_found' }, { status: 404 });
     if (path === `/v1/orders/${paid.order.id}`)
-      return Response.json({ order: { ...paid.order, contentEdition: terms } });
+      return Response.json({
+        order: { ...paid.order, ...receiptUnknownTotals, contentPost: null, contentEdition: terms },
+      });
     if (path === '/v1/entitlements') return Response.json({ entitlements: [entitlement], next: null });
     if (path === `/v1/entitlements/${entitlement.id}`) return Response.json({ entitlement });
     if (path === `/v1/contentEditions/${editionId}` || path === `/v1/contentEditions/${editionId}/revision`) {
@@ -165,7 +170,7 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
     expect(applyOrderStatus(order, 'unknown', order.offerId).entitlement).toEqual({ kind: 'refresh' });
 
     calls.length = 0;
-    const list = await loadBuyerEntitlements(client, request, {}, {});
+    const { page: list } = await loadBuyerEntitlementsCurrent(client, request, {}, { locale: 'en' });
     expect(list.kind).toBe('ready');
     expect(paths(calls)).toEqual(['/v1/entitlements']);
     const listHtml = renderToString(createElement(EntitlementsPage, { page: list, locale: 'en' }));
@@ -174,7 +179,12 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
 
     calls.length = 0;
     request = newRequest(`/entitlements/${entitlement.id}`);
-    const owned = await loadBuyerEntitlement(client, request, {}, entitlement.id);
+    const { page: owned } = await loadBuyerEntitlementCurrent(
+      client,
+      request,
+      {},
+      { locale: 'en', id: entitlement.id },
+    );
     expect(owned).toEqual({ kind: 'ready', data: entitlement, creatorName: 'Mira Okabe' });
     expect(paths(calls)).toEqual([`/v1/entitlements/${entitlement.id}`, '/v1/accounts']);
     const ownedHtml = renderToString(createElement(EntitlementPage, { page: owned, locale: 'en' }));
@@ -209,12 +219,14 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
     }
     calls.length = 0;
     expect(
-      await loadBuyerEntitlement(
-        client,
-        newRequest(`/entitlements/${entitlement.id}`, 'Bearer other-buyer'),
-        {},
-        entitlement.id,
-      ),
+      (
+        await loadBuyerEntitlementCurrent(
+          client,
+          newRequest(`/entitlements/${entitlement.id}`, 'Bearer other-buyer'),
+          {},
+          { locale: 'en', id: entitlement.id },
+        )
+      ).page,
     ).toEqual({ kind: 'denied' });
     expect(paths(calls)).toEqual([`/v1/entitlements/${entitlement.id}`]);
     const otherReader = await loadContentEdition(createNativeEditionApi(client), editionId, 'Bearer other-buyer');
@@ -224,7 +236,14 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
     );
     calls.length = 0;
     expect(
-      await loadBuyerEntitlement(client, newRequest(`/entitlements/${entitlement.id}`, null), {}, entitlement.id),
+      (
+        await loadBuyerEntitlementCurrent(
+          client,
+          newRequest(`/entitlements/${entitlement.id}`, null),
+          {},
+          { locale: 'en', id: entitlement.id },
+        )
+      ).page,
     ).toEqual({
       kind: 'denied',
     });
@@ -235,11 +254,7 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
   }
 });
 
-test('revoked, refund, dispute, null and absent historical mappings never offer a reader, across all eight locales', async () => {
-  const { contentEdition: ignored, ...absent } = activeEntitlement;
-  const legacyClient = createKernelClient('https://kernel.test', {
-    fetch: (async () => Response.json({ entitlement: absent })) as typeof fetch,
-  });
+test('refunds, disputes and unknown benefits offer no reader across all eight locales', () => {
   for (const locale of locales) {
     setLocale(locale, { reload: false });
     expect(detail(mappedEntitlement, locale)).toContain(`href="/${locale}/editions/${editionId}"`);
@@ -254,11 +269,6 @@ test('revoked, refund, dispute, null and absent historical mappings never offer 
       expect(html).not.toContain('data-slot="document-body"');
     }
     expect(detail(activeEntitlement, locale)).toContain(m.benefit_details_unknown());
-    const historical = await loadBuyerEntitlement(legacyClient, newRequest('/entitlements'), {}, absent.id);
-    expect(historical.kind).toBe('ready');
-    const html = renderToString(createElement(EntitlementPage, { page: historical, locale }));
-    expect(html).toContain(m.benefit_details_unknown());
-    expect(html).not.toContain('/editions/');
   }
   setLocale('en', { reload: false });
   expect(
@@ -291,7 +301,16 @@ test('only the exact closed sanitized mapping is presentable; source IDs, bodies
         return Response.json({ entitlement: { ...mappedEntitlement, contentEdition: value } });
       }) as typeof fetch,
     });
-    expect(await loadBuyerEntitlement(transport, newRequest('/entitlements'), {}, mappedEntitlement.id)).toEqual({
+    expect(
+      (
+        await loadBuyerEntitlementCurrent(
+          transport,
+          newRequest('/entitlements'),
+          {},
+          { locale: 'en', id: mappedEntitlement.id },
+        )
+      ).page,
+    ).toEqual({
       kind: 'unavailable',
     });
     expect(calls).toHaveLength(1);

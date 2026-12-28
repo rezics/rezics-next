@@ -45,7 +45,7 @@ function selectedEditionId(data: CreatorEditorPageData) {
 function RouteBoundEditor({ data, retired = false }: { data: CreatorEditorPageData; retired?: boolean }) {
   const selected = creatorEditionSearch(
     useLocation({ select: (location) => location.search as Record<string, unknown> }),
-  ).contentEditionId;
+  ).editionId;
   const readyEdition = data.editor.kind === 'ready' ? data.editor.edition : undefined;
   const bound =
     readyEdition && selected !== readyEdition.editionId

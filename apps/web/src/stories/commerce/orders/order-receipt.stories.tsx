@@ -16,6 +16,7 @@ import {
   interruptPendingOrder,
   pendingOrderReads,
   receiptStoryMoney,
+  receiptUnknownTotals,
   setMappedOrderStory,
   setReceiptMoneyStory,
 } from '../../../kernel/fake/checkout';
@@ -412,10 +413,10 @@ export const UnknownSettlement: Story = {
 };
 
 export const RecordedMoneyUnavailable: Story = {
-  name: 'Buyer, paid with unrecorded amounts (component)',
+  name: 'Buyer, paid with unknown unit, tax and totals (component)',
   render: () => {
     const order = currentOrder({ kind: 'unavailable' });
-    delete order.money;
+    order.money = receiptUnknownTotals;
     return (
       <OrderPattern id={order.id}>
         <OrderPage order={order} />

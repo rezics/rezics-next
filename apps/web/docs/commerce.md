@@ -30,7 +30,10 @@ checks the single exact create/replay call at 1, 8 and 64 unrelated records; nat
 ## Purchase history
 
 The signed-in buyer's private `/orders` history requests one bounded `GET /v1/orders` cursor page
-per visit and links each captured order to its existing known-ID page.
+per visit and links each captured order to its existing known-ID page. History and access reads return the
+prepared browser subject and exact localized position or record ID with the page. An explicit API credential
+alone cannot establish browser identity. The receipt keeps the recorded currency, unit, tax, charge and
+customer presentment separate. A missing charge or presentment stays unknown even for a paid order.
 Purchase-history, receipt and owned-benefit links carry separate bounded `ordersCursor` and `entitlementsCursor`
 URL positions; each list consumes only its own opaque cursor, retries that exact page, and clears only its own
 position on restart. Optional malformed return positions are ignored. These positions never authorize use or
@@ -60,14 +63,12 @@ admission, including while its command credential is missing.
 
 ## Creator offer address recovery
 
-Malformed owned-offer cursors stop before a private read and offer an explicit first-page link. Malformed,
-repeated or conflicting edition selectors display all requested aliases and a blank edition correction form;
-submitting that GET form opens the exact chosen edition without issuing an offer command. Valid `editionId` and
-`contentEditionId` aliases, including equal aliases, retain their exact identity. Requested selectors remain
-visible during preparation and denied reads. Current read admission remains independent of CSRF; existing
-session/address retirement and captured uncertain command operands are unchanged.
-
-Edition correction starts blank so resolving an ambiguous address always requires an explicit choice.
+Malformed owned-offer cursors stop before a private read and offer an explicit first-page link.
+Publication links and the correction form both use a single `editionId`. Repeated, malformed or conflicting
+selectors show the requested values and a blank form. Submitting it requests the selected edition without
+creating an offer. The private reader and sale command name that edition `contentEditionId`.
+Requested selectors remain visible during preparation and denied reads. The editor and owned list require a
+current browser subject. A recorded owner must match it before the edition or offer is displayed.
 
 ## Creator offer drafts
 
@@ -97,8 +98,8 @@ new command keys and requires a separate action against the displayed revision. 
 an uncertain or conflicted command. Uncertain retries retain the original CSRF token as well as key and operands;
 current-origin admission and a current mutation credential remain required.
 
-Preserve trusted native command compatibility with optional preconditions internally, while both seller
-HTTP operations require the revision reviewed by the creator. No Web preflight replaces the native row lock.
+Both seller HTTP operations require the revision reviewed by the creator. The native row lock protects
+the command against intervening writes.
 
 ## Creator statements and external-payment evidence
 

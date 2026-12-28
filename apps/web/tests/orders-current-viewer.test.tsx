@@ -95,9 +95,8 @@ afterAll(async () => {
   restoreDomGlobals();
 });
 
-test('Actual history provenance belongs to its one prepared native dispatch, preserving legacy refusal, bounds and failure semantics', async () => {
+test('One prepared native history read binds the current viewer and address while enforcing refusal and page bounds', async () => {
   const { prepareSession, sessionSubject, viewerCredential } = await import('../src/session/request');
-  const { kernelClient } = await import('../src/kernel/client');
   const calls: Request[] = [];
   let body: unknown = { orders: Array.from({ length: 20 }, (_, n) => order('A', n + 10)), next: 'signed/+?=next' };
   let status = 200;
@@ -138,14 +137,10 @@ test('Actual history provenance belongs to its one prepared native dispatch, pre
     preparation = 'absent';
     const count = calls.length;
     await expect(orders.readBuyerOrdersCurrent({ data: { locale: 'en' } })).rejects.toMatchObject({ isNotFound: true });
-    await expect(orders.readBuyerOrders({ data: {} })).rejects.toMatchObject({ isNotFound: true });
     expect(viewerCredential(currentRequest)).toBe('Bearer credential-A');
     expect(calls).toHaveLength(count);
     preparation = 'unavailable';
     await expect(orders.readBuyerOrdersCurrent({ data: { locale: 'en' } })).rejects.toMatchObject({
-      problem: { status: 502, code: 'session_unavailable' },
-    });
-    await expect(orders.readBuyerOrders({ data: {} })).rejects.toMatchObject({
       problem: { status: 502, code: 'session_unavailable' },
     });
     expect(calls).toHaveLength(count);
@@ -162,9 +157,6 @@ test('Actual history provenance belongs to its one prepared native dispatch, pre
       page: body,
     });
     expect(calls.at(-1)!.headers.get('authorization')).toBe('Bearer explicit-B');
-    expect(await orders.readBuyerOrders({ data: {} })).toEqual(body);
-    expect(await orders.loadBuyerOrders(kernelClient(), currentRequest, {}, {})).toEqual(body);
-    expect((await orders.readBuyerOrders({ data: { locale: 'invalid' } as never })).orders).toHaveLength(1);
     currentRequest.headers.set('cookie', cookie);
     expect((await orders.readBuyerOrdersCurrent({ data: { locale: 'en' } })).sessionSubject).toBeNull();
 
@@ -176,13 +168,12 @@ test('Actual history provenance belongs to its one prepared native dispatch, pre
       Promise.resolve().then(() => orders.readBuyerOrdersCurrent({ data: { locale: 'en', cursor: 'x'.repeat(4097) } })),
     ).rejects.toMatchObject({ isNotFound: true });
     await expect(
-      Promise.resolve().then(() => orders.readBuyerOrders({ data: { cursor: 42 } as never })),
+      Promise.resolve().then(() => orders.readBuyerOrdersCurrent({ data: { locale: 'en', cursor: 42 } as never })),
     ).rejects.toMatchObject({ isNotFound: true });
     expect(calls).toHaveLength(validCalls);
     status = 404;
     body = { code: 'not_found' };
     await expect(orders.readBuyerOrdersCurrent({ data: { locale: 'en' } })).rejects.toMatchObject({ isNotFound: true });
-    await expect(orders.readBuyerOrders({ data: {} })).rejects.toMatchObject({ isNotFound: true });
     status = 503;
     await expect(orders.readBuyerOrdersCurrent({ data: { locale: 'en' } })).rejects.toThrow(
       'Native order history is unavailable',
@@ -193,14 +184,16 @@ test('Actual history provenance belongs to its one prepared native dispatch, pre
       'Invalid native order history response',
     );
     body = { orders: [{ ...order('A'), settlement: 'invented' }], next: null };
-    await expect(orders.readBuyerOrders({ data: {} })).rejects.toThrow('Invalid native order history response');
+    await expect(orders.readBuyerOrdersCurrent({ data: { locale: 'en' } })).rejects.toThrow(
+      'Invalid native order history response',
+    );
     fail = true;
     await expect(orders.readBuyerOrdersCurrent({ data: { locale: 'en' } })).rejects.toThrow(
       'Native order history is unavailable',
     );
     fail = false;
     body = { orders: [], next: null };
-    expect(await orders.readBuyerOrders({ data: {} })).toEqual(body);
+    expect((await orders.readBuyerOrdersCurrent({ data: { locale: 'en' } })).page).toEqual(body);
     expect(calls.every((read) => new URL(read.url).pathname === '/v1/orders')).toBe(true);
   } finally {
     nativeServerRead = false;

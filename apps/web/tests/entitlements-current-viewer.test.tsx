@@ -108,10 +108,9 @@ async function installBrowser() {
 }
 const { window, previous } = await installBrowser();
 
-test('actual server reads bind the exact consumed preparation, preserve old exports and refuse stale associations before IO', async () => {
+test('actual server reads bind the exact consumed preparation and refuse stale associations before IO', async () => {
   const reads = await import('../src/checkout/entitlements');
   const { prepareSession, viewerCredential, sessionSubject } = await import('../src/session/request');
-  const { createKernelClient } = await import('@rezics/client');
   const calls: Request[] = [];
   let rows = Array.from({ length: 20 }, (_, n) => record('A', n + 1));
   rows[1] = { ...rows[1]!, active: false, revokedAt: '2026-10-29T08:31:42Z', revokeReason: 'refund' };
@@ -132,6 +131,7 @@ test('actual server reads bind the exact consumed preparation, preserve old expo
       held.started.resolve();
       return held.response.promise;
     }
+    if (status === 0) throw new Error('offline');
     if (status !== 200) return Response.json({ code: 'test_response' }, { status });
     if (path === '/v1/entitlements') return Response.json({ entitlements: rows, next: 'signed/native+next=' });
     if (path.startsWith('/v1/entitlements/')) return Response.json({ entitlement: point });
@@ -185,17 +185,10 @@ test('actual server reads bind the exact consumed preparation, preserve old expo
     await prepareSession(currentRequest, env as unknown as Partial<SessionEnv>);
     expect(sessionSubject(currentRequest)).toBe('A');
     expect(viewerCredential(currentRequest)).toBe('Bearer credential-A');
-    preparations = [{ status: 'absent' }, { status: 'absent' }, { status: 'absent' }, { status: 'absent' }];
+    preparations = [{ status: 'absent' }, { status: 'absent' }];
     calls.length = 0;
     expect(await page()).toMatchObject({ sessionSubject: null, requested: { cursor: null }, page: { kind: 'denied' } });
     expect(await one()).toMatchObject({ sessionSubject: null, page: { kind: 'denied' } });
-    const client = createKernelClient('https://kernel.test');
-    expect(
-      await reads.loadBuyerEntitlements(client, currentRequest, env as unknown as Partial<SessionEnv>, {}),
-    ).toEqual({ kind: 'denied' });
-    expect(
-      await reads.loadBuyerEntitlement(client, currentRequest, env as unknown as Partial<SessionEnv>, point.id),
-    ).toEqual({ kind: 'denied' });
     expect(viewerCredential(currentRequest)).toBe('Bearer credential-A');
     expect(calls).toHaveLength(0);
     preparations = [{ status: 'unavailable' }, { status: 'unavailable' }];
@@ -208,10 +201,12 @@ test('actual server reads bind the exact consumed preparation, preserve old expo
       { cookie: `__Host-rezics_session=${'a'.repeat(43)}`, authorization: 'Bearer explicit' },
     ]) {
       currentRequest = new Request('https://site.test/en/entitlements', { headers });
-      expect((await page()).sessionSubject).toBeNull();
-      expect((await one()).sessionSubject).toBeNull();
-      expect(await reads.readBuyerEntitlements({ data: { locale: 'en' } })).toEqual(healthy.page);
-      expect(await reads.readBuyerEntitlement({ data: { locale: 'en', id: point.id } })).toEqual(pointRead.page);
+      expect(await page()).toEqual({
+        ...healthy,
+        sessionSubject: null,
+        requested: { ...healthy.requested, cursor: null },
+      });
+      expect(await one()).toEqual({ ...pointRead, sessionSubject: null });
     }
     currentRequest = request();
     await prepareSession(currentRequest, env as unknown as Partial<SessionEnv>);
@@ -259,9 +254,11 @@ test('actual server reads bind the exact consumed preparation, preserve old expo
     for (const [responseStatus, kind] of [
       [202, 'preparing'],
       [403, 'denied'],
+      [404, 'denied'],
       [400, 'cursor-error'],
       [409, 'cursor-error'],
       [503, 'unavailable'],
+      [0, 'unavailable'],
     ] as const) {
       status = responseStatus;
       expect((await page()).page).toEqual({ kind });
@@ -286,6 +283,7 @@ test('actual server reads bind the exact consumed preparation, preserve old expo
     const count = calls.length;
     expect(() => reads.readBuyerEntitlementsCurrent({ data: { locale: 'invalid' } })).toThrow();
     expect(() => page('x'.repeat(4097))).toThrow();
+    expect(() => page(['one', 'two'] as never)).toThrow();
     expect(() => reads.readBuyerEntitlementCurrent({ data: { locale: 'en', id: 'invalid' } })).toThrow();
     expect(calls).toHaveLength(count);
   } finally {
