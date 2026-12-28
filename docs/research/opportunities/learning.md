@@ -28,7 +28,8 @@ the answer number **inside that file**. Each excerpt starts at #1. Enter the too
 and date yourself. Use YYYY-MM-DD for date order. Explain the use and complete
 the course form.
 [Try two identical prompts](../../../examples/opportunities/README.md#recover-two-answers-to-the-same-prompt)
-and one omitted question. [Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
+and one omitted question. Check a [revised writing block](transfers.md#find-an-answer-left-behind-on-a-different-branch)
+against the student’s own saved copy. [Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
 gives an example of disclosing prompts, outputs and where they were used.
 For [a Tsinghua programming project](https://edu.cs.tsinghua.edu.cn/ai-prog/course/project/)
 that needs complete AI interactions and Git history, a selected TXT cannot meet the requirement.
@@ -534,3 +535,33 @@ Next time remove “not” from the export itself. Can the author identify the
 need to restore audio? Local success cannot verify another player.
 Stay with the [lesson editor](https://forum.lingq.com/t/editing-imported-lessons-how-to-use-the-lingq-lesson-editor/2622121)
 if retesting there is quicker.
+
+### Stop the listening prompt before the reply
+
+**Direct.** A [Korean teacher](https://apps.apple.com/kr/app/%EA%B3%B5%ED%94%8C-mp3-mp4-%EA%B5%AC%EA%B0%84-%EB%B0%98%EB%B3%B5-%EC%96%B4%ED%95%99%EA%B8%B0/id1425586608?see-all=reviews&platform=iphone#review-8447698091-title) paid for a repeat player and wanted
+to type both endpoints. [A learner](https://apps.apple.com/kr/app/%EA%B3%B5%ED%94%8C-mp3-mp4-%EA%B5%AC%EA%B0%84-%EB%B0%98%EB%B3%B5-%EC%96%B4%ED%95%99%EA%B8%B0/id1425586608?see-all=reviews&platform=iphone#review-7204742344-title) prepared many short sections.
+In the [local Audio player](../../products/creation/assets.md#repeat-a-phrase)
+open a four-second exercise. Loop 0.500–1.500 at normal speed. Leave two
+seconds to answer the question.
+
+Put a new introduction in tomorrow’s file. In B type Start 2.500 even
+though the old End is earlier. Complete End 3.500 before playing. Check
+that the instructor’s answer stays out and that A still plays its first
+question. Times must be kept separately. Use the existing player if the
+teacher needs the whole course of presets on a second device.
+
+## Check the source again
+
+### Catch a quotation that now belongs to a different section
+
+**Direct.** A [Highlighter for Safari reviewer](https://apps.apple.com/ca/app/highlighter-for-safari/id1385628859?see-all=reviews&platform=mac) reported that an
+update left a mark on a different topic. On a permitted page with two
+gardens, [save a selected passage on this device](../../products/applications/connect.md#keep-a-passage-in-context)
+in Connect. Both gates close at six. Save East Garden’s line.
+
+When East closes at eight, only West still says six. On the revised page
+choose **Find passage**. The single exact hit is selected. When neither
+saved side agrees, open **Surrounding text** and check the original
+heading. Keep both copies if needed. Compare against the offline copy
+even without a warning when the date matters. A match on one side can
+survive a change in meaning. Stop if a dated local copy is quicker.

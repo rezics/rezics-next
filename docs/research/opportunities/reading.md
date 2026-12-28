@@ -265,6 +265,9 @@ and [librarians distinguish duplicate copies](https://www.reddit.com/r/Libraries
 In [Check ISBN](../../products/personal/library.md#record-something-you-have), verify the binding,
 add another copy and mark its location. During a [shelf check](../../library/copies.md#check-a-shelf)
 match the copy identifier. Can a collector move the paperback without moving the lent hardback?
+On a complete miss, keep the scanner open and use **Add edition or release** in a new tab.
+[Check existing publications](../../library/copies.md#check-a-book-by-isbn) by title before proposing anything.
+The right edition might lack an ISBN. The link neither grants permission nor records a copy.
 [Libib's personal catalogue](https://www.libib.com/pricing) makes scanning alone a weak reason to pay.
 
 ### Read two translations in parallel
@@ -440,13 +443,20 @@ For a class that must follow all corrections, keep the teacher's live schedule.
 ### Keep a changed reading date on a family calendar
 
 **Gap.** A [parent coordinating two schools](https://www.reddit.com/r/ProductivityApps/comments/1wtdxjg/)
-wanted to stop typing the same dates into a calendar. In **Reading dates**, choose two
-meetings for one book. [Save the plan when downloading](../../library/collections.md#a-calendar-for-selected-readings).
-Import into a test calendar. Move only the second meeting.
-**Compare saved plan** can help the reader find the change.
+wanted to stop typing the same dates into a calendar. A [gcalcli user](https://github.com/insanum/gcalcli/issues/784)
+reported that a second import had duplicated or skipped a changed event.
 
-The external event is still old. [Review the existing calendar](../product-visits/calendarout.md)
-and replace only the affected occurrence by hand. Keep a live feed from the school
+Give two meetings for one chapter distinct **Chapter or section** labels,
+such as “Chapter 2 · A” and “Chapter 2 · B”. In **Reading dates**,
+[save the plan when downloading](../../library/collections.md#a-calendar-for-selected-readings).
+Move B alone. Use **Compare saved plan** before replacing the old plan.
+Share [B’s exact public entry](../../library/collections.md#share-a-public-occurrence)
+with the old and new dates. The host cannot tell who has already corrected
+an [imported event](../product-visits/calendarout.md). Have two members
+check one stale copy and one they corrected earlier. Edit only the stale one.
+Stop if A changes or B appears twice.
+
+Keep a live feed from the school
 when updates or cancellations must arrive automatically.
 [Outlook distinguishes an import from a subscription](https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web).
 The downloaded plan supplies no subscription.
@@ -532,3 +542,37 @@ for the original stays out of results. Browser-only notes stay in that profile.
 Compare with [a dated note in Keep](https://support.google.com/keep/answer/2888263?hl=en).
 Stop if readers cannot tell the readings apart. The original site's paragraph
 still requires a separate search.
+
+## Decide what a service receipt can answer
+
+### Check a charge after a book introduction went missing
+
+**Gated.** A [developer reported usage without visible output](https://community.openai.com/t/responses-api-empty-output-text-no-message-item-when-status-incomplete-due-to-max-output-tokens-reasoning-only-output/1373609/9).
+[Reasoning can use the output allowance](https://developers.openai.com/api/docs/guides/reasoning) before a visible reply.
+In a private installation already approved for [hosted AI](../product-visits/hosted-ai.md),
+a reader has requested a personalized introduction in Pick a book.
+Keep the quote ID. If the text disappears, follow **View Wallet history**
+and [inspect the matching entry](../../products/economy/wallet.md#check-a-hosted-ai-charge)
+under Hosted AI usage. Is it a completed charge or an unresolved hold?
+
+Check again tomorrow without placing another request. Leave the decision
+with the existing receipt if the reader can identify what needs review.
+The history cannot restore missing prose. This case grants no public access.
+
+## Decide which serial to resume
+
+### Recover a paused subscription read after chapters move
+
+**Direct.** [Readers rotate subscriptions](https://www.reddit.com/r/litrpg/comments/1v745lq/how_do_you_all_keep_track_of_a_series_read/)
+between writers. [An author moved 129 to 134 and 130 to 126](https://www.patreon.com/ravensdalestories/posts/chapter-numbers-159757644?l=ja-JP).
+A single offset would fail. In [Fic](../../products/personal/fic.md#find-it-again)
+record a chapter title, a short scene cue and where you were reading in
+a private note. Set that reading to Paused. Leave the publication state
+as you found it.
+
+Next month search **Find fic** for the service name and choose **Filters
+→ My reading status → Paused**. Try an earlier matching note on a version
+you later stopped. It should stay out. Open the right version and check
+the scene at the source before correcting progress. Pausing does not cancel
+an external subscription. Prefer a phone note or [MyFableVault](https://myfablevault.com/chapter-tracking)
+if they recover the next chapter with less work.

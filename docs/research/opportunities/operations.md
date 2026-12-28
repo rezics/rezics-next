@@ -366,3 +366,39 @@ the file alone shows four unchanged records. Record the actual positions
 to expose both changes. Listen again. Stop if the vendor's quality sheet
 is faster or if the pieces lack stable identifiers. Keep files and access
 decisions with the archive.
+
+## Match a physical change to a list
+
+### Catch a donated copy still on sale
+
+**Combine.** A [used bookseller](https://sellercentral.amazon.com/seller-forums/discussions/t/c4f208f7-9a1f-4bc1-818f-1ca63dcda152) cancelled an order for a donated book
+and found nine more listings to check. [Another seller](https://sellercentral.amazon.com/seller-forums/discussions/t/f7cbc39e-b1db-469e-bfe8-a2eaf736e91d?postId=f7cbc39e-b1db-469e-bfe8-a2eaf736e91d) reported a positive
+quantity after entering zero. The reports do not establish a cause.
+
+Keep the shelf count for a complete batch of at most 200 codes. Compare
+a tab-separated [Active Listings report](https://sellercentral.amazon.com/help/hub/reference/external/G200385890?local=en-US) against that count in
+[Research table](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+Use a distinct, permanent seller SKU for each copy. In
+[two sample listings](../../../examples/opportunities/README.md#check-two-used-book-listings),
+the same title and total hide both errors. Leave every change unchecked.
+Discard the preview. Applying it would replace the independent count.
+
+Verify orders and live offers in the seller tools. Compare again two days
+later. Can another clerk spot a blank quantity and a reused code?
+Keep [Calc](https://help.libreoffice.org/latest/en-US/text/shared/00/00000208.html?DbPAR=CALC&System=WIN) with text keys if it handles the same exceptions as quickly.
+
+### Rewrite directions around a moved museum stop
+
+**Combine.** [VoiceMap](https://docs.voicemap.me/tour-publishers/indoor-tours/) puts indoor directions and the optional
+stop button on the preceding stop. A [visitor to Castel Sant’Angelo](https://apps.apple.com/it/app/castel-santangelo-italiano/id1092502541?see-all=reviews&platform=iphone)
+reported trouble reaching several stops. Try a guide editor who already uses
+a [public Collection](../../products/personal/collections.md#read-a-shared-guide).
+Give four entries for one handbook different rooms and directions. Save
+the link to C. Move optional stop C ahead of B in A–B–C–D.
+
+Ask another editor to open C, open the work, change interface language,
+choose **Back to collection** and locate that entry in the new order.
+Its note keeps the original wording. Check both scripts. A now offers C,
+C leads to B and B leads to D. Walk the route. Keep the [publisher’s test
+sheet](https://docs.voicemap.me/tour-publishers/testing/) if it catches those three edits as quickly. A successful return
+to the entry cannot establish that a room is accessible.

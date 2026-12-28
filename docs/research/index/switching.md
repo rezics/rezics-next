@@ -258,6 +258,31 @@ Ask which approvals must be requested again before the next print order.
 Compare with checking two nonempty cells in a sheet. Keep the free example
 if that is equally reliable. One reprint charge cannot set a subscription price.
 
+### Paid test knits after a change in gauge
+
+Ask a pattern designer who already compensates testers. [Andrea Rangel](https://www.andrearangel.com/tester-subscribe)
+describes paid communication and feedback with a two-hour cap per tester.
+That arrangement does not price a new test knit or a software service.
+
+After two small garments come back at the old gauge, [choose the next size to test](../opportunities/publishing.md#choose-a-size-for-the-next-test-after-a-gauge-correction).
+Include a planned size with no return at all. Ask another person to repeat the
+choice when the final report arrives. Compare against the recruitment sheet,
+including time spent copying sizes and checking fit. Keep the sheet if it catches
+both omissions. Count a saving only if the designer can name the needless
+follow-up they would otherwise have commissioned.
+
+### A second line edit on two separate manuscripts
+
+[An author who hired several editors](https://megaphonesociety.wordpress.com/2013/03/26/hire-an-editor/)
+describes a further pass after a rewrite. The reported spend covers several
+services. Approach only an editor and writer already exchanging Markdown.
+With one correction missing from each of two returns, [find a new assertion after a qualifier disappears](../opportunities/creation.md#catch-a-viewpoint-slip-after-an-author-removes-a-hedge) and [check the earlier concern in context](../opportunities/creation.md#report-which-story-problems-survived-a-rewrite).
+Keep the deliberate uncertainty in dialogue. Compare all work through the
+saved correction against [VS Code](https://code.visualstudio.com/docs/editing/codebasics#compare-files).
+Ask what repeat review time the editor can actually bill or save.
+[Tracked Word delivery](https://www.louiseharnbyproofreader.com/fiction-copyediting-and-line-editing.html)
+or a quicker comparison in the current editor rules out a switch.
+
 ## Find an existing group
 
 Someone already runs a meeting, maintains a guide or covers a weekend shift.
@@ -740,6 +765,28 @@ without resurrecting the mistaken quotation. Use two new passages next
 time. Compare with Meld and dated Markdown files. A reader trying to end
 a subscription has a good reason to reject another monthly tool. Start
 with the exit guide.
+
+### A shelf count beside a small shop report
+
+[A seller revisited a donated book after two days](https://sellercentral.amazon.com/seller-forums/discussions/t/c4f208f7-9a1f-4bc1-818f-1ca63dcda152).
+Try [two invented listings](../../../examples/opportunities/README.md#check-two-used-book-listings)
+with the clerk who knows the stock. [Find both offers with the wrong quantity](../opportunities/operations.md#catch-a-donated-copy-still-on-sale) while preserving the independent count. At the next check change
+the order, repeat one code and leave one quantity blank.
+[Calc](https://help.libreoffice.org/latest/en-US/text/shared/00/00000208.html?DbPAR=CALC&System=WIN)
+can already import tabs and hold the codes as text. Ask whether the owner
+would cover a one-time setup. Drop if it costs more effort than Calc,
+if scanning live listings is required or if only a partial file fits.
+
+### Can a rejected artwork enter a second show
+
+The [2026 Itami rules](https://itami-im.jp/wp/wp-content/uploads/2026/03/2026Itami_International_Craft_Exhibition_JP.pdf#page=2)
+give a rejected piece a later return if it travels back with an accepted one.
+Ask an exhibiting artist to [check which object actually came home](../opportunities/everyday.md#check-that-a-rejected-artwork-has-come-home)
+before promising either rejection to another show. Repeat when the combined
+parcel arrives. Check the existing [Artwork Archive record](https://help.artworkarchive.com/en/articles/798956-getting-started-with-locations-in-artwork-archive#add-or-return-inventory-from-a-location-record)
+and the physical handover both times. Leave only the directions if that
+already works. A planned return, a selection decision or an empty
+calendar cannot establish who holds the work.
 
 ## When to wait
 

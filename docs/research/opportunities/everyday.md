@@ -441,3 +441,22 @@ Reopen after that session. B uses twelve of each. Both versions total 24.
 Move B's new six to the rejected batch. The panel totals still agree.
 Inspect the actual input list. A sum cannot prove which frames were used.
 Keep the club log or [per-panel summaries](https://github.com/SteveGreaves/AstroBinUploader#example-4-wbpp-two-panel-mosaic) if they answer both questions.
+
+## Prepare a second review
+
+### Find the photograph that the last critic called 07
+
+**Combine.** In one [photography assessment](https://www.photography10kh.com/failed-lrps-submission/), 07 was a crab at an
+advisory session and a cathedral at the assessment. The [resubmission](https://www.photography10kh.com/my-successful-lrps-resubmission/)
+separates reprints from rearrangements. The photographer did not report
+editing the wrong picture.
+
+Try ten photographs A through J in a [Rank list](../../products/community/boards.md#keep-an-editable-copy).
+Keep a separate contact sheet with those codes. Download the editable file.
+Open it again, remove C, add K as the opener and exchange F with G and I with J.
+[Compare the earlier version](../../products/community/boards.md#revisit-a-ranking-after-reading-more).
+The critic’s G is now 06. The new 07 belongs to F.
+
+Check the print itself. Changed positions say nothing about a corrected
+halo. Keep stable labels and edit the same board. A fresh paste loses
+identity. Drop this exercise if the two contact sheets alone settle it.

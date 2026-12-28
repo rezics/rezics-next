@@ -258,7 +258,12 @@ Clear the date filter to include undated turns. Check the question just before t
 Choose **Select branch through → Preview on this device → Export JSON**.
 [Reopen the selection](../../products/personal/conversations.md#import-a-private-copy)
 on another device. Did it keep the intended answer without the other branch?
-A reply absent from the source file cannot be recovered here.
+A [writer reported](https://community.openai.com/t/data-export-regression-edited-writing-block-content-and-branch-ordering-metadata-missing-from-new-exports/1440692)
+that edits in a writing block could be missing from the conversation text.
+Compare the saved draft before quoting. Dialogue warns during selection and
+preview when a supported ChatGPT import skips supplied writing block text,
+even on another branch. The reviewed download omits both that text and the
+import warning. A reply absent from the source file cannot be recovered here.
 
 ## Keep the missing context
 
@@ -330,3 +335,23 @@ Substitute H2 for H1 on purpose. Check the missing and new records. Restore H1
 with the pictures reversed and record “blue then red”. Only the text can
 reveal the swap. Inspect the preview before ordering. Keep screenshots if
 they work as quickly. Neither method restores a layout automatically.
+
+## Check what an old shelf meant
+
+### Recover a favourite after clearing out the print copy
+
+**Combine.** [A reader leaving Readee](https://note.com/pesca_shiz/n/n43604e9b05c0) paid for help with Notion
+and spent two days reconnecting a collection of over 2,000 items.
+[Another reader](https://hyprsnd191.hatenablog.com/entry/2026/03/16/172619) recovered one shelf but lost a second membership.
+Start with a [backup already saved](https://booklog.jp/hon/info/readee-import-guide). No Readee import is offered.
+
+In Library use [private labels](../../../apps/web/src/library/records.md#private-label-choices-on-a-subject)
+for two already tracked editions. Give both Keep and give only the print
+edition Best of 2024. Find it again after removing Keep from the print
+edition alone. Its favourite label must survive and the ebook must stay
+off the recommendation list. Check individual [copies](../../products/personal/library.md#record-something-you-have)
+separately. A label applies to the whole entry.
+
+Verify against the saved memberships. Never guess the parent of a repeated
+shelf name. Keep the [native backup](https://hyprsnd191.hatenablog.com/entry/2026/03/19/171756) or existing tags if they restore
+this second membership faster.

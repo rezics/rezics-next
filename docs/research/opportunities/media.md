@@ -803,3 +803,84 @@ before saving. Check the same option again. Ordinary saved memo exports lose tho
 Next week, point the correct English label to last week's recording.
 Keep [Copy as Markdown](https://support.google.com/docs/answer/12014036?hl=en)
 if the extra handoff saves no corrections. Check the actual host separately.
+
+## Put physical games back in order
+
+### Count reprints when a card back changes
+
+**Combine.** [Another Gate’s designers](https://note.com/anothergatetcg/n/n7792ea3650db#16a0f889-054b-467a-8382-53c558f20393) reported around twenty
+cards to revise. [A designer](https://www.reddit.com/r/BoardgameDesign/comments/1r145ip/comment/o4xqyg0/) gives identical copies one code.
+In [Research table](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+start with the last physically checked deck. Use Source for the design code.
+Record front, back and number of copies. Two cards called Ferry have
+codes `007` and `7`. Print two of the former and one of the latter.
+
+Next time change the back of `007` and increase `7` to two. Compare by
+Source. Two changes mean **three** double-sided prints. Check the unchanged
+quantity of `007` in **Edit record**. Verify sleeves before applying. Applying
+early hides a missed replacement on the next import. Keep layout and proofing
+in the design tool. Stop if [selective printing](https://decklab.ai/blog/reprint-only-the-cards-that-changed) handles both edits.
+
+### Reset one game box for a second campaign
+
+**Combine.** [Players have bought a second box](https://www.reddit.com/r/Gloomhaven/comments/1iuheni/comment/mfjuj6w/) to avoid repeated
+sorting. [Others like the shortage](https://www.reddit.com/r/Gloomhaven/comments/1socfjn/comment/ogs7yhl/) when a party holds the cards.
+Try this only for independent campaigns. Number each piece. Record the
+intended location for each campaign and a third text field for its last
+observed location. In [Totals](../../knowledge/research-table.md#compare-two-fields-in-each-record)
+compare Packed against B. Move the salve from Rin to Shop and find
+the rope whose location is blank.
+
+Ivo then buys the salve and packs the rope by mistake. Compare Packed
+against A. Give the salve to Rin and put the rope back. Comparing A
+and B alone misses the rope. Stop if numbered bags work as well or if
+maintaining the locations would mean duplicating the whole campaign.
+
+## Choose a recording to keep
+
+### Choose a source for each dropout on an audio tape
+
+**Combine.** [Collectors](https://taperssection.com/index.php?topic=166344.0)
+replay and splice damaged passages. [Two transfers](https://taperssection.com/index.php?topic=195058.0)
+can repeat an earlier fault perfectly. In the [local Audio player](../../products/creation/assets.md#repeat-a-phrase)
+open two permitted excerpts of at most five minutes and 32 MiB each.
+Find a distinct sound before the break and loop each rendition at 1×.
+
+Try a missing note in A, a deletion in B and a later silence in both.
+Use B for the first, A for the second and neither for the third.
+Find the next landmark afresh after a skip. A single time offset could
+select background noise. Keep the full sources. Compare with [region
+labels](https://manual.audacityteam.org/man/label_tracks.html) on a second pair. Stop if anyone accepts a shared dropout or
+if the editor alone is faster. REZICS does not repair the recording.
+
+### Check whether a blind audition still uses the chosen take
+
+**Direct.** [Trombonist Douglas Yeo](https://yeodoug.com/resources/audition_tape/auditiontape.html) describes returning days later to
+choose recordings. [A 2026 horn audition](https://mail.desmoinesmetroopera.org/documents/cms/docs/Orchestra/2026-Orchestra-Auditions/DMMO-2026-Section-Third-Horn-Audition-Packet.pdf#page=7) excluded identifying MP3
+metadata. Before changing a tag, keep the chosen take. Open it in A and
+the returned file in B using [Compare two audio exports](../../products/creation/assets.md#compare-two-audio-exports).
+Use aligned excerpts in the same layout within the local limits.
+
+After a rehearsal, substitute a same-length retake under the same
+filename. Inspect the first difference on each channel, including
+a change beyond the selected interval. Listen to both. Equal decoded
+samples at 48 kHz do not establish that the identifying tag is gone.
+Inspect the final file in [Kid3](https://kid3.kde.org/). Use the original editor if it
+checks the return faster or if the files require alignment.
+
+## Check the state left by an upgrade
+
+### Rehearse a rollback after a game changes names
+
+**Combine.** A [Keeper’s Toll developer](https://steamcommunity.com/app/2002220/discussions/0/6929409304782632990/)
+traced lost progress to an older Soul Survivors folder on a second PC.
+A fresh start had missed it. In an isolated test installation, [choose
+a dedicated save folder](../../launcher/local-game.md#locate-a-moved-game).
+With the game closed, back up the old state. After an upgrade leaves
+new progress, preview and restore the old state on that disposable copy.
+
+On the current receipt, [preview the replaced saves](../../launcher/saves.md#review-the-saves-replaced-by-a-restore).
+Distinguish what this return displaced from another similar backup.
+Verify progress in the game. Repeat with a new build. Do not use a live
+player save. Stop on any wrong target or if [Ludusavi](https://github.com/mtkennerly/ludusavi/blob/master/docs/help/redirects.md)
+and named copies suffice. An unrecorded overwrite is outside this trial.

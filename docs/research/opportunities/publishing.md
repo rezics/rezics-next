@@ -368,3 +368,19 @@ a target of 18. Then change it to 20 and add the L result of 20. S has
 two returns but neither now matches. Check XL against the list of planned
 sizes. A missing tester creates no blank record. Ask the designer to check
 fit separately. Stay with the existing call sheet if it finds both needs.
+
+## Choose a replacement material
+
+### Check whether the next fabric keeps the pattern visible
+
+**Direct.** [Quilters](https://www.reddit.com/r/quilting/comments/1u1grfp/need_layout_help/) compare layouts in black and white.
+[One respondent](https://www.reddit.com/r/quilting/comments/1va3h5e/comment/p0j86ax/) paid $12 for a physical value checker.
+In [Asset tools → Image](../../products/creation/assets.md#inspect-a-local-file)
+open two opaque sRGB mockups with the same red `#FF0000` star. Compare
+dark green `#004C00` in A and green `#00D000` in B. Looking at the red
+channel alone gives the same answer for both.
+
+Choose **Channel → Grayscale**. Rounded [CSS values](https://www.w3.org/TR/filter-effects-1/#grayscaleEquivalent) of 54 and
+54 merge in A. In B, 54 and 149 separate. Restore color and compare
+actual swatches. A screen preview cannot measure dye, lighting or scale.
+Keep the phone camera if it works as well on the next substitution.

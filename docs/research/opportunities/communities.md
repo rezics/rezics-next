@@ -759,3 +759,50 @@ The second venue listing is wrong. Two other observations are unknown.
 Confirm all three in person or on the original page. Keep the band's sheet
 or [Bandsintown review](https://help.artists.bandsintown.com/en/articles/7048779-imported-events) if as quick.
 This list cannot change a calendar or contact a promoter.
+
+## Hand the next cue to a different operator
+
+### Check which cues still start together after rehearsal
+
+**Combine.** A [Norwescon contestant](https://www.norwescon.org/documents/nwc_44/nwc44_onionsandroses_public.pdf#page=30) expected the prop in place
+before the introduction, followed by a joint lights and music cue.
+Music began before the prop reached the stage. A [Worldcon volunteer](https://www.techno-fandom.org/~hobbit/pix/hf08/d3/)
+describes sorting cue sheets backstage.
+
+For one custom act, number tiers on a [guest Rank board](../../products/community/boards.md#make-a-board-in-rank).
+Give each cue a unique name. Put simultaneous starts together. Download an
+editable copy. Let the relief operator change the sequence and [compare the
+earlier file](../../products/community/boards.md#revisit-a-ranking-after-reading-more).
+Check **On one board** and **Unplaced** first. **Disputed** can reveal
+the split even when an extra opening cue moved every number. Read the actual
+triggers aloud. Keep the marked sheet if it works as fast at both handoffs
+or if matching order is mistaken for matching timing.
+
+### Keep the cut for tonight separate from the next rehearsal
+
+**Combine.** In [The Theatre Podcast, 37:51–39:10](https://www.broadwaypodcastnetwork.com/podcasts/the-theatre-podcast-with-alan-seales/ep58-elliot-mattox-dana-steingold-ramone-owens-of-the-beelejuice-ensemble-part-1/68), performers describe
+rehearsing one version while playing another. The orchestra missed a decision
+and the dancers had to rush. Try a deputy who already keeps Notes.
+
+Write Departure, Bell 16 bars, Return and Bell 16 bars as four paragraphs.
+In Friday’s call note, [cite the second Bell in the exact revision](../../../apps/web/src/knowledge/public-reading.md#cite-a-passage-in-this-notebook).
+Change that Bell to 12 for rehearsal. In the call note use **Read in this
+notebook → Go to cited block**. Friday still needs 16. Check the music part
+with the conductor. After approval cite the 12-bar revision for Saturday.
+Rehearse 8. Give the deputy the 8-bar copy. Stop if they accept it for either
+show or if the marked book resolves the question faster.
+
+### Rehearse the new entrance into a scene that stayed fourth
+
+**Combine.** [A crew preserves codes across insertions](https://www.reddit.com/r/techtheatre/comments/1qjtuet/comment/o130hq4/).
+[QLab cue numbers](https://qlab.app/docs/v5/fundamentals/workspace/#cue-number) can be reassigned. Use unique text codes in
+two complete, flat running orders. Before sorting, freeze the previous
+cue code in an After column. Reserve START for the opener.
+[Compare the second file by Source](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+in a temporary table. A–B–C–D becomes A–C–B–D. D stays fourth but
+now follows B. Rehearse that join.
+
+Next time, is B cut or just hidden? A–C–D can be a partial export or a
+complete show. [Rundown Studio can hide a cue](https://rundownstudio.app/docs/sharing/csv/#hide-cues-from-exports). Never infer the
+previous cue from a filtered list. Stop without confirmation of scope or
+if preparing both columns takes longer than checking the book.

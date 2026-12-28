@@ -366,3 +366,52 @@ Try thirteen questions on two rewrites. Move the motive past the return
 journey. Withhold one ending. Before preparing the letter, check that nobody
 reused a verdict or claimed to review the missing chapter. Keep the editor's
 own duplicated checklist if faster.
+
+## Check the result of a rewrite
+
+### Explain why a pardon became an exile
+
+**Direct.** [A Twine author](https://www.reddit.com/r/twinegames/comments/frsvho/different_if_statements_with_greater_thanless/) saw two descriptions at one threshold.
+In a REZICS Gamebook only the first qualifying alternative appears. In
+an editable chapter put a conditional passage after **Keep reading**.
+Choose exile for Trust below 5 and pardon for 5 or more. [Try this choice](../../../apps/web/src/studio/manuscript-workspace.md#play-an-unpublished-chapter)
+with assumed values 4, 5 and 6.
+
+Tomorrow widen exile to below 6. Replay the same choice at 5. Open
+**Why this passage?** and inspect both true rules in order. Jump to the
+first, restore the stricter rule and replay. If overlap was intentional,
+leave it. Keep [ink](https://www.inklestudios.com/ink/) or Twine projects in their original engine.
+Stop if the author still has to trace the rules on paper.
+
+### Publish a changed premise and its payoff together
+
+**Direct.** [温慕寒](https://www.jjwxc.net/onebook.php?novelid=6047623) revised an opening and warned readers that the
+changed abilities no longer fit later chapters. [Another novelist](https://www.jjwxc.net/onebook.php?novelid=4027367)
+warned of broken transitions during a rewrite.
+
+In an original hosted serial, change the power in chapter 2 and the
+escape using it in 24. [Update both chapter versions in the outline](../../../apps/web/src/studio/book-structure.md#update-chapter-versions-together).
+[Prepare the whole book](../../products/creation/publishing.md#publish-the-first-chapters-or-replace-the-table-of-contents).
+Keep the sealed candidate private. Check the original pair as a reader.
+Within the review window, inspect every page of release changes before
+activating the approved whole release.
+
+On the next pass leave the second edit saved but unpinned. Withhold the
+release if either change is missing. A saved draft can differ from the
+selected version. The editor cannot infer which scenes depend on the new
+rule. Keep a separate change list if it catches more omissions.
+
+### Catch a viewpoint slip after an author removes a hedge
+
+**Direct.** [Line editor Louise Harnby](https://www.louiseharnbyproofreader.com/blog/dealing-with-seemed-and-other-tentative-language-in-fiction) explains why removing
+“seemed” can give a narrator access to somebody else’s thoughts.
+In a first-person scene, Mara observes that Dan seems afraid.
+Leave a second “seemed” in dialogue. Save the first draft separately.
+
+Next week open the returned Markdown in Local Editor. Searching for
+“seemed” finds only the dialogue. [Compare with the earlier file](../../products/applications/local-editor.md#compare-with-an-earlier-file)
+and find “Dan feared I had read the letter.” Choose **Go to draft**.
+Could Mara know that? An editor can decide to describe a visible action
+instead. **Back** restores the previous place. No automated viewpoint
+judgment is made. Try another scene against [VS Code](https://code.visualstudio.com/docs/editing/codebasics#compare-files).
+Stop if either slip survives or if the dialogue gets changed by mistake.
