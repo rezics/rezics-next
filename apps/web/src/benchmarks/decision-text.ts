@@ -2,7 +2,7 @@ import type { BenchmarkObservation, BenchmarkReport } from '@rezics/document/ben
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { Labels } from '../subject/public-labels';
-import type { Sheet } from './decision-store';
+import type { Sheet } from './decision-data';
 import { originName } from './evidence-controls';
 import { direction, mismatchNames } from './report-facts';
 import { requirementFacts, type Evidence } from './requirement';

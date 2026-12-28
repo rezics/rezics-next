@@ -3,9 +3,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { sheetPrivacy, syncRemoval } from './decision-privacy';
 import { m } from '../paraglide/messages.js';
 import { useSubjectLabels } from '../subject/public-labels';
-import { evidenceStamp, pairKey, sheetLimit, titleLimit, type DecisionStore, type Sheet } from './decision-store';
+import { evidenceStamp, pairKey, sheetLimit, titleLimit, type Sheet } from './decision-data';
+import { type DecisionStore, useSheetReview } from './decision-store';
 import { SheetFile } from './sheet-file';
 import { reportIdentity } from './report-score';
 import { requirementFacts, type Evidence } from './requirement';
@@ -56,6 +58,7 @@ export function SheetActions({
   );
   const [action, setAction] = useState<Action>();
   const [shown, setShown] = useState(false);
+  useSheetReview(store, shown);
   const [title, setTitle] = useState('');
   const [choice, setChoice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -101,7 +104,7 @@ export function SheetActions({
       if (!pair.every((id) => fresh.includes(id)) || data.some((item, i) => item.stamp !== saved.rows[i]!.stamp))
         return setFailure(m.benchmark_sheets_recheck());
       const rows = await copyRequirements(saved, pair, data);
-      if (current() && save({ pair, title: title.trim(), rows, note: '' })) close();
+      if (current() && (await save({ pair, title: title.trim(), rows, note: '' }))) close();
     } catch {
       if (current()) setFailure(m.benchmark_sheet_storage());
     } finally {
@@ -121,7 +124,7 @@ export function SheetActions({
               value={pairKey(saved.pair)}
               onValueChange={(key) => {
                 const item = sheets.find((s) => pairKey(s.pair) === key);
-                if (item && item !== saved) save(item);
+                if (item && item !== saved) void save(item);
               }}
             />
           </div>
@@ -176,20 +179,20 @@ export function SheetActions({
           action === 'fork'
             ? m.benchmark_sheets_copy()
             : action === 'remove'
-              ? m.benchmark_sheets_delete()
-              : m.benchmark_sheet_local()
+              ? [m.benchmark_sheets_delete(), store.enabled && syncRemoval()].filter(Boolean).join(' ')
+              : sheetPrivacy(store.enabled)
         }
         finalFocus={() => trigger.current ?? false}
       >
         {action && (
           <form
             className="grid min-w-0 gap-3"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
               if (!shown || dirty || busy) return;
               if (action === 'fork') {
                 if (!full && other.includes(choice) && !blocked) void fork();
-              } else if (action === 'rename' && save({ ...saved, title: title.trim() })) close();
+              } else if (action === 'rename' && (await save({ ...saved, title: title.trim() }))) close();
             }}
           >
             {action === 'fork' ? (
@@ -231,8 +234,8 @@ export function SheetActions({
                   type="button"
                   className="ui-control"
                   variant="destructive"
-                  onClick={() => {
-                    if (shown && !dirty && remove()) close();
+                  onClick={async () => {
+                    if (shown && !dirty && (await remove())) close();
                   }}
                 >
                   {names.remove}
