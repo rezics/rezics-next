@@ -46,3 +46,17 @@
     grid-column: 1;
   }
 }
+
+.studio-reference > .studio-reference-find {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  gap: 0.5rem;
+}
+
+.studio-reference-find > :not(ol) {
+  flex: none;
+}
+
+.studio-reference-find > ol:not(:empty) {
+  min-block-size: 6rem;
+}

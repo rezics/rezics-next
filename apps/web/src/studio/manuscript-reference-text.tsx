@@ -7,19 +7,33 @@ import type { Locale } from '../paraglide/runtime.js';
 import { referenceCopy } from './manuscript-reference-copy';
 
 // Only the active hit needs markup. Even a single repeated letter costs at most one offset per text unit.
-function occurrences(text: string, query: string) {
+function occurrences(text: string, query: string, anchor?: number) {
   const offsets = new Uint32Array(Math.floor(text.length / query.length));
   const literal = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
   let count = 0;
-  for (const hit of text.matchAll(literal)) offsets[count++] = hit.index;
+  // Flattening a ruby boundary can create a new, overlapping match. Prefer the chosen editor range.
+  for (let hit = literal.exec(text); hit; hit = literal.exec(text)) {
+    if (anchor !== undefined && hit.index < anchor && literal.lastIndex > anchor) literal.lastIndex = anchor;
+    else offsets[count++] = hit.index;
+  }
   return offsets.subarray(0, count);
 }
 
-export function ReferenceText({ text, locale }: { text: string; locale: Locale }) {
+export function ReferenceText({
+  text,
+  locale,
+  passage,
+}: {
+  text: string;
+  locale: Locale;
+  passage?: { query: string; offset: number };
+}) {
   const options = { locale };
-  const [input, setInput] = useState('');
-  const [matches, setMatches] = useState<Uint32Array>();
-  const [index, setIndex] = useState(0);
+  const [input, setInput] = useState(passage?.query ?? '');
+  const [matches, setMatches] = useState<Uint32Array | undefined>(
+    () => passage && occurrences(text, passage.query, passage.offset),
+  );
+  const [index, setIndex] = useState(() => (passage && matches ? matches.indexOf(passage.offset) : 0));
   const mark = useRef<HTMLElement>(null);
   const query = input.trim();
   const offset = matches?.[index];

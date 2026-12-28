@@ -53,6 +53,7 @@ export async function findDraftText(
   current: () => boolean,
   denied: () => void,
   update: (results: DraftResults) => void,
+  excludeDocumentId?: string,
 ) {
   const address = { catalogueId, expectedViewer, locale };
   const active = () => !signal.aborted && current();
@@ -86,7 +87,9 @@ export async function findDraftText(
         );
         if (items.some((row) => row.catalogueId !== catalogueId || row.documentId === catalogueId)) return denied();
         if (cursor && cursor === nextCursor) throw new SearchStopped('changed');
-        next = items.length || nextCursor ? { cursor: nextCursor, remaining: items, start: 0, checked } : null;
+        const candidates = items.filter((row) => row.documentId !== excludeDocumentId);
+        next =
+          candidates.length || nextCursor ? { cursor: nextCursor, remaining: candidates, start: 0, checked } : null;
       } else {
         const view = await read((signal) =>
           manuscriptNative.readDocument({ ...address, documentId: item.documentId }, signal),
