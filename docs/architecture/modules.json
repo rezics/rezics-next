@@ -2652,7 +2652,7 @@
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts"
       ],
-      "publicEntries": ["@rezics/operations", "@rezics/operations/protocol"],
+      "publicEntries": ["@rezics/operations", "@rezics/operations/account-sync", "@rezics/operations/protocol"],
       "allowedDependencies": [],
       "capabilities": ["operation-descriptors"]
     },
