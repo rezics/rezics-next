@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { createCommandWorkAssociation, withCommandWorkAssociation } from '../../src/command/work.ts';
+import { createCommandWorkAssociation } from '../../src/command/work.ts';
+import { withCommandWorkAssociation } from '../../src/command/work-context.ts';
 import type { WorkDimensions } from '../../src/library/contract/work-dimensions.ts';
-import { NativeCollectionWork } from '../../src/library/collection-source-work.ts';
+import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import { EMPTY_ACCESS_WORK } from '../../src/access/work.ts';
 
 const bound: WorkDimensions = Object.freeze({

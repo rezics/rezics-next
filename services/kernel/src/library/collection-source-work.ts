@@ -1,14 +1,4 @@
-/** Canonical Source sweep/repair. NativeCollectionWork lives on the leaf public entry. */
-export {
-  CollectionSourceLedger,
-  NativeCollectionWork,
-  bindNativeCollectionWorkLifetime,
-  instrumentNativeCollectionWork,
-  requireNativeCollectionFootprint,
-  withNativeCollectionWorkAllowance,
-} from './collection-native-work.ts';
-export type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
-
+/** Canonical Source sweep and repair. */
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomUUID } from 'node:crypto';
 import { withConnection } from '../database/pool.ts';

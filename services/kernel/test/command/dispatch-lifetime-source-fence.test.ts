@@ -34,7 +34,7 @@ import { createPool } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { readLiveCopyLineage } from '../../src/access/live-copy-lineage.ts';
 import { enterCommandGate } from '../../src/command/gate.ts';
-import { NativeCollectionWork } from '../../src/library/collection-source-work.ts';
+import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import { observeSql, type SqlObserver } from '../content/support/sql-observer.ts';
 
 // Genuine executor/native association outcomes. This fixture's real ledger exercises the

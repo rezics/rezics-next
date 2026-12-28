@@ -3,7 +3,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { declareBound, type Bound } from '@rezics/bounds';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
-import type { NativeCollectionWork } from './collection-source-work.ts';
+import type { NativeCollectionWork } from './collection-native-work.ts';
 import { createIdentityNativeBounds, identityBasisBindValues } from './core/index.ts';
 import {
   createIdentityNativeCatalog,

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { resumeIdentityEpochJob } from '../../src/semantic/identity-epoch-coordinator.ts';
 import pg from 'pg';
 import { currentCommand, noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
-import { NativeCollectionWork } from '../../src/library/collection-source-work.ts';
+import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import {
   createNativeLibrarySourceCustody,

@@ -13,7 +13,7 @@ import {
   type CommandEvent,
   type CommandTransaction,
 } from '../command/command.ts';
-import type { NativeCollectionWork } from '../library/collection-source-work.ts';
+import type { NativeCollectionWork } from '../library/collection-native-work.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeKey } from './identity-scope-types.ts';
