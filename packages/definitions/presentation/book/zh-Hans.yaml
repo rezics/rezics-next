@@ -3,6 +3,7 @@ types:
   schema:Book: '书籍'
   bf:Instance: '版本'
 properties:
+  schema:countryOfOrigin: '作品来源国'
   rezics:chapterKind: '章节类型'
   rezics:chapterPlacement: '目录条目'
   rezics:chapter: '章节'

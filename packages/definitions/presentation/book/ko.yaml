@@ -3,6 +3,7 @@ types:
   schema:Book: '책'
   bf:Instance: 판
 properties:
+  schema:countryOfOrigin: '원작 국가'
   rezics:chapterKind: '장 유형'
   rezics:chapterPlacement: '목차 항목'
   rezics:chapter: '장'

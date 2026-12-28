@@ -53,6 +53,7 @@ classes:
       - citation
       - distributedOn
       - stylisticallyComparableTo
+      - countryOfOrigin
       - representativeEdition
       - author
       - illustrator
@@ -118,7 +119,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: author illustrator editor character genre keywords partOfSeries datePublished contributor inLanguage characterCount wordCount chapterCount workFormat stylisticallyComparableTo distributedOn
+      facets: author illustrator editor countryOfOrigin character genre keywords partOfSeries datePublished contributor inLanguage characterCount wordCount chapterCount workFormat stylisticallyComparableTo distributedOn
       schema_org_type: https://schema.org/Book
   Edition:
     is_a: CreativeWork
@@ -208,6 +209,16 @@ classes:
       facets: exampleOfWork author translator publisher datePublished numberOfPages characterCount wordCount chapterCount contributor inLanguage illustrator director musicBy producer productionCompany screenwriter developer voiceActor distributedOn
       schema_org_type: https://schema.org/Book
 slots:
+  countryOfOrigin:
+    slot_uri: schema:countryOfOrigin
+    description: A declared country of origin for this work. An edition can be published or sold elsewhere.
+    range: Country
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: none
+      relation_order: name
   chapterEntry:
     slot_uri: rezics:chapter
     description: A chapter included in this work or edition, with order supplied by this table of contents.

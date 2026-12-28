@@ -3,6 +3,7 @@ types:
   schema:Book: 'livre'
   bf:Instance: 'édition'
 properties:
+  schema:countryOfOrigin: 'pays d’origine'
   rezics:chapterKind: 'Type de chapitre'
   rezics:chapterPlacement: 'Entrée du sommaire'
   rezics:chapter: 'chapitre'
