@@ -2824,13 +2824,12 @@ BEGIN
   RETURN NEW;
 END $$;
 
-CREATE FUNCTION public.auth_assign_traversal_ordinal() RETURNS trigger
+CREATE FUNCTION public.auth_keep_traversal_ordinal() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF TG_OP='INSERT' THEN
-    NEW.traversal_ordinal := nextval('public.auth_traversal_ordinal');
-  ELSIF NEW.traversal_ordinal IS DISTINCT FROM OLD.traversal_ordinal THEN
+  -- PostgreSQL allows SET column = DEFAULT on identity columns. A cursor must never move.
+  IF NEW.traversal_ordinal IS DISTINCT FROM OLD.traversal_ordinal THEN
     RAISE EXCEPTION 'Auth traversal ordinal is immutable' USING ERRCODE='23514';
   END IF;
   RETURN NEW;
@@ -3415,7 +3414,7 @@ CREATE TABLE public.auth_consent (
     revision bigint DEFAULT 1 NOT NULL,
     pending_scopes text[],
     pending_reference text,
-    traversal_ordinal bigint NOT NULL,
+    traversal_ordinal bigint GENERATED ALWAYS AS IDENTITY,
     erasure_role_version smallint DEFAULT 0 NOT NULL,
     erasure_role_xid bigint,
     erasure_client_owner_id text,
@@ -4390,13 +4389,6 @@ CREATE UNLOGGED TABLE public.auth_social_flow (
     CONSTRAINT auth_social_flow_pkey PRIMARY KEY (digest)
 );
 
-CREATE SEQUENCE public.auth_traversal_ordinal
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
 CREATE UNLOGGED TABLE public.auth_vault_review (
     session_id text NOT NULL,
     review uuid NOT NULL,
@@ -4676,7 +4668,7 @@ CREATE TABLE public."user" (
     "createdAt" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     "updatedAt" timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     sessions_bounded boolean DEFAULT true NOT NULL,
-    traversal_ordinal bigint NOT NULL,
+    traversal_ordinal bigint GENERATED ALWAYS AS IDENTITY,
     erasure_role_version smallint DEFAULT 0 NOT NULL,
     erasure_role_xid bigint,
     connect_subject_seed uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -5262,8 +5254,8 @@ CREATE TRIGGER auth_browser_binding_admit BEFORE INSERT OR UPDATE ON public.auth
 CREATE TRIGGER auth_cap_temporary_session BEFORE UPDATE OF "expiresAt" ON public.session
     FOR EACH ROW EXECUTE FUNCTION public.auth_cap_temporary_session();
 
-CREATE TRIGGER auth_consent_ordinal_guard BEFORE INSERT OR UPDATE OF traversal_ordinal ON public.auth_consent
-    FOR EACH ROW EXECUTE FUNCTION public.auth_assign_traversal_ordinal();
+CREATE TRIGGER auth_consent_ordinal_guard BEFORE UPDATE OF traversal_ordinal ON public.auth_consent
+    FOR EACH ROW EXECUTE FUNCTION public.auth_keep_traversal_ordinal();
 
 CREATE TRIGGER auth_consent_revision BEFORE UPDATE ON public.auth_consent
     FOR EACH ROW EXECUTE FUNCTION public.auth_consent_revision();
@@ -5428,8 +5420,8 @@ CREATE TRIGGER auth_session_revocation_result_immutable BEFORE UPDATE ON public.
 CREATE TRIGGER auth_signup_passkey_admit BEFORE INSERT OR UPDATE ON public.auth_signup_passkey
     FOR EACH ROW EXECUTE FUNCTION public.auth_signup_admission();
 
-CREATE TRIGGER auth_user_ordinal_guard BEFORE INSERT OR UPDATE OF traversal_ordinal ON public."user"
-    FOR EACH ROW EXECUTE FUNCTION public.auth_assign_traversal_ordinal();
+CREATE TRIGGER auth_user_ordinal_guard BEFORE UPDATE OF traversal_ordinal ON public."user"
+    FOR EACH ROW EXECUTE FUNCTION public.auth_keep_traversal_ordinal();
 
 CREATE TRIGGER auth_vault_review_admit BEFORE INSERT OR UPDATE ON public.auth_vault_review
     FOR EACH ROW EXECUTE FUNCTION public.auth_session_child_admission();

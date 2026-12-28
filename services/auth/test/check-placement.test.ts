@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runPlacedTests } from '../scripts/placed-tests.ts';
-import { checkPlan, runAuthCheckStages } from '../scripts/check.ts';
+import { checkPlan, nativeKernelTests, runAuthCheckStages } from '../scripts/check.ts';
 import type { withTestDatabaseLane } from '../scripts/database.ts';
 
 function lane(events: string[]): typeof withTestDatabaseLane {
@@ -31,6 +31,10 @@ test('Auth tests-only check requires explicit test files and preserves the defau
     files: ['test/recovery-completion.test.ts'],
     tests: ['test/recovery-completion.test.ts'],
   });
+  // Restore loads native Kernel SQL through the erasure fixture. Page rendering never needs that view.
+  expect(nativeKernelTests(['test/restore-erasure-contract.test.ts', 'test/signin-page.test.ts'], service)).toEqual(
+    new Set(['test/restore-erasure-contract.test.ts']),
+  );
 });
 
 test('one Auth pass retains independent failures and skips only missing prerequisites', async () => {

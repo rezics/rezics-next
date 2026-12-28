@@ -82,9 +82,12 @@ opens this chooser, while forced authentication and third-party prompts keep the
 Security → Sessions offers **Sign out everywhere** after a fresh review. This ends the reviewed
 account's active sessions and hosted Vault access. Other accounts and offline copies survive.
 
-The page read accepts 4,096 UTF-8 query bytes and returns at most 16 KiB: two fixed method flags, at most one current
-viewer and one same-origin continuation, with one exact user-key identity read. It sends no credential inventory
-or entered email. Auth/Access failure offers Retry, never inferred sign-out or an empty method list.
+The page read, Website recovery link and same-tab provider return accept the original query up to
+[8,192 UTF-8 bytes](../../packages/auth-contract/src/sign-in-response-bounds.ts), including the full Website scope list
+and issuer metadata. The serialized request and response each have a 16 KiB limit. One exact user-key identity read
+supplies at most one viewer. The response also contains two fixed method flags and one same-origin continuation
+of at most 12 KiB after URL encoding. It sends no credential inventory or entered email. Auth/Access failure offers
+Retry, never inferred sign-out or an empty method list.
 
 When credentials are available, place recovery by the password field and the session check after the sign-in
 methods. When authentication is uncertain, put the session check directly under the warning. Keep the recovery
