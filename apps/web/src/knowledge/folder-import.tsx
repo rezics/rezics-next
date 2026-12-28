@@ -189,6 +189,7 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
       if (reader.signal.aborted || !current()) return;
       if (!target) throw new Error();
       if (!target.unshared) {
+        if (recovery) setBlocked(true);
         setError(m.knowledge_folder_shared());
         return;
       }
@@ -310,9 +311,14 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                 csrfToken={csrfToken}
                 source={source}
                 recovery={recovery}
-                back={(copy) => {
-                  if (copy) select(new Set([...selected, comparison.path]));
+                back={(choice) => {
                   compare(undefined);
+                  if (choice === 'recheck') {
+                    setBlocked(true);
+                    setError(m.knowledge_folder_invalid());
+                    return;
+                  }
+                  if (choice === 'copy') select(new Set([...selected, comparison.path]));
                   const { trigger } = comparison;
                   requestAnimationFrame(() => {
                     if (trigger.isConnected) {
@@ -340,8 +346,8 @@ export function ImportFolder({ notebookId, viewer, csrfToken, current, subscribe
                     </Button>
                   )}
                 </div>
-                {recovery && <RecoverySummary recovery={recovery} />}
-                <fieldset disabled={loading || blocked} className="min-w-0 space-y-2">
+                {recovery && !blocked && <RecoverySummary recovery={recovery} />}
+                <fieldset hidden={blocked && !!recovery} disabled={loading || blocked} className="min-w-0 space-y-2">
                   <FolderReview
                     source={source}
                     selected={selected}

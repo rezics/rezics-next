@@ -19,7 +19,7 @@ type Props = {
   viewer: string;
   csrfToken: string;
   current: () => boolean;
-  back: (selectCopy: boolean) => void;
+  back: (choice: 'return' | 'copy' | 'recheck') => void;
 };
 
 export function FolderComparison({ source, recovery, path, viewer, csrfToken, current, back }: Props) {
@@ -79,7 +79,7 @@ export function FolderComparison({ source, recovery, path, viewer, csrfToken, cu
         <h3 ref={start} tabIndex={-1} className="min-w-0 scroll-mt-20 text-base font-semibold outline-none">
           <bdi>{path}</bdi>
         </h3>
-        <Button variant="ghost" className={knowledgeControl} onClick={() => back(false)}>
+        <Button variant="ghost" className={knowledgeControl} onClick={() => back(problem ? 'recheck' : 'return')}>
           <ChevronLeft aria-hidden />
           {m.notes_transfer_back()}
         </Button>
@@ -122,7 +122,7 @@ export function FolderComparison({ source, recovery, path, viewer, csrfToken, cu
             <Button className={knowledgeControl} disabled={opening} onClick={() => void open()}>
               {m.knowledge_folder_open_original()}
             </Button>
-            <Button className={knowledgeControl} variant="outline" disabled={opening} onClick={() => back(true)}>
+            <Button className={knowledgeControl} variant="outline" disabled={opening} onClick={() => back('copy')}>
               {m.knowledge_folder_select_copy()}
             </Button>
           </div>
@@ -194,7 +194,7 @@ function Passages({ saved, local, current }: { saved: string; local: string; cur
         ))}
       </div>
       {runs.limited && <p className="text-muted-foreground">{m.knowledge_folder_unmarked()}</p>}
-      {difference.local.trim() && <CopyLocal key={position} text={difference.local} current={current} />}
+      {difference.local.trim() && <CopyLocal key={`copy-${position}`} text={difference.local} current={current} />}
     </div>
   );
 }
