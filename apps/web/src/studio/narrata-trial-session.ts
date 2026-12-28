@@ -194,6 +194,7 @@ export type TrialPlay = TrialPath & {
   // Keep one frozen stop across repeated rewinds. The two paths share immutable visits.
   branch?: { original: TrialPath; shared: number };
   previous?: string[];
+  suggestion?: { id: string; number: number };
 };
 
 export async function resumeTrial(play: TrialPlay, signal: AbortSignal) {

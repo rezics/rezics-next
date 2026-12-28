@@ -10,6 +10,7 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Play, Trash2 } from 'lucide-react';
+import { coverageCopy } from './narrata-coverage-copy';
 import { trialCopy } from './narrata-trial-copy';
 import { ChapterMap } from './narrata-trial-map';
 import type { CapturedRoute } from './narrata-trial-panel';
@@ -27,6 +28,7 @@ export type InspectorProps = {
   setEntry: (first: string) => void;
   start: () => void;
   audit: () => void;
+  explore: () => void;
   resume: (() => void) | undefined;
 };
 
@@ -205,6 +207,9 @@ export function TrialInspector(props: InspectorProps) {
         <p className="grow">
           {copy.opening} · <strong>{book.title(first)}</strong>
         </p>
+        <Button type="button" className="ui-control" variant="outline" onClick={props.explore}>
+          {coverageCopy(book.binding.locale).title}
+        </Button>
         <Button type="button" className="ui-control" variant="outline" onClick={props.audit}>
           {copy.audit}
         </Button>

@@ -3,6 +3,9 @@ import { InvalidStoryBlock, type TrialAddress, type TrialReason, type TrialRoute
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { inspectCoverage, followChoice, type Coverage } from './narrata-coverage';
+import { CoverageView } from './narrata-coverage-view';
+import { coverageCopy } from './narrata-coverage-copy';
 import { DraftAudit } from './narrata-audit';
 import { AuditView } from './narrata-audit-view';
 import { DraftIssue } from './narrata-draft';
@@ -49,6 +52,7 @@ function captured(book: TrialBook, route: TrialRoute): CapturedRoute {
 export function TrialPanel({ binding, command, editor, restore, bookHref, opening, available }: PanelProps) {
   const { locale } = binding;
   const copy = trialCopy(locale);
+  const [coverage, setCoverage] = useState<Coverage>();
   const [reporting, setReporting] = useState(false);
   const [open, setOpen] = useState(false);
   const [play, setPlay] = useState<TrialPlay>();
@@ -89,6 +93,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   }
 
   function retire() {
+    setCoverage(undefined);
     setReporting(false);
     setAudit(undefined);
     setPlay(undefined);
@@ -124,6 +129,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   }
 
   function show(next: TrialPlay) {
+    setCoverage(undefined);
     setReporting(false);
     setOrigin(undefined);
     setInspection(undefined);
@@ -144,6 +150,14 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     });
   }
 
+  function explore(book: TrialBook, first: string) {
+    run(async (signal) => {
+      const result = await inspectCoverage(book, first, paused.current, saved, signal);
+      signal.throwIfAborted();
+      setCoverage(result);
+    });
+  }
+
   function inspect() {
     run(async (signal) => {
       const book = await fresh(signal);
@@ -157,6 +171,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   }
 
   function launch(next: TrialCommand) {
+    setCoverage(undefined);
     auditReturn.current = null;
     setOpen(true);
     setReporting(next.kind === 'report');
@@ -269,7 +284,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
       panel.current?.scrollIntoView({ block: 'start' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [play, open, origin, inspection, audit, failure, reporting]);
+  }, [play, open, origin, inspection, audit, failure, reporting, coverage]);
   const active = origin ?? inspection ?? play ?? audit;
   const book = active?.book;
   useEffect(() => {
@@ -303,19 +318,21 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     <ResponsiveDialog
       open={open}
       title={
-        reporting
-          ? play
-            ? reportCopy(locale).save
-            : copy.report
-          : origin
-            ? copy.source
-            : inspection
-              ? copy.inspect
-              : audit && !play
-                ? copy.audit
-                : play?.simulation
-                  ? copy.simulation
-                  : copy.trial
+        coverage
+          ? coverageCopy(locale).title
+          : reporting
+            ? play
+              ? reportCopy(locale).save
+              : copy.report
+            : origin
+              ? copy.source
+              : inspection
+                ? copy.inspect
+                : audit && !play
+                  ? copy.audit
+                  : play?.simulation
+                    ? copy.simulation
+                    : copy.trial
       }
       description={description}
       className="sm:max-w-4xl"
@@ -348,7 +365,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
             {m.studio_draft_point_loading({}, { locale })}
           </p>
         )}
-        {busy && (inspection || audit || reporting) && (
+        {busy && (inspection || audit || reporting || play) && (
           <Button type="button" className="ui-control w-fit" variant="outline" onClick={stop}>
             {m.action_cancel({}, { locale })}
           </Button>
@@ -369,7 +386,25 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
               }}
             />
           )}
-          <div hidden={!!origin || reporting} className="min-w-0">
+          {coverage && (
+            <CoverageView
+              coverage={coverage}
+              back={() => {
+                setCoverage(undefined);
+                setFailure(undefined);
+              }}
+              follow={(item) =>
+                run(async (signal) => {
+                  const prior = paused.current;
+                  const next = await followChoice(coverage, item, prior, signal);
+                  signal.throwIfAborted();
+                  remember(prior);
+                  show(next);
+                })
+              }
+            />
+          )}
+          <div hidden={!!origin || reporting || !!coverage} className="min-w-0">
             {audit && (
               <div hidden={!!play}>
                 <AuditView
@@ -404,6 +439,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
             {inspection ? (
               <TrialInspector
                 inspection={inspection}
+                explore={() => explore(inspection.book, inspection.first)}
                 audit={() => launch({ kind: 'audit' })}
                 saved={saved}
                 run={run}
@@ -451,6 +487,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
                     });
                   }}
                   record={() => remember(play)}
+                  explore={() => explore(play.book, play.visits[0]!.position.occurrenceId)}
                   report={() => setReporting(true)}
                   replay={() => replay(recordedRoute(play), play.report)}
                   inspect={() => {
