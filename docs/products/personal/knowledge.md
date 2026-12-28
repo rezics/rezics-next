@@ -404,6 +404,17 @@ Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
 destination, then decide whether to insert the chapter link.
 
+### Keep writing while a page saves
+
+Save the new page once. When you edit a page in your own unshared notebook,
+**Autosave** keeps the title and body as you write. You can keep typing
+while a sentence saves. Wait until the latest change has saved before leaving.
+[Follow two sentences through a save](../../research/product-visits/livewriting.md).
+
+Choose **Save now** to save immediately. Turning off **Autosave** lasts for
+this visit. Save changes to references, restored drafts and shared pages
+yourself. Saving a private revision leaves the published version alone.
+
 ### Bring a Markdown page into a notebook
 
 In a new note with an empty body, choose **Import Markdown**. Select up to ten

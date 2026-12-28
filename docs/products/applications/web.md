@@ -14,7 +14,9 @@ links** to copy a starting address in your language. A start link opens a worksp
 To show someone your own work, use its sharing controls.
 
 In **Products**, type a task in the search field with **This page** selected,
-then press Enter. Try **Journal** to write about today. For **Study cards**,
+then press Enter. Try **Journal** to write about today or
+[**My tasks**](../personal/knowledge.md#finish-a-checklist) to check off a line
+in a saved memo. For **Study cards**,
 choose **Account bookmarks** under **Reading**. Choose the file option under
 **Open an export** if you already have a deck to transfer. Back returns to
 the choice you made.
