@@ -193,8 +193,9 @@ and [dependency cache state](maintenance.md) before attributing a failure.
 
 Hash the prepared inputs including generated Web messages and routes. The
 uploaded source manifest allows 50,000 leaves. Prepared inventories allow
-65,536 leaves and 1 GiB across live reading, recovery, settlement and output
-publication. [Prepared bounds](../check-prepared-input-bounds.ts).
+98,304 leaves and 1 GiB across live reading, recovery, settlement and output
+publication. This covers the source plus Web and Auth message modules and their
+declarations. [Prepared bounds](../check-prepared-input-bounds.ts).
 
 The command executes in the requested directory under a transient
 `rezics-check-<run-id>.scope` inside the per-run slice beneath

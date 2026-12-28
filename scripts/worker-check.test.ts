@@ -1922,10 +1922,12 @@ test('local cancellation reaps its TERM-resistant detached descendants before re
   }
 });
 
-test('lint and pure type commands default local without a remote slot', () => {
+test('formatters and pure type and lint commands stay local while compound checks use a host', () => {
   expect(needsStack(['bun', 'x', 'oxlint', '.'])).toBe(false);
   expect(needsStack(['bun', 'x', 'oxfmt', '--check', '.'])).toBe(false);
-  expect(needsStack(['bun', 'run', 'lint'])).toBe(false);
+  expect(needsStack(['bun', 'lint', '--no-script', '--config', '.oxlintrc.json', '.'])).toBe(false);
+  // Root lint also invokes the UI source audit via a shell chain.
+  expect(needsStack(['bun', 'run', 'lint'])).toBe(true);
   expect(needsStack(['bun', 'run', 'format:check'])).toBe(false);
   expect(needsStack(['bun', 'run', '--cwd', 'services/importer', 'typecheck'])).toBe(false);
   expect(needsStack(['bun', 'run', '--cwd', 'packages/filter', 'typecheck'])).toBe(false);

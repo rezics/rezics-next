@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { validateMigrationVersions } from '../scripts/database.ts';
+import { validateKernelMigrationVersions, validateMigrationVersions } from '../scripts/migration-versions.ts';
 
 const fixtureDirectories: string[] = [];
 const temporaryDirectory = join(import.meta.dir, '../../../.temp');
@@ -43,6 +43,33 @@ test('migration versions are unique across modules', () => {
       's',
     ),
   );
+});
+
+test('checkout preflight counts shared SQL once and checks both deployment and compiler inputs', () => {
+  const shared = 'access/migrations/20261025100000_shared.sql';
+  const sql = '-- migrate:up\nselect 1;\n';
+  const { directory } = migrationFixture({
+    [`kernel/db/${shared}`]: sql,
+    'kernel/db/content/migrations/20261025100001_main.sql': sql,
+    'platform/db/shared.txt': shared,
+    'platform/db/migrations/20261025100002_platform.sql': sql,
+    'auth/db/migrations/20261025100003_auth.sql': sql,
+  });
+  const check = () => validateKernelMigrationVersions(join(directory, 'kernel'), new Date('2026-10-25T12:00:00Z'));
+  expect(check).not.toThrow();
+
+  const auth = join(directory, 'auth/db/migrations/20261025100001_collision.sql');
+  writeFileSync(auth, sql);
+  expect(check).toThrow('version 20261025100001 is used by');
+  rmSync(auth);
+
+  const platform = join(directory, 'platform/db/migrations/20261025100000_collision.sql');
+  writeFileSync(platform, sql);
+  expect(check).toThrow('version 20261025100000 is used by');
+  rmSync(platform);
+
+  rmSync(join(directory, 'kernel/db', shared));
+  expect(check).toThrow(`Missing shared Platform migration: db/${shared}`);
 });
 
 test('dbmate up markers accept normal and no-transaction headers after leading comments', () => {
