@@ -9,12 +9,14 @@ import { downloadLocalBlob } from '../../../shell/local-download';
 import { useSession } from '../../../session/query';
 import { useCollectionCurrentAdmission, type CollectionAdmission } from '../reader/collection-current-admission';
 import type { CollectionWriteResult } from '../collection-records';
+import { AppendPlan, type ComparisonPlan } from './append';
 import { savePlan } from './commands';
 import { entries, planLimit, type PlanEntry, type ReadingStop } from './contract';
 import { planCopy } from './copy';
 
 type Props = {
   plan: PlanEntry[];
+  comparison?: ComparisonPlan | undefined;
   viewer: string | null;
   title?: string | undefined;
   beforeHandoff?: (() => Promise<boolean>) | undefined;
@@ -32,6 +34,7 @@ function Actions({
   admission,
   title: initial,
   beforeHandoff,
+  comparison,
 }: Props & { admission: CollectionAdmission }) {
   const locale = getLocale();
   const copy = planCopy[locale];
@@ -133,6 +136,9 @@ function Actions({
               {copy.save}
             </Button>
           ))}
+        {comparison && viewer && session.state === 'signed-in' && session.subject === viewer && (
+          <AppendPlan viewer={viewer} plan={plan} comparison={comparison} admission={admission} disabled={busy} />
+        )}
         <Button
           type="button"
           variant="outline"
@@ -166,6 +172,7 @@ export function SaveReadingPlan({
   viewer,
   locale,
   beforeHandoff,
+  comparison,
 }: {
   stops: readonly ReadingStop[];
   context: string;
@@ -173,6 +180,7 @@ export function SaveReadingPlan({
   viewer: string | null;
   locale: string;
   beforeHandoff?: Props['beforeHandoff'];
+  comparison?: ComparisonPlan | undefined;
 }) {
   if (locale !== getLocale() || !stops.length) return null;
   const first = stops[0]!;
@@ -182,6 +190,7 @@ export function SaveReadingPlan({
       viewer={viewer}
       title={title || first.label}
       beforeHandoff={beforeHandoff}
+      comparison={comparison}
     />
   );
 }

@@ -7,13 +7,26 @@ import type { SessionEnv } from '../../../session/client';
 import { requestCsrfToken, sessionSubject } from '../../../session/request';
 import {
   asSession,
+  memberReceipt,
+  admitsCollectionOperation,
+  readCollectionViewerActions,
   fromKernel,
   kernelHeaders,
   refused,
   writeSession,
   type CollectionWriteResult,
 } from '../collection-records';
-import { createPlanInput, markInput, previewInput, replaceInput } from './contract';
+import { libraryListQuery } from '../../reads';
+import { loadCollectionDestination } from '../reader/collection-read';
+import {
+  appendInput,
+  planListInput,
+  planDestinationInput,
+  createPlanInput,
+  markInput,
+  previewInput,
+  replaceInput,
+} from './contract';
 
 async function prepare(viewer: string) {
   setResponseHeader('Cache-Control', 'private, no-store');
@@ -128,5 +141,71 @@ export const replaceStep = createServerFn({ method: 'POST', strict: false })
           { headers: { ...headers, 'if-match': '"' + data.revision + '"' } },
         );
       return fromKernel(result, result.data?.member?.id === data.memberId ? data.memberId : '');
+    }),
+  );
+
+export const planLists = createServerFn({ method: 'POST', strict: false })
+  .validator((input: unknown) => v.parse(planListInput, input))
+  .handler(async ({ data }) => {
+    const session = await prepare(data.viewer);
+    if (!asSession(session)) return null;
+    const result = await kernelClient().collections.get({
+      query: {
+        ...libraryListQuery(data.cursor ?? undefined, 10),
+        ownerManagement: true,
+        curatorAccountId: data.viewer,
+        ...(data.title ? { title: data.title } : {}),
+      },
+      headers: { authorization: session.authorization },
+      fetch: { cache: 'no-store', redirect: 'manual' },
+    });
+    if (result.error || result.status !== 200) return null;
+    const { collections, next } = result.data;
+    return {
+      lists: collections.flatMap((row) =>
+        row.curatorAccountId === data.viewer &&
+        row.visibility === 'private' &&
+        row.membershipKind === 'curated' &&
+        !('builtinKind' in row) &&
+        row.title
+          ? [{ id: row.id, title: row.title }]
+          : [],
+      ),
+      next,
+    };
+  });
+
+export const reviewPlanList = createServerFn({ method: 'POST', strict: false })
+  .validator((input: unknown) => v.parse(planDestinationInput, input))
+  .handler(async ({ data }) => {
+    const session = await prepare(data.viewer);
+    if (!asSession(session)) return null;
+    const client = kernelClient();
+    const target = await loadCollectionDestination(
+      client,
+      getRequest(),
+      env as Partial<SessionEnv>,
+      data.collectionId,
+      'private',
+    );
+    if (!target) return null;
+    const actions = await readCollectionViewerActions(client, target.id, session.authorization);
+    return admitsCollectionOperation(actions, 'collection:update', 'collection_member.create') ? target : null;
+  });
+
+export const appendPlanEntry = createServerFn({ method: 'POST', strict: false })
+  .validator((input: unknown) => v.parse(appendInput, input))
+  .handler(({ data }) =>
+    write(data.viewer, data.idempotencyKey, async (headers) => {
+      const result = await kernelClient()
+        .collections({ collectionId: data.collectionId })
+        .members.post(
+          {
+            target: { family: 'subject', id: data.entry.subjectId },
+            destination: data.entry.destination,
+          },
+          { headers: { ...headers, 'if-match': '"' + data.revision + '"' } },
+        );
+      return memberReceipt(result, result.data?.member?.id ?? '', data.revision);
     }),
   );
