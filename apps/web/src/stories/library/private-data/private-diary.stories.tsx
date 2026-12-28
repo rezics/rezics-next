@@ -84,14 +84,22 @@ function diaryRoute(scenario: PrivateDiaryScenario, path = '/library/history', i
   };
 }
 const occurrencePath = `/library/progress/${diarySessionId}`;
-export const MissingFinishes: Story = {
-  ...diaryRoute(
-    'undated',
-    '/library/goals?year=2026',
-    'Review four missing finishes across all years. Advance past the first page, open the November paperback and save only 2026-11. Return to the goal and compare the updated count with the unchanged year-only row.',
-  ),
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/library/goals?year=2026" />,
-};
+function missingFinishes(path: string, instructions: string): Story {
+  return {
+    ...diaryRoute('undated', path, instructions),
+    render: () => <PageStory visitor="Signed In" credentialMode="session" path={path} />,
+  };
+}
+
+export const MissingFinishes = missingFinishes(
+  '/library/goals?year=2026',
+  'Review four missing finishes across all years. Advance past the first page, open the November paperback and save only 2026-11. Return to the goal and compare the updated count with the unchanged year-only row.',
+);
+
+export const InsightsMissingFinishes = missingFinishes(
+  '/library/insights?year=2026',
+  'Only the year panel is available. Open the same review from Insights, save a year without a month and return to the original report.',
+);
 
 export const UnavailableFinishDates = diaryRoute(
   'dates-unavailable',
