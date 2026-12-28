@@ -1,7 +1,6 @@
 import { createContext, useContext, type ReactElement } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { initials } from '@rezics/ui/avatar-initials';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -11,7 +10,7 @@ import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { PublicResultWindow } from '../../search/public-result-window';
-import { realmReference } from '../realm-place';
+import { realmChoiceReferences } from '../realm-place';
 import type { RealmDiscoverySectionProps } from './index';
 
 /** The routed directory already names the active order in its controls. Embedded results need a visible heading. */
@@ -66,20 +65,9 @@ export function RealmDiscoverySection({
   const terminalEmpty = sort === 'all' ? m.realm_directory_empty : m.realm_discovery_empty;
   const retryLabel = restart ? m.discovery_restart_action({}, options) : m.realm_discovery_retry({}, options);
   const realms = state.kind === 'ready' ? state.realms : [];
-  const matchingNames = identityPeers(
-    realms,
-    (realm) => realm.realmId,
-    (realm) => [realm.name],
-  );
-  // With matching ends a lone differing digit is hard to locate on the destination's full ID.
-  const matchingFragments = identityPeers(
-    realms.filter((realm) => !realm.address && matchingNames.has(realm.realmId)),
-    (realm) => realm.realmId,
-    (realm) => [realm.name, shortenIdentifier(realm.realmId)],
-  );
+  const references = realmChoiceReferences(realms, language);
   const rows = realms.map((realm) => {
-    const namesake = !realm.address && matchingNames.has(realm.realmId);
-    const id = namesake && !matchingFragments.has(realm.realmId) ? shortenIdentifier(realm.realmId) : realm.realmId;
+    const reference = references.get(realm.realmId);
     const href = `/${language}/realms/${encodeURIComponent(realm.realmId)}`;
     return (
       <DiscoveryCard
@@ -91,9 +79,7 @@ export function RealmDiscoverySection({
             'items-start py-4 sm:py-5 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=preview]_p]:line-clamp-3 [&_[data-content-item-slot=preview]_p]:text-sm/6',
         })}
         title={{ text: realm.name }}
-        {...((realm.address || namesake) && {
-          reference: realmReference(id, realm.address, language),
-        })}
+        {...(reference && { reference })}
         titleDataSlot="realm-discovery-title"
         href={href}
         actions={renderActions?.(realm, href)}

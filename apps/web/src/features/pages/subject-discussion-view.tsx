@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { compareWorksHref, realmReadingSelection, subjectShelfReturn } from '../../community/realm-reading-return';
 import { managedHref } from '../../community/realm-community/managed-address';
 import { useOperationAdmission, usePublicDiscussionAdmission } from '../../kernel/exposure';
-import { realmReference } from '../../community/realm-place';
+import { realmChoiceReferences } from '../../community/realm-place';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { questionListReturn } from '../../threads/publication-return';
@@ -191,11 +191,20 @@ function QuestionsInRealm({
   selection: DiscussionSelection;
 }) {
   const canRead = useLinkedRealmAccess(realm.visibility === 'public');
-  if (!canRead(realm)) return null;
+  const options = { locale: locale as never };
   return (
-    <a className={destinationClass} href={linkedRealmHref(locale, realm, subjectId, selection)}>
-      {m.subject_question_linked_in({ realm: realm.title }, { locale: locale as never })}
-    </a>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      {canRead(realm) ? (
+        <a className={destinationClass} href={linkedRealmHref(locale, realm, subjectId, selection)}>
+          {m.subject_question_linked_in({ realm: realm.title }, options)}
+        </a>
+      ) : (
+        <bdi className="min-w-0 wrap-anywhere">{realm.title}</bdi>
+      )}
+      <span className="text-muted-foreground">
+        {realm.visibility === 'protected' ? m.realm_setup_protected({}, options) : m.realm_setup_public({}, options)}
+      </span>
+    </div>
   );
 }
 
@@ -215,12 +224,17 @@ function RelatedRealms({
   questionsHref: (realm: string) => string;
 }) {
   const options = { locale: locale as never };
+  const references = realmChoiceReferences(
+    realms.map(({ id, title, address }) => ({ realmId: id, name: title, address })),
+    options.locale,
+  );
   const canRead = useLinkedRealmAccess(realms.some((r) => r.visibility === 'public'));
   return (
     <ul className="grid gap-2 @sm:grid-cols-2 @3xl:grid-cols-1">
       {realms.map((realm) => (
         <li
           key={realm.id}
+          aria-label={[realm.title, references.get(realm.id)].filter(Boolean).join(' · ')}
           className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-border px-3 py-2"
         >
           <div
@@ -237,9 +251,12 @@ function RelatedRealms({
             {realm.official && (
               <span className="text-xs text-muted-foreground">{m.subject_discussion_realm_official({}, options)}</span>
             )}
-            {comparison && realm.address && (
+            <span className="text-xs text-muted-foreground">
+              {realm.visibility === 'protected' ? m.realm_setup_protected({}, options) : m.realm_setup_public({}, options)}
+            </span>
+            {references.has(realm.id) && (
               <bdi className="text-sm text-muted-foreground wrap-anywhere">
-                {realmReference(realm.id, realm.address)}
+                {references.get(realm.id)}
               </bdi>
             )}
           </div>

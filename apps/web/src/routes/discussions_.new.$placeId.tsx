@@ -82,7 +82,7 @@ function DiscussionComposer() {
       publicationLabel={
         destination.realmId
           ? destination.title?.trim() || m.own_drafts_board_unavailable()
-          : m.rating_population_source_global()
+          : m.subject_discussion_global()
       }
       idempotencyKey={idempotencyKey}
       readerAdmission={readerAdmission}
