@@ -1548,6 +1548,7 @@
         "apps/web/src/library/collections/collection-choice.ts",
         "apps/web/src/library/collections/editor/collection-draft-navigation.tsx",
         "apps/web/src/library/continue/hosted-checkpoint-books.tsx",
+        "apps/web/src/library/continue/chapter-marks.ts",
         "apps/web/src/library/reading-plan.tsx",
         "apps/web/src/library/private-lifetime.tsx",
         "apps/web/src/library/follow-control.tsx",
@@ -1925,6 +1926,7 @@
       ],
       "publicEntries": [
         "apps/web/src/inbox/index.ts",
+        "apps/web/src/inbox/watched-replies.ts",
         "apps/web/src/settings/auth-management.ts",
         "apps/web/src/settings/index.ts",
         "apps/web/src/settings/preferences.ts",
@@ -2195,6 +2197,7 @@
         "apps/web/src/features/catalogue/publication-languages.ts",
         "apps/web/src/features/catalogue/value-link.ts",
         "apps/web/src/features/catalogue/subject-changes-link.tsx",
+        "apps/web/src/features/catalogue/wiki-citation.tsx",
         "apps/web/src/features/catalogue/value-evidence.ts",
         "apps/web/src/features/catalogue/work-franchise-reading/navigation.ts",
         "apps/web/src/features/catalogue/catalogue-entry.ts",

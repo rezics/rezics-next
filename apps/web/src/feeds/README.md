@@ -41,6 +41,20 @@ names the volume or publication when it differs from the source and shows the bo
 known. It opens the exact publication, occurrence, language and body revision with its digest.
 The timestamp is the occurrence's first release. The reader checks access again on open.
 
+**Find a chapter to read.** In Activity, select the number of
+[unmarked chapters](../../../../docs/research/product-visits/feedchapters.md)
+to focus the first one in the displayed order. Press Enter to open it.
+**Other version read** still needs a decision for the current text.
+**Watched replies** opens unread discussion watches in the Inbox.
+
+With progress access, the [status row](chapter-status.tsx) checks only currently
+visible chapter links. Each carries the exact Subject, language and text identity
+needed by the [reader's mark store](../library/continue/chapter-queue.md#which-history-survives).
+The displayed window uses one read-only transaction with two key lookups per
+chapter. The reader still verifies a save before changing a mark. No additional
+network requests run for marks. Returning to the tab rechecks them. A failed
+lookup leaves the links usable without a count.
+
 With Updates selected, each activity read takes one page of up to two current direct relationships
 per book. Check the source itself once and each child on its own page. For each target, ask for up to
 two public catalogues and the latest eligible chapter that Content found in each. Use **Load more** or
