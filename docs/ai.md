@@ -35,8 +35,11 @@ book plans and feeds, and direct agent operations stay available.
    The host chooses its own model and may offer a separately paid service. REZICS charges
    no inference fee for this path. Disclose only approved sources to the host. A read grant
    reaches no paid operation in the model tool registry.
-2. **Copy prompt** and paste the reply, or run an available **on-device model**. Inspect the
-   full request before sharing. A custom app can call `inferencePrompt` and validate book
+2. **Copy prompt** and paste the reply, or run an available **on-device model**. Open
+   **Review the full prompt** to inspect the text. On supported devices, **Share prompt**
+   offers just that text to an app you choose. Keep this panel open and paste the complete
+   JSON reply here. If you cancel or sharing fails, you can still copy the prompt.
+   A custom app can call `inferencePrompt` and validate book
    responses with `readBookAnswer` from `@rezics/operations/inference` without a REZICS model
    key or paid account. The pasted reply carries the original ticket.
 3. **Hosted AI** is optional and closed by default. The user sees the provider, prompt,

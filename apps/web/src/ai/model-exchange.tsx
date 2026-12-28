@@ -30,6 +30,16 @@ type BrowserModel = {
 
 const button = 'ui-touch-target h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere';
 
+function canSharePrompt(text: string) {
+  try {
+    return (
+      typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ text })
+    );
+  } catch {
+    return false;
+  }
+}
+
 function BrowserAction({
   prompt,
   accept,
@@ -144,10 +154,25 @@ export function ModelExchange({
   const [reply, setReply] = useState('');
   const [invalid, setInvalid] = useState(false);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const [shareStatus, setShareStatus] = useState<'hidden' | 'ready' | 'sharing' | 'failed'>('hidden');
   const preview = useRef<HTMLDetailsElement>(null);
   const text = useRef<HTMLTextAreaElement>(null);
 
+  async function share() {
+    if (!preview.current?.open || shareStatus === 'sharing') return;
+    setCopyStatus('idle');
+    setShareStatus('sharing');
+    let failed = false;
+    try {
+      await navigator.share({ text: prompt });
+    } catch (error) {
+      failed = !(typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError');
+    }
+    setShareStatus((state) => (state === 'sharing' ? (failed ? 'failed' : 'ready') : state));
+  }
+
   async function copy() {
+    if (shareStatus === 'failed') setShareStatus('ready');
     try {
       await navigator.clipboard.writeText(prompt);
       setCopyStatus('copied');
@@ -168,7 +193,9 @@ export function ModelExchange({
           ref={preview}
           className="min-w-0"
           onToggle={(event) => {
-            if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest' });
+            const section = event.currentTarget;
+            setShareStatus(section.open && canSharePrompt(prompt) ? 'ready' : 'hidden');
+            if (section.open) section.scrollIntoView({ block: 'nearest' });
           }}
         >
           <NativeDisclosureSummary className="py-1.5 font-medium text-primary">
@@ -187,6 +214,17 @@ export function ModelExchange({
           <Button type="button" className={button} onClick={() => void copy()}>
             {m.feeds_ai_copy()}
           </Button>
+          {shareStatus !== 'hidden' && (
+            <Button
+              type="button"
+              variant="outline"
+              className={button}
+              disabled={shareStatus === 'sharing'}
+              onClick={() => void share()}
+            >
+              {m.ai_exchange_share()}
+            </Button>
+          )}
           <a
             href={feed ? '/agents/skills/rezics-feeds/SKILL.md' : '/agents/skills/rezics-reading/SKILL.md'}
             target="_blank"
@@ -200,6 +238,7 @@ export function ModelExchange({
         </div>
         {copyStatus === 'copied' && <span role="status">{m.feeds_ai_copied()}</span>}
         {copyStatus === 'manual' && <span role="status">{m.feeds_ai_manual()}</span>}
+        {shareStatus === 'failed' && <span role="status">{m.ai_exchange_share_failed()}</span>}
       </div>
       <label className="grid min-w-0 gap-1">
         {m.feeds_ai_paste()}
