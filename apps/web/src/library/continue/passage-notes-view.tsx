@@ -16,6 +16,7 @@ import { comparisonLabels, ComparisonReference } from './comparison-reference';
 import { PassageNoteTransfer } from './passage-note-transfer';
 import { passageId } from './study-deck';
 import type { PassageKey } from './passage-directory-read';
+import { observationLimit } from './comparison-notes';
 import { noteLimit } from './stored-notes';
 import {
   checkNote,
@@ -34,17 +35,20 @@ type Props = {
   disabled: boolean;
   request: NoteRequest;
   denied: () => void;
+  reportFull: string | undefined;
+  addExcerpt: (place: NotePlace, excerpt: string, opener: HTMLElement | null) => void;
   read: (place: NotePlace) => Promise<boolean>;
 };
 type Check = Awaited<ReturnType<typeof checkNote>>;
-type Failure = 'full' | 'conflict' | 'unavailable';
+type Failure = 'stale' | 'full' | 'conflict' | 'unavailable';
 
-export function usePassageNotes({ reader, enabled, disabled, request, denied, read }: Props) {
+export function usePassageNotes({ reader, enabled, disabled, request, denied, read, reportFull, addExcerpt }: Props) {
   const [rows, setRows] = useState<PassageNote[]>([]);
   const [place, setPlace] = useState<NotePlace>();
   const [check, setCheck] = useState<Check>();
   const [failure, setFailure] = useState<Failure>();
   const [draft, setDraft] = useState<string>();
+  const [selecting, setSelecting] = useState(false);
   const [confirm, setConfirm] = useState<'delete' | 'discard'>();
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -74,14 +78,14 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
   }, [enabled, reader, revision]);
 
   useLayoutEffect(() => {
-    if (!place || busy) return;
+    if (!place || busy || selecting) return;
     const frame = requestAnimationFrame(() => {
       const target = panel.current?.querySelector<HTMLElement>(confirm ? 'button' : 'textarea') ?? panel.current;
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [place, busy, editing, confirm]);
+  }, [place, busy, editing, confirm, selecting]);
 
   // A growing field and the phone keyboard can both move the caret below the sheet.
   useLayoutEffect(() => {
@@ -99,6 +103,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
   function close() {
     operation.current?.abort();
     setPlace(undefined);
+    setSelecting(false);
     setBusy(false);
     setDraft(undefined);
     setConfirm(undefined);
@@ -121,6 +126,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
     operation.current = controller;
     const { signal } = controller;
     setPlace(target);
+    setSelecting(false);
     setBusy(true);
     setCheck(undefined);
     setFailure(undefined);
@@ -148,7 +154,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
     }
   }
 
-  async function commit(action: 'save' | 'delete' | 'read') {
+  async function commit(action: 'save' | 'delete' | 'read' | 'excerpt', excerpt = '') {
     const signal = operation.current?.signal;
     if (!place || !reader || !signal || signal.aborted || busy) return;
     setBusy(true);
@@ -174,7 +180,22 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
         if (signal.aborted) return;
         if (next === 'denied') return denied();
         setCheck(next);
-        if (typeof next === 'string') return;
+        if (typeof next === 'string') return setSelecting(false);
+        if (action === 'excerpt') {
+          if (!saved || !selecting || reportFull || !excerpt.trim() || excerpt.length > observationLimit) return;
+          // Read after the directory check so a concurrent edit during that request also wins.
+          const local = await passageNotes(reader, signal);
+          if (signal.aborted) return;
+          if (local.state !== 'ready') return setFailure(local.state);
+          const current = local.rows.find((row) => noteKey(row) === noteKey(saved));
+          if (current?.version !== saved.version || current.text !== saved.text) {
+            setSelecting(false);
+            return setFailure('stale');
+          }
+          addExcerpt(saved, excerpt, opener.current);
+          opener.current = null;
+          return close();
+        }
         if (action === 'read') {
           if (!cancelled && !(await read(place)) && !signal.aborted) setCheck('unavailable');
           return;
@@ -202,6 +223,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
 
   function status() {
     if (busy) return m.library_passage_loading();
+    if (failure === 'stale') return m.library_report_excerpt_stale();
     if (failure === 'conflict') return m.library_passage_note_conflict();
     if (failure === 'full') return m.library_passage_note_full({ limit: noteLimit });
     if (failure) return m.library_passage_note_storage();
@@ -209,7 +231,7 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
     if (check === 'withheld') return m.library_passage_notebook_target_unavailable();
     if (check === 'changed') return m.library_report_changed();
     if (check === 'unavailable') return m.library_passage_error();
-    if (saved && !editing) return m.library_passage_note_saved();
+    if (saved && !editing && !selecting) return m.library_passage_note_saved();
   }
 
   const find = m.library_passage_note_find();
@@ -298,8 +320,8 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
   const dialog = (
     <ResponsiveDialog
       open={!!place && enabled}
-      title={title}
-      description={m.library_passage_note_scope()}
+      title={selecting ? m.library_report_excerpt() : title}
+      description={selecting ? m.library_report_excerpt_scope() : m.library_passage_note_scope()}
       closeLabel={m.library_destination_close()}
       onOpenChange={(value) => {
         if (!value) dismiss();
@@ -312,9 +334,11 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
           });
       }}
       finalFocus={() =>
-        opener.current?.isConnected
-          ? opener.current
-          : (document.querySelector<HTMLButtonElement>('#account-bookmarks h2 button') ?? false)
+        !opener.current
+          ? false
+          : opener.current.isConnected
+            ? opener.current
+            : (document.querySelector<HTMLButtonElement>('#account-bookmarks h2 button') ?? false)
       }
     >
       {place && (
@@ -329,10 +353,38 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
             )}
             <ComparisonReference target={noteTarget(place)} peers={peers} />
           </div>
-          <p role="status" className="empty:hidden">
-            {status()}
-          </p>
-          {editing ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status" className="empty:hidden">
+              {status()}
+            </p>
+            {saved &&
+              exact &&
+              !editing &&
+              !confirm &&
+              !selecting &&
+              failure !== 'stale' &&
+              (reportFull ? (
+                <p>{reportFull}</p>
+              ) : (
+                <Button
+                  className="ui-control-sm"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setSelecting(true)}
+                >
+                  {m.library_report_excerpt()}
+                </Button>
+              ))}
+          </div>
+          {selecting && saved ? (
+            <Excerpt
+              text={saved.text}
+              busy={busy}
+              cancel={() => setSelecting(false)}
+              approve={(words) => void commit('excerpt', words)}
+            />
+          ) : editing ? (
             <label className="block space-y-2">
               <span className="flex justify-between gap-2 font-medium">
                 {m.library_passage_note_view()}
@@ -364,72 +416,174 @@ export function usePassageNotes({ reader, enabled, disabled, request, denied, re
               {confirm === 'delete' ? m.library_passage_note_delete() : m.library_passage_note_discard()}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            {confirm ? (
-              <>
-                <Button className="ui-control" variant="outline" disabled={busy} onClick={() => setConfirm(undefined)}>
-                  {m.action_cancel()}
-                </Button>
-                <Button
-                  className="ui-control"
-                  variant="destructive"
-                  disabled={busy || (confirm === 'delete' && failure === 'conflict')}
-                  onClick={() => (confirm === 'delete' ? void commit('delete') : close())}
-                >
-                  {confirm === 'delete' ? m.library_copy_delete() : m.library_annotation_confirm_discard()}
-                </Button>
-              </>
-            ) : editing ? (
-              <>
-                <Button
-                  className="ui-control"
-                  disabled={busy || !draft.trim() || failure === 'conflict' || failure === 'full'}
-                  onClick={() => void commit('save')}
-                >
-                  {m.library_copy_save()}
-                </Button>
-                <Button className="ui-control" variant="outline" disabled={busy} onClick={dismiss}>
-                  {m.action_cancel()}
-                </Button>
-              </>
-            ) : (
-              <>
-                {saved && exact && (
-                  <>
-                    <Button className="ui-control" disabled={busy} onClick={() => setDraft(saved.text)}>
-                      {m.library_collection_edit()}
-                    </Button>
-                    <Button
-                      className="ui-control"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void commit('read')}
-                    >
-                      {m.library_pair_open()}
-                    </Button>
-                  </>
-                )}
-                {!busy && !exact && (
-                  <Button className="ui-control" variant="outline" onClick={() => void show(place, opener.current)}>
-                    {m.library_progress_retry()}
-                  </Button>
-                )}
-                {saved && check && (
+          {!selecting && (
+            <div className="flex flex-wrap gap-2">
+              {confirm ? (
+                <>
                   <Button
-                    className="ui-control ms-auto"
-                    variant="ghost"
+                    className="ui-control"
+                    variant="outline"
                     disabled={busy}
-                    onClick={() => setConfirm('delete')}
+                    onClick={() => setConfirm(undefined)}
                   >
-                    {m.library_copy_delete()}
+                    {m.action_cancel()}
                   </Button>
-                )}
-              </>
-            )}
-          </div>
+                  <Button
+                    className="ui-control"
+                    variant="destructive"
+                    disabled={busy || (confirm === 'delete' && failure === 'conflict')}
+                    onClick={() => (confirm === 'delete' ? void commit('delete') : close())}
+                  >
+                    {confirm === 'delete' ? m.library_copy_delete() : m.library_annotation_confirm_discard()}
+                  </Button>
+                </>
+              ) : editing ? (
+                <>
+                  <Button
+                    className="ui-control"
+                    disabled={busy || !draft.trim() || failure === 'conflict' || failure === 'full'}
+                    onClick={() => void commit('save')}
+                  >
+                    {m.library_copy_save()}
+                  </Button>
+                  <Button className="ui-control" variant="outline" disabled={busy} onClick={dismiss}>
+                    {m.action_cancel()}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  {saved && exact && failure !== 'stale' && (
+                    <>
+                      <Button className="ui-control" disabled={busy} onClick={() => setDraft(saved.text)}>
+                        {m.library_collection_edit()}
+                      </Button>
+                      <Button
+                        className="ui-control"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void commit('read')}
+                      >
+                        {m.library_pair_open()}
+                      </Button>
+                    </>
+                  )}
+                  {!busy && (!exact || failure === 'stale') && (
+                    <Button className="ui-control" variant="outline" onClick={() => void show(place, opener.current)}>
+                      {m.library_progress_retry()}
+                    </Button>
+                  )}
+                  {saved && check && failure !== 'stale' && (
+                    <Button
+                      className="ui-control ms-auto"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => setConfirm('delete')}
+                    >
+                      {m.library_copy_delete()}
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
     </ResponsiveDialog>
   );
   return { lookup, action, has, dialog };
+}
+
+type ExcerptProps = {
+  text: string;
+  busy: boolean;
+  cancel: () => void;
+  approve: (words: string) => void;
+};
+
+function Excerpt({ text, busy, cancel, approve }: ExcerptProps) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const [review, setReview] = useState(false);
+  const [range, setRange] = useState({ start: 0, end: 0 });
+  // Textarea offsets count CRLF as one newline, including in imported notes.
+  const value = text.replace(/\r\n?/g, '\n');
+  const words = value.slice(range.start, range.end);
+  const tooLong = words.length > observationLimit;
+  const valid = !tooLong && !!words.trim();
+
+  useLayoutEffect(() => {
+    const node = review ? preview.current : field.current;
+    node?.focus({ preventScroll: true });
+    node?.scrollIntoView({ block: 'nearest' });
+  }, [review]);
+
+  function select(node: HTMLTextAreaElement) {
+    setRange({ start: node.selectionStart, end: node.selectionEnd });
+  }
+
+  function sentence(node: HTMLTextAreaElement) {
+    // Leave a native drag or keyboard selection exactly as the reader made it.
+    if (node.selectionStart !== node.selectionEnd) return;
+    const part = new Intl.Segmenter(undefined, { granularity: 'sentence' })
+      .segment(value)
+      .containing(Math.min(node.selectionStart, value.length - 1));
+    if (!part) return;
+    const start = part.index + part.segment.length - part.segment.trimStart().length;
+    node.setSelectionRange(start, start + part.segment.trim().length);
+    select(node);
+  }
+
+  return (
+    <>
+      <div hidden={review} className="space-y-2">
+        <label className="block space-y-2">
+          <span>{m.library_report_excerpt_pick()}</span>
+          <Textarea
+            dir="auto"
+            ref={field}
+            value={value}
+            readOnly
+            spellCheck={false}
+            autoComplete="off"
+            className="max-h-[34dvh] min-h-28 select-text bg-background"
+            onSelect={(event) => select(event.currentTarget)}
+            onClick={(event) => {
+              if (event.detail) sentence(event.currentTarget);
+            }}
+          />
+        </label>
+        <p role="status" className="flex flex-wrap justify-between gap-2 tabular-nums">
+          <span>{tooLong && m.library_report_excerpt_shorten()}</span>
+          {words.length} / {observationLimit}
+        </p>
+      </div>
+      {review && (
+        <div ref={preview} tabIndex={-1} className="space-y-2 outline-none">
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {m.library_passage_note_view()} · {range.start + 1}–{range.end} / {value.length}
+          </p>
+          <p dir="auto" className="rounded-lg bg-muted/50 p-3 text-base whitespace-pre-wrap">
+            {words}
+          </p>
+        </div>
+      )}
+      <div className="flex flex-wrap justify-between gap-2">
+        <Button
+          className="ui-control"
+          variant="outline"
+          disabled={busy}
+          onClick={() => (review ? setReview(false) : cancel())}
+        >
+          {review ? m.library_report_excerpt_adjust() : m.action_cancel()}
+        </Button>
+        <Button
+          className="ui-control"
+          disabled={busy || !valid}
+          onClick={() => (review ? approve(words) : setReview(true))}
+        >
+          {review ? m.library_report_add() : m.library_passage_file_review()}
+        </Button>
+      </div>
+    </>
+  );
 }
