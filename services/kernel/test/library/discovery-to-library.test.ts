@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
 import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
-import { observeComposedWarmup } from '../search/support/composed-page-cost.ts';
 import { createReleasedLibraryPopulation } from './support/released-library-population.ts';
 
 function status(response: HttpResponse, expected: number, step: string) {
@@ -11,7 +10,6 @@ function status(response: HttpResponse, expected: number, step: string) {
 
 test('a Book chosen from a search continuation keeps its exact identity through detail, private save, and removal', async () => {
   // The initial Subject generation must publish inside this journey's existing deadline.
-  const setupStarted = performance.now();
   const coldPublicationDeadline = Date.now() + 160_000;
   const world = await createReleasedLibraryPopulation({
     version: 1,
@@ -19,7 +17,6 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     coldPublicationDeadline,
   });
   try {
-    const fixtureMs = Math.round(performance.now() - setupStarted);
     // Two identically named Books force the client to carry the returned subject identity, not a title guess.
     const marker = `cataloguelibrary${crypto.randomUUID().replaceAll('-', '').replace(/[0-9]/g, 'a')}`;
     const title = `${marker} — controlled discovery test case`;
@@ -51,13 +48,7 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     }
     const editStarted = performance.now();
     const otherCredit = await world.base.adopt(namesake, discoveryStatement('schema:author', otherAuthor.id));
-    const firstAdoptionMs = Math.round(performance.now() - editStarted);
     const credit = await world.base.adopt(book, discoveryStatement('schema:author', author.id));
-    const bothAdoptionsMs = Math.round(performance.now() - editStarted);
-    console.info('Book author setup', JSON.stringify({
-      fixtureMs, coldMs: Math.round(editStarted - setupStarted), coldLimitMs: 160_000, editLimitMs: 60_000,
-      firstAdoptionMs, bothAdoptionsMs, adopted: [otherCredit.adoptionHead > 0, credit.adoptionHead > 0],
-    }));
     const query = {
       text: marker,
       filter: { type: { in: ['schema:Book'] } },
@@ -87,76 +78,30 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     );
     expect(otherDetail.subject).toMatchObject({
       id: namesake.id,
-      statements: { 'schema:author': [{ id: otherCredit.candidate, value: { type: 'value', content: otherAuthor.id } }] },
+      statements: {
+        'schema:author': [{ id: otherCredit.candidate, value: { type: 'value', content: otherAuthor.id } }],
+      },
     });
 
     // Title visibility can precede relation readiness. Keep both results in range if the predicate is ignored.
     const findByAuthor = () =>
-      observeComposedWarmup(() => world.request('anonymous', 'POST', '/v1/subjects:search', {
+      world.request('anonymous', 'POST', '/v1/subjects:search', {
         ...query,
         filter: { and: [query.filter, { statement: { property: 'schema:author', in: [author.id] } }] },
         limit: 2,
-      }));
-    const firstQueryMs = Math.round(performance.now() - editStarted);
-    let attempt = await findByAuthor();
-    let response = attempt.value;
+      });
+    let response = await findByAuthor();
     let retries = 0;
-    let replyAt = performance.now() - editStarted;
-    const original = attempt.stages.find((item) => item.repair)?.repair;
-    const jobs = new Set<string>();
-    const snapshots: unknown[] = [];
-    const history = new Map<string, { count: number; first: number; last: number }>();
-    const record = () => {
-      const key = JSON.stringify(attempt.stages.map(({ stage, status, reason, coverage, sourceReason, refusal, repair }) => {
-        if (repair) jobs.add(repair.job);
-        return { stage, status, reason, coverage, sourceReason, refusal, original: repair && repair.job === original?.job };
-      }));
-      const seen = history.get(key) ?? { count: 0, first: retries, last: retries };
-      history.set(key, { ...seen, count: seen.count + 1, last: retries });
-    };
-    const progress = async () => {
-      const at = { retry: retries, elapsedMs: Math.round(performance.now() - editStarted) };
-      if (!original) return;
-      try {
-        const { rows } = await world.base.inspect(
-          `SELECT b.state,b.coverage_after AS home,count(s.step)::integer AS steps,
-                  coalesce(max(s.verified_ordinal),0)::integer AS verified,
-                  coalesce(max(s.ack_after),0)::integer AS ack
-           FROM search.public_filter_registration r
-           JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=
-             (r.partition_no,substring(r.consumer_bootstrap from 3)::uuid)
-           LEFT JOIN semantic.public_filter_repair_step s ON (s.partition_no,s.bootstrap)=(b.partition_no,b.bootstrap)
-           WHERE r.partition_no=0 AND r.physical_target=$1 AND r.state='active'
-             AND b.publication_job IS NULL AND b.coverage_publication IS NULL
-             AND ('0:bootstrap:0%3A'||b.bootstrap::text)=$2
-           GROUP BY b.bootstrap,b.state,b.coverage_after LIMIT 1`,
-          [original.consumer.physicalTarget, original.job],
-        );
-        snapshots.push({ ...at, ...(rows[0] ?? { state: 'no-active-match' }) });
-      } catch {
-        snapshots.push({ ...at, state: 'inspection-unavailable' });
-      }
-    };
-    record();
     while (response.status === 503 && response.body.code === 'index_not_ready' && response.body.retryable === true) {
       expect(response.headers.get('retry-after')).toBe('1');
-      if (retries % 10 === 0) await progress();
       if (performance.now() + 1_000 >= editStarted + 60_000) break;
       await Bun.sleep(1_000);
       if (performance.now() >= editStarted + 60_000) break;
       retries++;
-      attempt = await findByAuthor();
-      response = attempt.value;
-      replyAt = performance.now() - editStarted;
-      record();
+      response = await findByAuthor();
     }
-    const editElapsed = replyAt;
-    if (retries % 10 !== 0 || response.status === 200) await progress();
-    console.info('Book author edit', JSON.stringify({
-      retries, firstQueryMs, responseMs: Math.round(replyAt), jobs: jobs.size, status: response.status,
-      history: [...history].map(([key, counts]) => ({ stages: JSON.parse(key), ...counts })),
-    }));
-    console.info('Book author semantic movement', JSON.stringify(snapshots));
+    const editElapsed = performance.now() - editStarted;
+    console.info('Book author filter readiness', { retries, editElapsed });
     const byAuthor = status(response, 200, 'Find the same Book by title and author');
     expect(editElapsed).toBeLessThanOrEqual(60_000);
     expect(byAuthor.subjects).toHaveLength(1);
