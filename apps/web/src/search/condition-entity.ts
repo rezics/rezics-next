@@ -1,11 +1,12 @@
 import { FILTER_LIMITS } from '@rezics/filter';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { addressOrId, pastedReference, referenceId } from '../subject/pasted-reference';
-import { hitYear, localizedLabel } from './results';
+import { localizedLabel } from './results';
+import { hitCalendarDate } from './release-search-date';
 import { parsePickerPage, parseSuggestionPage } from './header-search/suggestion-page';
 import { canSearchAll, pickerSearch, type PickerWindow } from './picker-suggestions';
 import { searchResourceScopeClause, type SearchResourceScope } from './advanced-scope';
-import { validSuggestionText } from './typeahead';
+import { validSuggestionText } from './contracts/suggestion-prefix';
 
 const resolutionConcurrency = 4;
 
@@ -246,7 +247,7 @@ export async function searchConditionEntityWindow(
       title: titleWithContext,
       types,
       typeLabel,
-      year: hitYear(subject.facts) ?? null,
+      year: hitCalendarDate(subject.facts)?.year ?? null,
       cover: subject.summary?.cover ?? null,
     };
   });

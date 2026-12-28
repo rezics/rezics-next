@@ -4,7 +4,8 @@ import { coverOf, coverSubject } from '../../../media/summary';
 import { m } from '../../../paraglide/messages.js';
 import { lookupEntries } from '../../../search/header-search/subject-lookup';
 import { readHeaderSuggestions } from '../../../search/header-search/suggestions';
-import { hitYear, localizedLabel } from '../../../search/results';
+import { localizedLabel } from '../../../search/results';
+import { hitCalendarDate } from '../../../search/release-search-date';
 import { searchReadTimeout } from '../../../search/search-read-timeout';
 import { csrfHeaders } from '../../../session/browser-state';
 import { entryInput, editionChoices, type EntryChoice, type EntryMatches } from '../entry-lookup';
@@ -57,7 +58,7 @@ export async function findEntries(text: string, locale: string, signal: AbortSig
       types: coverSubject(id, name.text, summary, type).types,
       typeLabel: localizedLabel(result.types[type] ?? {}, locale).text,
       cover: coverOf(summary),
-      year: hitYear(facts) ?? null,
+      year: hitCalendarDate(facts)?.year ?? null,
       ...(detail && { detail }),
     };
   });

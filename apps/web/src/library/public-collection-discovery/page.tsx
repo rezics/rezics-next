@@ -1,4 +1,4 @@
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useHydrated, useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
@@ -183,9 +183,9 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
         data-slot="public-collection-discovery-identity-filters"
         className="min-w-0 sm:col-span-full"
       >
-        <LibraryDisclosureSummary className="h-auto rounded-md py-2 text-sm font-medium">
+        <NativeDisclosureSummary className="ui-control content-center h-auto rounded-md py-2 text-sm font-medium">
           {m.collection_discovery_curator_label({}, options)} · {m.collection_discovery_subject_label({}, options)}
-        </LibraryDisclosureSummary>
+        </NativeDisclosureSummary>
         <div className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
           <CuratorFilter label={m.collection_discovery_curator_label({}, options)} current={selection.curator}>
             {curator}

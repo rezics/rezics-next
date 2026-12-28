@@ -1,5 +1,6 @@
 import type { UploadedImage } from '@rezics/editor';
 import * as source from './upload';
+import { replyImageLimit } from './upload-vocabulary';
 import { FutureThreadUploadEpisode } from './thread-upload-episode/episode';
 
 export type ReplyUploadTarget = Parameters<typeof source.uploadReplyImage>[0];
@@ -113,7 +114,7 @@ export class ReplyImageUploadRecovery {
     const context = this.current();
     if (!entry) {
       if (!context.target || !context.session) throw new source.UploadRefusal('unavailable');
-      if (this.pending.size >= source.replyImageLimit) throw new source.UploadRefusal('unavailable');
+      if (this.pending.size >= replyImageLimit) throw new source.UploadRefusal('unavailable');
       if (typeof context.target !== 'string' && 'newThread' in context.target && !this.episode) {
         const original = structuredClone(context);
         this.episode = {

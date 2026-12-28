@@ -1,12 +1,13 @@
 import type { identifierPreview } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { ArrowUpRightIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageContent } from '../../shell/page-content';
 import { subjectHref } from '../../subject/subject-href';
-import { PreviewScope, usePreviews } from '../../threads/subject-boards/preview-scope';
+import { PreviewScope } from '../../threads/subject-boards/preview-scope';
+import { useCataloguePreview } from '../catalogue-preview';
 import { SubjectCover, rowRatio } from '../subject-row';
 import type { LibrarySubject } from '../reads';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -23,31 +24,8 @@ export function ImportPageContent({
   );
 }
 
-/** Only catalogue IDs cross the preview boundary. A preview never selects or rewrites the command target. */
 export function useCatalogueTarget(target: string | null | undefined) {
-  const root = useRef<HTMLDivElement>(null);
-  const [nearby, setNearby] = useState(false);
-  useEffect(() => {
-    if (!root.current || nearby) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setNearby(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setNearby(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '400px' },
-    );
-    observer.observe(root.current);
-    return () => observer.disconnect();
-  }, [nearby]);
-  const id = target?.toLowerCase();
-  const previews = usePreviews(nearby && id ? [id] : []);
-  const record = previews.get(id);
+  const { root, id, record, previews } = useCataloguePreview(target);
   const subject: LibrarySubject | null = record
     ? {
         id: record.id,

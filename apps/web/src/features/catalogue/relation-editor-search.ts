@@ -6,7 +6,7 @@ import { metaText } from '@rezics/ui/meta-line';
 import type { SuggestionResult } from '../../search/suggestions';
 import { coverOf, coverSubject } from '../../media/summary';
 import { canSearchAll, pickerSearch, readPickerResults, type PickerWindow } from '../../search/picker-suggestions';
-import { hitYear } from '../../search/results';
+import { hitCalendarDate } from '../../search/release-search-date';
 
 function bookDetail(subject: SuggestionResult['subjects'][number], title: string) {
   if (subject.type !== 'schema:Book') return;
@@ -48,7 +48,7 @@ async function relationChoices(
         ...coverSubject(subject.id, title, subject.summary, subject.type).types.filter((type) => type !== subject.type),
       ],
       typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,
-      year: hitYear(subject.facts) ?? null,
+      year: hitCalendarDate(subject.facts)?.year ?? null,
       cover: coverOf(subject.summary),
     };
   });

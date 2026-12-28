@@ -7,8 +7,8 @@ import { kernelClient } from '../../kernel/client';
 import { coverOf, coverSubject } from '../../media/summary';
 import { MediaProblem } from '../../media/kernel';
 import { suggestSubjects } from '../../search/suggestions';
-import { hitYear } from '../../search/results';
-import { validSuggestionText } from '../../search/typeahead';
+import { hitCalendarDate } from '../../search/release-search-date';
+import { validSuggestionText } from '../../search/contracts/suggestion-prefix';
 import { locales } from '../../paraglide/runtime.js';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import type { SessionEnv } from '../../session/client';
@@ -108,7 +108,7 @@ export const readContextTargets = createServerFn({ method: 'GET', strict: false 
           title,
           types: coverSubject(subject.id, title, subject.summary, subject.type).types,
           typeLabel: pickText(result.types[subject.type] ?? {}, data.locale).text,
-          year: hitYear(subject.facts) ?? null,
+          year: hitCalendarDate(subject.facts)?.year ?? null,
           cover: coverOf(subject.summary),
         };
       }),

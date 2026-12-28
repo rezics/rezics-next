@@ -4,7 +4,7 @@ import { dependencyUnavailable, problem, problemResponse } from '../media/kernel
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
 import { parseNativeSuggestionPage } from './header-search/suggestion-page';
-import { validSuggestionText } from './typeahead';
+import { validSuggestionText } from './contracts/suggestion-prefix';
 import type { SubjectHit } from './results.tsx';
 import { conditionTypeExtends } from './condition-concept-model';
 import { parseSearchResourceScope } from './advanced-scope';

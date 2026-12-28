@@ -2,7 +2,7 @@ import type { FilterDocument } from '@rezics/filter';
 import type { EntityPickerSearch, EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { classifySubjectInput } from '../subject/pasted-reference';
 import { parsePickerPage, type PickerPage } from './header-search/suggestion-page';
-import { validSuggestionText } from './typeahead';
+import { validSuggestionText } from './contracts/suggestion-prefix';
 
 export type PickerWindow = { cursor?: string | undefined };
 export type PickerTarget = FilterDocument | 'work' | 'subject' | 'global';

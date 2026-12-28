@@ -29,7 +29,8 @@ import { recentHistoryDestination } from '../recent-replay';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { subjectHref } from '../../subject/subject-href';
-import { hitYear, localizedLabel, SubjectMeta } from '../results';
+import { localizedLabel, SubjectMeta } from '../results';
+import { hitCalendarDate } from '../release-search-date';
 import type { SuggestionResult } from '../suggestions';
 import { headerSearchAction, isLocalHeaderSearchHref, removesSearchChip } from './authority';
 import {
@@ -66,7 +67,8 @@ import {
 import type { RecentPanel as RecentPanelView } from '../recent-panel';
 import type { SearchRealmDiscoveryLoader } from '../realm-discovery-section';
 import { applyRecentSearch, type RecentEntry, type RecentHistory } from '../recent-history';
-import { nextSuggestion, startTypeahead, validSuggestionText } from '../typeahead';
+import { nextSuggestion, startTypeahead } from '../typeahead';
+import { validSuggestionText } from '../contracts/suggestion-prefix';
 import type { HeaderSearchPage, ListSearch, SearchLookup, SearchScope } from './types';
 import { diagnoseText, type TextDiagnostic } from '../../../../../packages/search-text/src/index.ts';
 import { queryTextDiagnosis } from '../query-text-recovery';
@@ -1113,7 +1115,7 @@ export function HeaderSearchView({
                                       )}
                                       <SubjectMeta
                                         type={localizedLabel(result?.types?.[suggestion.type] ?? {}, locale)}
-                                        year={hitYear(suggestion.facts)}
+                                        year={hitCalendarDate(suggestion.facts)?.year}
                                         locale={locale}
                                         className="text-xs text-muted-foreground"
                                       />
