@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { BookMarkedIcon, BookOpenIcon, ChevronDownIcon, Columns2Icon } from 'lucide-react';
+import { BookMarkedIcon, BookOpenIcon, ChevronDownIcon, Columns2Icon, NotebookPenIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
@@ -18,6 +18,8 @@ import {
   type PassageResult,
 } from './passage-directory-read';
 import type { ComparisonKey } from './comparison-key';
+import { usePassageNotes } from './passage-notes-view';
+import { noteTarget, type NotePlace } from './passage-notes';
 import { useComparisonNotes } from './comparison-notes-view';
 import { useReadingReport } from '../passage-notebook/report-view';
 import { ComparePassage, ParallelReading } from './parallel-reading';
@@ -168,6 +170,26 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     if (!pair) heading.current?.focus();
   }
 
+  function jump(target: ComparisonKey, address: NotePlace['address'], source: 'directory' | 'study' | 'comparison') {
+    if (!session.subject || observer.read() !== session) return Promise.resolve(false);
+    return openLibraryPassage(
+      router,
+      observer,
+      locale,
+      session.subject,
+      {
+        window: windowPage,
+        target,
+        source,
+        ...(pair && { comparison: pair }),
+        ...(report.rows.length && { report: report.rows }),
+        // The source controls focus on return. A paused round survives any bookmark jump.
+        ...(practice && { practice }),
+      },
+      address,
+    ).catch(() => false);
+  }
+
   async function select(
     target: ComparisonKey,
     open?: true | { source: 'comparison' | 'study'; failed: (failure: PassageResult) => void },
@@ -197,22 +219,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
       if (response.state === 'denied') {
         denied();
       } else if (response.state === 'open' && session.subject) {
-        const moved = await openLibraryPassage(
-          router,
-          observer,
-          locale,
-          session.subject,
-          {
-            window: windowPage,
-            target,
-            source,
-            ...(pair && { comparison: pair }),
-            ...(report.rows.length && { report: report.rows }),
-            // The source controls focus on return. A paused round survives any bookmark jump.
-            ...(practice && { practice }),
-          },
-          response.address,
-        ).catch(() => false);
+        const moved = await jump(target, response.address, source);
         if (!moved && failed) return failed({ state: 'unavailable' });
         if (!moved) setChoice({ key, result: { state: 'unavailable' } });
       } else setChoice({ key, result: response });
@@ -272,6 +279,14 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
     change,
     revoked: result?.state === 'denied',
   });
+  const annotations = usePassageNotes({
+    reader: session.subject,
+    enabled: expanded && !!page && !studying && !!session.csrfToken,
+    disabled: opening || editing,
+    request,
+    denied,
+    read: (place) => jump(noteTarget(place), place.address, 'directory'),
+  });
   const refresh = () => {
     heading.current?.focus();
     if (pair) setPair(pair.length === 2 ? [{ ...pair[0] }, { ...pair[1] }] : [{ ...pair[0] }]);
@@ -330,6 +345,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
       {expanded && (
         <div className="min-w-0 space-y-3 pt-1" aria-busy={!result}>
           {report.dialog}
+          {annotations.dialog}
           {studyPanel}
           {/* A comparison can give away the answer. Resume it with fresh reads after recall. */}
           {studying && studyPanel && pair && (
@@ -338,6 +354,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
               {m.library_passage_parallel_title({}, options)}
             </Button>
           )}
+          {annotations.lookup}
           {!studying && finder}
           {!studying && pair && (
             <ParallelReading
@@ -388,6 +405,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                     key={group.catalogueId + '/' + group.publicationRevisionId}
                     pair={pair}
                     change={change}
+                    annotations={annotations}
                     add={report.add}
                     studyAction={studyAction}
                     group={group}
@@ -439,6 +457,7 @@ function PassageGroup({
   change,
   add,
   studyAction,
+  annotations,
   group,
   page,
   showAll,
@@ -454,6 +473,7 @@ function PassageGroup({
   change: (pair: Comparison | undefined) => void;
   add: ReturnType<typeof useReadingReport>['add'];
   studyAction: StudyAction;
+  annotations: ReturnType<typeof usePassageNotes>;
   group: PassagePage['items'][number];
   page: PassagePage;
   showAll: boolean;
@@ -502,6 +522,12 @@ function PassageGroup({
                     <span className="me-2 font-semibold text-destination">{compared === 0 ? 'A' : 'B'}</span>
                   )}
                   <bdi>{name}</bdi>
+                  {annotations.has(target) && (
+                    <>
+                      <NotebookPenIcon className="ms-2 inline size-4 text-muted-foreground" aria-hidden />
+                      <span className="sr-only"> · {m.library_passage_note_view()}</span>
+                    </>
+                  )}
                   <span className="sr-only"> · {publication}</span>
                   {tied && (
                     <bdi dir="ltr" className="ms-2 text-xs text-muted-foreground">
@@ -545,6 +571,7 @@ function PassageGroup({
                           change={change}
                           opening={opening}
                         />
+                        {annotations.action({ id, address: detail.address })}
                         {studyAction(target)}
                         {add([{ target, address: detail.address }], '', name)}
                       </div>

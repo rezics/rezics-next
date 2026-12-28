@@ -101,6 +101,7 @@ type Scenario = {
   savedRelease: string;
   withdrawn?: boolean;
   translationWithdrawn?: boolean;
+  movedBookmark?: boolean;
   removed?: boolean;
   empty?: boolean;
   failure?: boolean;
@@ -207,6 +208,9 @@ export const routes: FakeRoute[] = [
       if (!group) return { status: 404, code: 'not_found' };
       active.reads++;
       const { address } = await group.resolve();
+      // The old paragraph still exists, but the bookmark now points one paragraph earlier.
+      if (active?.movedBookmark && group === groups[0])
+        address.documentPosition.blockId = address.targetRevisionId + '-2';
       return {
         status: 200,
         state: 'ready',
