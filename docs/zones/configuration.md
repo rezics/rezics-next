@@ -283,9 +283,18 @@ choose a whole page including all translations. Copy wanted text from the other 
 guest checks. Check the result in the editor before saving. A further concurrent save requires
 another decision against the new base.
 
+When another visit [appends pages](../research/product-visits/guideappend.md) to a private
+guide, open **Review pages**. Read the new paths and text alongside the earlier edits.
+Cancel leaves the original draft and conflict intact. Applying carries the selected text onto
+the latest private guide, including every added page exactly as saved. Inspect the result
+under Selected page. Save privately when ready.
+
 The [planner](../../apps/web/src/features/zones/editor/guide-conflict.ts) requires unchanged
-ordered IDs, paths, aliases, navigation, block structure, continuations and shared settings.
-For a structural change, copy needed text, reload and edit the current guide. Reload discards
+ordered IDs, paths, aliases, navigation, block structure, continuations and shared settings on
+the original pages. Only the newer saved version may extend that sequence. Both reads must
+be private for this exception. Check the same owner, current configure permission, exact
+navigation for each page list and the complete configuration including path collisions.
+For other structural changes, copy needed text, reload and edit the current guide. Reload discards
 the draft. Reapplying the whole draft can remove pages created elsewhere. Show that difference
 before the owner chooses. Both draft recovery paths retain a narrower audience when the new
 version is more widely visible. Save separately with a fresh key.
