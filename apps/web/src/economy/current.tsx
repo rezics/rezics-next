@@ -316,6 +316,7 @@ export function EconomyCurrent({
           search={destination.search}
           locale={locale}
           {...walletActions}
+          retry={refreshPage}
           readForExport={async (signal) => {
             if (signal.aborted || !stillOwns()) return null;
             const current = await readEconomyPage({

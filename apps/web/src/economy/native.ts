@@ -17,6 +17,7 @@ const fetch = { cache: 'no-store', redirect: 'manual' } as const;
 export type EconomyAdmission = {
   inventory?: { items: boolean; balances: boolean };
   wallet: boolean;
+  inferenceHistory?: boolean;
   shop?: ShopAdmission;
   transfer?: boolean;
   testFunding?: boolean;
@@ -72,6 +73,7 @@ async function admission(client: KernelClient, subject: string, signal?: AbortSi
   return {
     ...(inventory.items || inventory.balances ? { inventory } : {}),
     wallet: operations.has('wallet.list'),
+    ...(operations.has('wallet.inference_history') ? { inferenceHistory: true } : {}),
     ...(operations.has('wallet.list') &&
     (operations.has('asset_shop.browse') ||
       operations.has('asset_shop.sales') ||
@@ -181,7 +183,7 @@ async function fundingAsset(client: KernelClient) {
   }
 }
 
-async function wallet(client: KernelClient, search: WalletSearch, canReadFunding: boolean) {
+async function wallet(client: KernelClient, search: WalletSearch, allowed: EconomyAdmission) {
   const wallets = client.economy.wallets;
   const selected = search.asset ? wallets({ assetId: search.asset }) : null;
   const readStatement =
@@ -195,13 +197,20 @@ async function wallet(client: KernelClient, search: WalletSearch, canReadFunding
       : selected.statement
           .get({ query: { limit, ...(search.before ? { before: search.before } : {}) }, fetch })
           .then(resultData));
-  const [directory, balance, statement, funding] = await Promise.all([
+  const [directory, balance, statement, funding, usage] = await Promise.all([
     wallets.get({ query: { limit, ...(search.after ? { after: search.after } : {}) }, fetch }).then(resultData),
     selected?.get({ fetch }).then(resultData) ?? null,
     readStatement,
-    canReadFunding ? fundingAsset(client) : null,
+    allowed.testFunding ? fundingAsset(client) : null,
+    allowed.inferenceHistory
+      ? privateDirectory(
+          client.economy.inference
+            .get({ query: { limit, ...(search.usage ? { after: search.usage } : {}) }, fetch })
+            .then(resultData),
+        )
+      : null,
   ]);
-  return { directory, balance, statement, ...(funding ? { funding } : {}) };
+  return { directory, balance, statement, ...(funding ? { funding } : {}), ...(usage ? { usage } : {}) };
 }
 
 async function spot(client: KernelClient, search: MarketSearch) {
@@ -337,7 +346,7 @@ export async function readEconomy(
       return {
         kind: 'wallet',
         admission: allowed,
-        data: await wallet(client, destination.search, !!allowed.testFunding),
+        data: await wallet(client, destination.search, allowed),
       };
     }
     if (destination.search.panel === 'prediction') {

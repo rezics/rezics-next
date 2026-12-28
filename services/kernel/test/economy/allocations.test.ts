@@ -2,6 +2,8 @@ import { afterAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { createNativeEconomyLedger } from '../../src/composition/economy.ts';
 import type { EconomyLedger, HoldAllocationKey } from '../../src/economy/contract.ts';
+import { reconcileBook } from '../../src/economy/storage/book-reconciliation.ts';
+import { bookFixtureDatabase } from './fixtures/book-reconciliation-native.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -114,6 +116,35 @@ test('a dispatched withdrawal allocation remains capturable after parent expiry'
     kind: 'allocation_closed',
   });
   await expectBalance(ledger, hold, '60', '0', '60');
+});
+
+test('verified inference after expiry captures the measured cost once and reconciles the unused maximum', async () => {
+  const { ledger, bookId, hold, recipientId } = await fixture();
+  const key = { ...hold, purpose: 'inference', reference: crypto.randomUUID() } satisfies HoldAllocationKey;
+  expect(await ledger.allocate({ ...key, operationId: 'protect', amount: '70' })).toMatchObject({ kind: 'ok' });
+  await pool.query(
+    `UPDATE economy.hold SET expires_at = statement_timestamp() - interval '1 second'
+     WHERE book_id = $1 AND asset_id = $2 AND account_id = $3 AND hold_id = $4`,
+    [bookId, hold.assetId, hold.accountId, hold.holdId],
+  );
+  expect(await ledger.expire({ ...hold, operationId: 'expire' })).toEqual({ kind: 'hold_closed' });
+  const capture = { ...key, operationId: 'settle', recipientId, amount: '23' };
+  expect(await ledger.captureAllocation({ ...capture, operationId: 'over', amount: '71' })).toEqual({
+    kind: 'insufficient_funds',
+  });
+  const receipt = await ledger.captureAllocation(capture);
+  expect(receipt).toMatchObject({ kind: 'ok' });
+  expect(await ledger.captureAllocation(capture)).toEqual(receipt);
+  expect(await ledger.captureAllocation({ ...capture, amount: '24' })).toEqual({ kind: 'operation_conflict' });
+  expect(await ledger.readAllocation(key)).toMatchObject({
+    kind: 'ok',
+    value: { status: 'captured', amount: '70', captured: '23', recipientId },
+  });
+  await expectBalance(ledger, hold, '77', '0', '77');
+  await expectBalance(ledger, { ...hold, accountId: recipientId }, '23', '0', '23');
+  expect(await reconcileBook(bookFixtureDatabase(pool), { bookId, deadline: Date.now() + 8_000 })).toMatchObject({
+    kind: 'consistent',
+  });
 });
 
 test('concurrent allocations and competing terminal commands consume the protected amount once', async () => {

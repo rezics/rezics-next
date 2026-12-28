@@ -9,6 +9,7 @@ import { economyHref, walletStatementEntryHref, type WalletSearch } from './addr
 import { formatEconomyAmount } from './amount';
 import { EconomyDirectory, EconomyLink, EconomyPreviewContext, EconomyTime, economyTimeText, PageMoves } from './frame';
 import type { WalletViewData } from './native';
+import { WalletInference, walletInferenceId } from './wallet-inference';
 import { WalletStatementDownload, type ReadStatementForExport } from './wallet-statement-download';
 
 const balanceFields = [
@@ -51,6 +52,7 @@ export const walletSectionIds = [
   'wallet-transfer',
   'wallet-funding',
   'wallet-shop',
+  walletInferenceId,
 ] as const;
 const [balancesId, statementId] = walletSectionIds;
 
@@ -59,6 +61,7 @@ export function WalletView({
   search,
   locale,
   readForExport,
+  retry,
   transfer,
   funding,
   shop,
@@ -67,11 +70,12 @@ export function WalletView({
   search: WalletSearch;
   locale: string;
   readForExport: ReadStatementForExport;
+  retry: () => void;
   transfer?: ReactNode;
   funding?: ReactNode;
   shop?: ReactNode;
 }) {
-  const { directory, balance, statement } = data;
+  const { directory, balance, statement, usage } = data;
   const { before, after, transaction, ...selection } = search;
   const statementTitle = balance ? m.economy_statement_asset({ asset: balance.asset.id }) : '';
   const balancesTitle = m.economy_balances();
@@ -124,7 +128,11 @@ export function WalletView({
                   href={
                     economyHref(locale, {
                       kind: 'wallet',
-                      search: { ...(after ? { after } : {}), asset: row.asset.id },
+                      search: {
+                        ...(after ? { after } : {}),
+                        ...(search.usage ? { usage: search.usage } : {}),
+                        asset: row.asset.id,
+                      },
                     }) + `#${statementId}`
                   }
                 >
@@ -166,6 +174,7 @@ export function WalletView({
   );
   const actionLinks = (
     <>
+      {usage && <EconomyLink href={`#${walletInferenceId}`}>{m.economy_inference_history()}</EconomyLink>}
       {shop && <EconomyLink href="#wallet-shop">{m.economy_shop_title()}</EconomyLink>}
       {transfer && <EconomyLink href="#wallet-transfer">{m.economy_wallet_send()}</EconomyLink>}
       {funding && (
@@ -213,7 +222,7 @@ export function WalletView({
           <span className="font-medium text-muted-foreground">{balance.asset.id}</span>
         </p>
         <div
-          className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-sm ${shop ? '' : '@4xl:hidden'} [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center`}
+          className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-sm ${shop || usage ? '' : '@4xl:hidden'} [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center`}
         >
           <EconomyLink href={`#${balancesId}`}>{balancesTitle}</EconomyLink>
           {actionLinks}
@@ -359,13 +368,13 @@ export function WalletView({
   );
 
   const body = !activity ? (
-    actions || shop ? (
+    actions || shop || usage ? (
       <div
         className={actions ? 'grid min-w-0 items-start gap-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'min-w-0'}
       >
         <div className="min-w-0 space-y-4">
           <div
-            className={`flex flex-wrap gap-3 text-sm ${shop ? '' : '@4xl:hidden'} [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center`}
+            className={`flex flex-wrap gap-3 text-sm ${shop || usage ? '' : '@4xl:hidden'} [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center`}
           >
             {actionLinks}
           </div>
@@ -388,6 +397,7 @@ export function WalletView({
   return (
     <>
       {body}
+      {usage && <WalletInference usage={usage} search={search} locale={locale} retry={retry} />}
       {shop}
     </>
   );

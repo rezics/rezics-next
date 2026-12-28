@@ -613,13 +613,84 @@ CREATE TABLE economy.hold_allocation (
     allocated_at timestamp with time zone NOT NULL,
     terminal_transaction_id uuid,
     resolved_at timestamp with time zone,
+    captured bigint DEFAULT 0 NOT NULL,
     CONSTRAINT hold_allocation_amount_check CHECK ((amount > 0)),
+    CONSTRAINT hold_allocation_captured_check CHECK (((captured >= 0) AND (captured <= amount))),
+    CONSTRAINT hold_allocation_captured_status CHECK (((status = 'captured'::text) = (captured > 0))),
     CONSTRAINT hold_allocation_check CHECK (((status = 'captured'::text) = (recipient_id IS NOT NULL))),
     CONSTRAINT hold_allocation_check1 CHECK (((status = 'protected'::text) = (terminal_transaction_id IS NULL))),
     CONSTRAINT hold_allocation_check2 CHECK (((terminal_transaction_id IS NULL) = (resolved_at IS NULL))),
-    CONSTRAINT hold_allocation_purpose_check CHECK ((purpose = ANY (ARRAY['spot_fill'::text, 'market_trade'::text, 'withdrawal'::text, 'prediction_position'::text]))),
+    CONSTRAINT hold_allocation_partial_check CHECK (((purpose = 'inference'::text) OR (captured = 0) OR (captured = amount))),
+    CONSTRAINT hold_allocation_purpose_check CHECK ((purpose = ANY (ARRAY['spot_fill'::text, 'market_trade'::text, 'withdrawal'::text, 'prediction_position'::text, 'inference'::text]))),
     CONSTRAINT hold_allocation_reference_check CHECK (((char_length(reference) >= 1) AND (char_length(reference) <= 255))),
     CONSTRAINT hold_allocation_status_check CHECK ((status = ANY (ARRAY['protected'::text, 'captured'::text, 'released'::text])))
+);
+
+
+--
+-- Name: inference; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.inference (
+    book_id text NOT NULL,
+    quote_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    purpose text NOT NULL,
+    request_hash text NOT NULL,
+    price_version text NOT NULL,
+    max_input_tokens integer NOT NULL,
+    max_output_tokens integer NOT NULL,
+    maximum bigint NOT NULL,
+    expires_at timestamp(3) with time zone NOT NULL,
+    command_hash text,
+    reserved_at timestamp(3) with time zone,
+    review_at timestamp(3) with time zone,
+    status text DEFAULT 'quoted'::text NOT NULL,
+    input_tokens integer,
+    output_tokens integer,
+    cost bigint,
+    operator_id uuid,
+    evidence_id uuid,
+    resolved_at timestamp(3) with time zone,
+    CONSTRAINT inference_max_input_tokens_check CHECK ((max_input_tokens > 0)),
+    CONSTRAINT inference_max_output_tokens_check CHECK ((max_output_tokens > 0)),
+    CONSTRAINT inference_maximum_check CHECK ((maximum > 0)),
+    CONSTRAINT inference_purpose_check CHECK ((purpose = ANY (ARRAY['book_plan'::text, 'book_preview'::text, 'feed_tuning'::text]))),
+    CONSTRAINT inference_reservation CHECK ((((status = 'quoted'::text) = (command_hash IS NULL)) AND ((status = ANY (ARRAY['quoted'::text, 'declined_balance'::text, 'declined_limit'::text])) = (reserved_at IS NULL)) AND ((reserved_at IS NULL) = (review_at IS NULL)))),
+    CONSTRAINT inference_review CHECK ((((operator_id IS NULL) = (evidence_id IS NULL)) AND ((operator_id IS NULL) OR (resolved_at IS NOT NULL)))),
+    CONSTRAINT inference_settlement CHECK ((((status = ANY (ARRAY['quoted'::text, 'reserved'::text, 'uncertain'::text])) AND (input_tokens IS NULL) AND (output_tokens IS NULL) AND (cost IS NULL) AND (resolved_at IS NULL)) OR ((status = ANY (ARRAY['released'::text, 'declined_balance'::text, 'declined_limit'::text])) AND (input_tokens IS NULL) AND (output_tokens IS NULL) AND (cost IS NOT NULL) AND (cost = 0) AND (resolved_at IS NOT NULL)) OR ((status = 'captured'::text) AND (input_tokens IS NOT NULL) AND (input_tokens >= 0) AND (output_tokens IS NOT NULL) AND (output_tokens >= 0) AND (cost IS NOT NULL) AND ((cost >= 0) AND (cost <= maximum)) AND (resolved_at IS NOT NULL))))
+);
+
+
+--
+-- Name: inference_daily; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.inference_daily (
+    book_id text NOT NULL,
+    account_id uuid NOT NULL,
+    asset_id text NOT NULL,
+    reserved_day date NOT NULL,
+    committed bigint NOT NULL,
+    CONSTRAINT inference_daily_committed_check CHECK ((committed >= 0))
+);
+
+
+--
+-- Name: inference_price; Type: TABLE; Schema: economy; Owner: -
+--
+
+CREATE TABLE economy.inference_price (
+    book_id text NOT NULL,
+    price_version text NOT NULL,
+    asset_id text NOT NULL,
+    recipient_id uuid NOT NULL,
+    model text NOT NULL,
+    input_per_million bigint NOT NULL,
+    output_per_million bigint NOT NULL,
+    CONSTRAINT inference_price_check CHECK (((input_per_million > 0) OR (output_per_million > 0))),
+    CONSTRAINT inference_price_input_per_million_check CHECK ((input_per_million >= 0)),
+    CONSTRAINT inference_price_output_per_million_check CHECK ((output_per_million >= 0))
 );
 
 
@@ -1459,6 +1530,30 @@ ALTER TABLE ONLY economy.hold
 
 
 --
+-- Name: inference_daily inference_daily_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.inference_daily
+    ADD CONSTRAINT inference_daily_pkey PRIMARY KEY (book_id, account_id, asset_id, reserved_day);
+
+
+--
+-- Name: inference inference_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.inference
+    ADD CONSTRAINT inference_pkey PRIMARY KEY (book_id, quote_id);
+
+
+--
+-- Name: inference_price inference_price_pkey; Type: CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.inference_price
+    ADD CONSTRAINT inference_price_pkey PRIMARY KEY (book_id, price_version);
+
+
+--
 -- Name: journal journal_book_id_origin_id_namespace_operation_id_key; Type: CONSTRAINT; Schema: economy; Owner: -
 --
 
@@ -1863,6 +1958,41 @@ CREATE INDEX hold_due_idx ON economy.hold USING btree (book_id, expires_at, asse
 
 
 --
+-- Name: inference_command; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE UNIQUE INDEX inference_command ON economy.inference USING btree (book_id, account_id, command_hash) WHERE (command_hash IS NOT NULL);
+
+
+--
+-- Name: inference_evidence; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE UNIQUE INDEX inference_evidence ON economy.inference USING btree (book_id, evidence_id) WHERE (evidence_id IS NOT NULL);
+
+
+--
+-- Name: inference_expiry; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX inference_expiry ON economy.inference USING btree (book_id, expires_at, quote_id) WHERE (status = 'quoted'::text);
+
+
+--
+-- Name: inference_history; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX inference_history ON economy.inference USING btree (book_id, account_id, reserved_at DESC, quote_id DESC) WHERE (reserved_at IS NOT NULL);
+
+
+--
+-- Name: inference_review_queue; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX inference_review_queue ON economy.inference USING btree (book_id, review_at, quote_id) WHERE (status = ANY (ARRAY['reserved'::text, 'uncertain'::text]));
+
+
+--
 -- Name: market_item_holder_page; Type: INDEX; Schema: economy; Owner: -
 --
 
@@ -2126,6 +2256,34 @@ CREATE TRIGGER funding_posting_evidence_identity BEFORE INSERT ON economy.fundin
 --
 
 CREATE TRIGGER funding_posting_immutable BEFORE DELETE OR UPDATE ON economy.funding_posting FOR EACH ROW EXECUTE FUNCTION economy.reject_history_edit();
+
+
+--
+-- Name: inference_price inference_price_immutable; Type: TRIGGER; Schema: economy; Owner: -
+--
+
+CREATE TRIGGER inference_price_immutable BEFORE DELETE OR UPDATE ON economy.inference_price FOR EACH ROW EXECUTE FUNCTION economy.reject_history_edit();
+
+
+--
+-- Name: inference inference_receipt_immutable; Type: TRIGGER; Schema: economy; Owner: -
+--
+
+CREATE TRIGGER inference_receipt_immutable BEFORE UPDATE ON economy.inference FOR EACH ROW WHEN ((old.resolved_at IS NOT NULL)) EXECUTE FUNCTION economy.reject_history_edit();
+
+
+--
+-- Name: inference inference_reservation_immutable; Type: TRIGGER; Schema: economy; Owner: -
+--
+
+CREATE TRIGGER inference_reservation_immutable BEFORE DELETE OR UPDATE OF command_hash, reserved_at ON economy.inference FOR EACH ROW WHEN ((old.command_hash IS NOT NULL)) EXECUTE FUNCTION economy.reject_history_edit();
+
+
+--
+-- Name: inference inference_terms_immutable; Type: TRIGGER; Schema: economy; Owner: -
+--
+
+CREATE TRIGGER inference_terms_immutable BEFORE UPDATE OF book_id, quote_id, account_id, purpose, request_hash, price_version, max_input_tokens, max_output_tokens, maximum, expires_at ON economy.inference FOR EACH ROW EXECUTE FUNCTION economy.reject_history_edit();
 
 
 --
@@ -2441,6 +2599,30 @@ ALTER TABLE ONLY economy.hold
 
 ALTER TABLE ONLY economy.hold
     ADD CONSTRAINT hold_book_id_asset_id_reserve_transaction_id_fkey FOREIGN KEY (book_id, asset_id, reserve_transaction_id) REFERENCES economy.journal(book_id, asset_id, transaction_id);
+
+
+--
+-- Name: inference inference_book_id_price_version_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.inference
+    ADD CONSTRAINT inference_book_id_price_version_fkey FOREIGN KEY (book_id, price_version) REFERENCES economy.inference_price(book_id, price_version);
+
+
+--
+-- Name: inference_daily inference_daily_book_id_asset_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.inference_daily
+    ADD CONSTRAINT inference_daily_book_id_asset_id_fkey FOREIGN KEY (book_id, asset_id) REFERENCES economy.asset(book_id, asset_id);
+
+
+--
+-- Name: inference_price inference_price_book_id_asset_id_fkey; Type: FK CONSTRAINT; Schema: economy; Owner: -
+--
+
+ALTER TABLE ONLY economy.inference_price
+    ADD CONSTRAINT inference_price_book_id_asset_id_fkey FOREIGN KEY (book_id, asset_id) REFERENCES economy.asset(book_id, asset_id);
 
 
 --
