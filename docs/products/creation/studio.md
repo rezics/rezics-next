@@ -221,6 +221,25 @@ can take you back to your [discussions](../community/posts.md) and
 [reviews](../community/reviews.md). Open [Conversations](../personal/conversations.md) to
 prepare and share a chat transcript.
 
+## Check a returned chapter
+
+Open a saved chapter. Under **Draft actions → Chapter review copy**, note the version,
+then choose **Download .txt**. Give the file privately to a reader. Keep the first lines,
+title, numbers and order. Ask them to edit plain words on the existing lines. Some text
+is protected. A hidden block keeps its place as ⟦—⟧.
+
+1. In the same chapter, open **Chapter review copy → Compare returned file**.
+   Review one change at a time. The number in brackets is the paragraph in the copy.
+2. When a sentence repeats, open **Context in the original review copy**. Read the lines
+   around it. Leave this open to follow the next change. This shows the saved version
+   you gave the reader. Their other suggestions and your unsaved changes stay separate.
+3. Check **Use this paragraph** only where you want the change. **Apply to draft**
+   updates your working text. Undo immediately if necessary. Check it before saving.
+
+A later save ends that comparison. Check an older copy against **Version history →
+Inspect version**. If a suggestion still applies, edit today's text by hand. Avoid restoring
+the entire older draft for one correction. A file cannot tell you who edited it.
+
 ## Get help with a draft title
 
 The manuscript and outline start under your control. A linked

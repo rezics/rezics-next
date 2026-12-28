@@ -119,7 +119,10 @@ The same job on another site often adds evidence to the first case.
 [Find cases worth revisiting](../examples/opportunities/README.md#find-cases-worth-revisiting)
 by topic, fit, changed file, cited domain or owner. Use `--updates-since` with the last local
 revision you reviewed to read added and revised cases. Use `--trials` for the first comparisons
-across all pages. Open the separate **product visits** table to see
+across all pages. With `--ideas`, follow the same change from a job to the
+[proposal](research/index/switching.md) that relies on it. A proposal can stay
+unchanged while one of its linked cases gains a shorter way to finish.
+Open the separate **product visits** table to see
 which existing studies share a section, a file or no link with these cases. A missing link
 is a reason to investigate. Count a distinct job only when the person's decision differs.
 
@@ -145,7 +148,10 @@ is a reason to investigate. Count a distinct job only when the person's decision
    first paragraph with `**Direct.**`, `**Combine.**`, `**Gap.**` or `**Gated.**`.
    Include a dated public reference, owner link, return trial and counterexample.
    Add it to the [directory](research/index/opportunities.md). Link a priority trial from
-   the first column of [What to try first](#what-to-try-first).
+   the first column of [What to try first](#what-to-try-first). When several
+   decisions give one group a reason to switch, add a proposal under the
+   appropriate next step. Link each supporting case and a public alternative
+   or budget. Identify the person who could decide and a reason to stop.
    [Rebuild the local table](../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)
    from the articles. Keep unpublished observations in a separate [trial record](../examples/opportunities/trial.research-table.json).
 

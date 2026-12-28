@@ -508,3 +508,44 @@ Try one Sold out and one Bought entry for two people seeking the same title.
 Check [the remaining list](../../knowledge/research-table.md#reconcile-totals) and
 Spent today separately. Let one person keep the record. There is no live shared
 reservation or automatic budget decision. Use paper when reception is unreliable.
+
+## Close an old offer at the right time
+
+### Stop new claims when an unclaimed gift moves to another group
+
+**Direct.** A Taiwanese giveaway moderator [described closing a week-old offer with no takers](https://r19097856.pixnet.net/blog/posts/16097937950).
+[The follow-up guidance](https://r19097856.pixnet.net/blog/posts/16104738185)
+asks people to leave room for a recipient's thanks. Age alone is a poor trigger.
+
+In a Realm discussion, a moderator with [permission in that place](../../../services/kernel/src/content/thread-reply-lock.ts)
+can [lock replies](../../../apps/web/src/threads/reply-lock.md#reading-and-managing-replies)
+after checking for outstanding commitments. Choose the reason for a concluded discussion.
+Return through the old link with an unfinished reply. The reader should see why posting
+stopped and still be able to copy the text. Leave a second thread open for thanks.
+Keep delivery arrangements private.
+
+The original poster gets no special lock privilege. There is no timer or reservation.
+Use [Freecycle](https://www.freecycle.org/pages/MemberFAQ) if the giver needs to mark
+an offer taken and have it leave the board.
+
+## Prepare for the next contributor check-in
+
+### Follow up with the right zine contributors
+
+**Combine.** [A zine production guide](https://sites.google.com/view/zinetheredonethat/home/mod/production/creation-period)
+moves tracking into a moderator copy. It warns against dropping contributors on
+the strength of one late check-in. [Google Forms](https://support.google.com/docs/answer/139706?hl=en)
+already exports responses. Keep the linked sheet if it settles the question.
+
+A moderator can reserve one private [table](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+per issue. Give each promised piece a code, including separate codes for two
+pieces by the same artist. Pair it with the round as text. Map a short update
+from an authorised CSV with just those three columns. Leave contact details,
+drafts and private explanations in their original channels.
+
+Open **Absent from CSV**. Check the round before querying a missing piece.
+With two pieces in each of two rounds, a return covering both pieces in round
+two still leaves two absences in round one. Confirm extensions and withdrawals
+with the moderators before any private follow-up. The next time, check a late
+round-one reply against the same codes. Stop if chat reminders work or if the
+team needs a shared live roster. A row count alone cannot decide who continues.

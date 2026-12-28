@@ -19,6 +19,8 @@ export type Comparison = {
 
 export type KeyFields = readonly [Field] | readonly [Field, Field];
 
+export type TableOnlyRow = { row: Study; repeated: boolean };
+
 export function mappedKey(fields: Field[], first: Column['target'], second: Column['target']): KeyFields | undefined {
   const eligible = fields.filter((field) => field.target === 'source' || field.property?.type === 'text');
   const primary = eligible.find((field) => field.target === first);
@@ -72,7 +74,16 @@ export function compareSheet(
       : fields;
     return { index, existing, proposed: row, fields: changes, errors, block, repeated, ambiguous };
   });
-  return { comparisons, absent: current.filter((value) => !incoming(value)).length };
+  // A blank component makes absence unknowable. Repeated incoming keys still count as present.
+  const absent: TableOnlyRow[] = [];
+  const incomplete: TableOnlyRow[] = [];
+  current.forEach((key, index) => {
+    const positions = stored(key);
+    const row = table.rows[index]!;
+    if (!positions) incomplete.push({ row, repeated: false });
+    else if (!incoming(key)) absent.push({ row, repeated: positions.length > 1 });
+  });
+  return { comparisons, absent, incomplete };
 }
 
 export type Decisions = ReadonlyMap<number, readonly number[]>;

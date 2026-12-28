@@ -83,7 +83,7 @@ returns you to the item and releases both files.
 | Tool | What to check |
 | --- | --- |
 | Model | Orbit the object, inspect the wireframe or step through an animation. |
-| Image | Check a texture for visible seams or play a sprite grid. |
+| Image | [Check the clear border](#check-a-sticker-before-printing), look for seams or play a sprite grid. |
 | Audio | Loop a section to hear the transition or [give yourself time to repeat it](#repeat-a-phrase). |
 | Particles | Move the emitter and step through the effect. |
 
@@ -101,6 +101,12 @@ size and grid, a six-frame record offers **Use first 6**. Play starts at the top
 after you set the length and moves right across each row.
 You can enter any length from one to the number of cells. Changing the grid resets the
 loop to all cells. Select cell 7 or 8 with the slider to inspect it or **Save RGBA cell**.
+
+For a grid numbered from zero, open **Find by index** beside the cell count.
+Enter 6 and press Enter to check cell 7. [The index](../../../apps/web/src/features/asset-tools/image/README.md#find-a-cell-by-index)
+counts empty cells and continues beyond the loop. Select a cell to see its index.
+When comparing two sheets, check the same number on both sides. Saved PNG names
+include the pane letter and the cell number starting at 1.
 
 For a walk with three poses in each of four directions, choose **Sprite sheet** and set
 3 columns and 4 rows. Select cell 10, check **Loop this row back and forth** and choose
@@ -125,6 +131,20 @@ The tools work in your browser without fetching publisher files or uploading you
 Measurements describe the open file or sample. Even identical counts cannot establish
 that a file belongs to a published version. Previewing leaves the catalogue unchanged.
 
+## Check a sticker before printing
+
+Open the finished transparent PNG in **Images and sprites → Single image**.
+Expand **Transparent margins**. Each number is the distance in clear pixels
+from that side to the first pixel with any opacity. If one side looks short,
+choose it to zoom there. Read the last number in RGBA. Even 1 out of 255 can
+change the [measurement](../../../apps/web/src/features/asset-tools/image/README.md#transparent-margins).
+Choose **Fit** to see where that pixel lies on the sheet.
+
+Open the revised PNG in B. Compare all four numbers. An intentional shadow
+counts too. Use the printer's preview to check the cut line and your drawing
+app to make changes. The measurement leaves your files alone and can miss
+stray marks inside the outer edges.
+
 ## Repeat a phrase
 
 Open **Browse by type → Asset tools → Audio player** or `/catalogue/tools?tool=audio`.
@@ -138,6 +158,17 @@ to hear continuous repeats. **Pause** in the gap cancels the next play.
 
 [Playback](../../../apps/web/src/features/asset-tools/audio/README.md#leave-time-to-answer)
 uses your selection. It records no response. Keep the times separately for your next visit.
+
+## Listen for a missing part in mono
+
+In **Audio player**, open a local stereo clip. Select the transition you want to
+check and choose **Loop → Play**. Switch **Listen in mono** on and off while
+it plays. The player averages left and right. A voice or instrument can get much
+quieter or disappear. Check the same section in a new export before delivery.
+
+The two waveforms and channel comparison still describe the [original clip](../../../apps/web/src/features/asset-tools/audio/README.md#compare-channels).
+Each pane has its own switch. A new file starts in its original mode. A mono recording
+needs no switch. The preview cannot repair the file or predict a listener's equipment.
 
 ## Keep track of what you use
 

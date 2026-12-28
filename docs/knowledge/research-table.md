@@ -142,11 +142,11 @@ number of affected records before removing its answers across the file.
    match Source or page and Survey Day. Assign Station to Source or page,
    Survey Day to the existing text property and Fish to the existing count.
    Leave Observation time skipped to keep your titles.
-3. **Preview** compares just the chosen memos against every record.
-   Check the file positions and record numbers. A blank key or a repeated
-   key on either side blocks the row. Blanks in other fields keep existing
-   values. Edits affect only the comparison. Changing a key also clears
-   conflicting selections on other pages.
+3. **Preview** compares the chosen memos against every record. Expand
+   **Absent from selection** for other table keys. Check the memo and record
+   numbers. Blank or repeated keys on either side block the row. Other blanks
+   keep existing values. Edits stay in the comparison. Changing a key clears
+   conflicting selections across pages.
 4. Check only the changes you want. A full table can still accept updates.
    To include a new observation, map a title and check **Add record** for
    that row while space remains. **Review changes** shows the selected
@@ -184,35 +184,29 @@ number of affected records before removing its answers across the file.
 
 ## Compare a revised spreadsheet
 
-1. Keep a full JSON copy first. A CSV has no record numbers or table identity.
-   In **Import rows**, set **Match by** to **Source or page** or an existing
-   text property. For a unique accession code, leave **Also match by**
-   empty. If the station and the day each repeat, choose Station and
-   Survey day as two distinct text properties. Map both columns and the
-   fields to compare. Only existing fields can be used. To correct Source
-   itself, keep it out of the key.
-2. **Preview** compares the whole file with the entire table, including
-   hidden records. Check the numbered CSV columns against their destinations.
-   Station can be CSV column three and Survey day column one. Both values
-   must match the same record exactly. Case, spaces and leading zeros matter.
-   A blank component or a repeated pair on either side blocks that row. Check
-   the conflicting CSV positions or table numbers. Correct a key only with
-   evidence. A changed key can look like a new record even with the same title.
-3. Check each numbered record. **Edit record** lets you correct the incoming
-   values, including a choice the property no longer accepts. Editing clears
-   that row’s selection and any selection with a newly conflicting key.
-   Returning to mapping keeps edits and resets match selections.
-4. Select the proposed fields you want. Blank or whitespace-only cells keep
-   existing values. A count of zero can replace a count of ten. To clear a
-   field, edit the table directly. Missing records and notebook references
-   stay in place. For an unmatched row, map Title and choose **Add record**
-   to include the entire mapped row. Updates work even in a full table.
-5. **Review changes** shows just your selections. **Apply selected changes**
-   returns to the unfiltered table. **Undo** restores the prior rows, view,
-   page and selection while retiring new numbers. **Keep a copy** saves the
-   result. Choose **Include private IDs** to carry notebook references.
-   See [the two crossings](../research/product-visits/tablereconcile.md)
-   and [station by survey day](../research/product-visits/pairedkey.md).
+1. Keep a full JSON copy. CSV carries no table identity or record numbers.
+   In **Import rows → Match by**, choose **Source or page** or an existing
+   text property. Leave **Also match by** empty for a unique code. When both
+   Station and Survey day repeat, use the pair. Map both keys and the fields
+   to compare to existing destinations. To correct Source, use a different key.
+2. **Preview** compares all rows, including hidden records. Check both mappings.
+   Station may be CSV column three and Survey day column one. Both must match
+   one record exactly. Case, spaces and leading zeros count. Blank keys or
+   repeats on either side block the row. Check the conflicting numbers.
+3. Expand **Absent from CSV** for complete table keys missing from the file.
+   **Missing key in table** lists incomplete ones separately. Check the
+   [delivery example](../research/product-visits/tablereconcile.md#what-never-came-back).
+   A changed key can look like a new record. **Edit record** corrects incoming
+   values, including obsolete choices. Editing clears that row’s picks and
+   newly conflicting ones. Remapping keeps edits and clears picks.
+4. Choose fields to update. A blank or whitespace keeps the existing value.
+   Zero can replace ten. Clear fields directly in the table. Missing records
+   and notebook references stay intact. Updates work in a full table.
+   For a new row, map Title and choose **Add record** for all mapped fields.
+5. **Review changes** shows your picks. **Apply selected changes** returns to
+   the unfiltered table. **Undo** restores rows, view, page and selection,
+   retiring new numbers. Choose **Keep a copy → Include private IDs** for
+   notebook references. See [station by survey day](../research/product-visits/pairedkey.md).
 
 ## Check the source of a finding
 
@@ -547,7 +541,7 @@ accepts doubled quotes inside quoted fields and normalizes line breaks to LF.
 It rejects NUL, a 33rd column, headers over 160 units and cells over 4,096.
 The scan is linear in input bytes and retains at most 6,432 fields including
 headers. A changed preview checks up to 200 × 9 mapped cells, even when the
-first error is record five and only four records are mounted. Each draft cell
+first error is record five on the next page. Each draft cell
 also has a 4,096 unit ceiling. Adding requires enough row and ID space for
 the whole selection. The candidate must pass the JSON backup reader before
 one local change. [Key comparison](../../apps/web/src/knowledge/table/csv-match.ts)
@@ -555,7 +549,9 @@ indexes up to 200 incoming and 200 stored keys, including conflicts outside
 the preview page. A single field already fails on the second day at one station.
 Two levels of lookup preserve each cell exactly. Each record contributes
 one position to one group, even when all 200 pairs repeat. Each displayed
-conflict lists up to four positions per side. Apply repeats the comparison,
+conflict lists up to four positions per side. One pass over stored keys
+separates incomplete keys from absent ones. The preview and each of these
+two read-only lists show up to four records per page. Apply repeats the comparison,
 checks every selection and validates the full candidate. The source file
 stays local. Only applied edits enter the working table and its chosen storage.
 CSV import never looks up a notebook.

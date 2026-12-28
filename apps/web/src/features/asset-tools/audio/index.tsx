@@ -45,6 +45,7 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
   const [state, setState] = useState<'idle' | 'starting' | 'playing' | 'error'>('idle');
   const [position, setPosition] = useState(0);
   const [volume, setVolume] = useState(65);
+  const [mono, setMono] = useState(false);
   const output = useRef<{ context: AudioContext; gain: GainNode } | null>(null);
   const mark = useRef(0);
   const remaining = useRef(0);
@@ -76,6 +77,8 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
       if (!output.current) {
         const context = new AudioContext();
         const gain = context.createGain();
+        // Only explicit mode uses this count. The speaker mix averages a stereo pair.
+        gain.channelCount = 1;
         gain.connect(context.destination);
         output.current = { context, gain };
       }
@@ -90,6 +93,10 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
     if (output.current)
       output.current.gain.gain.setTargetAtTime(volume / 100, output.current.context.currentTime, 0.01);
   }, [volume]);
+
+  useEffect(() => {
+    if (state === 'playing' && output.current) output.current.gain.channelCountMode = mono ? 'explicit' : 'max';
+  }, [state, mono]);
 
   useEffect(() => {
     if (state !== 'playing' || !output.current) return;
@@ -140,7 +147,7 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
       source.disconnect();
     };
   }, [state, region, samples, loop, rate]);
-  return { state, position, seek, toggle, volume, setVolume };
+  return { state, position, seek, toggle, volume, setVolume, mono, setMono };
 }
 
 function TimeField({
@@ -242,6 +249,7 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
   const { duration } = samples;
   const [loop, setLoop] = useState<Loop>('off');
   const gapId = useId();
+  const monoId = useId();
   const [rate, setRate] = useState(1);
   const [region, setRegion] = useState<Region>({ start: 0, end: duration });
   const player = usePlayback(samples, region, loop, rate);
@@ -366,6 +374,14 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
           <RotateCcw aria-hidden />
           {m.asset_media_reset({}, o)}
         </Button>
+        {samples.numberOfChannels === 2 && (
+          <Field orientation="horizontal" className="w-auto gap-2">
+            <Checkbox id={monoId} checked={player.mono} onCheckedChange={(value) => player.setMono(value === true)} />
+            <FieldLabel htmlFor={monoId} className="min-h-11 cursor-pointer">
+              {m.asset_media_listen_mono({}, o)}
+            </FieldLabel>
+          </Field>
+        )}
         {loop !== 'off' && (
           <Field orientation="horizontal" className="w-auto gap-2">
             <Checkbox

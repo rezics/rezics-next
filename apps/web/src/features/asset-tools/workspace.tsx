@@ -248,6 +248,7 @@ function Preview({
             {mounted ? (
               <Engine
                 locale={locale}
+                side={side}
                 file={input === 'sample' ? null : input}
                 settings={settings}
                 reference={input !== 'sample' && reference?.tool === source.tool ? reference : undefined}

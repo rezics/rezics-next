@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -181,6 +182,9 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
                 }}
               />
               <Difference key={page} edit={edit} locale={locale} />
+              {typeof sourceLines !== 'string' && sourceLines.lines.length > 1 && (
+                <ReviewContext lines={sourceLines.lines} index={edit.index} label={copy.context} />
+              )}
               {edit.target ? (
                 <label className="ui-touch-target flex min-h-11 w-fit items-center gap-2 font-medium">
                   <Checkbox
@@ -293,6 +297,41 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
       {busy && <p role="status">{m.studio_draft_point_loading({}, options)}</p>}
       {issue && <p role="alert">{issue}</p>}
     </div>
+  );
+}
+
+function positionPassage(line: HTMLParagraphElement | null) {
+  const viewport = line?.parentElement;
+  if (viewport && line) viewport.scrollTop = line.offsetTop - viewport.clientHeight / 3;
+}
+
+function ReviewContext({ lines, index, label }: { lines: string[]; index: number; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <NativeDisclosure label={label} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      {open && (
+        <div
+          key={index}
+          className="relative grid max-h-[24dvh] gap-2 overflow-auto text-base leading-6 whitespace-pre-wrap"
+          tabIndex={0}
+        >
+          {[index - 1, index, index + 1].map((position) => {
+            const line = lines[position];
+            const target = position === index;
+            return line ? (
+              <p
+                key={position}
+                ref={target ? positionPassage : undefined}
+                dir="auto"
+                className={target ? 'font-medium' : 'text-muted-foreground'}
+              >
+                {line}
+              </p>
+            ) : null;
+          })}
+        </div>
+      )}
+    </NativeDisclosure>
   );
 }
 

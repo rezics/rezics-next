@@ -33,3 +33,21 @@ This costs some reading fluency and can hide useful context. If the assignment i
 the ship, move italics or revise a linked passage, use the reading export for context and
 make that change in Studio. A reviewer who needs to choose the formatting boundaries directly
 would be better served by a shared rich document with editable regions.
+
+## Which of two identical corrections?
+
+[Writer](https://help.libreoffice.org/latest/en-US/text/shared/01/02230401.html) highlights
+the selected change in the document. In a separate dialog, two identical replacements
+can leave only paragraph numbers to go on. Which mention of the lamps belongs at the west gate?
+
+In the [Studio exercise](../../../examples/opportunities/README.md#check-two-matching-corrections),
+the first change follows the east gate and the second follows the west gate. Seeing
+only the first two lines would miss a place name at the end of a long paragraph.
+Open **Context in the original review copy** to see where the sentence occurs. Keep
+the focus on the correction when moving between changes. A long preceding paragraph
+can still be read from its start. Check the saved text here even if a different
+suggestion would change the name of that gate. The reader's suggestions may conflict.
+
+If the new draft moved the paragraph, the returned file can no longer establish where
+to put the correction. Check the author's [earlier save](../../products/creation/studio.md#check-a-returned-chapter)
+separately.

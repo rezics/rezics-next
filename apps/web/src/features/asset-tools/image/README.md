@@ -5,6 +5,7 @@ lantern moth sheet. User files stay in the browser. No asset or source record ch
 
 - Choose an image, a 3 × 3 repeat or a sprite grid. The checkerboard shows transparency.
   Red, green, blue and alpha are separate grayscale views.
+- In a single image, [measure all four transparent margins](#transparent-margins).
 - In **3 × 3 tiles**, choose **Inspect joins** to place four corners together at 1:1.
   Arrow keys cross from one copy to the next. The marker follows the selected copy through
   zoom and channel changes. Coordinates and RGBA refer to the decoded image.
@@ -17,6 +18,7 @@ lantern moth sheet. User files stay in the browser. No asset or source record ch
 - **Cells to loop** starts at the full grid. A shorter recorded frame count offers a shortcut
   on the original grid if the cuts are even and neither dimension conflicts. Editing the grid
   resets playback to all cells. A grid click or the slider pauses on any cell, even outside the loop.
+- For a numbered reference, [find a cell by index](#find-a-cell-by-index). An empty cell still counts.
 - **Loop this row back and forth** uses the full selected row, including transparent cells.
   It needs at least two columns. Choosing another cell pauses the preview and takes its row.
   The return pass skips the two endpoints, so cells 10–12 repeat as 10, 11, 12, 11.
@@ -39,11 +41,49 @@ In [Games · Works](../../../stories/subjects/games/game-showcase.stories.tsx), 
 inspect the spare artwork** opens a local beacon under a separate moth record. Choose Play to see
 the yellow beam pulse over six cells. The red and green stills remain available on the slider.
 
+## Find a cell by index
+
 In [Local assets](../../../stories/catalogue/files-and-evidence/local-assets.stories.tsx), **Compare
 a walk with a missing pose in row four** starts two independent 3 × 4 grids on cell 10.
-Play B or move its slider to cell 12. The 32 px export shows a transparent cell where the
-48 px original has a raised foot. The tool does not infer direction, match or skip poses.
+Open **Find by index** in each pane. The value is 9. Select the field to pause playback.
+Enter 11 and press Enter or leave the field. The 32 px export shows a transparent cell where
+the 48 px original has a raised foot. With the row loop enabled, choosing 6 selects cell 7
+and moves the loop to cells 7–9. Escape cancels pending input. An invalid entry leaves the
+previous cell selected. Check the selected cell before saving.
+
+An index counts from zero across each row from the top left. Read the value after clicking
+a cell or moving the slider. A jump shares the [same selection](index.tsx) and needs no
+search through the raster or list of frames, including index 16,383 on a 128 × 128 grid.
+The [field](sheet-details.tsx) accepts a whole decimal index, including full-width digits.
+A single cell needs no jump. The tool does not infer engine IDs, match poses or skip blanks.
+
+**Save RGBA cell** names the file by cell number, starting at 1. When comparing files,
+the workspace supplies the pane letter so cell 12 in A and B yields `A-frame-12.png` and
+`B-frame-12.png`. Keep track of which version you opened on each side.
+
+## Inspect tile joins
 
 In [Texture joins](../../../stories/catalogue/files-and-evidence/texture-joins.stories.tsx), the
 left edge of a pond background is transparent. From the selected corner, step left to gold,
 up to opaque black, right to translucent cyan and down to the transparent corner.
+
+## Transparent margins
+
+Two [paper boat stickers](../../../stories/catalogue/files-and-evidence/local-assets.stories.tsx)
+fit the same canvas. A has one extra pixel at (23, 92) with alpha 1 of 255.
+It disappears in the fitted channel preview. Open **Transparent margins** to count
+the completely clear columns and rows surrounding the decoded image. Select the left
+edge in A to focus that pixel at 8× or closer. Step left to alpha zero. **Fit** keeps
+the marker. In B the left edge now points to the boat. Ties go to the topmost pixel
+on vertical edges and leftmost on horizontal edges.
+
+The [measurement](margins.tsx) reads the original decoded raster, independent of
+zoom, visible channel and pan. On demand each pane reads at most 16,777,216 pixels
+in strips of up to 262,144 pixels (1 MiB of RGBA per read). Only the four extreme
+positions survive a strip. Yield before reading the next strip. Closing the disclosure,
+switching views or replacing the file cancels pending work. Even a single mark in the
+last row counts. A fully clear image has no edge to visit. A failed read gives no
+measurement. Reopen to retry.
+
+This finds where the outer margins end. Interior specks, intentional shadows,
+print thresholds, bleed and machine cutting paths still require separate checks.

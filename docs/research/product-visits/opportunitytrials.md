@@ -54,7 +54,10 @@ if it never warrants a subscription.
 One club reads Blue through chapter 4 and Gold through chapter 6. A second stop falls halfway
 through a chapter in Gold. Use the same final scene in both editions as the answer key.
 Compare a pinned message and [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/)
-with the [club table](../../../examples/opportunities/club.research-table.json).
+with the [club table handoff](../../../examples/opportunities/README.md#hand-over-the-second-meeting).
+In the local example I changed Gold first. **Before sharing** was empty while
+Blue still showed the old date. Checking both rows caught the mismatch. The
+download with five selected columns left both private questions out.
 
 1. A host checks the indexed pair, copies the [club assignment](../../products/personal/collections.md#plan-a-reading-club)
    and adds the page or section inside Gold by hand. Keep the private question off the shared line.
@@ -81,10 +84,12 @@ Compare the author's sheet, [BetaBooks Free](https://betabooks.co/pricing) and
 [StoryOrigin](https://storyoriginapp.com/blog/how-to-find-beta-readers-and-collect-feedback)
 already flags revised chapters. Keep recruitment outside this comparison.
 
-1. Give reader A a [review copy](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter)
+1. Use the [two gates exercise](../../../examples/opportunities/README.md#check-two-matching-corrections).
+   Give reader A a [review copy](../../products/creation/studio.md#check-a-returned-chapter)
    of a saved chapter. Put the same sentence in two plain paragraphs. Move the second one,
    save version two and send the new copy to B. Both edit the moved occurrence differently.
-2. B returns first. Review the matching change and save it. A's late file must fail the
+2. B returns first with the same correction twice. Use the surrounding text to identify
+   the right occurrence, then save that change alone. A's late file must fail the
    version check. Look up the [earlier draft](../../products/creation/studio.md#return-to-a-chapter)
    and decide whether its concern still applies. Recreate any relevant change by hand.
 3. In [Beta notes](../../../examples/opportunities/beta-notes.research-table.json) keep each
@@ -125,8 +130,10 @@ reviewing raw scores takes less time or the meeting only needs the median.
 
 ## Retrieve an answer a week later
 
-Use two fictional assignments that permit the same prompt. Each has a different chosen reply
-and a private marker in a sibling branch. In a third example leave out the previous message.
+Use the [attendance exercise](../../../examples/opportunities/README.md#recover-two-answers-to-the-same-prompt)
+with two assignments, the same prompt and a private marker in each unchosen reply.
+Leave the previous message out of the third excerpt. Tell the tutor one caption should
+show a count and the other a percentage. Keep the decision sheet back until the tutor answers.
 Compare with [McMaster's log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook) and
 the actual course form. [Birmingham City](https://libguides.bcu.ac.uk/c.php?g=735891&p=5377762)
 describes assignments with different evidence requirements.
@@ -138,7 +145,8 @@ describes assignments with different evidence requirements.
    Ask the writer to explain each decision against the revised text, as in
    [McGill's teaching examples](https://teachingkb.mcgill.ca/tlk/strategies-from-mcgill-instructors).
 3. A week later ask the tutor to identify both chosen replies from the approved handout and
-   spot the missing context in the third. Require two correct matches, the omission noticed
+   spot the missing context in the third. Ask for the figures and the two weekdays being compared.
+   Require two correct matches, the omission noticed
    and no private marker in any shared file. Count time spent preparing as well as finding.
 
 Keep any required full appendix separately. TXT leaves out attachments and model metadata.
