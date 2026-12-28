@@ -43,6 +43,8 @@ import { useSectionAccess, type ReviewedSection, type SectionArrival } from './s
 import { sectionLabels } from './section-labels';
 import { additionLabels } from './addition-labels';
 import type { Addition } from './working-addition';
+import { ProjectReview, publicationStatus } from './project-review';
+import { projectReviewLabels } from './project-review-labels';
 import { ProjectShelf, ProjectStatus } from './project-shelf';
 import { useResearchProject } from './project-save';
 import { projectLabels } from './project-labels';
@@ -168,7 +170,11 @@ function Workbench({
   const [notice, setNotice] = useState(initial === null ? m.research_broken() : '');
   const [claim, setClaim] = useState('');
   const [conclusion, setConclusion] = useState('');
-  const [review, setReview] = useState<{ versions: VersionCheck[]; checkedAt: string } | null>(null);
+  const [review, setReview] = useState<{
+    versions: VersionCheck[];
+    checkedAt: string;
+    projectStatus?: string[];
+  } | null>(null);
 
   const [replacement, setReplacement] = useState<Replacement | null>(null);
   const [failedSwitch, setFailedSwitch] = useState<number>();
@@ -296,7 +302,7 @@ function Workbench({
     target.current = '[data-source="' + (existing.length + 1) + '"]';
   }
 
-  async function check(rows: Source[], index?: number) {
+  async function check(rows: Source[], index?: number, projectReview = false) {
     const id = ++visit.current;
     const reviewing = index === undefined;
     setBusy(true);
@@ -360,10 +366,14 @@ function Workbench({
       return;
     }
     if (changed !== -1) setNotice(m.research_changed());
-    if (reviewing && changed === -1 && next.some((row) => row.document)) {
+    if (reviewing && changed === -1 && (projectReview || next.some((row) => row.document))) {
       // A refusal never silently converts a requested set into a smaller public one.
       if (failed !== -1) setSelection([]);
-      setReview({ versions: versions!, checkedAt: new Date().toISOString() });
+      setReview({
+        versions: versions!,
+        checkedAt: new Date().toISOString(),
+        ...(projectReview ? { projectStatus: next.map((row, i) => publicationStatus(row, versions![i]!)) } : {}),
+      });
       if (failed === -1) setRemoved(null);
       target.current = '[data-review]';
     } else {
@@ -433,7 +443,10 @@ function Workbench({
 
   function update(i: number, row: Source) {
     if (row.finding) delete row.previousFinding;
-    change(sources.map((item, index) => (index === i ? row : item)));
+    const rows = sources.map((item, index) => (index === i ? row : item));
+    // Writing about a checked project source leaves the public addresses unchanged.
+    if (review?.projectStatus) setSources(rows);
+    else change(rows);
   }
   function select(i: number, block: string) {
     const row = sources[i]!;
@@ -458,7 +471,8 @@ function Workbench({
       : offer?.state === 'different'
         ? { request: offer.request, comment: '' }
         : null;
-    if (candidate) setReplacement({ index, target: candidate, restore, trigger });
+    if (candidate)
+      setReplacement({ index, target: candidate, restore, trigger, choosePassage: !!review?.projectStatus });
   }
 
   async function finishReplacement(result: Source | 'refused' | null) {
@@ -467,25 +481,36 @@ function Workbench({
     const { index } = replacement;
     const id = ++visit.current;
     setBusy(true);
-    setReview(null);
+    if (!review?.projectStatus) setReview(null);
     setNotice('');
     const fresh = result === 'refused' ? null : await confirmReplacement(replacement, result, sources);
     if (visit.current !== id) return;
     if (fresh) {
-      change(sources.map((source, i) => (i === index ? fresh : source)));
+      const rows = sources.map((source, i) => (i === index ? fresh : source));
+      if (review?.projectStatus && fresh.document) {
+        // Confirmation also verified that the chosen publication is still current.
+        // Keep the other checks at their original observation time.
+        const versions = review.versions.slice();
+        versions[index] = { state: 'current', document: fresh.document };
+        setSources(rows);
+        const projectStatus = review.projectStatus.slice();
+        projectStatus[index] = projectReviewLabels[locale].adopted;
+        setReview({ ...review, versions, projectStatus });
+      } else change(rows);
       // Consent to include the old pin in public output does not transfer to its replacement.
       const paths = selection ?? reviewedCitations(sources).map((row) => row.path);
       setSelection(
         paths.filter((path) => path !== sourceHref(sources[index]!.request) && path !== sourceHref(fresh.request)),
       );
     } else {
+      setReview(null);
       // The refused publication may also be cited by an active source.
       setSources(sources.map(pendingSource));
       if (!(await refreshComparison())) return;
       setSelection([]);
       setFailedSwitch(index);
     }
-    target.current = '[data-source="' + (index + 1) + '"]';
+    target.current = fresh && review?.projectStatus ? '[data-project-reading]' : '[data-source="' + (index + 1) + '"]';
     setBusy(false);
   }
 
@@ -533,6 +558,42 @@ function Workbench({
     });
   }
 
+  const replacementDialog = (
+    <ReplacementReview
+      choice={replacement}
+      sources={sources}
+      writable={canAnnotate}
+      close={(result) => void finishReplacement(result)}
+    />
+  );
+  if (project.active && review?.projectStatus) {
+    return (
+      <section ref={panel} className="mx-auto w-full min-w-0 max-w-5xl space-y-4 [overflow-wrap:anywhere]">
+        <ProductHeading product="research" />
+        {busy ? <p role="status">{m.knowledge_reference_loading()}</p> : <ProjectStatus save={project} />}
+        <div inert={busy}>
+          <ProjectReview
+            {...comparisonData}
+            versions={review.versions}
+            checkedAt={review.checkedAt}
+            peers={revisionPeers}
+            status={review.projectStatus}
+            edit={() => {
+              setReview(null);
+              target.current = '[data-project-review]';
+            }}
+            refresh={() => void check(sources, undefined, true)}
+            review={() => void check(sources)}
+            compare={compareVersion}
+            update={update}
+            conclude={setConclusion}
+          />
+        </div>
+        {replacementDialog}
+      </section>
+    );
+  }
+
   const signIn = websiteSignInHref(returnLink ?? '/' + locale + '/knowledge/research');
   const comparison = (
     <section
@@ -576,7 +637,22 @@ function Workbench({
             </a>
           )}
         </div>
-        {!busy && <ProjectStatus save={project} />}
+        {!busy && project.active && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ProjectStatus save={project} />
+            {!review && sources.length > 0 && (
+              <Button
+                data-project-review
+                className={knowledgeControl}
+                variant="outline"
+                disabled={!project.saved}
+                onClick={() => void check(sources, undefined, true)}
+              >
+                {projectReviewLabels[locale].start}
+              </Button>
+            )}
+          </div>
+        )}
         {!review && !sources.length && (
           <p className="max-w-2xl leading-relaxed text-muted-foreground">{m.research_intro()}</p>
         )}
@@ -817,12 +893,7 @@ function Workbench({
   return (
     <>
       {comparison}
-      <ReplacementReview
-        choice={replacement}
-        sources={sources}
-        writable={canAnnotate}
-        close={(result) => void finishReplacement(result)}
-      />
+      {replacementDialog}
       {tracing && (
         <div className="mx-auto w-full min-w-0 max-w-5xl [overflow-wrap:anywhere]">
           <ProductHeading product="research" />
