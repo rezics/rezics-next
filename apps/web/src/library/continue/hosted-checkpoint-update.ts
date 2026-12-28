@@ -7,6 +7,7 @@ import type { HostedCatalogueApi, HostedFailure } from '../../books/reader/nativ
 import { bookPublicationFromNative, mapHostedBookNavigation } from '../../books/reader/native-mapper';
 import { sameBookBody } from '../../books/reader/source';
 import type { Locale } from '../../paraglide/runtime.js';
+import { chapterMarkTarget } from './chapter-marks';
 
 export type CheckpointUpdate =
   | HostedFailure
@@ -14,11 +15,17 @@ export type CheckpointUpdate =
   | {
       state: 'ready';
       follow?: { kind: 'book' | 'edition' | 'series'; edition?: string; title: string; language: string };
-      chapter: { state: 'current' } | { state: 'same' | 'revised'; href: string };
+      chapter: { state: 'current' } | { state: 'same' | 'revised'; href: string; title: string };
       next:
         | { state: 'end'; books?: RelatedBook[] }
         | { state: 'unavailable' }
-        | { state: 'available'; title: string; href: string; change: 'appended' | 'different' | null };
+        | {
+            state: 'available';
+            title: string;
+            href: string;
+            change: 'appended' | 'different' | 'revised' | null;
+            target: ReturnType<typeof chapterMarkTarget>;
+          };
     };
 
 /** Compare one still-disclosed save by stable occurrence. Never transfer a block offset to another release. */
@@ -53,12 +60,12 @@ export async function compareHostedCheckpoint(
     });
   const chapter = sameRelease
     ? { state: 'current' as const }
-    : { state: sameBody ? ('same' as const) : ('revised' as const), href: href(current) };
+    : { state: sameBody ? ('same' as const) : ('revised' as const), href: href(current), title: current.title };
   if (next?.state !== 'available' || next.address.selection.bodyLanguage !== language) {
     return { state: 'ready', chapter, next: { state: next?.state === 'end' ? 'end' : 'unavailable' } };
   }
 
-  let change: 'appended' | 'different' | null = null;
+  let change: 'appended' | 'different' | 'revised' | null = null;
   if (!sameRelease) {
     // Only a disclosed end on the saved release proves that the new successor extends the book.
     const prior = await api.navigate(catalogueId, occurrenceId, {
@@ -74,12 +81,21 @@ export async function compareHostedCheckpoint(
         return { state: 'changed' };
       const before = mapHostedBookNavigation(prior.value, publication, occurrenceId, preference);
       if (before.state === 'end') change = 'appended';
-      else if (
-        before.state === 'available' &&
-        before.address.selection.occurrenceId !== next.address.selection.occurrenceId
-      )
-        change = 'different';
+      else if (before.state === 'available' && before.address.selection.bodyLanguage === language) {
+        if (before.address.selection.occurrenceId !== next.address.selection.occurrenceId) change = 'different';
+        else if (!sameBookBody(before.address.selection.body, next.address.selection.body)) change = 'revised';
+      }
     }
   }
-  return { state: 'ready', chapter, next: { state: 'available', title: next.title, href: href(next), change } };
+  return {
+    state: 'ready',
+    chapter,
+    next: {
+      state: 'available',
+      title: next.title,
+      href: href(next),
+      change,
+      target: chapterMarkTarget(next.address.selection),
+    },
+  };
 }

@@ -10,6 +10,7 @@ type Origin = {
   page: CheckpointReturnPage | null;
   direct?: true;
   queue?: ChapterQueueReturn;
+  readingNow?: true;
   current: (client: QueryClient, locale: Locale, viewer: string | null) => boolean;
 };
 type Visit = Origin & {

@@ -3,7 +3,12 @@ import { expect, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
-import { chapterReaderId, prepareReadingShelf } from '../../../kernel/fake/library-checkpoint-story';
+import {
+  chapterReaderId,
+  prepareEditionChapters,
+  prepareReadingShelf,
+  prepareSerialShelf,
+} from '../../../kernel/fake/library-checkpoint-story';
 import { prepareBookTopics } from '../../../kernel/fake/book-topics';
 import { discussionReaderId } from '../../../kernel/fake/board-conversation';
 import { prepareInterestPicker } from '../../../kernel/fake/interest-picker';
@@ -172,10 +177,8 @@ export const EmptyShelf: StoryObj<typeof meta> = {
     await expect(await canvas.findByRole('button', { name: m.books_discovery_shuffle() })).toBeVisible();
   },
 };
-export const ContinueReading: StoryObj<typeof meta> = {
-  name: 'Return to a saved chapter from Books',
-  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
-  render: () => (
+function savedBooks(prepare: () => () => void) {
+  return () => (
     <PageStory
       visitor="Signed In"
       accountId={chapterReaderId}
@@ -184,7 +187,7 @@ export const ContinueReading: StoryObj<typeof meta> = {
       prepareFixture={() => {
         const requests = prepareStoryServerRequests();
         const topics = prepareBookTopics();
-        const reading = prepareReadingShelf(false, 'short');
+        const reading = prepare();
         return () => {
           reading();
           topics();
@@ -192,7 +195,33 @@ export const ContinueReading: StoryObj<typeof meta> = {
         };
       }}
     />
-  ),
+  );
+}
+
+export const ContinueReading: StoryObj<typeof meta> = {
+  name: 'Return to a saved chapter from Books',
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: savedBooks(() => prepareReadingShelf(false, 'short')),
+};
+export const ReadingNow: StoryObj<typeof meta> = {
+  ...ContinueReading,
+  name: 'Reading now · a new chapter, a revised text and a withheld save',
+  render: savedBooks(() => prepareSerialShelf('appended')),
+};
+export const ReadingEditions: StoryObj<typeof meta> = {
+  ...ContinueReading,
+  name: 'Reading now · one title in two editions',
+  render: savedBooks(prepareEditionChapters),
+};
+export const OlderSaves: StoryObj<typeof meta> = {
+  ...ContinueReading,
+  name: 'Reading now · earlier saves and a break in the catalogue',
+  render: savedBooks(() => prepareReadingShelf()),
+};
+export const ReadingInterrupted: StoryObj<typeof meta> = {
+  ...ContinueReading,
+  name: 'Reading now · interrupted update with a saved passage',
+  render: savedBooks(() => prepareSerialShelf('interrupted')),
 };
 export const ReturnToDiscovery: StoryObj<typeof meta> = {
   ...ContinueReading,

@@ -3,14 +3,39 @@ title: "Progress and Continue"
 description: "Return to the right edition, keep separate reading sessions and review your year."
 ---
 
-Open **Continue** to return to an active work or session. A paperback on your shelf and
-a half-read digital translation can have different histories. Reading progress belongs to
-the edition and language you used. The first release targets progress for books and serials.
+Open **Books** to read from a saved place. Open **Continue** for active works and
+sessions, account bookmarks or a longer run of chapters. A paperback on your shelf
+and a half-read digital translation can have different histories.
+
+## What can I read now?
+
+After signing in, open **Reading now** beside **Continue** on Books. Check the
+edition, language and chapter. Two editions can share a chapter title and have
+different endings. **Next page** shows older saves, up to three at a time.
+This list uses places you saved in Reader. A follow or a shelf entry alone
+doesn’t put a book here.
+
+- **Continue reading** returns to your saved passage. **Read from chapter start**
+  opens the same version from the beginning. A chapter saved without a passage
+  has just the second choice.
+- **New chapter** means the saved version ended here and another chapter now
+  follows. A different next chapter may be an insertion. A revision can have
+  the same title as the earlier text. Open any of these from the beginning
+  without moving your save. **Back to Books** checks the page again.
+- A read mark applies to that text in this browser. If you read five while
+  keeping a passage in four, **Continue → Catch up** can find the next
+  unmarked chapter. A missing mark doesn’t prove you haven’t read it.
+
+**Refresh this page** checks the saves again after a failure or a change on
+another device. If a chapter is unavailable, keep the save and try again later.
+The check covers each saved chapter and its immediate successor. Use **Updates**
+for the books you follow.
 
 ## Resume or start again
 
-Open the edition in [Reader](../applications/reader.md) to resume at a saved location.
-Use a separate session for a reread. Finishing one session preserves earlier ones.
+In [Reader](../applications/reader.md), choose **Save position** when you want the
+new place to replace the old one. Use a separate session to record a reread.
+Finishing one session preserves earlier ones.
 If a title remains in Continue, check both your active status and any still-open sessions.
 Either can keep it there.
 

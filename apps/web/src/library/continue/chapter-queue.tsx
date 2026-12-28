@@ -9,6 +9,7 @@ import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { languageName } from '../../subject/language';
+import { csrfHeaders } from '../../session/browser-state';
 import { chapterMarks, chapterMarkScope, type ChapterMarks } from './chapter-marks';
 import { readChapterWindow, type ChapterWindow, type QueueChapter } from './chapter-queue-read';
 import type { AvailableChapter } from './hosted-checkpoint-comparison';
@@ -168,6 +169,7 @@ function Work({
           ...(cursor && { cursor }),
           ...(previous && { expected: previous.edition }),
         },
+        headers: csrfHeaders(),
         signal,
       });
       if (signal.aborted || !owner.current()) return;
