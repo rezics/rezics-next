@@ -13,7 +13,8 @@ import {
 import { createHash } from 'node:crypto';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { migrate, POSTGRES_IMAGE, schemaDumps, validateMigrationVersions } from './database.ts';
+import { migrate, POSTGRES_IMAGE, schemaDumps } from './database.ts';
+import { validateKernelMigrationVersions } from './migration-versions.ts';
 import { cleanup, cleanupStale, docker, run } from './check.ts';
 import { cgroupArgs } from './search.ts';
 import {
@@ -551,8 +552,7 @@ async function writeSchemaDumps(env: NodeJS.ProcessEnv): Promise<void> {
 
 async function main(): Promise<void> {
   const action = derivedAction(process.argv.slice(2));
-  const migrations = Array.from(new Bun.Glob('db/**/migrations/*.sql').scanSync({ cwd: directory }));
-  validateMigrationVersions(migrations, new Date());
+  validateKernelMigrationVersions(directory, new Date());
   if (action === 'analysis') {
     await withThrowawayDatabase(() => console.info('Kernel SQL analysis prepared'), { requireAnalysis: true });
     return;
