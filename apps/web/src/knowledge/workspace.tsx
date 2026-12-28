@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { ResourceIdentifier } from '../resource-identifier';
 
 export const knowledgeControl = 'ui-control text-start leading-snug';
+export const memoShortcut =
+  'ui-control min-w-0 text-center leading-snug @max-4xl:flex-1 @max-4xl:flex-col @max-4xl:gap-1 @max-4xl:px-1 @max-4xl:text-xs @4xl:px-2';
 export const knowledgeLink =
   'inline-flex max-w-full items-center rounded-sm text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 export const knowledgeActionLink = `${knowledgeLink} ${knowledgeControl}`;

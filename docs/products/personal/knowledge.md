@@ -35,6 +35,11 @@ When signed in, write a thought and choose **Save** or press
 read it, even after you link it to a book or character. Save before refreshing
 the page or changing accounts.
 
+On a narrow screen, **More** opens the tools for tagging several memos,
+importing, exporting and getting help. **Templates** starts a recurring
+note directly. **Your notebooks** and **Research table** open separate
+workspaces. Available choices depend on your access.
+
 ### Check another memo while writing
 
 Choose **Set aside** beside **Tags** to keep your draft on this page.
@@ -125,6 +130,12 @@ labels. Changing tags or pins leaves the text history and capture time intact.
 - Open **Pinned** for just those memos. Choose **Newest first** to switch to
   the oldest captures. Use **Filters** for a range of local capture dates,
   including both dates.
+- Choose a tag below a memo to see other matches without opening that memo
+  or replacing your draft. A plus sign and a number reveal more tags.
+  Choosing a different tag replaces the first one.
+- If a date rules out every match, remove the date range above the results.
+  Your phrase, tag, pin and order stay in place. The same control beside a
+  phrase removes just the words.
 - In **Filters**, type a tag prefix or page through **Tags in use**. The
   choices cover all active memos, even outside your date range. Select one
   to apply the exact tag with your other filters. Remove the tag beside the
