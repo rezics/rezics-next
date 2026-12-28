@@ -190,6 +190,7 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
           {m.study_transfer_private()} {m.study_group_file()}
         </p>
         <p>{m.study_log_transfer()}</p>
+        <p>{m.study_window_transfer()}</p>
         {!!cards.length && (
           <Button variant="outline" className={control} disabled={disabled} onClick={() => void prepare()}>
             <DownloadIcon aria-hidden />
@@ -336,6 +337,9 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
 
 // Build peer-aware labels and date comparisons once. A checkbox change only changes the plan.
 function comparisonEntries(rows: Difference[], locale: Locale) {
+  const fingerprints = rows.flatMap(({ incoming, local }) =>
+    [incoming.range?.fingerprint, local?.range?.fingerprint].filter((value): value is string => !!value),
+  );
   const releases = rows.map((row) => row.incoming.target.publicationRevisionId);
   const bookmarks = rows.map((row) => row.incoming.target.id);
   const catalogues = rows.map((row) => row.incoming.target.catalogueId);
@@ -349,6 +353,11 @@ function comparisonEntries(rows: Difference[], locale: Locale) {
         {card.prompt}
       </p>
       <p className="text-muted-foreground">
+        {card.range
+          ? m.study_window_range({ start: card.range.start + 1, end: card.range.end })
+          : m.study_window_default()}
+        {card.range && <> · {shortenIdentifier(card.range.fingerprint, fingerprints)}</>}
+        <br />
         {m.study_history({ reviews: card.reviews, misses: card.misses })}
         {card.reviews > 0 && <> · {card.days ? days.format(card.days) : minutes.format(retryMinutes)}</>}
         <br />

@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { sameRange } from './study-window';
 import { hostedId } from '../../books/reader/native-api';
 import { cardLimit, passageId, studyCards, type StudyCard } from './study-deck';
 
@@ -53,6 +54,7 @@ export function compareCards(cards: StudyCard[], file: StudyCard[]) {
     if (!local) additions.push({ key, incoming });
     else if (
       local.prompt !== incoming.prompt ||
+      !sameRange(local.range, incoming.range) ||
       local.due !== incoming.due ||
       local.days !== incoming.days ||
       local.reviews !== incoming.reviews ||

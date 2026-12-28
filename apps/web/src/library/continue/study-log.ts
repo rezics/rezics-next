@@ -1,6 +1,10 @@
 import { logLimit, passageId, type Decision, type Deck, type StudyCard, type StudySet } from './study-deck';
 
-export type StudyChange = { decision: Decision } | { imported: ReadonlySet<string> } | { undo: Deck };
+export type StudyChange =
+  | { decision: Decision }
+  | { imported: ReadonlySet<string> }
+  | { undo: Deck }
+  | { reset: string };
 
 // The count explains a smaller set without retaining an obsolete private bookmark ID.
 function retainMembers(set: StudySet, keep: (key: string) => boolean): StudySet {
@@ -32,6 +36,9 @@ export function changedDeck(deck: Deck, cards: StudyCard[], change?: StudyChange
   if (change && 'undo' in change) return { ...change.undo, version };
   if (change && 'decision' in change) {
     return { ...deck, cards, ...(log && { log: [change.decision, ...log].slice(0, logLimit) }) };
+  }
+  if (change && 'reset' in change) {
+    return { ...deck, cards, ...(log && { log: log.filter(({ key }) => key !== change.reset) }) };
   }
   const retained = new Set(cards.map(({ target }) => passageId(target)));
   const keep = (key: string) => retained.has(key) && !change?.imported.has(key);

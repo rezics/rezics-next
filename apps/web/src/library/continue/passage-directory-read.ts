@@ -3,7 +3,8 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
 import { comparisonKey, passageKey as target } from './comparison-key';
-import { studyPassage, type PassageSteps } from './study-passage';
+import { studyOffset } from './study-window';
+import { studyPassage, type PassageSteps, type StudySection } from './study-passage';
 import { passageAccess, resolvePassage } from '../../books/reader/passage-resolution';
 import { createHostedCatalogueApi, hostedId } from '../../books/reader/native-api';
 import { passageBookmarkName, type PassageBookmarkAddress } from '../../books/reader/passage-bookmarks';
@@ -42,7 +43,8 @@ const requestSchema = v.strictObject({
   locale: v.picklist(locales),
   action: v.variant('kind', [
     v.strictObject({ kind: v.literal('list'), cursor: v.exactOptional(cursor) }),
-    v.strictObject({ kind: v.picklist(['inspect', 'study']), target }),
+    v.strictObject({ kind: v.literal('inspect'), target }),
+    v.strictObject({ kind: v.literal('study'), target, start: v.exactOptional(studyOffset) }),
     v.strictObject({ kind: v.picklist(['open', 'compare']), target: comparisonKey }),
   ]),
 });
@@ -52,7 +54,15 @@ export type PassageRead = v.InferOutput<typeof requestSchema>;
 export type PassageResult =
   | { state: 'listed'; page: PassagePage }
   | { state: 'inspected'; address: PassageBookmarkAddress; title: string; book?: string; language?: string }
-  | { state: 'answer'; excerpt: string; steps?: PassageSteps; title: string; book?: string; language?: string }
+  | {
+      state: 'answer';
+      excerpt: string;
+      section?: StudySection;
+      steps?: PassageSteps;
+      title: string;
+      book?: string;
+      language?: string;
+    }
   | {
       state: 'open';
       address: PassageBookmarkAddress;
@@ -120,9 +130,11 @@ export const readPassageDirectory = createServerFn({ method: 'POST' })
         api,
         admitted,
         action.kind === 'compare' || action.kind === 'open' ? action.target : undefined,
+        action.kind === 'study' ? action.start : undefined,
       );
       if (!current()) return { state: 'denied' };
       if (!preview) return { state: 'withheld' };
+      if (!preview.excerpt) return { state: 'stale' };
       if (action.kind === 'open') {
         const blockId = action.target.blockId;
         if (!blockId || !preview.steps) return { state: 'withheld' };
