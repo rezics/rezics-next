@@ -14,7 +14,7 @@ import { subjectHref } from '../../../subject/subject-href';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
+import { SpecialistVisit } from '../../../features/catalogue/specialist-visit';
 import { ScreenProfile } from '../../../features/catalogue/screen-profile-view';
 import { screenName } from '../../../features/catalogue/screen-profile';
 import { screenProfileFixture, type ScreenScenario } from '../../../kernel/fake/catalogue-screen-profile';

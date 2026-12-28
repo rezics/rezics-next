@@ -1,5 +1,5 @@
 import { specialistVisitHash } from '../../features/catalogue/correction-field-address';
-import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
+import { SpecialistVisit } from '../../features/catalogue/specialist-visit';
 import { pickText } from '@rezics/composition';
 import { encodedBytes } from '../../features/catalogue/release-fidelity/encoding';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';

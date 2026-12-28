@@ -7,7 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
 import { discoverySearchHref } from '../../search/search-params';
 import type { Reader } from '../../subject/reader';
-import { dividedSheet } from '../catalogue/asset-grid';
+import { dividedSheet } from '../catalogue/divided-sheet';
 import { assetCodeLabel } from '../catalogue/asset-codes';
 import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { projectSubjectGallery } from '../catalogue/subject-gallery/model';

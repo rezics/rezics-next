@@ -2,24 +2,12 @@ import { ChevronRight } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { websiteSignInHref } from '../../session/return-target';
 import { correctionTaskId, correctionTaskTarget, type CorrectionTask } from './correction-field-address';
-import { CorrectionFieldVisit, useCorrectionReturn } from './correction-field-return';
-import { createContext, useContext, useRef, type ReactNode } from 'react';
-import { useLocation } from '@tanstack/react-router';
+import { useCorrectionReturn } from './correction-field-return';
+import { useContext, useRef, type ReactNode } from 'react';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { CorrectionEntry } from './correction-entry';
-
-const VisitAddress = createContext<string | undefined>(undefined);
-
-/** Only the route knows the canonical public address, including its validated return intent. */
-export function SpecialistVisit({ children }: { children: ReactNode }) {
-  const address = useLocation({ select: (location) => location.publicHref });
-  return (
-    <VisitAddress.Provider value={address}>
-      <CorrectionFieldVisit>{children}</CorrectionFieldVisit>
-    </VisitAddress.Provider>
-  );
-}
+import { VisitAddress } from './specialist-visit-address';
 
 export function SpecialistSignIn({
   locale,

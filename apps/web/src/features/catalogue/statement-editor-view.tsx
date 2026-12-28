@@ -22,7 +22,7 @@ import {
   cropControlIncludes,
 } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
-import { assetMeasurementUnit } from './asset-specifications';
+import { assetMeasurementUnit } from './asset-measurement';
 import { FileSourceFields } from './file-source-fields';
 import { ProposalOutcomeLink } from './proposal-outcome-link';
 import { ReportedSourceCitation } from './reported-source-citation';

@@ -6,7 +6,8 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { FileDigestValue, LocalFileDigest } from './local-file-digest';
+import { FileDigestValue } from './file-digest-value';
+import { LocalFileDigest } from './local-file-picker';
 import type { SnakInput, StatementInput } from './statement-editor-contract';
 
 function exactGitHubUrl(input: GitHubReleaseAsset) {

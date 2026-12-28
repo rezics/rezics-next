@@ -8,7 +8,7 @@ import { useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/data';
 import { assetCodeLabel, assetFormatLabel } from './asset-codes';
-import { dividedSheet } from './asset-grid';
+import { dividedSheet } from './divided-sheet';
 import {
   applyAssetDetails,
   fileLimitMiB,

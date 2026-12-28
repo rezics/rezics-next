@@ -2,65 +2,13 @@ import { ProgressRow } from '@rezics/ui/progress-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FileCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
+import { localFileDigest, type Digest } from './local-file-digest';
 
-type Digest = { size: number; sha256: string };
 type Selection =
   | { state: 'reading'; name: string; fraction: number }
   | { state: 'ready'; name: string; value: Digest }
   | { state: 'error'; name: string };
-
-/** Process one MiB at a time so a large release never needs a whole-file buffer. */
-export async function localFileDigest(
-  file: Blob,
-  signal: AbortSignal,
-  progress: (fraction: number) => void,
-): Promise<Digest> {
-  if (!Number.isSafeInteger(file.size) || file.size <= 0) throw new Error('Expected a nonempty file.');
-  const { sha256 } = await import('@noble/hashes/sha2.js');
-  signal.throwIfAborted();
-  const hash = sha256.create();
-  const block = 1024 * 1024;
-  try {
-    for (let offset = 0; offset < file.size; offset += block) {
-      signal.throwIfAborted();
-      const end = Math.min(file.size, offset + block);
-      const bytes = await file.slice(offset, end).arrayBuffer();
-      signal.throwIfAborted();
-      if (bytes.byteLength !== end - offset) throw new Error('Incomplete local file read.');
-      hash.update(new Uint8Array(bytes));
-      progress(end / file.size);
-    }
-    signal.throwIfAborted();
-    return {
-      size: file.size,
-      sha256: Array.from(hash.digest(), (byte) => byte.toString(16).padStart(2, '0')).join(''),
-    };
-  } finally {
-    hash.destroy();
-  }
-}
-
-export function FileDigestValue({
-  size,
-  sha256,
-  locale,
-  full = true,
-  peers,
-}: Partial<Digest> & { locale: string; full?: boolean; peers?: readonly string[] }) {
-  return (
-    <div dir="ltr" className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
-      {size !== undefined && <span className="tabular-nums">{new Intl.NumberFormat(locale).format(size)} B</span>}
-      {sha256 && (
-        <span className="inline-flex min-w-0 max-w-full items-baseline gap-2">
-          <span className="shrink-0 text-xs text-muted-foreground">SHA-256</span>
-          <ResourceIdentifier value={sha256} label="SHA-256" locale={locale} full={full} peers={peers} />
-        </span>
-      )}
-    </div>
-  );
-}
 
 export function LocalFileDigest({ locale, children }: { locale: string; children: (digest: Digest) => ReactNode }) {
   const o = { locale: locale as never };

@@ -2,7 +2,7 @@ import { quantityDecimalFromInput } from '@rezics/filter';
 import type { SearchLoaderDeps } from '../../search/search-params';
 import { quantityPresentation } from '../../subject/quantity-presentation';
 import { defaultReader, type Reader } from '../../subject/reader';
-import { assetSpecifications } from '../catalogue/asset-specifications';
+import { assetSpecificationProperties } from '../catalogue/asset-specifications';
 import { fieldLabel, isRecord, pageText, type Subject } from './shared';
 import { publicPublicationStatements, type PublicationDefinitions } from './subject-metadata';
 
@@ -32,7 +32,7 @@ export function assetTechnicalFields(
 ) {
   const type = definitions.types[subject.type];
   if (!type || !['rezics:CreativeAsset', 'rezics:AssetVersion'].includes(subject.type)) return [];
-  return Array.from(assetSpecifications).flatMap((property): TechnicalField[] => {
+  return assetSpecificationProperties().flatMap((property): TechnicalField[] => {
     const slot = definitions.properties[property];
     if (!slot || !type.properties.includes(property) || !subject.statements[property]?.length) return [];
     const label = fieldLabel(pageText(slot.labels, locale), locale);
