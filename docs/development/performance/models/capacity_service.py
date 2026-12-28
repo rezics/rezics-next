@@ -7,12 +7,14 @@ not an estimate of marginal cost or a qualification result.
 
 --budget READ_CORES WRITER_SLOTS TARGET_CREATES prices a hypothetical mixed offer
 using the measured cost of the same reads alone and a fixed writer budget.
+--read-controls TARGET_CREATES derives both inputs from the same Book installation.
 Keep the assumptions, interrupted offers and cold starts in the comparison.
 """
 import csv
 import math
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 from window_service import read, score
 
@@ -235,24 +237,125 @@ def reduce_arm(name, path, resource_report=False, role_report=False, budget=None
     return start, row
 
 
+class Offer(NamedTuple):
+    start: int
+    finish: int
+    incarnation: int
+    arm: dict
+    cpu: dict
+    seats: int
+    placement: str
+    settings: tuple
+    reads: tuple
+    issue: str
+
+
+def measured_offer(name, path):
+    start, arm = score(name, path)
+    proof, report = read(path / 'proof.json'), read(path / 'report.json')
+    usage = read(path / 'samples.json')
+    finish = usage[-1]['time']
+    _, _, cpu = service(usage, start, finish)
+    placements = {(p['mode'], p['primary'], p['publisher'], p['hz']) if p else None
+                  for p in (sample.get('placement') for sample in usage)}
+    if len(placements) != 1:
+        raise ValueError('Changing or incomplete CPU placement')
+    placement = placements.pop()
+    if placement:
+        role_service(usage, start, finish, cpu)
+    if proof['placement'] != 'subjects':
+        raise ValueError('Read controls require a separate Create executor')
+    lane = next(x for x in proof['admission'] if x['placement'] == 'create')
+    seats = lane['permits']
+    if proof['poolPolicy'] == 'separate':
+        # httpWriteSessions caps active originals at the local write pool.
+        seats = min(seats, lane['connections'] // 4)
+    if not proof.get('run') or proof['run'] != report.get('runIncarnation'):
+        raise ValueError('Unmatched issuer run')
+
+    # A late read still consumes CPU. Require the same completed work by lane,
+    # including both pages and the linked Detail in each Search visit.
+    mixed = arm['profile'] == 'book-journey'
+    mix = dict(subject=15, search=3)
+    if mixed:
+        mix['create'] = 2
+    reference = proof.get('referenceSha256')
+    detail = report['bookJourney'].get('standaloneDetailReferenceSha256')
+    settings = (placement, reference, detail, report['actorAndSubjectSha256'], report['accounts'],
+                'cost' in usage[0],
+                *(proof[k] for k in ('seconds', 'admission', 'settings', 'poolPolicy',
+                                      'statements', 'workerSessions', 'relationSessions')))
+    reads = tuple(report['operations'][lane]['successful'] for lane in ('subject', 'search'))
+    issue = ''
+    if not reference or not detail or reference != report['bookJourney']['fixtureSha256'] or not all(
+            report[k] for k in ('detailBodyChecked', 'searchOrderChecked', 'searchExhaustionChecked')):
+        issue = 'unverified reference'
+    elif report['mixPer20Arrivals'] != mix:
+        issue = 'different read mix'
+    elif arm['wrong'] or arm['missed'] or report['unfinished'] or not arm['drained'] or not arm['stable']:
+        issue = 'incomplete offer or drain'
+    elif any(report['operations'][lane]['failed'] for lane in ('subject', 'search')):
+        issue = 'failed reads'
+    elif not mixed and (arm['births'] or proof['status'] != 0):
+        issue = 'invalid read control'
+    return Offer(start, finish, int(proof['run'], 16), arm, cpu, seats,
+                 placement[0] if placement else 'unknown', settings, reads, issue)
+
+
+def controlled_budgets(name, paths, target):
+    """Keep both flanking estimates. Cold starts and earlier writes can move the read price."""
+    offers = sorted((measured_offer(name, path) for path in paths), key=lambda p: p.start)
+    if len(offers) < 3 or [p.arm['profile'] for p in offers] != (
+            ['book-reads'] + ['book-journey'] * (len(offers) - 2) + ['book-reads']):
+        raise ValueError('Expected a read control before and after the mixed offers')
+    if any(a.finish >= b.start for a, b in zip(offers, offers[1:])):
+        raise ValueError('Overlapping controls or offers')
+    if any(b.incarnation != a.incarnation + 1 for a, b in zip(offers, offers[1:])):
+        raise ValueError('Missing or reordered offers')
+    for number, mixed in enumerate(offers[1:-1], 1):
+        for index in (0, len(offers) - 1):
+            control = offers[index]
+            reason = mixed.issue or control.issue
+            if not reason and (mixed.settings != control.settings or mixed.reads != control.reads
+                               or control.arm['rate'] * 10 != mixed.arm['rate'] * 9):
+                reason = 'different inputs, admission or completed reads'
+            cores = control.cpu['total'] / (control.arm['seconds'] * 1_000_000)
+            price = creation_budget(mixed.arm, mixed.cpu, cores, mixed.seats, target)
+            if reason:
+                price.update(save_cpu_ms_per_target='', pg_cut_min_pct='', unpriced=reason)
+            yield number, dict(series=name, control=index, placement=mixed.placement,
+                               control_late=control.arm['late'], failed=mixed.arm['failed'],
+                               late=mixed.arm['late'], **price)
+
+
 def main(inputs):
     writer = None
     budget = None
-    if inputs[:1] == ['--budget']:
+    target = None
+    if inputs[:1] == ['--read-controls']:
+        if len(inputs) < 3:
+            raise ValueError('Expected --read-controls TARGET_CREATES series=PATH')
+        target, inputs = float(inputs[1]), inputs[2:]
+    elif inputs[:1] == ['--budget']:
         if len(inputs) < 5:
             raise ValueError('Expected --budget READ_CORES WRITER_SLOTS TARGET_CREATES series=PATH')
         budget = float(inputs[1]), int(inputs[2]), float(inputs[3])
         inputs = inputs[4:]
     resources = inputs[:1] == ['--pressure']
     placement = inputs[:1] == ['--placement']
-    if budget and (resources or placement):
+    if (budget or target is not None) and (resources or placement):
         raise ValueError('Choose one cost report')
     for arg in inputs[int(resources or placement):]:
         name, directory = arg.split('=', 1)
-        arms = sorted(reduce_arm(name, p.parent, resources, placement, budget) for p in Path(directory).glob('book-*/proof.json'))
-        if not arms:
+        paths = [p.parent for p in Path(directory).glob('book-*/proof.json')]
+        if not paths:
             raise ValueError('No finished arms in ' + name)
-        for number, (_, costs) in enumerate(arms):
+        if target is not None:
+            rows = controlled_budgets(name, paths, target)
+        else:
+            arms = sorted(reduce_arm(name, path, resources, placement, budget) for path in paths)
+            rows = ((number, costs) for number, (_, costs) in enumerate(arms))
+        for number, costs in rows:
             row = dict(arm=number, **costs)
             if writer is None:
                 writer = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
