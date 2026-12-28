@@ -107,8 +107,16 @@ Check the selected count. Leave out earlier messages by clearing their checkboxe
 2. Check the original message numbers above the file. Inside the file, messages start
    at #1. An omitted previous message or reply target is marked. Speaker names become
    aliases. Check the text for names and typed URLs, including in quotes and code.
-3. Use **Back** to change a replacement or pick another reply. **Download TXT** takes
+3. In **Find in TXT**, try a private name. Searching for `Mira` also finds `MIRA`
+   unless you turn on **Match case**. Use the arrows or Enter and Shift+Enter to
+   move between occurrences. **TXT #2 · Original #4** means the second message in
+   the file came from message four. The search includes pasted code and typed URLs.
+4. Use **Back** to change a replacement or pick another reply. **Download TXT** takes
    the displayed text as `transcript.txt`. It leaves your draft and any publication unchanged.
+
+Search never changes the file. Replacements still match case. If a name survives in a
+different spelling, review it before adding a separate replacement. Other identifying
+details can remain even when a search finds nothing.
 
 The text file leaves out spoilers, link destinations, model details and attachments.
 Use the reviewed JSON to reopen an editable copy. JSON can include concealed text and
