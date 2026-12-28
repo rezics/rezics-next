@@ -13312,7 +13312,7 @@
   "notes_import_record_pending": "上次保存结果未知。请先比较，再决定是否另存副本。",
   "notes_import_record_private": "请妥善保管。文件含标识和处理决定，不含正文或重试信息。先打开原文件，再载入最新进度。",
   "notes_import_record_requested": "已请求下载。离开前请检查文件。",
-  "notes_import_record_review": "保存前请核对记录的副本并比较现有随记。请重新选择日期和标签。",
+  "notes_import_record_review": "保存前请核对已记录的副本，与现有备忘录比较，并重新检查导入选项。",
   "notes_import_record_save": "保存进度文件",
   "notes_import_record_summary": "记录的副本 {copies} · 跳过 {skips} · 保存结果未知 {pending}。不会发送任何内容。",
   "notes_import_recorded": "已记录 ({count})",

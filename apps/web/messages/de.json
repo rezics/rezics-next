@@ -13312,7 +13312,7 @@
   "notes_import_record_pending": "Frühere Speicherung unklar. Vor neuer Kopie vergleichen.",
   "notes_import_record_private": "Privat aufbewahren. Enthält IDs und Entscheidungen ohne Texte oder Wiederholungsdaten. Zuerst das Original öffnen, dann den letzten Stand laden.",
   "notes_import_record_requested": "Download angefordert. Datei vor dem Verlassen prüfen.",
-  "notes_import_record_review": "Vermerkte Kopien prüfen und aktive Memos vergleichen. Daten und Tags erneut wählen.",
+  "notes_import_record_review": "Vermerkte Kopien prüfen und aktive Notizen vor dem Speichern vergleichen. Importoptionen erneut prüfen.",
   "notes_import_record_save": "Fortschrittsdatei speichern",
   "notes_import_record_summary": "Vermerkte Kopien {copies} · Übersprungen {skips} · Unklar {pending}. Es wird nichts gesendet.",
   "notes_import_recorded": "Vermerkt ({count})",

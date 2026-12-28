@@ -117,7 +117,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
       heading.current?.scrollIntoView({ block: 'nearest' });
     } else if (wasReview.current) pick.current?.focus();
     wasReview.current = !!review;
-  }, [review, state.page, state.scope, group]);
+  }, [review, state.page, state.scope, group, state.restored]);
 
   if (!operations.current() || !operations.can('create')) return null;
   if (!review) {
@@ -234,8 +234,8 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
           {m.notes_import_totals({ total: review.rows.length, saved })}
           {(skipped > 0 || saved > 0 || state.restored) && (
             <span className="block text-sm font-normal text-muted-foreground">
-              {m.notes_import_balance({ skipped, unresolved })}{' '}
-              {state.restored && m.notes_import_recorded({ count: state.recorded.size })}
+              {m.notes_import_balance({ skipped, unresolved })}
+              {state.restored && <> · {m.notes_import_recorded({ count: state.recorded.size })}</>}
             </span>
           )}
         </h3>
@@ -249,7 +249,14 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
           {m.notes_import_clear()}
         </Button>
       </div>
-      {state.sourceFile && <ImportProgress visit={visit} file={state.sourceFile} operations={operations} />}
+      {state.sourceFile && (
+        <ImportProgress
+          key={state.restored ? 'resumed' : 'fresh'}
+          visit={visit}
+          file={state.sourceFile}
+          operations={operations}
+        />
+      )}
       {state.restored && (
         <p role="status" className="text-xs leading-relaxed">
           {m.notes_import_record_review()}

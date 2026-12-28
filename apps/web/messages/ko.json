@@ -13312,7 +13312,7 @@
   "notes_import_record_pending": "이전 저장 결과를 모릅니다. 새 사본을 만들기 전에 비교하세요.",
   "notes_import_record_private": "개인 파일로 보관하세요. ID와 결정만 포함하며 본문과 재시도 정보는 제외됩니다. 원본을 열고 최신 진행 파일을 불러오세요.",
   "notes_import_record_requested": "다운로드를 요청했습니다. 나가기 전에 파일을 확인하세요.",
-  "notes_import_record_review": "저장 전에 기록된 사본을 확인하고 활성 메모를 비교하세요. 날짜와 태그는 다시 선택하세요.",
+  "notes_import_record_review": "저장하기 전에 기록된 사본을 확인하고 활성 메모와 비교하세요. 가져오기 옵션도 다시 확인하세요.",
   "notes_import_record_save": "진행 파일 저장",
   "notes_import_record_summary": "기록된 사본 {copies} · 건너뜀 {skips} · 미확인 {pending}. 아무것도 전송하지 않습니다.",
   "notes_import_recorded": "기록됨 ({count})",
