@@ -27,6 +27,7 @@ An open unsaved editor still needs a deliberate save.
 
 ## Choose what to carry
 
+The [Web controls](../../apps/web/src/account-sync/README.md) share the same choices across Settings and the individual features.
 The [installed list](../../packages/operations/src/account-sync.ts) is closed.
 Existing items saved for this account can join its private copy. Some products
 also have a **shared browser** or **device** shelf. Select those items separately
@@ -48,8 +49,8 @@ as described below, even after choosing every category.
 | [Starred letters](../../apps/web/src/feeds/README.md#syncing-saved-letters) | Saved issues and their known save times | Opening a saved issue checks current availability. Starring and reading are independent. |
 | [Benchmark sheets](../../apps/web/src/benchmarks/README.md) | Requirements, evidence versions, targets and private notes for each ordered pair | Check current evidence when you return. The last pair on screen is local. |
 | [Ending guides](../../apps/web/src/features/catalogue/subject-comparison/endings/README.md#continue-on-another-device) | Per-title guides, route choices, checklist positions and personal rules | Revealing spoilers is a new decision. Saved games have separate custody. |
-| [Reader display](../../apps/web/src/books/reader/display-sync.ts) | Chosen text size, width, face, indentation, spacing, line and paragraph spacing and punctuation | Choose whether to copy this browser's appearance. Stop on a small screen to use that device's own layout. |
-| [Opening scenarios](../products/guides/openings.md#decide-whether-to-open) | The saved planning scenario for this account | Open it separately. Importing a scenario cannot publish a listing, invite participants or book seats. Keep large scenarios as files. |
+| [Reader display](../../apps/web/src/books/reader/reading.md#reading-display-preferences) | Chosen text size, width, face, indentation, spacing, line and paragraph spacing and punctuation | Choose whether to copy this browser's appearance. Stop on a small screen to use that device's own layout. |
+| [Opening scenarios](../products/guides/openings.md#continue-a-scenario-on-another-device) | The saved planning scenario for this account | Open it separately. Importing a scenario cannot publish a listing, invite participants or book seats. Keep large scenarios as files. |
 
 ## Review, stop or clear
 

@@ -17,6 +17,11 @@ Choose a release and use **Contents** to find a chapter. Open **Tools** to chang
 the display, search inside the chapter or switch to an available translation.
 A chapter can appear twice in a book. Each place has its own neighbours.
 
+To keep the same typeface on two screens, open **Tools → Reading appearance**
+and [sync Reader display](../../../apps/web/src/books/reader/reading.md#reading-display-preferences)
+on each one. Choose **Use this browser’s layout** to review the differences
+before copying an existing layout. Leave sync off on a phone that needs larger type.
+
 In **Search chapters**, try a character or tag to find recorded appearances.
 A chapter can be readable without a linked entry. Switch to **All chapters**
 to check the full outline if a search misses it.
@@ -32,6 +37,10 @@ to check the full outline if a search misses it.
   it farther down the chapter, the original passage stays selected. Choose the other excerpt to
   switch. Open a saved name to return to its paragraph. You can keep up to 32 account bookmarks
   per release, even without a catalogue entry. Device bookmarks stay in this browser.
+- **To return to the exact words**, open [**Tools → Quotation sync**](../../../apps/web/src/books/reader/progress.md#passage-bookmarks)
+  in the original chapter. Use **Preview match** and **Copy for sync** to include
+  one named selection. Enable [Quotation bookmarks](../../accounts/device-sync.md)
+  on each device. The selection uses a range and a digest. The quotation stays in the book.
 - **To find a passage on another device**, sign in to the same account. In **My Library**,
   choose **Account bookmarks** or open it from **Continue**. This works with an empty shelf.
   Choose a name to check the saved chapter and language. The book may have a new title.
