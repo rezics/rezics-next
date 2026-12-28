@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { freshPrivateRequest } from '../checkout/private-read';
 import { creatorSaleEditionReader } from '../content-editions/sale-review';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
@@ -18,22 +19,21 @@ import {
   type CreatorEditorAddress,
   type CreatorOffersCurrentRead,
   type CreatorEditorCurrentRead,
-  type CreatorOffersSearch,
 } from '../checkout/creator-offers';
+import type { CreatorOffersSearch } from '../checkout/creator-offer-address';
 import { createNativeMoneySchemaApi, parseMoneySchema } from '../checkout/money-schema';
 
 function privatePage() {
   setResponseHeader('cache-control', 'private, no-store');
   setResponseHeader('x-robots-tag', 'noindex, nofollow');
 }
-async function viewer(requireSubject = false) {
-  // A current read cannot inherit an earlier Request's retained preparation operands.
-  const request = requireSubject ? new Request(getRequest()) : getRequest();
+async function viewer() {
+  const request = freshPrivateRequest(getRequest());
   const denied = { authorization: null, sessionSubject: null, csrfToken: '', selling: false };
   if (await prepareSession(request, env as Partial<SessionEnv>)) return denied;
   const authorization = viewerCredential(request);
   const subject = request.headers.has('authorization') ? null : (sessionSubject(request) ?? null);
-  if (!authorization || (requireSubject && !subject)) return denied;
+  if (!authorization || !subject) return denied;
   const identity = await readSessionIdentity(request, env as Partial<SessionEnv>);
   const result = await kernelClient().platform.exposure.get({
     headers: { authorization },
@@ -51,10 +51,9 @@ async function viewer(requireSubject = false) {
 async function editorPage(
   current: Awaited<ReturnType<typeof viewer>>,
   contentEditionId?: string,
-  strict = false,
 ): Promise<CreatorEditorPageData> {
   const empty = { csrfToken: '', createKey: crypto.randomUUID(), selling: false };
-  if (!current.authorization) return { ...empty, editor: { kind: 'denied' } };
+  if (!current.authorization || !current.sessionSubject) return { ...empty, editor: { kind: 'denied' } };
   const editor = !current.selling
     ? { kind: 'closed' as const }
     : await loadCreatorEditor(
@@ -62,7 +61,7 @@ async function editorPage(
         createNativeMoneySchemaApi(kernelClient()),
         current.authorization,
         contentEditionId,
-        strict ? current.sessionSubject! : undefined,
+        current.sessionSubject,
       );
   return { ...empty, csrfToken: current.csrfToken, selling: current.selling, editor };
 }
@@ -70,16 +69,15 @@ async function editorPage(
 async function offersPage(
   current: Awaited<ReturnType<typeof viewer>>,
   search: CreatorOffersSearch,
-  strict = false,
 ): Promise<CreatorOffersPageData> {
   const empty = { schema: null, csrfToken: '', selling: false, keys: {} };
-  if (!current.authorization) return { ...empty, page: { kind: 'denied' } };
+  if (!current.authorization || !current.sessionSubject) return { ...empty, page: { kind: 'denied' } };
   if (!current.selling) return { ...empty, page: { kind: 'closed' } };
   const page = await loadPreparedCreatorOffers(
     createNativeCreatorOffersCaller(kernelClient()),
     current.authorization,
     search,
-    strict ? current.sessionSubject! : undefined,
+    current.sessionSubject,
   );
   const money = await createNativeMoneySchemaApi(kernelClient()).read(current.authorization);
   const schema = money.kind === 'ready' ? parseMoneySchema(money.schema) : null;
@@ -97,31 +95,7 @@ async function offersPage(
   };
 }
 
-export const readCreatorOfferEditor = createServerFn({ method: 'GET' })
-  .validator(creatorEditionInput)
-  .handler(async ({ data }): Promise<CreatorEditorPageData> => {
-    privatePage();
-    const empty = { csrfToken: '', createKey: crypto.randomUUID(), selling: false };
-    try {
-      return await editorPage(await viewer(), data.contentEditionId);
-    } catch {
-      return { ...empty, editor: { kind: 'unavailable' } };
-    }
-  });
-
-export const readCreatorOffers = createServerFn({ method: 'GET' })
-  .validator(creatorOffersInput)
-  .handler(async ({ data }): Promise<CreatorOffersPageData> => {
-    privatePage();
-    const empty = { schema: null, csrfToken: '', selling: false, keys: {} };
-    try {
-      return await offersPage(await viewer(), data);
-    } catch {
-      return { ...empty, page: { kind: 'unavailable' } };
-    }
-  });
-
-/** Additive route readers bind even an empty page to one actual preparation and normalized address. */
+/** Bind every page, including an empty one, to the prepared viewer and address. */
 export const readCreatorOffersCurrent = createServerFn({ method: 'GET' })
   .validator(creatorOffersInput)
   .handler(async ({ data }): Promise<CreatorOffersCurrentRead> => {
@@ -129,9 +103,9 @@ export const readCreatorOffersCurrent = createServerFn({ method: 'GET' })
     const requested: CreatorOffersAddress = { kind: 'list', cursor: data.cursor ?? null };
     let subject: string | null = null;
     try {
-      const current = await viewer(true);
+      const current = await viewer();
       subject = current.sessionSubject;
-      return { sessionSubject: subject, requested, data: await offersPage(current, data, true) };
+      return { sessionSubject: subject, requested, data: await offersPage(current, data) };
     } catch {
       return {
         sessionSubject: subject,
@@ -148,9 +122,9 @@ export const readCreatorOfferEditorCurrent = createServerFn({ method: 'GET' })
     const requested: CreatorEditorAddress = { kind: 'editor', contentEditionId: data.contentEditionId ?? null };
     let subject: string | null = null;
     try {
-      const current = await viewer(true);
+      const current = await viewer();
       subject = current.sessionSubject;
-      return { sessionSubject: subject, requested, data: await editorPage(current, data.contentEditionId, true) };
+      return { sessionSubject: subject, requested, data: await editorPage(current, data.contentEditionId) };
     } catch {
       return {
         sessionSubject: subject,

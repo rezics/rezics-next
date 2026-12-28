@@ -47,6 +47,16 @@ const paidOrder: OrderPageData = {
   offerId,
   title: 'Book edition',
   settlement: 'paid',
+  money: {
+    currency: 'usd',
+    unitAmountMinor: 1299,
+    taxCode: 'txcd_10302000',
+    amountTaxMinor: null,
+    moneyUnit: null,
+    taxBehavior: null,
+    recordedCharge: null,
+    recordedPresentment: null,
+  },
   entitlementId: null,
   entitlement: { kind: 'none' },
   createdAt: '2026-10-26T23:09:56.659Z',
@@ -208,7 +218,9 @@ test('selected order current access uses one associated point read and keeps fai
     offerId,
     orderId,
     targetSubjectId: subjectId,
-    summary: { title },
+    summary: null,
+    contentEdition: null,
+    contentPost: null,
     grantedAt: paidOrder.createdAt,
     revokedAt: null,
     revokeReason: null,
@@ -230,7 +242,19 @@ test('selected order current access uses one associated point read and keeps fai
       calls.push(call);
       if (new URL(call.url).pathname === `/v1/orders/${orderId}`)
         return Response.json({
-          order: { ...paidOrder, settlement, entitlementId: nativeId, targetSubjectId: subjectId, subject: null },
+          order: {
+            ...paidOrder.money,
+            id: orderId,
+            offerId,
+            title: paidOrder.title,
+            createdAt: paidOrder.createdAt,
+            settlement,
+            entitlementId: nativeId,
+            targetSubjectId: subjectId,
+            subject: null,
+            contentEdition: null,
+            contentPost: null,
+          },
         });
       if (response instanceof Error) throw response;
       return response.clone();

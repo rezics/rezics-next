@@ -7,6 +7,7 @@ import { kernelClient } from '../kernel/client';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { freshPrivateRequest } from './private-read';
 
 export const ORDER_HISTORY_PAGE_SIZE = 20;
 
@@ -23,20 +24,13 @@ export type BuyerOrdersCurrentRead = {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const settlements = new Set(['pending', 'paid', 'failed', 'unknown']);
 
-function validateCursor(value: unknown): { cursor?: string } {
-  if (value === undefined || value === null || value === '') return {};
-  if (typeof value !== 'object' || Array.isArray(value)) throw notFound();
-  const cursor = (value as Record<string, unknown>).cursor;
-  if (cursor === undefined || cursor === '') return {};
-  if (typeof cursor !== 'string' || cursor.length > 4096) throw notFound();
-  return { cursor };
-}
-
 function validateCurrentInput(value: unknown): { cursor?: string; locale: string } {
-  const cursor = validateCursor(value);
-  if (!value || typeof value !== 'object' || !('locale' in value) || !locales.some((l) => l === value.locale))
-    throw notFound();
-  return { ...cursor, locale: String(value.locale) };
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw notFound();
+  const { locale, cursor } = value as Record<string, unknown>;
+  if (typeof locale !== 'string' || !locales.some((l) => l === locale)) throw notFound();
+  if (cursor === undefined || cursor === '') return { locale };
+  if (typeof cursor !== 'string' || cursor.length > 4096) throw notFound();
+  return { cursor, locale };
 }
 
 function isBuyerOrder(value: unknown): value is BuyerOrder {
@@ -78,15 +72,6 @@ function buyerOrderPage(value: unknown): BuyerOrderPage {
 }
 
 /** One private, bounded call to the owner-self native order collection route. */
-export async function loadBuyerOrders(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: { cursor?: string },
-): Promise<BuyerOrderPage> {
-  return (await loadPreparedBuyerOrders(client, request, sessionEnv, input)).page;
-}
-
 async function loadPreparedBuyerOrders(
   client: KernelClient,
   request: Request,
@@ -119,22 +104,13 @@ async function loadPreparedBuyerOrders(
   return { sessionSubject: subject, page: buyerOrderPage(result.data) };
 }
 
-export const readBuyerOrders = createServerFn({ method: 'GET' })
-  .validator(validateCursor)
-  .handler(async ({ data }): Promise<BuyerOrderPage> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    return loadBuyerOrders(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
-  });
-
-/** Actual-reader provenance for the private route; legacy callers keep their original page API. */
 export const readBuyerOrdersCurrent = createServerFn({ method: 'GET' })
   .validator(validateCurrentInput)
   .handler(async ({ data }): Promise<BuyerOrdersCurrentRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    // A fresh Request prevents a missing preparation from certifying retained WeakMap entries.
     const read = await loadPreparedBuyerOrders(
       kernelClient(data.locale),
-      new Request(getRequest()),
+      freshPrivateRequest(getRequest()),
       env as Partial<SessionEnv>,
       data,
     );

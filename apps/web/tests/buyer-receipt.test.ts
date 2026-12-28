@@ -60,6 +60,7 @@ test('Buyer receipt shows recorded charge and truthful payment/access state', as
     ...paid.order,
     ...receiptStoryMoney,
     contentEdition: fixedEditionTerms,
+    contentPost: null,
     recordedPresentment: {
       currency: 'cad',
       moneyUnit: receiptStoryMoney.moneyUnit!,
@@ -77,6 +78,7 @@ test('Buyer receipt shows recorded charge and truthful payment/access state', as
     revokedAt: null,
     revokeReason: null,
     contentEdition: fixedEditionTerms,
+    contentPost: null,
   };
   let entitlementStatus = 200;
   let orderStatus = 200;
@@ -106,7 +108,7 @@ test('Buyer receipt shows recorded charge and truthful payment/access state', as
     expect(headers.get('cache-control')).toBe('private, no-store');
     expect(original).toContain('$12.00');
     expect(original).toContain('$12.96');
-    expect(first.money?.recordedPresentment).toEqual(native.recordedPresentment);
+    expect(first.money.recordedPresentment).toEqual(native.recordedPresentment);
     expect(original).toContain('CA$16.47 CAD');
     expect(original).toContain('$0.96');
     expect(original).toContain('USD');

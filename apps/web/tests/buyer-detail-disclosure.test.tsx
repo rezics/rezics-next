@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
 import type { OrderPageData } from '../src/checkout/order';
 import { fixedEditionTerms, mappedEntitlement } from '../src/kernel/fake/entitlements';
-import { receiptStoryMoney } from '../src/kernel/fake/checkout';
+import { receiptStoryMoney, receiptUnknownTotals } from '../src/kernel/fake/checkout';
 import paid from '../src/kernel/recorded/order-paid.json';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -177,13 +177,15 @@ test('Pending, unknown, failed and unavailable receipts keep uncertainty visible
       expect(h.host.textContent).not.toContain(order.id);
       expect(h.host.textContent).not.toContain(receiptStoryMoney.taxCode!);
     }
-    const unknownReceipt = receipt({ entitlement: { kind: 'unavailable' }, canUseBenefit: false });
-    delete unknownReceipt.money;
+    const unknownReceipt = receipt({
+      entitlement: { kind: 'unavailable' },
+      canUseBenefit: false,
+      money: receiptUnknownTotals,
+    });
     const ordinary = h.show(<OrderPage order={unknownReceipt} />);
     for (const fact of [
       m.order_paid(),
-      m.order_currency_unavailable(),
-      m.statements_amount_unavailable(),
+      m.money_raw_minor_unknown_unit({ amount: String(receiptUnknownTotals.unitAmountMinor), currency: 'USD' }),
       m.order_paid_total_unavailable(),
       m.order_tax_unavailable(),
       m.order_entitlement_unavailable(),

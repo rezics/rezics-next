@@ -15,7 +15,7 @@ export const Route = createFileRoute('/creator/offers/new')({
   beforeLoad: requireSignedIn,
   validateSearch: creatorEditionSearch,
   loaderDeps: ({ search }) => ({
-    ...(search.contentEditionId ? { contentEditionId: search.contentEditionId } : {}),
+    ...(search.editionId ? { contentEditionId: search.editionId } : {}),
     ...(search.addressIssue ? { addressIssue: search.addressIssue } : {}),
   }),
   loader: ({ deps }) => (deps.addressIssue ? null : readCreatorOfferEditorCurrent({ data: deps })),
@@ -29,40 +29,35 @@ export const Route = createFileRoute('/creator/offers/new')({
       <CreatorOfferOriginScope
         review={creatorSaleEditionReview}
         token={search.editionOrigin}
-        editionId={search.contentEditionId}
+        editionId={search.editionId}
       >
         <CreatorOfferAddressPage
           kind="editor"
           locale={getLocale()}
           issue={search.addressIssue}
-          requested={search.contentEditionId}
+          requested={search.editionId}
         />
         <CreatorOfferOriginAddressPanel />
       </CreatorOfferOriginScope>
     );
   },
   component: function CreatorOfferEditorRoute() {
-    const { contentEditionId, addressIssue, editionOrigin } = Route.useSearch();
+    const { editionId, addressIssue, editionOrigin } = Route.useSearch();
     const initial = Route.useLoaderData();
     if (addressIssue || !initial)
       return (
-        <CreatorOfferOriginScope review={creatorSaleEditionReview} token={editionOrigin} editionId={contentEditionId}>
-          <CreatorOfferAddressPage
-            kind="editor"
-            locale={getLocale()}
-            issue={addressIssue}
-            requested={contentEditionId}
-          />
+        <CreatorOfferOriginScope review={creatorSaleEditionReview} token={editionOrigin} editionId={editionId}>
+          <CreatorOfferAddressPage kind="editor" locale={getLocale()} issue={addressIssue} requested={editionId} />
           <CreatorOfferOriginAddressPanel />
         </CreatorOfferOriginScope>
       );
     return (
-      <CreatorOfferOriginScope review={creatorSaleEditionReview} token={editionOrigin} editionId={contentEditionId}>
+      <CreatorOfferOriginScope review={creatorSaleEditionReview} token={editionOrigin} editionId={editionId}>
         <CreatorOfferEditorCurrent
           readers={creatorOfferReaders}
           initial={initial}
           locale={getLocale()}
-          contentEditionId={contentEditionId}
+          contentEditionId={editionId}
         />
       </CreatorOfferOriginScope>
     );

@@ -1,24 +1,15 @@
-import { expect, mock, test } from 'bun:test';
-
-mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('@tanstack/react-start/server', () => ({
-  getRequest: () => new Request('https://site.test'),
-  setResponseHeader: () => {},
-}));
-const { creatorEditionSearch } = await import('../src/checkout/creator-offers');
+import { expect, test } from 'bun:test';
+import { creatorEditionSearch } from '../src/checkout/creator-offer-address';
 
 const editionId = '019a2100-0000-7000-8000-000000000001';
 const anotherEdition = '019a2100-0000-7000-8000-000000000002';
 
 test('Content publication next links identify the exact offer body edition without supplying sale authority', () => {
   const publishedLink = new URL(`https://site.test/en/creator/offers/new?editionId=${editionId}`);
-  expect(creatorEditionSearch(Object.fromEntries(publishedLink.searchParams))).toEqual({ contentEditionId: editionId });
-  expect(creatorEditionSearch({ contentEditionId: editionId })).toEqual({ contentEditionId: editionId });
-  expect(creatorEditionSearch({ editionId, contentEditionId: editionId, canSell: true })).toEqual({
-    contentEditionId: editionId,
-  });
+  expect(creatorEditionSearch(Object.fromEntries(publishedLink.searchParams))).toEqual({ editionId });
+  expect(creatorEditionSearch({ editionId, canSell: true })).toEqual({ editionId });
   expect(creatorEditionSearch({})).toEqual({});
-  expect(creatorEditionSearch({ editionId: '', contentEditionId: '' })).toEqual({});
+  expect(creatorEditionSearch({ editionId: '' })).toEqual({});
 });
 
 test('conflicting or malformed edition locators cannot silently select another published target', () => {
@@ -29,6 +20,5 @@ test('conflicting or malformed edition locators cannot silently select another p
   });
   for (const invalid of [null, 123, ['not-a-single-edition'], 'published', ` ${editionId}`]) {
     expect(creatorEditionSearch({ editionId: invalid }).addressIssue).toBeDefined();
-    expect(creatorEditionSearch({ editionId, contentEditionId: invalid }).addressIssue).toBeDefined();
   }
 });

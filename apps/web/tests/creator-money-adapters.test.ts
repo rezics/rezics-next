@@ -42,8 +42,7 @@ test('the served money and owned-list adapters use the actual generated routes w
   expect(calls.every((call) => call.method === 'GET')).toBe(true);
 });
 
-test('absent, rejected and malformed money facts stay unavailable rather than falling back to Intl or enabling currencies', async () => {
-  expect(await createNativeMoneySchemaApi().read('Bearer seller')).toEqual({ kind: 'unavailable' });
+test('rejected and malformed money facts cannot enable currencies', async () => {
   for (const response of [
     () => Response.json({ code: 'dependency_unavailable' }, { status: 503 }),
     () => Response.json({ ...configuredPriceExample, qualified: true }),

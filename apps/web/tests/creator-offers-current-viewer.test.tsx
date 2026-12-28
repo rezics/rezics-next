@@ -358,7 +358,9 @@ describe('Creator offer list creation reprice and delist accept only their actua
         ),
       ).toBe(true);
       expect(new URL(calls[1]!.url).search).toBe('?limit=20');
-      const selected = await readBindings.readCreatorOfferEditorCurrent({ data: { editionId: edition.editionId } });
+      const selected = await readBindings.readCreatorOfferEditorCurrent({
+        data: { contentEditionId: edition.editionId },
+      });
       expect(selected.sessionSubject).toBe(A);
       expect(selected.requested).toEqual({ kind: 'editor', contentEditionId: edition.editionId });
       expect(selected.data.editor.kind).toBe('ready');
