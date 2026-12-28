@@ -84,7 +84,7 @@ const localSnapshotSchema = v.object({
       v.object({
         id: rootId,
         ...localCounts,
-        sha256: v.exactOptional(digest),
+        sha256: digest,
         locationDigest: v.exactOptional(digest),
       }),
     ),
@@ -109,9 +109,11 @@ function consistentSnapshot(snapshot: Omit<Snapshot, 'id'>, roots: SnapshotRoot[
 
 export function parseStoredSnapshot(value: unknown, id: string): SnapshotRecord | undefined {
   const parsed = v.safeParse(localSnapshotSchema, value);
-  if (parsed.success && parsed.output.id === id && consistentSnapshot(parsed.output, parsed.output.roots)) {
-    return parsed.output;
-  }
+  if (!parsed.success) return;
+  const record = parsed.output;
+  if (record.id !== id || !consistentSnapshot(record, record.roots)) return;
+  if (record.minecraft && record.newestWorldVersion === undefined) return;
+  return record;
 }
 
 export function validateManifest(value: unknown): Manifest {

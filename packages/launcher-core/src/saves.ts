@@ -103,8 +103,7 @@ function localSnapshot(record: SnapshotRecord, source: string) {
     record.files > 0 &&
     record.bytes > 0 &&
     record.roots.length === 1 &&
-    record.roots[0]?.id === 'selected' &&
-    !!record.roots[0].sha256
+    record.roots[0]?.id === 'selected'
   );
 }
 
@@ -173,14 +172,9 @@ export class Saves {
     );
   }
 
-  private async previewVersionRisk(id: string, record: SnapshotRecord, targetVersion?: string) {
+  private previewVersionRisk(record: SnapshotRecord, targetVersion?: string) {
     if (!targetVersion || !record.minecraft) return;
-    const retained = record.newestWorldVersion;
-    const newest =
-      typeof retained === 'string' || retained === null
-        ? retained
-        : await this.worldVersion(record, this.snapshotPath(id));
-    return versionRisk(record, targetVersion, newest);
+    return versionRisk(record, targetVersion, record.newestWorldVersion ?? null);
   }
 
   async selection(id: string): Promise<SaveSelection | undefined> {
@@ -284,7 +278,7 @@ export class Saves {
     for (const root of roots) {
       const saved = record.roots.find((entry) => entry?.id === root.id);
       if (this.kind === 'visual-novel' && saved?.locationDigest !== saveLocationDigest(root.path)) return false;
-      if (!saved?.sha256 || !matchesSaveTree(saved, await hashSaveTree(root.path))) return false;
+      if (!saved || !matchesSaveTree(saved, await hashSaveTree(root.path))) return false;
     }
     for (const saved of record.roots) {
       const previous = await hashSaveTree(join(this.snapshotPath(record.id), pathnameId(saved.id))).catch(
@@ -471,7 +465,7 @@ export class Saves {
     const { checked, revision, shared } = await inspectRestoreTargets(
       id,
       plan.routes,
-      this.snapshotPath(id),
+      true,
       record.localSave?.imported,
       this.registrations,
     );
@@ -486,7 +480,7 @@ export class Saves {
       if (current) currentSaves[target.path] = { files: current.files, bytes: current.bytes };
     }
     const review = plan.complete ? { revision, ...(choices && { choices }) } : undefined;
-    const risk = await this.previewVersionRisk(id, record, targetVersion);
+    const risk = this.previewVersionRisk(record, targetVersion);
     return {
       snapshot: snapshotView(record),
       targets,
@@ -518,7 +512,7 @@ export class Saves {
     const { review, allowedRoots } = options ?? {};
     await this.recover();
     const record = await this.read(id);
-    confirmRestoreVersion(await this.previewVersionRisk(id, record, context?.version), confirmation);
+    confirmRestoreVersion(this.previewVersionRisk(record, context?.version), confirmation);
     const roots = allowedRoots ?? (await this.saveRoots(record.selection));
     if (record.localSave?.imported && !review) throw new Error(restoreReviewChanged);
     await this.checkImportedTarget(record);
@@ -531,7 +525,7 @@ export class Saves {
     const { checked, revision, shared } = await inspectRestoreTargets(
       id,
       plan.routes,
-      review && this.snapshotPath(id),
+      review !== undefined,
       record.localSave?.imported,
       this.registrations,
     );
@@ -602,7 +596,7 @@ export class Saves {
         const actual = await newestMinecraftWorldVersion(
           journal.items.map(({ rootId }, index) => ({ id: rootId, path: join(copies[index]!, 'next') })),
         );
-        if (record.newestWorldVersion !== undefined && record.newestWorldVersion !== actual) {
+        if (record.newestWorldVersion !== actual) {
           record.newestWorldVersion = actual;
           await writeJson(join(this.snapshotPath(id), 'snapshot.json'), record);
         }

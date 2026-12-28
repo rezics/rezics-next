@@ -60,6 +60,18 @@ function checkedUrl(value: string) {
   return url;
 }
 
+export function validFingerprint(value: ArtifactFingerprint | undefined): value is ArtifactFingerprint {
+  return (
+    !!value &&
+    Number.isSafeInteger(value.size) &&
+    value.size > 0 &&
+    value.size <= maxArtifactSize &&
+    typeof value.digest === 'string' &&
+    ((value.algorithm === 'sha256' && /^[a-f0-9]{64}$/iu.test(value.digest)) ||
+      (value.algorithm === 'sha512' && /^[a-f0-9]{128}$/iu.test(value.digest)))
+  );
+}
+
 export async function downloadArtifact(
   fetcher: typeof fetch,
   artifact: Artifact,
@@ -67,13 +79,7 @@ export async function downloadArtifact(
   cancellation?: AbortSignal,
   onTransfer?: (phase: 'downloading' | 'verifying', bytes: number, sourceOrigin?: string) => void,
 ) {
-  if (
-    !Number.isSafeInteger(artifact.size) ||
-    artifact.size < 1 ||
-    artifact.size > maxArtifactSize ||
-    !new RegExp(artifact.algorithm === 'sha256' ? '^[a-f0-9]{64}$' : '^[a-f0-9]{128}$', 'i').test(artifact.digest) ||
-    (artifact.sha1 !== undefined && !/^[a-f0-9]{40}$/iu.test(artifact.sha1))
-  ) {
+  if (!validFingerprint(artifact) || (artifact.sha1 !== undefined && !/^[a-f0-9]{40}$/iu.test(artifact.sha1))) {
     throw new Error('The package has invalid artifact metadata.');
   }
 
@@ -178,12 +184,12 @@ export function overlayPanelDigest(panel: OverlayPanel) {
   return createHash('sha256').update(JSON.stringify(panel)).digest('hex');
 }
 
-export function installedOverlayPanel(id: string, value: unknown, digest?: string): OverlayPanel | undefined {
+export function installedOverlayPanel(id: string, value: unknown, digest: string | undefined): OverlayPanel | undefined {
   const parsed = v.safeParse(installedPanel, value);
   if (!parsed.success) return;
   const { title, text, destination } = parsed.output;
   const panel = { id, title, text, ...(destination && { destination }) };
-  if (digest !== undefined && overlayPanelDigest(panel) !== digest) return;
+  if (overlayPanelDigest(panel) !== digest) return;
   return panel;
 }
 

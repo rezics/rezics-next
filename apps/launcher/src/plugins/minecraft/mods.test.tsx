@@ -60,7 +60,21 @@ const installed: InstalledPackage[] = [
     },
   },
   { id: 'modrinth:core', title: 'Tree core', source: 'modrinth', enabled: true, releaseId: 'core-3', version: '3.0' },
-  { id: 'local:paint', title: 'Paint', source: 'local', enabled: false, version: '5.2', fileIssue: 'missing' },
+  {
+    id: 'local:paint',
+    title: 'Paint',
+    source: 'local',
+    enabled: false,
+    version: '5.2',
+    fileIssue: 'missing',
+    modDetails: {
+      requires: [],
+      conflicts: [],
+      fileName: 'paint.jar.disabled',
+      jarIds: ['paint'],
+      integrity: { algorithm: 'sha256', digest: 'c'.repeat(64), size: 124 },
+    },
+  },
 ];
 const folder: MinecraftModFolder = {
   exists: true,

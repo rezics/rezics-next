@@ -5,14 +5,13 @@ import {
   type VisualNovelRestoreChoice,
 } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { LocalSaveGuard } from './local-cloud-save.ts';
 import { pathOverlaps, pathContains, type Instances } from './instances.ts';
 import type { SnapshotRecord } from './save-bundles.ts';
 import { restoreDirectory } from './save-restore-journal.ts';
-import { hashSaveTree, matchesSaveTree, type SnapshotRoot } from './save-tree.ts';
+import { hashSaveTree, type SnapshotRoot } from './save-tree.ts';
 import type { SaveRoot } from './saves.ts';
-import { pathnameId } from './storage.ts';
 
 export const restoreReviewChanged =
   'The save destinations changed or the reviewed contents no longer match. Preview this backup again before restoring.';
@@ -120,7 +119,7 @@ export function planSaveRestore(
 export async function inspectRestoreTargets(
   snapshotId: string,
   routes: Route[],
-  snapshotDirectory?: string,
+  reviewContents: boolean,
   localImport = false,
   registrations?: SaveRegistrations,
 ) {
@@ -136,18 +135,9 @@ export async function inspectRestoreTargets(
       throw new Error(
         'The save folder’s parent folder is missing. Reconnect the drive or choose a new save folder in Settings.',
       );
-    // A review binds the live contents and any backup without a recorded digest.
     const current =
-      before && snapshotDirectory
-        ? await hashSaveTree(path, localImport ? new LocalSaveGuard() : undefined)
-        : undefined;
-    let replacement = saved;
-    if (snapshotDirectory && saved.sha256 === undefined) {
-      const inspected = await hashSaveTree(join(snapshotDirectory, pathnameId(saved.id)));
-      if (!matchesSaveTree(saved, inspected)) throw new Error('This backup is damaged. Choose another backup.');
-      replacement = { ...saved, sha256: inspected.sha256 };
-    }
-    checked.push({ saved: replacement, target: { id: target.id, path }, before, parent, ...(current && { current }) });
+      before && reviewContents ? await hashSaveTree(path, localImport ? new LocalSaveGuard() : undefined) : undefined;
+    checked.push({ saved, target: { id: target.id, path }, before, parent, ...(current && { current }) });
   }
   const revision = createHash('sha256')
     .update(JSON.stringify({ snapshotId, checked, shared: [...shared] }))
