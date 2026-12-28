@@ -4,7 +4,8 @@ This lazy tool receives the host's selected File. With no file it draws an origi
 lantern moth sheet. User files stay in the browser. No asset or source record changes.
 
 - Choose an image, a 3 × 3 repeat or a sprite grid. The checkerboard shows transparency.
-  Red, green, blue and alpha are separate grayscale views.
+  [Grayscale](#compare-in-grayscale) combines red, green and blue. Choose one channel
+  to see its values alone as opaque shades of gray.
 - In a single image, [measure all four transparent margins](#transparent-margins).
 - In **3 × 3 tiles**, choose **Inspect joins** to place four corners together at 1:1.
   Arrow keys cross from one copy to the next. The marker follows the selected copy through
@@ -40,6 +41,25 @@ tool cancels animation, releases image resources and discards pending results.
 In [Games · Works](../../../stories/subjects/games/game-showcase.stories.tsx), **Loop six cells and
 inspect the spare artwork** opens a local beacon under a separate moth record. Choose Play to see
 the yellow beam pulse over six cells. The red and green stills remain available on the slider.
+
+## Compare in grayscale
+
+In [Local assets](../../../stories/catalogue/files-and-evidence/local-assets.stories.tsx),
+**Compare a red star on two green backgrounds** opens both files in **Grayscale**.
+The star blends into the darker background in A. Select its centre to read the original
+red pixel. In B the same star stands out. Try **Red** in both panes. Both backgrounds
+now look black. Choose **RGBA** to restore colour without losing the selected pixel.
+
+The [preview](viewport.tsx) uses the [CSS grayscale(1) weights](https://www.w3.org/TR/filter-effects-1/#grayscaleEquivalent)
+on the displayed sRGB bytes. Round `0.2126 R + 0.7152 G + 0.0722 B` to the nearest byte
+and keep alpha. Red `#ff0000` and green `#004c00` both give 54. Green `#00d000`
+gives 149. The checkerboard shows through after conversion. Zoom can change how
+neighbouring pixels blend. The result is a visual comparison, unsuitable for print
+proofing or measuring accessibility contrast.
+
+Each pane processes only the drawn part of the bounded viewport and the current
+sprite preview. Playback, tiling and zoom share the same conversion. Pixel readings,
+transparent margins and saved cells always use the decoded source.
 
 ## Find a cell by index
 

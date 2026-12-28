@@ -489,6 +489,8 @@
   "asset_media_fps": "ローカル FPS",
   "asset_media_frames": "{count} フレーム",
   "asset_media_gap": "再生ごとに {seconds} 秒空ける",
+  "asset_media_grayscale": "グレースケール",
+  "asset_media_grayscale_help": "グレースケールでも透明度は保たれます。",
   "asset_media_green": "緑",
   "asset_media_grid_changed": "グリッドが登録内容と異なります。",
   "asset_media_image": "単一画像",

@@ -489,6 +489,8 @@
   "asset_media_fps": "FPS locales",
   "asset_media_frames": "Fotogramas · {count}",
   "asset_media_gap": "Dejar {seconds} s de silencio entre repeticiones",
+  "asset_media_grayscale": "Escala de grises",
+  "asset_media_grayscale_help": "La escala de grises conserva la transparencia.",
   "asset_media_green": "Verde",
   "asset_media_grid_changed": "La cuadrícula difiere de la ficha.",
   "asset_media_image": "Imagen individual",

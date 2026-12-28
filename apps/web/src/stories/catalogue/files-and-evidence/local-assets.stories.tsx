@@ -109,6 +109,57 @@ export const CompareImages: Story = {
   render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=image" />,
 };
 
+// The two backgrounds have the same red component. Only the lighter one separates from the star in grayscale.
+async function starBlock(background: 'forest' | 'lime') {
+  const block = document.createElement('canvas');
+  block.width = block.height = 256;
+  const ctx = block.getContext('2d')!;
+  ctx.fillStyle = '#ffe8b6';
+  ctx.fillRect(8, 8, 240, 240);
+  ctx.strokeStyle = '#944430';
+  ctx.setLineDash([4, 3]);
+  ctx.strokeRect(16.5, 16.5, 223, 223);
+  ctx.fillStyle = background === 'forest' ? '#004c00' : '#00d000';
+  ctx.fillRect(24, 24, 208, 208);
+  ctx.fillStyle = '#ff0000';
+  ctx.fill(new Path2D('M80 32 128 80 176 32V80H224L176 128 224 176H176V224L128 176 80 224V176H32L80 128 32 80H80Z'));
+  const diamond = new Path2D('M52 32 72 52 52 72 32 52Z');
+  ctx.fillStyle = '#ffbd5c';
+  for (let i = 0; i < 4; i++) {
+    ctx.fill(diamond);
+    ctx.translate(256, 0);
+    ctx.rotate(Math.PI / 2);
+  }
+  const png = await new Promise<Blob | null>((resolve) => block.toBlob(resolve));
+  if (!png) throw new Error('Could not draw the quilt block');
+  return new File([png], `star-${background}.png`, { type: 'image/png' });
+}
+
+export const Grayscale: Story = {
+  ...CompareImages,
+  name: 'Compare a red star on two green backgrounds',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Only B keeps the star visible in grayscale. Select the centre of A to read the original red pixel. Compare Red in each pane, then return to RGBA to see both greens.',
+      },
+    },
+  },
+  play: async ({ canvasElement, canvas }) => {
+    await chooseFiles(canvasElement, await starBlock('forest'), await starBlock('lime'));
+    for (const side of ['A', 'B']) {
+      const pane = within(await canvas.findByRole('region', { name: m.asset_tool_image() + ' ' + side }));
+      await pane.findByText('256 × 256 px', {}, { timeout: 15_000 });
+      const channel = pane.getByRole('combobox', { name: m.asset_media_channel() });
+      await chooseSelectOptionByName(channel, m.asset_media_grayscale());
+    }
+    const back = canvas.queryByRole('button', { name: m.asset_tool_jump({ pane: 'A' }) });
+    if (back) await userEvent.click(back);
+    else canvas.getAllByRole('group', { name: m.asset_media_inspect() })[0]!.scrollIntoView({ block: 'center' });
+  },
+};
+
 export const ClearMargins: Story = {
   ...CompareImages,
   name: 'Check the clear border before ordering stickers',

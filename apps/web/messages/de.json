@@ -489,6 +489,8 @@
   "asset_media_fps": "Lokale FPS",
   "asset_media_frames": "Einzelbilder · {count}",
   "asset_media_gap": "Nach jedem Durchlauf {seconds} s Pause",
+  "asset_media_grayscale": "Graustufen",
+  "asset_media_grayscale_help": "Die Transparenz bleibt in Graustufen erhalten.",
   "asset_media_green": "Grün",
   "asset_media_grid_changed": "Das Raster weicht vom Eintrag ab.",
   "asset_media_image": "Einzelbild",

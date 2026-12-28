@@ -8,14 +8,14 @@ import { TransparentMargins } from './margins';
 import type { Raster } from './source';
 import { cellRect, pixelFrame, type Grid, type Pixel } from './sheet';
 
-export type Channel = 'rgba' | 'r' | 'g' | 'b' | 'a';
+export type Channel = 'rgba' | 'grayscale' | 'r' | 'g' | 'b' | 'a';
 export const checker = {
   backgroundColor: '#202937',
   backgroundImage: 'conic-gradient(#2b3749 25%, transparent 0 50%, #2b3749 0 75%, transparent 0)',
   backgroundSize: '24px 24px',
 };
 
-export function isolateChannel(
+export function applyChannel(
   ctx: CanvasRenderingContext2D,
   channel: Channel,
   x: number,
@@ -24,13 +24,21 @@ export function isolateChannel(
   h: number,
 ) {
   if (channel === 'rgba') return;
-  const offset = { r: 0, g: 1, b: 2, a: 3 }[channel];
   const pixels = ctx.getImageData(x, y, w, h);
   const data = pixels.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const level = data[i + offset]!;
-    data[i] = data[i + 1] = data[i + 2] = level;
-    data[i + 3] = 255;
+  if (channel === 'grayscale') {
+    // CSS grayscale(1) on the preview's sRGB bytes. Leave alpha for the checkerboard.
+    for (let i = 0; i < data.length; i += 4) {
+      const gray = Math.round(0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!);
+      data[i] = data[i + 1] = data[i + 2] = gray;
+    }
+  } else {
+    const offset = { r: 0, g: 1, b: 2, a: 3 }[channel];
+    for (let i = 0; i < data.length; i += 4) {
+      const level = data[i + offset]!;
+      data[i] = data[i + 1] = data[i + 2] = level;
+      data[i + 3] = 255;
+    }
   }
   ctx.putImageData(pixels, x, y);
 }
@@ -116,7 +124,7 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
       y = Math.max(0, vertical.edge(0));
     const w = Math.min(canvas.width, horizontal.edge(tiles)) - x;
     const h = Math.min(canvas.height, vertical.edge(tiles)) - y;
-    if (w > 0 && h > 0) isolateChannel(ctx, channel, x, y, w, h);
+    if (w > 0 && h > 0) applyChannel(ctx, channel, x, y, w, h);
   }, [source, scale, channel, surface, tiles]);
 
   useEffect(() => {
@@ -260,7 +268,7 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
               y={top + active.y * scale + 1}
               width={Math.max(1, active.width * scale - 2)}
               height={Math.max(1, active.height * scale - 2)}
-              fill="#5eead410"
+              fill={channel === 'grayscale' ? 'none' : '#5eead410'}
               stroke="#5eead4"
               strokeWidth={2}
             />
@@ -321,6 +329,7 @@ export function Viewport({ locale, source, tile, channel, grid, frame, select }:
       </div>
       <p id={help} className="text-xs text-muted-foreground">
         {tile ? m.asset_media_tile_help({}, opt) : m.asset_media_sample_help({}, opt)}
+        {channel === 'grayscale' && ' ' + m.asset_media_grayscale_help({}, opt)}
       </p>
     </div>
   );
