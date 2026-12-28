@@ -8,7 +8,7 @@ import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
 import { available, type Draft, type Field, type Sheet } from './csv';
 import { csvCopy } from './csv-copy';
-import { applySheet, compareSheet, type Comparison, type Decisions } from './csv-match';
+import { applySheet, compareSheet, type Comparison, type Decisions, type KeyFields } from './csv-match';
 import { matchCopy } from './csv-match-copy';
 import { cell } from './csv-output';
 import { CsvCellEditor } from './csv-review';
@@ -20,7 +20,7 @@ type Props = {
   copy: TableCopy;
   file: Sheet;
   fields: Field[];
-  keyField: Field;
+  keyFields: KeyFields;
   drafts: Draft[];
   update: (index: number, next: Draft) => void;
   back: () => void;
@@ -37,7 +37,7 @@ function fieldName(field: Field, copy: TableCopy) {
   return field.property ? copy.properties + ' · ' + field.label : field.label;
 }
 
-export function CsvReconcile({ table, copy, file, fields, keyField, drafts, update, back, reconcile }: Props) {
+export function CsvReconcile({ table, copy, file, fields, keyFields, drafts, update, back, reconcile }: Props) {
   const labels = matchCopy[getLocale()];
   const words = csvCopy[getLocale()];
   const [choices, setChoices] = useState<Decisions>(() => new Map());
@@ -47,7 +47,8 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
   const [review, setReview] = useState(false);
   const [failed, setFailed] = useState(false);
   const top = useRef<HTMLHeadingElement>(null);
-  const { comparisons, absent } = compareSheet(table, drafts, fields, keyField, copy, words.line);
+  const compare = () => compareSheet(table, drafts, fields, keyFields, copy, words.line);
+  const { comparisons, absent } = compare();
   const selected = comparisons.filter((item) => choices.has(item.index));
   const additions = selected.filter((item) => !item.existing).length;
   const room = available(table);
@@ -84,7 +85,7 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
   function apply() {
     let next: ResearchTable;
     try {
-      next = applySheet(table, comparisons, choices);
+      next = applySheet(table, compare().comparisons, choices);
     } catch {
       setFailed(true);
       return;
@@ -95,8 +96,30 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
   return (
     <>
       <h3 className="scroll-mt-24 text-base font-semibold" ref={top} tabIndex={-1}>
-        {review ? labels.review : labels.match} · {fieldName(keyField, copy)}
+        {review ? labels.review : labels.match}
+        {keyFields.length === 1 && <> · {fieldName(keyFields[0], copy)}</>}
       </h3>
+      {keyFields.length === 2 && (
+        <ol className="grid gap-1 @2xl:grid-cols-2">
+          {keyFields.map((field, i) => (
+            <li key={field.index}>
+              <strong>
+                {i + 1}. {fieldName(field, copy)}
+              </strong>
+              <span className="text-muted-foreground">
+                {' '}
+                · CSV {field.index + 1}
+                {file.header[field.index] && (
+                  <>
+                    {' '}
+                    · <bdi>{file.header[field.index]}</bdi>
+                  </>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
       {!review && (
         <>
           <p>{labels.hint}</p>
@@ -158,7 +181,7 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
           return (
             <ComparisonRow
               key={index}
-              {...{ copy, item, fields, keyField, draft, review }}
+              {...{ copy, item, fields, keyFields, draft, review, table }}
               original={file.rows[index]!}
               chosen={choices.get(index) ?? []}
               choose={(columns) => {
@@ -174,14 +197,16 @@ export function CsvReconcile({ table, copy, file, fields, keyField, drafts, upda
               correct={(column, value) => {
                 const next = new Map(choices);
                 next.delete(index);
-                // A corrected key can invalidate a formerly unique match on another page.
-                if (column === keyField.index)
-                  drafts.forEach((other, i) => {
-                    if (other.cells[column] === value) next.delete(i);
-                  });
-                setChoices(next);
                 const cells = draft.cells.slice();
                 cells[column] = value;
+                // Only the complete key can invalidate another selection, including on other pages.
+                if (keyFields.some((field) => field.index === column)) {
+                  for (const i of next.keys()) {
+                    if (keyFields.every((field) => drafts[i]!.cells[field.index] === cells[field.index]))
+                      next.delete(i);
+                  }
+                }
+                setChoices(next);
                 update(index, { ...draft, cells });
               }}
             />
@@ -214,10 +239,11 @@ function Value({ value }: { value: string }) {
 }
 
 function ComparisonRow({
+  table,
   copy,
   item,
   fields,
-  keyField,
+  keyFields,
   draft,
   original,
   review,
@@ -228,9 +254,10 @@ function ComparisonRow({
   correct,
 }: {
   copy: TableCopy;
+  table: ResearchTable;
   item: Comparison;
   fields: Field[];
-  keyField: Field;
+  keyFields: KeyFields;
   draft: Draft;
   original: string[];
   review: boolean;
@@ -253,13 +280,47 @@ function ComparisonRow({
             CSV {index + 1} · {existing && '#' + existing.id + ' · '}
             <bdi>{existing?.title || proposed.title || '—'}</bdi>
           </h4>
-          <p>
-            {fieldName(keyField, copy)} · <Value value={draft.cells[keyField.index]!} />
-            {existing?.reference && <> · {copy.note}</>}
-          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {keyFields.map((field) => (
+              <p key={field.index}>
+                <span className="text-muted-foreground">
+                  {keyFields.length === 1 ? fieldName(field, copy) : field.label} ·{' '}
+                </span>
+                <Value value={draft.cells[field.index]!} />
+              </p>
+            ))}
+            {existing?.reference && <span>{copy.note}</span>}
+          </div>
         </div>
         {block ? (
-          <strong className="text-destructive">{labels[block]}</strong>
+          <div className="font-semibold text-destructive">
+            {block !== 'ambiguous' && (
+              <p>
+                {labels[block]}
+                {item.repeated.length > 0 && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    {item.repeated
+                      .slice(0, 4)
+                      .map((i) => 'CSV ' + (i + 1))
+                      .join(', ')}
+                    {item.repeated.length > 4 ? '…' : ''}
+                  </>
+                )}
+              </p>
+            )}
+            {item.ambiguous.length > 0 && (
+              <p>
+                {labels.ambiguous} ·{' '}
+                {item.ambiguous
+                  .slice(0, 4)
+                  .map((i) => '#' + table.rows[i]!.id)
+                  .join(', ')}
+                {item.ambiguous.length > 4 ? '…' : ''}
+              </p>
+            )}
+          </div>
         ) : unchanged(item) ? (
           <span>{labels.unchanged}</span>
         ) : review ? (
@@ -319,7 +380,7 @@ function ComparisonRow({
       ) : !existing ? (
         <dl className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
           {changes
-            .filter((field) => field.index !== keyField.index && field.target !== 'title')
+            .filter((field) => !keyFields.some((part) => part.index === field.index) && field.target !== 'title')
             .map((field) => (
               <div key={field.index}>
                 <dt className="text-muted-foreground">{fieldName(field, copy)}</dt>

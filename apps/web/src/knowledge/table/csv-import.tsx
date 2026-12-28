@@ -8,6 +8,7 @@ import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
 import { available, destinations, readCsv, resolve, suggest, type Column, type Draft, type Sheet } from './csv';
 import { csvCopy } from './csv-copy';
+import { mappedKey } from './csv-match';
 import { matchCopy } from './csv-match-copy';
 import { memoSheetCopy } from './memo-sheet-copy';
 import { MemoSheetPicker } from './memo-sheet-picker';
@@ -150,6 +151,8 @@ function Mapping({
   const words = csvCopy[getLocale()];
   const labels = matchCopy[getLocale()];
   const [match, setMatch] = useState<Column['target']>('');
+  const [second, setSecond] = useState<Column['target']>('');
+  const [original] = useState(table);
   const properties = table.properties ?? [];
   const [columns, setColumns] = useState<Column[]>(() => {
     const proposed = suggest(file.header, copy, properties);
@@ -165,9 +168,19 @@ function Mapping({
     heading.current?.scrollIntoView({ block: 'nearest' });
   }, [review]);
 
+  if (table !== original)
+    return (
+      <div className="space-y-2">
+        <p role="alert">{labels.stale}</p>
+        <Button className={knowledgeControl} onClick={cancel}>
+          {copy.discard}
+        </Button>
+      </div>
+    );
+
   const mapping = resolve(columns, properties, copy);
   const targets = destinations(copy, properties);
-  const key = mapping?.fields.find((field) => field.target === match);
+  const key = mapping && mappedKey(mapping.fields, match, second);
   const identifiers = targets.filter(
     ({ value }) => value === 'source' || properties.some((p) => p.type === 'text' && p.key === value),
   );
@@ -188,13 +201,13 @@ function Mapping({
           <bdi>{file.name}</bdi> · {copy.records} {drafts.length}
         </p>
       </div>
-      {review && mapping ? (
+      {review && mapping && (!match || key) ? (
         key ? (
           <CsvReconcile
             table={table}
             copy={copy}
             fields={mapping.fields}
-            keyField={key}
+            keyFields={key}
             file={file}
             drafts={drafts}
             update={updateDraft}
@@ -219,15 +232,32 @@ function Mapping({
       ) : (
         <>
           {!sources && !!table.rows.length && (
-            <div className="grid items-center gap-2 @2xl:grid-cols-[auto_minmax(0,1fr)]">
-              <span className="font-medium">{labels.match}</span>
-              <ChoiceField<Column['target']>
-                wrap
-                aria-label={labels.match}
-                items={[{ value: '', label: labels.append }, ...identifiers]}
-                value={match}
-                onValueChange={setMatch}
-              />
+            <div className={match && identifiers.length > 1 ? 'grid gap-3 @2xl:grid-cols-2' : ''}>
+              <div className="grid items-center gap-1 @2xl:grid-cols-[auto_minmax(0,1fr)] @2xl:gap-2">
+                <span className="font-medium">{labels.match}</span>
+                <ChoiceField<Column['target']>
+                  wrap
+                  aria-label={labels.match}
+                  items={[{ value: '', label: labels.append }, ...identifiers.filter((item) => item.value !== second)]}
+                  value={match}
+                  onValueChange={(value) => {
+                    setMatch(value);
+                    if (!value) setSecond('');
+                  }}
+                />
+              </div>
+              {match && identifiers.length > 1 && (
+                <div className="grid items-center gap-1 @2xl:grid-cols-[auto_minmax(0,1fr)] @2xl:gap-2">
+                  <span className="font-medium">{labels.second}</span>
+                  <ChoiceField<Column['target']>
+                    wrap
+                    aria-label={labels.second}
+                    items={[{ value: '', label: labels.single }, ...identifiers.filter((item) => item.value !== match)]}
+                    value={second}
+                    onValueChange={setSecond}
+                  />
+                </div>
+              )}
             </div>
           )}
           <p>{sources ? memoSheetCopy[getLocale()].map : match ? labels.guide : words.guide}</p>
