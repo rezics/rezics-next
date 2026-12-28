@@ -65,6 +65,7 @@ export function ThreadLinks({
     readPublic: ({ subject, locale, signal }) => read(true, subject, locale, signal),
   });
   const follow = useDiscussionVisit('thread');
+  const find = useOperationAdmission('realm.discussion_classifications', undefined, true);
   const write = useOperationAdmission('realm.discussion_links_set', undefined, true);
   const { loaded, result, session, viewer, locale, router, current, resultCurrent } = visit;
   const active = visit.enabled && !loaded.isFetching && resultCurrent();
@@ -219,7 +220,7 @@ export function ThreadLinks({
             <ChevronDown aria-hidden className={expanded ? 'size-4 rotate-180' : 'size-4'} />
           </button>
         )}
-        {manager && <ThreadLinkEditor {...manager} />}
+        {manager && find === 'available' && <ThreadLinkEditor {...manager} />}
       </div>
       {message && (
         <p ref={notice} role="status" tabIndex={-1} className="text-muted-foreground">

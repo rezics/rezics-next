@@ -7,6 +7,7 @@ import {
   openReport,
   originalReport,
   prepareReleaseReports,
+  previewReport,
   reportRelease,
 } from '../../../kernel/fake/discussion-relations';
 import { interfaceRealmId } from '../../../kernel/fake/realm-home-interface';
@@ -97,4 +98,9 @@ export const RevisedReport: Story = {
 export const WithdrawnReport: Story = {
   name: 'The second report becomes unavailable during review',
   render: enter(threadHref(latestReport.thread), 'withdrawn'),
+};
+
+export const PreviewReport: Story = {
+  name: 'Full report about the translation preview',
+  render: enter(threadHref(previewReport.thread), 'compare'),
 };

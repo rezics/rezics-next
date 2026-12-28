@@ -1,5 +1,6 @@
 import type { DiscussionClassificationsPage } from '@rezics/client';
 import { documentTextOutsideSpoilers, type DocumentSnapshot } from '@rezics/document';
+import { bylineIdentity } from './byline';
 import { readThreadPage } from './reads';
 
 export function openingText(body: DocumentSnapshot) {
@@ -41,5 +42,11 @@ export async function readLinkOpening(
     return null;
   if (post.revisionId !== target.openingRevisionId || (thread.title ?? null) !== target.title)
     return { changed: true } as const;
-  return { changed: false, text: openingText(post.body) } as const;
+  const author = post.authorId ? page.authors?.[post.authorId] : undefined;
+  return {
+    changed: false,
+    text: openingText(post.body),
+    author: bylineIdentity(author)?.name,
+    at: thread.publishedAt ?? thread.createdAt,
+  } as const;
 }
