@@ -7532,7 +7532,7 @@
   "notes_week_hint": "El borrador conserva el texto sin formato y las fechas en orden cronológico. Puedes editarlo antes de guardar.",
   "notes_week_history": "¿Quieres incluir estas observaciones en una nueva nota privada? El estado de las tareas se copia como texto. No se crean tareas nuevas.",
   "notes_week_latest": "Revisar la última versión",
-  "notes_week_limit": "Elige menos notas o textos más cortos. El borrador admite 64 000 caracteres y 1000 líneas.",
+  "notes_week_limit": "Elige menos fragmentos. El borrador admite 64 000 caracteres y 1000 líneas.",
   "notes_week_open": "Pendiente al revisar",
   "notes_week_preview": "Vista previa",
   "notes_week_review": "Ver semana",

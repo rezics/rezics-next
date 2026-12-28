@@ -7,7 +7,7 @@ import { ChosenMemos } from './chosen-memos';
 import { memoCapturedAt, type MemoSummary } from './memo';
 import { MemoRows } from './memo-list';
 import { firstMemos } from './memo-return';
-import { WeekPassages } from './memo-week-passages';
+import { WeekPassages, WeekSourceButton, weekToolbar } from './memo-week-passages';
 import { periodLabel, prepareWeek, weekDraft, weekLimit, weekThrough, type WeekPicks } from './memo-week';
 import type { MemoOperations } from './memo-workspace';
 import { knowledgeControl, knowledgeSummary } from './workspace';
@@ -46,7 +46,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
   const [result, setResult] = useState<Result>();
   const [picks, setPicks] = useState<WeekPicks>(() => new Map());
   const [editing, edit] = useState<number>();
-  const returnTo = useRef<HTMLButtonElement | null>(null);
+  const returnTo = useRef<HTMLElement | null>(null);
   const [full, setFull] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const hintId = useId();
@@ -55,6 +55,10 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
   const passages = useRef<HTMLDetailsElement>(null);
   const selection = useRef<HTMLDetailsElement>(null);
   const generation = useRef(0);
+  const handoff = useRef(onDraft);
+  useLayoutEffect(() => {
+    handoff.current = onDraft;
+  }, [onDraft]);
   const transferred = useRef<'draft' | 'tasks' | undefined>(undefined);
   const range = weekThrough(date);
   const label = periodLabel(range, locale);
@@ -121,6 +125,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
 
   async function review() {
     if (!chosen.length || checking || needsRemoval || !operations.current()) return;
+    if (reviewing && (busy || draft?.state !== 'ready')) return;
     const rows = stale ? chosen.map((row, index) => (index === result.index ? result.latest : row)) : chosen;
     if (stale) {
       choose(rows);
@@ -142,7 +147,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
     );
     if (token !== generation.current || !operations.current()) return;
     setReading(undefined);
-    if (reviewing && draft?.state === 'ready' && next?.state === 'ready' && onDraft(draft.body)) {
+    if (reviewing && draft?.state === 'ready' && next?.state === 'ready' && handoff.current(draft.body)) {
       transferred.current = 'draft';
       close();
       return;
@@ -214,7 +219,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
               />
             )}
             <div hidden={picking}>
-              <div className="sticky top-0 z-10 space-y-1 border-b border-border bg-popover py-2">
+              <div className={weekToolbar + ' space-y-1'}>
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   {reviewing && !checking ? (
                     <Button
@@ -316,25 +321,18 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
               {reviewing && (
                 <details className="border-b border-border" ref={passages}>
                   <summary className={knowledgeSummary}>{m.knowledge_clip_choose()}</summary>
-                  {result.sources.map(({ id, date, parts }, index) => (
-                    <Button
-                      type="button"
-                      variant="ghost"
+                  {result.sources.map((source, index) => (
+                    <WeekSourceButton
+                      key={source.id}
+                      source={source}
+                      index={index}
+                      selected={picks.get(source.id)}
                       disabled={checking}
-                      key={id}
-                      className={knowledgeControl + ' h-auto w-full flex-wrap justify-between gap-1 py-2'}
-                      onClick={(event) => {
-                        returnTo.current = event.currentTarget;
+                      open={(button) => {
+                        returnTo.current = button;
                         edit(index);
                       }}
-                    >
-                      <span>
-                        {index + 1} · {date}
-                      </span>
-                      <span className="text-muted-foreground tabular-nums">
-                        {m.notes_export_count({ count: picks.get(id)?.size ?? parts.length, limit: parts.length })}
-                      </span>
-                    </Button>
+                    />
                   ))}
                 </details>
               )}

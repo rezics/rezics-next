@@ -7532,7 +7532,7 @@
   "notes_week_hint": "草稿按時間順序保留純文字和日期。儲存前可以繼續編輯。",
   "notes_week_history": "要將這些紀錄放入新的私人筆記嗎？任務狀態會以文字形式複製，不會建立新任務。",
   "notes_week_latest": "檢視最新版本",
-  "notes_week_limit": "請減少則數或改選較短的隨記。草稿上限為 64,000 個字元及 1,000 行。",
+  "notes_week_limit": "請減少選取的段落。草稿上限為 64,000 個字元及 1,000 行。",
   "notes_week_open": "回顧時尚未完成",
   "notes_week_preview": "預覽草稿",
   "notes_week_review": "回顧一週",
