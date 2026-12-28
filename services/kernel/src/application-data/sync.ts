@@ -1,4 +1,10 @@
-import { syncAreas, syncLimits, type SyncArea } from '@rezics/operations/account-sync';
+import {
+  installedSyncAreas,
+  syncAreas,
+  syncLimits,
+  type ReplicaArea,
+  type SyncArea,
+} from '@rezics/operations/account-sync';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { runCommand, principalCommandIdentity } from '../command/command.ts';
@@ -11,7 +17,7 @@ import { accessCheck, type Access, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { syncAccess } from './access.ts';
-import { changeDocuments, readDocuments, syncStore } from './sync-store.ts';
+import { changeDocuments, readDocuments, readSyncHeads, syncStore } from './sync-store.ts';
 
 type Config = { pool: Pool; access(): Access; clock(): Date; tokens: KeyRing };
 const path = '/v1/accounts/:accountId/application-data/sync/:area';
@@ -19,7 +25,7 @@ const closed = { additionalProperties: false } as const;
 const params = t.Object(
   {
     accountId: t.String({ format: 'uuid' }),
-    area: t.Unsafe<SyncArea>(t.Union(syncAreas.map((area) => t.Literal(area)))),
+    area: t.Unsafe<ReplicaArea>(t.Union(installedSyncAreas.map((area) => t.Literal(area)))),
   },
   closed,
 );
@@ -49,6 +55,23 @@ const page = t.Object(
     hasMore: t.Boolean(),
     generation: revision,
     writable: t.Boolean(),
+  },
+  closed,
+);
+const heads = t.Object(
+  {
+    writable: t.Boolean(),
+    items: t.Array(
+      t.Object(
+        {
+          area: t.Unsafe<SyncArea>(t.Union(syncAreas.map((area) => t.Literal(area)))),
+          generation: revision,
+          sequence: t.String({ pattern: '^[0-9]{1,16}$' }),
+        },
+        closed,
+      ),
+      { maxItems: syncAreas.length },
+    ),
   },
   closed,
 );
@@ -88,6 +111,32 @@ function ownerOf(actor: Actor, accountId: string) {
 
 export function accountSyncRoutes(app: ReturnType<typeof createApp>, config: Config) {
   return app
+    .get(
+      '/v1/accounts/:accountId/application-data/sync-heads',
+      {
+        params: t.Object({ accountId: t.String({ format: 'uuid' }) }, closed),
+        query: t.Object({}, closed),
+        response: { 200: heads, ...failures },
+        detail: { ...detail, operationId: 'application_data.sync_heads', 'x-action': syncAccess.read },
+      },
+      async (ctx) => {
+        ctx.set.headers['cache-control'] = 'private, no-store';
+        const { actor, owner } = ownerOf(ctx.actor, ctx.params.accountId);
+        const context = { pool: config.pool, deadline: ctx.job.deadline };
+        const read = await accessCheck(config.access(), actor, syncAccess.read, owner, context);
+        const write = actor.scopes.includes(syncAccess.write)
+          ? await accessCheck(config.access(), actor, syncAccess.write, owner, context)
+          : null;
+        return ctx.admission.run('normal', ctx.job, () =>
+          withBoundedReadOnlyTransaction(config.pool, ctx.job.deadline, async (client) => {
+            const db = await partitionReadClient(client, partitionOf(owner.route));
+            if (!(await read(db))) throw new ProblemError('forbidden');
+            const writable = write ? await write(db) : false;
+            return { items: await readSyncHeads(db, owner), writable };
+          }),
+        );
+      },
+    )
     .get(
       path,
       {

@@ -1,14 +1,17 @@
 import {
-  isSyncArea,
+  isReplicaArea as isSyncArea,
+  syncAreas,
   isSyncId,
   syncDocumentBytes,
   syncLimits,
-  type SyncArea,
+  type ReplicaArea as SyncArea,
   type SyncMutation,
 } from '@rezics/operations/account-sync';
 import type { CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { KeyRing } from '../tokens/seal.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import headQuery from './sync-heads.sql';
 import { createApplicationDataStore, type Owner } from './store.ts';
 
 // One revision covers one complete document, including all of its pieces. Splitting UTF-8
@@ -18,9 +21,26 @@ const maxPieces = syncLimits.bytes / pieceBytes;
 type Piece = { count: number; data: string };
 type Key = { kind: 'entry' | 'piece'; id: string };
 
+const namespace = (area: SyncArea) => 'sync_' + area.replaceAll('-', '_');
+
+// The Web dispatcher only needs a high-water mark, including for a cleared area.
+// Companion libraries remain private to their own first-party enrollment.
+export async function readSyncHeads(db: Db, owner: Owner) {
+  const rows = await nativeSourceQuery(db, headQuery, {
+    route: owner.route,
+    account_id: owner.id,
+    apps: syncAreas.map(namespace),
+  });
+  const byName = new Map(rows.map((row) => [row.app, row] as const));
+  return syncAreas.flatMap((area) => {
+    const row = byName.get(namespace(area));
+    return row ? [{ area, generation: row.generation, sequence: row.change_no }] : [];
+  });
+}
+
 function installed(area: SyncArea) {
   return createApplicationDataStore<Key['kind'], Piece>({
-    name: 'sync_' + area.replaceAll('-', '_'),
+    name: namespace(area),
     isKey(input): input is Key {
       if (!input || typeof input !== 'object' || !('id' in input) || !('kind' in input)) return false;
       if (input.kind === 'entry') return isSyncId(input.id);

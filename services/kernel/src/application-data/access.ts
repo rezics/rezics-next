@@ -43,7 +43,11 @@ export type ApplicationAccess = (typeof products)[number];
 // The Website and Launcher share scopes. Discovery must also match the mounted operation when it is known.
 function ownsOperation(product: ApplicationAccess, operationId: string) {
   if (product === syncAccess)
-    return operationId === 'application_data.sync_read' || operationId === 'application_data.sync_write';
+    return (
+      operationId === 'application_data.sync_heads' ||
+      operationId === 'application_data.sync_read' ||
+      operationId === 'application_data.sync_write'
+    );
   if (product === atlasAccess)
     return operationId === 'application_data.atlas_read' || operationId === 'application_data.atlas_write';
   if (operationId === product.operation + '.read' || operationId === product.operation + '.write') return true;
