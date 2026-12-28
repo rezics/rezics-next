@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { jsonParameter } from '../database/json.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
-import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
+import { identityScopeAddress } from '../semantic/identity-scope-closure.ts';
 import { nativeSourceIdentity, observedBasis } from './canonical-source-store.ts';
 import type { NativeCollectionMetadata } from './collection-source-native.ts';
 import cut from './direct-collection-cut.sql';

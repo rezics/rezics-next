@@ -19,14 +19,9 @@ import {
 } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withConnection } from '../database/pool.ts';
-import {
-  identityEpochStore,
-  identityJobPartition,
-  pageLibraryIdentityEpochChanges,
-  IdentityEpochStoreError,
-  recordIdentityEpochNativeCommit,
-  serializeIdentityValue as json,
-} from '../semantic/identity-adapters/index.ts';
+import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
+import { recordIdentityEpochNativeCommit } from '../semantic/identity-adapters/native-commit.ts';
+import { pageLibraryIdentityEpochChanges, readIdentityMapping } from '../semantic/identity-adapters/read.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import {
   recheckPendingLibrarySourceClaim,
@@ -42,10 +37,12 @@ import {
   withIdentitySourceNoEffectCommand,
 } from '../semantic/identity-source-consumer-maintenance.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
-import type {
-  IdentityChange,
-  IdentityFrontier,
-  IdentityJobRef,
+import {
+  identityJobPartition,
+  serializeIdentityValue as json,
+  type IdentityChange,
+  type IdentityFrontier,
+  type IdentityJobRef,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type {
   IdentityReceivingDisposition,
@@ -691,7 +688,7 @@ async function plannedOriginal(
   const change: IdentityChange | undefined = page.changes.find((item) => item.original === key.storedSubjectId);
   if (change) return { key, change, terminal: change.terminal, mappingEpoch: null };
   const mapping = await bounded(ledger, () =>
-    withRequestDeadline(deadlineOf(ledger), () => identityEpochStore().readMapping(pool, key.storedSubjectId)),
+    withRequestDeadline(deadlineOf(ledger), () => readIdentityMapping(pool, key.storedSubjectId)),
   );
   return mapping.state === 'mapped'
     ? { key, change: null, terminal: mapping.terminal, mappingEpoch: mapping.epoch.toString() }

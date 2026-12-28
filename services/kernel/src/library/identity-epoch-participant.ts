@@ -80,7 +80,7 @@ import {
   type LibraryExpectedEffectAfter,
 } from './identity-scope-effects.ts';
 import type { NativeSourceIdentity } from './native-source-custody.ts';
-import { NativeCollectionWork } from './collection-source-work.ts';
+import { NativeCollectionWork } from './collection-native-work.ts';
 import { instrumentNativeCollectionWork } from './collection-native-work.ts';
 
 import { applyFollowIdentityPage, type FollowIdentityCursor, type FollowIdentityHandoff } from './follow-identity.ts';

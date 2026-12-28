@@ -16,7 +16,6 @@ import selectFrontier from './identity-epoch-bootstrap-select-frontier.sql';
 import takeClosures from './identity-epoch-bootstrap-take-closures.sql';
 import receivingBasis from './identity-epoch-bootstrap-basis.sql';
 import saveBasis from './identity-epoch-bootstrap-save-basis.sql';
-import bootstrapSelectBootstrapTopology from './identity-epoch-bootstrap-select-bootstrap-topology.sql';
 import bootstrapInventory from './identity-epoch-bootstrap-inventory.sql';
 import bootstrapSelectBootstrapPage from './identity-epoch-bootstrap-select-bootstrap-page.sql';
 import bootstrapSelectBootstrapRow from './identity-epoch-bootstrap-select-bootstrap-row.sql';
@@ -225,23 +224,7 @@ function reportBootstrapProgress(input: {
   );
 }
 
-/** Topology is closed by the native scheduler, including empty homes. No caller readiness setter. */
-export async function readIdentityEpochCutover(tx: CommandTransaction) {
-  const owner = await readPartition(tx, 0);
-  const row = (await tx.query(bootstrapSelectBootstrapTopology.sql)).rows[0];
-  const installation = (await tx.query('SELECT valid FROM semantic.read_identity_epoch_installation()')).rows[0] as
-    | { valid: boolean }
-    | undefined;
-  const cut = (await tx.query('SELECT 1 FROM semantic.identity_epoch_installation_cut WHERE partition_no=0 LIMIT 1'))
-    .rowCount;
-  const interrupted = (cut ?? 0) > 0 && installation?.valid !== true;
-  return {
-    state:
-      owner?.writeState === 'active' && row?.remaining === 0 && !interrupted
-        ? ('ready' as const)
-        : ('blocked' as const),
-  };
-}
+export { readIdentityEpochCutover } from './identity-epoch-cutover.ts';
 
 async function readPage(pool: Pool, partition: number): Promise<Page | null> {
   return withReadTransaction(pool, async (tx) => {

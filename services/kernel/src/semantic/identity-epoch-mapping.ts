@@ -10,7 +10,7 @@ import {
   type CommandTransaction,
 } from '../command/command.ts';
 import { withReadTransaction } from './read.ts';
-import { identityGenerationCapacitySql } from './identity-generation-reclaim.ts';
+import { identityGenerationCapacitySql } from './identity-epoch-guards.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { endpointInput, installedKeys } from './link-endpoints.ts';

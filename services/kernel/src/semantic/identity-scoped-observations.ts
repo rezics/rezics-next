@@ -1,5 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
-import canonicalize from 'canonicalize';
+import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { requireJsonObject } from '../database/json.ts';
@@ -25,9 +24,13 @@ import {
   type NativeLibrarySourceCustody,
   type NativeSourceFrontier,
 } from '../library/native-source-custody.ts';
-import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-source-work.ts';
+import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-native-work.ts';
 import { libraryIdentityFootprint } from '../library/identity-native-planner-work.ts';
 import {
+  foreignLibraryDriverManifest,
+  readForeignLibraryDriverManifest,
+  recordForeignLibraryDriverEffect,
+  type ForeignLibraryDriverManifest,
   readLibraryScopeEffectsPage,
   verifyLibraryScopeEffectsSeal,
   type LibraryScopeEffectSeal,
@@ -40,12 +43,7 @@ import { requireLibraryDomain } from '../library/domain-binding.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { ForeignLibraryPlanClaim } from '../library/identity-native-planner-types.ts';
-import {
-  foreignLibraryDriverManifest,
-  readForeignLibraryDriverManifest,
-  recordForeignLibraryDriverEffect,
-  type ForeignLibraryDriverManifest,
-} from '../library/identity-foreign-driver-manifest.ts';
+import { digest, identityScopeAddress, libraryScopeSourceKey, params, persistedSeal } from './identity-scope-address.ts';
 import type * as S from './identity-scope-types.ts';
 import {
   canOpenMemberCapture,
@@ -89,11 +87,8 @@ import {
   recordIdentityScopeDirectoryEnrollment,
 } from './identity-scope-native-association.ts';
 import { IDENTITY_SCOPE_PREARM_RECEIVED, IDENTITY_SCOPE_RETIREMENT } from './events.ts';
+import { scopeConsumerFootprint } from './identity-scope-consumer-cost.ts';
 import enrollmentTicket from './identity-scope-enrollment-ticket.sql';
-import receivingSelectionRead from './identity-receiving-selection-read.sql';
-import receivingLookup from './identity-epoch-store-receiving-lookup.sql';
-import receivingPlan from './identity-epoch-store-receiving-plan.sql';
-import foreignRoleReceipt from './identity-scope-foreign-role-receipt.sql';
 import consumerCurrent from './identity-scoped-consumer-current.sql';
 import consumerReceipt from './identity-scoped-consumer-receipt.sql';
 import consumerWork from './identity-scoped-consumer-work.sql';
@@ -101,9 +96,6 @@ import consumerConflict from './identity-scoped-consumer-conflict.sql';
 import consumerInsert from './identity-scoped-consumer-insert.sql';
 import consumerNative from './identity-scoped-consumer-native.sql';
 import insertNativeCommit from './identity-epoch-store-insert-native-commit.sql';
-import commandTime from '../command/time.sql';
-import commandNoEffect from '../command/no-effect-fence.sql';
-import partitionRead from '../partition/read.sql';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import {
@@ -123,6 +115,9 @@ import type {
   IdentitySourceConsumerContext,
   IdentitySourceScopeConsumerWork,
 } from './identity-source-consumer-custody.ts';
+
+export { scopeConsumerFootprint, identityScopeAddress, libraryScopeSourceKey };
+export { readForeignLibraryRoleClosure } from './identity-scope-closure.ts';
 
 type NativePublicOutputPort = NativePublicOutputApplication<CommandTransaction, Pool, AuthoritativeTime>;
 
@@ -230,176 +225,6 @@ function scopeConsumerValues(ticket: IdentityPrearmTicketData): unknown[] {
   ];
 }
 
-/** Only exact original owner statements have known accounting. In particular,
- * Library seal and receiving SQL need their owners' actual footprints; unfamiliar
- * SQL remains undefined and is refused by NativeCollectionWork before dispatch.
- * Each native projection below is fixed or schema-bounded (seal <=4096 bytes).
- */
-export function scopeConsumerFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  // Exact positional operands are part of the proof. Reject extra, unbounded or
-  // structurally different parameters before a connection can dispatch this SQL.
-  const text = (max: number) => (v: unknown) => typeof v === 'string' && Buffer.byteLength(v) <= max;
-  const positive = (v: unknown) =>
-    typeof v === 'string' && /^[1-9][0-9]{0,18}$/.test(v) && BigInt(v) <= 9223372036854775807n;
-  const integer =
-    (max: number, min = 0) =>
-    (v: unknown) =>
-      typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max;
-  const id = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
-  const hash = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
-  const document = (max: number) => (v: unknown) => {
-    if (!text(max)(v)) return false;
-    try {
-      const parsed: unknown = JSON.parse(v as string);
-      return !!parsed && typeof parsed === 'object';
-    } catch {
-      return false;
-    }
-  };
-  const home = integer(4095);
-  const epoch = integer(2147483647, 1);
-  const scope = (v: unknown) => text(256)(v) && (v as string).length > 0;
-  let operands: readonly ((v: unknown) => boolean)[];
-  let rows: number;
-  let outputBytes: number;
-  let statements = 1;
-  let emptySeeks = 1;
-  if (sql === consumerCurrent.sql || sql === consumerWork.sql) {
-    operands = [
-      home,
-      hash,
-      scope,
-      id,
-      id,
-      id,
-      positive,
-      document(1024),
-      document(4096),
-      epoch,
-      id,
-      id,
-      integer(2147483647),
-    ];
-    rows = 7;
-    // Both projections return only these two bigint strings, the <=256-byte
-    // generation and <=4096-byte native JSON seal. Six bytes per generation byte
-    // covers JSON escaping; no arbitrary capture or maintenance allowance leaves.
-    outputBytes =
-      Buffer.byteLength(
-        JSON.stringify([
-          { revision: '9'.repeat(19), version: '9'.repeat(19), source_generation: 'f'.repeat(256), seal: null },
-        ]),
-      ) +
-      5 * 256 +
-      4096;
-  } else if (sql === receivingSelectionRead.sql) {
-    operands = [home, id, positive, scope, id, id];
-    rows = 2; // One unique receiving record and its exact native commit.
-    outputBytes = 128;
-  } else if (sql === receivingLookup.sql) {
-    operands = [home, id, positive, scope, id, id, epoch, positive];
-    // Record, original commit, current partition, gate, effect, effect commit,
-    // and its exact step. The original writer bounds binding to 4096 and
-    // frontier to 2048; fixed receipt locators and scalar fields fit the rest.
-    rows = 7;
-    outputBytes = 8192;
-  } else if (sql === receivingPlan.sql) {
-    operands = [home, id, positive, scope];
-    rows = 3;
-    outputBytes = 6144;
-  } else if (
-    sql ===
-    `SELECT pending_job,pending_epoch FROM semantic.identity_epoch_receiving_gate
-    WHERE partition_no=$1 AND owner_id=$2 AND original=$3 AND owner_epoch=$4 FOR UPDATE`
-  ) {
-    operands = [home, id, id, epoch];
-    rows = 1;
-    outputBytes = 128;
-  } else if (
-    sql ===
-    `SELECT native_partition,native_epoch,native_position,native_transaction_id
-      FROM semantic.identity_epoch_effect_receipt WHERE partition_no=$1 AND job_id=$2 AND step=$3 AND effect_key=$4 FOR UPDATE`
-  ) {
-    operands = [home, id, (v) => v === 'library-private-follow-counts', scope];
-    rows = 1;
-    outputBytes = 128;
-  } else if (
-    sql ===
-    `SELECT c.transaction_id,c.epoch,c.position FROM semantic.identity_epoch_native_commit c
-        JOIN semantic.identity_epoch_receiving_custody a ON (a.partition_no,a.transaction_id)=(c.partition_no,c.transaction_id)
-        WHERE a.partition_no=$1 AND a.job_id=$2 AND a.effect_key=$3 AND c.purpose='identity-receiving-custody' AND c.xmin=a.xmin`
-  ) {
-    operands = [home, id, scope];
-    rows = 2;
-    outputBytes = 128;
-  } else if (sql === consumerReceipt.sql) {
-    operands = [home, hash, scope, id, id, positive, hash, id];
-    rows = 3;
-    outputBytes = 2048;
-  } else if (
-    sql === consumerConflict.sql ||
-    sql === consumerNative.sql ||
-    sql === partitionRead.sql ||
-    sql === commandNoEffect.sql
-  ) {
-    operands =
-      sql === consumerConflict.sql
-        ? [home, hash, scope, id, id, positive]
-        : sql === consumerNative.sql
-          ? [home, id]
-          : sql === partitionRead.sql
-            ? [home]
-            : [home, id, (v) => v === null]; // A receipt write is a different native command.
-    rows = 1;
-    outputBytes = 1024;
-  } else if (sql === commandTime.sql) {
-    operands = [text(128)];
-    rows = 0;
-    emptySeeks = 0;
-    outputBytes = 128;
-  } else if (sql === insertNativeCommit.sql) {
-    operands = [home, id, (v) => v === 'identity-scope-finish'];
-    rows = 2;
-    emptySeeks = 0;
-    outputBytes = 128;
-  } else if (sql === consumerInsert.sql) {
-    operands = [home, hash, scope, id, id, id, positive, document(1024), scope, positive, hash, epoch, positive, id];
-    // One insert, two FK points and seven exact-key rows in the deferred native
-    // fence constraint. None of these charges depends on returned row counts.
-    rows = 1 + 2 + 7;
-    statements = 1 + 2 + 1; // INSERT, two FK checks, deferred seven-key query.
-    emptySeeks = 1; // The deferred EXISTS can refuse even an inserted row.
-    outputBytes = 0;
-  } else if (
-    sql === 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' ||
-    sql === 'BEGIN ISOLATION LEVEL SERIALIZABLE' ||
-    sql === 'COMMIT' ||
-    sql === 'ROLLBACK' ||
-    sql === "SET LOCAL lock_timeout = '200ms'" ||
-    /^SET LOCAL statement_timeout = '[1-9][0-9]{0,3}ms'$/.test(sql)
-  ) {
-    operands = [];
-    rows = 0;
-    emptySeeks = 0;
-    outputBytes = 0;
-  } else {
-    return undefined;
-  }
-  if (values.length !== operands.length || operands.some((accept, i) => !accept(values[i]))) return undefined;
-  return Object.freeze({
-    // These exact bodies enumerate no candidates, read no Semantic basis metadata,
-    // and expand no listing witnesses. Native indexed joins are charged below.
-    candidateKeys: 0,
-    identityMetadataRows: 0,
-    nativeRows: rows,
-    nativePoints: rows,
-    witnessKeys: 0,
-    statements,
-    bytes: Buffer.byteLength(sql) + Buffer.byteLength(json(values)) + outputBytes,
-    emptySeeks,
-  });
-}
-
 type Work = { -readonly [K in keyof S.IdentityScopeWork]: S.IdentityScopeWork[K] };
 const work = (): Work => ({ rows: 0, points: 0, statements: 0, bytes: 0 });
 const fail = (
@@ -407,10 +232,6 @@ const fail = (
   measured: Work,
   status: 'unavailable' | 'stale' = 'unavailable',
 ): S.IdentityScopeFailure => ({ status, reason, work: measured });
-const digest = (v: object) =>
-  createHash('sha256')
-    .update(canonicalize(JSON.parse(json(v)))!)
-    .digest('hex');
 const same = (a: object, b: object) => digest(a) === digest(b);
 const unavailable = () =>
   new IdentityEpochStoreError('identity_epoch_unavailable', 'Native scoped Source custody is unavailable');
@@ -460,73 +281,6 @@ type FrozenLibrarySource = {
   deadline: number;
 };
 
-export function libraryScopeSourceKey(
-  identity: Pick<NativeSourceIdentity, 'route' | 'collectionId' | 'incarnation' | 'scope'>,
-  binding:
-    | { accountId: string }
-    | Pick<Extract<NativeSourceIdentity, { scope: 'public_output' }>, 'outputGeneration' | 'activation'>,
-): string {
-  const { route, collectionId, incarnation, scope } = identity;
-  return digest({ kind: 'library', route, collectionId, incarnation, scope, ...binding });
-}
-
-/** Incarnation identifies the Source; per-effect receiving hints never create a second Source registry. */
-export function identityScopeAddress(key: S.IdentityScopeKey): { partition: number; source: string; scope: string } {
-  if (
-    !key ||
-    typeof key.scopeId !== 'string' ||
-    Buffer.byteLength(key.scopeId) < 1 ||
-    Buffer.byteLength(key.scopeId) > 256
-  )
-    throw new TypeError('Scoped observations require a bounded native scope ID');
-  const source = key.source;
-  if (source.kind === 'library') {
-    const i = source.identity;
-    if (
-      routeOf(i.collectionId) !== i.route ||
-      !i.incarnation ||
-      !Number.isSafeInteger(i.ownerEpoch) ||
-      i.ownerEpoch < 1 ||
-      (i.scope !== 'public_output' && routeOf(i.accountId) === null) ||
-      (i.scope === 'public_output' &&
-        (!i.outputGeneration ||
-          !i.activation.transactionId ||
-          !/^(0|[1-9][0-9]*)$/.test(i.activation.position) ||
-          !i.activation.sourceGeneration))
-    )
-      throw new TypeError('Invalid native Library Source identity');
-    const binding =
-      i.scope === 'public_output'
-        ? { outputGeneration: i.outputGeneration, activation: i.activation }
-        : { accountId: i.accountId };
-    // CURRENT generation can change. The activation locator and resource incarnation cannot.
-    return {
-      partition: partitionOf(i.route),
-      source: libraryScopeSourceKey(i, binding),
-      scope: key.scopeId,
-    };
-  }
-  const i = source.identity;
-  if (
-    !i.id ||
-    !i.configuration ||
-    !Number.isInteger(i.partition) ||
-    i.partition < 0 ||
-    i.partition > 4095 ||
-    !Number.isInteger(i.epoch) ||
-    i.epoch < 1
-  )
-    throw new TypeError('Invalid native public Source identity');
-  return {
-    partition: i.partition,
-    source: digest({ kind: source.kind, id: i.id, configuration: i.configuration }),
-    scope: key.scopeId,
-  };
-}
-function params(key: S.IdentityScopeKey): [number, string, string] {
-  const k = identityScopeAddress(key);
-  return [k.partition, k.source, k.scope];
-}
 async function query(tx: CommandTransaction, measured: Work, sql: string, values: unknown[] = []) {
   const result = await tx.query(sql, values);
   measured.statements++;
@@ -1256,90 +1010,6 @@ async function receivingCustody(
     deadline,
   );
 }
-function persistedSeal(seal: LibraryScopeEffectSeal): LibraryScopeEffectSeal {
-  // Serialized brands are locators only. The native verifier MUST resolve the actual committed seal.
-  return {
-    ...seal,
-    key: { ...seal.key, job: { ...seal.key.job, epoch: BigInt(seal.key.job.epoch) } },
-    receipt: { ...seal.receipt, position: BigInt(seal.receipt.position) },
-  };
-}
-
-/** Released Source-local proof of the six roles at this exact verified EOF.
- * This is one operand for job-home completion, without publication authority.
- */
-export async function readForeignLibraryRoleClosure(
-  pool: Pool,
-  input: LibraryScopeEffectsKey &
-    Readonly<{
-      registration: string;
-      captureId: string;
-      sealDigest?: string;
-      preparation?: Readonly<{ pageId: string; native: IdentityNativeReceipt }>;
-      deadline: number;
-    }>,
-): Promise<Readonly<{
-  manifest: ForeignLibraryDriverManifest;
-  finish: IdentityNativeReceipt;
-  version: string;
-}> | null> {
-  const identity = input.sourceIdentity;
-  if (
-    identity.scope !== 'private_builtin' ||
-    identity.incarnation !== `${identity.collectionId}:everything` ||
-    input.scope !== 'collection-source' ||
-    (input.preparation && input.preparation.native.partition !== partitionOf(identity.route)) ||
-    partitionOf(identity.route) === identityJobPartition(input.job) ||
-    Date.now() >= input.deadline
-  )
-    return null;
-  const key: S.IdentityScopeKey = { source: { kind: 'library', identity }, scopeId: input.scope };
-  const row = await withReadTransaction(
-    pool,
-    async (tx) => {
-      const { rows } = await tx.query<{
-        foreign_driver_manifest: unknown;
-        seal: LibraryScopeEffectSeal;
-        version: string;
-        partition_no: number;
-        transaction_id: string;
-        epoch: number;
-        position: string;
-      }>(foreignRoleReceipt.sql, [
-        ...params(key),
-        input.registration,
-        input.job.jobId,
-        input.job.epoch.toString(),
-        input.captureId,
-        identity.generation,
-        json(key.source),
-        input.sealDigest ?? null,
-        input.preparation?.pageId ?? null,
-        input.preparation?.native.transactionId ?? null,
-        input.preparation?.native.epoch ?? null,
-        input.preparation?.native.position.toString() ?? null,
-      ]);
-      return rows.length === 1 ? rows[0]! : null;
-    },
-    input.deadline,
-  );
-  if (!row?.seal) return null;
-  const sealDigest = digest(persistedSeal(row.seal));
-  if (input.sealDigest !== undefined && sealDigest !== input.sealDigest) return null;
-  const manifest = readForeignLibraryDriverManifest(row.foreign_driver_manifest, sealDigest);
-  if (!manifest) return null;
-  return {
-    manifest,
-    finish: {
-      partition: row.partition_no,
-      transactionId: row.transaction_id,
-      epoch: row.epoch,
-      position: BigInt(row.position),
-    },
-    version: row.version,
-  };
-}
-
 /** Retirement effects retain the exact predecessor even after a successor replaces its summary. */
 function retirementEvent(
   tx: CommandTransaction,

@@ -16,7 +16,7 @@ import {
   resolveCommittedIdentityScopeReceipt,
   type IdentityScopeCommittedLocator,
 } from '../semantic/identity-scope-committed-receipt.ts';
-import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
+import { identityScopeAddress } from '../semantic/identity-scope-closure.ts';
 import {
   identitySourceConsumerLibraryWork,
   withIdentitySourceConsumerMaintenance,
