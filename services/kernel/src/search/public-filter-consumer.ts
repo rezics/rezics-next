@@ -6285,19 +6285,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           !('representation' in plan) &&
           !('purpose' in plan) &&
           (rankedBookCapture(plan) || isNameOrderedTypeCapture(plan));
-        // A clean attached catalogue still checks all current predicates after
-        // nomination. Re-read every original/terminal pair, including lookahead.
-        const attachedCatalogue =
+        // Attached prefix and catalogue pages check the full current predicate
+        // after nomination. Keep every original/terminal pair, including lookahead.
+        const attachedPage =
           page !== undefined &&
           work.bootstrap.coveragePublication !== undefined &&
-          preparedCataloguePlan(plan) !== undefined;
+          ('purpose' in plan ? q.snapshot.kind === 'pit' : preparedCataloguePlan(plan) !== undefined);
         const checked = await ownRows(
           raw as SearchResult['hits'],
           m,
           context,
           work.scoredLiteral
             ? 'scored-books'
-            : attachedCatalogue ||
+            : attachedPage ||
                 (q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true))),
         );
         // Every ranked winner was sealed as a visible original. A redirect or
