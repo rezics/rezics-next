@@ -38,13 +38,14 @@ describes a fiction style sheet's use across a series.
 [Chinese writing software](https://apps.apple.com/cn/app/id1042545642) also offers planning and naming tools.
 [German writers](https://community.papyrus.de/t/suchfunktion/10265) describe searching back
 through hundreds of pages. A simple rename can already work with whole-word replacement.
-A copy editor using the private development build of Local Editor can
-[open the terms sheet](../../../examples/opportunities/terms.research-table.json)
-and mark the character's old name in a flashback as an exception.
-[Review matches](../../products/applications/local-editor.md#replace-a-name-across-chapters)
-in each Markdown manuscript before applying changes. Save separately.
-The sheet has no live link to the manuscript. Compare the editor's second volume with
-their current checklist. Keep the exception intact or reject the workflow.
+In the [terms sheet](../../../examples/opportunities/terms.research-table.json),
+mark the flashback as an exception. A copy editor can now
+[scan both volumes together](../../../examples/opportunities/writing.md#check-terms)
+for original and preferred wording. Check the line and column against each decision.
+Mira inside Mirabel needs no change. Keep the flashback and catch the missed rename
+on line 8. [Review replacements](../../products/applications/local-editor.md#replace-a-name-across-chapters)
+in the private Local Editor build. Save separately. Compare the second pass with
+the editor's checklist. Reject a workflow that loses the exception.
 
 ### Check a promise the protagonist made earlier
 
@@ -73,11 +74,13 @@ and [another revises between readers](https://www.reddit.com/r/selfpublish/comme
 [BetaBooks](https://betabooks.co/pricing) already includes feedback triage and discussion
 for one book and up to three readers free.
 An indie author can send [individual review copies](../../products/creation/studio.md#check-a-returned-chapter)
-privately through an agreed channel. In the [feedback table](../../../examples/opportunities/beta-notes.research-table.json)
-keep separate rows per scene, version and reader code. When readers received the same
-version, review both returns before saving edits. A return for an older saved version is
-[rejected](../../../apps/web/src/studio/manuscript-review-file.ts). Carry suggestions forward
-manually after checking the new paragraph. A fingerprint cannot identify the reviewer.
+privately through an agreed channel. Keep the exact outgoing files.
+[Compare the returns](../../../examples/opportunities/writing.md#compare-reader-returns)
+against those originals and today's download. Open the resulting feedback table.
+A moved paragraph with unique wording gets a candidate number. If two old paragraphs
+matched and just one remains, look under **After editing**. Studio still
+[rejects an old return](../../../apps/web/src/studio/manuscript-review-file.ts).
+Check the current context before editing. A fingerprint cannot identify a reader.
 
 Compare with the free plan on [two versions and one paragraph that moved](../product-visits/opportunitytrials.md#check-a-late-correction).
 Does the author catch the old suggestion before applying it and reopen unresolved
@@ -348,8 +351,9 @@ In an editable private notebook save the master and the vocus text separately.
 For KadoKado and vocus [cite the clean revision](../../knowledge/research-table.md#check-the-source-of-a-finding).
 For CxC cite the vocus revision. Correct a typo in the master. Pause and
 [check all three references](../../knowledge/research-table.md#review-sources-across-records).
-The note for CxC can still be current while the intermediate copy contains the error.
-Correct vocus, keep its own footer and check again. Verify each destination manually.
+The immediate note for CxC can still be current. [Check the copy routes](../../../examples/opportunities/writing.md#follow-a-correction)
+to see why CxC should wait for vocus. Correct vocus, keep its own footer and run the
+check again. Verify each actual destination before recording its new version.
 Try a second instalment. Keep Notion and [named Docs versions](https://support.google.com/docs/answer/190843)
 if equally quick. Stop on a wrong copy.
 
@@ -362,11 +366,11 @@ if equally quick. Stop on a wrong copy.
 A rewritten opening cannot settle a question about an unseen ending.
 
 In [Beta notes](../../../examples/opportunities/beta-notes.research-table.json)
-give each concern a code in Title. For one client's first round
-[export only Title and Concern](../../knowledge/research-table.md#send-selected-columns).
-Append those rows. Set **Manuscript version**. Add Outside pass to **Decision**.
-For each question enter a fresh judgment and a reason in Finding.
-Filter the new round for [either field missing](../../knowledge/research-table.md#find-incomplete-sources).
+give each question a code and short description in Title. From one client's file
+[start a new round](../../../examples/opportunities/writing.md#start-a-new-round)
+with only Title, Concern and the new version. Enter a fresh judgment and a reason in
+Finding. Mark the withheld chapter **Outside pass**. **Needs decision or reason**
+finds [either field missing](../../knowledge/research-table.md#find-incomplete-sources).
 
 Try thirteen questions on two rewrites. Move the motive past the return
 journey. Withhold one ending. Before preparing the letter, check that nobody

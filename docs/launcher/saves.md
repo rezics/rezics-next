@@ -88,6 +88,8 @@ before confirming another restore. Cancel leaves the saves unchanged.
 A successful `restoreSnapshot` returns `recoverySnapshotId` for the copy it created, or `null` if it
 replaced no save folders. The receipt offers the preview only when the same installation's history
 contains that ID. If the copy is unavailable, another backup with the same name or time cannot take its place.
+The [terminal host](../../apps/launcher/backups.md#review-an-installation) accepts the saved
+`restore-backup` receipt in `preview-replaced-backup` for the same check.
 
 ## Recognize visual novel backups
 
@@ -95,6 +97,8 @@ contains that ID. If the copy is unavailable, another backup with the same name 
 **Preview restore** before replacing shared files. A renamed, changed or deleted preset keeps its earlier
 labels in the backup. Restore replaces the selected save folders and keeps your current launch selection.
 To play with a different patch, review **Launch presets** before starting the game.
+For repeated checks, [`backup-setups`](../../apps/launcher/backups.md#review-an-installation)
+compares the historical sessions with the currently selected preset by ID and labels.
 
 These labels describe the session ending at backup time. They cannot prove which program created a
 save, whether a patch was active or whether a different setup can read it. A failed exit can also leave

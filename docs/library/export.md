@@ -15,6 +15,10 @@ counted without execution authority.
 See the [Library agent guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md#inspect-one-export-page)
 for confirming access and recovering a private capture.
 
+For two completed archives, [compare memberships by edition](../../examples/opportunities/exports/README.md#check-saved-labels)
+without an upload. The local command decodes both complete files and joins label IDs on
+the requested Subject IDs. Repeated label names in different archives never establish identity.
+
 ## Mounted methods and Web handoff
 
 All methods require the bearer owner acting for the same account and `library_entry:list`, `library_entry:read`, `copy:list`,

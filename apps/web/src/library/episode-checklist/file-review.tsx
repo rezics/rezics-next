@@ -8,7 +8,14 @@ import { downloadLocalBlob } from '../../shell/local-download';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { PairedEpisodes, ResumePairs, type ResumeBangumi } from './bangumi-review';
 import type { ChecklistRow, ChecklistViewerBinding } from './contract';
-import { type EpisodeFile, type FileMark, episodeFileBlob, knownEpisodes, readEpisodeFile } from './episode-file';
+import {
+  type EpisodeFile,
+  type FileMark,
+  episodeFileBlob,
+  knownEpisodes,
+  possiblePairs,
+  readEpisodeFile,
+} from './episode-file';
 import { type EpisodeName, EpisodeTitle, EpisodeLink } from './episode-return';
 
 export type FileReview = {
@@ -158,6 +165,10 @@ export function CompareEpisodes({
   const reserved = new Map(
     device ? [] : [...file.pairs].map(([entry, target]) => [target, file.entries.get(entry)!] as const),
   );
+  const suggestions =
+    !device && !choice
+      ? [...possiblePairs(file, rows)].filter(([id, source]) => !facts.has(id) && !selected.has(source.id))
+      : [];
   const candidates = device ? differences : known;
   return (
     <section className="space-y-3 text-sm">
@@ -211,6 +222,24 @@ export function CompareEpisodes({
             ) : (
               <p role="status">{m.library_episode_pairs_unavailable()}</p>
             ))}
+          {!!suggestions.length && (
+            <div className="space-y-1">
+              <Button
+                className="ui-control h-auto max-w-full whitespace-normal"
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  if (!current()) return;
+                  for (const [id, source] of suggestions) onToggle(id, false, source);
+                  picker.current?.focus();
+                }}
+              >
+                {m.library_episode_file_suggest()} · {suggestions.length}
+              </Button>
+              <p className="text-muted-foreground">{m.library_episode_file_suggest_help()}</p>
+            </div>
+          )}
           {options.length > 0 && <p>{m.library_episode_file_pair()}</p>}
           {options.length > 0 && (
             <Select<string, false> items={items} value={choice} onValueChange={choose} disabled={busy}>

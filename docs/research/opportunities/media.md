@@ -27,6 +27,8 @@ Repeat the series around a special or film and note the episode ranges. Link the
 A club might sponsor updates each season. Give a newcomer only that link.
 Can they resume at the intended episode without treating the list as viewing history?
 
+With the [`orders`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, derive both orders from one list of occurrences. Choose the intended chronology before saving.
+
 ### Trace a franchise across formats
 
 **Direct.** A [Chinese community extension](https://bgm.tv/m/topic/group/437784)
@@ -67,8 +69,10 @@ to keep files bound after leaving. Test club sponsorship only if they repeat the
 **Combine.** A [classical listener asks what to compare](https://www.reddit.com/r/classicalmusic/comments/1vktlcw).
 A teacher can [check the performance](../../catalogue/music.md#read-a-recording),
 open each recording in [Cite](../../products/knowledge/cite.md#pick-the-source-you-used)
-and [copy the two time references](../../products/knowledge/cite.md#cite-passages-in-a-document)
-beside a listening question. Students supply playback. Give one class the same phrase
+and save just those two [time references](../../products/knowledge/cite.md#cite-passages-in-a-document).
+[Generate a listening sheet](../../../examples/opportunities/exports/README.md#make-a-listening-sheet)
+with the question and check both links before distributing it. Students supply playback.
+Give one class the same phrase
 at 01:43 and 02:08 in different takes. Would the teacher reuse the sheet next lesson
 if students could locate both without help? Drop it if they need synchronized audio.
 
@@ -138,10 +142,12 @@ and see whether readers return for a second session and would sponsor another ro
 
 ### Recover the save from a translation test
 
-**Combine.** [A player reports trouble using a Japanese save in the English version](https://www.reddit.com/r/visualnovels/comments/f8c7s1).
+**Direct.** [A player reports trouble using a Japanese save in the English version](https://www.reddit.com/r/visualnovels/comments/f8c7s1).
 A translation team can name [launch presets](../../launcher/visual-novel-presets.md),
 then inspect the [automatic backup’s original setup](../../launcher/saves.md#recognize-visual-novel-backups)
-after every patch. Presets share backup settings. Restoring files leaves the launch
+after every patch. Run [`backup-setups`](../../../apps/launcher/backups.md#review-an-installation)
+for this installation. Check changed labels on the same preset ID and leave
+unrecorded setups unknown. Presets share backup settings. Restoring files leaves the launch
 selection alone. Try two backups with almost identical times after renaming a preset.
 Would a tester pick the right one and recheck the destination before restoring?
 The label cannot prove which executable wrote the save or whether it will load.
@@ -154,7 +160,9 @@ listed its Elden Ring Map PRO upgrade at USD 9.99. Test whether players would su
 maps maintained for different builds. [Pin one Atlas revision per installation](../../launcher/atlas.md),
 open it through [Overlay](../../products/applications/overlay.md#open-the-panel)
 and choose the [playthrough](../../products/knowledge/atlas.md#explore-a-world)
-in the browser. Try the original and an expansion on alternating nights.
+in the browser. For repeated checks, [`read-game-atlas`](../../../apps/launcher/backups.md#review-an-installation)
+returns the saved reader link and revision for that installation without opening it.
+Try the original and an expansion on alternating nights.
 Require the right map twice. This needs a supported game window, a connection
 and a readable Atlas. It cannot track the player’s live position.
 
@@ -283,6 +291,8 @@ and verify the source against the person's own records. Use
 for a private reminder such as Monthly, Catalogue or Unknown.
 
 Try two releases with the same title. Change one label when the subscription changes.
+[Compare two private exports](../../../examples/opportunities/exports/README.md#check-saved-labels)
+by release ID to see which label changed and which survived.
 An [owned digital copy](../../../packages/definitions/catalogue/game.yaml) cannot express a
 temporary claim. Trust the provider about current access. Skip this if a live expiry alert
 or recovery of an unknown acquisition source is essential.
@@ -363,6 +373,9 @@ distinguishes branches from nightly stopping points. For an installed PC visual 
 use [Reading journal → Add route](../../launcher/visual-novel-journal.md#track-a-story)
 and **Add notes** to map the guide's number to the actual slot. Check the
 [backup's setup](../../launcher/saves.md#recognize-visual-novel-backups) in Saves.
+For a saved journal, [`draft-route-note`](../../../apps/launcher/backups.md#review-an-installation)
+can combine a supplied guide reference and slot with the exact backup ID and setup.
+Review the private copy in **Import journal** before replacing any notes.
 Return to [Reading journal](../../launcher/visual-novel-journal.md#pause-a-draft),
 **Reveal notes** and **Save journal** before quitting.
 
@@ -416,7 +429,7 @@ when cover images or more than 200 records matter. A negative result covers this
 
 ### Find the copy still missing its inserts
 
-**Combine.** [Collectors want a list of missing parts](https://www.reddit.com/r/gamecollecting/comments/febc07).
+**Direct.** [Collectors want a list of missing parts](https://www.reddit.com/r/gamecollecting/comments/febc07).
 One [Dreamcast collector](https://www.reddit.com/r/dreamcast/comments/rgrq3q) wanted the paper
 spine strips. [Game Collection Master](https://booth.pm/ja/items/9329812) advertises a
 ¥980 spreadsheet recording boxes, manuals and strips.
@@ -427,6 +440,8 @@ Put the release in Source. Add one choice per part with Present, Missing and Unv
 Filter by missing manual and open the exact Copy before ordering. Return to the table
 by hand when it arrives. An [insert might never have been supplied](https://www.reddit.com/r/SegaSaturn/comments/15bf0vr).
 Check two regional issues. Stay with the collector's existing sheet if the second entry adds work.
+
+With the [`inserts`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, list every missing or unverified insert per copy. Check the regional packaging.
 
 ### Locate the badge that is still available to trade
 
@@ -496,14 +511,16 @@ if it has better coverage. The label example does not establish that these press
 
 ### Check the scale of a miniature before asking for a quote
 
-**Combine.** [PrintLab](https://kmong.com/gig/616325) asks for a file or image,
+**Direct.** [PrintLab](https://kmong.com/gig/616325) asks for a file or image,
 the intended size, quantity and date. Its listed base fee of ₩10,000 plus ₩2,000
 per printing hour depends on the job. [Another workshop](https://ido3dprint.com/stl-file-guide.html)
 illustrates how a 100 mm design can arrive as 0.1 mm.
 
 Compare two authorised STL exports in the [model viewer](../../../apps/web/src/features/asset-tools/model/README.md#inspect-a-model).
 Both can fill the preview. Check **Size in scene units** for the same orientation.
-Try 100 and 0.1 on the long axis. After correcting the export, check again. Use
+For two binary STLs, [`--compare-stl`](../../../packages/distribution/INTAKE.md#recheck-a-delivery)
+calculates each extent and the candidate-to-reference ratio. Try 100 and 0.1 on the long axis.
+After correcting the export, check again. Use
 **Save PNG** for the view. State the desired dimensions in millimetres separately.
 A scene extent establishes neither unit nor printability. Use the supplier's slicer
 for the quote. Skip a separate check if it already catches the scale error.
@@ -576,11 +593,12 @@ can import shapes.
 
 ### Leave a released vocal loop out of the next search
 
-**Combine.** [A producer](https://www.reddit.com/r/WeAreTheMusicMakers/comments/n7cqfw/)
+**Direct.** [A producer](https://www.reddit.com/r/WeAreTheMusicMakers/comments/n7cqfw/)
 keeps rediscovering used loops. [Sample Vault](https://docs.samplevault.ai/core-features/projects)
 can trace samples to Ableton Live sessions. For work across editors,
 [record the final source files](../../../packages/distribution/LOCAL.md#track-project-usage)
-with the repository commands `pins`, `capture --local` and `track` for each release.
+with [`library.ts record`](../../../packages/distribution/LOCAL.md#record-a-release-or-episode).
+One command verifies the approved selection, captures the release and tracks it.
 Refresh the index. Compare `find --kind audio --query vocal` with the same search
 plus `--unused`. A renamed copy disappears with the original. An altered render
 can remain. Only tracked files count. Listen before using one and check the licence
@@ -588,15 +606,16 @@ separately. Keep a sampler's favourites if naming the files costs more than it s
 
 ### Find the episodes that need another subtitle proof
 
-**Combine.** [LPSub](https://bbs.acgrip.com/thread-9396-1-1.html) reports different
+**Direct.** [LPSub](https://bbs.acgrip.com/thread-9396-1-1.html) reports different
 letter sizes at the same subtitle setting between versions 1.20 and 1.3x of a
 font family. A volunteer can use [Aegisub's collector](https://aegisub.org/docs/latest/fonts_collector/)
 and [pin the approved TTF or OTF files](../../../packages/distribution/LOCAL.md#track-project-usage)
-for each episode in the local repository tools. At the next correction, replace
+for each episode with [`library.ts record`](../../../packages/distribution/LOCAL.md#record-a-release-or-episode).
+At the next correction, replace
 a font under its existing name and move a different file unchanged. In
 [`sync --full`](../../../packages/distribution/LOCAL.md#index-and-refresh)
-check the projects listed against the old bytes. Render an affected scene
-again. The report cannot tell which font a player installed or chose.
+check `affectedProjects` against the old bytes, even beyond the first 100 examples.
+Render an affected scene again. The report cannot tell which font a player installed or chose.
 Keep self-contained episode packs if those already reproduce each proof.
 
 ## Check the files or edition behind a game
@@ -617,11 +636,12 @@ announcements. Confirm installed versions and translated scenes separately.
 
 ### Check a smaller model pack before delivery
 
-**Combine.** [CGTrader](https://help.cgtrader.com/hc/en-us/articles/21596874411281-No-missing-assets)
+**Direct.** [CGTrader](https://help.cgtrader.com/hc/en-us/articles/21596874411281-No-missing-assets)
 expects all assets to be present. [Downtown City Kit](https://greanapple.itch.io/downtown-city-kit)
 uses a texture folder beside its models. Leave the master's folders intact.
 For each smaller edition [run intake](../../../packages/distribution/INTAKE.md#inspect-a-release)
-on the proposed delivery list in the repository. Include the model, buffers
+with [`--manifest` and `--fail-on-issues`](../../../packages/distribution/INTAKE.md#recheck-a-delivery)
+on the proposed delivery list. Exit 2 flags a report to inspect. Include the model, buffers
 and just the textures the buyer will get. Omit one normal map from the list.
 Look for `missing` at its image pointer. Add the file and check the list again.
 Only supported references count, up to 64 files and 128 MiB per batch.
@@ -651,8 +671,10 @@ private copies and game Subjects, open
 [Library sources → Games I own](../../launcher/library-sources.md#games-i-own).
 Choose **Owned on Steam → Installed only → Any source**, then **Steam**.
 If the only installation linked to the same base game is from Epic,
-the game appears only in the first view. Check later pages. Verify expansion
-rights at the store separately. Repeat after changing machines. Keep
+the game appears only in the first view. Check later pages. With the known game
+Subject ID, [`check-installations`](../../../apps/launcher/backups.md#review-an-installation)
+compares every linked installation with the requested local source in one call.
+Verify expansion rights at the store separately. Repeat after changing machines. Keep
 [DuplicateHider](https://github.com/felixkmh/DuplicateHider) if it already
 shows the right copy before checkout.
 
@@ -670,6 +692,8 @@ rows and a pass from build A. Leave all three issues open. Check evidence
 outside the table. [Export only confirmed fix titles](../../knowledge/research-table.md#send-selected-columns)
 to the editor. Recheck after a new delivery. Stop on any false claim,
 spoiler or extra work over [the usual rerun](https://support.testrail.com/hc/en-us/articles/16081372340628-Rerunning-test-cases).
+
+With the [`retests`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, match issue and build and extract only baseline titles with a unique pass. Review evidence before announcing.
 
 ### Keep the ending artwork out of a game demo
 
@@ -695,8 +719,8 @@ commission [pin one passage](../../knowledge/research-table.md#check-the-source-
 of a saved private brief to each Research table record. Match returns by
 phrase ID and locale. Change full voicing to partial in the brief. Keep
 playtime unchanged in another paragraph. [Review sources](../../knowledge/research-table.md#review-sources-across-records)
-across both languages. A newer document can affect both citations.
-Identify just the two voice claims for the next commission. Recheck
+across both languages. [Compare the two briefs and the returns](../../../examples/opportunities/writing.md#review-translations)
+by phrase ID and locale. Confirm just the two voice claims need review. Recheck
 after a second revision. Keep [Crowdin](https://support.crowdin.com/file-management/)
 if it already handles the changes. Approval and store edits stay with the team.
 
@@ -758,7 +782,7 @@ Repeat at the next fair. Stop on a false credit or if
 
 ### Check whether one actor can voice two recurring roles
 
-**Combine.** [Dubbing director Yova Turnes](https://www.doblajevideojuegos.es/blog/entrevista-a-yova-turnes-director-de-doblajevideojuegos-en-la-revista-fase-extra/)
+**Direct.** [Dubbing director Yova Turnes](https://www.doblajevideojuegos.es/blog/entrevista-a-yova-turnes-director-de-doblajevideojuegos-en-la-revista-fase-extra/)
 describes keeping one actor's roles apart in a scene. [André Rinaldi](https://www.wdnbr.com/2023/06/as-dificuldades-da-direcao-para-dublagem.html)
 reads ahead in manga while waiting for episodes.
 
@@ -796,7 +820,8 @@ copies links to four or five earlier episodes into a cohost's document.
 Try two language editions. Prepare only approved links in
 [visitor Notes](../../products/personal/knowledge.md#keep-a-file-instead).
 Choose **Keep a copy → REZICS document JSON**. Check each label and address.
-Choose **Include link destinations**.
+Choose **Include link destinations**. [Compare the draft with the approved file](../../../examples/opportunities/exports/README.md#check-episode-links)
+by link position. Inspect any changed label or destination.
 
 A signed-in cohost with memo creation access can [inspect that file](../../../apps/web/src/knowledge/memo-import.md)
 before saving. Check the same option again. Ordinary saved memo exports lose those destinations.
@@ -808,7 +833,7 @@ if the extra handoff saves no corrections. Check the actual host separately.
 
 ### Count reprints when a card back changes
 
-**Combine.** [Another Gate’s designers](https://note.com/anothergatetcg/n/n7792ea3650db#16a0f889-054b-467a-8382-53c558f20393) reported around twenty
+**Direct.** [Another Gate’s designers](https://note.com/anothergatetcg/n/n7792ea3650db#16a0f889-054b-467a-8382-53c558f20393) reported around twenty
 cards to revise. [A designer](https://www.reddit.com/r/BoardgameDesign/comments/1r145ip/comment/o4xqyg0/) gives identical copies one code.
 In [Research table](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
 start with the last physically checked deck. Use Source for the design code.
@@ -816,15 +841,17 @@ Record front, back and number of copies. Two cards called Ferry have
 codes `007` and `7`. Print two of the former and one of the latter.
 
 Next time change the back of `007` and increase `7` to two. Compare by
-Source. Two changes mean **three** double-sided prints. Check the unchanged
-quantity of `007` in **Edit record**. Verify sleeves before applying. Applying
+Source. Two changes mean **three** double-sided prints. The report includes the unchanged
+quantity of `007`. Check it in **Edit record**. Verify sleeves before applying. Applying
 early hides a missed replacement on the next import. Keep layout and proofing
 in the design tool. In the [practice deck](../../../examples/opportunities/follow-up/README.md#a-deck-with-a-changed-back),
 a later blank back needs confirmation. Stop if [selective printing](https://decklab.ai/blog/reprint-only-the-cards-that-changed) handles both edits.
 
+With the [`reprints`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compute print and removal quantities for changed faces and counts. Check sleeves before updating stock.
+
 ### Reset one game box for a second campaign
 
-**Combine.** [Players have bought a second box](https://www.reddit.com/r/Gloomhaven/comments/1iuheni/comment/mfjuj6w/) to avoid repeated
+**Direct.** [Players have bought a second box](https://www.reddit.com/r/Gloomhaven/comments/1iuheni/comment/mfjuj6w/) to avoid repeated
 sorting. [Others like the shortage](https://www.reddit.com/r/Gloomhaven/comments/1socfjn/comment/ogs7yhl/) when a party holds the cards.
 Try this only for independent campaigns. Number each piece. Record the
 intended location for each campaign and a third text field for its last
@@ -837,15 +864,20 @@ against A. Give the salve to Rin and put the rope back. Comparing A
 and B alone misses the rope. Stop if numbered bags work as well or if
 maintaining the locations would mean duplicating the whole campaign.
 
+With the [`campaign`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, compare packed positions against one chosen campaign. Verify actual contents and any intended shortage.
+
 ## Choose a recording to keep
 
 ### Choose a source for each dropout on an audio tape
 
-**Combine.** [Collectors](https://taperssection.com/index.php?topic=166344.0)
+**Direct.** [Collectors](https://taperssection.com/index.php?topic=166344.0)
 replay and splice damaged passages. [Two transfers](https://taperssection.com/index.php?topic=195058.0)
 can repeat an earlier fault perfectly. In the [local Audio player](../../products/creation/assets.md#repeat-a-phrase)
 open two permitted excerpts of at most five minutes and 32 MiB each.
 Find a distinct sound before the break and loop each rendition at 1×.
+[Prepare all pairs](../../../examples/assets/README.md#prepare-paired-listening-clips)
+with independent start times per passage. Inspect any digital silence on both
+sides and record each choice only after listening.
 
 Try a missing note in A, a deletion in B and a later silence in both.
 Use B for the first, A for the second and neither for the third.
@@ -873,7 +905,7 @@ checks the return faster or if the files require alignment.
 
 ### Rehearse a rollback after a game changes names
 
-**Combine.** A [Keeper’s Toll developer](https://steamcommunity.com/app/2002220/discussions/0/6929409304782632990/)
+**Direct.** A [Keeper’s Toll developer](https://steamcommunity.com/app/2002220/discussions/0/6929409304782632990/)
 traced lost progress to an older Soul Survivors folder on a second PC.
 A fresh start had missed it. In an isolated test installation, [choose
 a dedicated save folder](../../launcher/local-game.md#locate-a-moved-game).
@@ -881,7 +913,8 @@ With the game closed, back up the old state. After an upgrade leaves
 new progress, preview and restore the old state on that disposable copy.
 
 On the current receipt, [preview the replaced saves](../../launcher/saves.md#review-the-saves-replaced-by-a-restore).
-Distinguish what this return displaced from another similar backup.
+For a terminal rehearsal [`preview-replaced-backup`](../../../apps/launcher/backups.md#review-an-installation)
+uses the receipt's recovery ID directly, even when two backups have the same label.
 Verify progress in the game. Repeat with a new build. Do not use a live
 player save. Stop on any wrong target or if [Ludusavi](https://github.com/mtkennerly/ludusavi/blob/master/docs/help/redirects.md)
 and named copies suffice. An unrecorded overwrite is outside this trial.
@@ -904,6 +937,8 @@ can hide a conflict. Review the evidence and both proposals separately.
 Next batch, [compare the two releases](../../catalogue/music.md#compare-two-track-lists).
 Check the shorter download still omits the song. Keep the band's notice
 alone if it answers the question.
+
+With the [`tracks`](../../../examples/opportunities/worksheets.md#choose-a-check) worksheet, preview all moves on one pressing and identify remaining collisions. Verify intentional ties on the disc.
 
 ## Recover a listening queue
 

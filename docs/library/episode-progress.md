@@ -269,7 +269,9 @@ and can reveal personal viewing choices.
   no proposal. Identical titles and ordinals do not join different IDs.
 - **Bangumi** accepts a saved JSON page from the v0
   `getUserSubjectEpisodeCollection` response. Check which season it came
-  from. Choose a watched entry by source ID, type, sort and titles. Then
+  from. **Select possible matches** stages ordinary watched entries on this page.
+  Check each proposal, unticking any exceptions. For specials or remaining differences,
+  choose a watched entry by source ID, type, sort and titles. Then
   tick the corresponding unmarked episode here. Open its catalogue link
   if the number or title is ambiguous. Skip uncertain pairs. Only the
   viewer can make the association. A watched entry and its target can
@@ -344,6 +346,13 @@ the entire resume. Keep the source comparison available to retry. Losing
 access withdraws it. See the [pause and resume study](../research/product-visits/bangumicopy.md).
 
 ## Cost
+
+[Possible pairs](../../apps/web/src/library/episode-checklist/episode-file.ts) index up to
+100 source rows and 20 inspected members in memory. Require a unique positive integer sort
+on the file page, the same unique ordinal here, no conflicting episode number and a matching
+title with a letter in either source language after NFC normalization and trimming. Only
+ordinary watched entries and free unmarked targets qualify. No page scan or writes occur.
+A namesake on a different page or in another season still needs the viewer's judgment.
 
 Reconstructing even one pair after closing the comparison would require
 the viewer to identify both episodes again. Opening Bangumi fingerprints

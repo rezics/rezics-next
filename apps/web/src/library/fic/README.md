@@ -49,11 +49,18 @@ and its separate card, details and later remark reads. Each reveal requires a ch
 revision. For any publication, review the place, audience, text and mentions separately.
 [Group interactions](community/README.md) also cover private list placement, correction and reports.
 
+A [thank-you draft](record.tsx) is local to a revealed version with a source. Its only seed
+is a localized greeting. Keep private notes, ratings, group replies and identities outside
+the editable text. Copy requires an explicit action in the current shelf. Posting stays
+on the original site.
+
 ## Move a selection
 
 [File review](transfer.tsx) recognizes two [closed formats](portable.ts). Reject unsupported keys
 and invalid entries before offering a save. `rezics-fic-link-v1` carries one canonical address from
 [Connect](../../../../../docs/products/applications/connect.md#take-a-story-link-to-fic).
+The mounted file input accepts the same file from the optional direct transfer. Both
+routes pass through the same parser and source-only editor seed. Neither saves a record.
 `rezics-fic-v1` carries up to 200 personal versions without group references. Prepare successive
 files for a larger shelf. Only selected rows create records. A matching title never replaces one.
 Retain the exact write and key on an uncertain response. A fresh review starts a fresh import.

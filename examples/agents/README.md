@@ -39,7 +39,8 @@ The last command lists the enabled input schemas. The [focused conversation CLI]
 also accepts raw text for its short `import` command. The combined CLI uses full names and JSON throughout.
 The destinations tool returns paths for the main Website and arguments for
 [Desktop](../../apps/desktop/README.md#launch-arguments). It does not launch a process.
-For [a Local Editor session](../../docs/products/applications/local-editor.md#headless-markdown-session),
+For [local manuscript checks](../opportunities/writing.md),
+[a Local Editor session](../../docs/products/applications/local-editor.md#headless-markdown-session),
 [Studio import](../../apps/web/src/studio/works.md#preview-markdown-with-bun) or another locally
 authorized operation, choose the [host that owns the data](../../docs/architecture/agent-native.md#installed-clients-and-companion-hosts).
 The [API guide](../../apps/web/public/agents/skills/rezics-api/SKILL.md#work-with-a-selected-item)
@@ -352,3 +353,33 @@ the workflow tools available and removes the guide reader. For services beyond t
 viewer's installed contract. For a new integration use the [typed client](../../packages/client/README.md).
 The [Launcher](../../docs/launcher/agent-sdk.md) and [asset workflows](../assets/README.md) own their
 separate local runtimes and grants.
+
+## Review a week, a source or a correction
+
+Run [review.ts](review.ts) with the same host configuration as the CLI. Use a read-only token on
+a trusted machine. A public Subject inspection needs only the origin. Following and memo links
+require the matching viewer and private read access. The reports can reveal private identifiers.
+Keep them in that account's workspace.
+
+```sh
+bun examples/agents/review.ts roundup 2026-12-21
+bun examples/agents/review.ts claims "$SUBJECT"
+bun examples/agents/review.ts claims "$SUBJECT" "$RELATION"
+bun examples/agents/review.ts corrections "$MEMO"
+```
+
+- **roundup** reads at most two Following pages, including an empty first page. It selects
+  distinct post destinations created within seven UTC days from the requested day, newest first.
+  Check undated counts, source status and `more`. A reply never dates its parent. Verify
+  publishability separately. No content or author names are copied into the report.
+- **claims** emits the visible preview statements with zero references. The preview can omit
+  relationships. With a relationship property it reads from the beginning of that relationship
+  and emits all visible statements instead. Keep the same revision and release. A delayed index
+  makes absence inconclusive. Confirm namesakes before proposing a correction.
+- **corrections** follows the incoming links to an earlier memo through empty pages.
+  Use `knowledge_memo_read` with each approved memo ID to inspect current wording and confirm the
+  reported version before reuse. New links can arrive without changing the original version.
+
+The last two commands emit one JSON object per page. Require `end: true` and a successful exit.
+A disconnect, a changed selection or an interrupted process leaves no writes. Restart from the
+beginning and replace partial results. Recheck the decision against the latest records.

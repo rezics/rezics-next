@@ -4,6 +4,7 @@ import { Download } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useConversations } from '../conversation-services';
 import type { FicTab } from './browser';
+import { ficImport } from '../studio';
 import { Open } from './choice';
 import { ficLabels as t } from './fic-labels';
 import { readingLocale } from './reading-locale';
@@ -22,17 +23,47 @@ export function FicTransfer({
   webOrigin: string;
   close: () => void;
 }) {
-  const { readFicTab } = useCapture();
+  const { readFicTab, sendToFic } = useCapture();
   const { download } = useConversations();
   const [review, setReview] = useState<FicTab>();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<'requested' | 'failed'>();
+  const [result, setResult] = useState<'requested' | 'failed' | 'blocked' | 'sent'>();
   const turn = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  const destination =
-    webOrigin && webOrigin === import.meta.env.REZICS_WEB_ORIGIN
-      ? webOrigin + '/' + readingLocale + '/collections?view=fic&task=transfer'
-      : undefined;
+  const destination = webOrigin && webOrigin === import.meta.env.REZICS_WEB_ORIGIN ? ficImport : undefined;
+
+  function same(next: FicTab, approved: Reviewed) {
+    return (
+      next.kind === 'ready' &&
+      next.tabId === approved.tabId &&
+      next.windowId === approved.windowId &&
+      next.source === approved.source
+    );
+  }
+
+  async function send(approved: Reviewed) {
+    if (busy || !destination) return;
+    const current = ++turn.current;
+    setBusy(true);
+    setResult(undefined);
+    let changed = false;
+    try {
+      await sendToFic(approved.source, async () => {
+        if (current !== turn.current) return false;
+        changed = !same(await readFicTab(approved.tabId), approved);
+        return !changed && current === turn.current;
+      });
+      if (current === turn.current) setResult('sent');
+    } catch {
+      if (current !== turn.current) return;
+      if (changed) {
+        setReview({ kind: 'changed' });
+        heading.current?.focus();
+      } else setResult('blocked');
+    } finally {
+      if (current === turn.current) setBusy(false);
+    }
+  }
 
   async function check(request: Promise<FicTab>, approved?: Reviewed) {
     const current = ++turn.current;
@@ -45,12 +76,7 @@ export function FicTransfer({
       setReview(next);
       return;
     }
-    if (
-      next.kind !== 'ready' ||
-      next.tabId !== approved.tabId ||
-      next.windowId !== approved.windowId ||
-      next.source !== approved.source
-    ) {
+    if (!same(next, approved)) {
       setReview({ kind: 'changed' });
       heading.current?.focus();
       return;
@@ -101,30 +127,46 @@ export function FicTransfer({
               {review.source}
             </bdi>
           </div>
+          {destination && (
+            <div className="grid gap-2">
+              <small dir="ltr">{destination}</small>
+              <Button
+                type="button"
+                className="ui-control h-auto whitespace-normal"
+                disabled={busy}
+                onClick={() => void send(review)}
+              >
+                {t.send}
+              </Button>
+              {(result === 'blocked' || result === 'sent') && (
+                <p role={result === 'blocked' ? 'alert' : 'status'}>{t[result]}</p>
+              )}
+            </div>
+          )}
           <div className="grid gap-2 border-y py-3">
             <strong dir="ltr">{filename}</strong>
             <p>{t.privateFile}</p>
             <Button
               className="ui-control h-auto whitespace-normal"
               type="button"
+              variant="outline"
               disabled={busy}
               onClick={() => void check(readFicTab(review.tabId), review)}
             >
               <Download aria-hidden />
               {t.download}
             </Button>
-            {result && <p role={result === 'failed' ? 'alert' : 'status'}>{t[result]}</p>}
+            {(result === 'failed' || result === 'requested') && (
+              <p role={result === 'failed' ? 'alert' : 'status'}>{t[result]}</p>
+            )}
           </div>
           <div className="grid gap-2">
             <h2>{t.destination}</h2>
             <p>{t.steps}</p>
             {destination && (
-              <>
-                <small dir="ltr">{destination}</small>
-                <div className="row">
-                  <Open href={destination}>{t.open}</Open>
-                </div>
-              </>
+              <div className="row">
+                <Open href={destination}>{t.open}</Open>
+              </div>
             )}
           </div>
         </>

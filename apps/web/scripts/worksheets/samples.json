@@ -1,0 +1,159 @@
+{
+  "album": {
+    "comparison": "H1,blue then red\nH2,pier",
+    "input": "H1,red then blue\nH2,pier"
+  },
+  "audio": {
+    "input": "A,R4,Vale\nB,R5,Quay"
+  },
+  "bands": {
+    "comparison": "A1,Band-09\nA2,",
+    "input": "A1,Band-09\nA2,Band-17"
+  },
+  "campaign": {
+    "input": "Rope,Ivo,Shop,Ivo\nSalve,Shop,Rin,Shop",
+    "option": "A"
+  },
+  "card": {
+    "input": "A1,K1,W1,On card\nA2,K2,W1,On card\nA3,K2,W2,Spare"
+  },
+  "claims": {
+    "input": "CARD+FOLDER,CARD\nCARD,CARD"
+  },
+  "comets": {
+    "comparison": "N1,B\nN2,B\nN3,A\nN4,D\nN4,A",
+    "input": "N1,A\nN2,B\nN3,\nN4,D\nN5,E"
+  },
+  "credits": {
+    "comparison": "R1,Print,Lea\nR2,Omit,Lee",
+    "input": "R1,Lee\nR2,Lee"
+  },
+  "dates": {
+    "input": "Drift,Club A,2027-03-01,Planned\nDrift,Club B,,Check",
+    "option": "2027-03-04"
+  },
+  "descriptions": {
+    "input": "Fig 1,A ferry crossing a river.\nFig 2,A boat at the pier."
+  },
+  "directions": {
+    "comparison": "A\nC\nB\nD",
+    "input": "A\nB\nC\nD",
+    "option": "complete"
+  },
+  "dispatch": {
+    "input": "Drift,Gallery A,Print,Yes\nDrift,Gallery B,Web,"
+  },
+  "entrances": {
+    "comparison": "A\nC\nB\nD",
+    "input": "A\nB\nC\nD",
+    "option": "complete"
+  },
+  "excerpts": {
+    "input": "The last ferry,Le dernier ferry\nFour,Quatre"
+  },
+  "field": {
+    "input": "2027-04-01,A,Light rain,20 min,0\n2027-04-02,A,Heavy rain,5 min,"
+  },
+  "games": {
+    "input": "Island,3,4,Yes\nGo,2,2,Yes\nBridge,4,4,Yes",
+    "option": "4"
+  },
+  "garden": {
+    "input": "Pea,P1,Cold,T1,2026-04-01,6,0\nPea,P1,Wet,T2,2027-04-01,6,"
+  },
+  "gauge": {
+    "comparison": "S,20\nM,20\nL,20\nXL,20",
+    "input": "S,18\nS,18\nM,20\nL,"
+  },
+  "ink": {
+    "comparison": "May,01,Gold\nMay,02,Blue\nMay,02,Green",
+    "input": "May,01,\nMay,02,\nMay,03,"
+  },
+  "inserts": {
+    "input": "JP2,Present,Missing,Unverified\nUS1,Present,Present,Present"
+  },
+  "kits": {
+    "input": "310-A,Moth,Need\n310-B,Owl,Done",
+    "option": "Fox"
+  },
+  "labels": {
+    "input": "https://example.org/en/room-a\nhttps://example.org/zh/room-a"
+  },
+  "listings": {
+    "comparison": "7,0\n007,1",
+    "input": "007,0\n7,1"
+  },
+  "mosaic": {
+    "input": "West,18,18,12\nEast,12,6,12",
+    "option": "12"
+  },
+  "offers": {
+    "input": "A,Main\nA,Main\nB,Main\nB,Backup"
+  },
+  "orders": {
+    "input": "S1,Main 1,1,1\nS2,Main 2,2,3\nX1,Special,3,2"
+  },
+  "outlets": {
+    "comparison": "B,Venue,04-19",
+    "input": "A,Poster,04-02\nB,Venue,04-12"
+  },
+  "parts": {
+    "input": "First,Alto,01,40–41\nFirst,Alto,02,40–41"
+  },
+  "project": {
+    "input": "Fox M,Sleeve 1,Two ply,4 mm,18,Repeat sleeve,Add two rows"
+  },
+  "proof": {
+    "input": "Rule 12,41,56\nRule 13,42,"
+  },
+  "reprints": {
+    "comparison": "007,Ferry,Green,2\n7,Ferry,Red,2",
+    "input": "007,Ferry,Blue,2\n7,Ferry,Red,1"
+  },
+  "retests": {
+    "comparison": "001,B,Pass\n002,A,Pass\n003,B,Pass\n003,B,Fail",
+    "input": "001,B,Menu issue\n002,B,Audio issue\n003,B,Text issue"
+  },
+  "returns": {
+    "input": "Pier,Rejected,\nCabin,Rejected,2027-03-23"
+  },
+  "searches": {
+    "comparison": "00004,2026-06-03,2026-06-05,North,Checked\n00004,2026-06-10,,North,",
+    "input": "00004,2026-06-03,,North,Checked"
+  },
+  "shows": {
+    "comparison": "Day,CC,Yes\nEvening,Translation,",
+    "input": "Day,CC,Yes\nEvening,CC,Yes"
+  },
+  "sources": {
+    "input": "Room,https://example.org/a,2027-04-02,Revisit\nHall,https://example.org/b,,Revisit",
+    "option": "2027-04-03"
+  },
+  "stock": {
+    "input": "12,7,1,3\n8,5,1,2"
+  },
+  "tape": {
+    "comparison": "7B,01,Canal,2\n7B,02,River,1",
+    "input": "7B,01,River,2\n7B,02,Canal,1"
+  },
+  "tea": {
+    "input": "First,T1,4.5,180,85,60,Light\nSecond,T1,4.5,180,85,90,Full"
+  },
+  "tiles": {
+    "input": "P2,P2\nW1,S1\nS1,"
+  },
+  "tracks": {
+    "comparison": "CD,A,6",
+    "input": "CD,A,5\nCD,B,6"
+  },
+  "words": {
+    "input": "A,40000\nB,40000\nB,"
+  },
+  "years": {
+    "input": "1924,\n,1925"
+  },
+  "zine": {
+    "comparison": "Z1,2,Delivered",
+    "input": "Z1,1,Pending\nZ1,2,Pending"
+  }
+}

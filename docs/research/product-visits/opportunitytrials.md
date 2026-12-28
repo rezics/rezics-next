@@ -109,11 +109,12 @@ Blue still showed the old date. Checking both rows caught the mismatch. The
 download with five selected columns left both private questions out.
 
 1. In the chapter comparison select one Blue chapter against two Gold chapters.
-   In **Review → Reading plan**, switch from the active pair to **All selected (3)**.
+   In **Review → Reading plan**, check **All selected (3)**.
    Choose [Club assignment](../../products/personal/collections.md#plan-a-reading-club)
-   and copy the text. Add Gold's stopping point by hand. Keep private questions off the shared line.
+   and choose the Realm. Keep private questions off the shared line.
 2. Have a manager set two dates in the [group schedule](../../products/community/realms.md#plan-a-reading-in-a-realm).
-   Each meeting takes one edition. Put both stops in its 300-character assignment.
+   Use **Add meeting** for each edition. Verify both stops in each transferred assignment.
+   Add any physical page numbers within the 300-character limit.
    Move only the second date. A downloaded calendar copy can still show the old one.
 3. An eligible second host takes over. Ask two readers, one per edition, to identify the next
    date and the last scene independently without seeing the discussion or asking the first host.

@@ -1,6 +1,9 @@
 import { readingLocale, type ReadingLocale } from './reading-locale';
 
 const en = {
+  send: 'Send link to Fic',
+  sent: 'Review the address in Fic before saving.',
+  blocked: 'Couldn’t send the link. Allow site access or use the file below.',
   title: 'Link for Fic',
   hint: 'Review just the active tab’s address.',
   close: 'Back',
@@ -10,7 +13,7 @@ const en = {
   changed: 'The active tab or address changed. Review the link again.',
   invalid:
     'Open a public story page with a direct HTTPS address of up to 2,048 characters. Avoid private links, queries and fragments.',
-  source: 'Only this address goes in the file',
+  source: 'Only this address will be shared',
   privateFile: 'Anyone with the file can read the link. Delete your download separately.',
   download: 'Download link file',
   requested: 'Download requested. Check your downloads.',
@@ -22,6 +25,9 @@ const en = {
 const labels: Record<ReadingLocale, typeof en> = {
   en,
   'zh-Hans': {
+    send: '将链接发送到 Fic',
+    sent: '请在 Fic 中核对网址再保存。',
+    blocked: '发送失败。请允许访问该网站，或使用下方的文件。',
     title: '同人文链接',
     hint: '仅查看当前标签页的网址。',
     close: '返回',
@@ -30,7 +36,7 @@ const labels: Record<ReadingLocale, typeof en> = {
     unavailable: '请在作品页面从工具栏打开 Connect 后重试。',
     changed: '当前标签页或网址已变更，请重新查看链接。',
     invalid: '请打开有直接 HTTPS 网址的公开作品页面。网址不能超过 2048 个字符，也不能包含私密链接、查询参数或片段。',
-    source: '文件中只会包含这个网址',
+    source: '只传递这个网址',
     privateFile: '拿到文件的人都能看到链接。下载的文件需自行删除。',
     download: '下载链接文件',
     requested: '已请求下载。请查看下载记录。',
@@ -40,6 +46,9 @@ const labels: Record<ReadingLocale, typeof en> = {
     open: '打开 Fic 导入页面',
   },
   'zh-Hant': {
+    send: '將連結傳送至 Fic',
+    sent: '請在 Fic 核對網址再儲存。',
+    blocked: '傳送失敗。請允許存取網站，或使用下方的檔案。',
     title: '同人文連結',
     hint: '只查看目前分頁的網址。',
     close: '返回',
@@ -48,7 +57,7 @@ const labels: Record<ReadingLocale, typeof en> = {
     unavailable: '請在作品頁面從工具列開啟 Connect 後重試。',
     changed: '目前分頁或網址已變更，請重新查看連結。',
     invalid: '請開啟有直接 HTTPS 網址的公開作品頁面。網址不能超過 2048 個字元，也不能含有私人連結、查詢參數或片段。',
-    source: '檔案中只會包含這個網址',
+    source: '只傳送此網址',
     privateFile: '取得檔案的人都能看到連結。下載的檔案需自行刪除。',
     download: '下載連結檔案',
     requested: '已要求下載。請查看下載紀錄。',
@@ -58,6 +67,9 @@ const labels: Record<ReadingLocale, typeof en> = {
     open: '開啟 Fic 匯入頁面',
   },
   ja: {
+    send: 'リンクを Fic に送る',
+    sent: 'Fic でアドレスを確認してから保存してください。',
+    blocked: 'サイトへのアクセスを許可するか、下のファイルをご利用ください。',
     title: 'Fic 用のリンク',
     hint: '今のタブのアドレスだけを確認します。',
     close: '戻る',
@@ -67,7 +79,7 @@ const labels: Record<ReadingLocale, typeof en> = {
     changed: 'タブまたはアドレスが変わりました。リンクを確認し直してください。',
     invalid:
       '公開中の作品に直接つながる 2,048 文字以内の HTTPS アドレスを開いてください。非公開リンク、クエリ、フラグメントは使えません。',
-    source: 'ファイルに含めるのはこのアドレスだけです',
+    source: 'このアドレスだけを送信します',
     privateFile: 'ファイルを持つ人は誰でもリンクを読めます。ダウンロードしたファイルは別途削除してください。',
     download: 'リンクファイルをダウンロード',
     requested: 'ダウンロードを要求しました。ダウンロード履歴をご確認ください。',
@@ -77,6 +89,9 @@ const labels: Record<ReadingLocale, typeof en> = {
     open: 'Fic の読み込み画面を開く',
   },
   ko: {
+    send: 'Fic으로 링크 보내기',
+    sent: 'Fic에서 주소를 확인한 뒤 저장하세요.',
+    blocked: '사이트 액세스를 허용하거나 아래 파일을 사용하세요.',
     title: 'Fic용 링크',
     hint: '현재 탭의 주소만 확인합니다.',
     close: '뒤로',
@@ -86,7 +101,7 @@ const labels: Record<ReadingLocale, typeof en> = {
     changed: '탭이나 주소가 바뀌었습니다. 링크를 다시 확인하세요.',
     invalid:
       '공개 작품 페이지로 직접 연결되는 2,048자 이내의 HTTPS 주소를 여세요. 비공개 링크, 쿼리, 프래그먼트는 사용할 수 없습니다.',
-    source: '파일에는 이 주소만 들어갑니다',
+    source: '이 주소만 전송합니다',
     privateFile: '파일을 가진 사람은 누구나 링크를 읽을 수 있습니다. 다운로드한 파일은 따로 삭제하세요.',
     download: '링크 파일 다운로드',
     requested: '다운로드를 요청했습니다. 다운로드 목록을 확인하세요.',
@@ -96,6 +111,9 @@ const labels: Record<ReadingLocale, typeof en> = {
     open: 'Fic 가져오기 열기',
   },
   de: {
+    send: 'Link an Fic senden',
+    sent: 'Prüfe die Adresse in Fic vor dem Speichern.',
+    blocked: 'Erlaube den Websitezugriff oder verwende die Datei unten.',
     title: 'Link für Fic',
     hint: 'Nur die Adresse des aktiven Tabs prüfen.',
     close: 'Zurück',
@@ -105,7 +123,7 @@ const labels: Record<ReadingLocale, typeof en> = {
     changed: 'Der aktive Tab oder die Adresse hat sich geändert. Prüfe den Link erneut.',
     invalid:
       'Öffne eine öffentliche Geschichte über eine direkte HTTPS-Adresse mit höchstens 2.048 Zeichen. Private Links, Suchparameter und Fragmente sind ausgeschlossen.',
-    source: 'Nur diese Adresse kommt in die Datei',
+    source: 'Nur diese Adresse wird übertragen',
     privateFile: 'Wer die Datei hat, kann den Link lesen. Lösche den Download separat.',
     download: 'Linkdatei herunterladen',
     requested: 'Download angefordert. Prüfe deine Downloads.',
@@ -115,6 +133,9 @@ const labels: Record<ReadingLocale, typeof en> = {
     open: 'Import in Fic öffnen',
   },
   fr: {
+    send: 'Envoyer le lien à Fic',
+    sent: 'Vérifiez le lien dans Fic avant de l’enregistrer.',
+    blocked: 'Autorisez l’accès au site ou utilisez le fichier ci-dessous.',
     title: 'Lien pour Fic',
     hint: 'Vérifier uniquement l’adresse de l’onglet actif.',
     close: 'Retour',
@@ -124,7 +145,7 @@ const labels: Record<ReadingLocale, typeof en> = {
     changed: 'L’onglet actif ou l’adresse a changé. Vérifiez à nouveau le lien.',
     invalid:
       'Ouvrez une page publique du récit via une adresse HTTPS directe de 2 048 caractères maximum, sans lien privé, paramètres de requête ni fragment.',
-    source: 'Le fichier contient uniquement cette adresse',
+    source: 'Seule cette adresse sera transmise',
     privateFile: 'Quiconque possède le fichier peut lire le lien. Supprimez le fichier téléchargé séparément.',
     download: 'Télécharger le fichier du lien',
     requested: 'Téléchargement demandé. Consultez vos téléchargements.',
@@ -134,6 +155,9 @@ const labels: Record<ReadingLocale, typeof en> = {
     open: 'Ouvrir l’import dans Fic',
   },
   es: {
+    send: 'Enviar enlace a Fic',
+    sent: 'Revisa el enlace en Fic antes de guardarlo.',
+    blocked: 'Permite el acceso al sitio o usa el archivo de abajo.',
     title: 'Enlace para Fic',
     hint: 'Revisa solo la dirección de la pestaña activa.',
     close: 'Volver',
@@ -143,7 +167,7 @@ const labels: Record<ReadingLocale, typeof en> = {
     changed: 'La pestaña activa o la dirección ha cambiado. Revisa el enlace de nuevo.',
     invalid:
       'Abre una página pública de la historia con una dirección HTTPS directa de hasta 2048 caracteres. Se excluyen los enlaces privados, los parámetros de consulta y los fragmentos.',
-    source: 'El archivo solo incluye esta dirección',
+    source: 'Solo se enviará esta dirección',
     privateFile: 'Quien tenga el archivo podrá leer el enlace. Elimina la descarga por separado.',
     download: 'Descargar archivo del enlace',
     requested: 'Descarga solicitada. Comprueba tus descargas.',

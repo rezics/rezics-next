@@ -22,6 +22,10 @@ The editor allows 100 routes, 120 characters per route name and 16,000 character
 Hidden notes are excluded from the page until revealed. The files are plain text. Anyone with access
 to the local profile or a complete copy can read them.
 
+For a guide that uses numbered saves, [draft a route note](../../apps/launcher/backups.md#review-an-installation)
+from a known guide reference, actual slot and snapshot ID. Review the private copy before importing it.
+Only the player can confirm the slot.
+
 ## Pause a draft
 
 Switch to **Saves**, **Overview** or another panel of this installation while writing.

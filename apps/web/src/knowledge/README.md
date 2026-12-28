@@ -6,8 +6,13 @@ created, shared and published. The current reader still needs access to the exac
 document. Membership alone cannot supply a head, and saving a draft cannot replace
 a published revision.
 
+For local review after download, [compare visitor links](../../../../examples/opportunities/exports/README.md#check-episode-links)
+or [check a notebook ZIP and compare repeated source exports](../../../../examples/opportunities/exports/README.md#inspect-markdown-before-leaving).
+These commands reuse the Web file readers and need no account.
+
 | When the person wants to… | Web guide | Start in code |
 | --- | --- | --- |
+| Check a private file batch | [Worksheets](../../../../examples/opportunities/worksheets.md) | [File adapter](../../scripts/worksheets.ts) and [operations](../../scripts/worksheets/index.ts) |
 | Write before signing in | [Try Notes](../../../../docs/products/personal/knowledge.md#try-notes-before-signing-in) | [Visitor](memo-visitor.tsx) and [shared editor](memo-composer.tsx) |
 | Write or reopen a private memo | [Capture a memo](writing.md#capture-a-memo) | [Account entry](memo-route.tsx) and [workspace](memo-workspace.tsx) |
 | Resume a named table or open a private file | [Research table](../../../../docs/knowledge/research-table.md) and [account access](../../../../services/kernel/src/content/knowledge-contract.md#named-research-tables) | [Table and board](table/workspace.tsx), [account controls](table-account.ts) and [shared format](../../../../packages/definitions/src/research-table.ts) |

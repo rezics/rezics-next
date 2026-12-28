@@ -373,7 +373,9 @@ Fonts, paper, margins, scale, counters and blank pages depend on the browser and
 For a left-bound book starting on the right, a chapter starting on page four needs one blank
 before it to open on the right. Cancel printing, choose that chapter, check **Blank page before
 chapter** and preview again. Count from the first physical page, including blanks. Check again
-after changing type or print settings. [Worked comparison](../../../../docs/research/product-visits/pageproof.md)
+after changing type or print settings. A [local page check](../../../../examples/opportunities/writing.md#inspect-page-placement)
+can count extracted PDF pages and flag a unique heading on an even page. Check the
+actual proof for missing text or a previous blank. [Worked comparison](../../../../docs/research/product-visits/pageproof.md)
 
 ### Export cost and authority
 
@@ -501,6 +503,19 @@ Changing the editor snapshot, dismissal or loss of the visit retires the compari
 Applying sets only the working body. Like a whole-body paste it starts a new editor undo
 history. One immediate undo restores the previous working state before further edits.
 **Save draft** still checks the expected revision and uses normal conflict recovery.
+
+### Organize feedback from retained copies
+
+The [local command](../../../../examples/opportunities/writing.md#compare-reader-returns)
+compares each return with its own retained original, then uses the current download
+only to [suggest locations](manuscript-review-text.ts). Numbered lines identify
+occurrences within an unchanged copy. Across fingerprints, index the wording in
+each handout once. A second occurrence on either side makes the location ambiguous,
+even if only one matching paragraph remains today. A changed title, empty source or
+protected line gets no candidate. Keep the same chapter and selected descriptions
+under author control. The TXT provides no stable block ID or proof of authorship.
+Each of up to 16 returns takes a linear pass over bounded files. Only the requested
+200 suggestions enter the output table. The author still reviews and edits in Studio.
 
 ## Confirmed erasure
 

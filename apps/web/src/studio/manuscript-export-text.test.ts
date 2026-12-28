@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { inspectChapterStart } from './manuscript-proof-pages';
 import {
   englishManuscriptFormat,
   manuscriptFile,
@@ -62,4 +63,19 @@ test('a preview boundary inside a long paragraph preserves the exact UTF-8 file,
   expect(pages.every((page) => page.isWellFormed() && page.length <= 6000)).toBe(true);
   expect(pages.join('')).toBe(await blob.text());
   expect(pages.join('')).toContain(text);
+});
+
+test('physical page parity includes blank pages but a repeated heading cannot select a break', () => {
+  const title = '14 The crossing';
+  expect(inspectChapterStart('Opening\fFirst\fSecond\f' + title + '\f', title)).toMatchObject({
+    page: 4,
+    pages: 4,
+    action: 'insert blank before chapter',
+  });
+  expect(inspectChapterStart('Opening\fFirst\fSecond\f\f' + title + '\f', title)).toMatchObject({
+    page: 5,
+    pages: 5,
+    action: 'already on right',
+  });
+  expect(inspectChapterStart(title + '\f' + title, title).page).toBeUndefined();
 });

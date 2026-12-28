@@ -192,6 +192,9 @@ locations before sharing. Copy the bibliography, select the preview for manual
 copying or download `bibliography.txt`. The links open current catalogue entries.
 The text records the revisions you saw.
 
+For two recording locations, [generate a listening sheet](../../../examples/opportunities/exports/README.md#make-a-listening-sheet)
+from a saved project. Add the question and check the public links yourself.
+
 ### Cite passages in a document
 
 1. Choose **In text**. Select the passages for one sentence. Check the edition
@@ -445,7 +448,8 @@ list open in Cite.
 The files stay on this device. Cite reconstructs markers from the saved lists.
 It cannot tell which source you meant when you pasted one. Check the revised
 list with **Check & export** before replacing citations and their matching
-bibliography. Check every use of a repeated marker.
+bibliography. Check every use of a repeated marker. With a local text export and
+a trusted checkout, [find all earlier markers affected by changes](../../../examples/opportunities/writing.md#find-markers-and-interview-details).
 
 Writing in Studio? Open the book’s **Chapter drafts** and choose **Find in drafts**
 then **Compare Cite projects**. Choose the same two files there. Under **Before**,

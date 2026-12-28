@@ -252,9 +252,13 @@ If the first line doesn’t match, compare it with the file you sent, including 
 The ID in Studio identifies your open draft. Check the saved version and selected descriptions.
 If the header was edited, ask for the changes on a fresh duplicate of the original download.
 
-A later save ends that comparison. Check an older copy against **Version history →
-Inspect version**. If a suggestion still applies, edit today's text by hand. Avoid restoring
-the entire older draft for one correction. A file cannot tell you who edited it.
+A later save ends that comparison. With a trusted checkout, [compare several returns
+locally](../../../examples/opportunities/writing.md#compare-reader-returns). Give each
+reader a code, their recorded version, the exact outgoing file and their return. Use a
+fresh download of the current chapter for comparison. The result is a separate feedback
+table. Check unresolved rows under **After editing** against **Version history → Inspect
+version**. If a suggestion still applies, edit today's text by hand. A file cannot tell
+you who edited it.
 
 ## Get help with a draft title
 

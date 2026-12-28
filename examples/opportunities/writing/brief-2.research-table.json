@@ -1,0 +1,25 @@
+{
+  "format": "rezics.research-table.v1",
+  "properties": [],
+  "rows": [
+    {
+      "id": 1,
+      "title": "voice",
+      "source": "",
+      "finding": "Partially voiced",
+      "status": "queue",
+      "year": null,
+      "answers": {}
+    },
+    {
+      "id": 2,
+      "title": "time",
+      "source": "",
+      "finding": "Four hours",
+      "status": "queue",
+      "year": null,
+      "answers": {}
+    }
+  ],
+  "nextId": 3
+}

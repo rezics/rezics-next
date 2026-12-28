@@ -3,6 +3,9 @@
 Open a game in **Installed** and choose **Atlas**. Each installation keeps one shortcut on this device.
 Two editions of a game can open different revisions, even when both have the same REZICS Subject.
 
+The [terminal host](../../apps/launcher/backups.md#review-an-installation) can inspect a saved link
+with `read-game-atlas` and the precise instance ID. It leaves the reader closed.
+
 1. Choose **Find atlases for this game** to browse the linked Subject in your browser. Without a
    Subject, **Browse atlases** opens the gallery. You can also start with a link someone shared.
 2. Open the revision you want in the reader. Choose the sheet, time, branch, marker or visible layers

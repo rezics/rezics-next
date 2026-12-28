@@ -380,5 +380,9 @@ export function replaceSource(library: AssetLibrary, source: LibrarySource) {
     relocated,
     changed,
   };
-  return { library: next, changes };
+  // Include every affected project before a caller limits its displayed change examples.
+  const affected = new Set<string>();
+  for (const { before } of changes.changed) for (const project of before.projects) affected.add(project);
+  for (const row of changes.removed) for (const project of row.projects) affected.add(project);
+  return { library: next, changes, affectedProjects: [...affected].sort() };
 }

@@ -34,7 +34,8 @@
         "Revise",
         "Keep",
         "Recheck",
-        "Resolved"
+        "Resolved",
+        "Outside pass"
       ]
     }
   ],
@@ -94,6 +95,24 @@
         "presence": {
           "p1": "missing"
         }
+      }
+    },
+    {
+      "name": "Needs decision or reason",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p4": "missing",
+          "finding": "missing"
+        },
+        "anyMissing": true
       }
     }
   ]

@@ -184,3 +184,27 @@ Use the [agent shop guide](SHOP.md) to review a development Kernel quote, buy wi
 download a verified file and settle or refund an order. It also covers seller listings and credits.
 For a supported ZIP from any reviewed source, [preview a local game pack](../../docs/launcher/game-packs.md)
 with `game-pack.ts` before installing it for Factorio, Mindustry or Terraria.
+
+## Prepare paired listening clips
+
+With FFmpeg installed locally, use the [listening command](listen.ts) for a retake, lesson
+or tape transfer. Give it two authorized WAV or MP3 excerpts, a new private folder, then
+one or more triples of seconds. Each triple gives the start in A, the start in B and the
+duration on each side. Use the same starts for aligned exports. Find new starts after a cut.
+
+```sh
+bun --no-env-file examples/assets/listen.ts first.wav second.mp3 .temp/joins 3,3,2 24.125,22,4
+```
+
+Each numbered WAV plays A, one second of silence and B at normal speed. Loop it in
+[Audio player](../../docs/products/creation/assets.md#repeat-a-phrase). In `review.json`
+each pair keeps its own original times and where B starts in that WAV. `silent` lists
+complete 100 ms windows of digital zero in the converted audio, measured from the start
+of each passage. Either side or both can be silent. Noise can hide a gap. Leave `choice`
+unresolved until you listen, including when neither take works.
+
+Inputs are limited to five decoded minutes and 32 MiB each. Choose up to 32 pairs of
+at most 60 seconds each, 300 seconds total per side, to millisecond precision. FFmpeg
+decodes to stereo 16-bit PCM at 48 kHz. Playback copies omit source metadata. Keep
+the originals for editing, channel inspection, citation and device checks. An interrupted
+write can leave a partial new folder. Retry in a fresh folder.

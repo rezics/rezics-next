@@ -90,3 +90,38 @@ profiles. The host handles validation against the active definition release. A b
 64 MiB per file, 128 MiB total and 1,536 drafts. glTF JSON is limited to 8 MiB. Malformed supported
 headers or excessive structures can reject the batch. Split large selections and resolve dependencies
 again before publication.
+
+## Recheck a delivery
+
+Use a trusted list you prepared, such as `["patterns/A4.pdf","patterns/Letter.pdf"]` in
+`files.json`. This is an alternative to repeated `--file` arguments. It selects only
+those relative paths under the chosen root. Give the smaller model pack its own list
+including every intended sidecar. Files left off the list cannot resolve a reference.
+
+```sh
+bun --no-env-file examples/assets/intake.ts --root "$APPROVED" --manifest files.json \
+  --version 1 --output .temp/approved.json
+bun --no-env-file examples/assets/intake.ts --root "$PROPOSED" --manifest files.json \
+  --version 2 --against .temp/approved.json --fail-on-issues --output .temp/review.json
+bun --no-env-file examples/assets/intake.ts --root "$MODELS" --version 2 \
+  --file original.stl --file correction.stl --compare-stl --output .temp/dimensions.json
+```
+
+The [comparison](../../examples/assets/delivery.ts) captures the file pins from both reports
+using the [project reader](PROJECT.md#capture-a-selection). `comparison.updates` lists
+changed, added and removed paths. `comparison.matches` lists every approved path with
+the same bytes as each proposed file. A swap can have two matches under the wrong names.
+Use the intended list for each run. A named but unreadable or missing input stops intake.
+The manifest and earlier report each have an 8 MiB read limit. For a larger earlier report,
+retain just its `files` field in a JSON object. The files themselves use normal intake bounds.
+
+With `--fail-on-issues`, exit 2 after printing or saving a report means a reference
+issue or a change in the compared selection. Inspect changes before delivery. This
+check cannot detect a wrong design already present in the approved bytes, an
+unsupported asset dependency or an unlisted file added to the delivery later.
+
+For two binary STL files, `stl.dimensions` gives each axis extent in input order.
+`stl.ratios` divides the second by the first for X, Y and Z. A zero reference extent
+gives null. Keep orientation fixed. Verify intended millimetres and printability in
+the supplier's tools. The optional pass reads each vertex once and keeps six extrema
+per model. These local measurements never become catalogue claims.

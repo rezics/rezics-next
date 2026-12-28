@@ -9,6 +9,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { editionReadingFragment } from '../books/reader/book-link';
 import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-navigation';
+import { useMeetingPlan } from '../library/reading-plan';
 import { CalendarDayField } from '../library/calendar-day-field';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -443,6 +444,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
   const { locale } = application;
   const labels = realmClubLabels();
   const format = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }), [locale]);
+  const plan = useMeetingPlan(realmId, subject, locale);
   const detailList = useMemo(() => new Intl.ListFormat(locale), [locale]);
   // Keep removed rows in position but exclude them from validation, dirty checks and delivery.
   const [rows, setRows] = useState(() => schedule.map(meetingDraft));
@@ -504,7 +506,11 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
 
   const locked = busy || result === 'conflict' || result === 'saved' || result === 'denied' || result === 'unavailable';
   const ready = draft.every(
-    (row) => row.date && row.edition && validReadingAssignment(row.reading) && linkFields.every((field) => !row[field].trim() || row.references[field]),
+    (row) =>
+      row.date &&
+      row.edition &&
+      validReadingAssignment(row.reading) &&
+      linkFields.every((field) => !row[field].trim() || row.references[field]),
   );
   const changed =
     draft.length !== schedule.length ||
@@ -560,11 +566,17 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
     setResult(null);
   }
 
-  function add() {
+  function add(edition?: { id: string; label: string }) {
     if (!editable() || full) return;
     const id = crypto.randomUUID();
     if (rows.some((row) => row.id === id)) return;
-    setRows([...rows, { id, date: '', reading: '', edition: null, ...emptyLinks }]);
+    const entry = meetingDraft({
+      id,
+      date: '',
+      reading: edition && plan ? plan.assignment : '',
+      edition: edition ?? null,
+    });
+    setRows([...rows, entry]);
     announce(`${heading}-date-${id}`, m.rm_edit_added());
   }
 
@@ -677,6 +689,38 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         {notice && `${notice} ${draft.length}/${maxReadingMeetings}`}{' '}
         {full && !locked ? m.rm_edit_full({ limit: maxReadingMeetings }) : null}
       </p>
+      {plan && !locked && (
+        <section className="grid min-w-0 gap-2 border-s-2 border-primary/50 ps-3 text-sm">
+          <h3 className="font-medium">{m.subject_compare_chapter_plan_club()}</h3>
+          <p dir="auto" className="wrap-anywhere">
+            {plan.assignment}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {plan.editions.map((edition) => (
+              <Button
+                type="button"
+                variant="outline"
+                key={edition.id}
+                className="ui-control h-auto max-w-full py-2 whitespace-normal"
+                disabled={full}
+                onClick={() => add(edition)}
+              >
+                <span className="wrap-anywhere">
+                  {m.realm_reading_schedule_add()} · <bdi>{edition.label}</bdi>
+                  {(!edition.label ||
+                    plan.editions.some((other) => other.id !== edition.id && other.label === edition.label)) && (
+                    <>
+                      {' '}
+                      · <bdi>{edition.id}</bdi>
+                    </>
+                  )}
+                </span>
+              </Button>
+            ))}
+          </div>
+          {full && <p>{m.rm_edit_full({ limit: maxReadingMeetings })}</p>}
+        </section>
+      )}
       {rows.length > 0 && <p className="text-sm text-muted-foreground">{labels.audience}</p>}
       {entries.map(({ id, date, reading, edition, references, review, ...addresses }) =>
         removed.includes(id) ? (
@@ -828,7 +872,13 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
           </Button>
         ) : (
           <>
-            <Button type="button" variant="outline" className="ui-control" disabled={locked || full} onClick={add}>
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              disabled={locked || full}
+              onClick={() => add()}
+            >
               {m.realm_reading_schedule_add()}
             </Button>
             <Button
