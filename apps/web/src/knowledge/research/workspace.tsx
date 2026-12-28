@@ -25,6 +25,7 @@ import {
   checkVersions,
   duplicate,
   exactSource,
+  pendingSource,
   publicSource,
   researchHref,
   sharedSources,
@@ -35,6 +36,9 @@ import { CitationList } from './citation-list';
 import { reviewedCitations } from './citations';
 import { EvidenceReport } from './report';
 import { researchDraft, researchTextLimits } from './draft';
+import { WorkingCopy } from './working-copy';
+import { workingLabels } from './working-labels';
+import type { WorkingComparison } from './working-file';
 import { SourceLookup } from './lookup';
 import { findingLabels, ResearchSource } from './source';
 
@@ -109,6 +113,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const [conclusion, setConclusion] = useState('');
   const [review, setReview] = useState<{ versions: VersionCheck[]; checkedAt: string } | null>(null);
 
+  const [opening, setOpening] = useState(0);
   const [tracing, setTracing] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
   const visit = useRef(0);
@@ -128,9 +133,10 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const writing = [
     claim,
     conclusion,
-    ...sources.flatMap((row) => [row.comment, row.finding]),
+    ...sources.flatMap((row) => [row.comment, row.finding, row.previousFinding]),
     removed?.source.comment,
     removed?.source.finding,
+    removed?.source.previousFinding,
   ];
   useAuthoringDeparture(writing.some(Boolean), false, JSON.stringify(writing));
   const full = sources.length >= sharedSourceLimit;
@@ -171,13 +177,23 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     setNotice('');
   }
 
+  function resume(comparison: WorkingComparison) {
+    if (busy || !writable) return;
+    change(comparison.sources);
+    setClaim(comparison.claim);
+    setConclusion(comparison.conclusion);
+    setRemoved(null);
+    setSelection([]);
+    setOpening((n) => n + 1);
+    const missing = comparison.sources.findIndex((row) => row.failure);
+    target.current = missing < 0 ? '[data-claim]' : '[data-source="' + (missing + 1) + '"]';
+  }
+
   async function check(rows: Source[], index?: number) {
     const id = ++visit.current;
     const reviewing = index === undefined;
     setBusy(true);
-    const pending: Source[] = rows.map(({ request, comment, finding }, i) =>
-      reviewing || index === i ? { request, comment, ...(finding ? { finding } : {}) } : rows[i]!,
-    );
+    const pending = rows.map((row, i) => (reviewing || index === i ? pendingSource(row) : row));
     change(pending);
     const versions = reviewing ? await checkVersions(rows) : null;
     if (visit.current !== id) return;
@@ -309,6 +325,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   }
 
   function update(i: number, row: Source) {
+    if (row.finding) delete row.previousFinding;
     change(sources.map((item, index) => (index === i ? row : item)));
   }
   function select(i: number, block: string) {
@@ -327,8 +344,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     update(i, { request, document: row.document!, comment: row.comment });
   }
   function remove(index: number) {
-    const { request, comment, finding } = sources[index]!;
-    setRemoved({ source: { request, comment, ...(finding ? { finding } : {}) }, index });
+    setRemoved({ source: pendingSource(sources[index]!), index });
     change(sources.filter((_, i) => i !== index));
     target.current = '[data-undo]';
   }
@@ -371,6 +387,15 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="research" />
+          {writable && !busy && (
+            <WorkingCopy
+              claim={claim}
+              conclusion={conclusion}
+              sources={sources}
+              undoable={!!removed}
+              replace={resume}
+            />
+          )}
           {session.state === 'signed-in' && (
             <a className={knowledgeActionLink + ' text-sm'} href={'/' + locale + '/knowledge?view=notebooks'}>
               {m.rw_knowledge_notebooks()}
@@ -390,6 +415,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             </span>
           </span>
           <Input
+            data-claim
             aria-describedby="research-private"
             value={claim}
             autoComplete="off"
@@ -472,7 +498,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
           >
             {sources.map((source, i) => (
               <ResearchSource
-                key={JSON.stringify([i, source.request.documentId, source.request.revisionId])}
+                key={JSON.stringify([opening, i, source.request.documentId, source.request.revisionId])}
                 number={i + 1}
                 revisionPeers={revisionPeers}
                 sources={sources}
@@ -490,7 +516,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
           </div>
         </div>
       )}
-      {!review && !full && <SourceLookup onAdd={add} busy={busy} comparison={sources} />}
+      {!review && !full && <SourceLookup key={opening} onAdd={add} busy={busy} comparison={sources} />}
       {notice && (
         <p role="alert" data-notice tabIndex={-1}>
           {notice}
@@ -513,9 +539,12 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             return {
               ...row,
               version: review.versions[row.number - 1]!.state,
-              observation: writable
-                ? [source.finding && findingLabels()[source.finding], source.comment.trim()].filter(Boolean).join(' · ')
-                : '',
+              observation:
+                writable && !source.previousFinding
+                  ? [source.finding && findingLabels()[source.finding], source.comment.trim()]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : '',
             };
           })}
           excluded={sources.flatMap((row, i) => (row.failure ? [{ number: i + 1, failure: row.failure }] : []))}
@@ -523,7 +552,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
           conclusion={writable && selected.length === sources.length ? conclusion.trim() : ''}
         />
       )}
-      {writable && !!sources.length && (
+      {writable && (!!sources.length || !!conclusion) && (
         <section className="space-y-2 border-t border-border pt-5">
           {review && <h2 className="font-semibold">{m.research_private()}</h2>}
           {review ? (
@@ -556,6 +585,9 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
         <Button type="button" className={knowledgeControl} disabled={busy} onClick={() => void check(sources)}>
           {m.research_review()}
         </Button>
+      )}
+      {!writable && session.state !== 'unknown' && (
+        <p className="text-sm text-muted-foreground">{workingLabels[locale].access}</p>
       )}
       {session.state === 'signed-out' && (
         <p className="text-sm text-muted-foreground">

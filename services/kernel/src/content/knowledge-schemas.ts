@@ -84,14 +84,19 @@ export const KnowledgePageQuerySchema = t.Object(
   { additionalProperties: false },
 );
 export const KnowledgeBacklinksQuerySchema = t.Object(
-  { ...KnowledgePageQuerySchema.properties, revisionId: UUID, sourceNotebookId: t.Optional(UUID) },
+  {
+    ...KnowledgePageQuerySchema.properties,
+    revisionId: t.Optional(UUID),
+    scope: t.Optional(t.Literal('live')),
+    sourceNotebookId: t.Optional(UUID),
+  },
   { additionalProperties: false },
 );
 const knowledgeBacklinkDigest = t.String({ pattern: '^[0-9a-f]{64}$' });
 export const KnowledgeBacklinksSchema = t.Object(
   {
     target: t.Object(
-      { documentId: UUID, revisionId: UUID, sha256: knowledgeBacklinkDigest },
+      { documentId: UUID, revisionId: UUID, sha256: knowledgeBacklinkDigest, scope: t.Optional(t.Literal('live')) },
       { additionalProperties: false },
     ),
     sourceNotebookId: UUID,

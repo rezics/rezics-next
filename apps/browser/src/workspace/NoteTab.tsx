@@ -2,16 +2,16 @@ import { ListRow } from '@rezics/ui/list-row';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Input } from '@rezics/ui/shadcn/input';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowUpRight, Paperclip, Search, Unlink, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from './common';
 import { SavedTabs } from './SavedTabs';
-import { describeLink, errorText, useLibrary, type Item } from './library';
+import { errorText, useLibrary } from './library';
+import { AddReferences, ReferenceLabel } from './NoteReferences';
+import { checkReferences, noteReferences, referenceText, sameReference, type Reference } from './note-references';
 import {
   hasNoteContent,
   noteDisplay,
@@ -20,50 +20,6 @@ import {
   saveNote,
   type ResearchNote,
 } from './note-library';
-
-function AddReferences({ items, add, close }: { items: Item[]; add: (ids: string[]) => void; close: () => void }) {
-  const [query, search] = useState('');
-  const [picked, pick] = useState<string[]>([]);
-  const needle = query.trim().toLowerCase();
-  const results = items.filter((item) => (item.name + ' ' + describeLink(item)).toLowerCase().includes(needle));
-  const removed = picked.some((id) => !items.some((item) => item.id === id));
-  return (
-    <Dialog
-      title="Add references"
-      label={picked.length ? 'Add (' + picked.length + ')' : 'Add'}
-      disabled={!picked.length || removed}
-      close={close}
-      save={async () => add(picked)}
-    >
-      <Input
-        type="search"
-        autoComplete="off"
-        aria-label="Find saved links"
-        placeholder="Find saved links"
-        value={query}
-        onChange={(event) => search(event.target.value)}
-      />
-      <div className="source-links">
-        {results.map((item) => (
-          <Label key={item.id} className="grid min-w-0 leading-snug">
-            <Checkbox
-              checked={picked.includes(item.id)}
-              onCheckedChange={(checked) =>
-                pick(checked ? [...picked, item.id] : picked.filter((id) => id !== item.id))
-              }
-            />
-            <span className="grid min-w-0 gap-1">
-              <bdi>{item.name}</bdi>
-              <small dir="ltr">{describeLink(item)}</small>
-            </span>
-          </Label>
-        ))}
-        {!results.length && <p>No saved links match this search.</p>}
-      </div>
-      {removed && <p role="alert">A selected link was removed. Close and choose again.</p>}
-    </Dialog>
-  );
-}
 
 type Draft = { spaceId: string; original: ResearchNote; value: ResearchNote };
 
@@ -74,7 +30,10 @@ export function NoteTab({ id }: { id: string }) {
   const [draft, edit] = useState<Draft>();
   const [pending, setPending] = useState(false);
   const [failure, report] = useState('');
-  const [dialog, show] = useState<'add' | 'discard' | 'find'>();
+  const [openFailure, setOpenFailure] = useState<{ id: string; message: string }>();
+  const [dialog, show] = useState<'add' | 'discard' | 'find' | Reference>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const openError = useRef<HTMLParagraphElement>(null);
   const space = library?.spaces.find((s) =>
     draft ? s.id === draft.spaceId : s.notes?.some((note) => note.id === noteId),
   );
@@ -86,8 +45,19 @@ export function NoteTab({ id }: { id: string }) {
   const dirty = !!draft;
   const empty = note && !hasNoteContent(note);
   const canSave = !!draft && !!space && !pending && !empty;
-  const links = new Map(space?.items.map((item) => [item.id, item]));
-  const available = space?.items.filter((item) => !note?.references.includes(item.id)) ?? [];
+  const links = useMemo(() => noteReferences(space, note?.references), [space, note?.references]);
+  const available = useMemo(() => {
+    const attached = new Set(note?.references);
+    return [...links.values()].filter((link) => link.item && !attached.has(link.id));
+  }, [links, note?.references]);
+
+  const changedReference =
+    typeof dialog === 'object' &&
+    (!note?.references.includes(dialog.id) || !sameReference(dialog, links.get(dialog.id)));
+
+  useEffect(() => {
+    if (openFailure) openError.current?.scrollIntoView({ block: 'nearest' });
+  }, [openFailure]);
 
   useEffect(() => {
     if (dialog === 'find' && (!space || active?.id !== space.id)) show(undefined);
@@ -259,7 +229,9 @@ export function NoteTab({ id }: { id: string }) {
           </section>
           <section className="min-w-0" aria-label="References">
             <div className="section-head">
-              <h2>References</h2>
+              <h2 tabIndex={-1} ref={heading}>
+                References
+              </h2>
               {available.length > 0 && (
                 <Button variant="outline" className="ui-control" disabled={pending} onClick={() => show('add')}>
                   <Paperclip /> Add links
@@ -275,33 +247,29 @@ export function NoteTab({ id }: { id: string }) {
             )}
             <ul className="rows">
               {note.references.map((linkId) => {
-                const item = links.get(linkId);
+                const link = links.get(linkId)!;
                 return (
-                  <ListRow key={linkId}>
-                    {space && item ? (
+                  <ListRow key={linkId} className="flex-wrap">
+                    {space && link.item ? (
                       <Button
                         variant="ghost"
                         className="row-main"
+                        aria-label={'Open ' + referenceText(link)}
                         onClick={async () => {
-                          report('');
+                          setOpenFailure(undefined);
                           try {
-                            await openReference(space.id, item);
+                            await openReference(space.id, link);
                           } catch (e) {
-                            report(errorText(e));
+                            setOpenFailure({ id: linkId, message: errorText(e) });
                           }
                         }}
                       >
-                        <span className="row-label">
-                          <bdi>{item.name}</bdi>
-                          <small dir="ltr" className="destination">
-                            {describeLink(item)}
-                          </small>
-                        </span>
+                        <ReferenceLabel link={link} />
                         <ArrowUpRight className="ms-auto" />
                       </Button>
                     ) : (
-                      <span className="flex flex-1 items-center gap-2 px-2 text-muted-foreground">
-                        <Unlink className="size-4" /> Removed link
+                      <span className="flex min-w-0 flex-1 items-center gap-2 px-2 text-muted-foreground">
+                        <Unlink className="size-4 shrink-0" /> <ReferenceLabel link={link} />
                       </span>
                     )}
                     {space && (
@@ -310,11 +278,16 @@ export function NoteTab({ id }: { id: string }) {
                         size="icon-sm"
                         className="ui-touch-target"
                         disabled={pending}
-                        aria-label={'Detach ' + (item?.name ?? 'removed link')}
-                        onClick={() => change({ references: note.references.filter((id) => id !== linkId) })}
+                        aria-label={'Detach ' + referenceText(link)}
+                        onClick={() => show(link)}
                       >
                         <X />
                       </Button>
+                    )}
+                    {openFailure?.id === linkId && (
+                      <p role="alert" className="basis-full px-2 pb-2" ref={openError}>
+                        {openFailure.message}
+                      </p>
                     )}
                   </ListRow>
                 );
@@ -324,12 +297,40 @@ export function NoteTab({ id }: { id: string }) {
           {dialog === 'find' && space && active?.id === space.id && (
             <SavedTabs space={space} close={() => show(undefined)} />
           )}
-          {dialog === 'add' && (
+          {dialog === 'add' && space && (
             <AddReferences
-              items={available}
-              close={() => show(undefined)}
-              add={(ids) => change({ references: [...note.references, ...ids] })}
+              spaceId={space.id}
+              links={links}
+              available={available}
+              close={() => {
+                show(undefined);
+                if (!available.length) heading.current?.focus();
+              }}
+              add={(ids) => change({ references: [...new Set([...note.references, ...ids])] })}
             />
+          )}
+          {typeof dialog === 'object' && space && (
+            <Dialog
+              title="Detach reference?"
+              label="Detach"
+              close={() => {
+                show(undefined);
+                if (!note.references.includes(dialog.id)) heading.current?.focus();
+              }}
+              disabled={changedReference}
+              save={async () => {
+                await checkReferences(space.id, [dialog]);
+                setOpenFailure(undefined);
+                change({ references: note.references.filter((id) => id !== dialog.id) });
+              }}
+            >
+              <ReferenceLabel link={dialog} />
+              {changedReference ? (
+                <p role="alert">This reference changed. Close and check the note again.</p>
+              ) : (
+                <p>Remove this reference from the draft? Saved links stay in the workspace.</p>
+              )}
+            </Dialog>
           )}
         </div>
       )}

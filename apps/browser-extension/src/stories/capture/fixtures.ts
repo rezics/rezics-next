@@ -288,3 +288,8 @@ export const searchSets = [
   { name: 'Jetty survey', key: 'jetty survey', revision: '4', ids: [log.id, saved[2]!.id] },
   ...interrupted,
 ];
+
+export const weeklyHighlights: SavedClip[] = [
+  { ...log, id: 'jetty', captured: '2026-08-10T11:27:00Z', site: 'Coast survey', author: 'Mina Park' },
+  ...highlighted,
+];

@@ -67,7 +67,8 @@ import { CloudWorkspace } from './cloud-workspace';
 import type { OfferRepair } from '../shared/agent-cloud';
 import { forCloudAccount } from '../shared/cloud';
 import { LauncherMode, useDeviceAccount, useDeviceAccountName, useOfflineMode } from './launcher-mode';
-import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
+import { OverlayControls, OverlayPreferencePanel, useOverlayStatus } from './overlay-controls';
+import { LinkFailure, SessionLinks } from './session-links';
 import { InstallHandoff } from './package-install-review';
 import { OpenSourceGames, Packages } from './packages';
 import { ReleaseActivation } from './release-activation';
@@ -288,7 +289,9 @@ function Launcher({ account }: { account: ReactNode }) {
   const runningTasks = activePreparations.length + hub.count;
   const attention = hub.needsAttention;
   const [session, setSession] = useState<Session | null>(null);
-  const sessionAction = useAction();
+  const overlay = useOverlayStatus(api, session?.sessionId);
+  const failedLink =
+    session && overlay?.failedLink?.sessionId === session.sessionId ? overlay.failedLink.destination : undefined;
   const libraryAction = useAction();
   useEffect(() => {
     let active = true;
@@ -498,6 +501,21 @@ function Launcher({ account }: { account: ReactNode }) {
             <Settings2 aria-hidden="true" />
           </Button>
         </div>
+        {failedLink && !railOpen && (
+          <div className="show-session-links" role="alert">
+            <Button
+              variant="ghost"
+              aria-controls="library-rail"
+              onClick={() => {
+                flushSync(() => setRailOpen(true));
+                document.getElementById('game-link-failure')?.focus();
+              }}
+            >
+              <LinkFailure destination={failedLink} />
+              Show active game
+            </Button>
+          </div>
+        )}
       </header>
       <aside className="rail" id="library-rail">
         {!gameShelf ? (
@@ -567,20 +585,16 @@ function Launcher({ account }: { account: ReactNode }) {
             <strong>{session.title}</strong>
             <LifetimeStatus key={`tracking-${session.sessionId}`} session={session} api={api} />
             {session.pid > 0 && !session.protection && (
-              <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />
+              <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} status={overlay} />
             )}
-            {!offline &&
-              session.destinations.map((target) => (
-                <Button
-                  key={target.id}
-                  variant="ghost"
-                  disabled={sessionAction.pending}
-                  onClick={() => void sessionAction.run(() => api.openDestination(session.sessionId, target.id))}
-                >
-                  {target.label}
-                </Button>
-              ))}
-            <Failure error={sessionAction.error} />
+            <SessionLinks
+              key={`links-${session.sessionId}`}
+              api={api}
+              session={session}
+              failed={failedLink}
+              offline={offline}
+              railOpen={railOpen}
+            />
           </section>
         )}
         {account}

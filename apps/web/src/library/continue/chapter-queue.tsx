@@ -9,7 +9,7 @@ import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { languageName } from '../../subject/language';
-import { chapterMarks, type ChapterMarks } from './chapter-marks';
+import { chapterMarks, chapterMarkScope, type ChapterMarks } from './chapter-marks';
 import { readChapterWindow, type ChapterWindow, type QueueChapter } from './chapter-queue-read';
 import type { AvailableChapter } from './hosted-checkpoint-comparison';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointItem } from './hosted-checkpoint-source';
@@ -113,7 +113,7 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
   const [marks, setMarks] = useState<ChapterMarks | null>(null);
   const [writing, setWriting] = useState(false);
   const active = useRef<AbortController | null>(null);
-  const scope = [viewer, subjectId, item.catalogueId, language ?? ''];
+  const scope = chapterMarkScope(viewer, subjectId, item.catalogueId, language);
   const chapters = (page: Extract<ChapterWindow, { state: 'ready' }>) => [
     page.saved,
     ...page.items.filter((row): row is QueueChapter => !!row),
@@ -199,7 +199,7 @@ function Work({ item, locale, owner, openChapter, bookHref, clue }: Props & { it
     const signal = active.current?.signal;
     if (!signal || signal.aborted || !owner.current() || writing || result?.state !== 'ready') return;
     setWriting(true);
-    const next = await chapterMarks(scope, chapters(result), signal, { chapter, read });
+    const next = await chapterMarks(scope, chapters(result), signal, { chapter, read, current: owner.current });
     if (signal.aborted || !owner.current()) return;
     setMarks(next);
     setWriting(false);

@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListFilter, Pin, Search, X } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListChecks, ListFilter, Pin, Search, X } from 'lucide-react';
+import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ToolbarButton } from '@rezics/ui/toolbar';
@@ -78,7 +79,12 @@ export function MemoFinder({
         : filters.until
           ? m.notes_workspace_through() + ' ' + day(filters.until, -1)
           : '';
-  const active = !!(filters.q || filters.tag || dates || filters.pinned || oldest);
+  const criteria = [filters.q, filters.tag, dates, filters.pinned, filters.tasks, oldest].filter(Boolean).length;
+  const tasks = {
+    open: m.notes_tasks_open(),
+    done: m.notes_tasks_done(),
+    any: m.notes_tasks_any(),
+  };
   const close = () => {
     setError('');
     setExpanded(false);
@@ -118,6 +124,7 @@ export function MemoFinder({
       ...(from ? { from: midnight(from) } : {}),
       ...(to ? { until: midnight(to, true) } : {}),
       ...(filters.pinned ? { pinned: true } : {}),
+      ...(filters.tasks ? { tasks: filters.tasks } : {}),
       ...(oldest ? { order: 'oldest' } : {}),
     });
   };
@@ -159,11 +166,11 @@ export function MemoFinder({
         </div>
       )}
       {!journal && (
-        <div className="flex flex-wrap items-center gap-x-1">
+        <div className="@container/criteria flex flex-wrap items-center gap-x-0.5">
           <ToolbarButton
             variant={filters.pinned ? 'secondary' : 'ghost'}
             aria-pressed={!!filters.pinned}
-            className="px-1.5"
+            className="px-1"
             onClick={() => {
               const { pinned, ...rest } = filters;
               apply(pinned ? rest : { ...rest, pinned: true });
@@ -171,11 +178,42 @@ export function MemoFinder({
             label={m.notes_workspace_pinned()}
             icon={<Pin className={filters.pinned ? 'size-4 fill-current' : 'size-4'} />}
           />
+          <Menu
+            title={m.notes_tasks_title()}
+            trigger={
+              <ToolbarButton
+                className="px-1"
+                variant={filters.tasks ? 'secondary' : 'ghost'}
+                icon={<ListChecks className="size-4" />}
+                label={m.notes_tasks_title()}
+                disclosure
+              />
+            }
+            entries={[
+              {
+                type: 'radio',
+                label: m.notes_tasks_title(),
+                value: filters.tasks ?? 'all',
+                options: [
+                  { value: 'all', label: m.notes_tasks_all() },
+                  { value: 'open', label: tasks.open },
+                  { value: 'done', label: tasks.done },
+                  { value: 'any', label: tasks.any },
+                ],
+                onValueChange(value) {
+                  if (!current()) return;
+                  const { tasks: _, ...rest } = filters;
+                  if (value === 'all') apply(rest);
+                  else if (value === 'open' || value === 'done' || value === 'any') apply({ ...rest, tasks: value });
+                },
+              },
+            ]}
+          />
           <ToolbarButton
             ref={toggle}
             variant={expanded || filters.tag || dates ? 'secondary' : 'ghost'}
             aria-expanded={expanded}
-            className="px-1.5"
+            className="px-1"
             onClick={() => {
               if (expanded) return close();
               setTagInput(filters.tag ?? '');
@@ -185,7 +223,8 @@ export function MemoFinder({
             label={m.search_filters()}
           />
           <ToolbarButton
-            className="ms-auto px-1.5"
+            className="ms-auto px-1 @max-[22rem]/criteria:min-w-10 @max-[22rem]/criteria:[&>span:last-child]:sr-only"
+            title={oldest ? m.library_sort_oldest() : m.library_sort_newest()}
             variant="ghost"
             onClick={() => {
               const { order, ...rest } = filters;
@@ -266,12 +305,13 @@ export function MemoFinder({
           </div>
         </div>
       )}
-      {active && (
+      {criteria > 0 && (
         <div className="flex flex-wrap items-center gap-1 px-1 text-sm">
+          {filters.tasks && <FilterChip label={tasks[filters.tasks]} clear={() => clear(['tasks'])} />}
           {filters.tag && <FilterChip label={'#' + filters.tag} clear={() => clear(['tag'])} />}
           {filters.q && <FilterChip label={filters.q} clear={() => clear(['q'])} />}
           {dates && <FilterChip label={dates} clear={() => clear(['from', 'until'])} />}
-          {[filters.q, filters.tag, dates, filters.pinned, oldest].filter(Boolean).length > 1 && (
+          {criteria > 1 && (
             <Button type="button" variant="ghost" className={knowledgeControl} onClick={() => clear()}>
               <X aria-hidden />
               {m.refinement_clear()}

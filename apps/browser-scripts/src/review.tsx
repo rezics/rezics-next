@@ -315,7 +315,7 @@ export function Review({
       <div className="source">
         <ActionBar label={release.name} context={<h3>{previous ? `Changes from ${previous.version}` : 'Source'}</h3>}>
           <div className="tools">
-            <Button size="sm" className="ui-control-sm" variant="ghost" onClick={() => edit(release)}>
+            <Button size="sm" className="ui-control-sm" variant="ghost" disabled={busy} onClick={() => edit(release)}>
               <Pencil />
               {bundled ? 'Make a copy' : 'Edit'}
             </Button>

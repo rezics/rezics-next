@@ -24,6 +24,10 @@ Review the manager, permission changes and in-page SDK controls in the shared
   full-list lookups with one grouping pass and at most two numeric selections per group. No source scan,
   network read or paging. Render one source and limit line diff work. Beyond that budget show both files.
   Editing a draft changes no installed source. Removing a local release requires uninstalling it first.
+- The [draft](../../docs/products/applications/scripts.md#keep-or-discard-a-draft) belongs to the manager tab.
+  Compare against the text the author opened, including the local changes made by **Make a copy**.
+  Keep the release key and original source together so a changed file cannot silently replace a draft.
+  See [when to ask before switching files](../../docs/research/product-visits/draftreset.md).
 - One durable entry per installation under the catalogue binds its exact release, selected hosts and
   enabled state. Permissions are shared only at Chrome's host boundary. Revocation removes the site's
   registration for that script and releases the Chrome grant after the last installation lets it go.

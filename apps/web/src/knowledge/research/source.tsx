@@ -14,6 +14,8 @@ import { knowledgeExactHref, type KnowledgePublicDocument } from '../public-read
 import { SelectedConnections } from './citation-context';
 import { VersionTrail, type VersionProps } from './versions';
 import { researchTextLimits, type Finding } from './draft';
+import { workingLabels } from './working-labels';
+import { getLocale } from '../../paraglide/runtime.js';
 import { exactSource, passages, sourceHref } from './evidence';
 
 export function findingLabels(): Record<Finding, string> {
@@ -181,6 +183,8 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
           .join(' … ')
       : '');
   const labels = findingLabels();
+  const copy = workingLabels[getLocale()];
+  const previous = source.previousFinding ?? (source.failure ? finding : undefined);
   return (
     <article
       tabIndex={-1}
@@ -227,6 +231,13 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
           <p className="text-sm">
             {source.failure === 'missing' ? m.research_missing() : m.knowledge_reference_pasteUnavailable()}
           </p>
+          {writable && request.citation?.publicationId && (
+            <KnowledgeDetails label={m.knowledge_reference_exact()}>
+              <p dir="ltr" className="select-all font-mono text-xs">
+                {sourceHref(request)}
+              </p>
+            </KnowledgeDetails>
+          )}
           <Button type="button" variant="outline" className={knowledgeControl} onClick={onRetry}>
             {m.knowledge_retry()}
           </Button>
@@ -272,10 +283,18 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
           {!review && onAdd && <CitedSources add={onAdd} document={document} locale={request.locale} />}
         </>
       )}
+      {writable && previous && (
+        <div className="space-y-1 text-sm">
+          <p className="font-medium">
+            {copy.previous} · {labels[previous]}
+          </p>
+          {document && <p>{copy.reassess}</p>}
+        </div>
+      )}
       {writable &&
         (review ? (
           <div className="space-y-1">
-            {finding && <p className="font-semibold">{labels[finding]}</p>}
+            {finding && !previous && <p className="font-semibold">{labels[finding]}</p>}
             {comment && (
               <p dir="auto" className="whitespace-pre-wrap">
                 {comment}

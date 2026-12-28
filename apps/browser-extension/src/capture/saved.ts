@@ -30,7 +30,7 @@ export interface ResearchSet {
 }
 
 export interface Entry {
-  highlight?: { start: number; label: string; note: string; revision: number };
+  highlight?: { start: number; end: number; exact: string; label: string; note: string; revision: number };
   highlightCount?: number;
   matchedNote: boolean;
   reading?: ReadingPlace;
@@ -253,7 +253,14 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
         tags: '',
         matchedNote: false,
         passage: snippet(quote, term),
-        highlight: { start: mark.start, label, note: snippet(mark.note, term, 90), revision: item.revision },
+        highlight: {
+          start: mark.start,
+          end: mark.end,
+          exact: quote,
+          label,
+          note: snippet(mark.note, term, 90),
+          revision: item.revision,
+        },
       });
       if (results.length > clipPageSize) break;
     }

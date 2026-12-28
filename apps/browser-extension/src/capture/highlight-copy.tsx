@@ -3,16 +3,8 @@ import { ArrowDown, ArrowLeft } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check } from '../controls';
 import { ExportPreview } from './export';
-import { excerpt, location, savedText } from './highlights';
+import { excerpt, location, savedText, highlightMarkdown } from './highlights';
 import type { SavedClip } from './saved';
-
-// An indented Markdown code block keeps both captured syntax and typed notes literal.
-function block(text: string) {
-  return text
-    .split(/\r\n?|\n/)
-    .map((line) => '    ' + line)
-    .join('\n');
-}
 
 export function HighlightCopy({
   item,
@@ -32,11 +24,13 @@ export function HighlightCopy({
   const marks = item.highlights!;
   const lines = marks
     .filter(({ start }) => chosen.has(start))
-    .map((mark) => {
-      const heading = '## ' + location(parts, mark.start).label;
-      const note = chosen.get(mark.start) ? '\n\nMy annotation\n\n' + block(mark.note) : '';
-      return heading + '\n\n' + block(excerpt(text, mark)) + note;
-    });
+    .map((mark) =>
+      highlightMarkdown(
+        location(parts, mark.start).label,
+        excerpt(text, mark),
+        chosen.get(mark.start) ? mark.note : '',
+      ),
+    );
   const source = {
     clip: { ...item, markdown: lines.join('\n\n') },
     include: { url, body: true, note: false },

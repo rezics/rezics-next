@@ -3,6 +3,7 @@ import { nativeQueryValues } from '../database/native-source-query.ts';
 import owned from './knowledge-memo-purge-owned.sql';
 import remaining from './knowledge-memo-purge-remaining.sql';
 import start from './knowledge-memo-purge-start.sql';
+import relations from './knowledge-memo-purge-relations.sql';
 import revisions from './knowledge-memo-purge-revisions.sql';
 import finish from './knowledge-memo-purge-finish.sql';
 
@@ -21,6 +22,9 @@ export async function drainLockedKnowledgeMemos(
   const size = Math.min(PAGE, limit - found);
   const removed = await tx.query(revisions.sql, nativeQueryValues(revisions, { ...input, size }));
   found += removed.rowCount ?? 0;
+  if (found === limit) return { found, finished: 0 };
+  const edges = await tx.query(relations.sql, nativeQueryValues(relations, { ...input, size: limit - found }));
+  found += edges.rowCount ?? 0;
   if (found === limit) return { found, finished: 0 };
   // Probe child absence in a later statement, including on retry of an already detached head.
   const ids = input.ids.slice(0, limit - found);

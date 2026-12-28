@@ -81,6 +81,18 @@ export const Recent: Story = {
   },
   render: screen('recent'),
 };
+export const Checklists: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          'Compare two North bank reports with identical words. Save the unchecked child under Count the nests. Filter unfinished tasks by Estuary to reach the South bank after 128 plain notes. The Workshop example contains only text.',
+      },
+    },
+  },
+  render: screen('checklists'),
+};
 export const TagFinder: Story = {
   parameters: {
     docs: {
