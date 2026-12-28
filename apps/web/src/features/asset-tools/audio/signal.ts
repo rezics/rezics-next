@@ -1,5 +1,5 @@
 export type Region = { start: number; end: number };
-export type Track = { samples: AudioBuffer; waves: string[]; peak: number };
+export type Track = { samples: AudioBuffer; waves: string[]; peak: number; differentPairs: number | undefined };
 
 export function selection(first: number, last: number, duration: number): Region {
   const start = Math.max(0, Math.min(duration, first, last));
@@ -11,9 +11,10 @@ export function selection(first: number, last: number, duration: number): Region
 }
 
 /** Bin extrema per channel. A single transient remains visible even at the longest time scale. */
-export function waveform(samples: Float32Array) {
+export function waveform(samples: Float32Array, left?: Float32Array) {
   const count = Math.min(samples.length, 1200);
   let path = '',
+    differentPairs = 0,
     peak = 0;
   for (let i = 0; i < count; i++) {
     const start = Math.floor((i * samples.length) / count);
@@ -22,6 +23,9 @@ export function waveform(samples: Float32Array) {
       high = 0;
     for (let j = start; j < end; j++) {
       const sample = samples[j]!;
+      if (!Number.isFinite(sample)) throw new RangeError();
+      // Equal bin extrema can hide a difference as small as one decoded sample.
+      if (left && sample !== left[j]) differentPairs++;
       if (sample < low) low = sample;
       if (sample > high) high = sample;
     }
@@ -30,7 +34,7 @@ export function waveform(samples: Float32Array) {
       lower = 50 - Math.round(47 * Math.max(-1, low));
     path += 'M' + Math.floor(((i + 0.5) * 1200) / count) + ' ' + upper + 'V' + Math.max(upper + 1, lower);
   }
-  return { path, peak };
+  return { path, peak, differentPairs: left ? differentPairs : undefined };
 }
 
 const frequency = 48_000;
@@ -119,6 +123,13 @@ export async function readTrack(file: File | null, signal: AbortSignal): Promise
   const samples = bytes ? await context.decodeAudioData(bytes) : demo(context);
   signal.throwIfAborted();
   if (!samples.length || samples.duration > 300 || samples.numberOfChannels > 2) throw new RangeError();
-  const channels = Array.from({ length: samples.numberOfChannels }, (_, i) => waveform(samples.getChannelData(i)));
-  return { samples, waves: channels.map((item) => item.path), peak: Math.max(...channels.map((item) => item.peak)) };
+  const left = samples.getChannelData(0);
+  const channels = [waveform(left)];
+  if (samples.numberOfChannels === 2) channels.push(waveform(samples.getChannelData(1), left));
+  return {
+    samples,
+    waves: channels.map((item) => item.path),
+    peak: Math.max(...channels.map((item) => item.peak)),
+    differentPairs: channels[1]?.differentPairs,
+  };
 }
