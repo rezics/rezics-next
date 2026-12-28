@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { cn } from '@rezics/ui/utils';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowRight, ArrowUpRight, CircleHelp, LockKeyhole } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, CircleHelp, LockKeyhole } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CopyLink } from '../media/copy-link';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
