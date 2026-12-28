@@ -317,15 +317,7 @@ function PackageChoice({
                   className={row.target ? 'pt-1' : 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3'}
                 >
                   <dt className="py-1 text-muted-foreground">{label}</dt>
-                  <dd
-                    className={
-                      row.target
-                        ? 'flex flex-wrap items-center justify-between gap-x-3'
-                        : index === 0
-                          ? 'font-semibold'
-                          : ''
-                    }
-                  >
+                  <dd className={row.target ? 'grid min-w-0' : index === 0 ? 'font-semibold' : ''}>
                     {row.target && fact && (
                       <PrerequisiteLink
                         ref={row === active ? dependency : undefined}
@@ -354,7 +346,7 @@ function PackageChoice({
                         variant="link"
                         className={
                           row.target
-                            ? 'h-auto min-h-10 rounded-md px-0'
+                            ? 'h-auto min-h-10 w-full justify-between rounded-md px-0'
                             : 'h-auto min-h-9 w-full justify-between rounded-md px-0 text-start font-[inherit] whitespace-normal'
                         }
                         aria-label={title + ' · ' + m.release_fidelity_sources({}, o)}

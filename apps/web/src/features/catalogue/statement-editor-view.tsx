@@ -1624,10 +1624,10 @@ export function StatementFields({
           >
             {m.correction_add_reference({}, o)}
           </Button>
-          {allowUrl && readReports && (
-            <ReportedSourceCitation locale={locale} read={readReports} references={draft.references} cite={citeUrl} />
-          )}
         </div>
+        {allowUrl && readReports && (
+          <ReportedSourceCitation locale={locale} read={readReports} references={draft.references} cite={citeUrl} />
+        )}
       </section>
     </>
   );

@@ -15,7 +15,6 @@ import { useEditionFilters } from '../../edition-filters';
 import { WorkReleaseComparison } from './comparison';
 import { action } from './controls';
 import { EditionInspection, type EditionSelection } from './edition';
-import { GameEvidence } from './evidence';
 import { GameDestination, type GameDestinations } from './presentation';
 import type { useEditionWindow } from './window';
 
@@ -117,15 +116,6 @@ function ReleaseRows({
                 (candidate) => candidate.subject === row.subject && candidate.membership.id === row.statement,
               )
             : undefined;
-        const related = Object.fromEntries(
-          Object.entries(row.related ?? {}).map(([key, item]) => [
-            key,
-            {
-              type: item.type,
-              labels: item.label ? { [item.label.language]: item.label.value } : {},
-            },
-          ]),
-        );
         const destination =
           summary && title?.value && statement && summary.id === row.subject && page.editionTypes.includes(summary.type)
             ? subjectHref({ id: summary.id, label: title.value }, locale)
@@ -175,46 +165,40 @@ function ReleaseRows({
                   {m.subject_requirements({}, o)}
                 </GameDestination>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-expanded={!!inspection}
-                aria-controls={inspection ? inspectionId : undefined}
-                className="ui-control-sm justify-start text-start"
-                onClick={(event) => {
-                  if (!current()) return;
-                  setSelected(
-                    inspection
-                      ? undefined
-                      : {
-                          page,
-                          row,
-                          opener: event.currentTarget,
-                          keyboard: event.detail === 0,
-                        },
-                  );
-                }}
-              >
-                {m.game_reader_inspect({}, o)}
-              </Button>
             </div>
-            {inspection && (
-              <EditionInspection
-                panelId={inspectionId}
-                selection={inspection}
-                page={page}
-                locale={locale}
-                current={current}
-                link={Link}
-                close={() => setSelected(undefined)}
-              />
-            )}
-            {inspection ? null : statement ? (
-              <GameEvidence statement={statement} page={page} related={related} locale={locale} link={Link} />
-            ) : (
-              <p>{m.game_reader_assertion_unavailable({}, o)}</p>
-            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-expanded={!!inspection}
+              aria-controls={inspection ? inspectionId : undefined}
+              className="ui-control-sm w-full justify-start text-start"
+              onClick={(event) => {
+                if (!current()) return;
+                setSelected(
+                  inspection
+                    ? undefined
+                    : {
+                        page,
+                        row,
+                        opener: event.currentTarget,
+                        keyboard: event.detail === 0,
+                      },
+                );
+              }}
+            >
+              {m.game_reader_inspect({}, o)}
+            </Button>
+            <EditionInspection
+              panelId={inspectionId}
+              row={row}
+              selection={inspection}
+              page={page}
+              locale={locale}
+              current={current}
+              link={Link}
+              close={() => setSelected(undefined)}
+            />
           </>
         );
         return (

@@ -231,11 +231,14 @@ const meta = {
     };
     await focusTarget(titleLink);
     await focusTarget(toggle);
+    const headingTop = main.querySelector('h1')!.getBoundingClientRect().top;
     await toggleSubjectDisclosure(toggle, true);
     await expect(active).toBeVisible();
+    await expect(main.querySelector('h1')!.getBoundingClientRect().top).toBeCloseTo(headingTop);
+    await expect(titleLink.getBoundingClientRect().height).toBeCloseTo(collapsed);
     if (!args.missing) {
       await expect(titleLink).toHaveAttribute('lang', 'de');
-      await waitFor(() => expect(titleLink.getBoundingClientRect().height).toBeGreaterThan(collapsed));
+      await expect(within(tools).getByText(title)).toBeVisible();
       const originalTitle = tools.querySelector<HTMLElement>(args.rtl ? '[lang="ar"]' : '[lang="ja"]')!;
       await expect(originalTitle).toBeVisible();
       await expect(originalTitle.textContent).toBe(args.rtl ? rtlOriginal : original);

@@ -1,6 +1,6 @@
 import { ResourceIdentifier } from '../../resource-identifier';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ArrowUp, Check, ChevronRight, SlidersHorizontal } from 'lucide-react';
@@ -168,6 +168,31 @@ export function ProviderQueue({
   return (
     <section className="@container/queue mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5 wrap-anywhere">
       {!hideHeading && <PageHeading>{m.prq_title()}</PageHeading>}
+      {load && load.visitId === visit.id && visit.live() && (
+        <Button
+          type="button"
+          className="ui-control w-full justify-start"
+          variant="outline"
+          aria-expanded={openFilters && !actionHeld}
+          aria-controls={id + '-filters'}
+          disabled={actionHeld || changingContext}
+          onClick={() => {
+            if (!loadedCurrent()) return;
+            setOpenFilters(!openFilters);
+            if (!openFilters)
+              requestAnimationFrame(() => {
+                if (!loadedCurrent() || !filters.current || filters.current.hidden) return;
+                filters.current
+                  .querySelector<HTMLElement>(custom ? '[data-code]' : '[data-provider][aria-pressed=true]')
+                  ?.focus({ preventScroll: true });
+                filters.current.scrollIntoView({ block: 'start' });
+              });
+          }}
+        >
+          <SlidersHorizontal aria-hidden className="size-4" />
+          {m.search_filters()}
+        </Button>
+      )}
       <form
         id={id + '-filters'}
         ref={filters}
@@ -348,31 +373,6 @@ export function ProviderQueue({
           canWrite={canWrite}
           locale={locale}
           onReviewCandidate={onReviewCandidate}
-          filterControl={
-            <Button
-              type="button"
-              className="ui-control ms-auto"
-              variant="outline"
-              aria-expanded={openFilters}
-              aria-controls={id + '-filters'}
-              disabled={actionHeld || changingContext}
-              onClick={() => {
-                if (!loadedCurrent()) return;
-                setOpenFilters(!openFilters);
-                if (!openFilters)
-                  requestAnimationFrame(() => {
-                    if (!loadedCurrent() || !filters.current || filters.current.hidden) return;
-                    filters.current
-                      .querySelector<HTMLElement>(custom ? '[data-code]' : '[data-provider][aria-pressed=true]')
-                      ?.focus({ preventScroll: true });
-                    filters.current.scrollIntoView({ block: 'start' });
-                  });
-              }}
-            >
-              <SlidersHorizontal aria-hidden className="size-4" />
-              {m.search_filters()}
-            </Button>
-          }
           actionHeld={actionHeld}
           onActionHeldChange={setActionHeld}
           onChoiceResolved={(next) => {
@@ -415,7 +415,6 @@ function ProviderQueueResults({
   locale,
   onReviewCandidate,
   actionHeld,
-  filterControl,
   onActionHeldChange,
   onChoiceResolved,
   onChoiceRefused,
@@ -431,7 +430,6 @@ function ProviderQueueResults({
   locale: string;
   onReviewCandidate?: ((visit: Omit<ProviderQueueReturnVisit, 'id'>) => boolean | void) | undefined;
   actionHeld: boolean;
-  filterControl: ReactNode;
   onActionHeldChange: (held: boolean) => void;
   onChoiceResolved: (choice: ProviderContextChoice) => void;
   onChoiceRefused: () => void;
@@ -797,7 +795,6 @@ function ProviderQueueResults({
                 {scope.status === 'pending' ? m.prq_pending() : m.prq_accepted()}
               </p>
             </div>
-            {filterControl}
             {retainingRows && (
               <p role="status" className="text-sm text-muted-foreground">
                 {m.prq_loading()}

@@ -4,7 +4,8 @@ import { subjectBody } from './subject-read';
 import { subjectPageRealm } from './subject-page-summary';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
 import { BookReviewsContext } from './subject-community-view';
-import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { AnchoredDisclosure } from '../anchored-disclosure';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
 import { literaryGrain } from '../catalogue/literary-reader/model';
 import { literaryReaderType, relatedWorkDirectory } from '@rezics/composition';
@@ -83,7 +84,7 @@ function withCurrent(tabs: readonly ViewTab[], view: View): readonly ViewTab[] {
   return [...tabs, { view }].sort((a, b) => order(a) - order(b));
 }
 
-/** Named views lead with a linked identity. Keep the reader's tools mounted under one native disclosure. */
+/** Named views lead with a linked identity. */
 export function SubjectFrame({
   frame,
   locale,
@@ -213,7 +214,7 @@ export function SubjectFrame({
     <div
       data-slot="subject-frame"
       data-view-page={activeTab ?? view}
-      className="group/frame @container relative min-w-0 border-b border-border pb-3"
+      className="@container relative min-w-0 border-b border-border pb-3"
     >
       {collectionVisit ? <CollectionVisitLink href={collectionVisit} locale={locale} /> : null}
       <header data-slot="subject-header" className="flex min-h-11 min-w-0 items-center gap-[10px] pe-[52px]">
@@ -240,12 +241,7 @@ export function SubjectFrame({
               {...(frame.title.lang ? { lang: frame.title.lang } : {})}
             >
               <ArrowLeft aria-hidden="true" className="size-[16px] shrink-0 rtl:rotate-180" />
-              <span
-                className={cn(
-                  'min-w-0 whitespace-normal wrap-anywhere',
-                  !editionReviews && 'line-clamp-2 group-has-[[data-slot=subject-tools][open]]/frame:line-clamp-none',
-                )}
-              >
+              <span className={cn('min-w-0 whitespace-normal wrap-anywhere', !editionReviews && 'line-clamp-2')}>
                 {title}
               </span>
             </Link>
@@ -263,36 +259,31 @@ export function SubjectFrame({
           )}
         </div>
       </header>
-      <details
+      <AnchoredDisclosure
         key={JSON.stringify([viewBase, activeTab ?? view, realm, observedContext])}
         data-slot="subject-tools"
-        className="group/tools min-w-0 space-y-4 open:mt-3 open:border-t open:border-border open:pt-3"
-        onKeyDown={(event) => {
-          if (event.defaultPrevented || event.key !== 'Escape' || !(event.target instanceof Element)) return;
-          const panel = event.currentTarget;
-          if (!panel.open || event.target.closest('details[open]') !== panel) return;
-          event.preventDefault();
-          panel.open = false;
-          panel.querySelector('summary')?.focus();
-        }}
+        className="group/tools absolute end-0 top-0 z-30"
+        summaryClassName="flex size-[44px] list-none items-center justify-center rounded-full text-foreground no-underline marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring group-open/tools:bg-muted"
+        title={toolsLabel}
+        label={
+          <>
+            <Ellipsis aria-hidden="true" className="size-[20px]" />
+            <span className="sr-only">{toolsLabel}</span>
+          </>
+        }
+        panelClassName="@container end-0 top-full w-[min(100cqi,34rem)] space-y-4"
       >
-        <NativeDisclosureSummary
-          className="absolute end-0 top-0 flex size-[44px] cursor-pointer list-none items-center justify-center rounded-full text-foreground no-underline marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring group-open/tools:bg-muted"
-          title={toolsLabel}
-        >
-          <Ellipsis aria-hidden="true" className="size-[20px]" />
-          <span className="sr-only">{toolsLabel}</span>
-        </NativeDisclosureSummary>
-        {(frame.original || facts.length > 0) && (
-          <div className="min-w-0 space-y-1 text-sm wrap-anywhere text-muted-foreground">
-            {frame.original && (
-              <span lang={frame.original.lang} className="block">
-                {frame.original.text}
-              </span>
-            )}
-            {facts.length > 0 && <MetaLine items={facts} />}
-          </div>
-        )}
+        <div className="min-w-0 space-y-1 text-sm wrap-anywhere text-muted-foreground">
+          <bdi className="block font-semibold text-foreground" lang={frame.title.lang ?? undefined}>
+            {title}
+          </bdi>
+          {frame.original && (
+            <span lang={frame.original.lang} className="block">
+              {frame.original.text}
+            </span>
+          )}
+          {facts.length > 0 && <MetaLine items={facts} />}
+        </div>
         {!navigation && !(book && (view === 'contents' || view === 'reviews' || view === 'relations')) && (
           <SubjectViewDirectory {...destinations} active={activeTab ?? view} />
         )}
@@ -440,7 +431,7 @@ export function SubjectFrame({
           />
           <CatalogueFileSlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
         </div>
-      </details>
+      </AnchoredDisclosure>
       {navigation}
       {returnTo && !collectionVisit && !navigationOwnsReturn ? (
         <a

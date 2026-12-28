@@ -1,5 +1,5 @@
 import { GalleryVideoPlayer, galleryVideoAddresses } from '@rezics/ui/gallery';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { AnchoredDisclosure } from '../../anchored-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLink, Play, X } from 'lucide-react';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
@@ -169,8 +169,8 @@ export function VideoPlayback({ id, title, locale, choices, cue, overview, edit 
         </ul>
       )}
       {overview && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <NativeDisclosure label={m.subject_gallery_local({}, o)}>
+        <div className="relative flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          <AnchoredDisclosure label={m.subject_gallery_local({}, o)}>
             <p className="mb-2 max-w-prose text-sm text-muted-foreground">{m.subject_gallery_local_notice({}, o)}</p>
             <div className="flex min-w-0 items-center gap-1">
               <input
@@ -199,7 +199,7 @@ export function VideoPlayback({ id, title, locale, choices, cue, overview, edit 
                 </Button>
               )}
             </div>
-          </NativeDisclosure>
+          </AnchoredDisclosure>
           {edit && (
             <a
               className="ui-control inline-flex items-center text-sm text-destination hover:underline"

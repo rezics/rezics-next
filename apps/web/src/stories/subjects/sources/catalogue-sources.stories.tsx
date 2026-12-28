@@ -165,11 +165,14 @@ export const SoleReferenceReturn: Story = {
     const coverage = await canvas.findByRole('region', { name: m.sources_coverage_mode() }, { timeout: 15000 });
     const booklet = within(coverage).getByRole('row', { name: /Harbour Sessions · liner notes/ });
     const only = within(booklet).getByRole('button', { name: m.sources_coverage_only() + ' · 1' });
+    const overlay = within(coverage.ownerDocument.body);
     only.focus();
+    const before = booklet.getBoundingClientRect();
     await userEvent.keyboard('{Enter}');
-    const inspect = within(coverage).getByRole('button', { name: m.sources_view_fact() });
+    const inspect = await overlay.findByRole('button', { name: m.sources_view_fact() });
     expect(inspect).toHaveAccessibleDescription(/Mina Kato/);
-    // An expanded detail row must not narrow the reference columns to one third of the phone.
+    expect(booklet.getBoundingClientRect().height).toBeCloseTo(before.height);
+    expect(booklet.getBoundingClientRect().top).toBeCloseTo(before.top);
     expect(booklet.getBoundingClientRect().width).toBeGreaterThanOrEqual(coverage.clientWidth - 2);
     inspect.focus();
     await userEvent.keyboard('{Enter}');
@@ -180,11 +183,14 @@ export const SoleReferenceReturn: Story = {
     const citations = fact!.closest('[data-slot="source-statement"]')!.querySelectorAll('ol > li');
     expect(citations).toHaveLength(2);
     await userEvent.click(canvas.getByRole('button', { name: m.sources_coverage_return() }));
-    expect(inspect).toHaveFocus();
+    await waitFor(() => expect(overlay.getByRole('button', { name: m.sources_view_fact() })).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(only).toHaveFocus());
     await userEvent.click(within(booklet).getByRole('button', { name: m.sources_coverage_values() + ' · 2' }));
-    expect(within(coverage).getAllByRole('button', { name: m.sources_view_fact() })).toHaveLength(2);
+    expect(await overlay.findAllByRole('button', { name: m.sources_view_fact() })).toHaveLength(2);
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(within(coverage).getByRole('button', { name: m.wikievidence_none() + ' · 1' }));
-    expect(within(coverage).getByRole('button', { name: m.sources_view_fact() })).toHaveAccessibleDescription(
+    expect(await overlay.findByRole('button', { name: m.sources_view_fact() })).toHaveAccessibleDescription(
       /The Harbour Ensemble/,
     );
   },

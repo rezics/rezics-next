@@ -209,17 +209,28 @@ async function createSurface(options: { strict?: boolean; session?: Session } = 
   };
   const clickText = async (label: string) => {
     await until(
-      () => [...host.querySelectorAll('button')].some((button) => button.textContent?.trim() === label),
+      () =>
+        [...host.ownerDocument.body.querySelectorAll('button')].some((button) => button.textContent?.trim() === label),
       label,
     );
-    const button = [...host.querySelectorAll('button')].find((entry) => entry.textContent?.trim() === label);
+    const button = [...host.ownerDocument.body.querySelectorAll('button')].find(
+      (entry) => entry.textContent?.trim() === label,
+    );
     if (!button) throw new Error(`The button is missing: ${label}`);
     await act(async () => button.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
   };
   const changePlace = () => clickText(m.thread_review_change_place());
   const clickRealm = async (name: string) => {
-    await until(() => [...host.querySelectorAll('li')].some((item) => item.textContent?.trim() === name), name);
-    const item = [...host.querySelectorAll('li')].find((entry) => entry.textContent?.trim() === name);
+    await until(
+      () =>
+        [...host.ownerDocument.body.querySelectorAll('[role=dialog] li')].some(
+          (item) => item.textContent?.trim() === name,
+        ),
+      name,
+    );
+    const item = [...host.ownerDocument.body.querySelectorAll('[role=dialog] li')].find(
+      (entry) => entry.textContent?.trim() === name,
+    );
     const button = item?.querySelector('button');
     if (!button) throw new Error(`The Realm choice is missing: ${name}`);
     await act(async () => button.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
@@ -331,12 +342,14 @@ test('one connected review-entry preparation and chooser admits only same-prepar
     realmItems = Array.from({ length: 20 }, (_, index) => realm(index + 1));
     await surface.changePlace();
     await until(
-      () => surface.host.querySelectorAll('section[aria-labelledby="review-realm-heading"] li').length === 20,
+      () =>
+        surface.host.ownerDocument.querySelectorAll('[role=dialog] section[aria-labelledby="review-realm-heading"] li')
+          .length === 20,
       'the bounded fresh membership page',
     );
     stale.resolve(response([{ realmId: realmA, name: 'Obsolete Realm' }]));
     await settle();
-    expect(surface.host.textContent).not.toContain('Obsolete Realm');
+    expect(surface.host.ownerDocument.body.textContent).not.toContain('Obsolete Realm');
     expect(membershipCalls()).toHaveLength(before + 3);
     await surface.clickRealm('Realm 1');
     expect(navigations[1]).toBe(

@@ -118,12 +118,12 @@ function EditionPanels({ presentation, actions, children }: PanelsProps) {
           columns.some((c) => c.hasSources) && (
             <Button
               type="button"
-              variant="outline"
+              variant={sources ? 'secondary' : 'outline'}
               className="ui-control-sm"
-              aria-expanded={sources}
+              aria-pressed={sources}
               onClick={() => setSources(!sources)}
             >
-              {sources ? m.screen_episode_reader_hide_evidence({}, o) : m.screen_episode_reader_inspect({}, o)}
+              {m.screen_episode_reader_inspect({}, o)}
             </Button>
           )
         )}

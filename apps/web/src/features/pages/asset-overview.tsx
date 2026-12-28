@@ -320,7 +320,7 @@ function AssetLinks({ field, reading }: { field: AssetField; reading: Reading })
       </span>
       {rows.slice(0, 3).map(component)}
       {rows.length > 3 && (
-        <details className="min-w-0">
+        <details className="min-w-0 w-full">
           <NativeDisclosureSummary className="py-3">
             {m.disclosure_show_more({}, { locale: locale as never })}
           </NativeDisclosureSummary>

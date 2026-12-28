@@ -44,16 +44,22 @@ export function CharacterReader(input: ProfileReading & CharacterOrigin & { asso
     <CharacterReadingBinding>
       <PeopleFacts reading={reading} fields={fields}>
         <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]" data-slot="character-reader-facts">
-          <CharacterFacts reading={reading} kind="identity" fields={intro} optional={lead} />
-          {!lead && (
-            <CharacterFacts
-              reading={reading}
-              kind="traits"
-              fields={groups.traits.filter((id) => !intro.includes(id))}
-            />
-          )}
-          {!lead && input.associations && <CharacterPublicReading {...input.associations} />}
-          <ProfileFactDetails reading={reading}>
+          <ProfileFactDetails
+            reading={reading}
+            primary={
+              <>
+                <CharacterFacts reading={reading} kind="identity" fields={intro} optional={lead} />
+                {!lead && (
+                  <CharacterFacts
+                    reading={reading}
+                    kind="traits"
+                    fields={groups.traits.filter((id) => !intro.includes(id))}
+                  />
+                )}
+                {!lead && input.associations && <CharacterPublicReading {...input.associations} />}
+              </>
+            }
+          >
             <nav
               className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium"
               data-slot="character-reader-destinations"

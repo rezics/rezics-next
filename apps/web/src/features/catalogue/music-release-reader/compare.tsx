@@ -76,25 +76,6 @@ export function PressingTracks(props: PressingProps) {
       }}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button
-          ref={trigger}
-          type="button"
-          variant="outline"
-          size="sm"
-          className="ui-control-sm"
-          aria-description={title}
-          aria-expanded={picking}
-          onClick={() => {
-            setPair([]);
-            choose(picking ? undefined : { source });
-          }}
-        >
-          {picking
-            ? m.music_pressing_close({}, o)
-            : recording
-              ? m.music_pressing_change({}, o)
-              : m.music_pressing_compare({}, o)}
-        </Button>
         {recording && comparison.source === source && (
           <Button
             type="button"
@@ -148,6 +129,25 @@ export function PressingTracks(props: PressingProps) {
           </Button>
         )}
         <EditionCopies edition={props.address.id} title={title} />
+        <Button
+          ref={trigger}
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ui-control-sm w-full justify-start"
+          aria-description={title}
+          aria-expanded={picking}
+          onClick={() => {
+            setPair([]);
+            choose(picking ? undefined : { source });
+          }}
+        >
+          {picking
+            ? m.music_pressing_close({}, o)
+            : recording
+              ? m.music_pressing_change({}, o)
+              : m.music_pressing_compare({}, o)}
+        </Button>
       </div>
       {selected && pair.length === 1 && (
         <p role="status" className="text-sm text-muted-foreground">

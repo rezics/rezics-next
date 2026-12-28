@@ -38,14 +38,14 @@ export function ReportedSourceCitation({
       <Button
         type="button"
         variant="outline"
-        className="ui-control"
+        className="ui-control w-full justify-start"
         aria-expanded={!!reading}
         aria-controls={id}
         onClick={toggle}
       >
         {m.sources_updates_title({}, o)}
       </Button>
-      <div id={id} className="min-w-0 basis-full text-sm" hidden={!reading}>
+      <div id={id} className="min-w-0 text-sm" hidden={!reading}>
         {reading &&
           (reading.kind === 'ready' && reading.reports.length ? (
             <ul className="divide-y">

@@ -6,7 +6,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import { CorrectionSubject, type CorrectionSubjectIdentity } from './correction-subject';
 import { ArrowLeft } from 'lucide-react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { AnchoredDisclosure } from '../anchored-disclosure';
 import { PageHeading } from '../../shell/page-heading';
 
 /** Only a current public reading can supply the linked identity. */
@@ -101,10 +101,11 @@ export function SubjectFieldIndex({
     target.scrollIntoView?.({ block: 'start' });
   }
   return (
-    <details ref={root} className="min-w-0 text-sm open:w-full">
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center py-2 font-medium focus-visible:outline-2 focus-visible:outline-ring">
-        {label}
-      </NativeDisclosureSummary>
+    <AnchoredDisclosure
+      root={root}
+      label={label}
+      summaryClassName="min-h-11 content-center focus-visible:outline-2 focus-visible:outline-ring"
+    >
       <Field className="min-w-0 py-2">
         <FieldLabel htmlFor={input}>{m.rwguilder_filter({}, o)}</FieldLabel>
         <Input
@@ -113,7 +114,10 @@ export function SubjectFieldIndex({
           value={query}
           autoComplete="off"
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
+            if (event.nativeEvent.isComposing || (event.key === 'Escape' && query)) {
+              event.stopPropagation();
+              return;
+            }
             if (event.key === 'Escape' && !query && root.current) {
               event.preventDefault();
               root.current.open = false;
@@ -164,6 +168,6 @@ export function SubjectFieldIndex({
           ),
         )}
       </nav>
-    </details>
+    </AnchoredDisclosure>
   );
 }

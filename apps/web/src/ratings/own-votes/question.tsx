@@ -28,6 +28,30 @@ function voteDescription(entry: OwnVoteEntry, locale: string) {
   if (value && value !== ownVoteSubjectLabel(entry, locale).trim()) return description;
 }
 
+/** Complete the compact identity below the row action without reflowing its link or score. */
+export function FullVoteText({ entry, locale, references }: Omit<Identity, 'expanded'>) {
+  const description = voteDescription(entry, locale);
+  const { label, meaning, realmId } = entry.question;
+  const title = realmId && entry.realmTitle?.trim();
+  return (
+    <div className="mb-3 space-y-1 text-sm empty:hidden">
+      {description && detail(description.value, false) !== description.value && (
+        <bdi className="block" lang={description.language}>
+          {description.value}
+        </bdi>
+      )}
+      {meaning && meaning !== label && ((!realmId && !references.questions) || detail(meaning, false) !== meaning) && (
+        <bdi className="block">{meaning}</bdi>
+      )}
+      {title && meaningExcerpt(title) !== title && (
+        <p>
+          {m.realm_resource_label()} <bdi>{title}</bdi>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** A terminal summary names the destination only. Its details cannot describe the original vote. */
 export function OwnVoteSubject({ entry, references, locale, expanded, children }: Identity & { children: ReactNode }) {
   const redirected = merged(entry);

@@ -90,7 +90,7 @@ export function ClassificationMeaning({
   }
   return (
     <div
-      className="contents text-sm"
+      className="min-w-0 text-sm"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && result) {
           event.preventDefault();
@@ -106,7 +106,7 @@ export function ClassificationMeaning({
         ref={trigger}
         type="button"
         variant="link"
-        className="ui-control-sm h-auto max-w-full justify-start px-0 text-start whitespace-normal text-destination underline underline-offset-4"
+        className="ui-control-sm h-auto w-full justify-start px-0 text-start whitespace-normal text-destination underline underline-offset-4"
         aria-describedby={id + '-name'}
         aria-expanded={!!result}
         aria-controls={result ? id : undefined}
@@ -118,7 +118,7 @@ export function ClassificationMeaning({
         <div
           id={id}
           role="status"
-          className="max-h-56 min-w-0 basis-full space-y-1 overflow-y-auto overscroll-contain pb-2 leading-5 wrap-anywhere"
+          className="max-h-56 min-w-0 space-y-1 overflow-y-auto overscroll-contain pb-2 leading-5 wrap-anywhere"
         >
           <MeaningResult result={result} locale={request.locale} retry={show} />
         </div>
