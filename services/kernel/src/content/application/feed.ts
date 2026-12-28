@@ -496,8 +496,12 @@ export function createFeedApplication(
         if (!feedItems.every(publishedItem)) throw new FeedRefusedError('dependency_unavailable');
         const viewerFollows = account ? await ports.finish.viewerFollows?.(feedItems, account, deadline) : undefined;
 
-        for (const [lane, after] of questionProgress) {
-          if (sources[lane] === 'ready') next.ratingQuestionAfter = { ...next.ratingQuestionAfter, ...after };
+        if (questionProgress.size) {
+          const active: Record<string, string> = {};
+          for (const [lane, after] of questionProgress) {
+            if (sources[lane] === 'ready') Object.assign(active, after);
+          }
+          if (Object.keys(active).length) next.ratingQuestionAfter = active;
         }
 
         // Only published private objects affect later Discovery pages. A new
