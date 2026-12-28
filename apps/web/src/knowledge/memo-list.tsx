@@ -24,13 +24,12 @@ import { MemoJournal } from './memo-journal';
 import { MemoMatch, type MemoHit } from './memo-match';
 import { useMemoWindow } from './memo-window';
 import { MemoFinder } from './memo-finder';
-import { firstMemos, type MemoPosition } from './memo-return';
+import { firstMemos, type MemoCriteria, type MemoPosition } from './memo-return';
 import {
   memoCapturedAt,
   type MemoCapture,
   type MemoDetail,
   type MemoList,
-  type MemoFilters,
   type MemoPage,
   type MemoRevision,
   type MemoSummary,
@@ -96,6 +95,17 @@ export function MemoLinks({
   );
 }
 
+function sameSearch(a: MemoCriteria, b: MemoCriteria) {
+  return (
+    a.q === b.q &&
+    a.pinned === b.pinned &&
+    a.tasks === b.tasks &&
+    a.order === b.order &&
+    a.from === b.from &&
+    a.until === b.until
+  );
+}
+
 function MemoRowTags({
   stamp,
   tags,
@@ -105,7 +115,7 @@ function MemoRowTags({
 }: {
   stamp: ReactNode;
   tags: readonly string[];
-  active: string | undefined;
+  active: MemoCriteria;
   disabled: boolean;
   select: (label?: string) => void;
 }) {
@@ -116,7 +126,8 @@ function MemoRowTags({
     <div className="flex flex-wrap items-center gap-x-1 px-2 pb-1 text-xs text-muted-foreground tabular-nums">
       <span aria-hidden="true">{stamp}</span>
       {(expanded ? tags : tags.slice(0, 2)).map((label) => {
-        const pressed = label.toLowerCase() === active?.toLowerCase();
+        const secondary = label.toLowerCase() === active.alsoTag?.toLowerCase();
+        const pressed = secondary || label.toLowerCase() === active.tag?.toLowerCase();
         return (
           <Button
             key={label}
@@ -128,7 +139,7 @@ function MemoRowTags({
             aria-label={m.notes_filter_tag({ tag: label })}
             title={label}
             disabled={disabled}
-            onClick={() => select(pressed ? undefined : label)}
+            onClick={() => select(secondary ? active.tag : pressed ? undefined : label)}
           >
             <bdi className="min-w-0 [overflow-wrap:anywhere]">#{label}</bdi>
           </Button>
@@ -213,9 +224,9 @@ export function MemoRows({
   };
   const kind = list.kind;
   const historyId = list.kind === 'history' ? list.memoId : undefined;
-  const { q, tag, pinned, tasks } = address.filters;
+  const { q, tag, alsoTag, pinned, tasks } = address.filters;
   const combined = [tag, tasks, pinned].filter((criterion) => criterion !== undefined).length > 1;
-  const scan = (timeline || !!picker) && !journal && filtering && (!!q || combined);
+  const scan = !journal && filtering && (!!alsoTag || ((timeline || !!picker) && (!!q || combined)));
   // Journal pages advance one at a time. A reader can still inspect an individual match.
   const matchQuery = timeline && searchable && canRead && !picker && !hideExcerpts ? q : undefined;
   const { active, pause } = useMemoWindow(address, revision, operations, filtering ? 'search' : kind, historyId, scan);
@@ -245,21 +256,22 @@ export function MemoRows({
             ? m.notes_workspace_results()
             : m.knowledge_memo_recent();
 
-  function applyFilters(filters: MemoFilters) {
+  function applyFilters(filters: MemoCriteria) {
     if (!journal && !week) {
       const next = firstMemos(filters);
-      // Keep one return address only while the tag is the sole change to the search.
-      const previous = position.beforeTag ?? position;
+      // At most one address for each wider search. Never resume across a changed criterion.
+      const single = position.beforePair ?? position;
       if (
         timeline &&
-        !previous.filters.tag &&
-        previous.filters.q === filters.q &&
-        previous.filters.pinned === filters.pinned &&
-        previous.filters.tasks === filters.tasks &&
-        previous.filters.order === filters.order &&
-        previous.filters.from === filters.from &&
-        previous.filters.until === filters.until
+        single.filters.tag &&
+        single.filters.tag.toLowerCase() === filters.tag?.toLowerCase() &&
+        sameSearch(single.filters, filters)
       ) {
+        if (filters.alsoTag && !single.filters.alsoTag) next.beforePair = single;
+        else if (!filters.alsoTag && position.beforePair) return change(single);
+      }
+      const previous = position.beforeTag ?? position;
+      if (timeline && !previous.filters.tag && sameSearch(previous.filters, filters)) {
         if (filters.tag) next.beforeTag = previous;
         else if (position.beforeTag) return change(previous);
       }
@@ -585,10 +597,10 @@ export function MemoRows({
                         <MemoRowTags
                           stamp={stamp}
                           tags={saved.tags}
-                          active={tag}
+                          active={address.filters}
                           disabled={!!disabled}
                           select={(label) => {
-                            const { tag: _, ...other } = address.filters;
+                            const { tag: _, alsoTag: _also, ...other } = address.filters;
                             applyFilters(label ? { ...other, tag: label } : other);
                           }}
                         />

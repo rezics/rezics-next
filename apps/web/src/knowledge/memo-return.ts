@@ -3,15 +3,20 @@ import { browserObservation } from '../reader/lifetime';
 import { startTrail, type PageTrail } from '../search/visited-pages';
 import type { MemoFilters, MemoState } from './memo';
 
+/** Only this visit knows the extra label. The reader projects it out before every search. */
+export type MemoCriteria = MemoFilters & { alsoTag?: string };
+
 type Position = {
   cursor: string | undefined;
   trail: PageTrail;
   resume?: { cursor: string; examined: number; windows: number };
-  filters: MemoFilters;
+  filters: MemoCriteria;
 };
-export type MemoPosition = Position & { beforeJournal?: Position; beforeTag?: Position };
+type Tagged = Position & { beforeTag?: Position };
+type Timeline = Tagged & { beforePair?: Tagged };
+export type MemoPosition = Timeline & { beforeJournal?: Timeline };
 
-export function firstMemos(filters: MemoFilters = {}): MemoPosition {
+export function firstMemos(filters: MemoCriteria = {}): MemoPosition {
   return { cursor: undefined, trail: startTrail(undefined), filters };
 }
 
