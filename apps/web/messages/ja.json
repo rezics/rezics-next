@@ -7801,6 +7801,8 @@
   "knowledge_reference_useLatest": "最新の公開版を使う",
   "knowledge_reference_liveHint": "最新の文書への参照は、現在読める文書を追跡します。",
   "knowledge_reference_loading": "選択した参照先を読み込み中…",
+  "knowledge_reference_attachHere": "この下書き内の参照元",
+  "knowledge_reference_localWhole": "この版全体を使う",
   "knowledge_reference_local": "このノートブックからノートを選ぶ",
   "knowledge_reference_localClose": "ノートの選択を閉じる",
   "knowledge_reference_localConfirm": "この保存済みの版を使う",
