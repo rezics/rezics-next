@@ -7,6 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { HostedCheckpointItem } from './hosted-checkpoint-source';
 import type { CheckpointUpdate } from './hosted-checkpoint-update';
+import { readingNowCopy } from './reading-now-copy';
 
 export type AvailableChapter = Extract<HostedCheckpointItem, { availability: 'available' }>;
 export type UpdateSource = Pick<AvailableChapter, 'subjectId' | 'revision' | 'bodyLanguage' | 'resolvedLanguage'>;
@@ -102,7 +103,11 @@ export function HostedCheckpointComparison({
     <>
       {next.state === 'available' && next.change && (
         <p className="font-medium">
-          {next.change === 'appended' ? m.gaprelease_after_end({}, options) : m.gaprelease_next_changed({}, options)}
+          {next.change === 'appended'
+            ? m.gaprelease_after_end({}, options)
+            : next.change === 'revised'
+              ? readingNowCopy[locale].revisedNext
+              : m.gaprelease_next_changed({}, options)}
         </p>
       )}
       {next.state === 'available' ? (

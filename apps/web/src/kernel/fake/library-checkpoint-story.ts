@@ -313,7 +313,11 @@ export const routes: FakeRoute[] = [
       const cursor = query.get('cursor');
       const limit = Number(query.get('limit') ?? 20);
       const start = cursor ? Number(cursor.slice('saved-after-'.length)) : 0;
-      if (cursor && (!cursor.startsWith('saved-after-') || start !== limit)) return { status: 409, code: 'stale' };
+      if (
+        cursor &&
+        (cursor !== 'saved-after-' + start || !Number.isSafeInteger(start) || start < limit || start % limit !== 0)
+      )
+        return { status: 409, code: 'stale' };
       const rows = (await Promise.all(visit.chapters.values()))
         .filter((item): item is Saved => item !== null)
         // The fixture increments a single revision across all writes, like the native activity sequence.

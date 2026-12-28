@@ -9,7 +9,7 @@ export type CurrentSuccessor =
   | (CurrentPlacement & { state: 'available'; title: string });
 export type CurrentChapterResult =
   | HostedFailure
-  | (CurrentPlacement & { state: 'ready'; next: CurrentSuccessor | null });
+  | (CurrentPlacement & { state: 'ready'; title: string; next: CurrentSuccessor | null });
 
 // The reader supplies the head it already saw. A saved chapter discovers it here, under the same disclosure rules.
 export async function readCurrentPlacement(
@@ -78,6 +78,7 @@ export async function readCurrentPlacement(
   if (!current || !samePublication(current, publication)) return { state: 'changed' };
   return {
     state: 'ready',
+    title: row.title,
     address: { kind: 'chapter', publication, selection, ...(preference ? { languagePreference: preference } : {}) },
     parentOccurrenceId: row.parentId,
     next,

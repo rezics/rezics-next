@@ -2,6 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ShellPathLink } from '../../shell/path-link';
+import { csrfHeaders } from '../../session/browser-state';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { HostedCheckpointComparison, type CheckChapter } from './hosted-checkpoint-comparison';
@@ -42,7 +43,11 @@ export function SavedChapterEnding({
   const check = useCallback<CheckChapter>(
     async ({ subjectId, revision }, signal) => {
       if (!isCurrent()) return { state: 'stale' };
-      const result = await checkLibraryHostedChapter({ data: { subjectId, revision, viewer, locale }, signal });
+      const result = await checkLibraryHostedChapter({
+        data: { subjectId, revision, viewer, locale },
+        headers: csrfHeaders(),
+        signal,
+      });
       return isCurrent() ? result : { state: 'stale' };
     },
     [viewer, locale, isCurrent],

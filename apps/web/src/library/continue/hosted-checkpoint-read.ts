@@ -47,6 +47,7 @@ const updateInput = v.strictObject({
   locale: v.picklist(locales),
   subjectId: hostedCheckpointViewerSchema,
   revision: hostedCheckpointRevisionSchema,
+  readingNow: v.exactOptional(v.literal(true)),
 });
 
 /** Only the owner and saved work identify a comparison. Resolve the address from the private native read. */
@@ -70,7 +71,8 @@ export const checkLibraryHostedChapter = createServerFn({ method: 'POST' })
       data.revision,
       data.locale,
     );
-    if (result.state !== 'ready') return result;
+    // Reading now already has the window's labels. A chapter choice needs no follow or sequel lookup.
+    if (result.state !== 'ready' || data.readingNow) return result;
     // A URL Subject is a hint. Only a disclosed save and its direct, labelled Subject can offer Follow.
     const subjects = await readWorkLabels(client, authorization, new Set([data.subjectId]), request.signal);
     const work = subjects.get(data.subjectId);

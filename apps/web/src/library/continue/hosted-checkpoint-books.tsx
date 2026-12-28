@@ -21,6 +21,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { browserObservation } from '../../reader/lifetime/index';
+import { csrfHeaders } from '../../session/browser-state';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { languageName } from '../../subject/language';
 import { useLibraryApplication, useSession } from '../application';
@@ -31,6 +32,8 @@ import { HostedCheckpointComparison, type AvailableChapter, type CheckChapter } 
 import { checkLibraryHostedChapter, readLibraryHostedCheckpoints } from './hosted-checkpoint-read';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointRead } from './hosted-checkpoint-source';
 import { HostedCheckpointWindow, type HostedCheckpointWindowSnapshot } from './hosted-checkpoint-window';
+import { ReadingNow } from './reading-now';
+import { readingNowCopy } from './reading-now-copy';
 
 const read: HostedCheckpointRead = (data, signal) => readLibraryHostedCheckpoints({ data, signal });
 const readPreview: HostedCheckpointRead = (data, signal) =>
@@ -75,6 +78,17 @@ function CurrentHostedCheckpointBooks(props: Props) {
   const restored = useRef<string | null>(null);
   const origin = savedChapterOrigin(router);
   const { subject: viewer, identity } = observer.read();
+  const [reading, setReading] = useState<{ identity: object; locale: Locale } | null>(() =>
+    preview === 'books' && origin?.readingNow && origin.current(client, locale, viewer) ? { identity, locale } : null,
+  );
+  const readingNow = reading?.identity === identity && reading.locale === locale;
+  useLayoutEffect(() => {
+    if (!reading) return;
+    const close = () => setReading(null);
+    if (!readingNow) return close();
+    window.addEventListener('pagehide', close);
+    return () => window.removeEventListener('pagehide', close);
+  }, [reading, readingNow]);
   const [queue, setQueue] = useState<{ identity: object; locale: Locale; returning: QueueOwner['returning'] } | null>(
     () =>
       !preview && origin?.queue && origin.current(client, locale, viewer)
@@ -155,15 +169,32 @@ function CurrentHostedCheckpointBooks(props: Props) {
     async ({ subjectId, revision }, signal) => {
       const { subject: viewer } = observer.read();
       if (!viewer || controller.getSnapshot() !== snapshot) return { state: 'stale' };
-      const result = await checkLibraryHostedChapter({ data: { viewer, locale, subjectId, revision }, signal });
+      const result = await checkLibraryHostedChapter({
+        data: { viewer, locale, subjectId, revision, ...(preview === 'books' && { readingNow: true as const }) },
+        headers: csrfHeaders(),
+        signal,
+      });
       return controller.getSnapshot() === snapshot ? result : { state: 'stale' };
     },
-    [controller, locale, observer, snapshot],
+    [controller, locale, observer, snapshot, preview],
   );
   return (
     <HostedCheckpointBooksView
       {...props}
       checkChapter={checkChapter}
+      reading={
+        preview === 'books' && viewer
+          ? {
+              viewer,
+              open: readingNow,
+              toggle: () => {
+                if (snapshot !== controller.getSnapshot()) return;
+                if (origin) delete origin.readingNow;
+                setReading(readingNow ? null : { identity, locale });
+              },
+            }
+          : undefined
+      }
       queueOwner={queueOwner}
       toggleQueue={() => {
         if (snapshot !== controller.getSnapshot()) return;
@@ -214,6 +245,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
             page,
             subjectId,
             ...(originQueue && { queue: originQueue }),
+            ...(readingNow && { readingNow: true }),
             preview: preview ?? false,
             current: (cache, language, viewer) =>
               cache === client && locale === language && viewer === subject && observer.read().identity === identity,
@@ -266,6 +298,7 @@ export function HostedCheckpointBooksView({
   captureFocusScope,
   openChapter,
   checkChapter,
+  reading,
   queueOwner,
   toggleQueue,
   listRef,
@@ -278,6 +311,7 @@ export function HostedCheckpointBooksView({
   queueOwner?: QueueOwner | undefined;
   toggleQueue?: () => void;
   checkChapter?: CheckChapter;
+  reading?: { viewer: string; open: boolean; toggle: () => void } | undefined;
   listRef?: Ref<HTMLUListElement>;
   returningTo?: string | undefined;
 }) {
@@ -355,7 +389,7 @@ export function HostedCheckpointBooksView({
   });
 
   // An explicit retry needs a visible result and a focus target even when the page is empty.
-  if (preview && empty && !continuation && !requested) return null;
+  if (preview && empty && !continuation && !requested && !reading?.open) return null;
   const compactNotice = preview && message !== null;
   const items = result.state === 'loaded' ? result.items : [];
   // A failed title batch can leave several unrelated saves displaying just "Chapter 2".
@@ -367,11 +401,13 @@ export function HostedCheckpointBooksView({
   function subjectClue(item: AvailableChapter) {
     const tied = peers.get(item.subjectId);
     const edition = item.work?.edition;
-    return tied ? (
-      <bdi dir="ltr">{shortenIdentifier(item.subjectId, tied)}</bdi>
-    ) : edition ? (
-      <bdi lang={edition.language}>{edition.value}</bdi>
-    ) : null;
+    if (tied) return <bdi dir="ltr">{shortenIdentifier(item.subjectId, tied)}</bdi>;
+    if (!edition) return null;
+    // Some entries repeat the title's entire edition suffix before a useful page count.
+    const label = edition.value.split(/[.。]/u, 1)[0]!;
+    const detail =
+      label && item.work?.value.endsWith(' — ' + label) ? edition.value.slice(label.length + 1).trim() : edition.value;
+    return detail ? <bdi lang={edition.language}>{detail}</bdi> : null;
   }
   function saveTime(item: AvailableChapter) {
     const value = item.activityAt;
@@ -393,41 +429,147 @@ export function HostedCheckpointBooksView({
   const featured =
     (returningTo && items.find((item) => item.availability === 'available' && item.subjectId === returningTo)) ||
     latest;
-  if (preview === 'books') {
-    const item = featured;
-    if (!item || item.availability !== 'available') return null;
-    const language = item.bodyLanguage ?? item.resolvedLanguage;
-    const clue = subjectClue(item);
-    return (
-      <ul ref={listRef} className="min-w-0 border-b">
-        <li>
-          <a
-            data-history-return-key={item.subjectId}
-            href={hostedCheckpointHref(item, locale, bookHref)}
-            hrefLang={language}
-            onClick={openChapter}
-            className="group flex min-w-0 items-center gap-3 py-2 text-sm"
+  const pager =
+    actions && recoverable && (!preview || reading?.open || result.state !== 'loaded') ? (
+      <nav
+        ref={navigation}
+        aria-label={m.library_hosted_title({}, options)}
+        className={compactNotice && preview !== 'books' ? 'flex max-w-[45%] flex-wrap gap-2' : 'flex flex-wrap gap-2'}
+      >
+        {snapshot.previous ? (
+          <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('previous')}>
+            {m.library_continue_previous_window({}, options)}
+          </Button>
+        ) : null}
+        {result.state === 'loaded' && result.nextCursor !== null ? (
+          <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('next')}>
+            {m.library_next_page({}, options)}
+          </Button>
+        ) : null}
+        {snapshot.first ? (
+          <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('first')}>
+            {m.library_continue_address_newest({}, options)}
+          </Button>
+        ) : null}
+        {result.state === 'unavailable' ? (
+          <Button
+            className="ui-control-sm max-w-full whitespace-normal"
+            variant={preview ? 'link' : 'outline'}
+            size="sm"
+            {...actionProps('retry')}
           >
-            <span className="min-w-0 flex-1">
-              <bdi className="line-clamp-1 font-semibold group-hover:underline" lang={item.work?.language ?? language}>
-                {item.work?.value ?? item.title}
-              </bdi>
-              {(item.work || clue) && (
-                <span
-                  className={clue ? 'block wrap-anywhere text-muted-foreground' : 'line-clamp-1 text-muted-foreground'}
+            {m.library_hosted_retry({}, options)}
+          </Button>
+        ) : null}
+        {result.state === 'loaded' ? (
+          <Button className="ui-control-sm" variant="ghost" size="sm" {...actionProps('refresh')}>
+            {m.library_hosted_refresh({}, options)}
+          </Button>
+        ) : null}
+      </nav>
+    ) : null;
+  if (preview === 'books') {
+    const item = featured?.availability === 'available' ? featured : undefined;
+    const language = item?.bodyLanguage ?? item?.resolvedLanguage;
+    const clue = item && subjectClue(item);
+    const copy = readingNowCopy[locale];
+    if (!reading?.open && result.state === 'loading' && !requested) return null;
+    return (
+      <section
+        ref={section}
+        tabIndex={-1}
+        aria-label={copy.title}
+        aria-busy={snapshot.busy}
+        className="@container/checkpoints min-w-0 border-b py-1 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <div className="flex min-w-0 items-center gap-x-3">
+          {!reading?.open && item ? (
+            <ul ref={listRef} className="min-w-0 flex-1">
+              <li>
+                <a
+                  data-history-return-key={item.subjectId}
+                  href={hostedCheckpointHref(item, locale, bookHref)}
+                  hrefLang={language}
+                  onClick={openChapter}
+                  className="group flex min-w-0 items-center gap-2 rounded-sm py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  {clue}
-                  {clue && item.work ? ' · ' : null}
-                  {item.work && <bdi lang={language}>{item.title}</bdi>}
-                </span>
-              )}
-            </span>
-            <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
-              {m.library_continue({}, options)}
-            </span>
-          </a>
-        </li>
-      </ul>
+                  <span className="min-w-0 flex-1">
+                    <bdi
+                      className="line-clamp-3 font-semibold wrap-anywhere group-hover:underline"
+                      lang={item.work?.language ?? language}
+                    >
+                      {item.work?.value ?? item.title}
+                    </bdi>
+                    <span className="block wrap-anywhere text-muted-foreground">
+                      <span className="font-medium text-destination @sm/checkpoints:hidden">
+                        {m.library_continue({}, options)}
+                        {(item.work || clue || language) && ' · '}
+                      </span>
+                      {clue}
+                      {clue && item.work ? ' · ' : null}
+                      {item.work && <bdi lang={language}>{item.title}</bdi>}
+                      {language && (
+                        <>
+                          {(clue || item.work) && ' · '}
+                          <bdi>{languageName(language, locale) ?? language}</bdi>
+                        </>
+                      )}
+                    </span>
+                  </span>
+                  <span className="hidden shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground @sm/checkpoints:inline-block">
+                    {m.library_continue({}, options)}
+                  </span>
+                </a>
+              </li>
+            </ul>
+          ) : null}
+          {!reading?.open && !item && items.length > 0 && (
+            <p className="flex-1 py-2 text-muted-foreground">{m.book_reader_checkpoint_withheld({}, options)}</p>
+          )}
+          {reading && (reading.open || items.length > 0 || continuation) && (
+            <Button
+              variant="ghost"
+              className="ui-control-sm max-w-[40%] gap-1 whitespace-normal px-1.5"
+              aria-expanded={reading.open}
+              aria-controls={panelId}
+              onClick={reading.toggle}
+              disabled={snapshot.busy}
+            >
+              {copy.title}
+              <ChevronDownIcon aria-hidden className={reading.open ? 'rotate-180' : ''} />
+            </Button>
+          )}
+        </div>
+        <div id={panelId} hidden={!reading?.open}>
+          {reading?.open && items.length > 0 && openChapter && checkChapter && (
+            <>
+              <p className="mb-1 text-muted-foreground">{copy.hint}</p>
+              <ReadingNow
+                locale={locale}
+                bookHref={bookHref}
+                items={items}
+                viewer={reading.viewer}
+                check={checkChapter}
+                openChapter={openChapter}
+                listRef={listRef}
+                clue={subjectClue}
+                saveTime={saveTime}
+              />
+            </>
+          )}
+        </div>
+        {message && (
+          <p role="status" className="py-1 text-muted-foreground">
+            {message}
+          </p>
+        )}
+        {empty && (
+          <p role="status" className="py-1 text-muted-foreground">
+            {continuation ? m.library_hosted_empty_page({}, options) : m.library_hosted_empty({}, options)}
+          </p>
+        )}
+        {pager}
+      </section>
     );
   }
   return (
@@ -657,44 +799,7 @@ export function HostedCheckpointBooksView({
           })}
         </ul>
       ) : null}
-      {actions && recoverable && (!preview || result.state !== 'loaded') ? (
-        <nav
-          ref={navigation}
-          aria-label={m.library_hosted_title({}, options)}
-          className={compactNotice ? 'flex max-w-[45%] flex-wrap gap-2' : 'flex flex-wrap gap-2'}
-        >
-          {snapshot.previous ? (
-            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('previous')}>
-              {m.library_continue_previous_window({}, options)}
-            </Button>
-          ) : null}
-          {result.state === 'loaded' && result.nextCursor !== null ? (
-            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('next')}>
-              {m.library_next_page({}, options)}
-            </Button>
-          ) : null}
-          {snapshot.first ? (
-            <Button className="ui-control-sm" variant="outline" size="sm" {...actionProps('first')}>
-              {m.library_continue_address_newest({}, options)}
-            </Button>
-          ) : null}
-          {result.state === 'unavailable' ? (
-            <Button
-              className="ui-control-sm max-w-full whitespace-normal"
-              variant={preview ? 'link' : 'outline'}
-              size="sm"
-              {...actionProps('retry')}
-            >
-              {m.library_hosted_retry({}, options)}
-            </Button>
-          ) : null}
-          {result.state === 'loaded' ? (
-            <Button className="ui-control-sm" variant="ghost" size="sm" {...actionProps('refresh')}>
-              {m.library_hosted_refresh({}, options)}
-            </Button>
-          ) : null}
-        </nav>
-      ) : null}
+      {pager}
     </section>
   );
 }
