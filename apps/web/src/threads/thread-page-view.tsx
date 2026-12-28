@@ -350,6 +350,7 @@ export function ThreadReadingHeader(
             isCurrent={isCurrent}
           />
           <ThreadLinks
+            opening={page.thread.firstPost.body}
             key={JSON.stringify([page.thread.id, page.thread.firstPost.revisionId, page.viewerId])}
             realmId={publication.id}
             threadId={page.thread.id}

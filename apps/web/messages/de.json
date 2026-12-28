@@ -21067,6 +21067,8 @@
   "tlink_list": "Verknüpfte Diskussionen",
   "tlink_main": "Duplikat von",
   "tlink_mark": "Diese Diskussion als Duplikat markieren",
+  "tlink_more": "Weiterlesen",
+  "tlink_no_text": "Der erste Beitrag enthält keinen sichtbaren Text.",
   "tlink_no_fields": "Füge einen Link zu einer Diskussion aus diesem Realm ein.",
   "tlink_none": "Auf dieser Seite gibt es keine weiteren Diskussionen.",
   "tlink_original": "Ursprüngliche Diskussion",

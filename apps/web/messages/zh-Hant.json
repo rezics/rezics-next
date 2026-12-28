@@ -21067,6 +21067,8 @@
   "tlink_list": "已關聯的討論",
   "tlink_main": "與以下討論重複",
   "tlink_mark": "將目前的討論標示為重複",
+  "tlink_more": "展開全文",
+  "tlink_no_text": "首篇貼文沒有可顯示的文字。",
   "tlink_no_fields": "請貼上此社群中的討論連結。",
   "tlink_none": "此頁沒有其他討論。",
   "tlink_original": "原討論",

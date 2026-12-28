@@ -21067,6 +21067,8 @@
   "tlink_list": "已关联的讨论",
   "tlink_main": "与以下讨论重复",
   "tlink_mark": "将当前讨论标记为重复",
+  "tlink_more": "展开全文",
+  "tlink_no_text": "首帖没有可显示的文字。",
   "tlink_no_fields": "请粘贴此社区中的讨论链接。",
   "tlink_none": "此页没有其他讨论。",
   "tlink_original": "原讨论",
