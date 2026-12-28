@@ -5,6 +5,17 @@ export const stages = ['queue', 'reading', 'cited'] as const;
 export type Stage = (typeof stages)[number];
 export const capacity = 200;
 export const fileLimit = 3 * 1024 * 1024;
+export const tableNameLimit = 80;
+
+export function validTableName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= tableNameLimit &&
+    value.trim() === value &&
+    !/[\p{Cc}\p{Cs}]/u.test(value)
+  );
+}
 export const lengths = { title: 160, source: 320, finding: 1800, name: 48, answer: 48, option: 32 };
 const serial = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(Number.MAX_SAFE_INTEGER));
 const singleLine = (size: number) =>

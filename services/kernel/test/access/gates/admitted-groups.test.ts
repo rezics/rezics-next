@@ -255,6 +255,8 @@ const ownerKnowledgeReadOperations = [
   'knowledge_notebook.search',
   'knowledge_notebook.structure_history',
   'knowledge_notebook.trash_list',
+  'knowledge_table.list',
+  'knowledge_table.read',
 ];
 
 test('Knowledge controls receive only the mounted operations for the current Account scopes', async () => {
@@ -276,6 +278,10 @@ test('Knowledge controls receive only the mounted operations for the current Acc
     'knowledge_notebook.create',
     'knowledge_notebook.move_placement',
     'knowledge_notebook.rename',
+    'knowledge_table.create',
+    'knowledge_table.delete',
+    'knowledge_table.rename',
+    'knowledge_table.revise',
   ]);
 });
 
