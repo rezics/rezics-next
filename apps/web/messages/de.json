@@ -13359,6 +13359,8 @@
   "music_disctrack_next": "Bis zu {count} weitere Seiten durchsuchen",
   "music_disctrack_time": "Dauer der Aufnahme",
   "music_disctrack_unknown": "Dauer der Aufnahme nicht verfügbar",
+  "music_trackback_leave": "Beim Öffnen der Ausgabe endet dieser Vergleich.",
+  "music_trackback_open": "Titel in der Ausgabe öffnen",
   "music_trackorder_choose": "Eine weitere Ausgabe prüfen und zum Vergleich auswählen.",
   "music_trackorder_collision": "Gleicher Titel, andere Aufnahme-IDs",
   "music_trackorder_empty": "Für mindestens eine Ausgabe sind keine Titel sichtbar. Fehlende Aufnahmen lassen sich nicht bestätigen.",

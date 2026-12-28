@@ -13359,6 +13359,8 @@
   "music_disctrack_next": "Chercher sur les {count} pages suivantes au plus",
   "music_disctrack_time": "Durée de l’enregistrement",
   "music_disctrack_unknown": "Durée de l’enregistrement indisponible",
+  "music_trackback_leave": "Ouvrir l’édition met fin à cette comparaison.",
+  "music_trackback_open": "Ouvrir cette piste dans l’édition",
   "music_trackorder_choose": "Vérifiez une autre édition et sélectionnez-la pour la comparaison.",
   "music_trackorder_collision": "Même titre, identifiants d’enregistrement différents",
   "music_trackorder_empty": "Au moins une édition ne présente aucune piste visible. Impossible de confirmer les enregistrements manquants.",

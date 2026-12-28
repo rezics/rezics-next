@@ -1,6 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { useContext, useId, useLayoutEffect, useRef } from 'react';
+import type { TrackLink } from './track-inspector';
 import { m } from '../../../paraglide/messages.js';
 import { OverviewContext } from '../../pages/overview-context';
 import { spoilerLevel } from '../../pages/shared';
@@ -90,26 +91,10 @@ function RecordingTime({ entry, locale }: { entry: Entry; locale: string }) {
   );
 }
 
-export function TrackCheck({
-  edition,
-  entry,
-  letter,
-  locale,
-  pageNumber,
-  back,
-  href,
-}: {
-  edition: Pressing;
-  letter: string;
-  locale: string;
-  pageNumber: number;
-  entry: Entry;
-  back: (remove: boolean) => void;
-  href: string;
-}) {
-  const heading = useRef<HTMLHeadingElement>(null);
+export type TrackLocation = { edition: Pressing; entry: Entry; pageNumber: number; locale: string };
+
+export function useTrackEvidence({ edition, entry, pageNumber, locale }: TrackLocation) {
   const instance = useId();
-  const o = { locale: locale as never };
   const { subject, reader } = useContext(OverviewContext)!;
   const read = useQuery({
     ...policy,
@@ -138,6 +123,29 @@ export function TrackCheck({
   useLayoutEffect(() => {
     if (changed) edition.retire();
   }, [changed, edition]);
+  return { read, page, row, changed };
+}
+
+export function TrackCheck({
+  edition,
+  entry,
+  letter,
+  locale,
+  pageNumber,
+  back,
+  link,
+}: {
+  edition: Pressing;
+  letter: string;
+  locale: string;
+  pageNumber: number;
+  entry: Entry;
+  back: (remove: boolean) => void;
+  link: TrackLink;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const o = { locale: locale as never };
+  const { read, page, row, changed } = useTrackEvidence({ edition, entry, pageNumber, locale });
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
     heading.current?.closest('[data-slot=track-checks]')?.scrollIntoView({ block: 'start' });
@@ -168,10 +176,7 @@ export function TrackCheck({
         </div>
       ) : (
         <>
-          <a
-            className="ui-touch-target flex items-center flex-wrap gap-x-2 text-destination hover:underline"
-            href={href}
-          >
+          <a className="ui-touch-target flex items-center flex-wrap gap-x-2 text-destination hover:underline" {...link}>
             <bdi className="font-semibold">{entry.title}</bdi>
             <bdi>{entry.identity}</bdi>
           </a>

@@ -2,12 +2,12 @@ import { StatementEvidenceDetails } from '../statement-evidence-details';
 import { IdentifierDetail } from '../../../resource-identifier';
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
-import { fieldLabel } from '../../pages/shared';
+import { fieldLabel, type PageLink } from '../../pages/shared';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { EditionCopies } from './copies';
 import { EditionValue } from './edition-value';
@@ -292,6 +292,104 @@ export function MusicReleaseOccurrenceFacts({
   const stream = page.stream;
   if (!stream) return null;
   const summary = row.summary;
+  const targetHref = summary?.label?.value.trim()
+    ? contextHref(subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href, realm)
+    : undefined;
+  // The inverse stream holder is the supplied source, never the edition or another row's recording.
+  const holderHref = contextHref(
+    subjectHref(
+      {
+        id: row.holder,
+        label: row.holder === page.identity.id ? page.identity.label.text : (summary?.label?.value ?? ''),
+      },
+      locale,
+    ).href,
+    realm,
+  );
+  const correctionHref = contextHref(`${holderHref.split('?')[0]}/relation-edit`, realm);
+  const Link = (props: ComponentProps<'a'>) => (
+    <a {...props} href={musicReleaseLinkHref(props.href ?? '', current)} className={action} />
+  );
+
+  return (
+    <MusicReleaseEvidence
+      row={row}
+      page={page}
+      locale={locale}
+      link={Link}
+      actions={
+        <div className="flex flex-wrap items-center gap-x-2">
+          {targetHref ? (
+            <Link href={targetHref}>{m.album_tracks_open({}, o)}</Link>
+          ) : (
+            <p role="status">{m.music_release_target_withheld({}, o)}</p>
+          )}
+          {stream.key === 'forward:schema:track' && (
+            <EditionCopies
+              edition={page.identity.id}
+              title={page.identity.label.text}
+              numbers={page.facts.find((fact) => fact.property === 'schema:catalogNumber')?.statements}
+            />
+          )}
+        </div>
+      }
+      explanation={
+        row.statement && (
+          <ValueExplanationEntry
+            id={row.holder}
+            title={row.holder === page.identity.id ? page.identity.label.text : (summary?.label?.value ?? '')}
+            statement={row.statementId}
+            property={row.statement.property.id}
+            context={current.address.context}
+            locale={locale}
+            returnTo={musicReleaseReturnHref(current)}
+          />
+        )
+      }
+      correction={
+        correction === 'allowed' && row.holder === page.identity.id ? (
+          <Link href={correctionHref}>{m.album_tracks_correction({}, o)}</Link>
+        ) : (
+          <p role="status">
+            {correction === 'denied' && row.holder === page.identity.id
+              ? m.correction_denied({}, o)
+              : m.correction_actions_unavailable({}, o)}
+          </p>
+        )
+      }
+    />
+  );
+}
+
+/** A comparison can read the same statement without inheriting edition actions. */
+export function MusicReleaseEvidence({
+  row,
+  page,
+  locale,
+  link,
+  actions,
+  explanation,
+  correction,
+}: {
+  row: Ready['rows'][number];
+  page: Ready;
+  locale: string;
+  link?: PageLink;
+  actions?: ReactNode;
+  explanation?: ReactNode;
+  correction?: ReactNode;
+}) {
+  const o = { locale: locale as never };
+  const stream = page.stream;
+  if (!stream) return null;
+  const summary = row.summary;
+  const Link: PageLink =
+    link ??
+    (({ children, lang }) => (
+      <span lang={lang} className="text-foreground">
+        {children}
+      </span>
+    ));
   const subjects = Map.groupBy(
     [
       { id: page.identity.id, label: m.music_release_edition({}, o) },
@@ -313,24 +411,6 @@ export function MusicReleaseOccurrenceFacts({
             },
           }
         : {};
-  const targetHref = summary?.label?.value.trim()
-    ? contextHref(subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href, realm)
-    : undefined;
-  // The inverse stream holder is the supplied source, never the edition or another row's recording.
-  const holderHref = contextHref(
-    subjectHref(
-      {
-        id: row.holder,
-        label: row.holder === page.identity.id ? page.identity.label.text : (summary?.label?.value ?? ''),
-      },
-      locale,
-    ).href,
-    realm,
-  );
-  const correctionHref = contextHref(`${holderHref.split('?')[0]}/relation-edit`, realm);
-  const Link = (props: ComponentProps<'a'>) => (
-    <a {...props} href={musicReleaseLinkHref(props.href ?? '', current)} className={action} />
-  );
   const origin = (
     <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
       <div>
@@ -363,22 +443,42 @@ export function MusicReleaseOccurrenceFacts({
       ) : null}
     </dl>
   );
+  const details = (
+    <>
+      {stream.direction === 'forward' && origin}
+      <dl className="mt-3 space-y-3 text-sm">
+        {[...subjects].map(([id, roles]) => (
+          <IdentifierDetail key={id} label={roles.map((role) => role.label).join(' · ')} value={id} locale={locale} />
+        ))}
+        <IdentifierDetail label={m.music_release_context({}, o)} value={page.public.subject.context} locale={locale} />
+        <IdentifierDetail label={m.album_tracks_membership({}, o)} value={row.statementId} locale={locale} />
+        <IdentifierDetail label={m.work_parts_relation({}, o)} value={stream.key} locale={locale} />
+        {statement ? (
+          <>
+            <IdentifierDetail
+              label={m.music_release_pinned_release({}, o)}
+              value={statement.rezics.release}
+              locale={locale}
+            />
+            {statement.rezics.release !== page.digest && (
+              <IdentifierDetail label={m.music_release_current_release({}, o)} value={page.digest} locale={locale} />
+            )}
+            <div>
+              <dt className="text-muted-foreground">{m.music_release_rank({}, o)}</dt>
+              <dd>{statement.rank}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{m.music_release_revision({}, o)}</dt>
+              <dd>{statement.rezics.revision}</dd>
+            </div>
+          </>
+        ) : null}
+      </dl>
+    </>
+  );
   return (
     <div className="min-w-0 space-y-5" data-occurrence={`${row.holder}:${row.statementId}`}>
-      <div className="flex flex-wrap items-center gap-x-2">
-        {targetHref ? (
-          <Link href={targetHref}>{m.album_tracks_open({}, o)}</Link>
-        ) : (
-          <p role="status">{m.music_release_target_withheld({}, o)}</p>
-        )}
-        {stream.key === 'forward:schema:track' && (
-          <EditionCopies
-            edition={page.identity.id}
-            title={page.identity.label.text}
-            numbers={page.facts.find((fact) => fact.property === 'schema:catalogNumber')?.statements}
-          />
-        )}
-      </div>
+      {actions}
       {stream.direction === 'inverse' && origin}
       {statement ? (
         <>
@@ -450,64 +550,25 @@ export function MusicReleaseOccurrenceFacts({
               </ol>
             )}
           </section>
-          <ValueExplanationEntry
-            id={row.holder}
-            title={row.holder === page.identity.id ? page.identity.label.text : (summary?.label?.value ?? '')}
-            statement={row.statementId}
-            property={statement.property.id}
-            context={current.address.context}
-            locale={locale}
-            returnTo={musicReleaseReturnHref(current)}
-          />
+          {explanation}
           {historicalStatement(statement, page.digest) && <p role="status">{m.release_fidelity_historical({}, o)}</p>}
         </>
       ) : (
         <p role="status">{m.work_parts_assertion_unavailable({}, o)}</p>
       )}
-      <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
-        {stream.direction === 'forward' && origin}
-        <dl className="mt-3 space-y-3 text-sm">
-          {[...subjects].map(([id, roles]) => (
-            <IdentifierDetail key={id} label={roles.map((role) => role.label).join(' · ')} value={id} locale={locale} />
-          ))}
-          <IdentifierDetail
-            label={m.music_release_context({}, o)}
-            value={page.public.subject.context}
-            locale={locale}
-          />
-          <IdentifierDetail label={m.album_tracks_membership({}, o)} value={row.statementId} locale={locale} />
-          <IdentifierDetail label={m.work_parts_relation({}, o)} value={stream.key} locale={locale} />
-          {statement ? (
-            <>
-              <IdentifierDetail
-                label={m.music_release_pinned_release({}, o)}
-                value={statement.rezics.release}
-                locale={locale}
-              />
-              {statement.rezics.release !== page.digest && (
-                <IdentifierDetail label={m.music_release_current_release({}, o)} value={page.digest} locale={locale} />
-              )}
-              <div>
-                <dt className="text-muted-foreground">{m.music_release_rank({}, o)}</dt>
-                <dd>{statement.rank}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{m.music_release_revision({}, o)}</dt>
-                <dd>{statement.rezics.revision}</dd>
-              </div>
-            </>
-          ) : null}
-        </dl>
-      </ResourceDetails>
-      {correction === 'allowed' && row.holder === page.identity.id ? (
-        <Link href={correctionHref}>{m.album_tracks_correction({}, o)}</Link>
+      {link ? (
+        <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
+          {details}
+        </ResourceDetails>
       ) : (
-        <p role="status">
-          {correction === 'denied' && row.holder === page.identity.id
-            ? m.correction_denied({}, o)
-            : m.correction_actions_unavailable({}, o)}
-        </p>
+        <details className="text-sm">
+          <NativeDisclosureSummary className="ui-touch-target cursor-pointer font-medium">
+            {m.catalogue_technical_details({}, o)}
+          </NativeDisclosureSummary>
+          {details}
+        </details>
       )}
+      {correction}
     </div>
   );
 }

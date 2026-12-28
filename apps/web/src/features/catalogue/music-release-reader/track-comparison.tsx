@@ -1,4 +1,5 @@
 import { Input } from '@rezics/ui/shadcn/input';
+import { TrackInspector, type TrackLink, type Inspection } from './track-inspector';
 import { TrackCheck } from './track-check';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -93,7 +94,9 @@ function Tracks({
   letter,
   visit,
   hits,
+  link,
 }: {
+  link: (side: Side, entry: Entry) => TrackLink;
   entries: Entry[];
   hits: Set<Entry> | undefined;
   side: Side;
@@ -110,7 +113,7 @@ function Tracks({
           className={hits?.has(entry) ? 'flex items-center gap-x-1 bg-muted' : 'flex items-center gap-x-1'}
         >
           <a
-            href={destination(visit, edition, entry)}
+            {...link(side, entry)}
             aria-description={edition.name}
             className="ui-touch-target flex min-w-0 flex-1 items-center gap-2 py-1 text-destination hover:underline"
           >
@@ -173,6 +176,35 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
   const visible = groups.filter(
     (group) => (!differences || group.changed) && (!term || group.left.some(matches) || group.right.some(matches)),
   );
+  const [inspection, inspect] = useState<Inspection>();
+  const link = (side: Side, entry: Entry): TrackLink => {
+    const href = destination(props, side.edition, entry);
+    return {
+      href,
+      'aria-haspopup': 'dialog',
+      onClick(event) {
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.shiftKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.metaKey
+        )
+          return;
+        event.preventDefault();
+        inspect({
+          edition: side.edition,
+          entry,
+          locale,
+          letter: side === a ? 'A' : 'B',
+          pageNumber: side.list.cursors.indexOf(entry.address.cursor ?? '') + 1,
+          href,
+          opener: event.currentTarget,
+        });
+      },
+    };
+  };
   const selection = (side: Side) => {
     const { checked: entry, edition, list } = side;
     if (!entry) return null;
@@ -183,7 +215,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
         entry={entry}
         locale={locale}
         letter={side === a ? 'A' : 'B'}
-        href={destination(props, edition, entry)}
+        link={link(side, entry)}
         pageNumber={list.cursors.indexOf(entry.address.cursor ?? '') + 1}
         back={(remove) => {
           if (!side.origin.current) {
@@ -197,6 +229,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
   };
   const tracks = (side: Side, entries = side.list.entries, showHits = false) => (
     <Tracks
+      link={link}
       entries={native && term ? entries.filter(matches) : entries}
       hits={showHits ? hits : undefined}
       side={side}
@@ -208,7 +241,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
     <section
       className="min-w-0 space-y-3 pt-4 text-sm wrap-anywhere"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (!inspection && event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
           event.stopPropagation();
           if (query && event.target === search.current) setQuery('');
@@ -346,6 +379,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
           {!visible.length && differences && <p role="status">{m.music_trackorder_none({}, o)}</p>}
         </>
       )}
+      {inspection && <TrackInspector choice={inspection} fallback={heading} onClosed={() => inspect(undefined)} />}
     </section>
   );
 }
