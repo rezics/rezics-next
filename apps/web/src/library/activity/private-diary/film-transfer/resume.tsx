@@ -13,10 +13,12 @@ export function DownloadProgress({
   reader,
   rows,
   decisions,
+  leaving = false,
 }: {
   reader: Reader;
   rows: Ticket[];
   decisions: Decisions;
+  leaving?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -37,7 +39,9 @@ export function DownloadProgress({
   }
   return (
     <div ref={active} className="min-w-0">
-      <p className="mb-2 text-muted-foreground">{m.library_film_queue_private()}</p>
+      <p className="mb-2 text-muted-foreground">
+        {leaving ? m.library_film_exit_file() : m.library_film_queue_private()}
+      </p>
       <Button className="ui-control" variant="outline" disabled={busy} onClick={download}>
         {m.library_goodreads_download()}
       </Button>
@@ -47,10 +51,12 @@ export function DownloadProgress({
 }
 
 export function ProgressDownload(props: Parameters<typeof DownloadProgress>[0]) {
-  return <details className="min-w-0">
-    <LibraryDisclosureSummary>{m.library_film_queue_leave()}</LibraryDisclosureSummary>
-    <DownloadProgress {...props}/>
-  </details>;
+  return (
+    <details className="min-w-0">
+      <LibraryDisclosureSummary>{m.library_film_queue_leave()}</LibraryDisclosureSummary>
+      <DownloadProgress {...props} />
+    </details>
+  );
 }
 
 export function ProgressUpload({ busy, restore }: { busy: boolean; restore: (file: File) => void }) {

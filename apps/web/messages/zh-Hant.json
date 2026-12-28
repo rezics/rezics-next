@@ -9605,6 +9605,7 @@
   "library_film_exit_clear": "清空此影片核對清單？",
   "library_film_exit_discard": "捨棄並離開",
   "library_film_exit_erase": "清空清單",
+  "library_film_exit_file": "請將 CSV 和私人 JSON 檔案一起儲存。JSON 包含選擇、日期及影片、版本和工作階段 ID。",
   "library_film_exit_help": "此 CSV 的本機選擇將遺失。已儲存的觀影紀錄仍保留在日誌中。",
   "library_film_exit_leave": "離開影片匯入？",
   "library_film_exit_open": "捨棄並開啟工作階段",

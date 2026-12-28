@@ -9605,6 +9605,7 @@
   "library_film_exit_clear": "Vider cette file de films à vérifier ?",
   "library_film_exit_discard": "Abandonner et quitter",
   "library_film_exit_erase": "Vider la file",
+  "library_film_exit_file": "Conservez le CSV avec le JSON privé. Celui-ci contient vos choix, les dates et les identifiants de film, de version et de séance.",
   "library_film_exit_help": "Vous perdrez les choix locaux de ce CSV. Les séances enregistrées resteront dans votre journal.",
   "library_film_exit_leave": "Quitter l’importation de films ?",
   "library_film_exit_open": "Abandonner et ouvrir la séance",

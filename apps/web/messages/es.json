@@ -9605,6 +9605,7 @@
   "library_film_exit_clear": "¿Vaciar esta cola de películas?",
   "library_film_exit_discard": "Descartar y salir",
   "library_film_exit_erase": "Vaciar cola",
+  "library_film_exit_file": "Guarda el CSV junto al JSON privado. El JSON incluye decisiones, fechas e identificadores de película, versión y sesión.",
   "library_film_exit_help": "Perderás las decisiones locales de este CSV. Los visionados guardados seguirán en tu diario.",
   "library_film_exit_leave": "¿Salir de la importación de películas?",
   "library_film_exit_open": "Descartar y abrir sesión",
