@@ -49125,6 +49125,24 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "checklist": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "open": {
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "total": {
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "total",
+                              "open"
+                            ],
+                            "type": "object"
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -49671,6 +49689,41 @@
                   },
                   "pinned": {
                     "type": "boolean"
+                  },
+                  "relation": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "add": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "expectedTargetVersionId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "add",
+                          "expectedTargetVersionId"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "remove": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "remove"
+                        ],
+                        "type": "object"
+                      }
+                    ]
                   },
                   "tags": {
                     "items": {
@@ -50297,6 +50350,27 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "relations": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "direction": {
+                        "enum": [
+                          "outgoing",
+                          "incoming"
+                        ],
+                        "type": "string"
+                      },
+                      "memoId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "memoId",
+                      "direction"
+                    ],
+                    "type": "object"
+                  },
                   "tag": {
                     "maxLength": 48,
                     "minLength": 1,
@@ -50319,6 +50393,14 @@
                       "prefix"
                     ],
                     "type": "object"
+                  },
+                  "tasks": {
+                    "enum": [
+                      "open",
+                      "done",
+                      "any"
+                    ],
+                    "type": "string"
                   },
                   "until": {
                     "format": "date-time",
@@ -50360,6 +50442,24 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "checklist": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "open": {
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "total": {
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "total",
+                              "open"
+                            ],
+                            "type": "object"
+                          },
                           "createdAt": {
                             "type": "string"
                           },
@@ -50439,6 +50539,133 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "relations": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "items": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "memo": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "checklist": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "open": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "total": {
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "total",
+                                      "open"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "createdAt": {
+                                    "type": "string"
+                                  },
+                                  "deletedAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "excerpt": {
+                                    "type": "string"
+                                  },
+                                  "memoId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "originalCapturedAt": {
+                                    "format": "date-time",
+                                    "maxLength": 24,
+                                    "minLength": 24,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "pinned": {
+                                    "type": "boolean"
+                                  },
+                                  "restoreUntil": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "revisionId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "savedAt": {
+                                    "type": "string"
+                                  },
+                                  "tags": {
+                                    "items": {
+                                      "maxLength": 48,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "maxItems": 12,
+                                    "type": "array",
+                                    "uniqueItems": true
+                                  },
+                                  "versionId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "revisionId",
+                                  "savedAt",
+                                  "excerpt",
+                                  "memoId",
+                                  "versionId",
+                                  "pinned",
+                                  "tags",
+                                  "createdAt",
+                                  "originalCapturedAt",
+                                  "deletedAt",
+                                  "restoreUntil"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              },
+                              "relationId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "relationId",
+                              "memo"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 50,
+                          "type": "array"
+                        },
+                        "versionId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "versionId",
+                        "items"
+                      ],
+                      "type": "object"
                     },
                     "tagPage": {
                       "additionalProperties": false,
