@@ -11,6 +11,68 @@ use eight expiring owner navigation slots and the existing presented session met
 Decision: Web keeps at most eight admitted predecessor coordinates in one route visit. A cursorless Previous or
 First cancels the replaced continuation only after the fresh window is admitted.
 
+## Finish a book
+
+Open **Finish or log a reading** on a work, edition or its Progress page. A status-only
+change keeps its existing meaning. A finish targets exactly one active occurrence, or creates
+a separate occurrence for a past read. The linked edition on an existing session stays attached.
+The shelf choice always names the original Subject. [Book privacy](visibility.md#check-a-book-or-edition)
+covers the other records that can still identify the title.
+
+Personal agents use an authorized `createKernelClient` for one reader. Keep
+`progress_session:list` for discovery and the annual total, `progress_session:read` for
+session and journal reads, `progress_session:update` for completion and journal changes
+and `progress_session:create` for a new session. All use the existing `reading_progress` gate.
+Inspect `client.progressSessionDiscovery.get({ query: { subjectId, state: 'active', limit: 20 } })`
+one page at a time, passing `next` back as `cursor` with the same filters. Confirm the
+subject, edition, session ID and allowed actions before choosing a row. Get its current
+journal with `client.progressSessions({ sessionId }).journal.get()`. A new reading needs no
+existing row and starts with journal revision zero.
+
+```ts
+import { finishReading, type ReadingFinishInput } from '@rezics/client/reading-finish';
+
+const request: ReadingFinishInput = {
+  subjectId,
+  keys: { start: crypto.randomUUID(), complete: crypto.randomUUID(), journal: crypto.randomUUID() },
+  journal: { revision: 0, finishDate: { year: 2024, month: 2 }, assessment: { units: 17 } },
+};
+const result = await finishReading(client, request);
+```
+
+This creates one reading with unknown page amount and a private 8.5 score. For an existing
+reading add `existing: { sessionId, revision }`, copy its non-null `versionSubjectId` if any,
+and use the separate journal revision. Include only reviewed fields. The
+[journal](occurrence-reflections.md) also accepts a partial `startDate` and plain
+`reflection`. The finish helper rejects clears. Correct or clear a value on the addressed
+journal. An importer that should skip a Subject with prior history can use
+`onlyIfNoHistory: true` on a new reading. Keep the source identity and three distinct keys
+stable across attempts. The helper keeps no import registry.
+
+Each native command can commit independently. A new reading takes up to seven calls
+for start, session and journal reads, completion, journal patch and both point readbacks.
+An existing reading skips start. Each review holds a single discovery page, one selected
+journal and one optional shelf observation. Web reads the annual total once after verification
+using `client.libraryReportedYearSummary.get({ query: { year } })`. Its
+[completedOccurrences](reported-year-summary.md) covers all media, including rereads.
+A missing total leaves a verified reading intact.
+
+- On `verified`, use the returned session ID to reopen the reading or correct it.
+- On `uncertain`, honor `retryAt` in epoch milliseconds. Resend exactly the same request
+  under the same identity while native receipts are retained. Web keeps this retry in the
+  current visit, including across closing and reopening the review. After leaving, check
+  the returned session or History before starting another occurrence.
+- On `changed` or `refused`, check the addressed record and permissions. A failure at
+  `journal` or `verify` can leave a completed reading with a missing or newer date.
+
+Only after verification and an explicit shelf decision, use `library_entry:read` and
+`library_entry:update`. Read `client.libraryEntries({ subjectId }).get({ query: { view: 'FULL' } })`
+and review the current state, audience and available choices. PUT the reviewed state and
+audience with `exactSubject: true`, the observed revision and any incarnation ID. Omit
+both for a new entry. Give this command a separate quoted UUID idempotency key, then
+read the same entry back. An uncertain shelf save retries only that command. Private
+scores, reading feedback and published reviews have separate controls.
+
 ## Web window navigation
 
 One eligible signed-in route visit holds zero to eight admitted predecessor addresses, one current address and at

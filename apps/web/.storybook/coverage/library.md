@@ -210,6 +210,10 @@ in other states.
 
 | Route | Outcome | Viewer | Story |
 | --- | --- | --- | --- |
+| apps/web/src/routes/library/progress.index.tsx | Finish reading 21 while preserving its zero score | member | apps/web/src/stories/library/activity/progress/reading-finish.stories.tsx#Repeat |
+| apps/web/src/routes/library/progress.index.tsx | Record a past reading with only the year known | member | apps/web/src/stories/library/activity/progress/reading-finish.stories.tsx#Past |
+| apps/web/src/routes/library/progress.index.tsx | Confirm a lost completion reply with the same reading | member | apps/web/src/stories/library/activity/progress/reading-finish.stories.tsx#LostReply |
+| apps/web/src/routes/library/progress.index.tsx | Save the reading, then retry only its shelf status | member | apps/web/src/stories/library/activity/progress/reading-finish.stories.tsx#InterruptedShelf |
 | apps/web/src/routes/library/progress.index.tsx | Read the active edition of The Glass Observatory and choose a session action | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#ActiveSessionReturn |
 | apps/web/src/routes/library/progress.index.tsx | Return to the Library after a 403 hides all progress and actions | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#ActiveSessionsRefused |
 | apps/web/src/routes/library/progress.index.tsx | Retry a temporary 503 with Active still selected | member | apps/web/src/stories/library/activity/progress/library-progress.stories.tsx#WorkDiscoveryRecovery |

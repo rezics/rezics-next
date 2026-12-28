@@ -41,6 +41,37 @@ Public Likes can appear on the profile when Collections are shown and the target
 **Record visibility → Liked** also offers the audience of each Like. If confirmation is lost, refresh
 the record before deciding whether to retry.
 
+### Check a book or edition
+
+Choose **Book privacy** in the status menu on the book or edition. A private status on a
+paperback can coexist with a public status on the work. Check each separately. In
+**What else can people see?**, the Like and Follow controls have their own saves. **Add to Liked**
+shows the starting choice for a new Like. A missing follow has no audience to change.
+
+On the work, the overall rating shows the audience of the standard answer. **My public ratings**
+opens the account’s answers across titles, including edition and community questions. Match the
+original title, edition and question before editing. **Your reviews** finds available reviews for
+this title. A [quoted score](../products/community/reviews.md) can outlive a rating change.
+Open **Public collections** for lists containing this title, including those curated by others.
+Check **Collection privacy** for public and unlisted lists you own, and **My published logs** for
+individual snapshots. Unavailable records and partial pages leave exposure unresolved.
+
+Personal agents use the same signed-in [client](../../packages/client/README.md). Read
+`libraryEntries({ subjectId })`, `follows({ targetId })` and `likes.get({ query: { targetId } })`
+for the original Subject. Keep the status revision and incarnation for PUT, the follow transaction
+ID for PATCH and the exact Subject kind and ID for the Like. Confirm each audience separately
+and read it back. A missing follow cannot authorize a new follow. An audience change never
+authorizes deleting a record or withdrawing a publication.
+
+Opening the review adds at most one targeted Like read, one Follow read and one standard
+`subjects({ id }).ratings({ questionId }).vote.get()` on a work. A change to a Like or Follow
+adds one command and one point readback. Even a second published review can be in a different
+community. Public collections reuse the current Subject page with 20 rows per continuation.
+Expand the review list to read ten at a time via `accounts({ accountId }).threads`
+with `kind: 'review'` and `reviewSubjectId`. Follow the native cursors of
+`me['rating-votes']`, `collections` and `publishedLogs` independently, including after an empty
+page. No opening scans the reader’s history.
+
 ### Check a Collection before sharing
 
 In **Settings → Privacy → My collections**, open the title to check items and curator notes. Select an

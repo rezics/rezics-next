@@ -68,6 +68,12 @@ for continuations and recovery.
 
 Use `topics: ['library']` with an account and token for [Continue](../../docs/library/continue.md) and
 [Books by work and Read next](../../docs/library/reading-shelf.md).
+
+Use [`finishReading`](../../docs/library/consumption-diary.md#finish-a-book) from
+`@rezics/client/reading-finish` with the acting reader’s authorized client. Keep the confirmed
+session, journal revision and keys across retries. The [shelf and publication audiences](../../docs/library/visibility.md#check-a-book-or-edition)
+require separate decisions.
+
 For [private exports](../../docs/library/export.md), additionally set `allowLibraryExport: true`
 and select `draft` or `publish` access only in a host approved to receive those records.
 The [Library guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md) covers page recovery and cancellation.

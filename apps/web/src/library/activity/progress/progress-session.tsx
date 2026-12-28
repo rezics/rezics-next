@@ -1,5 +1,6 @@
 import { measureInput, measureText } from './elapsed-time';
 import { ReaderPositionFile } from './reader-position';
+import { ProgressReadingAction, bookReading } from '../reading-finish/action';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { ResourceDetails } from '../../../resource-details';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
@@ -2187,6 +2188,19 @@ function SessionEditor({
               </Button>
             </Exposure>
           ) : null}
+          {completeAllowed &&
+            session.subject &&
+            bookReading(session.subject.type) &&
+            !pendingCommand &&
+            !editing &&
+            !conflict && (
+              <ProgressReadingAction
+                subject={session.subject}
+                session={session}
+                current={() => readerIsCurrent() && (commandGuards.complete?.isCurrent() ?? true)}
+                refresh={() => void refreshHistory()}
+              />
+            )}
           {completeAllowed ? (
             <Button className="ui-control" variant="outline" onClick={() => beginFinish('complete')}>
               {m.library_progress_complete()}

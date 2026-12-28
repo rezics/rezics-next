@@ -3036,6 +3036,8 @@
         "apps/web/src/threads/thread-reading-context.ts",
         "apps/web/src/threads/contract/contribution-actions.ts",
         "apps/web/src/threads/index.ts",
+        "apps/web/src/threads/like-action.tsx",
+        "apps/web/src/threads/own-rating-reviews.tsx",
         "apps/web/src/threads/profile-avatar-upload.ts",
         "apps/web/src/threads/upload-vocabulary.ts",
         "apps/web/src/threads/write-prompts.tsx",
@@ -4595,7 +4597,8 @@
         "@rezics/client/feed-tuning",
         "@rezics/client/offline-queue",
         "@rezics/client/problem",
-        "@rezics/client/question-management-schemas"
+        "@rezics/client/question-management-schemas",
+        "@rezics/client/reading-finish"
       ],
       "allowedDependencies": [
         "benchmark-reports",
