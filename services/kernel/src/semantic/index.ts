@@ -207,6 +207,7 @@ export type {
   SourceBindingGenerationResult,
   SourceBindingNativeOwner,
   SourceBindingRepairSettlement,
+  SourceBindingRepairSettlementRequest,
   SourceBindingRetainedDefinition,
   SourceBindingSettlementResult,
 } from './source-binding-port.ts';

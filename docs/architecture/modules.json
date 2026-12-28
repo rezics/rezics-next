@@ -1379,6 +1379,7 @@
         "services/kernel/src/semantic/private-subject-disclosure.ts",
         "services/kernel/src/semantic/public-filter-identity-points.sql",
         "services/kernel/src/semantic/public-filter-source.ts",
+        "services/kernel/src/semantic/public-filter-coverage-keys.ts",
         "services/kernel/src/semantic/identity-scoped-observations.ts",
         "services/kernel/src/semantic/identity-scope-closure.ts",
         "services/kernel/src/semantic/search-relations.ts",
@@ -4057,6 +4058,7 @@
       "paths": ["services/kernel/src/semantic/contract/**"],
       "publicEntries": [
         "services/kernel/src/semantic/contract/subject-errors.ts",
+        "services/kernel/src/semantic/contract/book-rank.ts",
         "services/kernel/src/semantic/contract/definition-values.ts",
         "services/kernel/src/semantic/contract/identity-values.ts",
         "services/kernel/src/semantic/contract/identity-source-schedule.ts",

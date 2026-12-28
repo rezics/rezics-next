@@ -19,7 +19,7 @@ import {
 } from '../semantic/identity-search-index-terms.ts';
 import { createPublicFilterSourceBinding } from '../semantic/public-filter-source-binding.ts';
 import { readPublicFilterSourceDefinition } from '../semantic/source-binding-application.ts';
-import type { PublicFilterProjectionFrontier } from '../semantic/public-filter-source-contract.ts';
+import type { PublicFilterProjectionFrontier } from '../semantic/index.ts';
 import { publicFilterSource } from '../semantic/public-filter-source.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { prepareRetainedIdentitySourceProjections, readIdentitySourceProjection } from '../semantic/search-source.ts';

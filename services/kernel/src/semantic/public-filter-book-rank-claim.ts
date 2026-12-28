@@ -4,8 +4,6 @@ import {
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
 } from './contract/book-rank.ts';
 
-export { DISCOVERY_BOOK_RANK_SCOPED_KEYS };
-
 const DISCOVERY_BOOK_RANK_CLAIM_KEYS = DISCOVERY_BOOK_RANK_CLAIM_BASE_KEYS + DISCOVERY_BOOK_RANK_CUT_KEYS;
 
 /** Lock the exact unissued claim before classifying its current Book rank proof. */

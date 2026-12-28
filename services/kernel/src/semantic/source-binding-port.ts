@@ -52,12 +52,6 @@ export type SourceBindingRepairSettlementRequest = Readonly<{
   commitReceiverManifest?: true;
   retainedSourceTerminal?: RetainedSourceRepairTerminal;
 }>;
-export {
-  DISCOVERY_BOOK_RANK_CUT_KEYS,
-  DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS,
-  DISCOVERY_BOOK_RANK_SCOPED_KEYS,
-  type RankedBookPitOwner,
-} from './contract/book-rank.ts';
 /** Exact Source and Search bindings for adopting the original during PIT retention. */
 export type BookPitAdoptionBinding = Readonly<{
   source_consumer: string;

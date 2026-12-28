@@ -16,7 +16,7 @@ import { DISCOVERY_FORMAT_MAPPING_FIELDS, discoveryIndexDefinition } from '../..
 import { lockPublicationFence } from '../../src/search/publication-admission.ts';
 import { activeRelease } from '../../src/semantic/definitions.ts';
 import { openRankedBookPitClaim, openScopedBookPitClaim } from '../../src/semantic/public-filter-source-binding.ts';
-import type { RankedBookPitOwner } from '../../src/semantic/source-binding-port.ts';
+import type { RankedBookPitOwner } from '../../src/semantic/contract/book-rank.ts';
 import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 
