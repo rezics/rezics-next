@@ -6123,7 +6123,7 @@
   "footprint_local_end": "Fin (hora local)",
   "footprint_local_start": "Inicio (hora local)",
   "footprint_lookup_steam": "Consultar el tiempo de juego en Steam",
-  "footprint_measured": "Duración conocida en {measured} de {count} registros",
+  "footprint_measured": "Registros con duración · {measured} de {count}",
   "footprint_next": "Página siguiente",
   "footprint_no_matches": "Ningún registro coincide con estos filtros.",
   "footprint_observed": "Fecha y hora de consulta (hora local)",
