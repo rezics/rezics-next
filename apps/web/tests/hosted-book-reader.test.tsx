@@ -9,6 +9,7 @@ import * as start from '../.storybook/react-start';
 import {
   createIllustrativeBookBody,
   createIllustrativeHostedBook,
+  illustrativeBookResponse,
   illustrativeBookCursor,
   illustrativeBookLastCursor,
   illustrativeChapterCount,
@@ -1010,30 +1011,7 @@ test.each(['nested', 'moved'] as const)(
       expect(request.headers.get('authorization')).toBe('Bearer prepared-viewer');
       expect(request.cache).toBe('no-store');
       expect(request.redirect).toBe('manual');
-      const query = Object.fromEntries(url.searchParams) as Parameters<typeof api.children>[1];
-      const occurrence = url.pathname.split('/occurrences/')[1]?.split('/')[0];
-      const result = url.pathname.endsWith('/children')
-        ? await api.children(ids.catalogue, query)
-        : url.pathname.endsWith('/navigation')
-          ? await api.navigate(ids.catalogue, occurrence!, {
-              ...query,
-              direction: url.searchParams.get('direction') as 'previous' | 'next',
-            })
-          : url.pathname.endsWith('/metadata')
-            ? await api.metadata(ids.catalogue, occurrence!, query)
-            : url.pathname.endsWith('/partPath')
-              ? await api.partPath(ids.catalogue, occurrence!, query.revisionId!)
-              : occurrence
-                ? await api.resolve(ids.catalogue, occurrence, query)
-                : await api.catalogue(ids.catalogue, query);
-      return Response.json(
-        result.state === 'ready'
-          ? { ...result.value, ...(url.pathname.endsWith('/body') ? { selectedLanguage: null } : {}) }
-          : {},
-        {
-          status: result.state === 'ready' ? 200 : 503,
-        },
-      );
+      return illustrativeBookResponse(api, url);
     };
     const native = createHostedCatalogueApi(
       createKernelClient('https://kernel.test', { fetch: transport }),
@@ -2246,7 +2224,7 @@ async function translatedPost() {
 
 test('native checkpoints use body-free metadata for observation and CAS readback', async () => {
   const { readHostedCheckpoint, writeHostedCheckpoint } = await import('../src/books/reader/checkpoint-api');
-  const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
+  const subjectId = ids.subject;
   const { exact, documentPosition } = await translatedPost();
   const address = {
     catalogueId: ids.catalogue,

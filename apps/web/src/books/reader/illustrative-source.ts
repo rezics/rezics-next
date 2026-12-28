@@ -31,6 +31,7 @@ export const illustrativeBookIds = {
   harborRevision: '0192f3a0-6c1e-7b2a-9d4e-000000000012',
   nightPost: '0192f3a0-6c1e-7b2a-9d4e-000000000013',
   nightRevision: '0192f3a0-6c1e-7b2a-9d4e-000000000014',
+  subject: '0192f3a0-6c1e-7b2a-9d4e-000000000021',
 } as const;
 export type IllustrativeBookState =
   | 'nested'
@@ -171,6 +172,34 @@ function illustrativeBody(markdown: readonly string[], postId: string, revisionI
 }
 
 type IllustrativePostChapter = BookChapterAddress & { selection: { body: { postId: string } } };
+
+/** The chooser story and generated-client cases open the same nested, unlabelled Post chapters. */
+export async function illustrativeBookResponse(api: HostedCatalogueApi, url: URL) {
+  const id = illustrativeBookIds.catalogue;
+  const query = Object.fromEntries(url.searchParams) as Parameters<typeof api.children>[1];
+  const occurrence = url.pathname.split('/occurrences/')[1]?.split('/')[0];
+  const read = async () => {
+    if (url.pathname.endsWith('/children')) return api.children(id, query);
+    if (!occurrence) return api.catalogue(id, query);
+    if (url.pathname.endsWith('/navigation') && query.direction)
+      return api.navigate(id, occurrence, { ...query, direction: query.direction });
+    if (url.pathname.endsWith('/partPath') && query.revisionId) return api.partPath(id, occurrence, query.revisionId);
+    if (url.pathname.endsWith('/metadata')) return api.metadata(id, occurrence, query);
+    if (url.pathname.endsWith('/languages')) {
+      const result = await api.metadata(id, occurrence, query);
+      if (result.state !== 'ready') return result;
+      const { occurrence: _, ...revision } = result.value;
+      return {
+        state: 'ready' as const,
+        value: { ...revision, occurrenceId: occurrence, items: [], nextCursor: null },
+      };
+    }
+    return api.resolve(id, occurrence, query);
+  };
+  const result = await read();
+  if (result.state !== 'ready') return Response.json({}, { status: result.state === 'not-found' ? 404 : 503 });
+  return Response.json(url.pathname.endsWith('/body') ? { ...result.value, selectedLanguage: null } : result.value);
+}
 
 /** Review content is opt-in so existing regression operands and small fixtures stay unchanged. */
 export function createIllustrativeHostedBook(
