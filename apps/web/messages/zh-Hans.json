@@ -7801,6 +7801,7 @@
   "knowledge_reference_useLatest": "使用最新公开版本",
   "knowledge_reference_liveHint": "实时参照会跟随当前可读的文档。",
   "knowledge_reference_loading": "正在读取所选目标…",
+  "knowledge_reference_after": "位于“{text}”之后",
   "knowledge_reference_attachHere": "关联到此草稿中的位置",
   "knowledge_reference_localWhole": "使用整个修订版本",
   "knowledge_reference_local": "从此笔记本选择笔记",

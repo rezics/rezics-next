@@ -15,6 +15,7 @@ import { KnowledgeDetails, knowledgeControl, KnowledgeIdentity } from './workspa
 
 type Page = { parentPlacementId: string | null; cursor: string | null };
 type Exact = Extract<KnowledgeReferenceTarget, { kind: 'revision' }>;
+export type CheckedNote = { title: string; excerpt?: string; position?: number; preceding?: string | undefined };
 type View =
   | { state: 'outline' }
   | { state: 'loading' }
@@ -42,6 +43,7 @@ export function LocalReferencePicker({
   locale,
   inspect,
   onChoose,
+  destination,
   live = false,
   initiallyOpen = false,
   onOpenChange,
@@ -51,7 +53,8 @@ export function LocalReferencePicker({
   inspect: ReferenceInspector;
   live?: boolean;
   initiallyOpen?: boolean;
-  onChoose: (target: Exact, title: string, excerpt: string, position?: number) => void;
+  onChoose: (target: Exact, note: CheckedNote) => void;
+  destination: Omit<Exact, 'kind'>;
   onOpenChange: (open: boolean) => void;
 }) {
   const [view, setView] = useState<View | null>(initiallyOpen ? { state: 'outline' } : null);
@@ -167,7 +170,11 @@ export function LocalReferencePicker({
         result.state === 'ready' &&
         result.documentId === target.documentId &&
         result.documentId !== source.documentId &&
-        (!result.mediaSelection || result.mediaSelection.representation === 'authoring')
+        (!result.mediaSelection ||
+          (result.mediaSelection.representation === 'authoring' &&
+            result.mediaSelection.documentId === result.documentId &&
+            result.mediaSelection.revisionId === result.revisionId &&
+            result.mediaSelection.sourceSha256 === result.sha256))
       ) {
         const exact = parseReferenceTarget({
           kind: 'revision',
@@ -178,7 +185,9 @@ export function LocalReferencePicker({
         if (exact?.kind === 'revision') {
           if (target.kind === 'revision' && target.blockId !== undefined) {
             // Recheck the selected block itself. A second identical paragraph cannot stand in for it.
-            const passage = savedPassages(result.body, target.blockId).items.find((item) => item.id === target.blockId);
+            const passage = savedPassages(result.body, target.blockId, true).items.find(
+              (item) => item.id === target.blockId,
+            );
             if (
               exact.revisionId !== target.revisionId ||
               exact.sha256 !== target.sha256 ||
@@ -189,7 +198,12 @@ export function LocalReferencePicker({
               return;
             }
             setView(null);
-            onChoose(target, result.title + suffix, passage.text, passage.number);
+            onChoose(target, {
+              title: result.title + suffix,
+              excerpt: passage.text,
+              position: passage.number,
+              preceding: passage.preceding,
+            });
             return;
           }
           // Keep a short reading cue only in the review, never in the authored label.
@@ -202,13 +216,13 @@ export function LocalReferencePicker({
               excerpt,
               target: exact,
               suffix,
-              ...(!live && { passages: savedPassages(result.body, undefined) }),
+              ...(!live && { passages: savedPassages(result.body, undefined, true) }),
             });
             return;
           }
           if (target.revisionId === exact.revisionId && target.sha256 === exact.sha256) {
             setView(null);
-            onChoose(exact, result.title + suffix, excerpt);
+            onChoose(exact, { title: result.title + suffix, excerpt });
             return;
           }
         }
@@ -295,7 +309,13 @@ export function LocalReferencePicker({
               locale={locale}
               passages={view.passages}
               sameRevision={false}
-              showContext
+              anchor={
+                destination.documentId === view.target.documentId &&
+                destination.revisionId === view.target.revisionId &&
+                destination.sha256 === view.target.sha256
+                  ? destination.blockId
+                  : undefined
+              }
               choose={(blockId, text, event) => void read(event, view.suffix, { ...view.target, blockId }, text)}
             />
           ) : (

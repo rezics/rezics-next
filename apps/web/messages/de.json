@@ -7801,6 +7801,7 @@
   "knowledge_reference_useLatest": "Neueste öffentliche Version verwenden",
   "knowledge_reference_liveHint": "Aktuelle Referenzen folgen dem derzeit lesbaren Dokument.",
   "knowledge_reference_loading": "Ausgewähltes Ziel wird gelesen…",
+  "knowledge_reference_after": "Nach „{text}“",
   "knowledge_reference_attachHere": "In diesem Entwurf verknüpfen",
   "knowledge_reference_localWhole": "Gesamte Version verwenden",
   "knowledge_reference_local": "Notiz aus diesem Notizbuch auswählen",

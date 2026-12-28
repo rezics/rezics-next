@@ -7801,6 +7801,7 @@
   "knowledge_reference_useLatest": "Utiliser la dernière version publique",
   "knowledge_reference_liveHint": "Les références actuelles suivent le document lisible au moment de la lecture.",
   "knowledge_reference_loading": "Lecture de la cible sélectionnée…",
+  "knowledge_reference_after": "Après « {text} »",
   "knowledge_reference_attachHere": "Rattacher à ce brouillon",
   "knowledge_reference_localWhole": "Utiliser la version entière",
   "knowledge_reference_local": "Choisir une note de ce carnet",

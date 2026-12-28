@@ -7801,6 +7801,7 @@
   "knowledge_reference_useLatest": "최신 공개 버전 사용",
   "knowledge_reference_liveHint": "최신 문서 참조는 현재 읽을 수 있는 문서를 따릅니다.",
   "knowledge_reference_loading": "선택한 대상을 읽는 중…",
+  "knowledge_reference_after": "“{text}” 다음",
   "knowledge_reference_attachHere": "이 초안에서 연결할 위치",
   "knowledge_reference_localWhole": "이 버전 전체 사용",
   "knowledge_reference_local": "이 노트북에서 노트 선택",

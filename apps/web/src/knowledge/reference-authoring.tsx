@@ -36,7 +36,7 @@ import {
   type KnowledgeReference,
   type ReferenceDraft,
 } from './reference-model';
-import { LocalReferencePicker, type LocalReferenceSource } from './reference-local';
+import { LocalReferencePicker, type CheckedNote, type LocalReferenceSource } from './reference-local';
 import { pastedChapter } from '../books/reader/address';
 import { appendChapter, containsChapter } from './chapter-source';
 import { inspectPastedReference, publicPasteOrigin, referenceAddressLimit } from './reference-paste';
@@ -108,7 +108,7 @@ export function KnowledgeReferenceAuthoring({
   const checkedReview = useRef<HTMLDivElement>(null);
   const pasteField = useRef<HTMLTextAreaElement>(null);
   const [selectedSubject, setSelectedSubject] = useState<EntityPickerSubject[]>([]);
-  const [checked, setChecked] = useState<{ title: string; excerpt?: string; position?: number } | null>(null);
+  const [checked, setChecked] = useState<CheckedNote | null>(null);
   const entryKindRef = useRef<HTMLButtonElement>(null);
   const sourceBlockRef = useRef<HTMLButtonElement>(null);
   const entryLegendRef = useRef<HTMLLegendElement>(null);
@@ -621,8 +621,9 @@ export function KnowledgeReferenceAuthoring({
                   source={localSource}
                   locale={locale}
                   inspect={inspect}
-                  onChoose={(target, title, excerpt, position) => {
-                    setChecked({ title, excerpt, ...(position && { position }) });
+                  destination={editing}
+                  onChoose={(target, note) => {
+                    setChecked(note);
                     setPasteState('ready');
                     setInvalid(false);
                     setEditing((current) =>
@@ -660,6 +661,11 @@ export function KnowledgeReferenceAuthoring({
                         </span>
                       )}
                     </p>
+                    {checked.preceding && (
+                      <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                        <bdi>{m.knowledge_reference_after({ text: checked.preceding }, options)}</bdi>
+                      </p>
+                    )}
                     <PassagePreview text={checked.excerpt} />
                     <Button
                       type="button"
