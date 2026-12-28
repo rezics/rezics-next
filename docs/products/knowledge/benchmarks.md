@@ -92,6 +92,19 @@ Use **Saved sheets** to switch back. You can keep four sheets, one per ordered p
 **Clear sheet** asks you to confirm which sheet to remove. The other sheets stay in this
 browser. Clearing browser storage removes them all.
 
+### Compare two saved sheets
+
+Save or cancel edits, then choose **Compare sheets**. The two sheets must start with
+the same release A. B1 belongs to your open sheet. B2 belongs to the second sheet.
+When several sheets share A, choose the second one by name and release ID.
+
+Read one publisher at a time. **Not reported** means the report lacks a measurement.
+**Outside this sheet** means you chose that report or pair only on the other sheet.
+Check the targets under each score. The sheets may ask for different minimums.
+Expand **Source** for the citation. **Refresh** checks the reports again.
+Use **Back to sheet** to edit your decision or switch sheets. Comparing leaves
+both notes and the active selection intact.
+
 ### Explain the choice to a colleague
 
 **Save changes**, then choose **Export decision**. Check the release order and the time

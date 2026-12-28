@@ -130,6 +130,17 @@ Save or cancel a draft before changing sheets. Check for intervening writes befo
 record. Confirm removal of the active sheet separately. Clearing an unreadable record discards
 the entire local set for that scope. Report access and publication remain independent.
 
+**Compare sheets** opens a [two-sheet review](research/product-visits/sheetdiff.md) for
+the active sheet and one other with the identical release A ID. Read the union of their ordered
+report scopes once per review, up to ten reads, twenty reports and 23 subject or release IDs for
+labels. Align only the exact report or ordered pair. A different selection stays separate even
+when it shares a report. Show missing measurements, scopes outside a sheet and unavailable
+evidence separately. Recompute the fingerprint for each participating pair and apply that
+sheet’s target rules independently. Keep disagreements visible. No cross-sheet rating or delta.
+
+Review leaves notes in the editor and writes no selection. An intervening storage change
+invalidates the review. Returning to the sheet rereads the current evidence.
+
 **Export decision** prepares a [reviewable record](research/product-visits/modelrecord.md)
 from the saved sheet. Recheck each public scope once under current access. Apply the same rules as
 the editor. Keep a failed read as a numbered gap without its old facts or identifiers. If all reads
