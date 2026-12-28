@@ -43,6 +43,7 @@ export const EmptyLibrary: Story = { beforeEach: withDesktop('empty') };
 export const FirstNovel: Story = { beforeEach: withDesktop('single') };
 export const ExpeditionArchive: Story = { beforeEach: withDesktop('large') };
 export const OverlayShortcutBusy: Story = { beforeEach: withDesktop('playing') };
+export const OverlayLinkRecovery: Story = { beforeEach: withDesktop('game-links') };
 
 export const FindAndFavorite: Story = {
   tags: ['!dev', 'interaction'],

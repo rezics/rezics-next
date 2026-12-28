@@ -9,7 +9,7 @@ import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { useEffect, useId, useState } from 'react';
-import type { DesktopApi, OverlayStatus } from '../shared/desktop';
+import type { DesktopApi, DesktopOverlayStatus, OverlayStatus } from '../shared/desktop';
 import { overlayRecovery } from '../shared/overlay-recovery';
 import { Failure, Pending, useAction, useRemote } from './actions';
 
@@ -96,18 +96,8 @@ export function OverlayPreferencePanel({
   );
 }
 
-export function OverlayControls({
-  api,
-  sessionId,
-}: {
-  api: Pick<
-    DesktopApi,
-    'overlayStatus' | 'onOverlayStatus' | 'restartOverlay' | 'setOverlayShortcut' | 'openWebView2Download'
-  >;
-  sessionId: string;
-}) {
-  const [status, setStatus] = useState<OverlayStatus>();
-  const action = useAction();
+export function useOverlayStatus(api: Pick<DesktopApi, 'overlayStatus' | 'onOverlayStatus'>) {
+  const [status, setStatus] = useState<DesktopOverlayStatus>();
   useEffect(() => {
     let active = true;
     let received = false;
@@ -127,6 +117,19 @@ export function OverlayControls({
     };
   }, [api]);
 
+  return status;
+}
+
+export function OverlayControls({
+  api,
+  sessionId,
+  status,
+}: {
+  api: Pick<DesktopApi, 'restartOverlay' | 'setOverlayShortcut' | 'openWebView2Download'>;
+  sessionId: string;
+  status: OverlayStatus | undefined;
+}) {
+  const action = useAction();
   if (!status || status.state === 'inactive' || status.sessionId !== sessionId) return null;
   if (status.state === 'disabled') {
     return (

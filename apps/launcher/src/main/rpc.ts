@@ -65,7 +65,10 @@ function declaredHandlers(commands: readonly (keyof DesktopRpcHandlers)[], handl
 }
 
 export function createDesktopRpc(
-  { core, overlay, tasks, importVisualNovels }: Pick<LauncherHost, 'core' | 'overlay' | 'tasks' | 'importVisualNovels'>,
+  { core, links, overlay, tasks, importVisualNovels }: Pick<
+    LauncherHost,
+    'core' | 'links' | 'overlay' | 'tasks' | 'importVisualNovels'
+  >,
   getWindow: () => BrowserWindow | null,
   shelfOptions: DeviceOptions,
 ) {
@@ -235,7 +238,7 @@ export function createDesktopRpc(
       if (typeof archived !== 'boolean') throw new Error('Choose whether to archive or restore the local game.');
       return core.setLocalGameArchived(text(id), archived);
     },
-    overlayStatus: async () => overlay.status(),
+    overlayStatus: async () => links.desktopStatus(overlay.status()),
     overlayPreferences: async () => overlay.preferences(),
     updateOverlayPreferences: (value) => overlay.updatePreferences(overlayPreferencesPatch(value)),
     restartOverlay: async (id) => overlay.restart(text(id)),
@@ -268,7 +271,7 @@ export function createDesktopRpc(
     currentSession: () => core.currentSession(),
     openDestination(id, destination) {
       if (!isDestinationId(destination)) throw new Error('Select an available REZICS destination.');
-      return core.openDestination(text(id), destination);
+      return links.open(text(id), destination);
     },
     openRezicsLibrary: () => core.openRezicsLibrary(),
     openGameInfo: (id) => core.openGameInfo(text(id)),

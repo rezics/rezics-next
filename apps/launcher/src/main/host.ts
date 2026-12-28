@@ -4,16 +4,17 @@ import { createLauncher, openOverlayPreferences } from '@rezics/launcher-core';
 import { mkdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { OverlayStatus } from '../shared/desktop';
+import type { DesktopOverlayStatus } from '../shared/desktop';
 import { runAutomation, type AutomationRequest } from './automation-commands';
 import { visualNovels } from './plugins/visual-novel-automation';
 import { listenForAutomation } from './automation-transport';
 import { TaskHub } from './task-hub';
 import { OverlayBridge } from './overlay-bridge';
+import { SessionLinks } from './session-links';
 
 export type LauncherHostOptions = LauncherOptions & {
   overlayExecutable?: string | undefined;
-  onOverlayStatus?: (status: OverlayStatus) => void;
+  onOverlayStatus?: (status: DesktopOverlayStatus) => void;
   onOverlayPreferences?: (value: OverlayPreferences) => void;
   automation?: {
     onInstalledChanged?: (archivedInstanceIds?: readonly string[]) => void;
@@ -69,14 +70,24 @@ export async function createLauncherHost({
         ? { gameObserver: overlayExecutable }
         : {}),
     });
+    function notifyOverlay() {
+      onOverlayStatus?.(links.desktopStatus(overlay.status()));
+    }
+    const links = new SessionLinks(
+      (sessionId, destination) => core.openDestination(sessionId, destination),
+      notifyOverlay,
+    );
     const overlay = new OverlayBridge(
       overlayExecutable,
-      (sessionId, destination) => core.openDestination(sessionId, destination),
-      onOverlayStatus,
+      (sessionId, destination) => links.open(sessionId, destination),
+      notifyOverlay,
       preferences,
       onOverlayPreferences,
     );
-    const disconnect = core.subscribe((session) => overlay.setSession(session));
+    const disconnect = core.subscribe((session) => {
+      links.setSession(session?.sessionId);
+      overlay.setSession(session);
+    });
     let imports = Promise.resolve();
     const preparationStarts = new Set<Promise<unknown>>();
     let quitPending = false;
@@ -86,6 +97,7 @@ export async function createLauncherHost({
     return {
       core,
       tasks,
+      links,
       overlay,
       automate,
       importVisualNovels,
