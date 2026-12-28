@@ -45,8 +45,10 @@ Only a current session for that account may send it. Sign-in never enumerates
 product databases. Resuming removes the saved pause.
 
 The summary owns no user data. Never use a missing head to delete local rows.
-Only a complete reconciliation acknowledges the observed pair of remote version
-and local edit marker. An acknowledgement never clears the writer's marker.
+A visible pass reads one small IndexedDB row for that account. If Web Storage
+cannot mark an edit, the same row retains a separate marker for its category.
+A completed pass acknowledges only the remote and local versions it saw, in
+one transaction for all completed categories. It never clears a writer's marker.
 A racing edit, new server write or conflict still needs another pass. Opening a feature
 and **Sync now** both use the journal regardless of hints. A stable conflict
 still needs a user choice in that product or in Settings.

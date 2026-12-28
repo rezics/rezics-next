@@ -1,4 +1,4 @@
-import { scope, syncAllowed } from '@rezics/account-sync/core';
+import { deliveryHints, scope, syncAllowed } from '@rezics/account-sync/core';
 import { syncAreas, type SyncArea } from '@rezics/operations/account-sync';
 import { registerDispatcher, runSelection, signedIn } from './controller';
 import { loadSelection } from './registry';
@@ -16,23 +16,24 @@ export function watchAccount(owner: string, signal: AbortSignal) {
     if (!visible() || !syncAreas.some(enabled)) return;
     const heads = await readHeads(owner, signal);
     if (!heads || !visible()) return;
+    const hints = await deliveryHints(owner);
+    if (!visible()) return;
+    const seen = new Map<SyncArea, string>();
     const areas = syncAreas.filter(enabled);
     const run = async (area: SyncArea) => {
       if (!visible() || !enabled(area)) return;
       const name = key(area);
       const edit = localStorage.getItem(name + ':edit');
       const head = heads.get(area);
-      if (head === undefined && !edit) return;
-      const observed = JSON.stringify([head, edit]);
-      if (observed === localStorage.getItem(name + ':seen')) return;
+      const hint = hints[area];
+      if (head === undefined && !edit && !hint?.pending) return;
+      const observed = JSON.stringify([head, edit, hint?.pending]);
+      if (observed === hint?.seen) return;
       const adapter = await loadSelection(owner, area);
       if (!visible() || !enabled(area) || adapter?.owner !== owner || adapter.area !== area) return;
       const complete = await runSelection(adapter);
-      // Only writers change :edit. A save in another tab can race this acknowledgment.
-      // Remembering the observed pair leaves a later edit visible on the next pass.
-      if (complete && !signal.aborted && signedIn(owner) && enabled(area)) {
-        localStorage.setItem(name + ':seen', observed);
-      }
+      // A racing edit changes the next observation, even after this pass completed.
+      if (complete && !signal.aborted && signedIn(owner) && enabled(area)) seen.set(area, observed);
     };
     const worker = async () => {
       while (areas.length && visible()) {
@@ -44,6 +45,7 @@ export function watchAccount(owner: string, signal: AbortSignal) {
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+    if (seen.size && !signal.aborted && signedIn(owner)) await deliveryHints(owner, { seen });
   };
   async function tick() {
     if (busy) {

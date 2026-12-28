@@ -1,3 +1,4 @@
+import type { SyncArea } from '@rezics/operations/account-sync';
 import { SyncRace, type Journal, type SyncAdapter } from './types';
 
 export const scope = ({ owner, area, site }: Pick<SyncAdapter, 'owner' | 'area' | 'site'>) =>
@@ -21,7 +22,10 @@ async function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('rezics-account-sync', 1);
     let blocked = false;
-    request.onupgradeneeded = () => request.result.createObjectStore('journals');
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('journals');
+      request.result.createObjectStore('delivery');
+    };
     request.onerror = () => reject(request.error);
     request.onblocked = () => {
       blocked = true;
@@ -29,6 +33,37 @@ async function database() {
     };
     request.onsuccess = () => (blocked ? request.result.close() : resolve(request.result));
   });
+}
+
+type DeliveryHints = Partial<Record<SyncArea, { pending?: string; seen?: string }>>;
+type DeliveryUpdate = { pending: SyncArea } | { seen: Map<SyncArea, string> };
+
+// One bounded row per Website account. An edit can commit to IndexedDB when
+// Web Storage is full. Never let an acknowledgment replace a concurrent edit.
+export async function deliveryHints(owner: string, update?: DeliveryUpdate): Promise<DeliveryHints> {
+  const db = await database();
+  try {
+    return await new Promise<DeliveryHints>((resolve, reject) => {
+      const tx = db.transaction('delivery', update ? 'readwrite' : 'readonly');
+      const store = tx.objectStore('delivery');
+      const read = store.get(owner);
+      let hints: DeliveryHints;
+      tx.onabort = () => reject(tx.error ?? new Error('Delivery interrupted'));
+      tx.oncomplete = () => resolve(hints);
+      read.onsuccess = () => {
+        hints = read.result ?? {};
+        if (!update) return;
+        if ('pending' in update) {
+          (hints[update.pending] ??= {}).pending = crypto.randomUUID();
+        } else {
+          for (const [area, seen] of update.seen) (hints[area] ??= {}).seen = seen;
+        }
+        store.put(hints, owner);
+      };
+    });
+  } finally {
+    db.close();
+  }
 }
 
 // Store the common ancestor, revisions, cursor and any outstanding exact retry atomically.

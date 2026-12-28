@@ -12,6 +12,7 @@ import {
   scope,
   setSyncEnabled,
   syncAllowed,
+  deliveryHints,
   journal,
   clearRemote,
   reconcile,
@@ -334,7 +335,15 @@ export function syncChanged(owner: string, area: SyncArea) {
   try {
     localStorage.setItem(key + ':edit', crypto.randomUUID());
   } catch {
-    // An open product can still reconcile without a persisted hint.
+    // IndexedDB has a separate quota. Keep a committed offline edit discoverable
+    // when the last available Web Storage space went to the product itself.
+    void deliveryHints(owner, { pending: area })
+      .then(() => {
+        if (signedIn(owner) && syncAllowed(key)) dispatchers.get(owner)?.();
+      })
+      .catch(() => {
+        // An open product can still reconcile if neither store can keep the hint.
+      });
   }
   if (!signedIn(owner) || !syncAllowed(key)) return;
   const controller = active.get(key);
