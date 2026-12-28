@@ -5057,6 +5057,37 @@ CREATE TABLE library.fact_source_head (
 
 
 --
+-- Name: fic; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.fic (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    id uuid NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    draft jsonb NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    CONSTRAINT fic_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT fic_check1 CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
+    CONSTRAINT fic_draft_check CHECK (((jsonb_typeof(draft) = 'object'::text) AND (draft ? 'label'::text) AND (octet_length((draft)::text) <= 40960) AND ((NOT (draft ? 'postIds'::text)) OR (jsonb_array_length((draft -> 'postIds'::text)) <= 32)) AND ((NOT (draft ? 'readings'::text)) OR (jsonb_array_length((draft -> 'readings'::text)) <= 64)))),
+    CONSTRAINT fic_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: fic_post; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.fic_post (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    id uuid NOT NULL,
+    post_id uuid NOT NULL
+);
+
+
+--
 -- Name: follow; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -9043,6 +9074,22 @@ ALTER TABLE ONLY library.fact_source_head
 
 
 --
+-- Name: fic fic_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.fic
+    ADD CONSTRAINT fic_pkey PRIMARY KEY (route, account_id, id);
+
+
+--
+-- Name: fic_post fic_post_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.fic_post
+    ADD CONSTRAINT fic_post_pkey PRIMARY KEY (route, account_id, id, post_id);
+
+
+--
 -- Name: follow_count_account_signal follow_count_account_signal_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -11222,6 +11269,13 @@ CREATE INDEX entry_type_source ON library.entry USING btree (type_source_id, rou
 
 
 --
+-- Name: fic_post_return; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX fic_post_return ON library.fic_post USING btree (route, account_id, post_id, id);
+
+
+--
 -- Name: follow_account_agent_page; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -12951,6 +13005,13 @@ CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.
 
 
 --
+-- Name: fic native_source_writer; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.fic FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+
+--
 -- Name: hosted_reading native_source_writer; Type: TRIGGER; Schema: library; Owner: -
 --
 
@@ -13698,6 +13759,14 @@ ALTER TABLE ONLY library.entry_annotation_review_item
 
 ALTER TABLE ONLY library.entry_source_observation
     ADD CONSTRAINT entry_source_observation_parent_fkey FOREIGN KEY (route, account_id, subject_id) REFERENCES library.entry_personal_fact(route, account_id, subject_id) ON DELETE CASCADE;
+
+
+--
+-- Name: fic_post fic_post_route_account_id_id_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.fic_post
+    ADD CONSTRAINT fic_post_route_account_id_id_fkey FOREIGN KEY (route, account_id, id) REFERENCES library.fic(route, account_id, id) ON DELETE CASCADE;
 
 
 --
