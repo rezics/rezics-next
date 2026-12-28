@@ -10996,7 +10996,7 @@
   "study_choose": "在下方開啟另一個書籤，然後選擇「使用此段落」。",
   "study_confirm": "移除此卡和複習紀錄？書籤會保留。",
   "study_conflict": "其他分頁已修改卡片。重新整理前請複製編輯內容。",
-  "study_round_changed": "其他分頁已修改卡片，本輪已結束。重新載入卡片即可查看最新的複習安排。",
+  "study_round_changed": "其他分頁已修改卡片，本次學習已結束。重新載入卡片即可查看最新的複習安排。",
   "study_count": "待複習 {due} 張 · 共 {total} 張",
   "study_due": "現在複習",
   "study_easy": "輕鬆記得",

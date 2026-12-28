@@ -10996,7 +10996,7 @@
   "study_choose": "在下方打开另一个书签，然后选择“使用此段落”。",
   "study_confirm": "移除此卡和复习记录？书签会保留。",
   "study_conflict": "其他标签页已修改卡片。刷新前请复制编辑内容。",
-  "study_round_changed": "其他标签页已修改卡片，本轮已结束。重新加载卡片即可查看最新的复习安排。",
+  "study_round_changed": "其他标签页已修改卡片，本次学习已结束。重新加载卡片即可查看最新的复习安排。",
   "study_count": "待复习 {due} 张 · 共 {total} 张",
   "study_due": "现在复习",
   "study_easy": "轻松记得",

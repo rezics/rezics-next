@@ -10996,7 +10996,7 @@
   "study_choose": "Choose another bookmark below, then select Use this passage.",
   "study_confirm": "Remove this card and its review history? The bookmark stays.",
   "study_conflict": "Cards changed in another tab. Copy any edits before refreshing.",
-  "study_round_changed": "Cards changed in another tab. The round ended. Reload the cards to see the current schedule.",
+  "study_round_changed": "Cards changed in another tab. This study session ended. Reload the cards to see the current schedule.",
   "study_count": "{due} due · {total} total",
   "study_due": "Due now",
   "study_easy": "Easy",
