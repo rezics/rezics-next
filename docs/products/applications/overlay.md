@@ -18,8 +18,9 @@ When the content area has focus, use the arrow keys to scroll through extension 
 
 Under **Open in browser**, choose an available destination such as a guide or
 the game's Atlas. The destination checks access using your browser session.
-If an update removes the selected link, focus returns to the title. Press
-**Tab** to choose again.
+If the selected link disappears or its Atlas revision changes, focus returns
+to the game title. Press **Tab** to choose again. Check the revision on
+**Open Atlas** before pressing **Enter**.
 
 If the panel closes and the link fails to open, check the active game in
 Launcher. If the sidebar is hidden, choose **Show active game**. Choose **Find guides**
