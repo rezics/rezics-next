@@ -8,16 +8,13 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { DocumentImageCaption } from '../document-image-credit';
 import type { DocumentImagePresentation } from '../document-media';
 import { selectDocumentImageInspectionVariant } from '../document-image-inspection';
-import { markerGroups } from './map-reading';
+import { markerGroups, type MapViewport } from './map-reading';
 import { useRetainedImage } from './preview-scope';
 
 export function MapSymbol({ icon }: { icon: MapLayer['icon'] }) {
   const Icon = { pin: MapPin, star: Star, flag: Flag, home: House, chest: Box, person: UserRound }[icon];
   return <Icon aria-hidden className="size-4 shrink-0" />;
 }
-
-// Coordinates are fractions of this sheet's drawing. A visit keeps no image or annotations.
-export type MapViewport = { zoom: number; center: { x: number; y: number }; selected: string | null };
 
 type Props = {
   position?: RefObject<MapViewport | null> | undefined;

@@ -1,69 +1,18 @@
-import {
-  boardDefinition,
-  isSubjectBoard,
-  subjectExtension,
-  mapDefinition,
-  type SubjectMap,
-  subjectDefinition,
-  type BoardLayoutKind,
-  type SubjectBoard,
-  type SubjectPreview,
-} from '@rezics/document';
-import { atlasDefinition, type AtlasReference } from '@rezics/document/atlas';
-import { atlasBlock } from '../../atlas/atlas-block';
-import type { DocumentExtensionInput } from '@rezics/editor';
+import { boardDefinition, isSubjectBoard, type SubjectBoard } from '@rezics/document';
 import { m } from '../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { classifySubjectInput } from '../../subject/pasted-reference';
-import { boardEnvelope, boardFile, boardFileLimit, boardFileVersion, reuseBoard } from './rank-file';
+import { boardFile, boardFileLimit, boardFileVersion, reuseBoard } from './rank-file';
 import { readAnswer, type AnswerEntries } from './challenge-answer';
+import { boardInput, boardNames, subjectInput } from './editor-input';
 
 export { reuseBoard };
-
-export function boardNames(): Record<BoardLayoutKind, string> {
-  return {
-    tier: m.board_layout_tiers(),
-    ranking: m.board_layout_ranked(),
-    matrix: m.board_layout_matrix(),
-    grid: m.board_layout_grid(),
-  };
-}
-
-export function subjectInput(payload: SubjectPreview): DocumentExtensionInput {
-  return {
-    inline: true,
-    definition: subjectDefinition,
-    version: '1',
-    payload,
-    fallback: payload.label?.trim() || m.home_card_kind_subject(),
-  };
-}
 
 export function pastedSubject(text: string) {
   const input = text.trim();
   if (!input.includes('/')) return null;
   const lookup = classifySubjectInput(input, location.origin);
   return lookup.kind === 'exact' ? subjectInput({ subjectId: lookup.subjectId }) : null;
-}
-
-export function boardInput(payload: SubjectBoard): DocumentExtensionInput {
-  return boardEnvelope(payload, boardNames()[payload.kind]);
-}
-
-export function mapInput(payload: SubjectMap): DocumentExtensionInput {
-  return { inline: false, definition: mapDefinition, version: '1', payload, fallback: payload.title };
-}
-
-export function atlasInput(payload: AtlasReference): DocumentExtensionInput {
-  return { inline: false, definition: atlasDefinition, version: '1', payload, fallback: m.atlas_embed_title() };
-}
-
-export function readAtlasInput(input: DocumentExtensionInput) {
-  return atlasBlock({ type: input.inline ? 'extensionInline' : 'extensionBlock', attrs: input });
-}
-
-export function readInput(input: DocumentExtensionInput) {
-  return subjectExtension({ type: input.inline ? 'extensionInline' : 'extensionBlock', attrs: input });
 }
 
 export function downloadTemplate(board: SubjectBoard) {

@@ -11,8 +11,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowDown, ArrowUp, Braces, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import { boardNames } from '../threads/subject-boards/model';
-import { PickSubject } from '../threads/subject-boards/picker';
+import { boardNames } from '../threads/subject-boards/editor-input';
+import { PickSubject } from '../threads/subject-boards/pick-subject';
 import { SubjectName } from './common';
 
 export function SubjectSelection({

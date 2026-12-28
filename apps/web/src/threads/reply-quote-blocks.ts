@@ -1,7 +1,8 @@
 import { m } from '../paraglide/messages.js';
 import { isPublicationScopeId } from './publication-scope';
 import { boardFragment, isBoardOccurrence, type BoardCitation } from './subject-boards/board-source';
-import { boardInput, reuseBoard } from './subject-boards/model';
+import { boardInput } from './subject-boards/editor-input';
+import { reuseBoard } from './subject-boards/model';
 import { isSubjectBoard, type SubjectBoard, fromPlainText, withDocumentIds, type DocumentNode } from '@rezics/document';
 import { isExactRevisionCitation } from './exact-revision-href';
 

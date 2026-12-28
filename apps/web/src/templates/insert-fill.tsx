@@ -15,7 +15,7 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { BoardLayout } from '../threads/subject-boards/layout';
-import { readInput } from '../threads/subject-boards/model';
+import { readInput } from '../threads/subject-boards/editor-input';
 import { Preview } from '../threads/subject-boards/preview';
 import { PreviewScope, usePreviews } from '../threads/subject-boards/preview-scope';
 import { SubjectSelection } from './fields';
