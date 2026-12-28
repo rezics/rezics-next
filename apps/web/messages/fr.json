@@ -3069,6 +3069,7 @@
   "collection_lists_empty": "Créez votre première liste de lecture",
   "collection_lists_go": "Ouvrir",
   "collection_lists_intro": "Suivez un guide ou organisez un club de lecture. Chaque entrée du même livre peut avoir son propre chapitre et sa propre date.",
+  "collection_lists_invalid": "Collez un lien REZICS vers une liste ou une entrée de la liste.",
   "collection_lists_link": "Collez le lien d’une liste ou d’une entrée",
   "collection_lists_mine": "Mes listes",
   "collection_lists_new": "Nouvelle liste",

@@ -3069,6 +3069,7 @@
   "collection_lists_empty": "첫 독서 목록 만들기",
   "collection_lists_go": "열기",
   "collection_lists_intro": "가이드를 따라 읽거나 독서 모임을 계획하세요. 같은 책도 각 항목에 다른 장과 날짜를 지정할 수 있습니다.",
+  "collection_lists_invalid": "REZICS 목록 또는 목록에 있는 항목의 링크를 붙여넣으세요.",
   "collection_lists_link": "목록 또는 항목 링크 붙여넣기",
   "collection_lists_mine": "내 목록",
   "collection_lists_new": "새 목록",

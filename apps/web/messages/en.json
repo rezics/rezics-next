@@ -3069,6 +3069,7 @@
   "collection_lists_empty": "Create your first reading list",
   "collection_lists_go": "Open",
   "collection_lists_intro": "Follow a guide or plan a reading club. Give each visit to a book its own chapter and date.",
+  "collection_lists_invalid": "Paste a REZICS link to a list or an entry in a list.",
   "collection_lists_link": "Paste a list or entry link",
   "collection_lists_mine": "My lists",
   "collection_lists_new": "New list",
