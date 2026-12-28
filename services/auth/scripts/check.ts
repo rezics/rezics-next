@@ -10,6 +10,7 @@ import { validateKernelMigrationVersions } from '../../kernel/scripts/migration-
 import { betterAuthSchemaOptions } from '../src/better-auth.ts';
 import {
   databaseCheck,
+  kernelTemplateUrl,
   KERNEL_TEMPLATE_DATABASE,
   migrate,
   migrateKernelTemplate,
@@ -19,6 +20,7 @@ import {
   TEMPLATE_DATABASE,
   withCompilerSchema,
 } from './database.ts';
+import { disposeDevelopmentNative, prepareDevelopmentNative } from './dev-stack-native.ts';
 
 type CheckPlan = { files: string[] | null; tests: string[]; testArguments?: string[] };
 
@@ -69,6 +71,36 @@ function moduleTests(moduleDirectory: string): string[] {
 function pathIsWithin(parent: string, candidate: string): boolean {
   const path = relative(parent, candidate);
   return path !== '' && path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
+/** Follow local fixture imports only. Pure Auth tests do not pay for Kernel SQL analysis. */
+export function nativeKernelTests(files: readonly string[], directory: string): Set<string> {
+  const entry = resolve(directory, 'test/support/native-kernel.ts');
+  const sources = new Set(
+    Array.from(new Bun.Glob('test/**/*.ts').scanSync({ cwd: directory }), (file) => resolve(directory, file)),
+  );
+  const parser = new Bun.Transpiler({ loader: 'ts', target: 'bun' });
+  const imports = new Map<string, string[]>();
+  const selected = new Set<string>();
+  for (const file of files) {
+    const pending = new Set([resolve(directory, file)]);
+    for (const source of pending) {
+      if (source === entry) {
+        selected.add(file);
+        break;
+      }
+      if (!imports.has(source)) {
+        const direct = parser
+          .scanImports(readFileSync(source, 'utf8'))
+          .filter(({ path }) => path.startsWith('.'))
+          .map(({ path }) => resolve(dirname(source), path))
+          .filter((path) => sources.has(path));
+        imports.set(source, direct);
+      }
+      for (const dependency of imports.get(source)!) pending.add(dependency);
+    }
+  }
+  return selected;
 }
 
 export function checkPlan(args: string[], moduleDirectory: string, options: { testsOnly?: boolean } = {}): CheckPlan {
@@ -269,6 +301,19 @@ if (import.meta.main) {
           name: 'native test files',
           after: [template],
           run: async () => {
+            // Finish cold analysis once, outside the file deadlines. Native fixtures clone
+            // this exact template. Only share the offline view, never its database URL.
+            const kernelTests = nativeKernelTests(plan.tests, directory);
+            let config: string | undefined;
+            if (kernelTests.size) {
+              const prepared = await prepareDevelopmentNative({
+                ...env,
+                DATABASE_URL: kernelTemplateUrl(database.url),
+                KERNEL_DATABASE_CONTAINER: database.container,
+              });
+              config = prepared.REYLO_CONFIG;
+              if (!config) throw new Error('No offline SQL view for native Auth fixtures');
+            }
             const progressSource = authFileProgressSource(directory, process.env.REZICS_CHECK_RUN);
             const { failed } = await runLaneSuite({
               service: 'auth',
@@ -280,10 +325,11 @@ if (import.meta.main) {
               env: { ...process.env, AUTH_CHECK_CONCURRENCY: process.env.AUTH_CHECK_CONCURRENCY ?? '2' },
               createDatabase: (name) => psql(`CREATE DATABASE ${name} TEMPLATE ${TEMPLATE_DATABASE}`),
               dropDatabase: (name) => psql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`),
-              environment: (name) => {
+              environment: (name, file) => {
                 const url = database.url.replace(`/${TEMPLATE_DATABASE}?`, `/${name}?`);
                 return {
                   ...env,
+                  ...(kernelTests.has(file) ? { REYLO_CONFIG: config } : {}),
                   AUTH_CHECK_CONTAINER: database.container,
                   AUTH_CHECK_LANE_OWNER: String(process.pid),
                   AUTH_CHECK_KERNEL_TEMPLATE: KERNEL_TEMPLATE_DATABASE,
@@ -308,7 +354,11 @@ if (import.meta.main) {
       }
       await runAuthCheckStages(stages);
     } finally {
-      database.close();
+      try {
+        disposeDevelopmentNative();
+      } finally {
+        database.close();
+      }
     }
     return 0;
   });

@@ -282,8 +282,8 @@ being inferred from a successful local page.
 ### Auth-local copies and the fixed proof boundary
 
 Auth owns its database and `auth_dbos`; kernel `dbos` is a different store. Native
-Auth fixtures copy the once-migrated `rezics_kernel_test` template rather than
-replaying kernel migrations per file. Auth
+Auth checks prepare Kernel SQL once and give each native fixture a private
+copy of the migrated template. Auth
 records account roles and exact workflow/artifact keys in the same transaction as
 SDK enqueue/message writes. App-owned native-table triggers cover subsequent
 status, input, output/error, operation, event/history and message writes. Unknown
