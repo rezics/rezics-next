@@ -2,20 +2,18 @@
 
 [Current contract](../../product-entries.md#choose-the-right-owner)
 
-A reader can open an edition, discuss a disputed translation and return to a
-private bookmark. The edition stays the same. A replacement must also preserve
-who can see each result, what changed and where the reader returns. Use the
-linked manuals, source comparisons and local examples to try these questions.
-[Release scope](../../scope.md) controls availability.
+Open an edition, discuss a disputed translation and return to a private
+bookmark. Who can see each result? What changed? Try the linked manuals,
+source comparisons and local examples. [Release scope](../../scope.md)
+controls availability.
 
 ## Find the right destination
 
 [Nextcloud's interface](https://docs.nextcloud.com/server/stable/user_manual/en/webinterface.html)
-places shortcuts beside the logo, separates them from a personal dashboard and groups
-search results by app. [Notion's guides](https://www.notion.com/help/guides) give people
-another way to navigate by the work they want to do. The
-[GOV.UK task list](https://design-system.service.gov.uk/components/task-list/) uses short
-links and explicit statuses for work that can span several visits.
+groups search results by app and separates shortcuts from personal dashboards.
+[Notion](https://www.notion.com/help/guides) organizes guides by task.
+The [GOV.UK task list](https://design-system.service.gov.uk/components/task-list/)
+pairs short links with statuses across visits.
 
 Set Products to Traditional Chinese and find [**Saved boards**](../product-visits/findtool.md#i-remember-the-command-in-another-language)
 by its English name. Try **榜單**. Which result helps with a ranking in
@@ -24,62 +22,60 @@ table. The directory can find a tool without reading anyone’s work.
 A direct link carries no private selection or access.
 
 In **Products → Imports**, type CSV and [choose the source](../product-visits/openfile.md).
-A [Goodreads import](../product-visits/shelftransfer.md), where enabled, adds
-private statuses and leaves history and copies behind. Choose **Save progress**, then
-[resume with a revised CSV](../product-visits/goodreadsresume.md) and the private
-JSON. Row 1 is now row 160 and the printing choices have reversed. Which
-printing did you choose before? Check again before approving it.
+Where enabled, [import a Goodreads CSV](../product-visits/shelftransfer.md) for private
+statuses, leaving history and copies behind. Save progress and [resume](../product-visits/goodreadsresume.md)
+with the private JSON and a revised CSV. Row 1 moved to 160. The two printings
+reversed order. Which did you approve?
 
-For a spreadsheet inventory, [export selected shelf entries](../product-visits/shelfexport.md).
-Three rows say *Port of Glass*. One names the work and two name editions.
-Check the IDs. If a description changes during review, which rows would
-you still send? Open the CSV as text to keep the zeros in `000073`.
+[Export selected shelf entries](../product-visits/shelfexport.md). One work and
+two editions say *Port of Glass*. Check IDs. Which rows would you send after
+a description changes? Open CSV as text to keep the zeros in `000073`.
 
-For a [Letterboxd diary](../product-visits/filmreview.md), sign in with access
-to History and the private journal. Keep the two cuts of *Brazil* as separate
-drafts. Save one screening. Try the private progress file with a reordered CSV.
-Which row needs a fresh choice of film? Which one leads back to a session to
-inspect? A missing viewing date can stay blank even when you know the day
-the viewer logged the film.
+With History and journal access, sign in to review a [Letterboxd diary](../product-visits/filmreview.md).
+Keep two cuts of *Brazil* separate. Save one screening. Before opening it,
+[download progress](../product-visits/screenexit.md) with other drafts hidden
+by filters. Resume with a reordered CSV. Which row needs a fresh choice?
+Which leads to a session? A log date alone leaves the viewing date unknown.
 
-For a [Notion spreadsheet](../product-visits/tablemove.md), open **Research table**
-and choose **Import rows → Choose CSV file**. In Notes you can start there directly. Append
-new observations or match corrections to existing records. **Open table file**
-replaces the table from a JSON backup.
+For a [Notion spreadsheet](../product-visits/tablemove.md), choose **Research table →
+Import rows → Choose CSV file** in Notes. Append observations or match corrections.
+**Open table file** replaces the table from a JSON backup.
 
 ## Follow a field report through Notes
 
 If Save stops responding, [keep separate text copies](../product-visits/draftcopy.md)
 of the paused draft and the current one. What would confirm that either reached the server?
 
-Choose [flomo HTML](../product-visits/flomo.md) in **Imports**. Sign in and
-open the extracted HTML file in Notes. Two sightings have the same wording
-and different clock times. Keep each clock as text. Which day will they
-appear under in [Journal](../product-visits/datemap.md)? Without a time zone
-the import gives both copies today’s date. Keep the photos separately.
-Save the first sighting, skip the second and [resume from a progress file](../product-visits/importrecord.md).
-If the first memo has changed since the import, can you still tell which you skipped?
+Open the extracted [flomo HTML](../product-visits/flomo.md) in signed-in Notes.
+Two sightings have the same words and different times. Keep both times as
+text. Without a time zone both appear under today in [Journal](../product-visits/datemap.md).
+Keep photos separately. Save one, skip one and [resume](../product-visits/importrecord.md).
+Which sighting did you skip? What if the saved memo changed?
 
-A [memo tag](../product-visits/tagdesk.md) can identify a survey even if
-the label never appears in the text. [Replace an exact tag](../product-visits/tagbatch.md)
-on selected reports across pages. If a reply goes missing, retry that save.
-If someone edited the report, review its latest version first.
-Add [an uncertain date](../../../ref/web/memo-entry.md) to a phrase and a tag.
-If the list empties, remove just the date. Can you still see both conditions
-and your unfinished sentence?
+[Find a survey tag](../product-visits/tagdesk.md) absent from the text.
+[Replace it](../product-visits/tagbatch.md) on selected reports across pages.
+If a reply goes missing, retry that save. Review edits before retrying a changed report.
+If [an uncertain date](../../../ref/web/memo-entry.md) empties the list,
+remove just the date. Did the tag, phrase and draft survive?
+
+Under **Show match**, [find “Ring the bell”](../product-visits/nextmatch.md)
+after Dusk. Which line opens for editing? Try a phrase spanning paragraphs.
+Does **12 / 12+** rule out a later match?
 
 Keep the survey tag and [find unfinished tasks](../product-visits/checklist.md).
 Check the parent only. Compare **All tasks done** with **With any checklist**.
-Try `- [ ]` in a code block.
+Try `- [ ]` in a code block. [Import a Memos checklist](../product-visits/tasktransfer.md).
+“Charge recorder” is checked under “Walk the ridge”. Does “Parking is free”
+become a task too?
 
 Two memos begin “Weekend survey”. From a correction, [link the south bank](../product-visits/memolinks.md).
-Which memo lists the correction? Edit that report and follow the link again.
+Which memo lists the correction? Edit the report and follow the link again.
 
-[Start a notebook draft](../product-visits/passmemo.md) with the pilot question
-tagged Research. Write your own sentence, then [add another passage](../product-visits/assemble.md)
-before saving. Two memos ask the same question. Which did you use last?
-Try the other one, undo just the addition and select a few words about the
-night train instead. Which memo does **Back to saved memo** reopen?
+[Start from a saved memo](../product-visits/passmemo.md) tagged Research or
+[write a sentence first](../product-visits/firstpassage.md). Select two words
+in it. Two memos ask the same pilot question. [Append a passage](../product-visits/assemble.md)
+from each. Undo the second, then choose a line about the night train.
+Which memo does **Back to saved memo** reopen?
 
 In New York, select the 23 reports tagged `trip/2025` from October 29, 2026
 onward. [Preview the second file](../product-visits/memoarchive.md).
@@ -91,20 +87,22 @@ to check a detail in the pilot’s drawing. Edit the pilot memo and choose
 **Switch drafts**. Which text needs a new memo? Which should become a
 revision? Save both before leaving.
 
-Try both signed-in starts in **Products**. A fresh visit to Journal at
-`/knowledge?view=journal` opens today. Choose a day and [review up to ten memos](../product-visits/journal.md)
-from the week ending there. Open [Templates](../product-visits/memoform.md)
-at `/knowledge?view=templates` to reuse questions from a report. Choose which
-labels and tags to carry over. Yesterday’s gauge reading should never fill
-today’s blank.
+Sign in. From Products, open Journal (`/knowledge?view=journal`) on today’s date.
+Pick a date and [review up to ten memos](../product-visits/journal.md)
+in the week ending there. In [Templates](../product-visits/memoform.md)
+(`/knowledge?view=templates`), reuse a report’s questions. Which labels
+and tags travel? Yesterday’s reading should leave today’s answer blank.
 
-In an unshared [notebook you own](../product-visits/pagebody.md), find the saved instruction.
+In [your unshared notebook](../product-visits/pagebody.md), find a saved instruction.
 [Move a checked task](../product-visits/blockwrite.md) with its steps or
-[copy a timetable](../product-visits/extractpage.md) from the second *Crossing*
-to its own page. Close the survey before adding the link. Can the writer
-still open the new page? While revising the survey, inspect
-[two uses of one citation](../product-visits/notepath.md). Check the pinned
-passage as a reader and return to the unfinished draft.
+[copy the second *Crossing* timetable](../product-visits/extractpage.md).
+Close the survey before linking it. Can you open the new page?
+
+Both shifts say the gate stayed open. [Cite the paragraph after 23:10](../product-visits/chooseblock.md).
+Check [two uses of that citation](../product-visits/notepath.md) and return to
+the draft. From **Saved revisions**, [find live links](../product-visits/liveuses.md)
+in one notebook. Even an empty page may offer **More**. Which notes follow
+today’s report as the writer updates it?
 
 Suppose Save stops responding. While the note is still open, [download the
 changed writing](../product-visits/noterescue.md). On another device the flag
@@ -131,12 +129,13 @@ Choose the first instead. Its number gives it away. Now try two files named
 `Index.md` with the same heading in different folders. What can you check
 in the system picker that the editor cannot? Return to the selected words.
 
-In a [public notebook](../product-visits/sitenav.md), find the lower of two
-identical gauge readings. Choose **Include notebook order**, check the
-revisions and [copy the link with the notebook](../product-visits/seriesreader.md).
-Does **Next note** open September’s correction? Does **Previous note**
-return to the lower gauge? After revising the order, try leaving before
-copying it. **Stay** keeps it open. After **Leave**, Back opens the old link.
+In a [public notebook](../product-visits/sitenav.md), [search the order](../product-visits/seriesfind.md).
+Open the lower of two identical gauge readings. **Return to results**.
+Reopen the passage. Choose **Include notebook order**, check revisions and
+[copy the link](../product-visits/seriesreader.md).
+Does **Next note** open September’s correction? Does **Previous note** return
+to the lower gauge? Reorder, then try leaving before copying. **Stay** keeps
+the edit. After **Leave**, Back opens the old link.
 
 On the second page of the [Zone directory](../product-visits/zonevisit.md),
 open a field guide. Press Back, then Enter. Did you reopen the guide or
@@ -267,11 +266,10 @@ time? A saved position in another occurrence of the chapter should stay put.
   to its source. Open Global separately. If the current listing already
   credits both directors correctly, how do you get back to the disputed view?
 - In a [Realm forum](../communities/forum-replacement.md), choose **Bugs**,
-  the opening Subject *Japanese paperback* and **Questions only**. Search
-  for a missing map. On a [complete empty result](../product-visits/realmquestion.md),
-  try **Ask about Japanese paperback**. Check the destination and the filing
-  in the posting form. Cancel and return to the search. What if the same words
-  were only a topic label?
+  *Japanese paperback* as opening Subject and **Questions only**. Ask about
+  the missing map from [empty results](../product-visits/realmquestion.md)
+  and [after reading a glossary question](../product-visits/askhere.md).
+  Check filing. Cancel. Which page returns? Would a topic label suffice?
 - [Zulip topic following](https://zulip.com/help/follow-a-topic) and
   [read state](https://zulip.com/help/marking-messages-as-read) describe separate
   decisions. A member who reads a [message](../../products/community/messaging.md) on a
@@ -320,12 +318,12 @@ three ways of returning to one passage.
   stays put. Save both positions with a [translation note](../product-visits/readingnotes.md).
   Bookmarks follow the account. [Move the observation](../product-visits/pairtransfer.md)
   to another browser, then import it again with the translations in reverse order.
-- Add the same passage twice to a [reading report](../product-visits/shelfnotes.md).
-  Put the pair between the two entries. Ask a different question in each
-  comment. Include both comments and import the text file in Notes as one
-  private memo. Which words still require access to the original chapter?
-  If no Save dialog opens, can you [select the same text](../product-visits/reviewdelay.md)
-  without giving up the review?
+- In a [reading report](../product-visits/shelfnotes.md), place the pair
+  between two uses of one passage. Write different comments. Remove the
+  unchecked one, move the pair and [restore the entry](../product-visits/reportdraft.md).
+  Which comment travels? Include both. Import as one private memo. Which
+  words still need chapter access? If Save fails, [select the text](../product-visits/reviewdelay.md)
+  without leaving review.
 
 In [Author updates](../product-visits/issuequeue.md), open **Reading queue**.
 Star a letter, try **Select page** in Unread, then mark the letter read
@@ -346,10 +344,10 @@ in this browser. An [episode checklist](../product-visits/episodeplan.md)
 belongs to a particular viewing session. A count of three can mean 1, 3 and a special.
 Neither opening a chapter nor visiting an episode records completion.
 
-[Compare episode marks](../product-visits/episodetransfer.md) with a private
-file for this season. It proposes adding 2 and clearing 1, and omits 3.
-Approve only 2. Which marks survive? On a saved Bangumi page, a special
-shares a number with a regular episode. Which of the two 4s would you mark?
+[Save two pages together](../product-visits/episodefile.md). Which of three
+episodes numbered 4 is on page two? [Compare marks](../product-visits/episodetransfer.md).
+The file proposes adding 2 and clearing 1. It omits 3. Approve only 2. What survives?
+On a Bangumi page a special and a regular episode share a number. Which is which?
 
 Before sending a file, ask what the recipient can reopen.
 
@@ -433,17 +431,18 @@ location before continuing. Now [cross an empty page](../product-visits/shelfcon
 and a failed read after the hundredth copy. Which marks survive the retry?
 
 [Save a question](../product-visits/clubdesk.md) for one of two readings of chapter 2.
-From **Lists → Saved readings**, check the entry after its date moves. If the
-curator [recreates the assignment](../product-visits/guideupdate.md) instead, does
-the question still belong there? Keep your own words even if the guide disappears.
+[Take the question](../product-visits/clubcopy.md) to another browser in a private
+file. In Lists, choose **Check current reading**.
+Does a new date change your progress? What if the curator assigns an interlude
+or [recreates the entry](../product-visits/guideupdate.md)? Keep the file if the guide disappears.
 
 ## Revisit a comparison
 
-In **Worlds**, [compare two reader views](../product-visits/worldcompare.md)
-of Old Town. Keep the date and branch fixed. Give only one reader chapter
-five. Both the city and the station have an event called *The spare key*.
-Clear **Only visibility changes**. Which note reveals the hiding place to
-both readers? Edit that event and check the station marker again.
+In **Worlds**, [compare Old Town](../product-visits/worldcompare.md) at the same
+date and branch with and without chapter five. Clear **Only visibility changes**.
+Does the city event give away the station’s spare key? **Keep for recheck**,
+edit the event and [repeat the comparison](../product-visits/rehearse.md).
+Did both readers see the repair?
 
 In [Dialogue](../product-visits/coursearchive.md), import two chats together.
 Reply 3 says east in one and west in the other. Check the year in each
@@ -475,15 +474,15 @@ two versions of a tart. Combine the weighed carrots and keep the shaved
 garnish separate. After increasing servings, split the total to see which
 purchase changed.
 
-Back at the soup recipe, [save the second stir](../product-visits/cookmode.md)
-just after adding lentils. Reopen in the same tab. Check servings again.
-An extra instruction moves the second stir to step five. What would happen
-if a cook resumed at step four?
+[Save the second stir](../product-visits/cookmode.md) at five servings.
+[Switch to the tart](../product-visits/cookreturn.md) and save it too.
+Resume soup in the same tab. Are the lentils checked? If a new direction
+moves that stir from four to five, which step opens?
 
-On a [cue sheet](../product-visits/cuesheet.md), keep the 04:12 credits
-from two cuts. One names only the composition. Follow the other to the
-recording and keep its second use at 42:18. If that credit disappears,
-what can you still establish from the first two?
+On a [cue sheet](../product-visits/cuesheet.md), keep both cuts’ 04:12 credits.
+Only one names the recording. Keep its second use at 42:18. If that credit
+[moves to page two](../product-visits/creditmove.md), can you update its
+location without changing the order?
 
 Compare [track lists](../product-visits/trackorder.md). Find *Salt lens* again
 on disc two and [check the insert](../product-visits/disctrack.md). Change
@@ -496,6 +495,9 @@ compare October with and without the platform filter. Where did seven minutes go
 Compare [two translation packages](../product-visits/editionfit.md) for June’s
 Windows release. Check both Traditional Chinese citations. Open the bilingual
 reader’s listing and return. Which source supports English?
+
+Two ZIP files have the same name. [Change the target CPU](../product-visits/repick.md)
+from arm64 to x64. Can either run with glibc 2.31? Which file still has a check?
 
 Save a [model comparison](../product-visits/modelbrief.md) with a 7% error
 ceiling. Compare the sheet address with the [dated record](../product-visits/modelrecord.md).
