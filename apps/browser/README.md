@@ -193,3 +193,20 @@ the workspace before filtering. Carry the distinguishing code and the original n
 deletion review, where the reader can inspect the full text of a same-title note. See the
 [user guide](../../browser/docs/notes.md#open-a-saved-note-after-a-tab-failure) and the
 [comparison with Joplin Web Clipper](../../docs/research/product-visits/opensaved.md).
+
+### Review concurrent note edits
+
+[NoteTab](src/workspace/NoteTab.tsx) keeps the first saved version and the working draft in
+the original workspace. [Review changes](src/workspace/NoteReview.tsx) reads the same ID again
+and keeps its choices in this tab. A storage notification may still describe the previous
+version. Compare only later notifications against the fresh read. Stop if the note, workspace
+or a displayed reference changes or disappears.
+
+[Compare text](src/workspace/note-review.ts) against the common version. Show separate choices
+for disjoint spans, keeping original separators. Give the whole text to the reader for overlap,
+ambiguous boundaries or more than 4,096 lines. Start with the saved reference order and append
+draft-only IDs. At confirmation pass the reviewed revision and the selected reference records
+to [saveNote](src/workspace/note-library.ts). It checks them under the library lock. This keeps
+the import receipt, note address and existing layouts intact.
+See [Recover an edit](../../browser/docs/notes.md#recover-an-edit) and the
+[comparison with Joplin and VS Code](../../docs/research/product-visits/notereview.md).
