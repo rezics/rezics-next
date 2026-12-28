@@ -36,9 +36,7 @@ export function downloadChoices(chapters: DownloadedChapter[], locale: Locale, c
   const choices = rows.map((row) => {
     const pins: string[] = [];
     const versions = releases.get(row.release);
-    const version = versions
-      ? m.book_reader_offline_version({ id: shortenIdentifier(row.release, versions) }, options)
-      : undefined;
+    const version = versions ? shortenIdentifier(row.release, versions) : undefined;
     // Eliminate a peer as soon as a displayed fact distinguishes it. The exact href stays untouched.
     let peers = rows.filter(
       (other) => other !== row && other.release === row.release && titles.get(row.href)?.includes(other.href),
