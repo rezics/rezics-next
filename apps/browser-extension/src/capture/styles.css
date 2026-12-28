@@ -497,3 +497,13 @@
     padding-inline: 5px;
   }
 }
+
+.clipper .clip-match-action {
+  margin-block-start: 4px;
+}
+@container connect (min-width: 720px) {
+  .clipper .clip-matches:has([data-marking='true']) .clip-marks {
+    top: 110px;
+    max-height: calc(100dvh - 130px);
+  }
+}

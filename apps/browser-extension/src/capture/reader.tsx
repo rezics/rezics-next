@@ -18,7 +18,7 @@ import { Check } from '../controls';
 import { useConversations } from '../conversation-services';
 import { readingParts, type SavedClip } from './saved';
 import { HighlightCopy } from './highlight-copy';
-import { HighlightEditor, LinePicker, selectedWords } from './highlight-editor';
+import { HighlightEditor, LinePicker, selectedWords, UnfinishedHighlight } from './highlight-editor';
 import { excerpt, location, savedText, type Highlight } from './highlights';
 import { useCapture } from './services';
 import { useReadingSize } from './reading-size';
@@ -261,20 +261,14 @@ export function Reader({
     );
   if (draft && highlightDraft && (draft.start !== highlightDraft.start || draft.end !== highlightDraft.end))
     return (
-      <section className="stack">
-        <h1>Unfinished highlight</h1>
-        <p>Finish or discard the draft in this clip before editing another highlight.</p>
-        <small>{location(parts, highlightDraft.start).label}</small>
-        <blockquote className="clip-passage">{excerpt(text, highlightDraft)}</blockquote>
-        <div className="row">
-          <Button size="sm" className="ui-control-sm" autoFocus onClick={() => choose(highlightDraft)}>
-            Resume highlight draft
-          </Button>
-          <Button size="sm" className="ui-control-sm" variant="outline" onClick={() => editMark(undefined)}>
-            Back to reading
-          </Button>
-        </div>
-      </section>
+      <UnfinishedHighlight
+        text={text}
+        parts={parts}
+        highlightDraft={highlightDraft}
+        resume={() => choose(highlightDraft)}
+        back={() => editMark(undefined)}
+        label="Back to reading"
+      />
     );
   if (draft)
     return (

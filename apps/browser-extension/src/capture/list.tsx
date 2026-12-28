@@ -133,10 +133,10 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const combined = ids.length + entries.length - visible;
 
   useEffect(() => {
-    if (!active || review || backup || editing || note || kept) {
+    if (!active || finding || review || backup || editing || note || kept) {
       if (!active) reviewing(false);
       select(undefined);
-      if (!review && !backup && !note && !kept) focus.current = 'return';
+      if (!finding && !review && !backup && !note && !kept) focus.current = 'return';
       setResult(undefined);
       wait(true);
       return;
@@ -164,7 +164,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
       controller.abort();
       clearTimeout(timer);
     };
-  }, [active, editing, listClips, query, filters, history, version, returnId, review, backup, note, kept]);
+  }, [active, finding, editing, listClips, query, filters, history, version, returnId, review, backup, note, kept]);
 
   useLayoutEffect(() => {
     if (!focus.current || loading || !active || editing || !result) return;

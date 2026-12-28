@@ -81,6 +81,39 @@ export function LinePicker({
   );
 }
 
+export function UnfinishedHighlight({
+  text,
+  parts,
+  highlightDraft,
+  resume,
+  back,
+  label,
+}: {
+  text: string;
+  parts: string[];
+  highlightDraft: Highlight;
+  resume: () => void;
+  back: () => void;
+  label: string;
+}) {
+  return (
+    <section className="stack">
+      <h1>Unfinished highlight</h1>
+      <p>Finish or discard the draft in this clip before editing another highlight.</p>
+      <small>{location(parts, highlightDraft.start).label}</small>
+      <blockquote className="clip-passage">{excerpt(text, highlightDraft)}</blockquote>
+      <div className="row">
+        <Button size="sm" className="ui-control-sm" autoFocus onClick={resume}>
+          Resume highlight draft
+        </Button>
+        <Button size="sm" className="ui-control-sm" variant="outline" onClick={back}>
+          {label}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export function HighlightEditor({
   initial,
   pending,
