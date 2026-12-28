@@ -1003,6 +1003,7 @@ const showcaseOpenings = [
 export async function openLocalShowcase(
   routes: Iterable<{ method: string; hooks?: { detail?: unknown } }>,
   open: (input: { group: string; key: string }) => Promise<unknown>,
+  requiresExplicitExposureGrant: (group: string) => boolean,
   scope: boolean | 'first-public-web' = false,
 ): Promise<void> {
   // Importer keeps its development opening. The first-public Web walk opens Collections here
@@ -1016,8 +1017,11 @@ export async function openLocalShowcase(
       route.method === 'GET' &&
       detail?.security?.some((item) => Object.keys(item).length === 0) &&
       detail['x-exposure']?.startsWith('gate:')
-    )
-      groups.add(detail['x-exposure'].slice(5));
+    ) {
+      // A shared action can allow anonymous reads while this route requires an exact account grant.
+      const group = detail['x-exposure'].slice(5);
+      if (!requiresExplicitExposureGrant(group)) groups.add(group);
+    }
   }
   for (const group of groups) {
     try {
@@ -1041,7 +1045,8 @@ export async function provisionPersona(composition: Awaited<ReturnType<typeof as
   const { bootstrapGovernance, bootstrapLocalReviewedPersonMerge, PLATFORM_RESOURCE } =
     await import('../../kernel/src/access/bootstrap-governance.ts');
   const { accessCommandAuthorization } = await import('../../kernel/src/request/access.ts');
-  const { createExposureCommands } = await import('../../kernel/src/access/gates/catalogue.ts');
+  const { createExposureCommands, requiresExplicitExposureGrant } =
+    await import('../../kernel/src/access/gates/catalogue.ts');
   const seededAccountId = await readLocalDeveloperAccountId(directory);
   const registration = seededAccountId
     ? (
@@ -1182,6 +1187,7 @@ export async function provisionPersona(composition: Awaited<ReturnType<typeof as
       );
       await exposure.open({ ...context, actor }, { ...input, authorization });
     },
+    requiresExplicitExposureGrant,
     firstPublicWeb ? 'first-public-web' : catalogueOnly,
   );
   await privateFile(

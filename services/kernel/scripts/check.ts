@@ -1495,6 +1495,9 @@ async function main(): Promise<void> {
         )) ?? undefined;
     },
     runTests: async (testFiles) => {
+      const nativeClone = analysis.available
+        ? (await import('../../auth/scripts/dev-stack-native.ts')).developmentNativeClones(analysis, dumps)
+        : undefined;
       const progressSource = kernelFileProgressSource(process.env.REZICS_CHECK_RUN);
       const samplerClient = new Client({
         connectionString: url.replace(/\/rezics(?=\?)/, '/postgres'),
@@ -1558,8 +1561,10 @@ async function main(): Promise<void> {
           },
           createDatabase: (database) => psql(`CREATE DATABASE ${database} TEMPLATE rezics`),
           dropDatabase: (database) => psql(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`),
-          environment: (database) =>
-            fileEnvironment(analysisEnvironment, { url, database, ...(searchUrl ? { searchUrl } : {}), reyloConfig }),
+          environment: (database) => ({
+            ...fileEnvironment(analysisEnvironment, { url, database, ...(searchUrl ? { searchUrl } : {}), reyloConfig }),
+            ...nativeClone?.(database),
+          }),
           onFileComplete: (outcome, timing, retry) => {
             const peak = sampler.peakFor(outcome.database);
             if (retry !== 'complete') {
