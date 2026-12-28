@@ -145,7 +145,7 @@ export function Browse({
   }, [draft, view, profile]);
   const canAdd = writable(view, profile) && (filter === 'all' || !!folder);
   const canOrganize = scope === 'personal' || writable(view, profile);
-  const { results, counts } = useMemo(
+  const { results, counts, matchedPrefixes } = useMemo(
     () => browse(lib, filter, category, list.query, direction),
     [lib, filter, category, list.query, direction],
   );
@@ -178,12 +178,19 @@ export function Browse({
         ];
       },
     );
-    for (const [item, hint] of searchPrefixes([...peers.keys()])) {
-      const choice = choices.get(item);
-      if (choice) choice.hint = hint;
+    if (peers.size || matchedPrefixes.size) {
+      // Compare every visible result, even when another title shares the prefix.
+      const hints = searchPrefixes(entries.map(({ item }) => item));
+      for (const [item, hint] of hints) {
+        const prefix = matchedPrefixes.get(item);
+        if (!prefix && !peers.has(item)) continue;
+        const choice = choices.get(item) ?? placement(lib, item);
+        choice.hint = prefix && prefix.length > hint.length ? prefix : hint;
+        choices.set(item, choice);
+      }
     }
     return choices;
-  }, [results, lib, filter]);
+  }, [results, lib, filter, matchedPrefixes]);
   function choiceFor(item: string) {
     const choice = choices.get(item);
     if (choice) return choice;
@@ -381,6 +388,11 @@ export function Browse({
               )
             }
           />
+          {matchedPrefixes.size > 1 && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {matchedPrefixes.size} IDs match. Enter more of the ID to narrow the list.
+            </p>
+          )}
         </div>
         {results.length ? (
           <>
