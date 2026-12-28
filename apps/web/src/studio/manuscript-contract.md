@@ -32,7 +32,8 @@ reads discussion data. Reader access goes through Book release membership and so
   fields privately. Only a visibility decision changes what readers see.
 - The [conflict review](manuscript-editor-recovery.tsx) reads one current head for the same author,
   Book and document. Its decision expires on any further edit, cancellation or visit replacement.
-  Keeping local edits changes only the expected revision for a future save. A later save still needs
+  Keeping the whole local version changes only the expected revision. A chapter can instead
+  [combine reviewed changes](#concurrent-chapter-edits) before a future save. A later save still needs
   a fresh command key and a matching head. An erased opening title requires a separate review.
 - Before hiding a Book, use the saved opening itself if it is the published revision. Otherwise read
   that exact revision. The owner read identifies the release at review time. A conflicting opening
@@ -42,6 +43,28 @@ reads discussion data. Reader access goes through Book release membership and so
 - Keep the same command, key, expected revision and bytes while a result is uncertain. A lost response or
   mismatched receipt leaves the outcome uncertain. Retry that exact command under the current author's
   session. A confirmed save returns only the catalogue, document, revision and digest.
+
+### Concurrent chapter edits
+
+The [chapter review](chapter-edits.ts) compares the original save, the current working
+copy and the latest private head. It requires the same ordered top-level IDs and types,
+document language, licence and ordered Subjects. Compare complete normalized nodes,
+including formatting and link destinations. Equal changes count once. Show the one
+changed version of an independent paragraph or title. Divergent edits to one field
+require a choice. Paragraph numbers help read the comparison. They never match blocks.
+
+Keep the comparison in memory. Limit each body to 2 MiB of canonical UTF-8 and
+2,000 top-level blocks. Render up to 20 differing fields, including the title.
+Changed paragraphs must stand alone as text and hard breaks, with at most 8,192
+UTF-16 units per normalized paragraph JSON. Reuse the full chosen nodes, validate
+the complete document and enforce the same byte limit on the result. A history copy,
+structural change, dependent content or over-budget comparison keeps whole-version
+review available. See [the two crossings](../../../../docs/research/product-visits/chapteredits.md).
+
+Before staging, check the same active editor state, Book owner, observed outline
+revision for a placement, and the reviewed head, digest, title, licence and Subjects.
+One local change updates both fields against that head. Immediate Undo returns to
+the unsaved conflict. A subsequent explicit conditional save can conflict again.
 
 ### Comparing visible text
 
