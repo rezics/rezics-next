@@ -155,7 +155,13 @@ to the copy.
   links are also opt-in for each clip. Set names, tags and surrounding text stay
   on this device. Opening a set again resets export choices.
 - Choose **Copy Markdown** or **Save .md**. If clipboard access fails, copy
-  the selected text manually. After a correction, copy again.
+  the selected text manually. If your browser also blocks manual copying,
+  **Save .md** saves the entire preview.
+- If another window changed a clip, choose **Review current clips**. Check
+  the numbered row and opt in again to include a rewritten annotation.
+  A missing clip keeps its position until you remove it or retry. If the
+  saved set changed, reopen it from the list. Check the new preview and
+  choose Copy or Save again.
 - **New private memo** opens [Notes](../personal/knowledge.md) at
   `/knowledge/new`. Paste the reviewed text there and save.
 

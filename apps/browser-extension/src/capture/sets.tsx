@@ -10,6 +10,7 @@ import { SetReader } from './set-reader';
 import { researchSet, sameCapture, SetChanged, type ResearchSet, type SavedClip } from './saved';
 import { defaultInclusion, type ClipExportSource, type Inclusion } from './clip-export';
 import { ClipOptions, ExportPreview } from './export';
+import { compareSetExport } from './set-export';
 
 export function SetList({
   picking,
@@ -215,17 +216,6 @@ export function unchanged({ ids, set }: Selection) {
 
 type Interrupted = { message: string; action?: 'Review current clips' | 'Retry' };
 
-// A local ID must still refer to the same capture, even if a second copy has the same page and text.
-function sameSource(before: SavedClip, after: SavedClip) {
-  return (
-    after.id === before.id &&
-    after.captured === before.captured &&
-    sameCapture(before, after) &&
-    Number.isSafeInteger(after.revision) &&
-    after.revision >= before.revision
-  );
-}
-
 export function SetReview({
   selection,
   change,
@@ -245,6 +235,7 @@ export function SetReview({
   const { ids, set } = selection;
   const [snapshot, load] = useState<string[] | ResearchSet>(set && unchanged(selection) ? set : ids);
   const [changed, conflict] = useState(false);
+  const [revisedNotes, noteChanges] = useState(new Set<string>());
   const [interrupted, stop] = useState<Interrupted>();
   const interruption = useRef<HTMLParagraphElement>(null);
   const [reading, read] = useState<{ index: number; part: number }>();
@@ -268,6 +259,7 @@ export function SetReview({
     fail('');
     report('');
     conflict(false);
+    noteChanges(new Set());
     show(undefined);
     update(new Map());
     void readSelection(snapshot).then(
@@ -318,62 +310,33 @@ export function SetReview({
     try {
       const current = await readSelection(set && unchanged(selection) ? set : ids);
       if (signal?.aborted) return false;
-      const revised: number[] = [];
-      const missing: number[] = [];
-      const choices = new Map(options);
-      for (const [index, id] of ids.entries()) {
-        const before = clips.get(id);
-        const after = current.get(id);
-        if (!after) {
-          missing.push(index + 1);
-          choices.delete(id);
-          continue;
-        }
-        if (before && !sameSource(before, after)) {
-          stop({ message: 'Clip ' + (index + 1) + ' no longer matches this capture. Choose it again in the library.' });
-          return false;
-        }
-        if (
-          before &&
-          after.revision === before.revision &&
-          before.note === after.note &&
-          before.title === after.title &&
-          before.author === after.author &&
-          before.site === after.site &&
-          before.published === after.published &&
-          before.subjectId === after.subjectId
-        )
-          continue;
-        revised.push(index + 1);
-        // Never apply a previous annotation choice to new words, or add an address or passage on refresh.
-        const prior = before && (options.get(id) ?? defaultInclusion(before));
-        choices.set(id, {
-          url: prior?.url ?? false,
-          body: prior?.body ?? false,
-          note: !!prior?.note && before?.note === after.note,
+      const result = compareSetExport(ids, clips, current, options);
+      if (result.replaced !== undefined) {
+        stop({
+          message: 'Clip ' + result.replaced + ' no longer matches this capture. Choose it again in the library.',
         });
+        return false;
       }
-
-      const summary = [
-        revised.length ? 'Changed clips: ' + revised.join(', ') + '.' : '',
-        missing.length ? 'Missing clips: ' + missing.join(', ') + '.' : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
+      const { choices, notes, summary, first, incomplete } = result;
       if (!reviewing) {
         if (!summary) return true;
+        update(choices);
         stop({ message: summary, action: 'Review current clips' });
         return false;
       }
 
       fail('');
       report(
-        summary
-          ? summary + ' Check your Markdown choices again.'
-          : 'Clips checked. Review the preview before exporting.',
+        incomplete
+          ? ''
+          : first === undefined
+            ? 'Clips checked. Review the preview before exporting.'
+            : 'Review the current copies before exporting.',
       );
+      noteChanges(notes);
       update(choices);
-      focus.current = Math.min(revised[0] ?? Infinity, missing[0] ?? Infinity, ids.length) - 1;
+      if (first !== undefined) focus.current = first;
+      else requestAnimationFrame(() => output.current?.querySelector('textarea')?.focus());
       show(current);
       stop(undefined);
     } catch (error) {
@@ -449,7 +412,7 @@ export function SetReview({
   if (interrupted)
     return (
       <section className="stack clip-review">
-        <h1>Markdown stopped</h1>
+        <h1>Markdown export paused</h1>
         <strong dir="auto">{set?.name ?? 'Review selection'}</strong>
         <p role="alert" tabIndex={-1} ref={interruption}>
           {interrupted.message}
@@ -719,6 +682,13 @@ export function SetReview({
                             · Clip {index + 1} · {clip.title}
                           </span>
                         </Button>
+                      )}
+                      {revisedNotes.has(id) && !options.get(id)?.note && (
+                        <p className="notice">
+                          {clip.note.trim()
+                            ? 'The annotation changed. Choose whether to include it again.'
+                            : 'The annotation was removed.'}
+                        </p>
                       )}
                       <div role="group" aria-label={'Clip ' + (index + 1) + ' · ' + clip.title}>
                         <ClipOptions
