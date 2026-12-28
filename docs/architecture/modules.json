@@ -2953,7 +2953,8 @@
         "apps/web/src/features/pages/documents.ts",
         "apps/web/src/features/pages/edition-work.ts",
         "apps/web/src/features/pages/publication-statements.ts",
-        "apps/web/src/features/pages/subject-relations-preview.ts"
+        "apps/web/src/features/pages/subject-relations-preview.ts",
+        "apps/web/src/features/pages/subject-purchase-channels.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -4295,7 +4296,8 @@
         "apps/web/src/feeds/pinned-book-plans.ts",
         "apps/web/src/feeds/search-editor.tsx",
         "apps/web/src/feeds/topic-action.tsx",
-        "apps/web/src/feeds/topic-selection.ts"
+        "apps/web/src/feeds/topic-selection.ts",
+        "apps/web/src/subject/purchase-channel.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

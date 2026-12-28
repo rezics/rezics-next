@@ -1,6 +1,7 @@
 import { languageName } from '../../subject/language';
 import { purchaseDestination, type PurchaseChannel } from '../../subject/purchase-channel';
-import { bestRank, pageText, spoilerLevel, type Related, type Stmt } from './shared';
+import type { Related } from '../../subject/read-contract';
+import { bestRank, pageText, spoilerLevel, type Stmt } from './reading-values';
 
 function qualifier(row: Stmt, id: string, type: string) {
   const matches = row.qualifiers.filter((part) => part.property.id === id);

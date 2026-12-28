@@ -1,5 +1,5 @@
 import { catalogueDestinationUrl } from '@rezics/definitions/contract';
-import { createContext, type MouseEventHandler } from 'react';
+import type { MouseEventHandler } from 'react';
 
 export type PurchaseChannel = Readonly<{
   platform: string;
@@ -16,9 +16,6 @@ export type PurchaseChannel = Readonly<{
 }>;
 
 export const purchaseDestination = catalogueDestinationUrl;
-
-/** Standalone game listings keep the holder's admission, source links and keyboard return. */
-export const GameStoreContext = createContext<{ subjectId: string; stores: PurchaseChannel[] } | null>(null);
 
 /** A structured listing supplies its own label even when the same URL also has a standalone citation. */
 export function purchaseChannels(channels: readonly PurchaseChannel[] = [], stores: readonly PurchaseChannel[] = []) {
