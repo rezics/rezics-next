@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
 import { planCopy } from '../library/reading-plan';
+import { discoveryNames } from '../library/fic/discovery/entry';
 import { ficEntryCopy } from '../library/fic/entry-copy';
 import { storyTerms } from './story-terms';
 import { tableFileActions } from '../knowledge/table/file-actions';
@@ -147,7 +148,14 @@ function tasks(locale: Locale) {
       task(productPaths.lists, 'Fic · ' + ficEntryCopy[locale].task, BookOpenText, {
         search: { view: 'fic' },
         via: productName('lists', locale),
-        terms: 'REZICS Fic fanfic ' + ficEntryCopy[locale].terms,
+        next: ficEntryCopy[locale].find + ' · ' + ficEntryCopy[locale].year,
+        terms: [
+          'REZICS Fic fanfic',
+          ficEntryCopy[locale].terms,
+          discoveryNames[locale].find,
+          discoveryNames[locale].year,
+          storyTerms[locale].fic,
+        ].join(' '),
       }),
       task('/collections/mine', m.collection_lists_mine({}, o), ListOrdered),
     ],

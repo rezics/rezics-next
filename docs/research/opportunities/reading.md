@@ -11,47 +11,45 @@ Start with the people already exchanging recommendations. A group can keep using
 
 ### Remember the fic behind an old recommendation
 
-**Combine.** One [reader built a Google Sheet after accumulating over 300 tabs](https://www.reddit.com/r/AO3/comments/1bbenrs).
+**Direct.** One [reader built a Google Sheet after accumulating over 300 tabs](https://www.reddit.com/r/AO3/comments/1bbenrs).
 [Another wants low effort and private ratings](https://www.reddit.com/r/AO3/comments/1sndair).
-Open the [fic log](../../../examples/opportunities/fic-log.research-table.json) in
-[Research table](../../knowledge/research-table.md#keep-a-working-table). Give the reading
-a personal label. Record fandom, version, last chapter and reading state. Keep a clean
-work link and a brief reason in separate fields. A second translation or reread gets its own row.
-Moving a card to Caught up leaves the story's publication status unknown.
-The file works for 200 readings at a time. Save it on a trusted device.
+Open [Fic](../../products/personal/fic.md#keep-a-story) in Lists at `/collections?view=fic`.
+Give one version a personal label and save the reason. Add progress and a private score.
+Keep a translation separate and start a new reading for a reread. Anyone sharing a browser
+profile can see its local records. Signing in opens a separate shelf.
 
 A [paid template](https://www.etsy.com/listing/4459780816/fanfiction-tracker-ao3-fanfictionnet)
 shows a competing offer. [Trace](https://www.tracefiction.com/) already tracks AO3 and
 FanFiction.net and offers [shared collections](https://www.tracefiction.com/terms).
-Ask a reader to find last month's recommendation in both tools. If automatic tracking
-decides the choice, stop pitching manual entry. A public catalogue listing can
-[upset the creator](https://www.reddit.com/r/FanFiction/comments/1bcwc54).
+Find last month's recommendation in both tools and in a [simple log](../../../examples/opportunities/fic-log.research-table.json).
+If automatic tracking decides the choice, stop pitching manual entry. A public catalogue
+listing can [upset the creator](https://www.reddit.com/r/FanFiction/comments/1bcwc54).
 
 ### Pass a recommendation around a small circle
 
-**Combine.** [A fan club runs separate polls for long and short works](https://www.reddit.com/r/HPharmony/comments/sfqy21).
-A host can start a discussion in a [protected Realm](../../products/community/realms.md#find-and-join-a-group).
-Try one consenting writer's work. Use a neutral title, state the version and stopping point
-and give a recommendation in your own words. A member can [save the Post](../../products/personal/saved.md)
-and revisit that discussion. Keep ratings and the reading log out of it. Remove a participant
-whose only access is through membership and retry the old link. The member's
-[own note survives](../../products/personal/saved.md#find-a-saved-link-or-remove-a-shortcut).
-Leaving cannot recall a copy. Check the audience of the discussion separately from any
-meeting. Membership and friendship reach different people.
+**Direct.** [A fan club runs separate polls for long and short works](https://www.reddit.com/r/HPharmony/comments/sfqy21).
+In [My groups](../../products/personal/fic.md#get-a-recommendation-at-the-right-time), choose
+a protected Realm and use invented works. Publish a request and a recommendation in your own
+words without a source link. Read the group name and who can see an answer. A mention is visible
+to the group. Personal ratings stay private. This audience can change with membership.
 
-Ask a second host to continue the next round without forwarding the first host's spreadsheet.
+Keep the same version from two groups. Ask a different host to continue the second round.
+Leave one group and try both links. The [reference](../../library/fic.md#what-stays-private)
+must check access again. The other discussion and the reader's own notes should survive.
+Use the [four-week comparison](../product-visits/fic.md). Count real exchanges separately from
+individual returns. Stop on unwanted exposure.
+
 [Fandom Shelf](https://fandomshelf.com/about) already advertises private libraries, recommendations
-and clubs. A club alone gives readers little reason to move. Compare a changed host and a
-different translation in their current tool. An assistant cannot supply the group's own history
-of trusted recommendations. If a chat pin serves as well, keep it. Stop on unwanted exposure.
+and clubs. An assistant cannot supply the group's own history of trusted recommendations.
+The club may already have it in chat. If a pin works as well, keep it.
 
 ### Return thanks to the author after a discussion
 
 **Combine.** A [Discord club takes positive notes by hand](https://www.reddit.com/r/AO3/comments/1jnfu00).
 [Authors describe hearing about off-site discussion without receiving a comment](https://www.reddit.com/r/AO3/comments/1fm1pma/).
-In [private Notes](../../products/personal/knowledge.md), write a personal response after the meeting.
+Use **Private note** in [Fic](../../products/personal/fic.md#get-a-recommendation-at-the-right-time).
 Recheck the original chapter. The reader decides whether to leave a comment on the source site.
-Omit other people's words, identities and scores. Nothing posts automatically.
+Omit other people's words, identities and scores. Replying in a Realm stays there.
 
 Ask whether participants write a second considered response unprompted. No buyer is established.
 Retire this as a separate product if the original site's comment box handles the whole job.
@@ -64,29 +62,74 @@ The [AO3 content policy](https://archive.transformativeworks.org/content) and
 restrict commercial promotion on AO3. They do not establish clearance for a particular paid
 third-party integration. A third party offering one cannot settle that question.
 
-Ordinary [moderation](../../products/community/moderation.md) and Post withdrawal alone cannot
-show that an external author has a one-click, cross-version opt-out. Before recommending
-an integration, trace an author's objection through the original, translation, saved Post,
-old link, later correction and future suggestions. Verify independent creator identity,
-scope, data handling and each site's terms separately. No source copying, credentials, site
-automation or commercial outreach is needed for the private exercise. Stop on an unresolved objection.
+For [external links in groups](../../../apps/web/src/library/fic/README.md#external-source-review),
+the default is closed. Operators must review the site, author and exact address. Editing or
+withdrawing the approved author notice stops that revision supporting a new share or fresh
+[disclosure of the destination](../../../services/kernel/src/content/fic-post.md#read-only-on-request).
+Try a correction and an old link in a controlled example. Stop on an unresolved objection.
+
+There is no single withdrawal across all translations, independently written recommendations,
+private bookmarks and downloaded copies. Treat each destination separately. No copying stories,
+site automation or commercial outreach is needed for the trial.
 
 ### Count a year of reading across sites
 
-**Gap.** The [US Trace listing](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345)
+**Direct.** The [US Trace listing](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345)
 advertises a free tier through 100 stories and a US$24.99 annual subscription, including
 advanced statistics. That establishes an asking price.
 [WIP Inbox](https://wipinbox.com/) lists a year recap and CSV export on its free plan.
-It uses forwarded subscription emails. Readers who prefer manual entry may also want to
-keep their inbox separate. The [manual log](../../../examples/opportunities/README.md#open-a-starter)
-can list recorded finishes by year. Try two versions, one reread and one unknown finish.
-The [Library summary](../../library/reported-year-summary.md) counts its own sessions.
-Table rows do not feed it. Neither an open tab nor the time of a save establishes completion.
+It uses forwarded subscription emails. Some readers may prefer to keep their inbox separate.
 
-A private recap across sources needs an explicit account of missing dates, rereads,
-duplicates and site coverage before a reader can trust or share it. Compare the second
-month's reconciliation with the original sheet. Leave public title cards out of the trial.
-Unknown coverage makes any claim to have counted the whole year premature.
+In [My year](../../../apps/web/src/library/fic/discovery/README.md#count-dated-finishes), finish
+the scan of the chosen Fic shelf. Include two versions from different sites, a cross-year
+reread and an undated finish. Correct missing dates before reviewing the totals to copy.
+A [sample shelf](../../../apps/web/src/stories/lists/fic-discovery.stories.tsx) showed
+21 dated finishes across 19 entries with three rereads. A first reading can predate the year.
+
+Only explicit records count. No site history is collected. Matching addresses never merge entries.
+The [Library summary](../../library/reported-year-summary.md) counts its own sessions.
+Reconcile the second month with a personal sheet. Stop if readers need automatic coverage
+or cannot explain a duplicate.
+
+### Hold a recommendation until the right chapter
+
+**Direct.** [An anime viewer](https://www.reddit.com/r/AO3/comments/qxuoke) finds manga spoilers
+among stories written before the episode they just watched. Instead of sorting by date, have
+a friend specify the edition and chapter in a [covered recommendation](../../products/personal/fic.md#get-a-recommendation-at-the-right-time).
+Finish episode eight, then chapter eight of that edition. Only the second matches.
+Choose whether to reveal the recommendation and, separately, its later remark.
+
+Try a second story with two alternative routes. A route number alone does not place
+one before the other. Compare early disclosures and time to find the original exchange
+with a chat spoiler tag. Reject a promise of spoiler protection for unreviewed wording,
+the external page or a whole archive.
+
+### Search private bookmarks with incomplete warnings
+
+**Direct.** [One reader loses stories in a long reading queue](https://www.reddit.com/r/AO3/comments/1r2mpx7).
+[Readers disagree about warning labels](https://www.reddit.com/r/AO3/comments/1rewc0q).
+In [Find fic](../../../apps/web/src/library/fic/discovery/README.md#conditions-and-missing-evidence),
+exclude a warning on the reader's own shelf. Compare an unanswered field with an explicit
+empty list and with the excluded term. Look in **Needs checking**. Verify a doubtful case
+at the original site. A personal choice of none says nothing about what is safe to read.
+
+On a second visit, try a friendship and a pairing with the same two names. Compare time
+with the reader's existing bookmark tags. Drop the pitch if readers need a site-wide search,
+or if entering the distinctions costs more time than it saves.
+
+### Carry one link home without importing a page
+
+**Combine.** [Fanfiction Companion](https://chromewebstore.google.com/detail/fanfiction-companion/kgkpgmoeljkpbijajogklomgkiijmije)
+advertises importing all open AO3 tabs to Notion. Try a reader who only wants one bookmark.
+In the development extension [Connect](../../products/applications/connect.md#take-a-story-link-to-fic),
+choose **Link for Fic**, check the whole public HTTPS address and download the link file.
+Queries and fragments are rejected. In Products, find `rezics-fic-link.json`, open Fic import
+and confirm the selected destination. Anyone with the file can see the address.
+
+Switch to another tab before download. Check again before saving. The file carries neither
+chapter text nor a progress update. Time three returns against pasting a single address
+directly into [Fic](../../products/personal/fic.md#keep-a-story). Keep paste if it wins.
+Reject this handoff for unattended tracking.
 
 ## A club that reads the same story differently
 
@@ -278,7 +321,9 @@ An exact link alone cannot establish screen reader support.
 ### Alternate two reading layouts on one device
 
 **Gap.** [A reader alternating three Kindle books](https://www.reddit.com/r/kindle/comments/16bqruq/)
-keeps changing font size. [Syosetu](https://syosetu.com/helpcenter/helppage/helppageid/98)
+keeps changing font size. [A learner alternating Japanese and Spanish](https://www.reddit.com/r/kobo/comments/1xae1yy/does_kobo_save_a_font_size_per_book/)
+needs larger type for Japanese. [Other readers prefer a single setting](https://www.reddit.com/r/BookFusion/comments/1q002y8).
+[Syosetu](https://syosetu.com/helpcenter/helppage/helppageid/98)
 also carries display choices across works. REZICS provides
 [Reading appearance](../../../apps/web/src/books/reader/reading.md#reading-display-preferences)
 in Tools. Try a dense serial and a dialogue-heavy one. Change the width or spacing.
@@ -288,5 +333,6 @@ this browser its own layout. Neither keeps a different layout per book.
 Alternate the two works twice. If one setting suffices for both in the hosted reader,
 drop the idea. Otherwise compare manual changes with
 [KOReader](https://koreader.rocks/user_guide/#L1-formattingyourbook) on permitted files.
-Before storing a book history for this, find out whether two manually selected layouts
-would do. A reader preferring a narrow phone layout already has a device setting.
+Compare a [manually selected theme](https://www.reddit.com/r/kindle/comments/nq4xj1)
+before storing any reading history for this. A reader preferring a narrow phone layout
+already has a device setting.

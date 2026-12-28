@@ -59,6 +59,8 @@ Try **book club** to find [Lists](../personal/collections.md#plan-a-reading-club
 Open a public guide with scheduled chapters and choose **Reading dates**.
 Use **Group comparison** for [Rank](../community/boards.md#compare-a-groups-answers)
 or **year in books** for [Reading Insights](../../library/reading-insights.md).
+For a fanfiction recap, search for **My year in fic** and choose
+**My year** on the [Fic shelf](../personal/fic.md#find-it-again).
 You can search for the same tasks when choosing a shortcut.
 
 ## Open a file from another app
@@ -78,6 +80,10 @@ For a draft you saved before choosing a notebook, enter the download name,
 such as `rezics-unfinished-page (2).json`. Choose **Open draft file** on a
 blank private note in the same account, then select that copy and check its
 title, date and links.
+
+To open [one story link from Connect](connect.md#take-a-story-link-to-fic),
+use `rezics-fic-link.json`. A [Fic export](../personal/fic.md#take-your-records-with-you)
+such as `rezics-fic-2.json` opens the same review. Check each part before saving.
 
 [Blank tables](../../../examples/opportunities/README.md#open-a-starter) open in
 **Research table**. Search for the filename, for example `club.research-table.json`,
