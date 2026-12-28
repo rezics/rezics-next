@@ -1,4 +1,4 @@
-import { ImportReturn } from '../../library/personal-list-import/presentation';
+import { ImportReturn } from '../../library/personal-list-import/return';
 import { AdmittedImportSources } from '../../library/personal-list-import/admitted-sources';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';

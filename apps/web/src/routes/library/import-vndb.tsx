@@ -10,7 +10,7 @@ import { m } from '../../paraglide/messages.js';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
-import { importLibraryAnchor } from '../../library/showcase-import-return/navigation';
+import { importLibraryAnchor } from '../../library/showcase-import-return/address';
 import { vndbReviewSearch } from '../../library/personal-list-import/address';
 
 const loadAvailability = createServerFn({ method: 'GET' }).handler(() => {

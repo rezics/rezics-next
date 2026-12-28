@@ -20,7 +20,8 @@ import {
   ImportReviewHeader,
   useImportPageFocus,
 } from '../personal-list-import/page-navigation';
-import { ImportJourney, ImportReturn, ImportUploadPanel, ReviewedChoices } from '../personal-list-import/presentation';
+import { ImportJourney, ImportUploadPanel, ReviewedChoices } from '../personal-list-import/presentation';
+import { ImportReturn } from '../personal-list-import/return';
 import { ImportReviewJump } from '../personal-list-import/review-jump';
 import { usePersonalImportVisit, type VndbVisit } from '../personal-list-import/visit';
 import { GOODREADS_CSV_BYTES, GOODREADS_PAGE_SIZE } from './limits';
