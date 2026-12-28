@@ -1,20 +1,26 @@
 import { useRouter } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { documentVersion, normalizeDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
+import type { ReportPosition } from '../books/reader/report-passage';
+import { reportParagraphId } from './report-passages';
 import { m } from '../paraglide/messages.js';
 import type { MemoIntent } from './memo';
 import { useMemoAccess } from './memo-access';
 import { memoOwner, openSavedMemo } from './memo-return';
 
-export type ReadingSection = { links: { label: string; href: string | undefined }[]; comment: string };
+export type ReadingSection = {
+  links: { label: string; href: string | undefined; position: ReportPosition | undefined }[];
+  comment: string;
+};
 
-function readingNote(title: string, sections: ReadingSection[]) {
+async function readingNote(title: string, sections: ReadingSection[]) {
   const content: DocumentNode[] = [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: title }] }];
   for (const { links, comment } of sections) {
-    for (const { label, href } of links) {
-      if (!href) throw new Error('Missing chapter reference');
+    for (const { label, href, position } of links) {
+      if (!href || !position) throw new Error('Missing chapter reference');
       content.push({
         type: 'paragraph',
+        attrs: { id: await reportParagraphId(label, href, position) },
         content: [{ type: 'text', text: label, marks: [{ type: 'link', attrs: { href } }] }],
       });
     }
@@ -60,8 +66,10 @@ export function useReadingMemo(
       if (signal.aborted || !access.current()) return '';
       if (prepared.state !== 'ready') return m.knowledge_private_unavailable();
       try {
+        const body = await readingNote(title.trim(), sections);
+        if (signal.aborted || !access.current() || sending.current) return '';
         intent = {
-          change: { kind: 'create', body: readingNote(title.trim(), sections) },
+          change: { kind: 'create', body },
           binding: { ...prepared.binding, idempotencyKey: crypto.randomUUID() },
         };
       } catch {
