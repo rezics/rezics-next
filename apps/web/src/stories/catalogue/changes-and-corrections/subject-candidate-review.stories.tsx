@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test';
-import { CandidateStory } from '../../../subject/candidate-story';
+import { CandidateStory } from './candidate-story';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import definitions from '../../../kernel/recorded/definitions-release.json';

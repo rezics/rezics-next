@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PageStory, type PageStoryContext } from '../../page';
-import { RECIPE_PREVIEW_LABEL, RECIPE_SUBJECT_IDS, RECIPE_ZONE_IDS } from '../../../zones/candidates/recipe';
+import { RECIPE_PREVIEW_LABEL, RECIPE_SUBJECT_IDS, RECIPE_ZONE_IDS } from '../../../kernel/fake/zone-candidates/recipe';
 
 const meta = {
   title: 'Zones/Source Previews/Recipes',

@@ -276,7 +276,7 @@ test('Realm inspection reacquires the exact selection and emits no other candida
     identifierExampleAddress,
     identifierExampleRealm: realm,
     identifierExampleContext: context,
-  } = await import('../src/features/catalogue/identifier-current-visit-examples');
+  } = await import('../src/stories/catalogue/files-and-evidence/identifier-current-visit-examples');
   const { page, read } = identifierVisitExample();
   const address = { id: read.subject.id, ...identifierExampleAddress, context, realm, locale: 'en', expectedReader: null };
   for (const extra of [{ context: candidateContext }, { context: undefined }, { cursor: 'other' }, { session: 'other' }])

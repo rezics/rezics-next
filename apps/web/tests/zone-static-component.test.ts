@@ -6,7 +6,7 @@ import { createKernelClient } from '@rezics/client';
 import { UI_LOCALES, type CompositionDocument } from '@rezics/composition';
 import { createFakeKernelFetch } from '../src/kernel/fake';
 import fixtures from '../src/kernel/fixtures.json';
-import { staticZoneHomeFake, staticZoneOwnerFake } from '../src/zones/static-fakes';
+import { staticZoneHomeFake, staticZoneOwnerFake } from '../src/kernel/fixtures/static-zones';
 import type { RoutePageData } from '../src/features/pages/route';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { platformRegistry, type BookEditorialEntry, type BookEditorialSection } from '@rezics/composition';
 import { editorConfig } from '../src/features/pages/editor-config';
-import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
+import { zoneEditorFixture } from '../src/stories/zones/owner-workspace/zone-editor-fixture';
 import { ZoneEditorSession } from '../src/features/zones/editor/model';
 import { BookEditorialEntries, withBookEditorialEditor } from '../src/zones/book-editorial-editor';
 import { BookEditorialPlan, otherEditorialDays } from '../src/zones/book-editorial-plan';

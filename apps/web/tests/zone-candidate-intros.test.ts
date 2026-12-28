@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { platformRegistry, walkStructuralContent, type CompositionDocument } from '@rezics/composition';
 import gameStarter from '../../../packages/definitions/presentation/game/zone.json';
-import { videoGameCandidate } from '../src/zones/candidates/game';
-import { mangaCandidateConfiguration } from '../src/zones/candidates/manga';
-import { RECIPE_HOME_DOCUMENTS } from '../src/zones/candidates/recipe';
-import { SERIES_CANDIDATE_DOCUMENTS } from '../src/zones/candidates/series';
-import { copyStarterIntro } from '../src/zones/candidates/starter-document';
+import { videoGameCandidate } from '../src/kernel/fake/zone-candidates/game';
+import { mangaCandidateConfiguration } from '../src/kernel/fake/zone-candidates/manga';
+import { RECIPE_HOME_DOCUMENTS } from '../src/kernel/fake/zone-candidates/recipe';
+import { SERIES_CANDIDATE_DOCUMENTS } from '../src/kernel/fake/zone-candidates/series';
+import { copyStarterIntro } from '../src/kernel/fake/zone-candidates/starter-document';
 
 test('Zone candidate copy stays inside its registered starter layout without mutating the source', () => {
   const original = structuredClone(gameStarter);

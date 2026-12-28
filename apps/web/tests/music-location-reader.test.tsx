@@ -9,7 +9,7 @@ import {
   musicInstrumentId,
   musicLocationExample,
   musicPlaceId,
-} from '../src/features/catalogue/music-location-reader/examples';
+} from '../src/stories/subjects/music/music-location-examples';
 import type { MusicLocationRead } from '../src/features/catalogue/music-location-reader/model';
 import { musicLocationReturn } from '../src/features/catalogue/music-location-reader/reading/navigation';
 import { GREGORIAN_CALENDAR } from '../src/subject/time-presentation';

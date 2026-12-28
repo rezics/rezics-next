@@ -26,9 +26,9 @@ import {
   mangaCandidateIds,
   mangaCandidateShell,
   mangaCandidateSubjects,
-} from '../../zones/candidates/manga';
-import { mangaCatalogueRows } from '../../zones/candidates/manga-catalogue';
-import { mangaDiscoveryRows, mangaStatusLabels } from '../../zones/candidates/manga-discovery';
+} from './zone-candidates/manga';
+import { mangaCatalogueRows } from './zone-candidates/manga-catalogue';
+import { mangaDiscoveryRows, mangaStatusLabels } from './zone-candidates/manga-discovery';
 
 type CandidateState = keyof typeof mangaCandidateIds;
 type CandidateSubject = (typeof mangaCandidateSubjects)[number];

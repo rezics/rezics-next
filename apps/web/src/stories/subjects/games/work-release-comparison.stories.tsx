@@ -8,7 +8,7 @@ import {
   longVersion,
   workReleaseComparisonExample,
   type ComparisonExample,
-} from '../../../features/catalogue/game-reader/comparison-example';
+} from './work-release-comparison-example';
 import type { GameReaderTransport } from '../../../features/catalogue/game-reader/model';
 import { GameWork } from '../../../features/catalogue/game-reader/view';
 import { WorkReadingBinding } from '../../../features/pages/work-reading-binding';

@@ -1,4 +1,4 @@
-import { characters, comic, volumes, copy, type Copy } from '../../zones/examples/rainfall-station';
+import { characters, comic, volumes, copy, type Copy } from './configured-zones/rainfall-station';
 
 export const seriesZoneId = '0193cb00-0000-7000-8000-000000000002';
 export const platformZoneId = '0193cb00-0000-7000-8000-000000000001';

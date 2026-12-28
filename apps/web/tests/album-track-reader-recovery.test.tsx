@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
-import { albumTrackExample, exampleAddress, exampleAlbum } from '../src/features/catalogue/album-track-reader/examples';
+import { albumTrackExample, exampleAddress, exampleAlbum } from '../src/stories/subjects/music/album-track-examples';
 import type { AlbumTrackRead, AlbumTrackTransport } from '../src/features/catalogue/album-track-reader/model';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);

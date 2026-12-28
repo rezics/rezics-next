@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
-import { mangaCandidateIds } from '../../../zones/candidates/manga';
-import { mangaCatalogueRoutes } from '../../../zones/candidates/manga-discovery';
+import { mangaCandidateIds } from '../../../kernel/fake/zone-candidates/manga';
+import { mangaCatalogueRoutes } from '../../../kernel/fake/zone-candidates/manga-discovery';
 import { m } from '../../../paraglide/messages.js';
 
 const meta = {

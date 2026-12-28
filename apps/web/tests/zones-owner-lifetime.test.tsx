@@ -80,7 +80,7 @@ const editorWrites: { data: WriteData; csrf: string | undefined }[] = [];
 const editorLifecycles: { data: LifecycleData; csrf: string | undefined }[] = [];
 const editorPreviews: PreviewData[] = [];
 const editorChoices: ReadChoicesData[] = [];
-const editorFixtureModule = await import('../src/features/zones/editor/fixture');
+const editorFixtureModule = await import('../src/stories/zones/owner-workspace/zone-editor-fixture');
 const editorFixture = editorFixtureModule.zoneEditorFixture();
 let editorLoaded = structuredClone(editorFixture.initial);
 if (editorLoaded.options.collections.kind === 'ready') editorLoaded.options.collections.value.next = 'cursor-first';
@@ -255,7 +255,8 @@ const { ZonesOwnerWorkspace } = await import('../src/features/zones/manage/works
 const { CreateZone } = await import('../src/features/zones/manage/create');
 const { ZonesRouteError } = await import('../src/features/zones/manage/route-feedback');
 const { readOwnedZones, changeOwnedZone, createOwnedZone } = await import('../src/features/zones/manage/request');
-const { fixtureZone, fixtureZoneId, zonesFixture } = await import('../src/features/zones/manage/fixtures');
+const { fixtureZone, fixtureZoneId, zonesFixture } =
+  await import('../src/stories/zones/owner-workspace/zone-management-fixtures');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const { chooseSelect } = await import('./support/select');
 const { m } = await import('../src/paraglide/messages.js');

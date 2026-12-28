@@ -10,7 +10,7 @@ import {
   configuredStaticEmptyFake,
   configuredStaticZoneHomeFake,
   staticZoneHomeFake,
-} from '../../../zones/static-fakes';
+} from '../../../kernel/fixtures/static-zones';
 import { PageStory, libraryCollectionReady } from '../../page';
 import { SiltglassEncyclopedia } from '../encyclopedia/the-siltglass-meridian/siltglass-encyclopedia';
 import { archiveZone, readSiltglassPage } from '../encyclopedia/the-siltglass-meridian/siltglass-fixture';

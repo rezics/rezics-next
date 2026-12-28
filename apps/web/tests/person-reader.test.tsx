@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
+import { personReaderExample } from '../src/stories/support/person-reader-examples';
 import { personGroups, personBounds, type PersonDefinitions } from '../src/features/catalogue/person-reader/model';
 import type { ProfileReading } from '../src/features/catalogue/person-reader/contract';
 import type { Reader } from '../src/subject/reader';

@@ -1,7 +1,7 @@
 import { useLocation } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { CreateZone } from '../../../features/zones/manage/create';
-import { fixtureZone, zonesFixture, type Scenario } from '../../../features/zones/manage/fixtures';
+import { fixtureZone, zonesFixture, type Scenario } from './zone-management-fixtures';
 import type { ListOutcome } from '../../../features/zones/manage/model';
 import { zonesNavigation } from '../../../features/zones/manage/navigation';
 import { ZonesOwnerWorkspace } from '../../../features/zones/manage/workspace';

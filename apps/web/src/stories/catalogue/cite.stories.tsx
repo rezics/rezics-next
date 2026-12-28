@@ -8,7 +8,7 @@ import { projectFile, type Row } from '../../features/catalogue/cite/project';
 import { citationFinder } from '../../features/catalogue/cite/find';
 import { projectSource } from '../../features/catalogue/cite/source';
 import { CiteWorkspace } from '../../features/catalogue/cite/workspace';
-import { literaryDirection } from '../../features/catalogue/literary-reader/examples';
+import { literaryDirection } from '../support/literary-reader-examples';
 import { prepareBookShowcase } from '../../kernel/fake/book-showcase';
 import { musicSubjects } from '../../kernel/fake/music-showcase';
 import { book, bookEditions, bookShowcaseDefinitions, bookSubjectRead } from '../../kernel/fixtures/book-showcase';

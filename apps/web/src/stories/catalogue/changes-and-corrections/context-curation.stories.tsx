@@ -9,7 +9,7 @@ import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { ContextCurationStory } from '../../../features/catalogue/context-curation-story';
+import { ContextCurationStory } from './context-curation-story';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { pagePaths, PatternStory } from '../../page';

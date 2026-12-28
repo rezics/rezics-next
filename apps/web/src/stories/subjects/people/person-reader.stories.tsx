@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { PersonOverview } from '../../../features/catalogue/person-reader/reader';
-import { personReaderExample } from '../../../features/catalogue/person-reader/examples';
+import { personReaderExample } from '../../support/person-reader-examples';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';

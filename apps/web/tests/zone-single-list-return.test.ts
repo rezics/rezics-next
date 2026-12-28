@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { projectZoneSlots } from '../src/zones/slots';
 import { receiveZonePage } from '../src/zones/receive';
-import { composedZoneMembersFake } from '../src/zones/static-fakes';
+import { composedZoneMembersFake } from '../src/kernel/fixtures/static-zones';
 import { disclosedZoneListReturn, zoneLocationSearch } from '../src/zones/visit';
 
 const page = receiveZonePage(composedZoneMembersFake)!;

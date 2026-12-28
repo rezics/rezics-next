@@ -16,7 +16,7 @@ import {
 import { PeopleNamesEntry, type PeopleNamesReading } from '../src/features/catalogue/people-names/entry';
 import { namesReturn, NamesTermsReturn } from '../src/features/catalogue/work-names/navigation';
 import { contextHref } from '../src/features/pages/context-navigation';
-import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
+import { personReaderExample } from '../src/stories/support/person-reader-examples';
 import { characterRelationshipsFixture } from '../src/kernel/fake/character-relationships';
 import { defaultReader, type Reader } from '../src/subject/reader';
 

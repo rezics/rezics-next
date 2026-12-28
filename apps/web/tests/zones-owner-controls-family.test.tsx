@@ -27,7 +27,8 @@ const { QueryClient } = await import('@tanstack/react-query');
 const { ZonesOwnerWorkspace } = await import('../src/features/zones/manage/workspace');
 const { OwnerLifetime } = await import('../src/features/zones/editor/owner-lifetime');
 const { sessionQuery } = await import('../src/session/query');
-const { fixtureZone, fixtureZoneId, zonesFixture } = await import('../src/features/zones/manage/fixtures');
+const { fixtureZone, fixtureZoneId, zonesFixture } =
+  await import('../src/stories/zones/owner-workspace/zone-management-fixtures');
 const { pageLimit, listHref, zonePaths } = await import('../src/features/zones/manage/model');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -730,7 +731,7 @@ test('supplied-data growth stays at 1/8/20 rows with zero render IO and one unch
 });
 
 test('editor lifecycle controls keep complete delete and restore labels after an acknowledged revision', async () => {
-  const { zoneEditorFixture } = await import('../src/features/zones/editor/fixture');
+  const { zoneEditorFixture } = await import('../src/stories/zones/owner-workspace/zone-editor-fixture');
   const { ZoneEditorSession } = await import('../src/features/zones/editor/model');
   const { ZoneConfigurationEditor } = await import('../src/features/zones/editor/view');
   const fixture = zoneEditorFixture();

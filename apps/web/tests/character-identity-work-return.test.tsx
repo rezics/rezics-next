@@ -9,7 +9,7 @@ import type { ConnectionRead } from '../src/features/pages/subject-connections-w
 import type { GuideRelease } from '../src/features/catalogue/definition-guide';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { characterPublicExample } = await import('../src/features/catalogue/character-public-reading/examples');
+const { characterPublicExample } = await import('../src/stories/subjects/characters/character-public-reading-examples');
 const { identityProperty } = await import('../src/features/catalogue/character-relationships/reading');
 const { connectionStreams } = await import('../src/features/pages/subject-connections');
 const { connectionReturnWindow, subjectVisitReturn } = await import('../src/features/pages/subject-visit-navigation');

@@ -13,7 +13,7 @@ import {
 } from '@tanstack/react-router';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { UI_LOCALES } from '@rezics/composition';
-import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
+import { zoneEditorFixture } from '../src/stories/zones/owner-workspace/zone-editor-fixture';
 import { ZoneEditorSession, type Failure, type Transport } from '../src/features/zones/editor/model';
 import { EditorFailure, fieldGuidance } from '../src/features/zones/editor/error-guidance';
 import { ZoneConfigurationEditor } from '../src/features/zones/editor/view';

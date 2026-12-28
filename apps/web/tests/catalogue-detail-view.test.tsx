@@ -10,8 +10,8 @@ import profile from '@rezics/composition/profiles/platform.json' with { type: 'j
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { gameRequirementsExample } from '../src/features/catalogue/game-requirements/examples';
-import { softwareReleaseExample } from '../src/features/catalogue/software-releases/example';
+import { gameRequirementsExample } from '../src/stories/subjects/games/system-requirements-examples';
+import { softwareReleaseExample } from '../src/stories/subjects/software/software-release-example';
 import { readSoftwareCurrentRelease } from '../src/features/catalogue/software-releases/model';
 import type { SubjectPageData } from '../src/features/pages/page-model';
 import { subjectPageMessages } from '../src/features/pages/route-support';

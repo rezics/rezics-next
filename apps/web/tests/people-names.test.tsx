@@ -9,7 +9,7 @@ import type { Subject } from '../src/subject/types';
 import { peopleNames, filterPeopleNames, peopleNamesAdvice } from '../src/features/catalogue/people-names/model';
 import { PeopleNamesEntry, type PeopleNamesReading } from '../src/features/catalogue/people-names/entry';
 import { WORK_NAMES_BYTES, supportsWorkNames } from '../src/features/catalogue/work-names/model';
-import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
+import { personReaderExample } from '../src/stories/support/person-reader-examples';
 import { characterRelationshipsFixture } from '../src/kernel/fake/character-relationships';
 import { contextHref } from '../src/features/pages/context-navigation';
 import type { TermsPageAuthority } from '../src/features/catalogue/subject-terms';

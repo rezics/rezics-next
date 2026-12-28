@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GameWork } from '../../../features/catalogue/game-reader/view';
 import { WorkReadingBinding } from '../../../features/pages/work-reading-binding';
-import { gameExample } from '../../../features/catalogue/game-reader/examples';
+import { gameExample } from '../../../kernel/fixtures/game-reader';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';

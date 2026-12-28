@@ -1,7 +1,7 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { fireEvent, within } from '@testing-library/dom';
 import { act } from 'react';
-import { literaryGrainExample, literaryIds } from '../src/features/catalogue/literary-reader/examples';
+import { literaryGrainExample, literaryIds } from '../src/stories/support/literary-reader-examples';
 import { defaultReader } from '../src/subject/reader';
 import { installPostReadingDom } from './post-reading-dom';
 

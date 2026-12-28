@@ -8,7 +8,7 @@ import {
   longReleaseTitle,
   longVersion,
   workReleaseComparisonExample,
-} from '../src/features/catalogue/game-reader/comparison-example';
+} from '../src/stories/subjects/games/work-release-comparison-example';
 import type { GameReaderTransport } from '../src/features/catalogue/game-reader/model';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

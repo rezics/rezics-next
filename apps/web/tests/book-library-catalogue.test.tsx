@@ -10,7 +10,7 @@ import { bookEditions } from '../src/kernel/fixtures/book-showcase';
 import type { PersonalLibraryEntry, LibraryMutationResult } from '../src/library/shelf/entries-read';
 import type { PersonalLibraryCurrentRead } from '../src/library/shelf/personal-library-server';
 import type { SearchPageData } from '../src/search/search';
-import { literaryGrainExample } from '../src/features/catalogue/literary-reader/examples';
+import { literaryGrainExample } from '../src/stories/support/literary-reader-examples';
 import type { SessionEnv } from '../src/session/client';
 import { newCsrfToken } from '../src/session/csrf';
 

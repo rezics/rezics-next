@@ -7,7 +7,7 @@ import { fromPlainText, serializeDocument } from '@rezics/document';
 import { createHash } from 'node:crypto';
 import type { KernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import { peopleFactsExample } from '../src/features/catalogue/people-facts/examples';
+import { peopleFactsExample } from '../src/stories/subjects/people/people-facts-examples';
 import definitions from '../../../packages/definitions/release/rezics.json';
 import type { GuideRelease } from '../src/features/catalogue/definition-guide';
 import { QueryClient } from '@tanstack/react-query';
@@ -17,7 +17,7 @@ import { defaultReader, type Reader } from '../src/subject/reader';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
-const { characterPublicExample } = await import('../src/features/catalogue/character-public-reading/examples');
+const { characterPublicExample } = await import('../src/stories/subjects/characters/character-public-reading-examples');
 const { connectionReturnGroup, connectionReturnWindow } =
   await import('../src/features/pages/subject-visit-navigation');
 const { CharacterReader } = await import('../src/features/pages/showcase-people/character');
