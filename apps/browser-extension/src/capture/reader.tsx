@@ -173,6 +173,9 @@ export function Reader({
   const { part, start } = place;
   const [draft, editMark] = useState<Highlight>();
   const [picking, pick] = useState<'place' | 'highlight'>();
+  const highlightButton = useRef<HTMLButtonElement>(null);
+  const placeButton = useRef<HTMLButtonElement>(null);
+  const returnView = useRef<{ top: number; place: typeof place; trigger: typeof highlightButton } | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
   const [copying, review] = useState(false);
   const body = useRef<HTMLDivElement>(null);
@@ -187,6 +190,14 @@ export function Reader({
   useLayoutEffect(() => {
     if (copying || picking || draft) {
       window.scrollTo(0, 0);
+      return;
+    }
+    const previous = returnView.current;
+    returnView.current = null;
+    // Cancelling a picker keeps the reader's viewport. A saved position or mark sets a new place.
+    if (previous?.place === place) {
+      previous.trigger.current?.focus({ preventScroll: true });
+      window.scrollTo(0, previous.top);
       return;
     }
     if (current.current) {
@@ -337,8 +348,10 @@ export function Reader({
             size="sm"
             variant="outline"
             disabled={busy}
+            ref={highlightButton}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
+              returnView.current = { top: window.scrollY, place, trigger: highlightButton };
               const mark = selectedWords(body.current!, offset);
               if (mark) choose(mark);
               else pick('highlight');
@@ -351,11 +364,15 @@ export function Reader({
             size="sm"
             variant="outline"
             disabled={busy}
+            ref={placeButton}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               const range = selectedWords(body.current!, offset);
               if (range) void bookmark(range);
-              else pick('place');
+              else {
+                returnView.current = { top: window.scrollY, place, trigger: placeButton };
+                pick('place');
+              }
             }}
           >
             <Bookmark aria-hidden className="clip-marker-icon" /> {reading ? 'Save place' : 'Read later'}
