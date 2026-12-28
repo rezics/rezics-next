@@ -19,7 +19,8 @@ import {
 } from './challenge-model';
 import { createBoard } from './layout';
 import { destinationName } from './layout-labels';
-import { boardNames, downloadBoardFile } from './model';
+import { boardNames } from './editor-input';
+import { downloadBoardFile } from './model';
 import { usePreviews } from './preview-scope';
 import { RankCircle } from './rank-circle';
 import { SnapshotComparison } from './rank-snapshot';

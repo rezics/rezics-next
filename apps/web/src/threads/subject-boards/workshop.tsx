@@ -6,7 +6,7 @@ import { CopyPlus, Plus, Redo2, Settings2, Undo2 } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../authoring-departure';
 import { BoardLayout } from './layout';
-import { boardNames } from './model';
+import { boardNames } from './editor-input';
 import { AddItems } from './picker';
 import { Preview } from './preview';
 import { styleChange } from './preview-model';

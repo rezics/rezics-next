@@ -5,7 +5,7 @@ import type { AtlasReference } from '@rezics/document/atlas';
 import type { EditorExtensionControls, EditorExtensionTools } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { atlasInput } from '../threads/subject-boards/model';
+import { atlasInput } from '../threads/subject-boards/editor-input';
 import { actionSize } from '../threads/subject-boards/settings';
 
 const AtlasPicker = lazy(() => import('./embed-picker').then(({ AtlasPicker }) => ({ default: AtlasPicker })));

@@ -5,7 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
-import { boardNames } from './model';
+import { boardNames } from './editor-input';
 import { boardFileLimit } from './rank-file';
 import {
   accountId,
