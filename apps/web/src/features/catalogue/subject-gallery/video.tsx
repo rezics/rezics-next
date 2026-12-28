@@ -75,9 +75,14 @@ export function VideoPlayback({ id, title, locale, choices, cue, overview, edit 
       clear();
     };
   }, [direct]);
-  const hosts = choices.map(({ source }) =>
-    source.provider === 'youtube' ? 'youtube.com' : new URL(source.href).hostname,
-  );
+  const hostCounts = new Map<string, number>();
+  const destinations = choices.map((choice) => {
+    const { source } = choice;
+    const host = source.provider === 'youtube' ? 'youtube.com' : new URL(source.href).hostname;
+    const ordinal = (hostCounts.get(host) ?? 0) + 1;
+    hostCounts.set(host, ordinal);
+    return { choice, host, ordinal };
+  });
   function choose(file?: File) {
     setDevice(file);
     setEmbed(undefined);
@@ -116,17 +121,12 @@ export function VideoPlayback({ id, title, locale, choices, cue, overview, edit 
       )}
       {choices.length > 0 && (
         <ul className="min-w-0 divide-y">
-          {choices.map((choice, index) => {
+          {destinations.map(({ choice, host, ordinal }) => {
             const { source, statement } = choice;
             const url = source.provider === 'youtube' ? galleryVideoAddresses(source)?.watch : source.href;
             if (!url) return null;
-            const name =
-              source.provider === 'youtube' ? labels.watchOnYouTube : labels.watchOnSource(new URL(url).hostname);
-            const duplicates = hosts.filter((host) => host === hosts[index]);
-            const suffix =
-              duplicates.length > 1
-                ? ' · ' + hosts.slice(0, index + 1).filter((host) => host === hosts[index]).length
-                : '';
+            const name = source.provider === 'youtube' ? labels.watchOnYouTube : labels.watchOnSource(host);
+            const suffix = (hostCounts.get(host) ?? 0) > 1 ? ' · ' + ordinal : '';
             return (
               <li key={statement} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                 {source.provider === 'youtube' && embed?.statement !== statement && (
