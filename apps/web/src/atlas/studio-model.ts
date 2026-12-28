@@ -146,49 +146,8 @@ export function parentChoices(sheets: AtlasSheet[], current: AtlasSheet): AtlasS
   return sheets.filter((_, i) => !levels[i]!.descendant && levels[i]!.level + height <= 8);
 }
 
-export function removeSheet(definition: AtlasDefinition, removed: AtlasSheet): AtlasDefinition {
-  const sheets = definition.sheets
-    .filter((sheet) => sheet.key !== removed.key)
-    .map((item) => {
-      const sheet = item.parent === removed.key ? changeOptional(item, 'parent', removed.parent) : item;
-      const bindings = sheet.bindings.flatMap((binding) => {
-        if (binding.to !== removed.key) return [binding];
-        const next = changeOptional(binding, 'to', undefined);
-        return Object.keys(next).length > 1 ? [next] : [];
-      });
-      return { ...sheet, bindings };
-    });
-  // A child may precede its parent in the independent reading order.
-  const root = sheets.findIndex((sheet) => !sheet.parent);
-  if (root > 0) sheets.unshift(...sheets.splice(root, 1));
-  return { ...definition, sheets, events: definition.events.filter((event) => event.sheet !== removed.key) };
-}
-
 export function sameSource(a: AtlasSource, b: AtlasSource) {
   return a.postId === b.postId && a.revisionId === b.revisionId && a.occurrenceId === b.occurrenceId;
-}
-
-// A marker key and its default progress are local to the drawing. Replacing a drawing must not
-// silently reattach either to a different location that happens to have the same key.
-export function replaceSource(
-  definition: AtlasDefinition,
-  old: AtlasSheet,
-  source: AtlasSource,
-  key: string,
-): AtlasDefinition {
-  if (sameSource(old.source, source)) return definition;
-  const sheets = definition.sheets.map((sheet) => {
-    if (sheet.key === old.key) return { ...sheet, ...newSheet(source, key), title: sheet.title };
-    return {
-      ...sheet,
-      ...(sheet.parent === old.key ? { parent: key } : {}),
-      bindings: sheet.bindings.map((binding) => (binding.to === old.key ? { ...binding, to: key } : binding)),
-    };
-  });
-  const events = definition.events.map((event) =>
-    event.sheet === old.key ? changeOptional({ ...event, sheet: key }, 'marker', undefined) : event,
-  );
-  return { ...definition, sheets, events };
 }
 
 export function branchTaken(branches: string[], editing: string | null, name: string) {

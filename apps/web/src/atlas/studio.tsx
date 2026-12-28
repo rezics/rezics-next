@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import {
@@ -15,7 +15,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { ChevronLeft, ExternalLink, Eye, Save } from 'lucide-react';
+import { ChevronLeft, ExternalLink, Eye, Save, Undo2 } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { productAnchor } from '../product-entry-navigation';
@@ -49,6 +49,7 @@ import {
   studioDestination,
 } from './studio-model';
 import { StudioOutline } from './studio-outline';
+import { undoSheetChange, type SheetChange } from './studio-sheet-change';
 import { SheetEditor } from './studio-sheets';
 import { PickSheets } from './studio-sources';
 
@@ -159,6 +160,40 @@ export function StudioEditor({
   const { definition } = draft;
   const { sheets } = definition;
   const sheet = sheets.find((item) => item.key === active.sheet) ?? sheets[0];
+
+  const [previous, remember] = useState<{ change: SheetChange; selection: StudioSelection }>();
+  const recovered = useMemo(() => previous && undoSheetChange(previous.change, definition), [previous, definition]);
+  const undo = useRef<HTMLButtonElement>(null);
+  const changing = useRef(false);
+  useEffect(() => {
+    if (!changing.current) return;
+    changing.current = false;
+    const target = undo.current ?? fields.current?.querySelector<HTMLElement>('[data-studio="sheet"] summary');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }, [previous]);
+  function apply(change: SheetChange, marker?: string) {
+    if (busy || change.before !== definition || change.after === definition || change.conflicts.size) return;
+    const index = sheets.indexOf(change.sheet);
+    changing.current = true;
+    remember({ change, selection: active });
+    update(change.after);
+    select({ sheet: change.key ?? (change.after.sheets[index] ?? change.after.sheets.at(-1))?.key, marker });
+  }
+  function restore() {
+    if (!previous || !recovered || busy) return;
+    changing.current = true;
+    select(previous.selection);
+    remember(undefined);
+    if (
+      recovered === seed.definition &&
+      draft.title === seed.title &&
+      draft.description === seed.description &&
+      draft.subjectIds === seed.subjectIds
+    )
+      edit(seed);
+    else update(recovered);
+  }
 
   useEffect(() => {
     if (!problem || !fields.current) return;
@@ -293,8 +328,32 @@ export function StudioEditor({
               }}
             />
           </div>
+          {previous && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/60 px-3 py-2 text-sm">
+              <div className="min-w-0 flex-1 basis-52 wrap-anywhere" role="status">
+                <p className="font-medium">
+                  {previous.change.key ? m.atlas_change_replaced() : m.atlas_change_removed()} ·{' '}
+                  <bdi>{previous.change.sheet.title}</bdi>
+                </p>
+                <p className="text-muted-foreground">{recovered ? m.atlas_change_undo() : m.atlas_change_blocked()}</p>
+              </div>
+              <Button
+                type="button"
+                ref={undo}
+                variant="outline"
+                size="sm"
+                className="ui-control-sm"
+                disabled={!recovered}
+                onClick={restore}
+              >
+                <Undo2 aria-hidden />
+                {m.editor_undo()}
+              </Button>
+            </div>
+          )}
           {sheet ? (
             <SheetEditor
+              apply={apply}
               sheet={sheet}
               active={active}
               select={select}

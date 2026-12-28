@@ -13,16 +13,9 @@ import { markerOptions, useMarkerChoices } from './studio-markers';
 import { sheetPath } from './reader-model';
 import { sourceHref, useAtlasSource } from './sources';
 import { SheetEvents, type ActiveSheet } from './studio-events';
-import { AtlasKeyField, fieldStyle, RemoveItem, sheetOptions, WindowFields } from './studio-fields';
-import {
-  shareMarkers,
-  changeOptional,
-  moveSheet,
-  parentChoices,
-  removeSheet,
-  replaceSource,
-  updateBinding,
-} from './studio-model';
+import { AtlasKeyField, fieldStyle, sheetOptions, WindowFields } from './studio-fields';
+import { shareMarkers, changeOptional, moveSheet, parentChoices, updateBinding } from './studio-model';
+import { SheetChangeDialog, type ReviewSheet } from './studio-sheet-review';
 import { PickSheets } from './studio-sources';
 
 function OtherMarker({
@@ -215,27 +208,15 @@ function MarkerRules({ definition, sheet, update, marker }: ActiveSheet & { mark
   );
 }
 
-function ReplaceMap({ definition, sheet, update, select }: ActiveSheet) {
-  return (
-    <PickSheets
-      sheets={definition.sheets}
-      replace={sheet.source}
-      choose={(source, marker) => {
-        const key = crypto.randomUUID();
-        update(replaceSource(definition, sheet, source, key));
-        select({ sheet: key, marker });
-      }}
-    />
-  );
-}
-
 function SheetDrawing({
+  review,
   result,
   places,
   revealed,
   reveal,
   ...props
 }: ActiveSheet & {
+  review: ReviewSheet;
   result: ReturnType<typeof useAtlasSource>;
   places: ReturnType<typeof useMarkerChoices>;
   revealed: boolean;
@@ -308,7 +289,7 @@ function SheetDrawing({
           <Button className="ui-control" type="button" variant="outline" onClick={result.retry}>
             {m.board_directory_retry()}
           </Button>
-          <ReplaceMap {...props} />
+          <PickSheets sheets={props.definition.sheets} replace={review} />
         </div>
       )}
       <SheetEvents {...props} markers={choices} />
@@ -317,9 +298,11 @@ function SheetDrawing({
 }
 
 export function SheetEditor({
+  apply,
   children,
   ...props
 }: ActiveSheet & {
+  apply: ReviewSheet['apply'];
   children: (markers: ReturnType<typeof useMarkerChoices>['choices']) => ReactNode;
 }) {
   const result = useAtlasSource(props.sheet.source);
@@ -329,10 +312,17 @@ export function SheetEditor({
   if (shown && shown !== sheet.key) show(undefined);
   const revealed = shown === sheet.key;
   const places = useMarkerChoices(sheet, result.status === 'unavailable' ? undefined : result.data?.map, revealed);
+  const review: ReviewSheet = {
+    sheet,
+    definition: props.definition,
+    markers: result.status === 'ready' ? places.choices : [],
+    apply,
+  };
   return (
     <div className="grid min-w-0 gap-3">
-      <SheetSettings missing={missing} key={'settings-' + sheet.key} {...props} />
+      <SheetSettings review={review} missing={missing} key={'settings-' + sheet.key} {...props} />
       <SheetDrawing
+        review={review}
         result={result}
         key={sheet.key}
         {...props}
@@ -345,8 +335,8 @@ export function SheetEditor({
   );
 }
 
-function SheetSettings({ missing, ...props }: ActiveSheet & { missing: boolean }) {
-  const { definition, sheet, select, update } = props;
+function SheetSettings({ missing, review, ...props }: ActiveSheet & { missing: boolean; review: ReviewSheet }) {
+  const { definition, sheet, update } = props;
   const { sheets } = definition;
   const index = sheets.indexOf(sheet);
   const [initiallyOpen] = useState(() => !sheet.title.trim());
@@ -415,16 +405,8 @@ function SheetSettings({ missing, ...props }: ActiveSheet & { missing: boolean }
         </FormFields>
         <WindowFields item={sheet} definition={definition} change={edit} />
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-          {!missing ? <ReplaceMap {...props} /> : null}
-          <RemoveItem
-            label={m.atlas_studio_remove_sheet()}
-            detail={m.atlas_studio_remove_help()}
-            remove={() => {
-              const next = removeSheet(definition, sheet);
-              update(next);
-              select({ sheet: (next.sheets[index] ?? next.sheets.at(-1))?.key });
-            }}
-          />
+          {!missing ? <PickSheets sheets={props.definition.sheets} replace={review} /> : null}
+          <SheetChangeDialog review={review} />
         </div>
       </div>
     </NativeDisclosure>
