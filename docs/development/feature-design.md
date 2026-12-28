@@ -122,7 +122,8 @@ Group facts with the content they describe. Place a count or state beside an act
 action, such as a reply count on a discussion link. Keep progress with the work. Distinguish personal judgments
 from public totals. Keep the numeric score and its maximum in the question’s display units, including
 when [stars select a work rating](../catalogue/scores.md#scores-on-pages).
-Give supporting details a destination or disclosure only when readers need them.
+Give supporting details a destination or [an expansion that owns its local row](design/components.md#expanding-in-place)
+only when readers need them.
 
 Keep reading, verification and contribution distinct. Give a reader the value and the context needed to
 understand it. Collect supporting material in the page’s shared [Sources section](../catalogue/sources.md#selected-fact-sources).
