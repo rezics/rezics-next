@@ -19,7 +19,7 @@ export function comparisonStart(scene: PreviewScene, rehearsal: boolean): Compar
   return { at, branch, through: rehearsal ? scene.index.through : at, chapter: undefined, rehearsal };
 }
 
-function validComparison(view: ComparisonView, definition: AtlasDefinition) {
+function validComparison(view: AtlasRecheck['before'], definition: AtlasDefinition) {
   return (
     dateInRange(view.at, definition.start, definition.end) &&
     (view.through === undefined || dateInRange(view.through, view.at, definition.end)) &&
@@ -84,3 +84,45 @@ export function compareAtlasViews(definition: AtlasDefinition, scene: Rehearsal,
   };
 }
 export type Comparison = NonNullable<ReturnType<typeof compareAtlasViews>>;
+
+// A recheck belongs to the mounted editor. Never hold a scene, results or reveal objects here.
+export type AtlasRecheck = {
+  before: Omit<ComparisonView, 'rehearsal'>;
+  after: Omit<ComparisonView, 'rehearsal'>;
+  tab: string;
+  sheet: string | undefined;
+  query: string;
+  changes: boolean;
+  target?: string | undefined;
+};
+
+export type RecheckProps = {
+  kept: AtlasRecheck | undefined;
+  keep: (next: AtlasRecheck | undefined) => void;
+};
+
+export function readerSettings({ at, branch, chapter, through }: ComparisonView) {
+  return { at, branch, chapter, through };
+}
+
+export function sameRecheck(left: AtlasRecheck, right: AtlasRecheck) {
+  const same = (a: AtlasRecheck['before'], b: AtlasRecheck['before']) =>
+    a.at === b.at && a.branch === b.branch && a.chapter === b.chapter && a.through === b.through;
+  return (
+    same(left.before, right.before) &&
+    same(left.after, right.after) &&
+    left.tab === right.tab &&
+    left.sheet === right.sheet &&
+    left.query === right.query &&
+    left.changes === right.changes
+  );
+}
+
+export function canRecheck(definition: AtlasDefinition, kept: AtlasRecheck) {
+  // Replacing a drawing allocates a new sheet key, even when the title and marker keys survive.
+  return (
+    validComparison(kept.before, definition) &&
+    validComparison(kept.after, definition) &&
+    (kept.tab !== 'markers' || definition.sheets.some((sheet) => sheet.key === kept.sheet))
+  );
+}

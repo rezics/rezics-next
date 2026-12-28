@@ -11,6 +11,7 @@ import { pageSize, usePage } from './exploration-row';
 import { previewDialog } from './gallery-parts';
 import { AtlasReader, type PreviewScene } from './reader';
 import { reasonText } from './studio-reasons';
+import type { RecheckProps } from './studio-compare-model';
 import { CompareViews } from './studio-compare';
 import type { StudioSelection } from './studio-events';
 import { studioEvents } from './studio-chronology';
@@ -158,15 +159,18 @@ function EventRows({
 }
 
 function ReviewTools({
+  kept,
+  keep,
   withoutPosts,
   change,
   repair,
   ...props
-}: Review & {
-  withoutPosts: ReadonlySet<string>;
-  repair: (selection: StudioSelection) => void;
-  change: (next: Set<string>) => void;
-}) {
+}: Review &
+  RecheckProps & {
+    withoutPosts: ReadonlySet<string>;
+    repair: (selection: StudioSelection) => void;
+    change: (next: Set<string>) => void;
+  }) {
   const { index, visit, atlas } = props;
   const [open, expand] = useState(false);
   const post = index.visible.find((sheet) => sheet.key === visit.sheet)?.source.postId;
@@ -207,18 +211,20 @@ function ReviewTools({
             </div>
           )}
         </NativeDisclosure>
-        <CompareViews atlas={atlas} scene={props} withoutPosts={withoutPosts} repair={repair} />
+        <CompareViews kept={kept} keep={keep} atlas={atlas} scene={props} withoutPosts={withoutPosts} repair={repair} />
       </div>
     </div>
   );
 }
 
 export function StudioPreview({
+  kept,
+  keep,
   atlas,
   active,
   entry,
   close,
-}: {
+}: RecheckProps & {
   atlas: AtlasDetail;
   active: StudioSelection;
   entry: AtlasReference | undefined;
@@ -261,6 +267,8 @@ export function StudioPreview({
             review: (state) => (
               <ReviewTools
                 {...state}
+                kept={kept}
+                keep={keep}
                 atlas={atlas}
                 withoutPosts={withoutPosts}
                 change={change}
