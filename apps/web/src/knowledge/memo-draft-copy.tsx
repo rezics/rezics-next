@@ -79,8 +79,9 @@ function PlainCopy({ body, organization, current, side }: Source) {
       m.notes_workspace_tags(),
       ...(tags.length ? tags.map((tag) => '• ' + tag) : ['—']),
     ];
-    if (input) lines.push(labels[getLocale()].unfinished, input);
-    const text = [...lines, '', documentText(body)].join('\n');
+    if (input) lines.push(labels[getLocale()].unfinished + ' · ' + input);
+    // Keep the writing in view even when twelve labels fill the review on a phone.
+    const text = [documentText(body), '', ...lines].join('\n');
     return {
       state: 'ready' as const,
       text,
