@@ -158,8 +158,8 @@ about a print book. Your editor supplies the footnote or endnote number.
 
 Use this for a single-volume book with one or two authors, one publisher,
 a year and at most one editor or translator. For a numbered or revised edition,
-electronic book, chapter, complex credits or a formatted bibliography, use a
-citation manager with your complete record.
+electronic book, chapter or complex credits, use a citation manager with your
+complete record.
 
 ### Cite the same page again
 
@@ -210,6 +210,35 @@ title or the full note.
   list or reaching the two-minute preview limit clears all wording. Save
   a project to keep locations and added authors. After reordering, check
   which passage now needs a full note and replace affected notes.
+
+### Copy a Chicago book bibliography
+
+After citing pages 10 and 45 of the paperback and page 10 of the hardback,
+choose **Check & export** → **Chicago** → **Bibliography**. Three passages
+give you two entries, one for each edition. Page numbers stay in **Notes**.
+
+1. Match each edition to your copy by ISBN and publication details. The
+   numbers after `#` show which passages use it. Use **Add author** for a
+   missing byline. Saving checks the list again and returns you here.
+2. Check **Title as printed**. Remove catalogue labels such as “paperback”
+   unless they belong to the book title. A full title you chose to reuse
+   in **Notes** carries over. You can change it here just for the bibliography.
+3. For a name in one field, enter the exact parts. For example, enter
+   *van der Meer* as the family name and *Evelyn* as the given name.
+   Choose **Keep as written** for a group, a single name or a name already
+   printed in family-first order. For two authors, check the order on the book.
+4. Read the alphabetical preview. Choose **Copy bibliography** and paste it
+   under your own heading. If copying fails, select the preview and copy it
+   manually. Check the italics and hanging indents in your editor.
+
+A translated book might read as follows.
+
+> Hayashi, Rin. *The Atlas of Borrowed Days*. Translated by Mara Chen. Lantern Quay Press, 2019.
+
+Corrections here expire with the two-minute preview. To keep a personal
+name you supplied, enter its parts in **Edit** and save your project.
+Use a citation manager for mixed sources or if different editions still
+produce identical entries. Never invent a subtitle to distinguish them.
 
 ### Take sources to a citation manager
 
