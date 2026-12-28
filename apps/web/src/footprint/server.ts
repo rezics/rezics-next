@@ -1,3 +1,4 @@
+import { parseRun, targetPattern, type Run } from './launcher-file';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -147,5 +148,82 @@ export const previewSteamTotal = createServerFn({ method: 'POST' })
       return result.error ? null : result.data;
     } catch {
       return null;
+    }
+  });
+
+type ImportOwner = { viewer: string; csrfToken: string };
+export const launcherTitles = createServerFn({ method: 'POST' })
+  .validator((data: ImportOwner & { ids: string[] }) => {
+    if (
+      !Array.isArray(data.ids) ||
+      data.ids.length > 6 ||
+      data.ids.some((id) => typeof id !== 'string' || !targetPattern.test(id))
+    )
+      throw new Error('Invalid targets');
+    return data;
+  })
+  .handler(async ({ data }) => {
+    const identity = await currentIdentity();
+    if (!identity?.csrfToken || identity.subject !== data.viewer || identity.csrfToken !== data.csrfToken) return null;
+    const client = kernelClient(undefined, identity.authorization);
+    const signal = getRequest().signal;
+    return Promise.all(
+      data.ids.map(async (id) => {
+        try {
+          const { data: read, error } = await client.subjects({ id }).get({ fetch: { redirect: 'manual', signal } });
+          if (error || read?.subject.id !== id || read.summary?.id !== id) return null;
+          return read.summary.label?.value.trim().slice(0, 240) || null;
+        } catch {
+          return null;
+        }
+      }),
+    );
+  });
+
+export const importLauncherRun = createServerFn({ method: 'POST' })
+  .validator((data: ImportOwner & { run: Run; deviceId?: string; softwareId?: string }) => {
+    const run = parseRun(data.run);
+    if (
+      typeof run === 'string' ||
+      [data.deviceId, data.softwareId].some(
+        (id) => id !== undefined && (typeof id !== 'string' || !targetPattern.test(id)),
+      )
+    )
+      throw new Error('Invalid activity');
+    return { ...data, run };
+  })
+  .handler(async ({ data }): Promise<'verified' | 'changed' | 'retry' | 'refused'> => {
+    const identity = await currentIdentity();
+    if (!identity?.csrfToken || identity.subject !== data.viewer || identity.csrfToken !== data.csrfToken)
+      return 'refused';
+    const client = kernelClient(undefined, identity.authorization);
+    const { run, deviceId, softwareId } = data;
+    const signal = getRequest().signal;
+    try {
+      const result = await client.footprints.post(
+        { ...run, ...(deviceId && { deviceId }), ...(softwareId && { softwareId }) },
+        { headers: { 'idempotency-key': JSON.stringify(run.originId) }, fetch: { signal } },
+      );
+      if (result.error) return result.status >= 500 || result.status === 429 ? 'retry' : 'refused';
+      const id = result.data?.id;
+      if (result.status !== 201 || !id || !targetPattern.test(id)) return 'retry';
+      // An origin can already exist, or the receipt can outlive an edit or removal.
+      const current = await client.footprints({ id }).get({ fetch: { signal } });
+      if (current.status === 404) return 'changed';
+      const entry = current.data?.record;
+      if (current.error || !entry || entry.id !== id) return 'retry';
+      return entry.measurement === 'process_elapsed' &&
+        entry.targetId === run.targetId &&
+        entry.startedAt === run.startedAt &&
+        entry.endedAt === run.endedAt &&
+        entry.durationSeconds === run.durationSeconds &&
+        entry.deviceId === deviceId &&
+        entry.softwareId === softwareId &&
+        !entry.platformId &&
+        !entry.progressSessionId
+        ? 'verified'
+        : 'changed';
+    } catch {
+      return 'retry';
     }
   });

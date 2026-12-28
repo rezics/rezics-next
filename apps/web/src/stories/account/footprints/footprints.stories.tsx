@@ -62,6 +62,21 @@ export const FromSoftware: Story = {
   ),
 };
 
+const importFixture = prepareFootprints('launcher');
+export const LauncherFile: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Review a local version 1 JSONL export. The first save loses its reply. Retry with the original selection. The synthetic origin b1359000-3333-4052-8384-000000000003 returns a corrected duration.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory visitor="Signed In" path="/my/footprints" credentialMode="session" prepareFixture={importFixture} />
+  ),
+};
+
 export const OvernightActivity: Story = {
   render: () => (
     <PageStory
