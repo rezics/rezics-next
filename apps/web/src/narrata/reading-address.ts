@@ -1,4 +1,3 @@
-import * as v from 'valibot';
 import {
   hostedBookHref,
   parseHostedBookSearch,
@@ -6,11 +5,11 @@ import {
   type HostedBookSearch,
 } from '../books/reader/address';
 import { bookCatalogueReturn } from '../books/reader/catalogue-navigation';
-import { hostedId } from '../books/reader/native-api';
 import type { Locale } from '../paraglide/runtime';
 import { parseSearch } from '../router-search';
 import { narrataPlayHref } from './book';
 import type { ReaderScope } from './contract';
+import type { parsePlaySearch } from './play-route';
 
 type Context = Pick<ReaderScope, 'catalogueId' | 'release' | 'locale' | 'readerOrigin'>;
 
@@ -62,12 +61,6 @@ export function freeReadingHref(scope: Context, href: string) {
       returnCursor: origin.view === 'contents' ? origin.cursor : origin.returnCursor,
     }),
   });
-}
-
-/** Playback admits only the release. Public return coordinates are used solely to build fresh reader visits. */
-export function parsePlaySearch(search: Record<string, unknown>) {
-  const reading = parseHostedBookSearch(search);
-  return { ...reading, release: v.parse(hostedId, reading.release) };
 }
 
 export function playReadingLinks(catalogueId: string, locale: Locale, search: ReturnType<typeof parsePlaySearch>) {

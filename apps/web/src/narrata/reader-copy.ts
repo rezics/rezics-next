@@ -1,5 +1,6 @@
 import type { Locale } from '../paraglide/runtime';
 import { contentsCopy } from './contents/copy';
+import { playbackRetry, playbackUnavailable } from './playback-copy';
 
 export function narrataReaderCopy(locale: Locale) {
   const contents = contentsCopy(locale);
@@ -392,7 +393,7 @@ export function narrataReaderCopy(locale: Locale) {
       'Réessayer et vérifier',
       'Reintentar y verificar',
     ),
-    retry: t('Try again', '重试', '重試', '再試行', '다시 시도', 'Erneut versuchen', 'Réessayer', 'Reintentar'),
+    retry: playbackRetry[locale],
     readOnly: t(
       'You can read this save, but cannot change it.',
       '当前存档为只读，无法保存更改。',
@@ -453,16 +454,7 @@ export function narrataReaderCopy(locale: Locale) {
       'Impossible de charger votre dernier choix et sa réponse.',
       'No se pudieron cargar tu última elección y su respuesta.',
     ),
-    unavailable: t(
-      'Unable to open this step.',
-      '暂时无法打开这一步。',
-      '暫時無法開啟這一步。',
-      'この場面を開けません。',
-      '이 단계를 열 수 없습니다.',
-      'Dieser Schritt lässt sich nicht öffnen.',
-      'Impossible d’ouvrir cette étape.',
-      'No se puede abrir este paso.',
-    ),
+    unavailable: playbackUnavailable[locale],
     previewOnly: t(
       'This preview saves progress until you refresh.',
       '预览进度仅保留到刷新前。',

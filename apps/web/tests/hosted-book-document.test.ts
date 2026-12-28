@@ -30,7 +30,8 @@ import { passageBookmarkChapterOf, readChapterPassageBookmarks } from '../src/bo
 import { bookAddressWithinBounds, sameSelection } from '../src/books/reader/source';
 import { observeHostedBookVisit } from '../src/books/reader/visit';
 import { narrataPlayHref } from '../src/narrata/book';
-import { parsePlaySearch, playReadingLinks } from '../src/narrata/reading-address';
+import { parsePlaySearch } from '../src/narrata/play-route';
+import { playReadingLinks } from '../src/narrata/reading-address';
 import { parseSearch } from '../src/router-search';
 
 const id = (n: number) => '00000000-0000-7000-8000-' + String(n).padStart(12, '0');
