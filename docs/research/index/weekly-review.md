@@ -59,6 +59,12 @@ Choose **Match by → Source or page**. Accept zero witnesses for `00017`
 without changing its title. Why is `00018` blocked twice? Apply, check
 the notebook link and **Undo**.
 
+Now try a register without accession numbers. One station reports on several
+days. Use **Match by → Station**, then [**Also match by → Survey day**](../product-visits/pairedkey.md).
+Keep `03` as text. At Marsh, change eight tracks on `03` to zero and add
+`05` separately. Why are both Marsh `04` rows blocked while Weir `04`
+can take a photo? Would hiding a duplicate in the register resolve it?
+
 In the 1954 ferry survey’s **Totals**, [inspect the highest passenger count](../product-visits/tabletotals.md).
 Check the folio and replace 999,999,999 with zero. The sum drops to 553.
 Why do fifteen crossings have fourteen counts? Can this tell you how many

@@ -21,31 +21,16 @@ and `rezics-study-set.json` lead to bookmarks. Which needs **Transfer a saved se
 Choose the file in the destination tool. For a memo import in progress,
 open the original file first and then the progress record.
 
-Where enabled, [import a Goodreads CSV](../product-visits/shelftransfer.md) for private statuses. History and copies stay behind.
-[Resume](../product-visits/goodreadsresume.md) with progress JSON and revised CSV. Row 1 moved to 160.
-Two printings switched places. Which did you approve?
-
 [Export selected shelf entries](../product-visits/shelfexport.md). One work and two editions say *Port of Glass*.
 Check IDs after an edit. Open CSV as text to keep the zeros in `000073`.
 
-With History and journal access, save one cut of *Brazil* from a [Letterboxd diary](../product-visits/filmreview.md).
-Choose **Open session** with two drafts hidden by a filter.
-[**Download progress**](../product-visits/screenexit.md) includes both drafts.
+Where enabled, [resume a Goodreads import](private-history.md#check-an-edition).
+Two paperbacks share a name. Which one did you finish on February 29?
+In Goals, [find undated readings](private-history.md#find-a-missing-finish) across years.
 
-The [Linux Desktop example](../product-visits/desksave.md) opens the system Save dialog from a simulated History page.
-If you cancel, choose **Download progress** again. Pick a private folder and
-check that `rezics-film-progress.json` arrived before discarding the drafts.
-Keep the CSV with the unencrypted file. Resume with a reordered copy of the CSV.
-Which row leads to a session?
-
-In History, open *Brazil* → **All completed viewings of this film**.
-On page two, choose [**Compare date**](../product-visits/screenreturn.md) for both entries labelled
-*Director’s cut*. Both report only 2019. Do they link to the same version?
-A log date cannot supply a viewing date.
-
-In Reading Insights or Goals, [review four missing finishes](../product-visits/missingfinish.md) across years.
-Page past empty History results. Two readings share a title and recording day.
-Enter just 2026 for the 18:30 paperback. Which totals change? Why is November empty until you add the month?
+In History, [resume a Letterboxd import](private-history.md#choose-a-screening-to-import)
+after saving progress on Desktop. Two screenings of *Brazil* say *Director’s cut*.
+[Compare your reactions](private-history.md#tell-two-viewings-apart). Did your score change?
 
 For a [Notion spreadsheet](../product-visits/tablemove.md), use **Research table → Import rows → Choose CSV file**
 in Notes. Append or correct rows. **Open table file** replaces the table from JSON.
@@ -64,8 +49,8 @@ Which should change after the crew calls Robin?
 - In [Monday’s report](field-notes.md#add-one-passage), append the second sighting
   from Tuesday’s memo. Does the writer keep an unfinished sentence?
   What if someone shares the notebook before confirmation?
-- In [the open editor](field-notes.md#check-the-source-of-a-sentence),
-  compare repeated instructions. Replace a single *beacon*. Which one is selected next?
+- [Find “brass key”](field-notes.md#check-the-source-of-a-sentence) in two notebooks
+  with the same title. In the editor, replace a single *beacon*. Which is selected next?
 
 With edit and comparison access in the [test-only pilot](../../knowledge/access.md#private-notebook-collaboration-pilot), a colleague [saves the ferry rota first](../product-visits/parallelnotes.md).
 Both piers said “Call the harbour office.” Keep your new title, the key reminder
@@ -174,9 +159,16 @@ Leaving loses the local retry.
 - In Rank, save *Harbour · May* in this browser. Swap the two editions of
   *Finch* without saving again. In **Saved boards**, choose [**Compare** beside May](../product-visits/savedmatch.md).
   Which edition tied with *Old Pier*? What if another tab updates May before you confirm?
+
+### Check an answer before citing it
+
 - [Apache Answer and Discourse](../communities/accepted-answers.md) separate visibility from acceptance.
   Open the hardback’s [accepted version](../product-visits/editionanswer.md) about a map. The edit discusses the paperback.
   Share the old address. Does it prove current acceptance?
+- Open **Accepted answer** for a reply that still says 356 pages after an edit.
+  Choose [**Compare with current reply**](../product-visits/answerchange.md), then **Next difference**.
+  Which version counts the folded map? Which was accepted?
+  Spoilers stay out of the text comparison.
 - From the reply, [inspect the printing](../product-visits/correctionchoice.md) in **Edition details**. A qualifying hardback can appear
   first. Shared links carry no preference. [Keep both printings in view](../product-visits/printingpair.md) across two pages.
   Check **Sources** before **Edit this edition**. Does switching change
@@ -186,6 +178,13 @@ Leaving loses the local retry.
 - In a [Realm forum](../communities/forum-replacement.md), choose **Bugs**, *Japanese paperback* and **Questions only**.
   Ask about a missing map from [empty results](../product-visits/realmquestion.md) and [after reading a glossary question](../product-visits/askhere.md).
   Check filing. Cancel. Which page returns? Would a topic label suffice?
+- While drafting in **Bugs**, choose **Find questions about Japanese paperback**
+  and [search for *footnotes*](../product-visits/alreadyasked.md). Try **Next page** after an empty page.
+  Read a reply in **Comparing editions** in a new tab. Back in the draft,
+  choose **Continue writing**. Which section will receive your question?
+
+### Check who can read and respond
+
 - Compare [Zulip topic following](https://zulip.com/help/follow-a-topic) and [read state](https://zulip.com/help/marking-messages-as-read). After reading a [message](../../products/community/messaging.md) elsewhere,
   which [notifications](../../products/community/notifications.md) remain? Check mentions in a muted conversation.
   With individual access, [find “Friday at 4” by sender](../product-visits/speakerfind.md). Which Sam confirmed?
@@ -215,6 +214,8 @@ the French question. Which observations and dates travel to another browser?
 Use the [task comparisons](../product-visits/replacement.md#keep-working-with-personal-knowledge)
 to decide what needs a separate copy.
 
+### Catch up on an author or a series
+
 In [Author updates](../product-visits/issuequeue.md), star a letter in **Reading queue**. Try **Select page** in Unread
 and mark that letter read separately. Find it in [Starred](../product-visits/authorqueue.md) after 200 newer posts.
 A second browser keeps the saved opening. Which marks are missing?
@@ -230,6 +231,11 @@ Who may cross? Try **Starred**.
 With **Title words in any order** off, find *old landing* in an unread letter.
 The morning report says boats can dock. Choose [**Next match**](../product-visits/allpassages.md) twice.
 Which pier should you use until Friday? Did the search mark the letter read?
+
+Star *Morning ferry* and mark the west dock notice read. After a correction,
+open [**Changed**](../product-visits/changedissue.md) in this browser. Choose @river in **Search options**.
+Search without a phrase. Continue to the east pier notice. Is it still at eight?
+**Mark this version read** keeps the star. The queue stores no earlier text.
 
 Save your place in 4. [Mark chapter 7 read](../product-visits/readmark.md) before 5 and 6.
 In **Saved chapters → Catch up**, find 10. Check **Before save** for the prequel.
@@ -248,13 +254,15 @@ Review, cancel and **Undo page selection**. Which two edits survive?
 What survives? On Bangumi a special and a regular episode share a number.
 Which is which?
 
-Before sharing, ask what recipients can reopen.
+### Check what recipients can reopen
 
 - With a private [folder transfer record](field-notes.md#bring-back-a-change),
   compare the revised `North/Index.md` with its saved page.
   Which page keeps *Start* working?
 - In Studio, [check a line from another chapter](chapter-work.md) beside *Night 19*.
   What if the brass lantern becomes tin after the search?
+- From an earlier save, [recover the dusk crossing](chapter-work.md#recover-a-cut-scene).
+  Which version supplies the ending?
 - Before changing devices, compare a [chapter backup with a proof](chapter-work.md#change-devices-or-send-a-proof).
   Which one can restore a bold sentence that you have yet to save?
 - A [profile draft](../product-visits/showdraft.md) includes saved and proposed links.
@@ -269,6 +277,8 @@ before **Back to trial** clears the note.
 Reopen the [playtest report](../product-visits/storyreport.md) and replay both waits. Lending the lamp closed the stairs.
 In [Choice coverage](../product-visits/storycoverage.md), **Try choice** for the stairs. Which earlier choice kept them open?
 **Return to original** and reopen coverage. Which routes remain?
+
+### Return on another device or in another client
 
 In Connect, [read April before July](reading-notes.md#read-a-seminar-in-order)
 even though July heads the queue. Save part 2 for the seminar.
@@ -357,16 +367,24 @@ Which turn supplied the URL in TXT #2? Try **Match case**.
 Could `MIRA` survive in a quote or code?
 
 In **Cite**, [quote the same page twice](reading-notes.md#cite-the-same-page-again).
-Which Chicago note can you shorten? What if two printings share the ISBN?
+Which Chicago note can you shorten? If the two printings share an ISBN,
+how many entries belong in the bibliography?
 
-Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and two tart recipes.
-Combine weighed carrots. Keep the shaved garnish separate.
-Increase servings and split the total. Which purchase changed?
+### Combine purchases and resume a recipe
 
-Out of onions? Reopen the list from before the split with the same soup
-for six. In [**Add omitted ingredients**](../product-visits/addomitted.md), check Onions and choose **Add selected**.
-Do the three onions change the checked lentils or the combined carrot total?
-What if your soup now calls for more carrots?
+For [soup, salad and two tarts](../product-visits/pantry.md), combine weighed carrots.
+Keep the shaved garnish separate. Increase servings and split the total.
+Which purchase changed?
+
+Reopen the list from before the split with the same soup for six.
+In [**Add omitted ingredients**](../product-visits/addomitted.md), check Onions and choose **Add selected**.
+Do three onions change the checked lentils or the carrot total?
+What if the recipe calls for more carrots?
+
+Try two copies of the same soup list for five. You bought carrots.
+Your partner bought lentils and parsley. Choose [**Open JSON**](../product-visits/secondshop.md)
+and pick their copy. Select just lentils and parsley, then **Apply selection**.
+Check all three purchases before **Save JSON**. What if the carrots were combined?
 
 [Save the second stir](../product-visits/cookmode.md) at five servings. [Switch to the tart](../product-visits/cookreturn.md) and save six servings.
 If **Finish** stops because the saved tart changed to seven, [**Reload saved dishes**](../product-visits/dishsave.md).
@@ -374,18 +392,28 @@ How many servings does the open checklist show? Review both before trying again.
 Resume soup in this tab. Are the lentils checked? If the stir moves from
 step four to five, which step opens?
 
+### Identify a repeated recording
+
 On a [cue sheet](../product-visits/cuesheet.md), keep both cuts’ 04:12 credits. One names the recording.
 Keep its second use at 42:18. If it [moves to page two](../product-visits/creditmove.md), can you update it in place?
 
 Expand an album’s **Editions**. At option 20, RI-07, choose **Compare track lists**.
 On the [next page](../product-visits/twoeditions.md), check RI-07-D. Can a second listing of RI-07 fill its place?
-Compare [track lists](../product-visits/trackorder.md). Find *Salt lens* on disc two and [check the insert](../product-visits/disctrack.md).
+In the [track lists](../product-visits/trackorder.md), find *Salt lens* on disc two and [check the insert](../product-visits/disctrack.md).
 Change the search. Which appearance does **Show in list** restore?
 In **Differences only**, select A position 1 and B position 21.
 [Open the track title at 21](../product-visits/trackback.md), return and inspect B position 2.
 Both positions use the same recording. Which source says disc two, track eleven?
 Does position 21 stay selected? **Show in list** beside RI-07 returns to the first pressing.
 A shared edition link leaves the comparison behind.
+
+With proposal access in Global, open **Add track** for RI-07-D.
+Before typing, choose [**Plan track list**](../product-visits/pressingplan.md).
+Stage the 2017 *Salt lens* at position 2 with *Disc 1 · 02* and booklet page 3.
+Use **Repeat track** for position 21 with *Disc 2 · 11* and page 9.
+Review and submit each proposal separately. Unsent entries stay on this page only.
+
+### Pick a release for another device
 
 Revisit a [play plan](../product-visits/backlog.md) on another device. Can you play that release here?
 In [Time played](../product-visits/playreturn.md), filter October by platform. Where did seven minutes go?
@@ -402,9 +430,14 @@ What changed under **Review file choice**?
 Two Birch ZIP files share a name. [Change the target CPU](../product-visits/repick.md) from arm64 to x64.
 Can either run with glibc 2.31? Which file stays checked?
 
+### Compare model releases against the same baseline
+
 Save a [model comparison](../product-visits/modelbrief.md) with a 7% error ceiling. Two labs disagree.
 [Try the other Kestrel](../product-visits/modelsheets.md) via **Copy and change B**.
-Compare IDs ending in 14 and 13. Can you still judge translation?
+Keep release A fixed. In [**Compare sheets**](../product-visits/sheetdiff.md), check Kestrel
+IDs ending in 14 and 13. The first scored zero on the timetable test.
+The second lacks a translation score. How does **Outside this sheet**
+differ from **Not reported**? Check each target.
 Back in **Saved sheets**, compare the sheet address and [dated record](../product-visits/modelrecord.md).
 Can a colleague identify each lab’s qualifying release without your note?
 

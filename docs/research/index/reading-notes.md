@@ -7,7 +7,7 @@ Start with [the printing](#choose-a-printing) or [the chapter order](#plan-three
 In **Library → Continue → Account bookmarks**, choose [one paragraph](#write-about-one-paragraph),
 [a pair](#compare-and-report) or [a course](#repeat-a-course). In Connect,
 [read the seminar](#read-a-seminar-in-order) or [quote a saved article](#quote-the-right-copy).
-For a footnote, [cite the same page twice](#cite-the-same-page-again).
+In Cite, [check the repeat footnote and the bibliography](#cite-the-same-page-again).
 
 These studies compare public manuals and source with local examples.
 Check the account and browser before relying on a saved position.
@@ -53,7 +53,14 @@ two would misplace the explanation. Read your own words against the original
 reference if access permits. Removing the note leaves the bookmark intact.
 
 The short name stays with the account. The [passage note](../../library/passage-notebook.md#passage-notes)
-stays in this browser. Bookmark files omit it. Reports have their own comments.
+stays in this browser. Bookmark files omit it.
+
+Open the saved note for *The clock*. In [**Excerpt for report**](../product-visits/reportexcerpt.md),
+select the second sentence about high tide. The first names Elin.
+Choose **Review selection**, then **Add to report**. Compare the preview
+before and after checking **Include my comment**. The paragraph reference
+can appear in both. Can you find the name? Editing the comment leaves the
+saved note alone.
 
 Before clearing site data, choose [**Transfer passage notes**](../product-visits/passagefile.md).
 Review the clock and two other notes. **Download notes** saves an unencrypted
@@ -98,6 +105,12 @@ Does the full note still come first in the paper? Cite cannot see a paragraph mo
 Try **Use full note** on page 74. Which translator and imprint return?
 Add the 2018 hardback beside the 2019 paperback. If the short notes
 would be identical, keep the full forms.
+
+For the end of the paper, choose [**Chicago → Bibliography**](../product-visits/endmatter.md).
+Three passages from two printings give two entries. Check *van der Meer*
+as a family name, review the alphabetical order and check italics after pasting.
+Page numbers stay in the notes. Use a citation manager for a mixed list
+or two entries you still cannot tell apart.
 
 ## Repeat a course
 
@@ -169,6 +182,10 @@ The reader rechecks the saved copy at export. Recipients keep files already sent
 
 [Collect the bell and the evening recording](../product-visits/highlightset.md) in **Reading note**. Put the recording first.
 Can you identify it without addresses or annotations? Choose what to include.
+
+Three lines in the journal say “The bell reached the jetty.” [Move the dusk line](../product-visits/markorder.md)
+at character 639 up twice. Include only the keeper’s note. Choose **Reading order**,
+then **Undo**. Which line leads the journal now? The recording stays in its own group.
 **New notebook note** opens a destination without sending the text.
 Check the Subject before pasting into an unshared notebook.
 
