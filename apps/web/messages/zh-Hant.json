@@ -5873,6 +5873,7 @@
   "feeds_issuefind_offline": "請重新連線以查看這些貼文。",
   "feeds_queue_find": "標題或貼文內文",
   "feeds_passage_changed": "貼文已變更，已重新顯示第一個相符處。",
+  "feeds_passage_unavailable": "無法顯示相符的段落。請重新檢查本頁。",
   "feeds_queue_context": "閱讀上下文",
   "feeds_queue_return": "返回閱讀佇列",
   "feeds_queue_scope": "在訂閱的貼文中尋找「{phrase}」",

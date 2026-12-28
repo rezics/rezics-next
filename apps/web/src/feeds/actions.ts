@@ -12,6 +12,7 @@ import { validZoneCursor, zoneConfiguredRoute } from '../zones/visit';
 import { SEARCH_CURSOR_LIMIT } from '../search/search-window/history';
 import { bookFacetProperties, interestKey, type TopicPage, type BookFacets } from './topics';
 import type { FeedDefinition, FeedPage } from './model';
+import { placeLimit } from './issue-passage';
 
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
 const subject = v.pipe(v.string(), v.uuid());

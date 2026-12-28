@@ -5873,6 +5873,7 @@
   "feeds_issuefind_offline": "Vuelve a conectarte para consultar estas publicaciones.",
   "feeds_queue_find": "Título o texto de la publicación",
   "feeds_passage_changed": "La publicación cambió. Se muestra de nuevo la primera coincidencia.",
+  "feeds_passage_unavailable": "Un pasaje coincidente ya no está disponible. Vuelve a consultar la página.",
   "feeds_queue_context": "Leer más contexto",
   "feeds_queue_return": "Volver a la cola",
   "feeds_queue_scope": "«{phrase}» en tus suscripciones",

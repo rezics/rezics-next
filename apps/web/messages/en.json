@@ -5873,6 +5873,7 @@
   "feeds_issuefind_offline": "Reconnect to check these posts.",
   "feeds_queue_find": "Title or post text",
   "feeds_passage_changed": "This post changed. Showing the first match again.",
+  "feeds_passage_unavailable": "A matching passage is no longer available. Check the page again.",
   "feeds_queue_context": "Read more context",
   "feeds_queue_return": "Back to queue",
   "feeds_queue_scope": "“{phrase}” in your subscriptions",
