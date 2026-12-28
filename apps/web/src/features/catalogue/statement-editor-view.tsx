@@ -56,8 +56,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
-import { CandidateValue, pageText } from '../pages/data';
-import { isRecord } from '../pages/shared';
+import { CandidateValue } from '../pages/scalar-value';
+import { pageText, isRecord } from '../pages/shared';
 import { m } from '../../paraglide/messages.js';
 import { canSaveCounts, isBookCount } from './book-counts';
 import { DefinitionGuideLink } from './definition-guide-view';

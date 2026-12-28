@@ -1,7 +1,30 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
-import { changesFailure, type DetailRead, type NativeRevisionDetail } from './subject-changes';
+import type { ChangesFailure, DetailRead, NativeRevisionDetail } from './subject-changes';
 import { termFields } from './subject-terms';
+
+export function problemCode(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const code = Reflect.get(value, 'code');
+  return typeof code === 'string' ? code : undefined;
+}
+
+export function changesFailure(status: number, error?: unknown): ChangesFailure {
+  return {
+    kind:
+      status === 404
+        ? 'missing'
+        : status === 401 || status === 403
+          ? 'denied'
+          : status === 400 || status === 422
+            ? 'invalid'
+            : status === 409
+              ? 'conflict'
+              : status === 503 && problemCode(error) === 'semantic_not_ready'
+                ? 'preparing'
+                : 'unavailable',
+  };
+}
 
 export type RevisionDetailPort = (
   client: KernelClient,
