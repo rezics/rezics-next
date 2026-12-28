@@ -2,7 +2,7 @@ import { originalLanguage } from '../../../subject/language';
 import { defaultReader, type Reader } from '../../../subject/reader';
 import type { SubjectPageData } from '../../pages/page-model';
 import type { subjectBody } from '../../pages/subject-read';
-import { publicPublicationStatements } from '../../pages/subject-metadata';
+import { publicPublicationStatements } from '../../pages/publication-statements';
 import { bestRank, fieldLabel, pageText, webUrl, type Stmt } from '../../pages/shared';
 import { typeExtends } from '@rezics/definitions/contract';
 import { timePresentation } from '../../../subject/time-presentation';

@@ -1,5 +1,5 @@
 import type { Item } from '../../pages/overview';
-import type { ConnectionSection } from '../../pages/subject-connections';
+import type { ConnectionSection } from '../../pages/subject-connections-window';
 import { isRecord } from '../../pages/shared';
 
 const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

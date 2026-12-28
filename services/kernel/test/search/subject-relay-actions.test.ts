@@ -88,7 +88,7 @@ test('overlapped ordinary preparation retains serial bulk bytes and exact intent
   const prepared = withRelayTransportParking(
     pool,
     async (wait, phase) => {
-      expect(phase).toBeUndefined();
+      expect(phase).toBe('inputs');
       parks++;
       yielded.resolve();
       const result = await wait();

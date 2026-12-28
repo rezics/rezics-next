@@ -4,8 +4,7 @@ import type { TemplateKind } from '@rezics/document/template-library';
 import { Button } from '@rezics/ui/shadcn/button';
 import { BookOpen, Grid3X3, ListOrdered, Rows3, Table2, ThumbsUp } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
-import { createBoard } from '../threads/subject-boards/layout';
-import { boardNames } from '../threads/subject-boards/editor-input';
+import { boardNames, createBoard } from '../threads/subject-boards/editor-input';
 import { boardTemplate } from '../threads/template-application';
 
 type Layout = BoardLayoutKind | 'reaction' | 'review';

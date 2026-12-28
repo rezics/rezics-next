@@ -2,7 +2,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GeoLocation, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import { m } from '../../paraglide/messages.js';
-import type { GeoAdmission } from './admission';
+import { useGeoAdmission, type GeoAdmission } from './admission';
 import MapCanvas, { type GeoMapCamera, type GeoMapFeature, type MapCanvasProps } from './map-canvas';
 import { cameraForGeometry, internalGeoHref } from './model';
 import { useScopedGeoClusters, type GeoClusterReply } from './use-scoped-geo-clusters';
@@ -22,10 +22,24 @@ export type ZoneTypeListClusterScope = Readonly<{
   node: string;
 }>;
 
+export type TypeListMapReader = Pick<
+  Extract<GeoAdmission, { state: 'ready' }>,
+  'state' | 'subject' | 'revision' | 'isCurrent'
+>;
+
+export function useTypeListMapAdmission(
+  cacheReader: string | null | undefined,
+): TypeListMapReader | Exclude<GeoAdmission, { state: 'ready' }> {
+  const reader = useGeoAdmission();
+  if (reader.state !== 'ready') return reader;
+  if (!reader.isCurrent() || (cacheReader && cacheReader !== reader.subject)) return { state: 'denied' };
+  return reader;
+}
+
 type TypeListMapProps = {
   locale: string;
   rows: readonly TypeListMapRow[];
-  reader: Extract<GeoAdmission, { state: 'ready' }>;
+  reader: TypeListMapReader;
   onDenied: () => void;
   clusterScope?: ZoneTypeListClusterScope | undefined;
 };

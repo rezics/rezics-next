@@ -1,14 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { useCallback, useMemo } from 'react';
-import { useGeoAdmission } from '../features/geography/admission';
-import { GeographyLink } from '../geo/controls';
-import { GeoReview } from '../features/geography/review';
-import { geoReviewSearch, type GeoReviewSearch } from '../features/geography/review-model';
-import { createGeoReviewPort } from '../features/geography/review-transport';
-import { viewerExposureQuery } from '../kernel/viewer-exposure';
-import { browserObservation } from '../reader/lifetime/index';
+import { useCallback } from 'react';
+import { GeographyLink, GeoReview, useGeoReviewVisit } from '../features/geography/review-visit';
+import { geoReviewSearch, type GeoReviewSearch } from '../features/geography/route-search';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { requireSignedIn } from '../session/guard';
@@ -30,28 +24,13 @@ function GeoReviewRoute() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const locale = getLocale();
-  const client = useQueryClient();
-  const admission = useGeoAdmission('geo_manage');
-  const subject = admission.state === 'ready' ? admission.subject : undefined;
-  const isCurrent = admission.state === 'ready' ? admission.isCurrent : undefined;
-  const port = useMemo(
-    () => (subject && isCurrent ? createGeoReviewPort({ subject, isCurrent }, locale) : undefined),
-    [isCurrent, locale, subject],
-  );
+  const { admission, isCurrent, port, onDenied, checkAccess } = useGeoReviewVisit(locale);
   const onTarget = useCallback(
     (next: GeoReviewSearch) => {
       if (isCurrent?.()) void navigate({ search: next });
     },
     [isCurrent, navigate],
   );
-  const checkAccess = useCallback(() => {
-    const snapshot = browserObservation(client).getSnapshot();
-    if (snapshot.state === 'signed-in')
-      void client.invalidateQueries({ queryKey: viewerExposureQuery(snapshot.observation).queryKey, exact: true });
-  }, [client]);
-  const onDenied = useCallback(() => {
-    if (isCurrent?.()) checkAccess();
-  }, [checkAccess, isCurrent]);
 
   return (
     <section
@@ -79,12 +58,11 @@ function GeoReviewRoute() {
                 ? m.geography_access_unavailable()
                 : m.access_loading()}
           </p>
-          {(admission.state === 'denied' || admission.state === 'unavailable') &&
-            browserObservation(client).getSnapshot().state === 'signed-in' && (
-              <Button className="ui-control" type="button" variant="outline" onClick={checkAccess}>
-                {m.geography_check_access()}
-              </Button>
-            )}
+          {checkAccess && (
+            <Button className="ui-control" type="button" variant="outline" onClick={checkAccess}>
+              {m.geography_check_access()}
+            </Button>
+          )}
         </div>
       )}
     </section>

@@ -24,10 +24,9 @@ export async function prepareSubjectRelayActions(
   if (prepared.status === 'rejected') throw prepared.reason;
   const counts = listing.value;
   if (counts === undefined) return prepared.value;
-  // The normalizer only reads name keys and match atoms. Counts enter the final body before hashing.
-  return prepared.value.map((action) =>
-    action.op === 'index'
-      ? { ...action, document: { ...action.document, public_collection_count: counts.get(action.id) ?? 0 } }
-      : action,
-  );
+  // This relay owns the freshly projected documents until the writer hashes them.
+  for (const action of prepared.value) {
+    if (action.op === 'index') action.document.public_collection_count = counts.get(action.id) ?? 0;
+  }
+  return prepared.value;
 }

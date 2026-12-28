@@ -292,6 +292,12 @@ must authenticate the exact original state and recheck all originals. Only its
 membership interval is fixed. A matching birth joins a fresh opening. A withdrawal
 can invalidate both pages even if the first page already passed that Book.
 
+Check Book link eligibility on the [same ordered Global range](../../semantic/book-detail-proof.ts)
+that supplies the digest. For `h` passing Books and one direct keyword this takes
+`h + 1` ranges per observation, down from `2h + 1`. The keyword keeps its own digest
+without the Book predicate. Empty ranges have a digest. A ninth present link on
+any of these Subjects prevents reuse.
+
 First and Next use [one named statement](../stock-book-rank-window.ts) per
 database connection. The server binds the role after checking any signed
 continuation. The completed public window requires an absent temporary
@@ -354,3 +360,9 @@ This bound excludes the native Realm installation census on a cold or changed
 connection and the ordinary fallback. Measure the actual statement cost and cold
 share separately. [Mounted publication and withdrawal](../../../test/search/book-word-filter-http.test.ts)
 · [Long intervals and history loss](../../../test/search/discovery-book-withdrawal-scope.test.ts)
+
+Each [input observation](../../semantic/search-public-book-inputs.ts) checks all original
+Books, including those already consumed. For a passing window of `h` Books, one ordered
+fact range per Book replaces two. Count every row in the prefix toward the 64-row
+limit and reject unsupported statements within it. A 65th row of any kind rules out
+reuse. An early unsupported statement can now cost the full 65-row prefix.

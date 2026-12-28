@@ -1,4 +1,4 @@
-import { BylinePortrait } from '../threads/byline';
+import { BylinePortrait } from '../threads/byline-portrait';
 import { postAuthorName, savedPostByline } from './post';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Folder, Globe, MapPin, MessageCircle, MessagesSquare, Notebook, Unlink } from 'lucide-react';

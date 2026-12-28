@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
-import { readReporterStatus } from '../../moderation/reporter-status-read';
-import { prepareReporterStatusRead } from '../../moderation/reporter-status-read-model';
-import { bindPrivateReaderRoute, privateReaderRouteCoordinates } from '../../moderation/private-reader-navigation';
+import { loadReporterStatusRoute } from '../../moderation/reporter-status-route-loader';
+import { bindPrivateReaderRoute } from '../../moderation/private-reader-navigation';
 import { routeHistoryCoordinates } from '../../moderation/reporter-history/coordinates';
 import { reporterHistoryFocusFor } from '../../moderation/reporter-history/focus';
 import { reporterHistoryQuery } from '../../moderation/reporter-history/model';
@@ -18,15 +17,7 @@ export const Route = createFileRoute('/moderation/reports/$id')({
   beforeLoad: requireSignedIn,
   validateSearch: reporterHistoryStatusSearch,
   shouldReload: true,
-  loader: async ({ params, context, abortController, location }) => {
-    const read = await prepareReporterStatusRead(
-      context.queryClient,
-      params.id,
-      (data) => readReporterStatus({ data }),
-      abortController.signal,
-    );
-    return { ...read, direct: location.searchStr === '', readNavigation: privateReaderRouteCoordinates(location) };
-  },
+  loader: loadReporterStatusRoute,
   pendingMs: 0,
   pendingMinMs: 0,
   staleTime: 0,

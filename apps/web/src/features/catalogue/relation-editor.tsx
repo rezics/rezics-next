@@ -27,7 +27,7 @@ import { useId } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { relationTargetPeers } from './relation-target-peers';
 import { pickText } from '@rezics/composition';
-import { catalogueWebUrl } from '@rezics/definitions/contract';
+import { catalogueDestinationUrl, catalogueWebUrl } from '@rezics/definitions/contract';
 import { StatementConsentLink } from './statement-consent-view';
 import { useConsentFocus } from './statement-consent-focus';
 import { RelationEditorNavigation } from './relation-editor-navigation';
@@ -42,7 +42,6 @@ import { CandidateValue } from '../pages/scalar-value';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { DefinitionGuideLink } from './definition-guide-view';
-import { purchaseDestination } from '../../subject/purchase-channel';
 import { subjectHref } from '../../subject/subject-href';
 import { candidateContext, type Candidate, type CandidateFailure } from '../../subject/candidates';
 import {
@@ -597,7 +596,7 @@ function RelationEditorLive({
       draft.qualifiers.some(
         (part) =>
           part.property.id === 'rezics:purchaseUrl' &&
-          (part.value.type !== 'value' || !purchaseDestination(part.value.content)),
+          (part.value.type !== 'value' || !catalogueDestinationUrl(part.value.content)),
       ));
   const qualifierAvailable = (definition: RelationQualifier) =>
     (!partHeading ||
@@ -3370,7 +3369,7 @@ function QualifierInput({
         id={controlId}
         type={purchaseUrlHint ? 'url' : undefined}
         placeholder={purchaseUrlHint ? 'https://…' : undefined}
-        aria-invalid={purchaseUrlHint && !purchaseDestination(value) ? true : undefined}
+        aria-invalid={purchaseUrlHint && !catalogueDestinationUrl(value) ? true : undefined}
         aria-describedby={purchaseUrlHint ? `${controlId}-hint` : undefined}
         disabled={disabled}
         value={typeof value === 'string' ? value : ''}

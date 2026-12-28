@@ -1,42 +1,24 @@
 import { facetProperties, relationFacetProperty } from '@rezics/filter';
 import { CommandUnavailableError, type CommandTransaction } from '../command/command.ts';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readNativeSearchCollectionCount } from '../library/listing-counts.ts';
 import type { Partition } from '../partition/partition.ts';
 import { readNativeSearchPublicRating } from '../rating/search-rating-reads.ts';
-import { routeOf } from '../route/route.ts';
 import { identityErasureRoles } from '../semantic/erasure-producer.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { CanonicalStatementInput } from '../semantic/contract/identity-epoch-ports.ts';
-import type { WorkHeader } from '../semantic/credit-search-cut.ts';
-import { creditSearchProperties } from '../semantic/credit-search-selection.ts';
-import { activeRelease, readRelease } from '../semantic/definition-release-read.ts';
 import {
+  creditSearchProperties,
   readCanonicalIndexStatements,
+  readCanonicalIndexSubject,
   readCanonicalStatementCount,
-  readCanonicalStatementPresenceSql,
-} from '../semantic/identity-search-index-statements.ts';
+  readCanonicalStatementPresence,
+} from '../semantic/identity-search-document.ts';
+import { activeRelease, readRelease } from '../semantic/definition-release-read.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import readSubjects from '../semantic/search-source-subjects.sql';
 import type { CreditSearchIndexProjection } from './credit-search.ts';
 import { documentActions, type IndexAction, type SubjectDocument } from './document.ts';
 import type { SearchReceivingConfiguration } from './identity-receiving-native.ts';
 import { subjectPartition, type IndexedSubject } from './source.ts';
-
-async function currentSubject(tx: CommandTransaction, partition: number, id: string) {
-  const [header] = (await nativeSourceQuery(tx, readSubjects, {
-    partition_no: partition,
-    routes: [routeOf(id)!],
-    subject_ids: [id],
-  })) as WorkHeader[];
-  return header?.visibility === 'visible' &&
-    !header.redirect &&
-    header.currentRelease &&
-    header.current_revision &&
-    header.selection_ready
-    ? header
-    : null;
-}
 
 export async function verifyCanonicalIdentityDocumentAtDispatch(
   tx: CommandTransaction,
@@ -45,13 +27,13 @@ export async function verifyCanonicalIdentityDocumentAtDispatch(
   statementInput: CanonicalStatementInput | undefined,
 ) {
   const { id, partition } = document;
-  if (!statementInput && (await tx.query(readCanonicalStatementPresenceSql, [routeOf(id), id])).rowCount) return false;
+  if (!statementInput && (await readCanonicalStatementPresence(tx, id)).rowCount) return false;
   const rating = await readNativeSearchPublicRating(tx, partition, id);
   const count = await readNativeSearchCollectionCount(tx, partition, id);
   const runtime = await activeRelease(tx, 'native');
   if (!runtime) return false;
   if (statementInput) {
-    const header = await currentSubject(tx, partition, id);
+    const header = await readCanonicalIndexSubject(tx, partition, id);
     if (!header || header.currentRelease !== statementInput.release || header.type !== document.type) return false;
     const release =
       runtime.digest === statementInput.release ? runtime.release : await readRelease(tx, statementInput.release);
@@ -105,7 +87,7 @@ export async function prepareCanonicalIdentityDocument(
       const statementKeys = await readCanonicalStatementCount(tx, subject);
       if (statementKeys === null) return null;
 
-      const header = await currentSubject(tx, partition, subject);
+      const header = await readCanonicalIndexSubject(tx, partition, subject);
       if (!header?.currentRelease) return null;
       const runtime = await activeRelease(tx, 'native');
       if (!runtime) return null;

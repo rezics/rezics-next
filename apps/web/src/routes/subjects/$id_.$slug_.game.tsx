@@ -1,4 +1,4 @@
-import { specialistVisitHash } from '../../features/catalogue/correction-field-address';
+import { specialistVisitAddress } from '../../features/catalogue/specialist-visit-location';
 import { SpecialistVisit } from '../../features/catalogue/specialist-visit';
 import { pickText } from '@rezics/composition';
 import { encodedBytes } from '../../features/catalogue/release-fidelity/encoding';
@@ -10,7 +10,7 @@ import { GameVisitNotice } from '../../features/catalogue/game-current-visit-vie
 import { GameProfileSession } from '../../features/catalogue/game-profile-session';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
-import { canonicalRedirect, keepSearch, subjectHref } from '../../subject/subject-href';
+import { canonicalRedirect, subjectHref } from '../../subject/subject-href';
 
 const canonicalGame = createServerFn({ method: 'GET', strict: false })
   .validator((input: { id: string; slug: string; locale: string; search: string }) => {
@@ -50,14 +50,7 @@ const canonicalGame = createServerFn({ method: 'GET', strict: false })
   });
 export const Route = createFileRoute('/subjects/$id_/$slug_/game')({
   staticData: { publicCache: false },
-  loader: ({ params, location }) =>
-    canonicalGame({
-      data: {
-        ...params,
-        locale: getLocale(),
-        search: keepSearch('', location.searchStr, specialistVisitHash(location.hash)),
-      },
-    }),
+  loader: ({ params, location }) => canonicalGame({ data: specialistVisitAddress(params, getLocale(), location) }),
   head: () => ({ meta: [{ title: m.game_profile_title() }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: GameRoute,
 });

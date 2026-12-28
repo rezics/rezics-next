@@ -12,7 +12,8 @@ import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { AlertCircle, Check, MapPin, Pentagon, Redo2, Route, Trash2, Undo2 } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
-import { MapCanvas, MapSymbol } from './map-canvas';
+import { MapCanvas } from './map-canvas';
+import { MapSymbol } from './map-symbol';
 import { LayerTools, MarkerTools } from './map-workshop-fields';
 import {
   addMarker,

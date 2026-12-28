@@ -1,5 +1,5 @@
 import { bylineIdentity } from './byline';
-import { replyParentExcerpt } from './reply-parent-read';
+import { replyParentExcerpt } from './reply-parent-excerpt';
 import type { RefObject } from 'react';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { Button } from '@rezics/ui/shadcn/button';

@@ -115,6 +115,28 @@ test('requires owner integration of divergent dev and publishes the exact review
   expect(existsSync(f.work)).toBe(false);
 });
 
+test('a patch-only publication follows the selected DBOS installer without claiming an Auth migration', () => {
+  const f = fixture();
+  const active = 'patches/dbos.patch';
+  mkdirSync(join(f.work, 'patches'));
+  for (const service of ['auth', 'kernel']) {
+    mkdirSync(join(f.work, 'services', service), { recursive: true });
+    f.commit(
+      f.work,
+      `services/${service}/package.json`,
+      JSON.stringify({ dependencies: { '@dbos-inc/dbos-sdk': '5.9.0' }, devDependencies: { dbmate: '2.39.0' } }),
+    );
+  }
+  f.commit(f.work, 'package.json', JSON.stringify({ patchedDependencies: { '@dbos-inc/dbos-sdk@5.9.0': active } }));
+  f.commit(f.work, active, 'initial SDK patch');
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  const tip = f.commit(f.work, active, 'change a workflow index');
+  const result = f.finish();
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain(`Review Main and Platform installation, Auth DBOS startup at ${tip}`);
+  expect(result.message).not.toContain('Auth migration');
+});
+
 test('a moved story identifies the still-cited path at publication without changing the reviewed tip', () => {
   const f = fixture();
   const old = 'apps/web/src/old.stories.tsx';

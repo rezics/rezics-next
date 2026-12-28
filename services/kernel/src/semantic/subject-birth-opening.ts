@@ -4,6 +4,7 @@ import type { checkSubjectInput } from '@rezics/definitions/validate';
 import { currentCommand, bindSubjectOpening, type CommandTransaction } from '../command/command.ts';
 import type { subjectBirthInstall } from '../command/subject-installation.ts';
 import { jsonParameter } from '../database/json.ts';
+import { memoizedValue } from '../memoized.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Resource } from '../request/access.ts';
 import { creationDeclares } from '../access/parent-creation.ts';
@@ -118,6 +119,13 @@ export function prepareBirthHolder(
     });
 }
 
+// Keep one type expansion per verified release. The range belongs to the
+// immutable definition. Target IDs, visibility and actual types stay live.
+const lastRange = new WeakMap<
+  DefinitionReleaseSelection['release'],
+  { targets: readonly string[]; types: readonly string[] }
+>();
+
 /** Only a receipt miss can reach this scalar subquery. A mapped original
  * needs the real terminal protocol. Invalid or cross-home target groups go
  * through normal validation without any preliminary write. The insert still
@@ -156,14 +164,19 @@ export function planBookBirth(
   if (facts.length === 1 && facts[0]?.kind === 'label') {
     if (ids.length || initialSubjectLabel(facts)?.language !== 'en') return;
   } else if (!simpleBookFacts(facts, selection) || facts.some((fact) => fact.property === 'wdt:P155')) return;
-  const choices = Object.keys(selection.release.types);
+  let choices: string[] | undefined;
   const valid = Object.fromEntries(
     ids.map((id) => {
       const ranges = checked.targets.filter((t) => t.id === id);
-      return [
-        id,
-        choices.filter((candidate) => ranges.every((t) => matchesTarget(selection.release, candidate, t.targets))),
-      ];
+      const single = ranges.length === 1 ? ranges[0]!.targets : undefined;
+      const prior = single && lastRange.get(selection.release);
+      if (prior && prior.targets === single) return [id, prior.types];
+      choices ??= Object.keys(selection.release.types);
+      const types = choices.filter((candidate) =>
+        ranges.every((t) => matchesTarget(selection.release, candidate, t.targets)),
+      );
+      if (single && Object.isFrozen(single)) lastRange.set(selection.release, { targets: single, types });
+      return [id, types];
     }),
   );
   const ranges = JSON.stringify(valid);
@@ -174,13 +187,15 @@ export function planBookBirth(
   const namedRoute = ids.length === 1 && home !== partitionOf(target.route) ? routes[0]! : null;
   const targetValues = readTypes['~standard'].query.encode({ partition_no: home, routes, subject_ids: ids });
   const prefix = [target.route, target.id, ids.length, ranges, partitionOf(target.route), namedRoute];
-  const visible = shiftSqlParameters(readTypes.sql.trim().replace(/;$/, ''), prefix.length, targetValues.length);
-  const birth = shiftSqlParameters(
-    insertSubject.sql.trim().replace(/;$/, ''),
-    prefix.length + targetValues.length,
-    insertSubject.params.length,
-  );
-  const sql = `WITH visible AS MATERIALIZED (${visible})
+  // Both compiled statements have fixed arity. Only their SQL is reusable.
+  const sql = memoizedValue(planBookBirth, () => {
+    const visible = shiftSqlParameters(readTypes.sql.trim().replace(/;$/, ''), prefix.length, targetValues.length);
+    const birth = shiftSqlParameters(
+      insertSubject.sql.trim().replace(/;$/, ''),
+      prefix.length + targetValues.length,
+      insertSubject.params.length,
+    );
+    return `WITH visible AS MATERIALIZED (${visible})
     SELECT CASE WHEN $1::integer / 16 = $5::integer AND NOT EXISTS (
       SELECT FROM semantic.identity_epoch_mapping
       WHERE route=$1::integer AND original=$2::uuid
@@ -197,6 +212,7 @@ export function planBookBirth(
               WHERE route=$6 AND subject_id=(SELECT id::uuid FROM visible LIMIT 1) LIMIT 9) labels
       ) END
     ) END`;
+  });
   bindSubjectOpening(body, (tx, receipt) => {
     const command = currentCommand(tx);
     const actor = command.basis?.actorAccountId;

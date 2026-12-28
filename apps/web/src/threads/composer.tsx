@@ -1,7 +1,7 @@
 import { ActionBar } from '@rezics/ui/toolbar';
 import { realmAuthorHref } from '../search/realm-author';
 import { ResourceIdentifier } from '../resource-identifier';
-import { replyParentExcerpt } from './reply-parent-read';
+import { replyParentExcerpt } from './reply-parent-excerpt';
 import { DraftDetails } from './own-drafts/details';
 import { replacePreviewUploads } from '@rezics/document';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -66,7 +66,8 @@ import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-d
 import { EditConflictRecovery } from './edit-conflict-recovery';
 import { SlowModeEligibility } from './slow-mode';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
-import { writingScope, type ReviewWriting, type WritingScope } from './local-writing-draft';
+import type { ReviewWriting } from './contract/review-writing';
+import { writingScope, type WritingScope } from './local-writing-draft';
 import { LocalWritingDraftControls, useLocalWritingDraft } from './local-writing-draft-controls';
 import { PortableWritingControls, PortableWritingToolbar, usePortableWriting } from './portable-writing-controls';
 import {

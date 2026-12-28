@@ -6,7 +6,6 @@ import {
   type TemplateDefinition,
   type TemplateField,
 } from '@rezics/document/templates';
-import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -14,10 +13,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
-import { BoardLayout } from '../threads/subject-boards/layout';
-import { readInput } from '../threads/subject-boards/editor-input';
-import { Preview } from '../threads/subject-boards/preview';
-import { PreviewScope, usePreviews } from '../threads/subject-boards/preview-scope';
+import { TemplatePreviewContent } from '../threads/subject-boards/template-preview';
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { SubjectSelection } from './fields';
 import { readTemplateAnswers } from '../threads/template-application';
 import { actionClass } from './visit';
@@ -32,37 +29,6 @@ type Props = {
   reviewOnly?: boolean;
   initial?: Inputs | undefined;
 };
-
-/** Review only. No reply, export, disclosure registration or links which could discard the current writing. */
-function PreviewContent({ occurrence }: { occurrence: DocumentExtensionOccurrence }) {
-  const input = readInput(occurrence);
-  const data = input && !('markers' in input) ? input : null;
-  const ids = data
-    ? 'items' in data
-      ? data.items.flatMap((item) => (item.subjectId ? [item.subjectId] : []))
-      : [data.subjectId]
-    : [];
-  const previews = usePreviews(ids);
-  if (!data) return occurrence.fallback;
-  const retry = ids.some(previews.error) ? (
-    <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => previews.retry()}>
-      {m.board_directory_retry()}
-    </Button>
-  ) : null;
-  if (!('items' in data))
-    return retry ?? <Preview entry={data} placement={occurrence.context} record={previews.get(data.subjectId)} />;
-  return (
-    <>
-      {retry}
-      <BoardLayout
-        board={data}
-        renderItem={(entry) => (
-          <Preview entry={entry} defaults={data.style} placement={data.kind} record={previews.get(entry.subjectId)} />
-        )}
-      />
-    </>
-  );
-}
 
 function Field({
   field,
@@ -272,7 +238,7 @@ export function TemplateFill({ definition, initial, disabled, guided, reviewOnly
             <div className="max-h-[42dvh] min-w-0 overflow-auto rounded-xl border p-3">
               <DocumentBody
                 document={snapshot ?? definition.body}
-                renderExtension={(occurrence) => <PreviewContent occurrence={occurrence} />}
+                renderExtension={(occurrence) => <TemplatePreviewContent occurrence={occurrence} />}
               />
             </div>
           )}

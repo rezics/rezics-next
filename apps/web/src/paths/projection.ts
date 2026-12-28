@@ -9,7 +9,7 @@ import { routedId } from '../accounts/reference';
 import { dynamicCollectionTitle } from '../library/collections/reader/dynamic-collection';
 import { libraryFullQuery } from '../library/read-query';
 import { readLibraryResult } from '../library/read-result';
-import { replyParentExcerpt } from '../threads/reply-parent-read';
+import { replyParentExcerpt } from '../threads/reply-parent-excerpt';
 import type { Locale } from '../paraglide/runtime.js';
 import { exactPage, packageName } from './selection';
 

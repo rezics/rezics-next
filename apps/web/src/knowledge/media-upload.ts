@@ -1,12 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { ImageUploader } from '@rezics/editor';
-import {
-  createMediaReservationIntent,
-  uploadKnowledgeImage,
-  resumeKnowledgeImageUpload,
-  type MediaReservationIntent,
-} from '../threads/upload';
+import { createKnowledgeImageIntent, uploadKnowledgeAttachment } from '../threads/knowledge-image-upload';
+import type { MediaReservationIntent } from '../threads/upload-vocabulary';
 import { createKnowledgeImageUploader } from './media';
 import { parseKnowledgeMediaSource } from '@rezics/definitions/knowledge-media';
 
@@ -65,13 +61,7 @@ export function useKnowledgeImageUploader(
         let episode = attempts.get(id);
         if (!episode) {
           episode = {
-            intent: createMediaReservationIntent(
-              { containerId: documentId },
-              file,
-              'knowledge-image',
-              expected.viewer,
-              expected.csrfToken,
-            ),
+            intent: createKnowledgeImageIntent(documentId, file, expected.viewer, expected.csrfToken),
           };
           attempts.set(id, episode);
         }
@@ -82,9 +72,7 @@ export function useKnowledgeImageUploader(
             if (mediaId) original.mediaId = mediaId;
           },
         };
-        const image = await (original.mediaId
-          ? resumeKnowledgeImageUpload(documentId, original.mediaId, file, signal, options)
-          : uploadKnowledgeImage(documentId, file, signal, options));
+        const image = await uploadKnowledgeAttachment(documentId, file, signal, options, original.mediaId);
         if (current() && !signal.aborted) {
           previews.set(image.src, {
             ...(image.width ? { width: image.width } : {}),

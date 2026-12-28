@@ -1,37 +1,16 @@
 import { ActivityTime } from '@rezics/ui/relative-time';
-import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { AccountPreview } from './post-author-preview';
 import { MetaLine } from '@rezics/ui/meta-line';
-import { initials } from '@rezics/ui/avatar-initials';
 import { cn } from '@rezics/ui/utils';
-import { UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import type { PageAuthor, PageAuthors } from '../identity/read';
-import { isMentionHandle } from '../kernel/mention-handles';
+import type { PageAuthors } from '../identity/read';
 import { accountHref } from '../subject/subject-href';
-import { avatarSrc } from '../media/cover-src';
+import { publicIdentity, type BylineAuthor } from './byline-identity';
+import { BylinePortrait } from './byline-portrait';
 import { fullDateTime, timeText } from './byline-time';
 export { fullDateTime, timeText } from './byline-time';
-
-type BoardBylineAuthor = Readonly<{
-  state: 'available';
-  id: string;
-  kind: 'actor' | 'organization';
-  handle: string | null;
-  displayName: string | null;
-  automated: boolean;
-}>;
-type BylineAuthor = PageAuthor | BoardBylineAuthor;
-
-function publicIdentity(author: BylineAuthor | undefined) {
-  if (!author || author.state === 'deleted') return;
-  const handle = isMentionHandle(author.handle) ? author.handle : null;
-  const name = author.displayName?.trim() || (handle && `@${handle}`);
-  if (!name) return;
-  return { name, handle };
-}
 
 export function bylineIdentity(author: BylineAuthor | undefined, peers?: PageAuthors) {
   const person = publicIdentity(author);
@@ -42,27 +21,6 @@ export function bylineIdentity(author: BylineAuthor | undefined, peers?: PageAut
     peers &&
     Object.values(peers).some((peer) => peer.id !== author?.id && publicIdentity(peer)?.name === person.name);
   return { ...person, secondaryHandle, sharedName };
-}
-
-export function BylinePortrait({ author, size }: { author: BylineAuthor | undefined; size: 'default' | 'sm' | 'lg' }) {
-  const person = publicIdentity(author);
-  if (!author || !person) {
-    return (
-      <AccountAvatar accountId={null} size={size}>
-        <UserRound className="size-1/2" />
-      </AccountAvatar>
-    );
-  }
-  return (
-    <AccountAvatar
-      accountId={author.id}
-      organization={author.kind === 'organization'}
-      size={size}
-      src={'avatar' in author ? avatarSrc(author.avatar) : undefined}
-    >
-      {initials(person.name)}
-    </AccountAvatar>
-  );
 }
 
 const personLink =

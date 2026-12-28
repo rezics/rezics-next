@@ -13,6 +13,7 @@ import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './archite
 import { reviewPublishedImports } from './architecture.ts';
 import { publishedAcceptanceAdvice } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
+import { serviceInstallerSelection } from '../services/kernel/scripts/installation-inputs.ts';
 import { parseSharedMigrations } from '../services/kernel/scripts/migration-versions.ts';
 
 const dev = 'refs/heads/dev';
@@ -86,6 +87,36 @@ function git(cwd: string, ...args: string[]): string {
       'git ' + args[0] + ' failed: ' + (result.stderr.trim() || result.stdout.trim() || String(result.signal)),
     );
   return result.stdout;
+}
+
+/** SQL versions omit the DBOS schema. Only the selected SDK patch affects that installation. */
+export function publishedInstallerChanges(root: string, base: string, tip: string, files: Set<string>): string[] {
+  const review = new Set<string>();
+  if (files.has('services/kernel/scripts/migration-versions.ts')) review.add('Platform shared selection');
+  const common =
+    files.has('package.json') || [...files].some((file) => file.startsWith('patches/') && file.endsWith('.patch'));
+  const manifests = new Map<string, string>();
+  function read(commit: string, file: string) {
+    const object = commit + ':' + file;
+    if (!manifests.has(object)) manifests.set(object, git(root, 'show', object));
+    return manifests.get(object)!;
+  }
+  for (const service of ['kernel', 'auth']) {
+    const path = 'services/' + service;
+    const manifest = path + '/package.json';
+    const migration = service === 'kernel' ? 'Main and Platform installation' : 'Auth migration';
+    if (files.has(path + '/scripts/migrations.ts')) review.add(migration);
+    if (files.has(path + '/scripts/database.ts'))
+      review.add(service === 'kernel' ? 'Kernel database fixtures' : 'Auth database fixtures');
+    if (!common && !files.has(manifest)) continue;
+    const select = (commit: string) => serviceInstallerSelection(read(commit, 'package.json'), read(commit, manifest));
+    const before = select(base);
+    const after = select(tip);
+    if (before.dbmate !== after.dbmate) review.add(migration);
+    if (before.dbos !== after.dbos || before.patch !== after.patch || (after.patch && files.has(after.patch)))
+      review.add(service === 'kernel' ? migration : 'Auth DBOS startup');
+  }
+  return [...review];
 }
 
 // Use the published selector even if a concurrent owner has already changed it in the primary checkout.
@@ -546,6 +577,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
     const edited: string[] = [];
     const sources: string[] = [];
     const migrations: [string, string][] = [];
+    const installerInputs = new Set<string>();
     const documents: [string, string][] = [];
     try {
       const fields = git(
@@ -566,6 +598,12 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
         if (fields[i] === 'D') removed.push(file);
         else if (file === MANIFEST_PATH || /\.[cm]?[jt]sx?$/.test(file)) sources.push(file);
         if (file.startsWith('services/')) migrations.push([fields[i]!, file]);
+        if (
+          file === 'package.json' ||
+          file.startsWith('patches/') ||
+          /^services\/(kernel|auth)\/(package\.json|scripts\/)/.test(file)
+        )
+          installerInputs.add(file);
         if (!file.startsWith('.temp/') && /(?:\.md|\.capabilities\.[^/]*)$/.test(file))
           documents.push([fields[i]!, file]);
       }
@@ -580,6 +618,19 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
       reportMigrationChanges(root, tip, migrations);
     } catch {
       console.warn('Could not identify changed migration inputs. Publication and retirement succeeded.');
+    }
+    if (installerInputs.size) {
+      try {
+        const review = publishedInstallerChanges(root, base, tip, installerInputs);
+        if (review.length)
+          console.warn(
+            `Review ${review.join(', ')} at ${tip} before reusing database evidence. SQL digests omit installer changes.`,
+          );
+      } catch {
+        console.warn(
+          `Could not compare database installers at ${base} and ${tip}. Publication and retirement succeeded.`,
+        );
+      }
     }
     if (documents.length) {
       const review = `bun scripts/docs-check.ts --changed ${base}`;

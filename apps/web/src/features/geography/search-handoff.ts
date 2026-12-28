@@ -1,6 +1,10 @@
 import { parseSearch, stringifySearch } from '../../router-search';
-import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../../search/search-input/intake';
-import { discoverySearchParams, searchUrlIntake, type SearchLoaderDeps } from '../../search/search-params';
+import {
+  SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT,
+  discoverySearchParams,
+  searchUrlIntake,
+  type SearchLoaderDeps,
+} from '../../search/search-params';
 import { geoAddress, geoSearch, type GeoSearch } from './model';
 
 function portable(state: SearchLoaderDeps): string | undefined {

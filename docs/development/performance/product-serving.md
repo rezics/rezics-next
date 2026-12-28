@@ -93,10 +93,9 @@ The [single-A floor](../../areas/performance.md#acceptance) needs 750, 150 and 1
 
 Use a disposable, [approved check host](../verification.md#check-placement) with the
 [pinned issuer](../../../scripts/performance/book-capacity.md#native-book-capacity-run).
-From the repository root this reproduces the live workload on A. It adds 3,500 Books
-through signed requests four at a time before measuring the opening and two repeats.
-Keep the deployment intact across all three offers. Use a fresh label and a fresh
-deployment for every independent repetition.
+From the repository root this reproduces the live workload on A. Seed 3,500 Books four signed requests at a time.
+Keep one deployment for the opening and two repeats. For independent runs use a new
+label and deployment.
 
 ```sh
 run="livea$(date +%s)"
@@ -118,14 +117,13 @@ keeps physical siblings together within the assignment. On B use host `b` and fo
 For the matching CPU set replace `--reserve` with `--primary 0-10,12-15 --publisher 0-10,12-15`
 (shared) or `--primary 0-10 --publisher 12-15` (split). Compare other sets separately.
 Keep the [actual run limit](../../../scripts/docs/hosts.md#compute-capacity) separate from
-the scheduler reservation. Record both. The ordinary
+the scheduler reservation. Record both. The
 [confirmation run](../../../scripts/performance/book-capacity.md#native-book-capacity-run) offers
 1,050/s for 60 seconds and retains its own pass conditions.
 
-Use Python 3.10+ and a nonidentifying label for each private return. For `--budget` supply
-measured read cores, active writer slots and target creations/s. The example uses historical
-inputs. `pg_cut_min_pct` assigns all extra CPU demand to PostgreSQL, an optimistic lower
-bound on the cut required from that engine alone. An unpriced row carries its reason.
+Use Python 3.10+ and private labels. For `--budget`, supply measured read cores, active
+writer slots and target creations/s. The example uses older controls. `pg_cut_min_pct`
+optimistically assigns all extra CPU to PostgreSQL.
 
 ```sh
 tools=docs/development/performance/models
@@ -135,14 +133,16 @@ python3 -B "$tools/capacity_service.py" --placement series="$result"
 python3 -B "$tools/capacity_service.py" --budget 4.494 6 100 series="$result"
 ```
 
-Match series and zero-based arms by start time against the plan. Only finished offers have rows.
-`http_mix` scores timely completions. `delivered_mix` requires physical confirmation of each
-counted write. `complete_offer` adds probes, replay, errors and drain. A growing queue,
-missing interval or incomplete run leaves capacity open.
+For new controls set `REZICS_CAPACITY_ARMS=read,mixed,read` and
+`REZICS_CAPACITY_RATE=909,1010,909`. Use `--read-controls 100` instead of `--budget 4.494 6 100`.
+Keep both estimates. Check unmatched inputs and missing reads under `unpriced`.
 
-Replace `--placement` with `--pressure` for residency, reclaim and stalls. Keep signed sample
-offsets. Count worker CPU only inside application CPU. Placement and budget charge the
-drain to the original offer duration.
+Match finished arms to the plan by start time, counting from zero. `http_mix` counts timely
+completions, `delivered_mix` requires physical confirmation and `complete_offer` adds probes,
+replay, errors and drain. Growing queues or missing intervals leave capacity open.
+
+Use `--pressure` for residency, reclaim and stalls. Keep signed offsets. Worker CPU belongs to
+application CPU. Charge drain to the offer duration.
 
 ## Measure the serving thread
 

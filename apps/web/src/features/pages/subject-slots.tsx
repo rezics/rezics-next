@@ -9,7 +9,7 @@ import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './visit-host-port';
 import { KnowledgeDiscoverySlot } from '../../knowledge/discovery-panel';
 import { graphPublicSourceReturnHref } from './graph-browser/public-visit';
-import { GameStoreContext, purchaseChannels, type PurchaseChannel } from '../../subject/purchase-channel';
+import { purchaseChannels, type PurchaseChannel } from '../../subject/purchase-channel';
 import { subjectHref } from '../../subject/subject-href';
 import { quotationOrigin, quotationUnsupportedText } from '../catalogue/quotation/entry';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
@@ -33,6 +33,8 @@ export type SubjectPurchaseRegions = Readonly<{
   /** Mounted only after hydration and signed-in session preparation; the owner prepares its own native reads. */
   privateRegion?: ComponentType<SubjectPurchaseContext>;
 }>;
+/** Standalone game listings keep the holder's admission, source links and keyboard return. */
+export const GameStoreContext = createContext<{ subjectId: string; stores: PurchaseChannel[] } | null>(null);
 const PurchaseContext = createContext<SubjectPurchaseContext | null>(null);
 export function useSubjectPurchaseContext(): SubjectPurchaseContext | null {
   return useContext(PurchaseContext);

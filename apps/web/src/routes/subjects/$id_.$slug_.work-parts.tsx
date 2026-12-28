@@ -1,25 +1,12 @@
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { WorkPartsSession } from '../../features/catalogue/work-parts-session';
-import { screenSeriesId } from '../../features/catalogue/screen-episode-membership.ts';
-import { validatePageRealm } from '../../features/pages/view-cursor';
+import { workPartsSearch } from '../../features/catalogue/work-parts-search';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/subjects/$id_/$slug_/work-parts')({
   staticData: { publicCache: false },
-  validateSearch: (search: Record<string, unknown>) => {
-    const context = search.context;
-    if (
-      context !== undefined &&
-      (typeof context !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(context))
-    )
-      throw notFound();
-    const stream =
-      typeof search.stream === 'string' && /^forward:[a-z]+:[A-Za-z0-9]{1,128}$/u.test(search.stream)
-        ? search.stream
-        : undefined;
-    return { stream, context, realm: validatePageRealm(search.realm), child: screenSeriesId(search.child) };
-  },
+  validateSearch: workPartsSearch,
   head: () => ({ meta: [{ title: m.work_parts_title() }, { name: 'robots', content: 'noindex,nofollow' }] }),
   component: WorkPartsRoute,
 });

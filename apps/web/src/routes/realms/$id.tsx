@@ -8,12 +8,11 @@ import { useMemo } from 'react';
 import { useSession } from '../../session/query';
 import { personalRead } from '../../session/reading-policy';
 import { useCurrentCommunityRoutePage } from '../../community/current-route-page';
-import { realmPageQuery } from '../../community/realm-queries';
+import { realmPageQuery, RealmPageLifetimeHost } from '../../community';
 import { RealmPage } from '../../session/community-application';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ClosedErrorPage } from '../../shell/closed';
 import { realmPageHead } from '../../community/realm-head';
-import { RealmPageLifetimeHost } from '../../community/realm-page-lifetime';
 import { readRealmById } from '../../community/realm-management/route-read';
 
 export const Route = createFileRoute('/realms/$id')({

@@ -315,17 +315,18 @@ async function writeSubjectNative(
     ordinaryCreate && initializesAuthorship && !options.routeKey && !finishFollowsReservation
       ? initialSubjectLabel(facts)
       : undefined;
-  const subjectInput = {
-    route,
-    subject_id: subjectId,
-    type,
-    transaction_id: transactionId,
-    ...birthFields(facts, options.release, ordinaryBookBirth && initializesAuthorship),
-    check_agent_for_actor: birthActor,
-    source: options.source ?? accountSource(tx, statementSubjects),
-  };
+  const source = options.source ?? accountSource(tx, statementSubjects);
   const createInitialRevision = async (sourceHome: number | null) => {
-    const inserted = await insertSubject.run(tx, { ...subjectInput, source_set_home: sourceHome });
+    const inserted = await insertSubject.run(tx, {
+      route,
+      subject_id: subjectId,
+      type,
+      transaction_id: transactionId,
+      ...birthFields(facts, options.release, ordinaryBookBirth && initializesAuthorship),
+      check_agent_for_actor: birthActor,
+      source,
+      source_set_home: sourceHome,
+    });
     if (!inserted) throw new Error('Native Subject birth unavailable');
     if (inserted.denied) throw new AccountAgentWriteDeniedError(subjectId);
     return inserted.source_incarnation;
@@ -354,7 +355,7 @@ async function writeSubjectNative(
         ordinaryBookBirth &&
         !finishFollowsReservation &&
         !options.routeKey &&
-        subjectInput.source === null &&
+        source === null &&
         privateAccounts.size === 0 &&
         (!domain ||
           (domain.ports.facts.initializeIdentity === nativeFactStore().initializeIdentity &&
@@ -433,7 +434,7 @@ async function writeSubjectNative(
     initializesAuthorship &&
     !options.routeKey &&
     !finishFollowsReservation &&
-    subjectInput.source === null &&
+    source === null &&
     !privateAccounts.size &&
     events.length === 1 &&
     facts.length <= BATCH_LIMIT &&

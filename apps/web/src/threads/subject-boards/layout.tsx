@@ -1,4 +1,4 @@
-import { boardItemLimit, type BoardItem, type BoardLayoutKind, type SubjectBoard } from '@rezics/document';
+import { boardItemLimit, type BoardItem, type SubjectBoard } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
@@ -6,45 +6,13 @@ import { GripVertical, CheckIcon, CornerDownLeftIcon, PlusIcon } from 'lucide-re
 import { useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { BoardLabel, destinationName, Dimensions } from './layout-labels';
-import { emptyBoard, groupedItems, placeItems, stepItems, tierPalette, type Destination } from './layout-model';
+import { groupedItems, placeItems, stepItems, type Destination } from './layout-model';
 import { PlacementTools, TextCandidate } from './layout-tools';
 import { RankFinder } from './rank-finder';
 import { boardNames } from './editor-input';
 
+export { createBoard } from './editor-input';
 export { resetBoard } from './layout-model';
-
-export function createBoard(kind: BoardLayoutKind): SubjectBoard {
-  const blank = emptyBoard(kind);
-  switch (kind) {
-    case 'tier':
-      return { ...blank, rows: ['SS', 'S', 'A', 'B', 'C'], colors: tierPalette.slice(0, 5) };
-    case 'matrix':
-      return {
-        ...blank,
-        rows: [m.board_layout_good(), m.board_layout_neutral(), m.board_layout_evil()],
-        columns: [m.board_layout_lawful(), m.board_layout_neutral(), m.board_layout_chaotic()],
-      };
-    case 'grid':
-      return {
-        ...blank,
-        rows: ['', '', ''],
-        columns: ['', '', ''],
-        slots: [
-          m.board_layout_first(),
-          m.board_layout_favorite(),
-          m.board_layout_moving(),
-          m.board_layout_again(),
-          m.board_layout_gem(),
-          m.board_layout_overrated(),
-          m.board_layout_childhood(),
-          m.board_layout_year(),
-          m.board_layout_recommend(),
-        ],
-      };
-    case 'ranking':
-      return blank;
-  }
-}
 
 type LayoutProps = {
   board: SubjectBoard;

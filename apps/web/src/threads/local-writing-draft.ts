@@ -1,4 +1,5 @@
 import { atlasBlock } from '../atlas/atlas-block';
+import type { ReviewCopyResult } from './contract/review-writing';
 import { subjectExtension, previewUploads, replacePreviewUploads } from '@rezics/document';
 import {
   browserWritingSubjectLimit,
@@ -38,11 +39,6 @@ export type WritingScope =
       // Only selected Subject ids, never fetched labels, citations, receipts or arbitrary caller DTOs.
       subjects: string[];
     };
-export type ReviewCopyResult = 'saved' | 'occupied' | 'blocked' | 'limit' | 'storage' | 'attachments';
-export type ReviewWriting = {
-  hasWriting: boolean;
-  copy: (placeId: string) => ReviewCopyResult;
-};
 export type WritingPayload = { title: string; body: DocumentSnapshot; text: string; attachmentRepair: boolean };
 export type WritingMetadata = {
   slot: number;

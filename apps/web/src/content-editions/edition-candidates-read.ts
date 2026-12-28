@@ -6,7 +6,7 @@ import * as v from 'valibot';
 import { kernelClient } from '../kernel/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import type { SessionEnv } from '../session/client';
-import { replyParentExcerpt } from '../threads/reply-parent-read';
+import { replyParentExcerpt } from '../threads/reply-parent-excerpt';
 import { editionContentId } from './edition-create';
 import type { CandidatePage } from './edition-candidates';
 
