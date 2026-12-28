@@ -280,6 +280,7 @@ export async function developmentWebsiteConfiguration(env?: Record<string, strin
           ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
           ...(giveaways === undefined ? {} : { giveaways }),
           ...(assetShop === undefined ? {} : { assetShop }),
+          ...(config.inferenceProvider && { inferenceProvider: config.inferenceProvider }),
           ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
         }),
       );
@@ -880,6 +881,7 @@ export async function assemble(options?: {
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
       ...(giveaways === undefined ? {} : { giveaways }),
       ...(assetShop === undefined ? {} : { assetShop }),
+      ...(config.inferenceProvider && { inferenceProvider: config.inferenceProvider }),
       ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
       access: (mounted) => createAccess({ ...mounted, auth: kernelAuth }),
     });
@@ -1398,7 +1400,9 @@ function loopbackServe(
   return Bun.serve({
     hostname: '127.0.0.1',
     port,
-    fetch: async (request) => {
+    fetch: async (request, server) => {
+      if (request.method === 'POST' && new URL(request.url).pathname === '/v1/inference/run')
+        server.timeout(request, 40);
       if (new URL(request.url).hostname !== '127.0.0.1') return new Response('Loopback only', { status: 403 });
       return fetch(request);
     },

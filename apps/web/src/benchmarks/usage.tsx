@@ -58,6 +58,10 @@ function UsagePage({ accountId, observationId }: Session) {
     region.current?.focus({ preventScroll: true });
     setBefore(boundary);
   }
+  function reload() {
+    region.current?.focus({ preventScroll: true });
+    void read.refetch();
+  }
   return (
     <div ref={region} tabIndex={-1} className="grid min-w-0 gap-3" aria-label={m.benchmark_usage_title()} role="region">
       <div className={row + ' justify-between'}>
@@ -79,7 +83,7 @@ function UsagePage({ accountId, observationId }: Session) {
               size="sm"
               variant="outline"
               disabled={read.isFetching}
-              onClick={() => void read.refetch()}
+              onClick={reload}
             >
               {m.economy_refresh()}
             </Button>
@@ -100,7 +104,7 @@ function UsagePage({ accountId, observationId }: Session) {
             size="sm"
             variant="outline"
             disabled={read.isFetching}
-            onClick={() => void read.refetch()}
+            onClick={reload}
           >
             {m.knowledge_retry()}
           </Button>

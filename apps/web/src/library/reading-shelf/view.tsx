@@ -6,6 +6,7 @@ import { ChevronLeft, ListPlus, LockKeyhole } from 'lucide-react';
 import { useRef, useState, type MouseEventHandler, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { BookChoiceTrigger } from '../../books/choice/trigger';
 import { PageHeading } from '../../shell/page-heading';
 import { RecordNavigation, useRecordPages } from '../record-pages';
 import { LibraryKinds, libraryKindLink } from '../workspace/library-kinds';
@@ -379,6 +380,7 @@ function Header({ choice, children }: { choice: ShelfChoice; children: ReactNode
       <div className="flex flex-wrap items-center gap-2">
         <PageHeading>{books ? m.library_books_books() : m.library_books_next()}</PageHeading>
         <LockKeyhole className="size-4 text-muted-foreground" aria-label={m.library_visibility_private()} />
+        <BookChoiceTrigger start={books ? 'shelf' : 'next'} />
       </div>
       <LibraryKinds label={m.library_heading()}>
         <a

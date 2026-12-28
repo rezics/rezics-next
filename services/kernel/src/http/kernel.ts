@@ -1,3 +1,5 @@
+import { inferenceRoutes } from '../ai/routes.ts';
+import type { InferenceProvider } from '../ai/provider.ts';
 import { checkInRoutes } from '../incentive/check-in-routes.ts';
 import { contributionProgressRoutes } from '../incentive/routes.ts';
 import type { FirstPostViewPorts } from '../incentive/receipt-view.ts';
@@ -212,6 +214,8 @@ export type KernelDependencies = Parameters<typeof createApp>[0] & {
   footprintSteamPlaytime?: SteamPlaytimeLookup;
   /** Real wall time for request deadlines; defaults to the system clock at composition. */
   deadlineNow?: () => number;
+  inferenceProvider?: InferenceProvider;
+  describeHostedInference?: true;
   commerce?: CommerceDependencies;
   buyerPaymentMethods?: BuyerPaymentMethodsRail;
   achievementNode?: string;
@@ -463,6 +467,8 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   inventoryBalanceRoutes(app, inventory);
   if (dependencies.economyInventory?.itemHomeId || dependencies.describeEconomyInventory)
     inventoryItemRoutes(app, inventory);
+  if ((dependencies.inferenceMeter && dependencies.inferenceProvider) || dependencies.describeHostedInference)
+    inferenceRoutes(app, dependencies.pool, dependencies.inferenceMeter, dependencies.inferenceProvider);
   economySpotRoutes(app, {
     pool: dependencies.pool,
     cursorKeys: tokens,
@@ -1184,6 +1190,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof erasureStatusRoutes> &
   ContentHttpRoutes &
   ReturnType<typeof searchRoutes> &
+  ReturnType<typeof inferenceRoutes> &
   ReturnType<typeof payoutRoutes> &
   ReturnType<typeof commerceRoutes> &
   ReturnType<typeof buyerPaymentMethodRoutes> &

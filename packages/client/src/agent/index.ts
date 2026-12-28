@@ -5,6 +5,7 @@ import { openingTools, type OpeningPreview, type OpeningSelection } from './open
 import { Type as t } from 'typebox';
 import { conversationTools } from '../conversation-agent.ts';
 import { catalogueTools } from './catalogue.ts';
+import { readingTools } from './reading.ts';
 import { feedTools } from './feeds.ts';
 import { subjectTools } from './subjects.ts';
 import { knowledgeTools } from './knowledge.ts';
@@ -16,6 +17,7 @@ export { AgentError, type AgentOptions, type OpeningPreview, type OpeningSelecti
 export const agentTopics = [
   'api',
   'subjects',
+  'reading',
   'benchmarks',
   'openings',
   'conversations',
@@ -39,7 +41,7 @@ export interface RezicsAgentOptions extends AgentOptions {
   openingSelection?: OpeningSelection;
   /** The host binds guide readers to trusted local files. */
   guides?: readonly Guide[];
-  /** Library and Openings require explicit selection. Local guides remain available. */
+  /** Reading, Library and Openings require explicit selection. Local guides remain available. */
   topics?: readonly (typeof agentTopics)[number][];
   /** Permit the selected Library host to receive a private export under a write grant. */
   allowLibraryExport?: boolean;
@@ -88,6 +90,8 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
       );
     if (enabled('publishing') && options.publishingAs) tools.push(...publishingTools(context, options.publishingAs));
     if (enabled('api')) tools.push(...catalogueTools(context));
+    if (options.topics?.includes('reading'))
+      tools.push(...readingTools(context, !!(options.token || options.accountId)));
     if (enabled('subjects')) tools.push(...subjectTools(context));
     if (enabled('benchmarks')) tools.push(...benchmarkTools(context));
     if (options.topics?.includes('openings'))

@@ -4,6 +4,7 @@ import { createGeoProjection, readGeoServiceConfig, type GeoServiceConfig } from
 import { composeBirthCanonicalCoverage, composeRatingDependencies } from './composition/rating.ts';
 import { createNativeRatingCapabilities } from './rating/module.ts';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from './commerce/money.ts';
+import { openAIProvider, supportsInferenceModel, validProviderKey, type InferenceProvider } from './ai/provider.ts';
 import { isEconomyBookId } from './economy/contract.ts';
 import { enqueueMarketRepair } from './economy/storage/market-repair.ts';
 import { readEconomyInferenceConfig } from './composition/economy-inference.ts';
@@ -128,6 +129,7 @@ export type ServerConfig = {
   /** In-process diagnostic only. No environment or request setting enables it. */
   observeHttp?: (pool: Pool) => (request: Request, handle: () => Response | Promise<Response>) => Promise<Response>;
   receiptKeys?: KeyRing;
+  inferenceProvider?: InferenceProvider;
   commerce: CommerceConfig | null;
   /** Explicit isolated-rail wiring for a test host. Environment config never sets this. */
   buyerPaymentMethods?: Readonly<{
@@ -189,6 +191,13 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const economyPrediction = readEconomyPredictionConfig(env);
   const firstPostTrial = readFirstPostTrialConfig(env);
   const requiresEconomyOwner = economyInference || economyItemHomeId || economyTestFunding || economyPrediction;
+  const providerKey = env.KERNEL_INFERENCE_OPENAI_API_KEY;
+  const pricing = economyInference && economyInference !== 'recovery' ? economyInference : undefined;
+  if (pricing && providerKey !== undefined) {
+    if (!validProviderKey(providerKey)) throw new ConfigError('KERNEL_INFERENCE_OPENAI_API_KEY');
+    if (!supportsInferenceModel(pricing.model, pricing.maxOutputTokens) || pricing.reviewSeconds < 60)
+      throw new ConfigError('KERNEL_ECONOMY_INFERENCE');
+  }
   if (requiresEconomyOwner && economyBookId === undefined) throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
   if (requiresEconomyOwner && economyNode === undefined) throw new ConfigError('KERNEL_ECONOMY_NODE');
   if ((economyPrediction || economyAuction) && !economyBookId?.startsWith('test:'))
@@ -210,6 +219,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     ...(economyNode === undefined ? {} : { economyNode }),
     ...(economyInference === undefined ? {} : { economyInference }),
     ...(economyItemHomeId === undefined ? {} : { economyItemHomeId }),
+    ...(pricing && providerKey ? { inferenceProvider: openAIProvider(providerKey) } : {}),
     ...(economyMarket === undefined ? {} : { economyMarket }),
     ...(economyAuction === undefined ? {} : { economyAuction }),
     ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
@@ -311,7 +321,8 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         });
   const rankReceiver = openSearch && config.bookRank && createBookRankReceiver(openSearch, config.bookRank.keys);
   const bookRankWindowReader =
-    openSearch && createBookRankWindowReader(pool, config.routeKey, rankReceiver, openSearch, config.bookRank?.lifetime);
+    openSearch &&
+    createBookRankWindowReader(pool, config.routeKey, rankReceiver, openSearch, config.bookRank?.lifetime);
   let app: Pick<Kernel, 'fetch'> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
@@ -470,6 +481,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
             economyMarket: createNativeEconomyMarket(pool, economyMarketBinding).port,
             economyMarketRepair: createNativeEconomyMarketRepair(pool, economyMarketBinding, enqueueMarketRepair),
           }),
+      ...(config.inferenceProvider && { inferenceProvider: config.inferenceProvider }),
       ...(economyAuction === undefined ? {} : { economyAuction }),
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
       ...(giveaways === undefined ? {} : { giveaways }),
@@ -639,7 +651,15 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         port: listener?.port ?? config.port,
         reusePort: listener !== undefined,
         maxRequestBodySize: MAX_HTTP_BODY_LIMIT(),
-        fetch: (request, transport) => handle(request, transport.requestIP(request)?.address),
+        fetch: (request, transport) => {
+          if (
+            config.inferenceProvider &&
+            request.method === 'POST' &&
+            new URL(request.url).pathname === '/v1/inference/run'
+          )
+            transport.timeout(request, 40);
+          return handle(request, transport.requestIP(request)?.address);
+        },
       });
   const boot = initialize();
   if (internal) receiveSubjects(listener.ports!, handle);

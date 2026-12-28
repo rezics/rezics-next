@@ -30,6 +30,7 @@ export async function kernelDocument() {
         describeGiveaways: true,
         describeAssetShop: true,
         describeAssetWorkspace: true,
+        describeHostedInference: true,
       }),
     );
     const ids = new Set<string>();

@@ -74,6 +74,33 @@ Trace one private entry from its active slot through clear, Undo and collection.
   cover selection isolation and replay. These bounds describe source paths, without measured
   whole-journey database costs.
 
+## Picking a book
+
+- [Selection](../../../../packages/client/src/reading-choice.ts) reuses authenticated
+  shelf, copy, session, Collection and Continue windows, plus public book lookups and
+  one exact signal summary per distinct candidate. Everything presents up to six
+  checked rows, with up to 37 personal and six signal calls. An explicit selected page
+  for the picker uses up to five subjects with up to seven native calls each and five
+  signal summaries. The private queue adds up to four header, membership and authority
+  calls. A catalogue, collection or inactive source instead adds one originating page.
+- A series reference uses one anchor and one outgoing membership window with at most
+  one inverse window of five ties. A continuation from history additionally uses one
+  completed-entry or session key and its inspected reference. Enumerating editions reads
+  the root, a page of four inverse relations and their own direct links. A requested
+  private overlay rechecks each direct link before using it. Include the possible
+  initial work lookup for an edition reference. No cursor applies to a different source.
+- The reader sees at most five matches and five uncertain choices. An opening walk
+  visits up to four pages, stopping early on a completed source or five fully preferred
+  matches. Compare more keeps the current frontier. An explicit walk of a selected list
+  runs one bounded step at a time until pause, failure, backoff or exhaustion. Each
+  occurrence is evaluated in source order using current evidence. A later placement
+  updates its matching visible ID. This is a live selection without snapshot guarantees.
+- A private taste suggestion walks one report page per authorized request and keeps
+  only fixed vocabulary counts, generation and continuation evidence. Discard mixed
+  years, changed revisions and stuck cursors. Only a complete pass can suggest values.
+  Public selection and taste review perform no paid requests. A reader starts
+  [hosted inference](../ai/README.md) separately.
+
 ## Entry put
 
 - Touches: One subject resolve, then own-account `library_entry:update`. A missing revision inserts one `entry`

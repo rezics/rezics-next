@@ -18,6 +18,8 @@
     "./reading-days": "./src/reading-days.ts",
     "./reading-report": "./src/reading-report.ts",
     "./reader-sync": "./src/agent/reader-sync.ts",
+    "./inference": "./src/inference.ts",
+    "./reading-choice": "./src/reading-choice.ts",
     "./feed-tuning": "./src/feed-tuning.ts",
     "./reading-signals": "./src/reading-signals.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",

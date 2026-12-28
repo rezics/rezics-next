@@ -1,0 +1,239 @@
+import { inferencePrompt, inferenceReplyLimit as replyLimit, type InferenceTask } from '@rezics/operations/inference';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { ExternalLink } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { HostedAction } from './hosted';
+
+type LanguageOptions = {
+  expectedInputs: { type: 'text'; languages: string[] }[];
+  expectedOutputs: { type: 'text'; languages: string[] }[];
+};
+
+type BrowserModel = {
+  availability(options: LanguageOptions): Promise<string>;
+  create(options: LanguageOptions & { signal: AbortSignal }): Promise<{
+    prompt(
+      text: string,
+      options: {
+        signal: AbortSignal;
+        responseConstraint: object;
+        omitResponseConstraintInput: true;
+      },
+    ): Promise<string>;
+    destroy(): void;
+  }>;
+};
+
+const button = 'ui-touch-target h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere';
+
+function BrowserAction({
+  prompt,
+  accept,
+  responseConstraint,
+}: {
+  prompt: string;
+  accept: (answer: string) => boolean;
+  responseConstraint: object;
+}) {
+  const api =
+    typeof window === 'undefined' ? undefined : (window as Window & { LanguageModel?: BrowserModel }).LanguageModel;
+  const provider = typeof api?.availability === 'function' && typeof api.create === 'function' ? api : undefined;
+  const [options] = useState<LanguageOptions>(() => {
+    const text = { type: 'text' as const, languages: [...new Set(['en', getLocale()])] };
+    return { expectedInputs: [text], expectedOutputs: [text] };
+  });
+  const [availability, setAvailability] = useState('');
+  const [status, setStatus] = useState<'idle' | 'working' | 'failed'>('idle');
+  const running = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!provider) return;
+    let live = true;
+    provider.availability(options).then(
+      (state) => {
+        if (live) setAvailability(state);
+      },
+      () => {
+        if (live) setAvailability('unavailable');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [provider, options]);
+  // Changing the projected request remounts this action. Invalidate late completions before paint.
+  useLayoutEffect(() => () => running.current?.abort(), []);
+
+  function cancel() {
+    running.current?.abort();
+    running.current = null;
+    setStatus('idle');
+  }
+
+  async function suggest() {
+    if (!provider || running.current) return;
+    const task = new AbortController();
+    running.current = task;
+    setStatus('working');
+    try {
+      const session = await provider.create({ ...options, signal: task.signal });
+      try {
+        if (task.signal.aborted) return;
+        setAvailability('available');
+        const answer = await session.prompt(prompt, {
+          signal: task.signal,
+          responseConstraint,
+          omitResponseConstraintInput: true,
+        });
+        if (!task.signal.aborted) setStatus(accept(answer) ? 'idle' : 'failed');
+      } finally {
+        session.destroy();
+      }
+    } catch {
+      if (!task.signal.aborted) setStatus('failed');
+    } finally {
+      if (running.current === task) running.current = null;
+    }
+  }
+
+  if (!provider || availability === 'unavailable')
+    return <p className="text-muted-foreground">{m.feeds_ai_unavailable()}</p>;
+  if (!availability) return null;
+  const download = availability !== 'available';
+  return (
+    <div className="grid justify-items-start gap-1">
+      {download && <p className="text-muted-foreground">{m.feeds_ai_download_hint()}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {status === 'working' && <span role="status">{m.feeds_ai_running()}</span>}
+        <Button
+          type="button"
+          variant="outline"
+          className={button}
+          onClick={status === 'working' ? cancel : () => void suggest()}
+        >
+          {status === 'working' ? m.action_cancel() : download ? m.feeds_ai_download() : m.feeds_ai_run()}
+        </Button>
+      </div>
+      {status === 'failed' && (
+        <p role="alert" className="text-destructive">
+          {m.feeds_ai_failed()}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A new ticket also invalidates copied replies, on-device callbacks, quotes and approvals. */
+export function ModelExchange({
+  task,
+  constraint,
+  accept,
+  acceptHosted,
+}: {
+  task: InferenceTask;
+  constraint: object;
+  accept: (answer: string) => boolean;
+  acceptHosted?: (answer: string) => boolean;
+}) {
+  const prompt = inferencePrompt(task);
+  const feed = task.purpose === 'feed_tuning';
+  const [reply, setReply] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const preview = useRef<HTMLDetailsElement>(null);
+  const text = useRef<HTMLTextAreaElement>(null);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('manual');
+      if (preview.current) preview.current.open = true;
+      text.current?.focus();
+      text.current?.select();
+    }
+  }
+
+  return (
+    <div className="grid min-w-0 gap-3 text-sm wrap-anywhere">
+      <div className="grid min-w-0 gap-1">
+        <p className="font-semibold">{m.feeds_ai_title()}</p>
+        <p className="text-muted-foreground">{m.feeds_ai_privacy()}</p>
+        <details
+          ref={preview}
+          className="min-w-0"
+          onToggle={(event) => {
+            if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest' });
+          }}
+        >
+          <NativeDisclosureSummary className="py-1.5 font-medium text-primary">
+            {m.feeds_ai_preview()}
+          </NativeDisclosureSummary>
+          <Textarea
+            aria-label={m.feeds_ai_preview()}
+            className="max-h-48 font-mono"
+            ref={text}
+            value={prompt}
+            readOnly
+            spellCheck={false}
+          />
+        </details>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <Button type="button" className={button} onClick={() => void copy()}>
+            {m.feeds_ai_copy()}
+          </Button>
+          <a
+            href={feed ? '/agents/skills/rezics-feeds/SKILL.md' : '/agents/skills/rezics-reading/SKILL.md'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ui-touch-target inline-flex min-h-9 min-w-0 items-center gap-1 underline underline-offset-4"
+          >
+            {feed ? m.ai_exchange_agent_feed() : m.ai_exchange_agent_reading()}
+            <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+            <span className="sr-only"> {m.catalogue_context_new_tab()}</span>
+          </a>
+        </div>
+        {copyStatus === 'copied' && <span role="status">{m.feeds_ai_copied()}</span>}
+        {copyStatus === 'manual' && <span role="status">{m.feeds_ai_manual()}</span>}
+      </div>
+      <label className="grid min-w-0 gap-1">
+        {m.feeds_ai_paste()}
+        <Textarea
+          value={reply}
+          aria-invalid={invalid}
+          autoComplete="off"
+          spellCheck={false}
+          className="max-h-36 font-mono"
+          maxLength={replyLimit + 1}
+          onChange={(event) => {
+            setInvalid(false);
+            setReply(event.currentTarget.value);
+          }}
+        />
+      </label>
+      {invalid && (
+        <p role="alert" className="text-destructive">
+          {m.feeds_ai_invalid()}
+        </p>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        className={button + ' justify-self-start'}
+        disabled={!reply.trim()}
+        onClick={() => setInvalid(!accept(reply))}
+      >
+        {m.feeds_ai_apply()}
+      </Button>
+      <div className="min-w-0 border-t pt-3">
+        <BrowserAction prompt={prompt} accept={accept} responseConstraint={constraint} />
+      </div>
+      <HostedAction task={task} accept={acceptHosted ?? accept} />
+    </div>
+  );
+}

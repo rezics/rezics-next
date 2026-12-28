@@ -6,6 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./protocol": "./src/protocol.ts",
+    "./inference": "./src/inference.ts",
+    "./reading-choice": "./src/reading-choice.ts",
     "./account-sync": "./src/account-sync.ts",
     "./problem": "./src/problem.ts",
     "./entries": "./src/entries.ts",

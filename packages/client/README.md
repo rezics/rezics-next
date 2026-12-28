@@ -36,6 +36,12 @@ The CLI and MCP expose this projection under `error`. Private details and extens
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
 
+[Pick a book](../../docs/library/reading-choice.md) uses `@rezics/client/reading-choice`. Use
+`topics: ['reading']` to let a personal model interpret the request and inspect authorized
+evidence. The separate `@rezics/client/inference` client requires a host-reviewed
+[quote and exact approval](../../services/kernel/src/ai/README.md#calling-sequence).
+There is no model-callable spending tool.
+
 Use [the agent dispatcher](../../examples/agents/README.md) through `@rezics/client/agent` to offer
 a host-selected set of tools. It uses one viewer's typed Kernel client. The MCP host reads guides
 from the public site sources and exposes the same schemas as the CLI. Select `topics: ['feeds']`
