@@ -1,82 +1,14 @@
 import { Input } from '@rezics/ui/shadcn/input';
 import { TrackCheck } from './track-check';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
-import { loadMusicRelease } from './actions';
+import { searchPages, useListing, type Side } from './use-listing';
 import { musicReleaseReturnHref } from './navigation';
-import { currentPressing } from './pressing';
-import { align, appendListing, settled, startListing, trackMatches, type Entry, type Pressing } from './track-order';
+import { align, settled, trackMatcher, type Entry, type Pressing } from './track-order';
 
 type Visit = { album: string; locale: string; realm: string | undefined; threshold: number; returnTo: string };
-
-const searchPages = 5;
-
-function useListing(edition: Pressing, { album, locale, threshold }: Visit, query: string) {
-  const [list, setList] = useState(startListing);
-  const [request, setRequest] = useState<{ remaining: number; term: string } | 'failed' | 'ready'>({
-    remaining: 1,
-    term: '',
-  });
-  const state = typeof request === 'string' ? request : 'reading';
-  const [checked, check] = useState<Entry>();
-  const origin = useRef<HTMLButtonElement>(null);
-  const search = typeof request !== 'string' && request.term;
-  const cancelled = !!search && search !== query;
-
-  useEffect(() => {
-    if (typeof request === 'string') return;
-    if (cancelled) {
-      setRequest('ready');
-      return;
-    }
-    const controller = new AbortController();
-    const { signal } = controller;
-    const data = list.next ? { ...edition.address, cursor: list.next } : edition.address;
-    void loadMusicRelease({ data, signal }).then(
-      (page) => {
-        if (signal.aborted) return;
-        if (!page.ok && page.reason === 'unavailable') {
-          setRequest('failed');
-          return;
-        }
-        const next =
-          page.ok && currentPressing(page, data, edition.membership, album, threshold)
-            ? appendListing(list, page, threshold, locale)
-            : undefined;
-        if (!next) {
-          edition.retire();
-          return;
-        }
-        setList(next);
-        const more =
-          request.remaining > 1 &&
-          next.next &&
-          !next.limited &&
-          !next.entries.slice(list.entries.length).some((entry) => trackMatches(entry, request.term, locale));
-        setRequest(more ? { ...request, remaining: request.remaining - 1 } : 'ready');
-      },
-      () => {
-        if (!signal.aborted) setRequest('failed');
-      },
-    );
-    return () => controller.abort();
-  }, [album, edition, list, locale, request, threshold, cancelled]);
-  const find = query && state === 'ready';
-  return {
-    edition,
-    list,
-    state,
-    checked,
-    check,
-    origin,
-    find,
-    read: () => setRequest({ remaining: find ? searchPages : 1, term: find ? query : '' }),
-  };
-}
-
-type Side = ReturnType<typeof useListing>;
 
 function destination({ locale, realm, returnTo }: Visit, edition: Pressing, entry?: Entry) {
   const address = entry?.address ?? edition.address;
@@ -155,13 +87,28 @@ function SideHeading({ side, letter, visit }: { side: Side; letter: string; visi
   );
 }
 
-function Tracks({ entries, side, letter, visit }: { entries: Entry[]; side: Side; letter: string; visit: Visit }) {
+function Tracks({
+  entries,
+  side,
+  letter,
+  visit,
+  hits,
+}: {
+  entries: Entry[];
+  hits: Set<Entry> | undefined;
+  side: Side;
+  letter: string;
+  visit: Visit;
+}) {
   const { edition, checked, check, origin } = side;
   const o = { locale: visit.locale as never };
   return (
     <ul aria-label={edition.name} className="min-w-0">
       {entries.map((entry) => (
-        <li key={entry.statement} className="flex items-center gap-x-1">
+        <li
+          key={entry.statement}
+          className={hits?.has(entry) ? 'flex items-center gap-x-1 bg-muted' : 'flex items-center gap-x-1'}
+        >
           <a
             href={destination(visit, edition, entry)}
             aria-description={edition.name}
@@ -221,7 +168,8 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
   const groups = align(a.list.entries, b.list.entries);
   const complete = settled(a.list) && settled(b.list);
   const empty = complete && (!a.list.entries.length || !b.list.entries.length);
-  const matches = (entry: Entry) => !term || trackMatches(entry, term, locale);
+  const hits = term ? new Set([...a.list.entries, ...b.list.entries].filter(trackMatcher(term, locale))) : undefined;
+  const matches = (entry: Entry) => !hits || hits.has(entry);
   const visible = groups.filter(
     (group) => (!differences || group.changed) && (!term || group.left.some(matches) || group.right.some(matches)),
   );
@@ -247,9 +195,10 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
       />
     );
   };
-  const tracks = (side: Side, entries = side.list.entries) => (
+  const tracks = (side: Side, entries = side.list.entries, showHits = false) => (
     <Tracks
       entries={native && term ? entries.filter(matches) : entries}
+      hits={showHits ? hits : undefined}
       side={side}
       letter={side === a ? 'A' : 'B'}
       visit={props}
@@ -335,7 +284,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
             </p>
           )}
           {(a.checked || b.checked) && (
-            <>
+            <div className="scroll-mt-32 space-y-2" data-slot="track-checks">
               {a.checked && b.checked && (
                 <p role="status" className="font-medium">
                   {!a.checked.recording || !b.checked.recording
@@ -349,9 +298,9 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
                 <div className="min-w-0">{selection(a)}</div>
                 <div className="min-w-0">{selection(b)}</div>
               </div>
-            </>
+            </div>
           )}
-          <p className="text-muted-foreground">{m.music_disctrack_hint({}, o)}</p>
+          {!a.checked && !b.checked && <p className="text-muted-foreground">{m.music_disctrack_hint({}, o)}</p>}
           {native ? (
             <div className="grid gap-2 sm:grid-cols-2 sm:gap-6">
               {tracks(a)}
@@ -360,6 +309,7 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
           ) : (
             <ul className="divide-y divide-border">
               {visible.map((group) => {
+                const partialHit = !!hits && !(group.left.every(matches) && group.right.every(matches));
                 const item = group.left[0] ?? group.right[0]!;
                 const side = group.left.length ? 'A' : 'B';
                 const status = group.shared
@@ -385,8 +335,8 @@ export function TrackComparison(props: Visit & { first: Pressing; second: Pressi
                         .join(' · ')}
                     </p>
                     <div className="grid sm:grid-cols-2 sm:gap-6">
-                      {tracks(a, group.left)}
-                      {tracks(b, group.right)}
+                      {tracks(a, group.left, partialHit)}
+                      {tracks(b, group.right, partialHit)}
                     </div>
                   </li>
                 );

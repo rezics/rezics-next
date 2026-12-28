@@ -88,12 +88,15 @@ export function listingEntry(
 }
 
 // Only supplied values participate. Page and fallback row numbers are navigation aids.
-export function trackMatches(entry: Entry, query: string, locale: string) {
-  const fold = (value: string) => value.normalize('NFKC').toLocaleLowerCase(locale);
-  const text = fold([entry.named ? entry.title : '', entry.alternate, entry.placement].join(' '));
-  return fold(query.trim())
-    .split(/\s+/u)
-    .every((word) => text.includes(word));
+export function trackMatcher(query: string, locale: string) {
+  // Keep “Disc 2” together. A 2 in another field, or the 2 in 21, cannot supply it.
+  const fold = (value: string) =>
+    value.normalize('NFKC').toLocaleLowerCase(locale).trim().replace(/\d+/gu, ' $& ').replace(/\s+/gu, ' ');
+  const phrase = fold(query);
+  return (entry: Entry) =>
+    [entry.named ? entry.title : undefined, entry.alternate, entry.placement].some(
+      (value) => !!value && fold(value).includes(phrase),
+    );
 }
 
 // Keep a compact occurrence index. Source bodies and undisclosed targets never enter it.

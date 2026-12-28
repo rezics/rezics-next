@@ -47,6 +47,7 @@ function RecordingTime({ entry, locale }: { entry: Entry; locale: string }) {
     catalogue.digest !== releaseDigest ||
     releaseDigest !== entry.address.expectedDigest ||
     page.requestedReader !== (cacheReader ?? null) ||
+    page.requestedRealm !== realm ||
     page.context?.id !== entry.address.context ||
     body.subject.context !== entry.address.context ||
     body.subject.id !== entry.recording ||
@@ -139,7 +140,8 @@ export function TrackCheck({
   }, [changed, edition]);
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: 'start' });
+    heading.current?.closest('[data-slot=track-checks]')?.scrollIntoView({ block: 'start' });
+    heading.current?.scrollIntoView({ block: 'nearest' });
   }, []);
   if (changed) return null;
   return (
