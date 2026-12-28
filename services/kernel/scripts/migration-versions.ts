@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 const MIGRATION_HEADER_LIMIT_BYTES = 512;
 const DBMATE_UP_MARKER = /^-- migrate:up(?:[ \t]+transaction:(?:true|false))?[ \t]*\r?$/m;
@@ -70,7 +71,11 @@ export function validateMigrationVersions(migrationFiles: string[], now: Date, d
 
 /** The Account and Platform jobs stage only these explicitly selected Kernel files. */
 export function platformSharedMigrations(root: string): string[] {
-  const shared = readFileSync(resolve(root, '../platform/db/shared.txt'), 'utf8').trim().split('\n');
+  return parseSharedMigrations(readFileSync(resolve(root, '../platform/db/shared.txt'), 'utf8'));
+}
+
+export function parseSharedMigrations(contents: string): string[] {
+  const shared = contents.trim().split('\n');
   const versions = new Set<string>();
   for (const path of shared) {
     const match = /^(?:(?:access|application_data)\/)?migrations\/(\d+)_[a-z0-9_]+\.sql$/.exec(path);
@@ -80,23 +85,37 @@ export function platformSharedMigrations(root: string): string[] {
   return shared;
 }
 
-/** Count each file once. The compiler combines Main and Auth, and Platform reuses selected Main files. */
-export function validateKernelMigrationVersions(kernelDirectory: string, now: Date): void {
+/** Exact SQL inputs, independent of checkout location. Derived database caches also bind the image. */
+export function migrationFingerprint(files: readonly string[], root: string, image?: string): string {
+  const hash = createHash('sha256');
+  if (image !== undefined) hash.update(image).update('\0');
+  for (const file of [...files].sort()) {
+    const path = resolve(root, file);
+    hash.update(relative(root, path).split(sep).join('/')).update('\0').update(readFileSync(path)).update('\0');
+  }
+  return hash.digest('hex');
+}
+
+/** Validate each file once. The compiler combines Main and Auth, and Platform reuses selected Main files. */
+export function validateKernelMigrationVersions(kernelDirectory: string, now: Date) {
   const scan = (pattern: string) => new Bun.Glob(pattern).scanSync({ cwd: kernelDirectory });
   const main = new Set(scan('db/**/migrations/*.sql'));
-  if (existsSync(resolve(kernelDirectory, '../platform/db'))) {
-    for (const path of platformSharedMigrations(kernelDirectory)) {
-      if (!main.has(`db/${path}`)) throw new Error(`Missing shared Platform migration: db/${path}`);
-    }
+  const auth = [...scan('../auth/db/migrations/*.sql')];
+  const platform = [...scan('../platform/db/migrations/*.sql')];
+  const shared = existsSync(resolve(kernelDirectory, '../platform/db'))
+    ? platformSharedMigrations(kernelDirectory).map((path) => `db/${path}`)
+    : [];
+  for (const path of shared) {
+    if (!main.has(path)) throw new Error(`Missing shared Platform migration: ${path}`);
   }
-  validateMigrationVersions(
-    [...main, ...scan('../auth/db/migrations/*.sql'), ...scan('../platform/db/migrations/*.sql')],
-    now,
-    kernelDirectory,
-  );
+  validateMigrationVersions([...main, ...auth, ...platform], now, kernelDirectory);
+  return { Main: [...main], Platform: [...shared, ...platform], Auth: auth };
 }
 
 if (import.meta.main) {
-  validateKernelMigrationVersions(kernelDirectory, new Date());
+  const stores = validateKernelMigrationVersions(kernelDirectory, new Date());
   console.log('Main, Platform and Auth migration versions and up markers passed');
+  for (const [store, files] of Object.entries(stores)) {
+    console.log(`${store} migrations=${files.length} inputs-sha256=${migrationFingerprint(files, kernelDirectory)}`);
+  }
 }

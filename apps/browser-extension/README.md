@@ -1,87 +1,74 @@
 # REZICS Connect
 
-Start with [installation and use](../../docs/browser.md). The side panel and workspace share a build.
-Only the panel can request capture. The extension background records a short-lived menu intent for
-the invoking window. It never reads the page or stores a transcript. See [Scripts](../browser-scripts/README.md)
-for the independently installed user script manager.
+[Install Connect](../../docs/browser.md). Panel and workspace share a build. Only the panel
+requests capture. Background keeps a brief menu intent per invoking window without page reads or
+transcripts. Install [Scripts](../browser-scripts/README.md) separately.
 
 ## Storybook
 
-Run `task storybook:browser` from the repository root and open the
-[REZICS Browser guide](http://127.0.0.1:6011/?path=/docs/overview--docs). The [Web manager](../web/.storybook/README.md)
-also lists this catalogue under **REZICS Browser**. Standalone links use local story IDs. Web adds
-`browser_` to the same IDs. The published catalogue lives at `/browser/`.
+Run `task storybook:browser` at the root. The [guide](http://127.0.0.1:6011/?path=/docs/overview--docs)
+uses local IDs. In the [Web manager](../web/.storybook/README.md) open **REZICS Browser** with
+`browser_` prefixed IDs. Published path `/browser/`. Set width and theme in the toolbar.
 
-- **Workspace → New tab** starts at the [Research desk](http://127.0.0.1:6011/?path=/story/workspace-new-tab--research-desk)
-  in the [Browser shell](../browser/src/workspace/Workspace.tsx). Switch between Coastal archive and Personal.
-  Try a [split view](http://127.0.0.1:6011/?path=/story/workspace-layouts--coastal-survey),
-  [relink a moved file](http://127.0.0.1:6011/?path=/story/workspace-local-links--moved-file) or
-  [reconnect to a server](http://127.0.0.1:6011/?path=/story/workspace-remote-servers--saved-destination).
-  Review [agent requests](http://127.0.0.1:6011/?path=/story/workspace-agents--concurrent-requests)
-  or collect sources in a [research note](http://127.0.0.1:6011/?path=/story/workspace-knowledge--research-notes).
-  The [personal window](http://127.0.0.1:6011/?path=/story/workspace-new-tab--personal-window) shows Vault handoffs.
-  The Vault catalogue covers unlocking and editing credentials.
-- **Connect** starts with [saved conversations](http://127.0.0.1:6011/?path=/story/connect-side-panel--saved-conversations).
-  Try a selection request, open the workspace, import a sample archive, inspect a branch or preview a handoff.
-  Choose 320, 390 or 480 pixels for the side panel and 1280 or 1440 pixels for the workspace.
-  In the [clip library](http://127.0.0.1:6011/?path=/story/connect-web-clipper--library-tab),
-  open Harbor clocks and compare its two sources. In
-  [Read later](http://127.0.0.1:6011/?path=/story/connect-web-clipper--read-later),
-  switch to Read later, resume the sound walk and open a passage file from another device.
-  In [Interrupted reading](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-reading),
-  finish the draft at character 375, return to 446 and try Find passage on the changed Wikipedia example.
-  In [Highlights](http://127.0.0.1:6011/?path=/story/connect-web-clipper--highlights),
-  find the evening recording, mark the other take in part two and choose which words to copy. In
-  [Corrected page](http://127.0.0.1:6011/?path=/story/connect-web-clipper--corrected-page),
-  open the June Harbor survey and compare it with the marked May survey.
-  Choose the evening occurrence of the repeated sentence. In
-  [Interrupted review](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-review),
-  choose Sets and open Pier survey. Retry, remove the missing clip and copy without clipboard access.
-- **Scripts** opens the [manager](http://127.0.0.1:6011/?path=/story/scripts-manager--catalogue).
-  Compare releases, limit access to selected hosts, inspect a failed registration or edit a draft.
-- **Website integration** pairs a local article or store page with the clipper. Select text, change the site
-  template, find a quotation or compare editions. The user script examples mount the SDK controls with fixed
-  callbacks on the same sample article.
+- **Workspace**. Switch Coastal archive to Personal at the [Research desk](http://127.0.0.1:6011/?path=/story/workspace-new-tab--research-desk).
+  Try [split view](http://127.0.0.1:6011/?path=/story/workspace-layouts--coastal-survey),
+  [relink](http://127.0.0.1:6011/?path=/story/workspace-local-links--moved-file),
+  [reconnect](http://127.0.0.1:6011/?path=/story/workspace-remote-servers--saved-destination),
+  [agent requests](http://127.0.0.1:6011/?path=/story/workspace-agents--concurrent-requests),
+  [research notes](http://127.0.0.1:6011/?path=/story/workspace-knowledge--research-notes) and
+  [Vault handoff](http://127.0.0.1:6011/?path=/story/workspace-new-tab--personal-window). Unlock and edit in Vault.
+- **Connect**. Use a 320, 390 or 480 px panel and 1280 or 1440 px workspace. In
+  [saved conversations](http://127.0.0.1:6011/?path=/story/connect-side-panel--saved-conversations)
+  request a selection, import an archive, inspect a branch and preview a handoff.
+  Compare both Harbor clocks sources in the [library](http://127.0.0.1:6011/?path=/story/connect-web-clipper--library-tab).
+  [Read later](http://127.0.0.1:6011/?path=/story/connect-web-clipper--read-later)
+  resumes the sound walk and opens a passage from another device.
+  [Interrupted reading](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-reading)
+  covers drafting at 375, returning to 446 and locating a passage on changed Wikipedia.
+  In [Highlights](http://127.0.0.1:6011/?path=/story/connect-web-clipper--highlights)
+  find the evening recording, mark the other take in part two and copy selected words.
+  [Corrected page](http://127.0.0.1:6011/?path=/story/connect-web-clipper--corrected-page)
+  compares June Harbor with May. Pick the evening repetition.
+  In [Interrupted review](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-review)
+  retry Sets → Pier survey, remove the missing clip and copy without clipboard access.
+- **[Scripts](http://127.0.0.1:6011/?path=/story/scripts-manager--catalogue)**. Compare releases,
+  restrict hosts, inspect a failed registration or edit a draft.
+- **Website integration**. Select text, change templates, find quotes and compare editions on
+  sample pages. Script examples use fixed SDK callbacks on the same article.
 
-Use fictional inputs. Reload to reset each in-memory device. Tabs, files, connections and agent requests
-are simulated. External actions send nothing, request no Chrome permissions and run no user scripts.
-The toolbar sets theme and width. Connect uses English. Reading inbox actions, filters and Fic link review also follow
-the browser language for Chinese (Simplified and Traditional), Japanese, Korean, German, French and Spanish.
+Use fictional data. Reload resets simulated devices, tabs, files, connections and agent requests.
+No Chrome grants, external sends or script execution. Connect uses English. Inbox actions, filters
+and Fic review also follow Simplified or Traditional Chinese, Japanese, Korean, German, French and Spanish.
 
-Use the installed [Workspace](../browser/src/workspace/Workspace.tsx), [Connect shell](src/connect.tsx)
-and [Scripts manager](../browser-scripts/src/scripts-manager.tsx). Inject host operations through their
-service interfaces. Keep sample devices in [Workspace and Connect stories](src/stories/)
-and [Scripts stories](../browser-scripts/src/stories/).
-Use the [catalogue config](.storybook/main.ts) for review and the extension manifests for packaging.
-Check actual browser grants, workers, isolated worlds and external handoffs with the installed clients.
+Inject host services into the installed [Workspace](../browser/src/workspace/Workspace.tsx),
+[Connect](src/connect.tsx) and [Scripts](../browser-scripts/src/scripts-manager.tsx) shells.
+Keep samples in [Workspace and Connect](src/stories/) or [Scripts stories](../browser-scripts/src/stories/).
+Review with the [catalogue](.storybook/main.ts). Package with manifests. Check grants,
+workers, isolated worlds and handoffs on installed clients.
 
 ## Panel and library design
 
-Use the shared [Neutral theme and control sizes](../../packages/ui/README.md#control-sizes).
-Show the active view and focus separately. Leave room for source and words to distinguish
-same-title clips. The library tab adds a sets rail and keeps the queue and reading position.
-Scope preview styles to Connect to preserve page typography and highlights.
+Use [Neutral controls](../../packages/ui/README.md#control-sizes). Separate focus from active view.
+Distinguish same-title clips by source and excerpt. The library adds a sets rail and retains queue
+and reading position. Scope previews to Connect to preserve typography and highlights.
 
-[Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper) offers
+[Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper) supports
 [capture choices](https://obsidian.md/help/web-clipper/capture) and
-[highlights alone](https://obsidian.md/help/web-clipper/highlight). In Connect, request a page
-read explicitly. Separate the passage from context before saving. Following the
-[Zotero batch study](../../docs/research/product-visits/markorder.md#two-ways-to-gather-evidence),
-keep reviewed order and distinguish repeated words by their source positions.
+[highlights alone](https://obsidian.md/help/web-clipper/highlight). Request page reads explicitly.
+Separate passage and context. Keep [reviewed order](../../docs/research/product-visits/markorder.md#two-ways-to-gather-evidence)
+and distinguish repeated words by position.
 
-In [Account clips](http://127.0.0.1:6011/?path=/story/connect-account-clips--reading-across-devices)
-find the evening recording. [Account editions](src/capture/account-clip.ts) use the shared
-`connect-library` companion. [Review](src/capture/account-transfer.tsx) rechecks selected
-device copies before projecting text. [Edits](src/capture/account-library.tsx) require the
-same owner and exact previous value. See [what travels](../../docs/products/applications/connect.md#read-a-clip-on-another-device).
+Find the evening recording in [Account clips](http://127.0.0.1:6011/?path=/story/connect-account-clips--reading-across-devices).
+[Account editions](src/capture/account-clip.ts) use `connect-library`. [Review](src/capture/account-transfer.tsx)
+rechecks device copies before [transfer](../../docs/products/applications/connect.md#read-a-clip-on-another-device).
+[Edits](src/capture/account-library.tsx) require the same owner and exact prior value.
 
 ## Working with a selection
 
-In [Conversations](src/library.tsx), **Select all** spans pages. **Manage** reviews saves,
-exports and removals. **Compare** takes two records. In the [device library](src/capture/list.tsx),
-**Select page** adds that page to an ordered set of up to 32 clips. **Review** opens the set.
-Filters keep both selections. Keep the selection bar above its rows and the set directory usable.
-**Clear** focuses the conversations heading or clip search.
+[Conversations](src/library.tsx) **Select all** spans pages. **Manage** covers saves, exports and
+removals. **Compare** takes two. In the [device library](src/capture/list.tsx), **Select page**
+appends to an ordered set of up to 32 clips. **Review** opens it. Preserve selections through filters.
+Keep the selection bar above rows and sets accessible. **Clear** focuses the heading or clip search.
 
 ## Ownership
 
@@ -106,31 +93,22 @@ path, return a stable identifier and cover a lookalike host. A candidate is alwa
 ## Take a story link to Fic
 
 Follow the [reader steps](../../docs/products/applications/connect.md#take-a-story-link-to-fic)
-in the [side panel](http://127.0.0.1:6011/?path=/story/connect-fic-link--review).
-Choose **Link for Fic** and compare the download receipt with the Web address.
-In [Changed address](http://127.0.0.1:6011/?path=/story/connect-fic-link--changed-address)
-the source moves from chapter eight to nine. In **Same Link In Another Tab**
-only the tab changes. Both require a new review.
+in the [panel](http://127.0.0.1:6011/?path=/story/connect-fic-link--review).
+Compare the **Link for Fic** receipt with the Web address.
+[Changed address](http://127.0.0.1:6011/?path=/story/connect-fic-link--changed-address)
+moves from chapter eight to nine. **Same Link In Another Tab** changes only the tab. Review both again.
 
-The side panel asks the existing `activeTab` grant for one tab on the
-reader’s command. [`ficTab`](src/capture/browser.ts) admits the raw address
-through `ficSourceLink` and Connect’s source exclusions. Keep the normalized
-address, window and tab together in memory. Never invoke the page reader,
-strip parameters, inspect a title, contact a site or keep a clip for this action.
+On request [`ficTab`](src/capture/browser.ts) uses `activeTab` once. Check the raw address
+(up to 2,048 characters) with `ficSourceLink` and Connect exclusions. Retain normalized address,
+window and tab in memory. Never read the page or title, strip parameters, contact sites or save a clip.
 
-On **Download link file** read the active tab again. Reject a change of window,
-tab or address, a pending navigation or loss of access. Leaving the review
-retires pending work. Serialize only [`ficLinkFile`](../../packages/operations/src/fic-source.ts)
-to the existing local JSON download host. Its `rezics-fic-link-v1` record
-has just a format and source. Each check examines one address of at most
-2,048 characters. Work and memory scale with that bounded address.
-Requesting a download gives no receipt for a completed browser write.
+**Download link file** rechecks the tab. Reject changes to window, tab or address, pending navigation
+and lost access. Cancel pending work on exit. Download only [`ficLinkFile`](../../packages/operations/src/fic-source.ts)
+via local JSON. The `rezics-fic-link-v1` record holds format and source. A request cannot confirm a disk write.
 
-**Open Fic import** uses the configured Web origin, a supported locale and
-`/collections?view=fic&task=transfer`. Opening that address cannot select a file.
-The reader chooses the download in Fic for a separate review and save.
-There is no extension store write, new host grant or background listener.
-The file survives closing Connect and must be removed independently.
+**Open Fic import** opens `/collections?view=fic&task=transfer` at the configured Web origin and supported
+locale. The reader selects, reviews and saves the file separately. No extension storage, new grant or
+background listener. Closing Connect leaves the file for manual removal.
 
 ## Local clip library
 
