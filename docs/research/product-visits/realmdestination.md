@@ -17,7 +17,7 @@ one took an author with a draft to a confirmation that repeated only the name.
 Keep the book, publication place and cited score separate. Compare the names in
 the [current window](../../../apps/web/src/community/realm-place.ts). Where names
 coincide, keep the address or a distinguishing reference beside the choice. Keep
-that reference through the [draft decision](../../../apps/web/src/subject/write-review.tsx).
+that reference through the [draft decision](../../../apps/web/src/threads/write-review.tsx).
 Only the current posting read supplies the destination's visibility. A failed read
 can be retried or dismissed. A successful one allows the writer to decide whether
 to carry a browser copy to that destination. A private score still needs an explicit

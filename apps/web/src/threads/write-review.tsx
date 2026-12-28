@@ -3,9 +3,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { ReviewCopyResult, ReviewWriting } from '../threads/contract/review-writing';
-import { ExistingReviewNotice } from '../threads/write-prompts';
-import { readReviewDestination } from '../threads/review-destination-read';
+import type { ReviewCopyResult, ReviewWriting } from './contract/review-writing';
+import { ExistingReviewNotice } from './write-prompts';
+import { readReviewDestination } from './review-destination-read';
 import { readMyRealmsPageForReview } from '../community/my-realms-actions';
 import { findJoinedRealm } from '../community/joined-realm-actions';
 import { JoinedRealmLookup, type JoinedRealmLookupProps } from '../community/joined-realm-lookup';
@@ -23,7 +23,7 @@ import {
   reviewEntryVisitIsCurrent,
   useWriteReviewVisit,
 } from './write-review-lifetime';
-import { sameReviewReader } from './review-reader';
+import { sameReviewReader } from '../subject/review-reader';
 
 type RealmReadState = { pages: CursorPage[] } & (
   | { state: 'idle' | 'loading' }
@@ -150,10 +150,10 @@ function WriteReviewVisitView({
       const { subjectId } = visit.target;
       const reader = visit.snapshot.subject;
       if (!reader) throw new Error('Missing reviewer');
-      const page = await readReviewDestination(
-        { expectedReaderSubject: reader, subjectId, placeId: destination.id },
-        ticket.controller.signal,
-      );
+      const page = await readReviewDestination({
+        data: { expectedReaderSubject: reader, subjectId, placeId: destination.id, kind: 'review' },
+        signal: ticket.controller.signal,
+      });
       if (!reviewEntryReadIsCurrent(ticket)) return;
       if (
         page.readerSubject !== reader ||

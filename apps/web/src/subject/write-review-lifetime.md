@@ -23,7 +23,7 @@ restores focus to Change destination without navigating.
 The initial link opens the place admitted by the review list.
 When the author picks a different place, the composer requests publication advice for just that place,
 the current reader, work and review kind. The same visit ticket fences this read. On refusal keep the
-editor and allow Retry or Stay. On success, discard the prepared command key. An author with writing
+editor and allow Retry or Stay. Only the route prepares a command key. An author with writing
 can explicitly [save a browser copy](../threads/authoring.md#writing-a-work-review) for that place.
 Changing to Global or another Realm uses the router so the current draft can block departure.
 The composer checks current publication advice before exposing the form.

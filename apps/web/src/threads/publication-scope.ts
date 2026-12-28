@@ -1,5 +1,8 @@
 export type PublicationScope = { placeId: string };
 export type SubjectPublicationScope = PublicationScope & { subjectId: string };
+export type SubjectPublicationPlace =
+  | { kind: 'global'; id: string }
+  | { kind: 'realm'; id: string; title: string; headRevisionId?: string; visibility: 'public' | 'protected' };
 export type OpeningClassification = { policyRevision: number; choices: string[] };
 
 export const discussionSubjectLimit = 128;

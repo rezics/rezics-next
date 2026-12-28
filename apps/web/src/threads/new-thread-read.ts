@@ -3,14 +3,13 @@ import type { KernelClient } from '@rezics/client';
 import { notFound } from '@tanstack/react-router';
 import { confirmedRealmAddress } from '../community/realm-address-read';
 import { readReadingSchedule, type DiscussionMeeting, type ScheduledEdition } from '../community/reading-schedule';
-import { isRecord } from '../features/pages/shared';
-import { boardCommunitySource, type CommunityPresentation } from './board-community-source';
-import { composedCommunityRegion, type CommunityDisplayContext } from '../features/pages/subject-community';
+import { readSubjectPublicationEntry } from '../features/pages/subject-publication-entry';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { boardCommunitySource, type CommunityPresentation } from './board-community-source';
 import { readThreadSubjects, type ThreadSubject } from './subjects';
 import { ownWorkReviews, type OwnWorkReview } from './own-work-reviews';
-import type { SubjectPublicationScope } from './publication-scope';
+import { isPublicationScopeId, type SubjectPublicationPlace, type SubjectPublicationScope } from './publication-scope';
 
 export type SubjectPublicationInput = SubjectPublicationScope & {
   kind: 'discussion' | 'review' | 'question';
@@ -46,9 +45,47 @@ export type SubjectPublicationPageResult = {
   subject: Pick<ThreadSubject, 'id' | 'type' | 'label' | 'labels'> & {
     artwork?: Pick<ThreadSubject, 'id' | 'cover' | 'types'>;
   };
-  place: CommunityDisplayContext['place'];
+  place: SubjectPublicationPlace;
   existingReview?: OwnWorkReview;
 };
+
+type NewThreadPageInput = { id: string; expectedReaderSubject: string };
+export function validateNewThreadPageInput(input: unknown): NewThreadPageInput {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    !('id' in input) ||
+    typeof input.id !== 'string' ||
+    input.id.length > 128 ||
+    !('expectedReaderSubject' in input) ||
+    typeof input.expectedReaderSubject !== 'string' ||
+    input.expectedReaderSubject.length === 0 ||
+    input.expectedReaderSubject.length > 128
+  )
+    throw notFound();
+  return { id: input.id, expectedReaderSubject: input.expectedReaderSubject };
+}
+
+export function validateSubjectPublicationInput(input: SubjectPublicationInput) {
+  if (
+    !input ||
+    !isPublicationScopeId(input.placeId) ||
+    (input.kind !== 'discussion' && input.kind !== 'review' && input.kind !== 'question') ||
+    !isPublicationScopeId(input.subjectId) ||
+    'audienceId' in input
+  )
+    throw notFound();
+  const reader = validateNewThreadPageInput({
+    id: input.placeId,
+    expectedReaderSubject: input.expectedReaderSubject,
+  });
+  return {
+    placeId: input.placeId,
+    subjectId: input.subjectId,
+    kind: input.kind,
+    expectedReaderSubject: reader.expectedReaderSubject,
+  };
+}
 
 async function prepareThreadReader(request: Request, sessionEnv: Partial<SessionEnv>, expectedReaderSubject: string) {
   await prepareSession(request, sessionEnv);
@@ -59,44 +96,22 @@ async function prepareThreadReader(request: Request, sessionEnv: Partial<Session
   return { authorization, readerSubject };
 }
 
-export async function loadSubjectPublicationPage(
+async function readSubjectPublication(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   input: SubjectPublicationInput,
-): Promise<SubjectPublicationPageResult> {
+  purpose: 'compose' | 'review-copy',
+) {
   const { authorization, readerSubject } = await prepareThreadReader(request, sessionEnv, input.expectedReaderSubject);
   const { placeId, subjectId } = input;
   const kind = input.kind === 'question' ? 'discussion' : input.kind;
-  const source = await client.subjects({ id: input.subjectId }).threads.get({
-    query: { place: placeId, kind, limit: '1' },
-    headers: { authorization },
-  });
-  const evidence: unknown = source.data?.entry;
-  const region = composedCommunityRegion(
-    { status: source.status, body: source.data },
-    { kind: 'subjectThreads', id: subjectId, place: placeId, threadKind: kind, limit: 1 },
-    true,
-  );
-  if (
-    region.state !== 'ready' ||
-    region.entry?.state !== 'current' ||
-    region.entry.action !== 'allowed' ||
-    !isRecord(evidence)
-  )
-    throw notFound();
-  const place = region.context.place;
-  const realmId = place.kind === 'realm' ? place.id : null;
-  const purpose = kind === 'review' ? 'reviews' : 'discussion';
-  const presentation = region.entry.policy;
-  const sourcePresentation = evidence.policy;
-  if (!presentation || !isRecord(sourcePresentation)) throw notFound();
-  const sourceCommunity = { realmId, community: sourcePresentation.community };
-  const community = boardCommunitySource(sourceCommunity);
+  const entry = await readSubjectPublicationEntry(client, authorization, { subjectId, placeId, kind });
+  if (!entry) throw notFound();
   // Only the admitted work can supply a localized title and cover. Its public read grants no authority.
   // A failed hint cannot deny an admitted writer. A concurrent publication still resolves through create's conflict.
   const [[work], existingReview] = await Promise.all([
-    kind === 'review' ? readThreadSubjects(client, [subjectId]) : [],
+    kind === 'review' && purpose === 'compose' ? readThreadSubjects(client, [subjectId]) : [],
     kind === 'review'
       ? ownWorkReviews(client, authorization, readerSubject, subjectId, request.signal, { placeId })
           .then((page) => page.rows[0])
@@ -104,32 +119,62 @@ export async function loadSubjectPublicationPage(
       : undefined,
   ]);
   request.signal.throwIfAborted();
+  const publication: SubjectPublicationPageResult['publication'] =
+    input.kind === 'question'
+      ? { placeId, subjectId, kind: 'discussion', question: true }
+      : { placeId, subjectId, kind };
+  return {
+    entry,
+    work,
+    advice: {
+      readerSubject,
+      publication,
+      place: entry.context.place,
+      ...(existingReview ? { existingReview } : {}),
+    },
+  };
+}
+
+/** Changing place needs current advice and conflicts. Only the receiving route prepares a command. */
+export async function loadReviewDestination(
+  client: KernelClient,
+  request: Request,
+  sessionEnv: Partial<SessionEnv>,
+  input: SubjectPublicationInput & { kind: 'review' },
+) {
+  const { advice } = await readSubjectPublication(client, request, sessionEnv, input, 'review-copy');
+  return advice;
+}
+
+export async function loadSubjectPublicationPage(
+  client: KernelClient,
+  request: Request,
+  sessionEnv: Partial<SessionEnv>,
+  input: SubjectPublicationInput,
+): Promise<SubjectPublicationPageResult> {
+  const { entry, work, advice } = await readSubjectPublication(client, request, sessionEnv, input, 'compose');
+  const { place } = advice;
+  const { subjectId } = input;
   return {
     destination: {
       id: place.id,
-      realmId,
+      realmId: place.kind === 'realm' ? place.id : null,
       ...(place.kind === 'realm' ? { visibility: place.visibility } : {}),
-      title: presentation.title,
-      purpose,
-      community: place.kind === 'realm' && community?.state === 'available' ? community.value : null,
+      title: entry.title,
+      purpose: advice.publication.kind === 'review' ? 'reviews' : 'discussion',
+      community: entry.community,
     },
     idempotencyKey: crypto.randomUUID(),
-    readerSubject,
-    publication:
-      input.kind === 'question'
-        ? { placeId, subjectId, kind: 'discussion', question: true }
-        : { placeId, subjectId, kind },
+    ...advice,
     subject: {
-      id: region.context.subjectId,
-      label: region.context.subjectLabel,
+      id: entry.context.subjectId,
+      label: entry.context.subjectLabel,
       labels: work?.id === subjectId ? work.labels : {},
       ...(work?.id === subjectId && work.type ? { type: work.type } : {}),
       ...(work?.id === subjectId && work.cover
         ? { artwork: { id: work.id, cover: work.cover, types: work.types } }
         : {}),
     },
-    place,
-    ...(existingReview ? { existingReview } : {}),
   };
 }
 

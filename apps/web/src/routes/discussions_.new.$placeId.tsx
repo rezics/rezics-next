@@ -10,7 +10,7 @@ import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { admittedPublicationReturn, publicationReturnForPlace } from '../threads/publication-return';
 import { isPublicationScopeId } from '../threads/publication-scope';
-import { readDiscussionPublicationPage } from '../threads/reads';
+import { readDiscussionPublicationPage } from '../threads/new-thread-page';
 import { loadAdmittedThreadComposer, NewThreadComposition } from '../threads/new-thread-composition';
 
 type DiscussionSearch = { returnTo?: string; meeting?: string | null; bookPoll?: 'next' };

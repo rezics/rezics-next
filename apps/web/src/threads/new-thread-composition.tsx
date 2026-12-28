@@ -40,7 +40,7 @@ import { WrittenRating } from './own-rating-reviews';
 import { LocalWritingPreview } from './local-writing-draft-controls';
 import { ResourceIdentifier } from '../resource-identifier';
 import { realmReference } from '../community/realm-place';
-import { ReviewDestination } from '../subject/write-review';
+import { ReviewDestination } from './write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination, SubjectPublicationPageResult } from './new-thread-read';
 import { PublicRealmQuestions, RelatedDiscussions } from './new-thread-related';

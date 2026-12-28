@@ -12,7 +12,7 @@ import { NotFoundPage } from '../../shell/route-state';
 import { subjectViewHref } from '../../subject/subject-href';
 import { admittedPublicationReturn, publicationReturnForPlace } from '../../threads/publication-return';
 import { subjectTitle } from '../../threads/subjects';
-import { readSubjectPublicationPage } from '../../threads/reads';
+import { readSubjectPublicationPage } from '../../threads/new-thread-page';
 import { loadAdmittedThreadComposer, NewThreadComposition } from '../../threads/new-thread-composition';
 
 export const Route = createFileRoute('/subjects/$id_/publish/$placeId/$kind')({

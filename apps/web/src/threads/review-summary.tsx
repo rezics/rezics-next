@@ -2,7 +2,6 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
-import type { CommunityDisplayContext } from '../features/pages/subject-community';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
@@ -11,7 +10,7 @@ import { ExactRevisionCaller, readExactRevisionVisit, type ExactRevisionVisit } 
 import { readExactRevision } from './exact-revision-read';
 import { RevisionArticle } from './exact-revision-view';
 import { historicalReaderSource } from './historical-reader-provenance';
-import { isPublicationScopeId, type SubjectPublicationScope } from './publication-scope';
+import { isPublicationScopeId, type SubjectPublicationPlace, type SubjectPublicationScope } from './publication-scope';
 import {
   readReviewSummary,
   changeReviewSummary,
@@ -20,7 +19,11 @@ import {
 } from './review-summary-actions';
 import { SubjectPostArticle } from './subject-post-article';
 
-type Props = { context: CommunityDisplayContext; headingLevel: 2 | 3; onSettled: () => void };
+type Props = {
+  context: { subjectId: string; place: SubjectPublicationPlace };
+  headingLevel: 2 | 3;
+  onSettled: () => void;
+};
 type Scope = SubjectPublicationScope & { viewerId: string | null };
 type Loaded = { selection: SummarySelection; visit?: ExactRevisionVisit };
 type Candidate = { postId: string; threadId?: string } | { threadId: string };

@@ -16,6 +16,7 @@ import type { Count } from '../count';
 import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { conversationActivity, threadActivity } from '../../threads/activity';
+import type { SubjectPublicationPlace } from '../../threads/publication-scope';
 import type { ReactionKind } from '../../threads/reaction-request';
 import { GLOBAL } from './subject-ratings';
 import { activeRealmQuestion } from '../../ratings/work-sources-config';
@@ -53,9 +54,7 @@ export type CommunityDisplayContext = {
   subjectId: string;
   subjectLabel: string | null;
   source?: NativeCommunityPage['context']['subject']['source'];
-  place:
-    | { kind: 'global'; id: string }
-    | { kind: 'realm'; id: string; title: string; headRevisionId?: string; visibility: 'public' | 'protected' };
+  place: SubjectPublicationPlace;
 };
 export type CommunityReactionFreshness = { epoch: number; position: string } | null;
 export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'authorId' | 'boardId' | 'createdAt'> & {

@@ -1,7 +1,7 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { sessionQuery } from '../session/query';
-import { fingerprintReviewCsrf, type ReviewReaderExpectation } from './review-reader';
+import { fingerprintReviewCsrf, type ReviewReaderExpectation } from '../subject/review-reader';
 
 type SessionRecord = { state?: unknown; subject?: unknown; csrfToken?: unknown };
 type SessionSnapshot = {

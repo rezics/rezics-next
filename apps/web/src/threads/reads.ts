@@ -3,7 +3,6 @@ import { createServerFn } from '@tanstack/react-start';
 import { notFound } from '@tanstack/react-router';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { isReadingMeetingId } from '../community/reading-schedule';
 import type { VerificationConfig } from '../report/contract/contribution-actions';
 import { reportVerificationConfig } from '../report/verification-config';
 import { readReportQueueTargets } from '../moderation/community/admission';
@@ -17,12 +16,6 @@ import { loadThreadPageWithAuthors } from '../identity/page-loaders';
 import type { ThreadPost, ThreadSlugRedirect } from './thread-page';
 import { readAuthorRevisionVotes, readRevisionSubjects, type RevisionVotes } from './revision-provenance';
 import { loadPostHistoryPage, type PostHistoryReadData } from './post-history-read';
-import {
-  loadDiscussionPublicationPage,
-  loadSubjectPublicationPage,
-  type SubjectPublicationInput,
-  type SubjectPublicationPageResult,
-} from './new-thread-read';
 import { isPublicationScopeId } from './publication-scope';
 import { loadReplyParent, validateReplyParentInput } from './reply-parent-read';
 import {
@@ -97,70 +90,6 @@ function validatePageInput(input: unknown): PageInput {
       : {}),
   };
 }
-
-type NewThreadPageInput = { id: string; expectedReaderSubject: string };
-function validateNewThreadPageInput(input: unknown): NewThreadPageInput {
-  if (
-    !input ||
-    typeof input !== 'object' ||
-    !('id' in input) ||
-    typeof input.id !== 'string' ||
-    input.id.length > 128 ||
-    !('expectedReaderSubject' in input) ||
-    typeof input.expectedReaderSubject !== 'string' ||
-    input.expectedReaderSubject.length === 0 ||
-    input.expectedReaderSubject.length > 128
-  )
-    throw notFound();
-  return { id: input.id, expectedReaderSubject: input.expectedReaderSubject };
-}
-
-export const readDiscussionPublicationPage = createServerFn({ method: 'GET' })
-  .validator((input: { placeId: string; expectedReaderSubject: string; meetingId?: string; bookPoll?: 'next' }) => {
-    if (!input || !isPublicationScopeId(input.placeId)) throw notFound();
-    if (input.meetingId !== undefined && !isReadingMeetingId(input.meetingId)) throw notFound();
-    if (input.bookPoll !== undefined && (input.bookPoll !== 'next' || input.meetingId !== undefined)) throw notFound();
-    const reader = validateNewThreadPageInput({
-      id: input.placeId,
-      expectedReaderSubject: input.expectedReaderSubject,
-    });
-    return {
-      placeId: input.placeId,
-      expectedReaderSubject: reader.expectedReaderSubject,
-      ...(input.meetingId ? { meetingId: input.meetingId } : {}),
-      ...(input.bookPoll ? { bookPoll: input.bookPoll } : {}),
-    };
-  })
-  .handler(({ data }) => {
-    setResponseHeader('cache-control', 'private, no-store');
-    return loadDiscussionPublicationPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
-  });
-
-export const readSubjectPublicationPage = createServerFn({ method: 'GET' })
-  .validator((input: SubjectPublicationInput) => {
-    if (
-      !input ||
-      !isPublicationScopeId(input.placeId) ||
-      (input.kind !== 'discussion' && input.kind !== 'review' && input.kind !== 'question') ||
-      !isPublicationScopeId(input.subjectId) ||
-      'audienceId' in input
-    )
-      throw notFound();
-    const reader = validateNewThreadPageInput({
-      id: input.placeId,
-      expectedReaderSubject: input.expectedReaderSubject,
-    });
-    return {
-      placeId: input.placeId,
-      subjectId: input.subjectId,
-      kind: input.kind,
-      expectedReaderSubject: reader.expectedReaderSubject,
-    };
-  })
-  .handler(async ({ data }): Promise<SubjectPublicationPageResult> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    return loadSubjectPublicationPage(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
-  });
 
 /** The thread read that decides the slug. A redirect stops here and does not read posts. */
 export const readThreadSlug = createServerFn({ method: 'GET' })

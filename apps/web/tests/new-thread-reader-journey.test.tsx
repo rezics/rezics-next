@@ -678,6 +678,36 @@ test.each(['schema:Book', 'schema:BookSeries'])(
   },
 );
 
+test('copy advice leaves work details and a fresh admission to the destination route', async () => {
+  const { loadReviewDestination, loadSubjectPublicationPage } = await import('../src/threads/new-thread-read');
+  const placeId = id(800);
+  const subject = { id: id(30), label: 'The Lantern Fleet', kind: 'review' as const };
+  const input = { placeId, subjectId: subject.id, kind: subject.kind, expectedReaderSubject: ownerA.subject };
+  const source = subjectWindow(placeId, 'Readers', subject, 'protected');
+  const paths: string[] = [];
+  const kernel = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const path = new URL(new Request(input, init).url).pathname;
+      paths.push(path);
+      return Response.json(path === `/v1/subjects/${subject.id}/threads` ? source : { threads: [], next: null });
+    }) as typeof fetch,
+  });
+  const copy = preparedSession(ownerA.subject);
+  expect(await loadReviewDestination(kernel, copy.request, copy.env, input)).toEqual({
+    readerSubject: ownerA.subject,
+    publication: { kind: 'review', placeId, subjectId: subject.id },
+    place: source.context.place,
+  });
+  expect(paths).toEqual([`/v1/subjects/${subject.id}/threads`, `/v1/accounts/${ownerA.subject}/threads`]);
+
+  source.entry.actions.createThread = 'denied';
+  const arrival = preparedSession(ownerA.subject);
+  await expect(loadSubjectPublicationPage(kernel, arrival.request, arrival.env, input)).rejects.toMatchObject({
+    isNotFound: true,
+  });
+  expect(paths.slice(2)).toEqual([`/v1/subjects/${subject.id}/threads`]);
+});
+
 test('Subject composition rejects denied or mismatched publication advice before exposing a destination', async () => {
   const client = await queryClientWith(ownerA);
   const [{ loadAdmittedThreadComposer }, { loadSubjectPublicationPage }] = await Promise.all([

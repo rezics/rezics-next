@@ -138,7 +138,7 @@ const restoreDomGlobals = installReactGlobals(window, {
 });
 const { createRoot } = await import('react-dom/client');
 const { sessionQuery } = await import('../src/session/query');
-const { ReviewPlaceChooser } = await import('../src/subject/write-review');
+const { ReviewPlaceChooser } = await import('../src/threads/write-review');
 const { subjectPublicationHref } = await import('../src/features/pages/subject-community-navigation');
 const { ReadingDomainContext } = await import('../src/features/pages/reading-overview');
 const { RatingControlContext } = await import('../src/features/pages/rating-control-context');

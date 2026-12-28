@@ -1,12 +1,19 @@
-import type { SubjectPublicationInput } from './new-thread-read';
-import { readSubjectPublicationPage } from './reads';
+import { createServerFn } from '@tanstack/react-start';
+import { notFound } from '@tanstack/react-router';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { env } from 'cloudflare:workers';
+import { kernelClient } from '../kernel/client';
+import type { SessionEnv } from '../session/client';
+import { loadReviewDestination, validateSubjectPublicationInput, type SubjectPublicationInput } from './new-thread-read';
 
-type Page = Awaited<ReturnType<typeof readSubjectPublicationPage>>;
-
-/** The review chooser needs advice for a local copy. The publication route checks admission independently. */
-export function readReviewDestination(
-  { expectedReaderSubject, subjectId, placeId }: Omit<SubjectPublicationInput, 'kind'>,
-  signal: AbortSignal,
-): Promise<Pick<Page, 'readerSubject' | 'publication' | 'place' | 'existingReview'>> {
-  return readSubjectPublicationPage({ data: { expectedReaderSubject, subjectId, placeId, kind: 'review' }, signal });
-}
+/** A copy check and its receiving route must admit the same viewer, Subject and place. */
+export const readReviewDestination = createServerFn({ method: 'GET' })
+  .validator((input: SubjectPublicationInput & { kind: 'review' }) => {
+    const data = validateSubjectPublicationInput(input);
+    if (data.kind !== 'review') throw notFound();
+    return { ...data, kind: 'review' as const };
+  })
+  .handler(({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    return loadReviewDestination(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
+  });
