@@ -264,7 +264,7 @@ test('an ordinary edit reports new private imports and code outside production r
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
-test('moving an existing Kernel import into an initializer is visible even with a dirty local dependency', () => {
+test('published Kernel initializers and removed native bindings stay visible with a dirty local dependency', () => {
   const f = fixture();
   const dir = 'services/kernel/src';
   mkdirSync(join(f.work, dir), { recursive: true });
@@ -280,18 +280,30 @@ test('moving an existing Kernel import into an initializer is visible even with 
   );
   const provider = dir + '/provider.ts';
   const caller = dir + '/consumer.ts';
-  f.commit(f.work, provider, 'export const count = Number("2");');
+  const native = 'apps/web/tests/native/stack.ts';
+  mkdirSync(join(f.work, 'apps/web/tests/native'), { recursive: true });
+  const setup = '../../../../services/kernel/src/provider.ts';
+  f.commit(
+    f.work,
+    native,
+    `const { readSetup: start } = await import('${setup}');\n// import { sample } from '${setup}'`,
+  );
+  const definition = 'export const count = Number("2");';
+  f.commit(f.work, provider, definition + ' export const readSetup = () => count; export const sample = 1;');
   f.commit(f.work, dir + '/limits.ts', 'export const limit = 1;');
   const imports = "import { count } from './provider';\nimport { limit } from './limits';\n";
   const base = f.commit(f.work, caller, imports + 'export function size() { return count + limit; }');
   git(f.work, 'push', 'origin', 'HEAD:dev');
   git(f.root, 'merge', '--ff-only', base);
-  writeFileSync(join(f.root, provider), 'export const count = 1;');
+  writeFileSync(join(f.root, provider), 'export const count = 1; export const readSetup = () => count;');
+  f.commit(f.work, provider, definition);
   const tip = f.commit(f.work, caller, imports + 'export const size = count + limit;');
   const result = f.finish(branch, f.work);
   expect(result.status, result.message).toBe(0);
   expect(result.message).toContain('size reads count from ./provider at load time');
   expect(result.message).not.toContain('reads limit');
+  expect(result.message).toContain(`Review ${native}:1 — ${provider} no longer exports readSetup`);
+  expect(result.message).not.toContain('no longer exports sample');
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 

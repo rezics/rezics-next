@@ -1,18 +1,10 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, lstatSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, extname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { Node, Program } from 'oxc-parser';
 
-// Load the native parser only for initializer analysis and changed story exports.
-let parser: typeof import('oxc-parser') | undefined;
-export function syntaxParser() {
-  return (parser ??= createRequire(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'))(
-    'oxc-parser',
-  ) as typeof import('oxc-parser'));
-}
+import { namedUses, syntaxParser, valueExports } from './module-values.ts';
 
 export type ModuleKind = 'contract' | 'core' | 'application' | 'adapter' | 'composition root' | 'UI/transport library';
 
@@ -1894,6 +1886,82 @@ function publishedExceptionAdvice(
   return notices;
 }
 
+// A moved export can leave an unchanged caller outside production roots.
+// Read only literal candidates in the published tree, including native fixtures.
+function movedExportAdvice(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  tip: string,
+  removed: Map<string, Set<string>>,
+  tracked: KnownFiles,
+  maxFiles: number,
+) {
+  const needles = new Set<string>();
+  for (const file of removed.keys()) {
+    const ext = extname(file);
+    const stem = basename(file, ext);
+    const forms = [basename(file), stem];
+    for (const [emitted, sources] of Object.entries(EMITTED_SOURCE_EXTENSIONS))
+      if (sources.includes(ext)) forms.push(stem + emitted);
+    if (stem === 'index') forms.push(basename(dirname(file)));
+    for (const form of forms) for (const quote of ["'", '"']) needles.add('/' + form + quote);
+  }
+  const grep = spawnSync(
+    'git',
+    [
+      '--no-replace-objects',
+      'grep',
+      '--no-color',
+      '--no-textconv',
+      '-IzF',
+      '-f',
+      '-',
+      tip,
+      '--',
+      ...[...CODE_EXTENSIONS].map((ext) => '*' + ext),
+    ],
+    {
+      cwd: root,
+      env,
+      input: [...needles].join('\n') + '\n',
+      encoding: 'utf8',
+      timeout: Number.isFinite(maxFiles) ? 7500 : 30000,
+      maxBuffer: Number.isFinite(maxFiles) ? 4 * 1024 * 1024 : 32 * 1024 * 1024,
+    },
+  );
+  if (grep.status === 1 && !grep.error) return [];
+  if (grep.status !== 0 || grep.error) throw new Error('Cannot locate callers.');
+  // A common leaf name can match many unrelated modules (work, model,
+  // index). Resolve the literal path before reading the whole caller blob.
+  const callers = new Set<string>();
+  for (const record of grep.stdout.split('\n')) {
+    const [key, line] = record.split('\0');
+    if (!key || !line) continue;
+    const file = key.slice(tip.length + 1);
+    for (const match of line.matchAll(/['"](\.\.?\/[^'"\r\n]+)['"]/g)) {
+      const candidates = resolveCandidate(root, join(dirname(file), match[1]!), tracked);
+      if (candidates.length === 1 && removed.has(candidates[0]!)) callers.add(key);
+    }
+  }
+  const selected = [...callers];
+  if (selected.length > maxFiles) throw new Error('Large caller set.');
+  const notices = new Set<string>();
+  for (let i = 0; i < selected.length; i += 64) {
+    for (const [key, text] of publicationBlobs(root, env, selected.slice(i, i + 64))) {
+      const file = key.slice(tip.length + 1);
+      namedUses(file, text, (path, name, offset) => {
+        if (!/^\.\.?\//.test(path)) return;
+        const targets = resolveCandidate(root, join(dirname(file), path), tracked);
+        const provider = targets[0];
+        if (targets.length !== 1 || !provider || !removed.get(provider)?.has(name)) return;
+        const line = text.slice(0, offset).split('\n').length;
+        notices.add(file + ':' + line + ' — ' + provider + ' no longer exports ' + name);
+      });
+    }
+  }
+  return [...notices].sort();
+}
+
 /** Inspect newly written direct imports from Git. A build-only dependency can legitimately sit outside the graph. */
 export function reviewPublishedImports(
   root: string,
@@ -1907,6 +1975,8 @@ export function reviewPublishedImports(
 ) {
   const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
   const detached = new Map<string, Set<string>>();
+  const removedExports = new Map<string, Set<string>>();
+  let parserUnavailable = false;
   if (files.length > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
   const kernel = new Map<string, ImportEdge[]>();
@@ -1922,7 +1992,21 @@ export function reviewPublishedImports(
     for (const file of batch) {
       const source = blobs.get(tip + ':' + file);
       if (source === undefined) throw new Error('Missing published source.');
-      const before = collectImports(blobs.get(base + ':' + file) ?? '', file);
+      const previous = blobs.get(base + ':' + file);
+      if (!parserUnavailable && previous?.includes('export')) {
+        try {
+          const old = valueExports(file, previous)?.declarations;
+          const current = old?.size ? valueExports(file, source)?.declarations : undefined;
+          if (old && current) {
+            const dropped = new Set([...old.keys()].filter((name) => !current.has(name)));
+            if (dropped.size) removedExports.set(file, dropped);
+          }
+        } catch {
+          // Keep import and exception advice available without native syntax support.
+          parserUnavailable = true;
+        }
+      }
+      const before = collectImports(previous ?? '', file);
       const after = collectImports(source, file);
       if (before.errors.length || after.errors.length) throw new Error('Incomplete import list.');
       if (file.startsWith('services/kernel/src/') && after.imports.length) kernel.set(file, after.imports);
@@ -1950,7 +2034,9 @@ export function reviewPublishedImports(
       'Private-entry exception review unavailable. Confirm unused records with the full architecture scan.',
     ];
   }
-  if (!additions.size && !kernel.size) return { issues: [], outsideRoots: [], initializers: [], exceptions };
+  if (parserUnavailable) exceptions.unshift('Review removed exports manually. The syntax parser was unavailable.');
+  if (!additions.size && !kernel.size && !removedExports.size)
+    return { issues: [], outsideRoots: [], initializers: [], exceptions };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
     env,
@@ -1961,6 +2047,19 @@ export function reviewPublishedImports(
   if (tree.error || tree.status !== 0) throw new Error('Cannot list published source paths.');
   // Resolve only the names the changed imports can reach. Do not classify the entire tree.
   const tracked = new Set(tree.stdout.split('\0'));
+  const moved: string[] = [];
+  if (removedExports.size) {
+    try {
+      moved.push(...movedExportAdvice(root, env, tip, removedExports, tracked, maxFiles));
+    } catch {
+      exceptions.unshift(
+        Number.isFinite(maxFiles)
+          ? 'Check remaining callers of removed exports with bun scripts/architecture.ts --imports ' + base + ' ' + tip
+          : 'Review callers of removed exports directly. The published caller list was unavailable.',
+      );
+    }
+  }
+  if (!additions.size && !kernel.size) return { issues: moved, outsideRoots: [], initializers: [], exceptions };
   const inputs = [...architectureEnvironmentPaths(manifest), 'tsconfig.json'];
   const config = publicationBlobs(
     root,
@@ -1980,7 +2079,7 @@ export function reviewPublishedImports(
         },
       }),
   );
-  return { issues, outsideRoots, initializers, exceptions };
+  return { issues: [...moved, ...issues], outsideRoots, initializers, exceptions };
 }
 
 function auditArchitectureBase(

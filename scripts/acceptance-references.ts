@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import { publicationBlobs, resolveSpecifier, syntaxParser } from './architecture.ts';
+import { publicationBlobs, resolveSpecifier } from './architecture.ts';
+import { valueExports } from './module-values.ts';
 
 // Read the existing briefs, journey links and page tables. A source reference identifies a
 // review location. Only an execution receipt can show that the scenario passed.
@@ -56,7 +57,9 @@ function caseInputs(root: string, cases: string[], helpers: Set<string>, snapsho
   const links = new Map<string, Set<string>>();
   if (cases.length > 1024) return links;
   const stems = new Set([...helpers].map((file) => '/' + posix.basename(file, posix.extname(file))));
-  const names = grepReferences(root, [...stems], snapshot, cases).split('\0').filter(Boolean);
+  const names = grepReferences(root, [...stems], snapshot, cases)
+    .split('\0')
+    .filter(Boolean);
   if (!names.length || names.length > 128) return links;
   const packages = new Map<string, string>();
   const blobs = snapshot && publicationBlobs(root, snapshot.env, names);
@@ -163,40 +166,6 @@ export function acceptanceReferences(
   return references;
 }
 
-// Follow explicit aliases and named re-exports. A wildcard could still provide
-// the cited name. Leave that question to the full Storybook catalogue.
-function valueExports(file: string, text: string | undefined) {
-  if (text === undefined) return;
-  const parsed = syntaxParser().parseSync(file, text);
-  if (parsed.errors.length) return;
-  const declarations = new Map<string, string>();
-  for (const { entries, start, end } of parsed.module.staticExports) {
-    const statement = text.slice(start, end);
-    for (const entry of entries) {
-      if (entry.isType) continue;
-      if (entry.importName.kind === 'AllButDefault') return;
-      if (entry.exportName.name) declarations.set(entry.exportName.name, statement);
-    }
-  }
-  // Decode the AST only for a changed declaration. Several cases can share one
-  // statement, so compare each direct initializer at its own source offsets.
-  return {
-    declarations,
-    initializers() {
-      const values = new Map<string, string>();
-      for (const node of parsed.program.body) {
-        if (node.type !== 'ExportNamedDeclaration') continue;
-        const declaration = node.declaration;
-        if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
-        for (const { id, init } of declaration.declarations) {
-          if (id.type === 'Identifier' && init) values.set(id.name, text.slice(init.start, init.end));
-        }
-      }
-      return values;
-    },
-  };
-}
-
 /** Compare only changed, cited inputs. A changed case warrants comparing receipts, never an automatic rerun. */
 export function publishedAcceptanceAdvice(
   root: string,
@@ -261,8 +230,7 @@ export function publishedAcceptanceAdvice(
   const other: string[] = [];
   for (const [source, refs] of changed) {
     const journey = refs.find((ref) => ref.inventory === nativeMap);
-    const { inventory, line, stories: names } =
-      journey ?? refs.find((ref) => !ref.via && ref.stories) ?? refs[0]!;
+    const { inventory, line, stories: names } = journey ?? refs.find((ref) => !ref.via && ref.stories) ?? refs[0]!;
     const notices = journey ? priority : other;
     const callers = [...new Set(refs.flatMap(({ via }) => (via ? [via] : [])))];
     if (callers.length > 1) {

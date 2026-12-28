@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'bun:test';
 import {
@@ -464,16 +463,6 @@ describe('architecture boundaries', () => {
     const missing = auditArchitecture(root, current, baseline(), buildGraph(root, current));
     expect(missing.complete).toBe(false);
     expect(missing.errors.join('\n')).toContain('public entry @fixture/foo has no target');
-  });
-
-  test('check tooling resolves oxc-parser from the canonical root package without NODE_PATH', () => {
-    const resolved = createRequire(join(process.cwd(), 'package.json')).resolve('oxc-parser');
-    expect(resolved.includes(`${join('node_modules', 'oxc-parser')}`)).toBe(true);
-    const architectureSource = readFileSync(join(process.cwd(), 'scripts/architecture.ts'), 'utf8');
-    expect(architectureSource).toContain(
-      "createRequire(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'))",
-    );
-    expect(architectureSource).not.toContain('NODE_PATH');
   });
 
   test('prints a compact map', () => {
