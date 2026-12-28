@@ -1,11 +1,12 @@
-import type { DestinationId } from '@rezics/launcher-contract';
+import type { DestinationId, Session } from '@rezics/launcher-contract';
 import type { DesktopOverlayStatus, OverlayStatus } from '../shared/desktop';
 
-type Attempt = { sessionId: string; destination: DestinationId };
+type Attempt = NonNullable<DesktopOverlayStatus['failedLink']>;
 
 // The panel and the desktop can issue overlapping requests, including for the same link.
 export class SessionLinks {
   #sessionId: string | undefined;
+  #pid: number | undefined;
   #latest: Attempt | undefined;
   #failed: Attempt | undefined;
 
@@ -14,11 +15,19 @@ export class SessionLinks {
     private readonly notify: () => void,
   ) {}
 
-  setSession(sessionId: string | undefined) {
-    if (sessionId === this.#sessionId) return;
-    this.#sessionId = sessionId;
+  setSession(session: Session | null) {
+    // Manual confirmation can keep the session ID after the game exits.
+    if (session?.sessionId === this.#sessionId && session?.pid === this.#pid) return;
+    this.#sessionId = session?.sessionId;
+    this.#pid = session?.pid;
     this.#latest = undefined;
+    this.#clearFailure();
+  }
+
+  #clearFailure() {
+    if (!this.#failed) return;
     this.#failed = undefined;
+    this.notify();
   }
 
   desktopStatus(status: OverlayStatus): DesktopOverlayStatus {
@@ -29,10 +38,7 @@ export class SessionLinks {
     const attempt = { sessionId, destination };
     if (this.#sessionId === sessionId) {
       this.#latest = attempt;
-      if (this.#failed) {
-        this.#failed = undefined;
-        this.notify();
-      }
+      this.#clearFailure();
     }
     try {
       await this.openDestination(sessionId, destination);

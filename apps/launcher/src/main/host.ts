@@ -71,7 +71,11 @@ export async function createLauncherHost({
         : {}),
     });
     function notifyOverlay() {
-      onOverlayStatus?.(links.desktopStatus(overlay.status()));
+      try {
+        onOverlayStatus?.(links.desktopStatus(overlay.status()));
+      } catch {
+        // Closing the desktop window cannot interrupt a handoff or a session change.
+      }
     }
     const links = new SessionLinks(
       (sessionId, destination) => core.openDestination(sessionId, destination),
@@ -85,7 +89,7 @@ export async function createLauncherHost({
       onOverlayPreferences,
     );
     const disconnect = core.subscribe((session) => {
-      links.setSession(session?.sessionId);
+      links.setSession(session);
       overlay.setSession(session);
     });
     let imports = Promise.resolve();
