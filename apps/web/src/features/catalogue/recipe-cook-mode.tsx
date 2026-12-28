@@ -4,10 +4,17 @@ import { ArrowLeft, ArrowRight, Bookmark, ChefHat } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { m } from '../../paraglide/messages.js';
-import { useSession } from '../../session/query';
-import { searchSessionOwner } from '../../search/search-session-owner';
 import { readSteps, type Method, type ReadMethod } from '../pages/recipe-publication/guide';
-import { rememberStep, savedStep } from './recipe-guide';
+import {
+  dishAt,
+  matchesReading,
+  sameProgress,
+  dishLimit,
+  type Cooking,
+  type SavedDish,
+  type SavedDishes,
+} from './recipe-guide';
+import { dishSummary } from './recipe-saved-dishes';
 
 type Props = {
   method: Method;
@@ -15,18 +22,33 @@ type Props = {
   // null is a deliberate restart for this visit. Only an untouched visit can use the stored place.
   position: string | null | undefined;
   move: (locator: string | undefined) => void;
+  cooking: Cooking;
+  saved: SavedDishes;
+  fresh: boolean;
+  restore: (dish: SavedDish) => void;
   title: string;
   invalid: boolean;
   children: () => ReactNode;
 };
 
-export function RecipeCookMode({ method, read, position, move, title, invalid, children }: Props) {
+export function RecipeCookMode({
+  method,
+  read,
+  position,
+  move,
+  title,
+  invalid,
+  children,
+  cooking,
+  saved,
+  fresh,
+  restore,
+}: Props) {
   const { locale } = method;
   const o = { locale: locale as never };
-  const owner = searchSessionOwner(useSession());
+
   const [open, setOpen] = useState(false);
-  const [mark, setMark] = useState<string | null>();
-  const [failed, setFailed] = useState(false);
+  const [resuming, setResuming] = useState(false);
   const [indexOpen, setIndexOpen] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -38,30 +60,32 @@ export function RecipeCookMode({ method, read, position, move, title, invalid, c
     gcTime: 0,
     retry: false,
   });
-  useLayoutEffect(() => {
-    try {
-      setMark(owner ? savedStep(owner, method) : undefined);
-    } catch {
-      setFailed(true);
-    }
-  }, [owner, method]);
   const steps = query.data ?? [];
-  const marked = steps.findIndex((step) => step.locator === mark);
-  const stale = mark === null || (!!mark && !!steps.length && marked < 0);
-  const index = Math.max(
-    0,
-    position ? steps.findIndex((step) => step.locator === position) : position === null ? 0 : marked,
-  );
+  const mark = saved.items.find((dish) => dish.recipe === method.recipe);
+  const stale =
+    mark &&
+    (!matchesReading(mark, method, cooking.input) ||
+      (query.isSuccess && steps[mark.ordinal - 1]?.locator !== mark.locator));
+  const resume = fresh && !stale ? mark : undefined;
+  // Do not change quantities or checks until the freshly resolved block also agrees.
+  useLayoutEffect(() => {
+    if (!open || !resuming || !query.isSuccess) return;
+    setResuming(false);
+    if (resume) restore(resume);
+  }, [open, resuming, query.isSuccess, resume, restore]);
+  const index = position
+    ? Math.max(
+        0,
+        steps.findIndex((item) => item.locator === position),
+      )
+    : 0;
   const step = steps[index];
-  function save(locator?: string) {
-    if (!owner) return;
-    try {
-      if (step) move(step.locator);
-      rememberStep(owner, method, locator);
-      setMark(locator);
-    } catch {
-      setFailed(true);
-    }
+  const current = step && dishAt(method, step, cooking);
+  const unchanged = mark && !stale && current && sameProgress(mark, current);
+  const full = !mark && saved.items.length >= dishLimit;
+  function save() {
+    if (!current || full) return;
+    saved.replace(method.recipe, unchanged ? undefined : current);
   }
   function choose(next: number) {
     const target = steps[next];
@@ -72,6 +96,7 @@ export function RecipeCookMode({ method, read, position, move, title, invalid, c
     scroll.current?.scrollTo(0, 0);
   }
   function pause(next: boolean) {
+    setResuming(next && !!resume);
     if (!next && step) move(step.locator);
     setIndexOpen(false);
     setOpen(next);
@@ -81,10 +106,9 @@ export function RecipeCookMode({ method, read, position, move, title, invalid, c
     <Dialog open={open} onOpenChange={pause}>
       <DialogTrigger render={<Button type="button" className="min-h-11 w-full sm:w-auto" disabled={invalid} />}>
         <ChefHat aria-hidden />
-        {position || (position === undefined && mark && !stale)
-          ? m.recipe_guide_resume({}, o)
-          : m.recipe_guide_start({}, o)}
+        {resume ? m.recipe_guide_restore({}, o) : position ? m.recipe_guide_resume({}, o) : m.recipe_guide_start({}, o)}
       </DialogTrigger>
+      {resume && <p className="text-sm wrap-anywhere">{dishSummary(resume, locale)}</p>}
       <DialogContent
         showCloseButton={false}
         className="grid h-dvh max-h-dvh max-w-full grid-rows-[auto_minmax(0,1fr)_auto] gap-0 rounded-none p-0 sm:h-[85dvh] sm:max-w-[min(64rem,95vw)] sm:rounded-3xl"
@@ -125,16 +149,20 @@ export function RecipeCookMode({ method, read, position, move, title, invalid, c
                   >
                     {m.recipe_guide_all({}, o)}
                   </Button>
-                  {owner && !failed && (
+                  {saved.enabled && !full && (
                     <Button
                       type="button"
                       variant="ghost"
                       className="min-h-11"
-                      aria-pressed={mark === step.locator}
-                      onClick={() => save(mark === step.locator ? undefined : step.locator)}
+                      aria-pressed={!!unchanged}
+                      onClick={save}
                     >
-                      <Bookmark aria-hidden className={mark === step.locator ? 'fill-current' : ''} />
-                      {mark === step.locator ? m.recipe_guide_clear({}, o) : m.recipe_guide_save({}, o)}
+                      <Bookmark aria-hidden className={unchanged ? 'fill-current' : ''} />
+                      {unchanged
+                        ? m.recipe_guide_clear({}, o)
+                        : mark
+                          ? m.recipe_guide_update({}, o)
+                          : m.recipe_guide_save({}, o)}
                     </Button>
                   )}
                 </div>
@@ -172,17 +200,28 @@ export function RecipeCookMode({ method, read, position, move, title, invalid, c
                       </p>
                     </div>
                     <p className="text-sm text-muted-foreground">{m.recipe_guide_hint({}, o)}</p>
-                    {failed ? (
+                    {saved.failed ? (
                       <p role="status">{m.recipe_guide_failed({}, o)}</p>
                     ) : stale ? (
                       <div role="status">
                         <p>{m.recipe_guide_changed({}, o)}</p>
-                        <Button type="button" variant="link" className="min-h-11 px-0" onClick={() => save()}>
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="min-h-11 px-0"
+                          onClick={() => saved.replace(method.recipe)}
+                        >
                           {m.recipe_guide_clear({}, o)}
                         </Button>
                       </div>
+                    ) : full ? (
+                      <p role="status">{m.recipe_guide_limit({}, o)}</p>
+                    ) : mark ? (
+                      <p role="status" className="wrap-anywhere">
+                        {m.recipe_guide_saved({ summary: dishSummary(mark, locale) }, o)}
+                      </p>
                     ) : (
-                      marked >= 0 && <p role="status">{m.recipe_guide_saved({ number: String(marked + 1) }, o)}</p>
+                      saved.enabled && <p className="text-sm text-muted-foreground">{m.recipe_guide_local({}, o)}</p>
                     )}
                   </>
                 )}
@@ -213,7 +252,7 @@ export function RecipeCookMode({ method, read, position, move, title, invalid, c
                 type="button"
                 className="h-14 text-base"
                 onClick={() => {
-                  if (mark !== undefined) save();
+                  if (mark) saved.replace(method.recipe);
                   move(undefined);
                   setOpen(false);
                 }}
