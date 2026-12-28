@@ -33,7 +33,7 @@ import { PageReadBudget, PageReadError, preparePageRead, readPage, type PageRead
 import { observeComposedSlot, uniqueCanonicalRows } from '../search/index.ts';
 import type { Actor } from '../request/access.ts';
 import { validateHitOptions } from '../search/hits.ts';
-import { ScopeWorkExceededError } from '../search/scope-execution.ts';
+import { ScopeWorkExceededError } from '../search/scope-work.ts';
 import { searchOperationProblem } from '../search/http/operation-problems.ts';
 import { activeRelease, readRelease } from '../semantic/definitions.ts';
 import { readSubjectSummaries, readSubjectSummaryObservation, type SubjectSummary } from '../semantic/summaries.ts';
