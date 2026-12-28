@@ -1,4 +1,4 @@
-import { developerReturn } from '@rezics/auth-contract';
+import { developerReturn, signInPageBounds, signInPageQueryFits } from '@rezics/auth-contract';
 import { isProvider, type SocialProvider } from './social';
 import { signInTarget } from './sign-in';
 import { privateAuthRead } from './private-auth-read';
@@ -22,8 +22,6 @@ export type SignInPageReadOwner = {
   } | null;
 };
 
-const maxQueryBytes = 4096;
-const maxResponseBytes = 16384;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const continuationPaths = new Set([
   '/authorize',
@@ -44,7 +42,7 @@ const encoder = new TextEncoder();
  * an entered email never participates in method or session advice.
  */
 export async function loadSignInPage(query: string, origin: string, caller?: AbortSignal): Promise<SignInPageResult> {
-  if (encoder.encode(query).byteLength > maxQueryBytes) return { kind: 'unavailable' };
+  if (!signInPageQueryFits(query)) return { kind: 'unavailable' };
   try {
     const page = await privateAuthRead(async (signal) => {
       const response = await fetch('/signin/page', {
@@ -57,7 +55,7 @@ export async function loadSignInPage(query: string, origin: string, caller?: Abo
         signal,
       });
       if (response.status !== 200) return null;
-      const page = parseSignInPage(await readJsonBounded(response, maxResponseBytes, signal), origin);
+      const page = parseSignInPage(await readJsonBounded(response, signInPageBounds.responseBytes, signal), origin);
       if (!page) return null;
       const expected = signInTarget(query);
       const actual = page.continuation.href;
@@ -110,7 +108,7 @@ export function parseSignInPage(value: unknown, origin: string): SignInPage | nu
     !record(continuation) ||
     keys(continuation) !== 'href,requires_sign_in' ||
     typeof continuation.href !== 'string' ||
-    encoder.encode(continuation.href).byteLength > 12288 ||
+    encoder.encode(continuation.href).byteLength > signInPageBounds.continuationBytes ||
     typeof continuation.requires_sign_in !== 'boolean'
   )
     return null;
