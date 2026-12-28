@@ -3365,10 +3365,13 @@
         "apps/web/src/ratings/question-management/page.tsx",
         "apps/web/src/ratings/records.tsx",
         "apps/web/src/threads/author-erasure-operation.tsx",
+        "apps/web/src/threads/discussion-list-reader.ts",
         "apps/web/src/threads/exact-revision-caller.tsx",
         "apps/web/src/threads/exact-revision-read.ts",
         "apps/web/src/threads/exact-revision-view.tsx",
+        "apps/web/src/threads/global-discussions.tsx",
         "apps/web/src/threads/like-records.tsx",
+        "apps/web/src/threads/publication-discussions.ts",
         "apps/web/src/threads/thread-head.ts",
         "apps/web/src/threads/thread-page-caller.tsx",
         "apps/web/src/threads/thread-page-view.tsx"
