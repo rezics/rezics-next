@@ -4,7 +4,13 @@ import { memoCapturedAt, type MemoDetail, type MemoSummary } from './memo';
 import { searchableMemoText } from './memo-selection';
 
 export const taskPageSize = 5;
-type Instruction = { number: number; parent?: string; passage?: EditorPassage };
+export type TaskInstruction = {
+  id: string;
+  number: number;
+  checked: boolean;
+  parent?: string;
+  passage?: EditorPassage;
+};
 
 function short(text: string, limit: number) {
   return text.length > limit ? text.slice(0, limit).replace(/[\uD800-\uDBFF]$/, '') + '…' : text;
@@ -12,14 +18,19 @@ function short(text: string, limit: number) {
 
 // Rebuild positions from this exact saved head. A changed head never inherits an old text range.
 export function uncheckedPage(row: MemoSummary, detail: MemoDetail, start: number) {
+  return taskPage(row, detail, start, false);
+}
+
+export function taskPage(row: MemoSummary, detail: MemoDetail, start: number, includeDone: boolean) {
   if (row.memoId !== detail.memoId || memoCapturedAt(row) !== memoCapturedAt(detail)) return 'missing' as const;
   const visible = searchableMemoText(detail, detail);
   if (visible.state !== 'ready') return 'unsupported' as const;
   const { versionId, revisionId, body } = detail;
   const updated = versionId !== row.versionId || revisionId !== row.revisionId;
   const { open, total } = documentChecklist(body.doc);
-  const offset = Math.min(start, Math.floor(Math.max(0, open - 1) / taskPageSize) * taskPageSize);
-  const items: Instruction[] = [];
+  const count = includeDone ? total : open;
+  const offset = Math.min(start, Math.floor(Math.max(0, count - 1) / taskPageSize) * taskPageSize);
+  const items: TaskInstruction[] = [];
   const doc = schemaForProfile(body.profile).nodeFromJSON(body.doc);
   let number = 0;
   let seen = 0;
@@ -28,8 +39,9 @@ export function uncheckedPage(row: MemoSummary, detail: MemoDetail, start: numbe
     if (node.type.name !== 'taskItem') return;
     // Count checked siblings too, so completing one of two identical lines keeps the other identifiable.
     number++;
-    if (node.attrs.checked === true || seen++ < offset) return;
-    const item: Instruction = { number };
+    const checked = node.attrs.checked === true;
+    if ((!includeDone && checked) || seen++ < offset) return;
+    const item: TaskInstruction = { id: node.attrs.id, number, checked };
     items.push(item);
     const at = doc.resolve(pos);
     for (let depth = at.depth; depth > 0; depth--) {
@@ -56,5 +68,15 @@ export function uncheckedPage(row: MemoSummary, detail: MemoDetail, start: numbe
     });
   });
   const title = short(visible.text.trimStart().split('\n', 1)[0] ?? '', 64);
-  return { title, updated, versionId, revisionId, items, offset, open, total };
+  return {
+    title,
+    updated,
+    versionId,
+    revisionId,
+    items,
+    offset,
+    open,
+    total,
+    startsWithTasks: doc.firstChild?.type.name === 'taskList',
+  };
 }
