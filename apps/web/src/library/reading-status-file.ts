@@ -1,5 +1,5 @@
 import type { LibraryStateChoice } from './profiles';
-import type { SubjectSlotEntry } from './subject-slot';
+import type { SubjectSlotEntry } from './subject-slot-contract';
 import type { SubjectReference } from './subject-ref';
 
 function validText(value: string, limit: number) {

@@ -4,7 +4,7 @@ import type { SessionEnv } from '../session/client';
 import { prepareExpectedReader, validExpectedReader } from '../session/expected-reader';
 import { kernelHeaders } from './collections/collection-records';
 import { changePersonalLibraryEntry, libraryEntryStateWrite, removePersonalLibraryEntry } from './shelf/entries-read';
-import type { SubjectLibraryMutation, SubjectLibraryMutationResponse, SubjectSlotEntry } from './subject-slot';
+import type { SubjectLibraryMutation, SubjectLibraryMutationResponse, SubjectSlotEntry } from './subject-slot-contract';
 
 function problemCode(value: unknown): string | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;

@@ -4,7 +4,7 @@ import { Exposure } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { ReadingFeedbackAction } from '../reading-signals/action';
 import { audienceLabel } from '../record-audience';
-import type { SubjectSlotEntry } from '../subject-slot';
+import type { SubjectSlotEntry } from '../subject-slot-contract';
 
 // Focus a replacement action only when the control that initiated this step has disappeared.
 function focusReplacement(node: HTMLElement | null) {

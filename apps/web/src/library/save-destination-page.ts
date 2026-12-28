@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { loadSubjectLibraryCollections } from '../library/subject-slot';
+import { loadSubjectLibraryCollections } from './subject-collection-journey/chooser-read';
 import { privateReaderFingerprint } from '../moderation/private-reader-origin';
 import type { SessionEnv } from '../session/client';
 

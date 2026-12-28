@@ -443,7 +443,7 @@ test('the unprofiled story creates a generic label on its actual subject and kee
     await import('../src/kernel/fake/library-label-assignments');
   const { setLabelCatalogueStory } = await import('../src/kernel/fake/library-labels');
   const { applySubjectLabelMutation, readSubjectLabelAssignments } = await import('../src/library/subject-labels.ts');
-  const { loadSubjectLibrarySlot } = await import('../src/library/subject-slot');
+  const { loadSubjectLibrarySlot } = await import('../src/library/subject-slot-read');
   setLabelCatalogueStory(false);
   resetLabelAssignmentStory();
   setLibraryLabelStorySizes({ subject: 0 });

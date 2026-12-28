@@ -13,7 +13,7 @@ import { RecordFilters, RecordFilter, ChangedRecordLink, type RecordSelection } 
 import { RecordVisibility, useRecordReturn } from './record-visibility';
 import { audienceLabel, type RecordAudience } from './record-audience';
 import { mutateSubjectLibrarySlot } from './subject-slot-actions';
-import type { SubjectLibraryMutation } from './subject-slot';
+import type { SubjectLibraryMutation } from './subject-slot-contract';
 
 type StatusChange = SubjectLibraryMutation & { audience: RecordAudience };
 

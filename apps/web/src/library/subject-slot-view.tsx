@@ -64,7 +64,7 @@ import type {
   SubjectLibraryMutation,
   SubjectLibraryMutationResponse,
   SubjectLibrarySlotData,
-} from './subject-slot';
+} from './subject-slot-contract';
 import {
   SubjectEntryStateReview,
   SubjectEntryTrigger,

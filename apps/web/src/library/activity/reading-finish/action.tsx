@@ -7,7 +7,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { entryTargetScope } from '../../entry-title';
 import type { LibrarySubject } from '../../subject-summary';
 import type { SubjectReference } from '../../subject-ref';
-import type { SubjectSlotEntry } from '../../subject-slot';
+import type { SubjectSlotEntry } from '../../subject-slot-contract';
 import { displayLibraryTitle } from '../../title';
 import type { ProgressSessionCore } from '../progress/progress-reads';
 import { bookReading, bookSessionSubject } from './target';

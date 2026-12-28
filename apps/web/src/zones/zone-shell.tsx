@@ -27,9 +27,9 @@ import { SubjectHeaderActions, SubjectMoreActions } from '../features/pages/subj
 import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
 import { loadSubjectReactions } from '../features/pages/subject-reactions';
 import { SubjectLibrarySlot, subjectSlotName } from '../library/subject-slot-view';
-import { loadSubjectLibrarySlot } from '../library/subject-slot';
+import { loadSubjectLibrarySlot } from '../library/subject-slot-read';
 import type { SubjectReactions } from '../features/pages/subject-reactions';
-import type { SubjectLibrarySlotData } from '../library/subject-slot';
+import type { SubjectLibrarySlotData } from '../library/subject-slot-contract';
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../session/reader';
 import { defaultReader, type Reader } from '../subject/reader';

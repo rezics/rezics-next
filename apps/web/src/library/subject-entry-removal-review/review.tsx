@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { SlotLifetime } from '../subject-library-current-origin';
 import type { SubjectReference } from '../subject-ref';
-import type { SubjectSlotEntry } from '../subject-slot';
+import type { SubjectSlotEntry } from '../subject-slot-contract';
 import {
   captureEntryStateBasis,
   entryStateBasisMatches,
