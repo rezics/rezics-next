@@ -35,14 +35,9 @@ import {
 import type { Release } from '../../subject/definitions.ts';
 import { prepareExpectedReader, type ExpectedReader } from '../../session/expected-reader';
 import { prepareSession, viewerCredential } from '../../session/request';
-import {
-  libraryFullQuery,
-  libraryListQuery,
-  readLibraryResult,
-  StaleCursorError,
-  subjectOf,
-  type LibrarySubject,
-} from '../reads';
+import { libraryFullQuery, libraryListQuery } from '../read-query';
+import { readLibraryResult, StaleCursorError } from '../read-result';
+import { subjectOf, type LibrarySubject } from '../subject-summary';
 
 import { prepareShelfWorkContext, type ShelfFacts, type ShelfWorkContext } from './shelf-work-context/context';
 import { scoreOrderReadState } from '../personal-score';

@@ -2,7 +2,7 @@ import type { Release } from '../subject/definitions';
 import type { LibraryProfile } from '@rezics/definitions';
 import { libraryProfile, libraryCopyKindLabel, libraryCopyStatusLabel } from './profiles';
 import { m } from '../paraglide/messages.js';
-import type { LibrarySubject } from './reads';
+import type { LibrarySubject } from './subject-summary';
 
 type ReleasedCopyKind = NonNullable<LibraryProfile['copies']>['kinds'][number];
 export type CopyProfile = {

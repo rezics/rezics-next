@@ -31,7 +31,7 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
   const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { browserObservation } = await import('../src/reader/lifetime/index');
   const { MyLogsPageView } = await import('../src/library/activity/logs/my-logs-page');
-  const { subjectOf } = await import('../src/library/reads');
+  const { subjectOf } = await import('../src/library/subject-summary');
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const { extractLocaleFromUrl, getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');

@@ -5,7 +5,7 @@ import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from '../session/expected-reader';
 import { loadLibraryMatches, matchContinuation } from './library-match-page';
-import type { LibrarySubject } from './reads';
+import type { LibrarySubject } from './subject-summary';
 import { assetShelfTypes, isAssetShelf, type AssetShelfType } from './asset-shelf';
 
 export type AssetShelfPage =

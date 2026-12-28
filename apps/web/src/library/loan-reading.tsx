@@ -4,7 +4,7 @@ import { LibraryDisclosureSummary } from './disclosure-summary';
 import type { CopyItem } from './copies-read';
 import { HoldingDetails } from './loan-holding';
 import { displayLibraryTitle } from './title';
-import { subjectOf } from './reads';
+import { subjectOf } from './subject-summary';
 import { SubjectCover, rowRatio } from './subject-row';
 import { subjectHref } from '../subject/subject-href';
 import type { ReactNode } from 'react';

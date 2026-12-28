@@ -20,7 +20,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { displayLibraryTitle } from '../../title';
 import { dynamicCollectionTitle } from '../reader/dynamic-collection';
-import type { LibrarySubject } from '../../reads';
+import type { LibrarySubject } from '../../subject-summary';
 import type { MineCollection, MineCollectionPreview } from './mine-collections';
 import type { LibraryPinsRead } from '../../workspace/pins-read';
 import { visibilityLabel } from '../editor/collection-visibility-field';

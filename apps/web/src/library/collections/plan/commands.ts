@@ -16,7 +16,7 @@ import {
   writeSession,
   type CollectionWriteResult,
 } from '../collection-records';
-import { libraryListQuery } from '../../reads';
+import { libraryListQuery } from '../../read-query';
 import { loadCollectionDestination } from '../reader/collection-read';
 import {
   appendInput,

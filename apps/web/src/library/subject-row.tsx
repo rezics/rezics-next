@@ -6,7 +6,7 @@ import { coverSrc } from '../media/cover-src';
 import { subjectHref } from '../subject/subject-href';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import type { LibrarySubject } from './reads';
+import type { LibrarySubject } from './subject-summary';
 import { displayLibraryTitle, libraryTitleValue, LibraryTitle } from './title';
 import { pageText } from '../features/pages/shared';
 

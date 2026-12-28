@@ -4,7 +4,8 @@ import type {
   CollectionPresentationData,
   CollectionTypeOption,
 } from '../../collection-presentation';
-import type { CollectionMember, LibrarySubject } from '../../../reads';
+import type { CollectionMember } from '../../../reads';
+import type { LibrarySubject } from '../../../subject-summary';
 
 /** Exact command operands stay in the owning metadata draft, including unavailable selections. */
 export type PresentationSelection = {

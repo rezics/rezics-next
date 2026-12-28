@@ -5,7 +5,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { assertPublicCacheReadAllowed } from '../security/page-cache';
 import type { SessionEnv } from '../session/client';
 import { isPlatformClosedError } from '../session/reading-policy';
-import { subjectOf, type LibrarySubject } from './reads';
+import { subjectOf, type LibrarySubject } from './subject-summary';
 import {
   presentSubjectSlotEntry,
   readSubjectSlotEntry,

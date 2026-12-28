@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import recording from '../../../kernel/recorded/library-copies.json';
 import { CopiesPage } from '../../../library/copies-page';
 import type { CopyItem } from '../../../library/copies-read';
-import { subjectOf } from '../../../library/reads';
+import { subjectOf } from '../../../library/subject-summary';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory, pagePaths } from '../../page';
 

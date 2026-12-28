@@ -6,13 +6,8 @@ import * as v from 'valibot';
 import { acceptLanguage, configuredKernelOrigin, requestLocale } from '../../../../kernel/client';
 import { recordPageReadCacheControl, recordPublicPageCachePolicy } from '../../../../security/page-cache';
 import { memberTitle } from '../../collection-resource';
-import {
-  collectionMemberOf,
-  StaleCursorError,
-  readLibraryResult,
-  type RawMember,
-  type CollectionMember,
-} from '../../../reads';
+import { collectionMemberOf, type RawMember, type CollectionMember } from '../../../reads';
+import { StaleCursorError, readLibraryResult } from '../../../read-result';
 
 type SharedCollectionSummary = { id: string; title: string; revision: number };
 

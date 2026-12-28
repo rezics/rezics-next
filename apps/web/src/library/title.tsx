@@ -1,5 +1,5 @@
 import { pageText } from '../features/pages/shared';
-import type { LibraryTitleLabel } from './reads';
+import type { LibraryTitleLabel } from './subject-summary';
 
 /** Adapt the kernel's selected label without choosing a different language. */
 export function libraryTitleValue(label: LibraryTitleLabel) {

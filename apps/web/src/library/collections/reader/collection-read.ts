@@ -5,7 +5,8 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../../kernel/client';
 import type { SessionEnv } from '../../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../../session/request';
-import { libraryFullQuery, readLibraryResult } from '../../reads';
+import { libraryFullQuery } from '../../read-query';
+import { readLibraryResult } from '../../read-result';
 
 export type CollectionDestination = { id: string; title: string; revision: number };
 

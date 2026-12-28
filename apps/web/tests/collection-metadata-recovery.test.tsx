@@ -57,7 +57,7 @@ spyOn(editors, 'CollectionMemberList').mockImplementation((props) => {
 });
 const { CollectionPage } = await import('../src/library/collections/reader/collection-page');
 const edits = await import('../src/library/collections/editor/collection-edit');
-const { subjectOf } = await import('../src/library/reads');
+const { subjectOf } = await import('../src/library/subject-summary');
 const settle = (work: () => void) =>
   act(async () => {
     work();

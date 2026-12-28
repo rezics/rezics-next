@@ -1,6 +1,6 @@
 import { getLocale } from '../../../paraglide/runtime.js';
 import { dynamicCollectionTitle } from '../reader/dynamic-collection';
-import { LIBRARY_PAGE_LIMIT } from '../../reads';
+import { LIBRARY_PAGE_LIMIT } from '../../read-query';
 import { COLLECTION_PREVIEW_PAGE_LIMIT } from './collection-preview';
 import type { MineCollectionsSearch } from './mine-collections-address';
 import type { MineCollection } from './mine-collections';

@@ -10,7 +10,8 @@ import {
   type CollectionListPresentations,
 } from '../src/library/collections/collection-presentation';
 import { collectionFilterAddress } from '../src/library/collections/reader/collection-filter-params';
-import { subjectOf, type CollectionMember } from '../src/library/reads';
+import { subjectOf } from '../src/library/subject-summary';
+import type { CollectionMember } from '../src/library/reads';
 import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import recording from '../src/kernel/recorded/library-collection-members.json';
 import definitions from '../src/kernel/recorded/definitions-release.json';

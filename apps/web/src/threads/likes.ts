@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { savedSubjects } from '../favorites/subject';
-import type { LibrarySubject } from '../library/reads';
+import type { LibrarySubject } from '../library/subject-summary';
 import { kernelClient } from '../kernel/client';
 import type { RecordAudience } from '../library/record-audience';
 import type { SessionEnv } from '../session/client';

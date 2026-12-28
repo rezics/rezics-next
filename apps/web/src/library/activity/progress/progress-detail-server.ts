@@ -13,7 +13,7 @@ import type { SessionEnv } from '../../../session/client';
 import { sessionSubject, viewerCredential } from '../../../session/request';
 import { assertPublicCacheReadAllowed } from '../../../security/page-cache';
 import { nameSubjectTypes } from '../../../subject/definitions';
-import { LibraryReadForbiddenError } from '../../reads';
+import { LibraryReadForbiddenError } from '../../read-result';
 import { loadProgressSession, type ProgressSessionPage } from './progress-reads';
 import { loadMyPublishedLogs, type PublishedLogPage } from '../logs/logs-read';
 import { progressSubjects } from './progress-subjects';

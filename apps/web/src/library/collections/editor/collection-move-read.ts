@@ -7,7 +7,8 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../../kernel/client';
 import type { SessionEnv } from '../../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../../session/request';
-import { libraryFullQuery, libraryListQuery, readLibraryResult } from '../../reads';
+import { libraryFullQuery, libraryListQuery } from '../../read-query';
+import { readLibraryResult } from '../../read-result';
 import { COLLECTION_MOVE_CURSOR_MAX_LENGTH } from './collection-placement-journey/model';
 
 export type MoveChoices = { collections: { id: string; title: string }[]; next: string | null };

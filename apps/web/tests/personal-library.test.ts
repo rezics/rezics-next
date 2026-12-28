@@ -152,7 +152,8 @@ test('chronological Library addresses retain exact profile states and effective 
 
 test('personal chronological reads send native sort and preserve the historical shared list query', async () => {
   const { readEntryPage } = await import('../src/library/shelf/entries-read');
-  const { libraryListQuery, StaleCursorError } = await import('../src/library/reads');
+  const { libraryListQuery } = await import('../src/library/read-query');
+  const { StaleCursorError } = await import('../src/library/read-result');
   const calls: unknown[] = [];
   let response: unknown = { status: 200, data: { libraryEntries: [], next: null }, error: null };
   const client = {
