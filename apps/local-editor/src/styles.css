@@ -149,6 +149,10 @@
   @apply flex flex-wrap items-baseline justify-between gap-1 font-semibold;
 }
 
+.comparison h3 bdi {
+  @apply mx-1 min-w-0 flex-1 overflow-x-auto font-normal whitespace-pre text-muted-foreground;
+}
+
 .comparison h3 span {
   @apply text-xs font-normal text-muted-foreground tabular-nums;
 }
