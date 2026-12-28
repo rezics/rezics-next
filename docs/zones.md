@@ -170,10 +170,15 @@ Web groups each name with its disclosed primary language, introduction and secti
 invalid listing cursor offers the first page in the same language and directory, without stale entries.
 On a configured directory, changing the language or paging the directory keeps the current composition cursor
 separate from the listing cursor. An already restarted composition drops its obsolete cursor.
-Opening a Zone or one of its sections records the exact browser history entry and the Zone identity for focus
-return. Back re-reads that directory window before restoring focus to its current linked title. If the row
-is absent, focus goes to the directory heading when the directory remains available. Focus movement during
-the read takes precedence. This applies to the direct and configured Zone directories.
+
+The site name opens Home. A section opens its own page. **Discover** starts again at the unfiltered
+home. Use browser Back to recover the same language and window in a direct or configured directory.
+For same-tab visits, Web keeps the history entry, Zone ID, section address when present and vertical
+position in memory. On Back it reads the current window again. Restore focus to the section if that
+address still appears on the same card, otherwise to its Home link. If the Zone is gone, focus the
+directory heading. Never choose by translated title or row number. A reader who moves focus during
+the read keeps it. [Why the section matters](research/product-visits/zonevisit.md)
+
 Directory reads are read-only and non-cacheable. The seek is logarithmic in indexed Zones, with
 bounded current head, owner Access and home-plan work per candidate. The directory never executes
 the planned reads or grants access to a Zone or its sources.

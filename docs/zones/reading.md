@@ -30,7 +30,9 @@ Discard the old document and navigation on a missing, denied or unavailable read
 
 A club can share its directions page directly. A guest sees the same localized site name, artwork
 and scoped search there as on Home. A leading level-one heading names the current subpage in the
-browser and share menu. The name and heading come from this read. Navigation contains paths only.
+browser, current menu entry and share menu. A single level-one heading in the opening static hero
+can also supply this title. Ambiguous headings, conditional slots and interactive panels leave the
+path as the fallback. The name and heading come from this read. Navigation contains paths only.
 Use those paths to label other pages, keeping parent segments when a link stands on its own. Never
 fetch sibling documents to build a menu. The REZICS mark and platform navigation remain available.
 
@@ -49,7 +51,8 @@ alias. For identity across path changes see [named paths](../paths.md).
 
 A restored browser document must reread before showing the site again. If the current read is
 missing, offer the full Zone directory and the usual access recovery without showing the old
-site name or trying a guessed Home.
+site name or trying a guessed Home. For a temporary interruption, Retry reads the same page.
+**All Zones** opens the public catalogue from the start. Neither action needs the old site title.
 
 ### Find a passage in a guide
 
