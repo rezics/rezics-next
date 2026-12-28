@@ -1,8 +1,9 @@
 import { parseDocument } from '@rezics/document';
 import { Tombstone } from '@rezics/ui/tombstone';
 import { Withheld } from '@rezics/ui/withheld';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { DocumentBody } from '../document-body';
+import { FicPostLink, isFicDocument } from '../library/fic/community/href';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
@@ -15,6 +16,10 @@ import { threadLocation } from '../threads/thread-href';
 import type { Report, ReportTargetValue, ResolvedReportTarget } from './reports-read';
 import { isReporterStatusId } from './reporter-status-model';
 import { moderationEvidence, type ModerationEvidence } from './target-context';
+
+const FicReview = lazy(() =>
+  import('../library/fic/community/moderation').then(({ FicReview }) => ({ default: FicReview })),
+);
 
 export type ModerationTarget = ResolvedReportTarget;
 
@@ -184,7 +189,14 @@ export function moderationTargetContent(target: ModerationTarget | undefined): R
     return typeof body === 'string' ? (
       body
     ) : body ? (
-      <DocumentBody document={parseDocument(body)} />
+      <>
+        <DocumentBody document={parseDocument(body)} />
+        {isFicDocument(body) && isReporterStatusId(resource.id) && isReporterStatusId(revision.revisionId) ? (
+          <Suspense fallback={null}>
+            <FicReview postId={resource.id} revisionId={revision.revisionId} />
+          </Suspense>
+        ) : null}
+      </>
     ) : (
       m.moderation_target_unavailable()
     );
@@ -249,6 +261,14 @@ function EvidenceContent({ evidence }: { evidence: ModerationEvidence['moderatio
               />
             )}
           />
+          {isFicDocument(post.body) ? (
+            <>
+              <Suspense fallback={null}>
+                <FicReview postId={post.id} revisionId={post.revisionId} />
+              </Suspense>
+              {!evidence.exact && <FicPostLink postId={post.id} />}
+            </>
+          ) : null}
           <p className="text-xs text-muted-foreground">
             {m.thread_history_licence()}: {post.licence}
           </p>

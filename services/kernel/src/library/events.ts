@@ -53,6 +53,7 @@ export const LIBRARY_EVENTS = {
     { additionalProperties: false },
   ),
   [PASSAGE_BOOKMARK_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
+  'com.rezics.library.fic.changed.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.collection.reading.changed.v1': Type.Object(
     { collectionId: id },
     { additionalProperties: false },

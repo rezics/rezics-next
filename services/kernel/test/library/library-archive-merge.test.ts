@@ -333,14 +333,14 @@ beforeAll(async () => {
   expect(artifact.manifest.recordBytes).toBe(
     records.reduce((bytes, row) => bytes + Buffer.byteLength(JSON.stringify(row), 'utf8'), 0),
   );
-  expect(Object.keys(artifact.manifest.sectionTotals as Record<string, unknown>)).toHaveLength(22);
+  expect(Object.keys(artifact.manifest.sectionTotals as Record<string, unknown>)).toHaveLength(23);
 }, 120_000);
 
 afterAll(async () => {
   await f?.close();
 });
 
-test('canonical provider and checkpoint evidence is retained privately without becoming a recovery operand', async () => {
+test('canonical provider, checkpoint and Fic evidence is retained privately without becoming a recovery operand', async () => {
   const uploadId = randomUUID();
   const rows: RecordRow[] = [
     { section: 'vndbUploads', upload_id: uploadId, state: 'active', expires_at: '2026-01-01T00:00:00Z' },
@@ -362,6 +362,16 @@ test('canonical provider and checkpoint evidence is retained privately without b
       document_offset: null,
       revision: '1',
       changed_at: '2026-01-01T00:00:00Z',
+    },
+    {
+      section: 'fic',
+      id: newId(8),
+      revision: 1,
+      label: 'My evening reading',
+      postIds: [newId(9)],
+      warnings: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
     },
   ];
   const uploaded = await upload(source, framed(rows));

@@ -502,7 +502,7 @@ test('canonical export preserves owner records and assessments, then verifies ev
   expect(parseAssembledArtifact(delivered[0]!)).toEqual({ manifest: finalManifest, records });
 });
 
-test('mounted canonical coverage reaches the completed download state with all 22 totals', async () => {
+test('mounted canonical coverage reaches the completed download state with every section total', async () => {
   const originalCreate = URL.createObjectURL;
   const originalRevoke = URL.revokeObjectURL;
   URL.createObjectURL = () => 'blob:https://site.test/private-export';
@@ -728,14 +728,19 @@ test('mixed captures and section totals refuse the final artifact', async () => 
   expect(terminalSnap.hasArtifact).toBe(false);
 });
 
-test('canonical export requires all 22 section totals and rejects superseded coverage', () => {
-  expect(EXPORT_SECTIONS).toHaveLength(22);
+test('canonical export includes private Fic sessions and rejects superseded coverage', () => {
   const producer = exportRecording();
   expect(producer.status.sections).toEqual([...EXPORT_SECTIONS]);
   const final = producer.pages.at(-1)!.manifest!;
   expect(Object.keys(final.sectionTotals)).toEqual([...EXPORT_SECTIONS]);
   expect(EXPORT_SECTIONS.slice(17, 21).map((section) => final.sectionTotals[section].rows)).toEqual([1, 2, 1, 1]);
   expect(final.sectionTotals.hostedReading.rows).toBe(1);
+  expect(final.sectionTotals.fic.rows).toBe(1);
+  expect(producer.pages.flatMap((page) => page.records).find((record) => record.section === 'fic')).toMatchObject({
+    note: 'Read again in spring',
+    warnings: [],
+    readings: [{ status: 'paused', startedAt: '2025-05-10', chapter: 3 }],
+  });
   expect(
     producer.pages.flatMap((page) => page.records).find((record) => record.section === 'hostedReading'),
   ).toMatchObject({
@@ -808,7 +813,7 @@ test('producer retains exact cursors, sections and file bytes across unknown cre
     expect(journals.map((record) => record.journal)).toContainEqual(
       expect.objectContaining({ assessment: { meaningRevision: 1, units } }),
     );
-  expect(capture.status.sections).toHaveLength(22);
+  expect(capture.status.sections).toEqual([...EXPORT_SECTIONS]);
 });
 
 test('failure, source invalidation, expiry and viewer or credential retirement clear incomplete producer bytes', async () => {
@@ -1268,7 +1273,7 @@ test('review and download keep all omission summaries visible with exact evidenc
   ).toBeTruthy();
   const coverageDetails = host.querySelector('details')!;
   expect(coverageDetails.open).toBe(false);
-  expect(coverageDetails.querySelectorAll('ul:first-child > li')).toHaveLength(22);
+  expect(coverageDetails.querySelectorAll('ul:first-child > li')).toHaveLength(EXPORT_SECTIONS.length);
   await click(m.library_export_capture());
   await waitFor(m.library_export_ready());
   const download = button(m.library_export_download())!;
@@ -1285,7 +1290,7 @@ test('review and download keep all omission summaries visible with exact evidenc
   expect(download.closest('details')).toBeNull();
   expect(download.compareDocumentPosition(inspection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(inspection.compareDocumentPosition(restore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(inspection.querySelectorAll('section li')).toHaveLength(22);
+  expect(inspection.querySelectorAll('section li')).toHaveLength(EXPORT_SECTIONS.length);
   const summaries = [...host.querySelectorAll('li')].filter((item) => !item.closest('details'));
   expect(summaries.map((item) => item.textContent)).toEqual(
     expect.arrayContaining([

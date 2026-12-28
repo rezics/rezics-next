@@ -46,6 +46,7 @@ export const products = [
       'personal/library',
       'personal/feeds',
       'personal/collections',
+      'personal/fic',
       'personal/saved',
       'personal/progress',
       'personal/footprints',

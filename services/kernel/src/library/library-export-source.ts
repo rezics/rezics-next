@@ -1,6 +1,10 @@
 import { isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
 import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
+import type { FicItem } from '@rezics/operations/fic';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { presentFic } from './fic.ts';
+import ficExport from './fic-export.sql';
 import { readHostedReadingExportPage } from './hosted-reading.ts';
 import { exportSections, LIBRARY_EXPORT_LIMITS, type LibraryExportSection } from './library-export-format.ts';
 export { exportSections } from './library-export-format.ts';
@@ -31,6 +35,7 @@ type ExistingExportRecord = Record<string, unknown> & {
     | 'vndbEvidence'
     | 'anilistUploads'
     | 'anilistEvidence'
+    | 'fic'
     | 'hostedReading'
   >;
 };
@@ -115,6 +120,7 @@ export type ExportRecord =
   | ProvenanceExportRecord
   | JournalExportRecord
   | ProviderExportRecord
+  | ({ section: 'fic' } & FicItem)
   | HostedReadingExportRecord;
 type SourceRow = Record<string, unknown> & { key: string };
 export type ExportSeek = {
@@ -294,7 +300,15 @@ export async function readExportSourcePage(
   const fetchRows = FETCH_ROWS();
 
   let rows: { value: SourceRow | null }[];
-  if (section === 'hostedReading') {
+  if (section === 'fic') {
+    const page = await nativeSourceQuery(client, ficExport, {
+      route,
+      account_id: accountId,
+      after_id: seek.after || ZERO,
+      limit: fetchRows,
+    });
+    rows = page.map((row) => ({ value: { key: row.id, ...presentFic(row) } }));
+  } else if (section === 'hostedReading') {
     rows = (await readHostedReadingExportPage(client, route, accountId, seek.after || ZERO, FETCH_ROWS())).map(
       (value) => ({ value }),
     );
@@ -503,7 +517,12 @@ export async function readExportSourcePage(
     seek.sectionTotals[seek.section] = [totalRows + 1, totalBytes + bytes];
   }
   if (scanned === rows.length && rows.length < fetchRows) {
-    if (Object.hasOwn(queries(), section) || section === 'journals' || section === 'hostedReading') {
+    if (
+      Object.hasOwn(queries(), section) ||
+      section === 'journals' ||
+      section === 'hostedReading' ||
+      section === 'fic'
+    ) {
       seek.section++;
       seek.after = '';
     } else {

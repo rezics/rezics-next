@@ -58,6 +58,7 @@ You can change the arrangement without changing who you follow.
 | Which edition is this? | [Catalogue](knowledge/catalogue.md) |
 | What do I own, want or remember? | [Library](personal/library.md) |
 | Where did I leave off? | [Continue](personal/progress.md) |
+| Who recommended this fic, and when can I read it? | [REZICS Fic](personal/fic.md) |
 | Which exact copy can I sell? | [Inventory](economy/inventory.md) |
 | Does a purchase still give me access? | [Orders and entitlements](economy/orders.md) |
 | Which files are on this computer? | [Launcher](applications/launcher.md) |

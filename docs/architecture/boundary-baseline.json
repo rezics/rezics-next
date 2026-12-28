@@ -620,11 +620,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/content/commands.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/commands.ts",
           "edge": "value import \"../rating/question-scale-read.sql\" #1 => services/kernel/src/rating/question-scale-read.sql"
         },
         {
@@ -669,16 +664,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/edition-reads.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/edition-subject.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/edition-subject.ts",
           "edge": "value import \"../semantic/language.ts\" #1 => services/kernel/src/semantic/language.ts"
         },
@@ -691,11 +676,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/feed-routes.ts",
           "edge": "value import \"../semantic/language.ts\" #1 => services/kernel/src/semantic/language.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/feed-subject-reactions.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
         },
         {
           "rule": "rule 2",
@@ -1186,11 +1166,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/list-import-anilist.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-anilist.ts",
           "edge": "value import \"../rating/votes.ts\" #1 => services/kernel/src/rating/votes.ts"
         },
         {
@@ -1337,11 +1312,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/shelf-title-key.ts",
           "edge": "value import \"../semantic/title-sort-key.ts\" #1 => services/kernel/src/semantic/title-sort-key.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/viewer-facts.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
         },
         {
           "rule": "rule 2",
@@ -1847,38 +1817,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/rating/aggregate-effect.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/aggregate-read-components.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/classification-ballot-own-page.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/classification-ballot.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/rating/merge-job.ts",
           "edge": "value import \"../semantic/events.ts\" #1 => services/kernel/src/semantic/events.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/own-votes-counted.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/own-votes-page.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
         },
         {
           "rule": "rule 2",
@@ -1897,16 +1837,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/rating/population-total.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/public-figure.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/rating/public-rating-source.ts",
           "edge": "type import \"../search/rating-source.ts\" #1 => services/kernel/src/search/rating-source.ts"
         },
@@ -1917,33 +1847,13 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/rating/question-directory.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/rating/question-label.ts",
           "edge": "value import \"../community/realm-read.sql\" #1 => services/kernel/src/community/realm-read.sql"
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/rating/question-label.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/rating/question-lifecycle.ts",
           "edge": "value import \"../community/realm-read.sql\" #1 => services/kernel/src/community/realm-read.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/question-lifecycle.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/question-management.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
         },
         {
           "rule": "rule 2",
@@ -1968,11 +1878,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/rating/source-classification-semantic.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/source-classification-semantic.ts",
           "edge": "value import \"../semantic/fences.ts\" #1 => services/kernel/src/semantic/fences.ts"
         },
         {
@@ -1984,11 +1889,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/rating/source-classification.ts",
           "edge": "value import \"../content/source-fences.ts\" #1 => services/kernel/src/content/source-fences.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/source-classification.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
         },
         {
           "rule": "rule 2",
@@ -2424,23 +2324,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/semantic/copy-work-disclosure.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/current-subject-summaries.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/semantic/fences.ts",
           "edge": "value import \"../content/source-fences.ts\" #1 => services/kernel/src/content/source-fences.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/fences.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
         },
         {
           "rule": "rule 2",
@@ -2456,11 +2341,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/identity-public-output-types.ts",
           "edge": "type import \"../library/collection-source-output.ts\" #1 => services/kernel/src/library/collection-source-output.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/identity-rating-admission.ts",
-          "edge": "value import \"../database/read-snapshot.ts\" #1 => services/kernel/src/database/read-snapshot.ts"
         },
         {
           "rule": "rule 2",
@@ -3394,11 +3274,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/feed/vote-control.tsx",
           "edge": "value import \"../../threads/thread-reactions\" #1 => apps/web/src/threads/thread-reactions.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/identity/page-loaders.ts",
-          "edge": "value import \"../threads/subjects\" #1 => apps/web/src/threads/subjects.ts"
         },
         {
           "rule": "rule 2",

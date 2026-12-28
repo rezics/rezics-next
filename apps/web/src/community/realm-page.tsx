@@ -14,6 +14,7 @@ import { RealmCategories } from './realm-community/categories';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
+import { FicRealmLink } from '../library/fic/community/href';
 import { RealmClassification } from './realm-community/managed-discussions';
 import { RealmCommunityPolls } from './realm-community/polls';
 import { usePollDirectoryAdmission } from './realm-community/polls-admission';
@@ -998,6 +999,13 @@ function RealmHome({
               {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
             />
             <FeedInformationSidebar label={m.realm_view_about()}>
+              {!publicRealm &&
+              nativeReader &&
+              !waitingForReader &&
+              !orphaned &&
+              nativeObservation?.actions.participate === 'admitted' ? (
+                <FicRealmLink realmId={page.realm.id} />
+              ) : null}
               {hasCatalogue ? (
                 <RealmReadingPreview
                   heading={readingHeading}

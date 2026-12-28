@@ -19,6 +19,8 @@ import { pageHeadContext } from '../../shell/head-context';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { ReadingPlanPage, planCopy } from '../../library/reading-plan';
+import { FicPage } from '../../library/fic';
+import { ficAddress, type FicStart } from '../../library/fic/address';
 import { ListsStart } from '../../library/collections/collection-lists-start';
 import { PublicCollectionDiscoveryPage } from '../../library/public-collection-discovery/page';
 import { publicCollectionDiscoveryQueryOptions } from '../../library/public-collection-discovery/query';
@@ -29,13 +31,15 @@ import {
   type Movement,
 } from '../../library/public-collection-discovery/window-navigation';
 
-type CollectionRouteSearch = PublicCollectionDirectoryAddress & {
-  view?: 'plan';
-  invalidCursor?: true;
-  invalidSelection?: true;
-};
+type CollectionRouteSearch = PublicCollectionDirectoryAddress &
+  FicStart & {
+    view?: 'plan' | 'fic';
+    invalidCursor?: true;
+    invalidSelection?: true;
+  };
 
 function validateCollectionSearch(search: Record<string, unknown>): CollectionRouteSearch {
+  if (search.view === 'fic') return ficAddress(search) ?? { invalidSelection: true };
   const parsed = parsePublicCollectionDirectoryAddress(search);
   if (parsed.state === 'invalid')
     return parsed.field === 'cursor' ? { invalidCursor: true } : { invalidSelection: true };
@@ -43,21 +47,28 @@ function validateCollectionSearch(search: Record<string, unknown>): CollectionRo
 }
 
 export const Route = createFileRoute('/collections/')({
-  staticData: { publicCache: true },
+  // Keep the Lists frame while the current reader changes a selector. Fic retires the previous Post itself.
+  staticData: { publicCache: true, readingWindowSearch: /^(post|realm|character|subject|task)$/ },
   validateSearch: validateCollectionSearch,
   loaderDeps: ({ search }) => search,
   loader: ({ deps, context }) => {
-    if (deps.view === 'plan' || deps.invalidCursor || deps.invalidSelection) return undefined;
+    if (deps.view || deps.invalidCursor || deps.invalidSelection) return undefined;
     const locale = getLocale();
     return context.queryClient.ensureQueryData(
       publicCollectionDiscoveryQueryOptions(locale, deps, readPublicCollectionDiscovery),
     );
   },
   head: ({ match }) =>
-    match.search.view === 'plan'
-      ? pageHead({ title: planCopy[getLocale()].plan, robots: 'noindex, nofollow' }, pageHeadContext(match.pathname))
-      : productHead('lists', pageHeadContext(match.pathname), { description: m.collection_discovery_intro() }),
-  component: () => (Route.useSearch().view === 'plan' ? <ReadingPlanPage /> : <Directory />),
+    match.search.view === 'fic'
+      ? pageHead({ title: 'REZICS Fic', robots: 'noindex, nofollow' }, pageHeadContext(match.pathname))
+      : match.search.view === 'plan'
+        ? pageHead({ title: planCopy[getLocale()].plan, robots: 'noindex, nofollow' }, pageHeadContext(match.pathname))
+        : productHead('lists', pageHeadContext(match.pathname), { description: m.collection_discovery_intro() }),
+  component: () => {
+    const search = Route.useSearch();
+    if (search.view === 'fic') return <FicPage />;
+    return search.view === 'plan' ? <ReadingPlanPage /> : <Directory />;
+  },
 });
 
 function Directory() {

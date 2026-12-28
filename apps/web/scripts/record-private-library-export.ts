@@ -52,6 +52,7 @@ async function recordExport(): Promise<number> {
       'library_entry:read',
       'copy:list',
       'progress_session:list',
+      'progress_session:update',
       'progress_session:read',
       'collection:read',
     ];
@@ -141,19 +142,27 @@ async function recordExport(): Promise<number> {
         [route, owner, upload, ordinal, JSON.stringify({ source })],
       );
 
-    async function request(method: string, path: string) {
+    async function request(method: string, path: string, body?: object) {
       const response = await app.handle(
         new Request(`http://kernel.test/v1/${path}`, {
           method,
+          ...(body ? { body: JSON.stringify(body) } : {}),
           headers: {
+            ...(body ? { 'content-type': 'application/json' } : {}),
             authorization: `Bearer ${fixture.bearer('owner')}`,
             'idempotency-key': JSON.stringify(crypto.randomUUID()),
           },
         }),
       );
-      if (response.status !== 200) throw new Error(`${response.status}: ${await response.text()}`);
+      if (response.status !== (body ? 201 : 200)) throw new Error(`${response.status}: ${await response.text()}`);
       return response.json();
     }
+    await request('POST', 'libraryFic', {
+      label: 'Letters from the harbour',
+      note: 'Read again in spring',
+      warnings: [],
+      readings: [{ status: 'paused', startedAt: '2025-05-10', chapter: 3 }],
+    });
     const created = await request('POST', 'libraryExports');
     const status = await request('GET', `libraryExports/${created.exportId}`);
     const pages = [];

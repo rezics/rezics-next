@@ -16,6 +16,7 @@ import {
 } from '../../pages/reading-values';
 import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata';
 import { subjectBody } from '../../pages/subject-read';
+import { candidateContext } from '../candidate-context';
 import { encodedBytes } from '../release-fidelity/encoding';
 import { roleFirst } from '../role-options';
 import { softwareReadingKind } from '../software-releases/model';
@@ -41,6 +42,7 @@ export type ComparisonRecord = {
   id: string;
   title: Text;
   type: Text;
+  typeId?: string;
   facts: Fact[];
   fields?: Record<string, Text>;
   edition?: { release: string; chapters: boolean };
@@ -190,6 +192,7 @@ export function comparisonOverview(
     locale,
     eligible ? release.properties : undefined,
   );
+  if (!realm && context === candidateContext) record.typeId = kind;
   // Field names come from the pinned schema even when neither reading discloses a value.
   if (eligible) {
     if (kind === 'bf:Instance') {

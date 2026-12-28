@@ -1,4 +1,5 @@
-// Connect has no application locale selector. Keep this feature's strings local to the extension.
+import { readingLocale, type ReadingLocale } from './reading-locale';
+
 const en = {
   state: 'Reading state',
   all: 'All',
@@ -19,7 +20,7 @@ const en = {
   changed: 'This clip changed. Refresh before trying again.',
 };
 
-const translations: Record<string, typeof en> = {
+const translations: Record<ReadingLocale, typeof en> = {
   en,
   de: {
     state: 'Lesestatus',
@@ -156,8 +157,7 @@ const translations: Record<string, typeof en> = {
   },
 };
 
-const locale = new Intl.Locale(globalThis.navigator?.language || 'en');
-export const inbox = translations[locale.language === 'zh' ? 'zh-' + locale.maximize().script : locale.language] ?? en;
+export const inbox = translations[readingLocale];
 export const stateNames = {
   'To read': inbox.pending,
   Unread: inbox.unread,

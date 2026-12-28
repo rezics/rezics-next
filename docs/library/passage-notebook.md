@@ -3,7 +3,7 @@
 The Library export page can download an owner's passage bookmarks as a local file. The Library archive recovery
 page can review the file and restore selected bookmarks into the signed-in account. The operations use the existing
 reading-progress gate and owner scopes. The separate `https://rezics.com/formats/passage-notebook` format uses
-version `1`. The [canonical Library archive](export.md) retains its fixed 22 sections.
+version `1`. The [canonical Library archive](export.md) retains its fixed 23 sections.
 
 The file holds the source account and up to 128 bookmark rows within 512 KiB. Each row records a source bookmark ID,
 its name, and the exact catalogue, publication revision, occurrence, body language, Post, Post revision,

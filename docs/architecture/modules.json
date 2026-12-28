@@ -1168,7 +1168,8 @@
         "services/kernel/src/library/hosted-reading.ts",
         "services/kernel/src/library/hosted-reading-routes.ts",
         "services/kernel/src/library/hosted-reading-bind.ts",
-        "services/kernel/src/library/footprint-progress-link.ts"
+        "services/kernel/src/library/footprint-progress-link.ts",
+        "services/kernel/src/library/fic-routes.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -1812,7 +1813,8 @@
         "services/kernel/src/command/index.ts",
         "services/kernel/src/command/timing.ts",
         "services/kernel/src/partition/read.sql",
-        "services/kernel/src/partition/read-batch.sql"
+        "services/kernel/src/partition/read-batch.sql",
+        "services/kernel/src/database/read-snapshot.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -2252,7 +2254,13 @@
         "apps/web/src/library/continue/comparison-notes.ts",
         "apps/web/src/library/continue/passage-notes.ts",
         "apps/web/src/library/continue/reading-order-device.ts",
-        "apps/web/src/library/continue/study-sync.ts"
+        "apps/web/src/library/continue/study-sync.ts",
+        "apps/web/src/library/fic/index.tsx",
+        "apps/web/src/library/fic/address.ts",
+        "apps/web/src/library/fic/entry-copy.ts",
+        "apps/web/src/library/fic/discovery/entry.ts",
+        "apps/web/src/library/fic/community/href.tsx",
+        "apps/web/src/library/fic/community/moderation.tsx"
       ],
       "allowedDependencies": [
         "browser-reader-lifetime",
@@ -2461,7 +2469,8 @@
         "apps/web/src/search/refinement/request.ts",
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/release-search-date.ts",
-        "apps/web/src/search/result-empty-state.tsx"
+        "apps/web/src/search/result-empty-state.tsx",
+        "apps/web/src/features/pages/showcase-work/model.ts"
       ],
       "allowedDependencies": [
         "index-analytics",
@@ -2512,7 +2521,9 @@
         "apps/web/src/accounts/public-profile/page-binding.tsx",
         "apps/web/src/accounts/public-profile/contribution-windows/state.ts",
         "apps/web/src/accounts/public-profile/realm-windows/route.tsx",
-        "apps/web/src/accounts/management/window-route.tsx"
+        "apps/web/src/accounts/management/window-route.tsx",
+        "apps/web/src/accounts/identity-lookup.ts",
+        "apps/web/src/accounts/profile-editor/request.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -2740,7 +2751,9 @@
         "apps/web/src/media/cover-crop.ts",
         "apps/web/src/media/kernel.ts",
         "apps/web/src/media/type-presentation.ts",
-        "apps/web/src/threads/subject-boards/rank-sync.ts"
+        "apps/web/src/threads/subject-boards/rank-sync.ts",
+        "apps/web/src/community/realm-home-native.ts",
+        "apps/web/src/threads/subjects.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -2901,7 +2914,8 @@
         "apps/web/src/zones/destinations.ts",
         "apps/web/src/features/catalogue/music-playback.tsx",
         "apps/web/src/features/catalogue/work-release-cards.ts",
-        "apps/web/src/features/catalogue/subject-comparison/endings/sync.ts"
+        "apps/web/src/features/catalogue/subject-comparison/endings/sync.ts",
+        "apps/web/src/features/catalogue/fic-link.tsx"
       ],
       "allowedDependencies": [
         "index-analytics",
@@ -3616,14 +3630,20 @@
         "packages/operations/src/resource.ts",
         "packages/operations/src/reading-schedule.ts",
         "packages/operations/src/paths.ts",
-        "packages/operations/src/entries.ts"
+        "packages/operations/src/entries.ts",
+        "packages/operations/src/fic.ts",
+        "packages/operations/src/fic-source.ts",
+        "packages/operations/src/fic-post.ts"
       ],
       "publicEntries": [
         "@rezics/operations/account-sync",
         "@rezics/operations/resource",
         "@rezics/operations/paths",
         "@rezics/operations/entries",
-        "packages/operations/src/entries.ts"
+        "packages/operations/src/entries.ts",
+        "@rezics/operations/fic",
+        "@rezics/operations/fic-source",
+        "@rezics/operations/fic-post"
       ],
       "allowedDependencies": [],
       "capabilities": []
@@ -3665,7 +3685,10 @@
         "packages/operations/src/resource.ts",
         "packages/operations/src/reading-schedule.ts",
         "packages/operations/src/paths.ts",
-        "packages/operations/src/entries.ts"
+        "packages/operations/src/entries.ts",
+        "packages/operations/src/fic.ts",
+        "packages/operations/src/fic-source.ts",
+        "packages/operations/src/fic-post.ts"
       ],
       "publicEntries": ["@rezics/operations", "@rezics/operations/problem", "@rezics/operations/protocol"],
       "allowedDependencies": [],

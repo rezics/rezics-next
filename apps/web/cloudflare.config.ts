@@ -67,6 +67,7 @@ export default {
         ? { HOSTED_BOOK_PRINT_OFFER: fixtureBinding(process.env.HOSTED_BOOK_PRINT_OFFER) }
         : {}),
       ...(process.env.GAME_SAVE_APPS ? { GAME_SAVE_APPS: fixtureBinding(process.env.GAME_SAVE_APPS) } : {}),
+      ...(process.env.REZICS_FIC_NOTICES ? { REZICS_FIC_NOTICES: fixtureBinding(process.env.REZICS_FIC_NOTICES) } : {}),
       API_RESOURCE: fixtureBinding(process.env.API_RESOURCE ?? ''),
       WEBSITE_SCOPES: stagedRelease ? { type: 'secret' } : { type: 'text', value: websiteWorkerScopes(process.env) },
       WEBSITE_CLIENT_ID: fixtureBinding(process.env.WEBSITE_CLIENT_ID ?? ''),

@@ -2,11 +2,12 @@ import { createContext, useContext } from 'react';
 import type { ClipTemplate } from '@rezics/web-clipper';
 import { listSelections, saveSelection, reopenSelection, forgetSelection } from './kept-highlights';
 import { transferLibrary } from './backup-store';
-import { locate, pickField, readPage } from './browser';
+import { locate, pickField, readFicTab, readPage } from './browser';
 import { choices, listDiscussions, search } from './lookup';
 import { copyAnnotation, getClip, listClips, scanClips, updateClip, readSelection, listSets, writeSet } from './saved';
 
 const browser = {
+  readFicTab,
   readPage,
   readerSize: () => localStorage.getItem('connect.reader.size'),
   saveReaderSize: (size: string) => localStorage.setItem('connect.reader.size', size),

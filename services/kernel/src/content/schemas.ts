@@ -1,4 +1,5 @@
 import { DiscussionActivitySchema, ReplyStatus } from './discussion-activity-schema.ts';
+import { FicAttachmentSchema } from '@rezics/operations/fic-post';
 import { InitialClassification } from './discussion-classification.ts';
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -662,6 +663,7 @@ export function ThreadInputSchema() {
   return memoizedValue(ThreadInputSchema, () =>
     t.Object(
       {
+        fic: t.Optional(FicAttachmentSchema),
         placeId: ContentIdSchema,
         publishingAs,
         kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
@@ -687,6 +689,7 @@ export function PostInputSchema() {
   return memoizedValue(PostInputSchema, () =>
     t.Object(
       {
+        fic: t.Optional(FicAttachmentSchema),
         publishingAs,
         visibility: t.Optional(t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')])),
         body: document(),
@@ -704,6 +707,7 @@ export function RevisionInputSchema() {
   return memoizedValue(RevisionInputSchema, () =>
     t.Object(
       {
+        fic: t.Optional(FicAttachmentSchema),
         title: t.Optional(t.String({ minLength: 1, maxLength: 1024 })),
         classification: t.Optional(InitialClassification),
         translation: t.Optional(
