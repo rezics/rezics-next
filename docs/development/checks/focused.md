@@ -60,8 +60,8 @@ reclaim them once through `memory.reclaim` before treating a host as full; a mis
 the previous probe and does not fail the run. After dependency-artifact eviction, a host below its configured free-disk
 floor takes no new run; the slot-wait status reports that free space and the run is placed on another host. A check waiting for a slot is queued; let it run. Park workers until completion or meaningful output instead of
 waking the model for “still running”. Worker admission and heavy-check admission are separate controls.
-Remote-check stderr splits connection work, Git snapshot staging, GitHub fetch and rsync; overlay rsync after a
-successful fetch is the expected upload. Remaining command-time cost is `bun install` and the admitted command.
+After a successful GitHub fetch, expect overlay rsync. [Read remote timings](../../../scripts/docs/measurements.md#read-one-remote-attempt)
+to separate connection, transfer, setup and command time.
 Connection count is bounded by configured hosts, not by polls or concurrent runs: one ControlMaster socket per host
 under `$XDG_RUNTIME_DIR/rezics-ssh` (relocated under `/tmp` when OpenSSH's unix_listener suffix would overflow). A
 placement-probe timeout recovers only an affirmatively dead ControlMaster, at most once per host per minute, under the
