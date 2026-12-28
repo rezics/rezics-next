@@ -9,7 +9,7 @@ import { ClosedErrorPage } from '../shell/closed';
 import { RouteState, routeStateControl } from '../shell/route-state';
 import { disclosedZoneListReturn, zoneLocationSearch } from './visit';
 import { useZoneWithdrawal } from './use-zone-withdrawal';
-import { zoneRouteHeading } from './zone-title';
+import { zoneRouteHeading } from './route-heading';
 
 // An empty query keeps the requested path without identifying a missing Zone or guessing a route.
 export function selectionRecovery(selected: boolean) {

@@ -67,7 +67,8 @@ import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
-import { zoneHeadline, zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
+import { zoneHeadline, zoneLabel, zonePageTitle, zoneShareTitle } from './zone-title';
+import { zoneRouteHeading } from './route-heading';
 import { zoneRouteHref } from './destinations';
 import { ZoneHeaderActions } from './zone-header-actions';
 import {
@@ -84,7 +85,6 @@ import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
-export { zonePageTitle, zoneRouteHeading } from './zone-title';
 export { readZoneSubjectRoute, zoneSubjectHead, type ZoneSubjectRouteData } from './zone-subject-route-data';
 
 export function ZoneShell({
@@ -232,7 +232,7 @@ export function ZoneShell({
                 name={name}
                 visibility={zone.visibility}
                 shareHref={routes.find((entry) => entry.route === route)?.href}
-                shareTitle={zonePageTitle(zone, route, locale, headline?.text)}
+                shareTitle={zoneShareTitle(name, route, locale, headline?.text)}
               />
             </>
           ) : null
@@ -574,7 +574,7 @@ export function ZoneReadBoundary({
       <div
         ref={recoveryResultRef}
         role="region"
-        aria-label={zonePageHeading(outcome.page, pageVisit)}
+        aria-label={zonePageHeading(outcome.page, pageVisit).text}
         tabIndex={-1}
         className="min-w-0"
       >
@@ -648,11 +648,11 @@ export function ZonePageSurface({
   );
 }
 
-export function zonePageHeading(page: ReceivedZonePage, visit: ZoneVisit): string {
-  if (visit.target.kind === 'subject') return zonePageTitle(page.zone, '', visit.locale);
-  return visit.target.route === ''
-    ? zonePageTitle(page.zone, '', visit.locale)
-    : (zoneHeadline(page.document, visit.locale)?.text ?? zoneRouteHeading(visit.target.route, visit.locale));
+function zonePageHeading(page: ReceivedZonePage, visit: ZoneVisit) {
+  if (visit.target.kind === 'subject' || visit.target.route === '')
+    return { text: zonePageTitle(page.zone, '', visit.locale), headline: undefined };
+  const headline = zoneHeadline(page.document, visit.locale);
+  return { text: headline?.text ?? zoneRouteHeading(visit.target.route, visit.locale), headline };
 }
 
 export function zoneReturnTo(visit: ZoneVisit): string {
@@ -725,7 +725,9 @@ export function ZoneComposedPage({
   const clusterScope = routed ? { zone: page.zone.id, revision: page.zone.revision, target: { route } } : undefined;
   const document = page.document as CompositionDocument;
   const reading = routed ? document : undefined;
-  const headline = routed && route ? zoneHeadline(document, visit.locale) : undefined;
+  // A missing or ambiguous hero heading is also a completed read for this render.
+  const heading = routed && route ? zonePageHeading(page, visit) : undefined;
+  const headline = heading?.headline;
   const prose = reading && isZoneProse(reading);
   const lead = !!reading && !embedded && !route && isZoneLead(reading, page.zone, visit.locale);
   const hasHome = page.zone.navigation.some((entry) => entry.route === '');
@@ -781,7 +783,7 @@ export function ZoneComposedPage({
                 <RoutePage
                   page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
                   locale={visit.locale}
-                  heading={zonePageHeading(page, visit)}
+                  heading={heading?.text ?? zonePageHeading(page, visit).text}
                   root={lead ? ZoneLead : prose ? ZoneProse : undefined}
                   messages={subjectPageMessages(visit.locale)}
                   link={link ?? memberLink}

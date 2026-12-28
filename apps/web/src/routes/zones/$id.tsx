@@ -8,7 +8,7 @@ import { ZoneDirectoryError, ZoneDirectoryPage } from '../../zones/directory/pag
 import { directoryZoneSearch } from '../../zones/directory/role';
 import { ZoneRouteError, ZoneRouteNotFound } from '../../zones/selection-recovery';
 import { ZoneComposedPage, ZonePageSurface, ZoneReadBoundary, ZoneShell } from '../../zones/zone-shell';
-import { zonePageTitle } from '../../zones/zone-title';
+import { zoneRouteTitle } from '../../zones/route-title';
 import { zoneReadSearch, zoneVisitSearch } from '../../zones/visit';
 import { readZonePageRequest } from '../../zones/zone-read';
 
@@ -47,8 +47,7 @@ export const Route = createFileRoute('/zones/$id')({
   head: ({ loaderData }) => ({
     meta: [
       {
-        title:
-          loaderData?.kind === 'page' ? zonePageTitle(loaderData.page.zone, '', getLocale()) : m.not_found_heading(),
+        title: loaderData?.kind === 'page' ? zoneRouteTitle(loaderData.page, getLocale()) : m.not_found_heading(),
       },
     ],
   }),
@@ -99,7 +98,7 @@ function ZoneHomeRoute() {
             />
           );
 
-        const heading = zonePageTitle(page.zone, '', locale);
+        const heading = zoneRouteTitle(page, locale);
         return (
           <ZoneShell zone={page.zone} locale={locale}>
             <ZonePageSurface zone={page.zone} document={page.document}>
