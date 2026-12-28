@@ -5,7 +5,9 @@ export type FileLink = { label: string; path: string; fragment: string; name: st
 // Decode a component once. Never resolve a URL, turn an encoded separator
 // into a folder, or infer the base directory of an opaque document handle.
 function destination(href: string) {
-  if (href.length > 1024) return;
+  // The Markdown parser escapes stray percent signs as %25. Omit
+  // ambiguous escapes, but leave double-encoded components encoded once.
+  if (href.length > 1024 || /%25(?![a-f0-9]{2})/iu.test(href)) return;
   const [raw, anchor = '', extra] = href.split('#');
   if (!raw || extra !== undefined) return;
   try {
@@ -25,9 +27,9 @@ function destination(href: string) {
 export function fileLinks(doc: DocumentNode) {
   const items: FileLink[] = [];
   const blocks = new Map<string, number[]>();
-  let truncated = false;
+
   function visit(node: DocumentNode) {
-    if (truncated || node.attrs?.conceal === true) return;
+    if (node.attrs?.conceal === true) return;
     if (node.type !== 'heading' && node.type !== 'paragraph') {
       node.content?.forEach(visit);
       return;
@@ -48,16 +50,13 @@ export function fileLinks(doc: DocumentNode) {
       previous = undefined;
       const target = destination(href);
       if (!target) continue;
-      if (items.length === 64) {
-        truncated = true;
-        break;
-      }
       previous = href;
       indices.push(items.length);
       items.push({ ...target, label: leaf.text.slice(0, 512) });
     }
-    if (indices.length && typeof node.attrs?.id === 'string') blocks.set(node.attrs.id, indices);
+    // Limit extra controls in a dense preview. File links pages the entire excerpt.
+    if (blocks.size < 64 && indices.length && typeof node.attrs?.id === 'string') blocks.set(node.attrs.id, indices);
   }
   visit(doc);
-  return { items, blocks, truncated };
+  return { items, blocks };
 }

@@ -35,7 +35,8 @@ function project(source: string, visit: number) {
           const indices = links.blocks.get(id);
           if (!indices) return null;
           const items = indices.map((i) => links.items[i]!);
-          const title = items.length === 1 ? 'Review file link to ' + items[0]!.path : 'Review ' + items.length + ' file links';
+          const title =
+            items.length === 1 ? 'Review file link to ' + items[0]!.path : 'Review ' + items.length + ' file links';
           return (
             <Button
               variant="ghost"

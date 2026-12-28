@@ -57,7 +57,17 @@ function describeFailure({ operation, reason }: LocalFailure): string {
   }
 }
 
-type Dialog = 'links' | { links: FileLink[] } | 'new' | 'open' | 'close' | 'history' | 'find' | 'proof' | { move: MoveRequest } | FileComparison;
+type Dialog =
+  | 'links'
+  | { links: FileLink[] }
+  | 'new'
+  | 'open'
+  | 'close'
+  | 'history'
+  | 'find'
+  | 'proof'
+  | { move: MoveRequest }
+  | FileComparison;
 const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: EditorFilePort }) {
@@ -218,6 +228,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
     },
     {
       label: 'File links',
+      keepLabel: true,
       icon: <Link2 />,
       title: isMac ? 'File links (⇧⌘L)' : 'File links (Ctrl+Shift+L)',
       shortcut: isMac ? 'Meta+Shift+L' : 'Control+Shift+L',
@@ -344,7 +355,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
             />
           </div>
           <div className="ms-auto flex shrink-0 items-center border-s ps-1" role="group" aria-label="File actions">
-            <div className="flex min-[46rem]:hidden">
+            <div className="flex min-[50rem]:hidden">
               <Menu
                 title="File actions"
                 sheetDescription={session.name}
@@ -360,10 +371,11 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                 entries={fileActions.map(({ label, icon, onSelect }) => ({ type: 'item', label, icon, onSelect }))}
               />
             </div>
-            <div className="hidden gap-0.5 min-[46rem]:flex">
-              {fileActions.map(({ label, icon, title, shortcut, onSelect }) => (
+            <div className="hidden gap-0.5 min-[50rem]:flex">
+              {fileActions.map(({ label, icon, title, shortcut, keepLabel, onSelect }) => (
                 <ToolbarButton
                   key={label}
+                  className={keepLabel ? undefined : 'lg:max-[75rem]:px-1.5 lg:max-[75rem]:[&>span:last-child]:hidden'}
                   label={label}
                   icon={icon}
                   compact
@@ -444,7 +456,9 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
         present={present}
         finding={dialog === 'find'}
         historyOpen={dialog === 'history'}
-        links={dialog === 'links' ? 'all' : dialog && typeof dialog === 'object' && 'links' in dialog ? dialog.links : null}
+        links={
+          dialog === 'links' ? 'all' : dialog && typeof dialog === 'object' && 'links' in dialog ? dialog.links : null
+        }
         onLinks={(links) => setDialog({ links })}
         move={dialog && typeof dialog === 'object' && 'move' in dialog ? dialog.move : undefined}
         onMove={(move) => setDialog({ move })}
