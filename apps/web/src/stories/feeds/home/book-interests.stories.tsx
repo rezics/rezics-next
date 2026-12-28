@@ -194,6 +194,21 @@ export const ContinueReading: StoryObj<typeof meta> = {
     />
   ),
 };
+export const ReturnToDiscovery: StoryObj<typeof meta> = {
+  ...ContinueReading,
+  name: 'Keep the selected Books topics after reading a saved chapter',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, userEvent }) => {
+    const chapter = { name: /The Meridian Register, Volume 01.*Chapter 2/ };
+    const reset = { name: m.books_discovery_reset() };
+    await userEvent.click(await canvas.findByRole('button', { name: m.books_discovery_shuffle() }));
+    await canvas.findByRole('button', reset);
+    await userEvent.click(await canvas.findByRole('link', chapter));
+    await userEvent.click(await canvas.findByRole('link', { name: m.books_discovery_return() }));
+    await expect(await canvas.findByRole('button', reset)).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('link', chapter)).toHaveFocus());
+  },
+};
 export const Interests: StoryObj<typeof meta> = {
   name: 'Choose a book interest from Feeds',
   render: () => member('/feeds', 'start'),

@@ -213,7 +213,7 @@ export function PublicBookOpening({
         ) : null}
         <a href={localizeHref('/books', { locale })} className={backClass}>
           <ArrowLeft aria-hidden="true" className="size-4" />
-          {m.books_catalogue_title({}, { locale })}
+          {m.rw_home_books({}, { locale })}
         </a>
       </div>
       {unavailable ? (

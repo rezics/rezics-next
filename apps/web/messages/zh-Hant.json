@@ -2137,7 +2137,7 @@
   "books_discovery_reset": "重設輸入和所有預覽",
   "books_discovery_reset_pins": "各書架回到開頭，保留置頂。",
   "books_discovery_reset_previews": "重設所有預覽",
-  "books_discovery_return": "返回圖書",
+  "books_discovery_return": "返回書庫",
   "books_discovery_results": "依你的圖書搜尋",
   "books_discovery_revert": "改回「{phrases}」",
   "books_discovery_sample": "從目錄選取，查看全部時依書名排序。",
