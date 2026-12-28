@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CommunityVisitApplication } from '../src/community/contract/visit';
 import type { RealmPageData } from '../src/community/realm-page-model';
 import type { CommunityModerationAdvice } from '../src/moderation/community/admission';
-import type { Section } from '../src/community/realm-management/address';
+import type { Section } from '../src/community/realm-management/sections';
 import type { RealmAppsCommand } from '../src/community/realm-management/apps-command';
 import type { RealmAppQuery } from '../src/community/realm-app-directory-data';
 

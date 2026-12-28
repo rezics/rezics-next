@@ -9,8 +9,8 @@ import {
   containerLifecycleTargetSchema,
   lifecycleCommandSchema,
   lifecycleRestoredRevisionSchema,
-  nativeContainerRecoveryAdapter,
-} from './container-lifecycle-native';
+} from './container-lifecycle-input';
+import { nativeContainerRecoveryAdapter } from './container-lifecycle-native';
 
 const expectedReader = v.pipe(v.string(), v.minLength(1), v.maxLength(128));
 const readInput = v.strictObject({ expectedReader, target: containerLifecycleTargetSchema });

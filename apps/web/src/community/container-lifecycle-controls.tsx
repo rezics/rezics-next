@@ -37,7 +37,7 @@ import {
   restoreContainerRecovery,
   readContainerRecoveryDestination,
 } from './container-lifecycle-recovery-actions';
-import { lifecycleCommandSchema } from './container-lifecycle-native';
+import { lifecycleCommandSchema } from './container-lifecycle-input';
 import { useCommunityManagementAdmission } from './community-management';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import {

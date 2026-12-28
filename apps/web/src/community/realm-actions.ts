@@ -42,12 +42,8 @@ import {
   realmAppearanceChoiceSchema,
 } from './realm-presentation';
 import { readRealmAppearance, changeRealmAppearance, selectRealmAppearance } from './realm-presentation-native';
-import {
-  nativeContainerLifecycleAdapter,
-  lifecycleReadSchema,
-  lifecycleCommandSchema,
-  lifecycleDestinationSchema,
-} from './container-lifecycle-native';
+import { lifecycleReadSchema, lifecycleCommandSchema, lifecycleDestinationSchema } from './container-lifecycle-input';
+import { nativeContainerLifecycleAdapter } from './container-lifecycle-native';
 import { readRealmClaim, writeRealmClaim } from './realm-claim-native';
 import { validateRealmClaimInput, type RealmClaimInput } from './realm-claim';
 import { readSetupContextDirectory, setupContextDirectorySchema } from './setup-context-native';
