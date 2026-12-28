@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LocalSession, type LocalFailure, type EditorFilePort } from './local-session.ts';
 import type { FileLink } from './file-links.ts';
@@ -76,9 +76,16 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
   const [session] = useState(() => new LocalSession(files));
   const [, render] = useReducer((version: number) => version + 1, 0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [paused, setPaused] = useState<PausedComparison>();
-  // A successful file change or a new conflict ends the detour.
-  if (paused && (paused.visit !== session.visit || paused.conflict !== session.conflict)) setPaused(undefined);
+  const [pause, setPause] = useState<PausedComparison | 'replaced'>();
+  const paused = pause === 'replaced' ? undefined : pause;
+  if ((pause && !session.conflict) || (paused && paused.visit !== session.visit)) setPause(undefined);
+  else if (paused && paused.conflict !== session.conflict) setPause('replaced');
+
+  // Keep the pause until a successful check hands the choices back to Compare.
+  const openReview = useCallback((review: Review) => {
+    setPause(undefined);
+    setDialog(review);
+  }, []);
   const [windowError, setWindowError] = useState(false);
   const manuscript = useRef<ManuscriptControls>(null);
   const navigation = useMemo(() => new ManuscriptNavigation(), [session.visit]);
@@ -415,6 +422,8 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                     <span className="tabular-nums">
                       Paused · {paused.progress.choices.size} of {paused.progress.changes.length} chosen
                     </span>
+                  ) : pause === 'replaced' ? (
+                    'The previous comparison ended. Review the new changes.'
                   ) : session.reviewed ? (
                     'Save a Copy to keep your current draft.'
                   ) : (
@@ -438,8 +447,9 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                 disabled={busy}
                 aria-haspopup="dialog"
                 onClick={() => {
-                  setDialog(paused ? { returning: paused } : session.comparison());
-                  setPaused(undefined);
+                  if (paused) return setDialog({ returning: paused });
+                  const comparison = session.comparison();
+                  if (comparison) openReview(comparison);
                 }}
               >
                 {paused ? 'Resume comparison' : 'Compare…'}
@@ -505,7 +515,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
         <ComparisonReturn
           session={session}
           paused={dialog.returning}
-          onReady={setDialog}
+          onReady={openReview}
           onCancel={() => setDialog(null)}
         />
       )}
@@ -525,7 +535,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
           onCancel={() => setDialog(null)}
           onSource={(line, progress) => {
             if (!session.isCurrent(dialog)) return setDialog(null);
-            if (progress) setPaused({ ...dialog, progress });
+            if (progress) setPause({ ...dialog, progress });
             manuscript.current?.revealLine(line);
           }}
           onSave={() => {

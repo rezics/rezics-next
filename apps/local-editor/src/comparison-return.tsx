@@ -74,15 +74,26 @@ export function ComparisonReturn({
           {state === 'checking'
             ? 'Checking the file on disk…'
             : state === 'failed'
-              ? 'Couldn’t check the file. Check file access and try again. Cancel discards your choices.'
+              ? 'Couldn’t check the file. Check file access and try again.'
               : 'The file matches the last save again. Your draft is unchanged.'}
         </p>
+        {state !== 'resolved' && (
+          <p className="text-sm text-muted-foreground">
+            Your comparison stays paused if you go back. Choose End review in the editor to discard your choices.
+          </p>
+        )}
         <DialogFooter>
           <Button ref={cancel} variant="outline" className="ui-control" onClick={dismiss}>
-            {state === 'resolved' ? 'Close' : 'Cancel'}
+            {state === 'resolved' ? 'Close' : state === 'failed' ? 'Back to editor' : 'Cancel check'}
           </Button>
           {state === 'failed' && (
-            <Button className="ui-control" onClick={() => setState('checking')}>
+            <Button
+              className="ui-control"
+              onClick={() => {
+                cancel.current?.focus();
+                setState('checking');
+              }}
+            >
               Try again
             </Button>
           )}

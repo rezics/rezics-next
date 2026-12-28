@@ -20,6 +20,10 @@ export type FileComparison = {
   conflict: Extract<SaveManuscript, { status: 'conflict' }>;
 };
 
+function sameConflict(a: FileComparison['conflict'] | null, b: FileComparison['conflict'] | null) {
+  return a?.externalSource === b?.externalSource && a?.recoveryName === b?.recoveryName;
+}
+
 export interface LocalFilePort {
   open(): Promise<OpenedManuscript | null>;
   release(handle: string): Promise<void>;
@@ -114,10 +118,7 @@ export class LocalSession {
     if (this.#pending || !this.#file || !this.isCurrent(comparison) || !('check' in this.files)) return false;
     const latest = await this.files.check(this.#file.handle);
     if (signal.aborted || this.#pending || !this.isCurrent(comparison)) return false;
-    if (
-      latest?.externalSource !== comparison.conflict.externalSource ||
-      latest?.recoveryName !== comparison.conflict.recoveryName
-    ) {
+    if (!sameConflict(latest, comparison.conflict)) {
       this.#conflict = latest;
       return false;
     }
@@ -169,7 +170,8 @@ export class LocalSession {
     await this.#run('save', async () => {
       const result = await this.files.save(file.handle, source);
       if (result.status === 'conflict') {
-        this.#conflict = result;
+        // A repeated Save can report the very same conflict in a new object.
+        if (!sameConflict(result, this.#conflict)) this.#conflict = result;
       } else {
         this.#acceptSave(result.file, source);
       }

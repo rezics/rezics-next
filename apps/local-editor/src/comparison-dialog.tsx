@@ -109,14 +109,19 @@ export function ComparisonDialog({
   const choice = choices.get(position);
   const blocked = issue === 'invalid' || issue === 'stale';
   useLayoutEffect(() => {
-    if (issue) cancel.current?.focus();
+    if (issue || checking) cancel.current?.focus();
     else if (draft) back.current?.focus();
     else if (choices.size) review.current?.focus();
-  }, [draft, issue]);
+  }, [draft, issue, checking]);
 
   function dismiss() {
     jumping.current = false;
-    pending.current?.abort();
+    if (pending.current) {
+      pending.current.abort();
+      pending.current = null;
+      setChecking(false);
+      return;
+    }
     onCancel();
   }
 
@@ -217,9 +222,11 @@ export function ComparisonDialog({
               Review draft · <bdi title={name}>{name}</bdi>
             </DialogTitle>
             <p>
-              {draft.revisions.length
-                ? 'Apply to Source, then save a separate copy. You can undo the edit. The file on disk stays untouched.'
-                : 'Your choices keep the draft as it is. Return to Source to save a separate copy.'}
+              {checking
+                ? 'Checking the file on disk… Cancel the check to stay in review with your choices.'
+                : draft.revisions.length
+                  ? 'Apply to Source, then save a separate copy. You can undo the edit. The file on disk stays untouched.'
+                  : 'Your choices keep the draft as it is. Return to Source to save a separate copy.'}
             </p>
             {!blocked && (
               <PassageNavigation
@@ -264,7 +271,7 @@ export function ComparisonDialog({
                 </Button>
               )}
               <Button ref={cancel} className="ui-control-sm" variant="outline" size="sm" onClick={dismiss}>
-                {blocked ? 'Close' : 'Cancel'}
+                {blocked ? 'Close' : checking ? 'Cancel check' : 'Cancel'}
               </Button>
               {!blocked && (
                 <Button className="ui-control-sm" size="sm" disabled={checking} onClick={apply}>
