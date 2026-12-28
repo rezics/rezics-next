@@ -6,7 +6,7 @@ import type { WorkClient } from '../../work/client.ts';
 import type { AccountDiscoverySummary, DiscoveryFeedSearch, DiscoverySearch } from '../../search/index.ts';
 import type { SearchService } from '../../search/service-scope.ts';
 import type { CollectionResourceView, ViewerPersonalActionsReader } from '../../library/adapters/index.ts';
-import type { readFollowDiscovery } from '../../library/follow-discovery.ts';
+import type { FollowDiscovery, FollowDiscoveryTarget } from '../../library/contract/presentation.ts';
 import type { ReadingPageViewerActionRuntime } from '../reading-page.ts';
 import type { FeedActivityStore, FeedActivityTarget } from '../feed-activity.ts';
 import type {
@@ -67,9 +67,9 @@ export type FeedNativeSuppliers = Readonly<{
   ): Promise<readonly { target: FeedActivityTarget; status: 'following' | 'not_following' | 'unavailable' }[]>;
   readViewerFollows?(
     actor: Actor,
-    targets: Parameters<typeof readFollowDiscovery>[2],
+    targets: readonly FollowDiscoveryTarget[],
     deadline: number,
-  ): ReturnType<typeof readFollowDiscovery>;
+  ): Promise<FollowDiscovery>;
   readCollection(actor: Actor, id: string, deadline: number): Promise<CollectionResourceView>;
   readPublication(
     realmId: string,

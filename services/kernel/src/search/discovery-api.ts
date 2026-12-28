@@ -1,7 +1,7 @@
 import type { Release } from '@rezics/definitions';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import type { AvatarSummary, ReviewDiscoverySource } from '../content/index.ts';
-import type { FollowDiscovery } from '../library/index.ts';
+import type { FollowDiscovery } from '../library/contract/presentation.ts';
 import type {
   PublicCollectionDiscoverySummary as CollectionDiscoveryCard,
   ViewerFactsPage,
