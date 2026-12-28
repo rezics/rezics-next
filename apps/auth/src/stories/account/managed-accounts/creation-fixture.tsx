@@ -78,22 +78,26 @@ export function CreationFixture({ mode, children }: { mode: Mode; children?: Rea
             : body.operatorAccountId === atlas.id
               ? atlas
               : operator;
-        if (mode === 'refused' || (selected && body.operatorAccountId !== identity.id))
-          return new Response(null, { status: 403 });
-        return Response.json({
+        const page = {
           viewer: { accountId: human },
-          readiness: mode === 'authentication-needed' ? mode : selected ? 'review' : 'select-operator',
-          operator:
-            selected && mode !== 'authentication-needed'
-              ? { ...identity, displayName: unnamed ? null : identity.displayName }
-              : null,
+          operator: null,
           handleRules: {
             minLength: 3,
             maxLength: 64,
             normalization: 'lowercase',
             pattern: '[a-z0-9][a-z0-9_-]{1,62}[a-z0-9]',
           },
-          action: mode === 'authentication-needed' ? 'authenticate' : selected ? 'confirm' : 'select-operator',
+        };
+        if (mode === 'refused' || (selected && body.operatorAccountId !== identity.id))
+          return Response.json({ ...page, readiness: 'refused', action: 'none' });
+        if (mode === 'authentication-needed')
+          return Response.json({ ...page, readiness: mode, action: 'authenticate' });
+        if (!selected) return Response.json({ ...page, readiness: 'select-operator', action: 'select-operator' });
+        return Response.json({
+          ...page,
+          readiness: 'review',
+          action: 'confirm',
+          operator: { ...identity, displayName: unnamed ? null : identity.displayName },
         });
       }
       if (path === '/account-management/operators/opening-page')

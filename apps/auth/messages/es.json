@@ -131,6 +131,7 @@
   "auth_automated_confirm_heading": "Confirmar operador y nombre de usuario",
   "auth_automated_created": "Cuenta creada",
   "auth_automated_departure": "¿Salir de esta revisión de creación?",
+  "auth_automated_handle": "Nombre de usuario de la cuenta nueva",
   "auth_automated_heading": "Crear una cuenta de software",
   "auth_automated_history_acknowledged": "El proceso de creación reconoció que terminó.",
   "auth_automated_history_blocked": "Una creación anterior sigue sin resolverse. Solo se puede continuar ese mismo intento.",

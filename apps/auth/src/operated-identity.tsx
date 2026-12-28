@@ -24,7 +24,7 @@ export function OperatedIdentity({
     organization: Building2,
     operator: UsersRound,
   }[role ?? 'operator'];
-  if (!id)
+  if (!id && !role)
     return (
       <div className="grid gap-1 py-2 sm:grid-cols-[12rem_1fr] sm:gap-4">
         <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
@@ -34,7 +34,7 @@ export function OperatedIdentity({
   return (
     <div
       className={cn(
-        'relative grid items-center gap-x-3 py-2 ps-12',
+        'relative grid min-h-14 items-center gap-x-3 py-2 ps-12',
         children ? 'sm:grid-cols-[min(9rem,35%)_minmax(0,1fr)]' : 'sm:grid-cols-[minmax(0,1fr)_auto]',
       )}
     >
@@ -51,10 +51,14 @@ export function OperatedIdentity({
         )}
       >
         {children}
-        <code className="sr-only" dir="ltr">
-          {id}
-        </code>
-        <AccountIdentifier accountId={id} peers={peers} />
+        {id && (
+          <>
+            <code className="sr-only" dir="ltr">
+              {id}
+            </code>
+            <AccountIdentifier accountId={id} peers={peers} />
+          </>
+        )}
       </dd>
     </div>
   );

@@ -131,6 +131,7 @@
   "auth_automated_confirm_heading": "Betreiber und Benutzername bestätigen",
   "auth_automated_created": "Erstelltes Konto",
   "auth_automated_departure": "Diese Prüfung der Kontoerstellung verlassen?",
+  "auth_automated_handle": "Benutzername für das neue Konto",
   "auth_automated_heading": "Softwarekonto erstellen",
   "auth_automated_history_acknowledged": "Der Abschluss des Erstellungsvorgangs wurde entgegengenommen.",
   "auth_automated_history_blocked": "Eine frühere Erstellung ist noch ungeklärt. Nur derselbe Versuch kann fortgesetzt werden.",
