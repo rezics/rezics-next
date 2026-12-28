@@ -207,6 +207,34 @@ remove a placement or supply a citation. Back rechecks the pair and indexes befo
 selected placement or source. Keep the cursor and display order local to the history entry.
 [Why a shorter edition can list more material](../../../../../docs/research/product-visits/toccompare.md)
 
+#### Following a split chapter
+
+In **Chapters**, choose **Select chapters**. Mark one to four entries per edition, using
+**Show more** independently. **Review** keeps them in selection order. Switch either side
+while holding the other fixed. The first choice on each side starts the comparison.
+**Compare chapter records** opens those two Chapter IDs. When both placements point to
+one Chapter, each still has its own **Open entry** link. Check the placement there for
+**Read online** and its language. From the Reader, use browser Back once for the Chapter
+and again for the selected pair. The Chapter and [Reader](../../books/reader/contents.md)
+check publication and access. See the
+[worked split and page boundary](../../../../../docs/research/product-visits/editiondesk.md).
+
+[Choices](literary-reader/edition-selection.ts) belong to this visit. They carry no assertion
+of equivalence. Editing retains the group. Clearing discards it. Keep them out of the public
+URL, Details export and Library. The existing history return keeps only coordinates and
+display choices for the exact session, route, ordered pair and releases. Browser Back rereads
+the pair. The [selection view](literary-reader/edition-reference.tsx) requires a current
+holder, placement statement and Chapter for every destination. Never replace a lost entry
+with its neighbour. Edit to remove it or restart from the directory.
+
+A split spanning entries eight and nine needs two windows on one side. Reuse the loaded
+indexes while choosing. On return from review, read the first window per edition and reopen
+each distinct additional selected cursor through the same anonymous chapter search. Returning
+from a source in the picker opens that placement’s window instead. At most eight extra
+windows can be selected. Each holds at most eight placements and retains the ordinary
+preparation checkpoints. No intervening pages or chapter bodies are needed. The group covers
+only selected occurrences, even if no further catalogue page is available.
+
 ### Taking away a comparison
 
 **Export** appears only for the admitted pair on the standalone page. The [table and text](subject-comparison/reading.ts)
