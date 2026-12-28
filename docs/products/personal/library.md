@@ -59,8 +59,9 @@ same book and your reading plans stay in place.
 4. Record a second copy separately. A paper copy lent to a friend can coexist with your ebook.
 
 To find one release again, open **Copies → Filters → Work or edition**. Search the
-catalogue by title or paste a REZICS link or ID. Choose the exact release and
-**Apply copy filters**. A shelf or platform can have an empty page with **More**
+catalogue by title or paste a REZICS catalogue link or ID. Use **Search all matches**
+to compare full IDs across pages. The ID stays visible after you choose a release.
+Select **Apply copy filters**. A shelf or platform can have an empty page with **More**
 still available. Check the location and note on each copy before replacing a
 missing map or manual.
 
@@ -77,6 +78,12 @@ For a book in hand, open **Copies → Check ISBN**. Scan or paste one number and
 Enter. Check the binding and publication date against the book. If your signed copy is
 on loan and this is a second copy, choose **Add another copy** and save its location.
 **Next book** skips without saving. Choose a recent number to check it again.
+
+If a complete lookup finds no edition, **Add edition or release** opens a new tab
+with the ISBN. Choose the book by title and **Check existing publications** first.
+An edition may already exist without that ISBN. Opening the tab saves nothing.
+[Adding an edition](../../catalogue/releases.md#independently-identified-publications)
+requires separate permission. Return to the scanner tab to continue.
 
 For software, record the version and where you got it. A mod on another store can appear
 in a [Launcher](../applications/launcher.md) list even when it is absent from this device.

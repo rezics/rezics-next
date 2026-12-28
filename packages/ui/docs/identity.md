@@ -99,7 +99,8 @@ characters. Copy and exact inspection preserve the full original value, includin
   where its reference can be copied. Multiple selections compare their visible rows. Keep type labels
   free of identifiers. The cover uses `Cover` at `xs` with one frame ratio for the list.
 - For a review or an editor that remounts the picker, use `entityPickerDistinctions` on the admitted
-  suggestions. Attach the matching `distinction` to each affected suggestion. Keep only the chosen
+  suggestions. For a paged result use `entityPickerPageDistinction` on the chosen row, even if
+  it is alone on its page. Attach the matching `distinction` to each affected suggestion. Keep only the chosen
   suggestion in the current editor. Read its `entityPickerDistinction` when showing a linked name
   in review. Preserve the distinguishing type and year, and use the returned preview when those also
   match. Keep this display context out of commands.

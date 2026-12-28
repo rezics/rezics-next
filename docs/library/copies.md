@@ -59,6 +59,13 @@ and show the selected Edition’s publication facts before reading
 the owner’s physical Copies. A failed or incomplete lookup offers retry. Editing the
 field retires the previous choice and reads.
 
+Only a complete lookup with zero Editions offers **Add edition or release**.
+Open the [publication editor](../catalogue/releases.md#independently-identified-publications)
+in a new tab with only the normalized ISBN-13. Choose a readable Book and check existing
+publications by title first. The editor owns creation eligibility and submission.
+Opening it leaves the current check and recent numbers in the scanner tab. Repeat
+the lookup to see a later change. The handoff creates neither an Edition nor a Copy.
+
 The [Web visit](../../apps/web/src/library/shelf-scan/page.tsx) uses the current viewer
 and the exact Edition and physical kind, independent of the inventory page’s filters.
 Only an exhausted empty first page establishes no recorded physical Copies for that

@@ -8,6 +8,7 @@ import {
   entityPickerPeers,
   entityPickerDistinction,
   entityPickerDistinctions,
+  entityPickerPageDistinction,
   type EntityPickerSubject,
 } from '@rezics/ui/entity-picker';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -21,7 +22,7 @@ import { PickerNavigation, type PickerPosition } from '../search/picker-navigati
 import { validSuggestionText } from '../search/contracts/suggestion-prefix';
 import { ContentSubjectSearchError, searchContentSubjects } from '../threads/content-subject-search';
 
-type Phase = 'idle' | 'loading' | 'ready' | 'invalid' | 'unavailable' | 'forbidden' | 'closed';
+type Phase = 'idle' | 'loading' | 'ready' | 'invalid' | 'limit' | 'unavailable' | 'forbidden' | 'closed';
 type Results = {
   phase: Phase;
   query: string;
@@ -33,9 +34,11 @@ type Results = {
 export function EditionIdentity({
   subject,
   peers,
+  exact = false,
 }: {
   subject: EntityPickerSubject;
   peers?: readonly string[] | undefined;
+  exact?: boolean;
 }) {
   const preview = entityPickerDistinction(subject)?.preview;
   return (
@@ -57,11 +60,11 @@ export function EditionIdentity({
       <span className="grid min-w-0 gap-1 text-start">
         <span className="font-medium wrap-anywhere">
           {subject.title}
-          {peers ? (
+          {peers && !exact ? (
             <bdi className="ms-1 font-mono text-xs text-muted-foreground" dir="ltr">
               {shortenIdentifier(subject.id, peers)}
             </bdi>
-          ) : preview ? (
+          ) : preview && preview.text !== subject.id ? (
             <>
               {' '}
               <ResourceIdentifier value={subject.id} preview={preview} />
@@ -71,6 +74,13 @@ export function EditionIdentity({
         <span className="text-sm text-muted-foreground">
           <MetaLine items={[subject.typeLabel, subject.year == null ? '' : String(subject.year)]} />
         </span>
+        {exact ? (
+          <bdi className="font-mono text-xs wrap-anywhere text-muted-foreground" dir="ltr">
+            {subject.id}
+          </bdi>
+        ) : preview?.text === subject.id ? (
+          <ResourceIdentifier value={subject.id} preview={preview} />
+        ) : null}
       </span>
     </span>
   );
@@ -119,7 +129,8 @@ export function CopyEditionPicker({
     const query = typed.trim();
     const lookup = query && classifySubjectInput(query, window.location.origin);
     if (!lookup || lookup.kind === 'invalid' || (lookup.kind === 'name' && !validSuggestionText(query))) {
-      setResults({ phase: query ? 'invalid' : 'idle', query, items: [] });
+      const phase = !lookup ? 'idle' : lookup.kind === 'invalid' ? 'invalid' : 'limit';
+      setResults({ phase, query, items: [] });
       return;
     }
     const controller = new AbortController();
@@ -165,24 +176,29 @@ export function CopyEditionPicker({
   }
 
   const peers = entityPickerPeers(results.items);
+  const error =
+    results.phase === 'invalid'
+      ? m.library_copy_lookup_reference()
+      : results.phase === 'limit'
+        ? m.library_copy_lookup_limit()
+        : null;
+  const hint = error ?? (platform ? m.library_copy_platform_hint() : m.library_copy_edition_hint());
   const status =
     results.phase === 'loading'
       ? m.library_copy_lookup_loading()
-      : results.phase === 'invalid'
-        ? m.library_copy_lookup_limit()
-        : results.phase === 'unavailable'
-          ? m.library_copy_lookup_unavailable()
-          : results.phase === 'forbidden'
-            ? m.library_copy_lookup_forbidden()
-            : results.phase === 'closed'
-              ? m.library_copy_lookup_closed()
-              : results.phase === 'ready' && !results.items.length
-                ? results.next
-                  ? m.search_recovery_sparse()
-                  : !results.page && searchSubjectChoices.canSearchAll(results.query)
-                    ? m.search_no_suggestions()
-                    : m.library_copy_lookup_empty()
-                : null;
+      : results.phase === 'unavailable'
+        ? m.library_copy_lookup_unavailable()
+        : results.phase === 'forbidden'
+          ? m.library_copy_lookup_forbidden()
+          : results.phase === 'closed'
+            ? m.library_copy_lookup_closed()
+            : results.phase === 'ready' && !results.items.length
+              ? results.next
+                ? m.search_recovery_sparse()
+                : !results.page && searchSubjectChoices.canSearchAll(results.query)
+                  ? m.search_no_suggestions()
+                  : m.library_copy_lookup_empty()
+              : null;
 
   return (
     <div className="grid min-w-0 gap-3">
@@ -208,7 +224,9 @@ export function CopyEditionPicker({
           cancel();
           setText(subject.title);
           setResults({ phase: 'idle', query: '', items: [] });
-          const distinction = entityPickerDistinctions(results.items, peers).get(subject.id);
+          const distinction = results.page
+            ? entityPickerPageDistinction(subject)
+            : entityPickerDistinctions(results.items, peers).get(subject.id);
           onChange(distinction ? { ...subject, distinction } : subject);
         }}
         onInputValueChange={(typed, details) => {
@@ -242,12 +260,10 @@ export function CopyEditionPicker({
             if (onQuery && valid && !value) setText('');
           }}
           aria-describedby={hintId}
+          aria-invalid={!!error || undefined}
           {...(inputMarker ? { [inputMarker]: true } : {})}
           required={required && !valid}
-          {...((onQuery && !valid) || (mustChoose && !value)
-            ? { pattern: '^$', title: m.library_copy_edition_hint() }
-            : {})}
-          {...(platform ? { pattern: '^$', title: m.library_copy_platform_hint() } : {})}
+          {...((onQuery && !valid) || (mustChoose && !value) || platform ? { pattern: '^$', title: hint } : {})}
           showTrigger={false}
           className="w-full"
         />
@@ -255,7 +271,7 @@ export function CopyEditionPicker({
           <ComboboxList ref={list} className="min-h-0" aria-label={label} tabIndex={results.items.length ? 0 : -1}>
             {(subject: EntityPickerSubject) => (
               <ComboboxItem key={subject.id} value={subject}>
-                <EditionIdentity subject={subject} peers={peers.get(subject.id) ?? (results.page ? [] : undefined)} />
+                <EditionIdentity subject={subject} peers={peers.get(subject.id)} exact={!!results.page} />
               </ComboboxItem>
             )}
           </ComboboxList>
@@ -273,8 +289,8 @@ export function CopyEditionPicker({
           )}
         </ComboboxContent>
       </Combobox>
-      <p id={hintId} className="text-sm text-muted-foreground">
-        {platform ? m.library_copy_platform_hint() : m.library_copy_edition_hint()}
+      <p id={hintId} role="status" className={error ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>
+        {hint}
       </p>
       {status ? (
         <p role="status" className="text-sm text-muted-foreground">
