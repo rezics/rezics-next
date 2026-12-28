@@ -1,3 +1,4 @@
+import type { View } from '@rezics/composition';
 import type { Dictionary } from '@puckeditor/core';
 import { m } from '../../paraglide/messages.js';
 import { isLocale } from '../../paraglide/runtime.js';
@@ -5,6 +6,29 @@ import { isLocale } from '../../paraglide/runtime.js';
 /** Generated-message options for an explicit locale; unsupported values keep the ambient fallback. */
 export function presentationMessageOptions(locale?: string) {
   return locale !== undefined && isLocale(locale) ? { locale } : undefined;
+}
+
+export function presentationViewNames(locale?: string): Record<View, string> {
+  const options = presentationMessageOptions(locale);
+  return {
+    overview: m.subject_overview({}, options),
+    gallery: m.subject_gallery({}, options),
+    requirements: m.subject_requirements({}, options),
+    releases: m.subject_releases({}, options),
+    editions: m.subject_editions({}, options),
+    contents: m.subject_contents({}, options),
+    characters: m.subject_characters({}, options),
+    appearances: m.subject_appearances({}, options),
+    credits: m.subject_credits({}, options),
+    works: m.subject_works({}, options),
+    relations: m.subject_relations({}, options),
+    posts: m.subject_posts({}, options),
+    reviews: m.subject_reviews({}, options),
+    discussion: m.subject_discussion({}, options),
+    lists: m.subject_lists({}, options),
+    collections: m.subject_collections({}, options),
+    details: m.subject_details({}, options),
+  };
 }
 
 /** Puck interpolates its own tokens; pass those tokens through the shared message catalogue literally. */
