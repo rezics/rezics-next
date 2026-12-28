@@ -446,18 +446,20 @@ const viewerActionEntry = t.Object(
   { additionalProperties: false },
 );
 const membershipDirection = t.Union([t.Literal('forward'), t.Literal('inverse')]);
-const membershipProfileFields = {
-  property: t.String(),
-  direction: membershipDirection,
-  capabilities: t.Array(t.Enum(COLLECTION_CAPABILITIES)),
-  subjectOwner: t.Optional(t.Literal('library')),
-};
+function membershipProfileFields() {
+  return memoizedValue(membershipProfileFields, () => ({
+    property: t.String(),
+    direction: membershipDirection,
+    capabilities: t.Array(t.Enum(COLLECTION_CAPABILITIES)),
+    subjectOwner: t.Optional(t.Literal('library')),
+  }));
+}
 function readResponse() {
   return memoizedValue(readResponse, () =>
     t.Object(
       {
         subject: ItemSchema(),
-        collection: t.Optional(t.Object(membershipProfileFields, { additionalProperties: false })),
+        collection: t.Optional(t.Object(membershipProfileFields(), { additionalProperties: false })),
         maintainedWordCount: t.Optional(t.String({ format: 'uuid' })),
         selectedSynopsis: t.Optional(
           t.Union([
@@ -3347,7 +3349,7 @@ function subjectRoutes(
               {
                 collection: t.Object(
                   {
-                    ...membershipProfileFields,
+                    ...membershipProfileFields(),
                     id: t.String({ format: 'uuid' }),
                     type: t.String(),
                     revision: t.Integer({ minimum: 1 }),

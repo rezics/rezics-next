@@ -17,7 +17,9 @@ async function globalRelease({ pool, deadline }: { pool: Pool; deadline: number 
 
 /** Global editors can select a public catalogue list. Curator-owned Subjects keep their native writer. */
 export const catalogueDesignation = {
-  anchor: globalContextAnchor,
+  get anchor() {
+    return globalContextAnchor;
+  },
   async curatedCapabilities(deps: { pool: Pool; deadline: number }) {
     const profile = collectionProfile(await globalRelease(deps), COLLECTION_TYPE);
     if (!profile) throw new ProblemError('not_found');

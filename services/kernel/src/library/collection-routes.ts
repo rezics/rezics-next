@@ -70,10 +70,14 @@ const id = t.String();
 const nullableString = t.Union([t.String(), t.Null()]);
 const visibility = t.Union([t.Literal('private'), t.Literal('unlisted'), t.Literal('public')]);
 const revision = t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
-const capabilities = t.Array(t.Enum(COLLECTION_CAPABILITIES), {
-  maxItems: COLLECTION_CAPABILITIES.length,
-  uniqueItems: true,
-});
+function capabilitySchema() {
+  return memoizedValue(capabilitySchema, () =>
+    t.Array(t.Enum(COLLECTION_CAPABILITIES), {
+      maxItems: COLLECTION_CAPABILITIES.length,
+      uniqueItems: true,
+    }),
+  );
+}
 export function collectionSchema() {
   return memoizedValue(collectionSchema, () =>
     t.Object(
@@ -81,7 +85,7 @@ export function collectionSchema() {
         id,
         type: t.Literal(COLLECTION_TYPE),
         subjectOwner: t.Literal('library'),
-        capabilities,
+        capabilities: capabilitySchema(),
         membershipKind: t.Literal('curated'),
         curatorAccountId: t.Union([id, t.Null()]),
         title: t.String(),
@@ -409,7 +413,7 @@ function historicalSnapshot() {
         description: nullableString,
         visibility,
         presentationKind: nullableString,
-        capabilities,
+        capabilities: capabilitySchema(),
         cover: historicalCover(),
       },
       closed,
@@ -1103,7 +1107,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         headers: headers(),
         body: strict(
           t.Union([
-            t.Object({ ...createMetadata, capabilities: t.Optional(capabilities) }, closed),
+            t.Object({ ...createMetadata, capabilities: t.Optional(capabilitySchema()) }, closed),
             t.Object(
               {
                 title: createMetadata.title,
@@ -1117,7 +1121,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                 title: createMetadata.title,
                 description: createMetadata.description,
                 visibility: t.Literal('private'),
-                capabilities: t.Optional(capabilities),
+                capabilities: t.Optional(capabilitySchema()),
                 plan: planSchema(),
               },
               closed,
@@ -1127,7 +1131,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                 title: createMetadata.title,
                 description: createMetadata.description,
                 visibility: t.Literal('private'),
-                capabilities: t.Optional(capabilities),
+                capabilities: t.Optional(capabilitySchema()),
                 copy: t.Object(
                   {
                     ...copySelectionBody,
@@ -1523,7 +1527,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
               title: t.Optional(t.String()),
               description: t.Optional(nullableString),
               visibility: t.Optional(visibility),
-              capabilities: t.Optional(capabilities),
+              capabilities: t.Optional(capabilitySchema()),
               presentationKind: t.Optional(nullableString),
               coverMediaId: t.Optional(t.Union([t.String({ format: 'uuid' }), t.Null()])),
             },

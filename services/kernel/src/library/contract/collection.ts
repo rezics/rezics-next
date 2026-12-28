@@ -1,4 +1,4 @@
-import type { CollectionCapability } from '@rezics/definitions';
+import type { CollectionCapability } from '@rezics/definitions/contract';
 import type { CollectionTarget, ReadingDestination } from '@rezics/operations/resource';
 
 export type CollectionVisibility = 'private' | 'unlisted' | 'public';

@@ -1253,7 +1253,7 @@
         "services/kernel/src/library/contract/collection-page-limits.ts",
         "services/kernel/src/library/contract/presentation.ts"
       ],
-      "allowedDependencies": ["operations-resource", "progress-contract"],
+      "allowedDependencies": ["definitions", "operations-resource", "progress-contract"],
       "capabilities": []
     },
     {
@@ -1375,6 +1375,7 @@
       "postgresPaths": ["services/kernel/src/library/**"],
       "compositionEntries": [
         "services/kernel/src/library/collection-reads.ts",
+        "services/kernel/src/library/collection-designation-routes.ts",
         "services/kernel/src/library/collection-routes.ts",
         "services/kernel/src/library/continue-routes.ts",
         "services/kernel/src/library/copy-archive-routes.ts",
@@ -3770,6 +3771,7 @@
       ],
       "publicEntries": [
         "apps/web/src/features/catalogue/type-directory.ts",
+        "apps/web/src/features/catalogue/collection-designation.tsx",
         "apps/web/src/features/catalogue/isbn-edition-facts.tsx",
         "apps/web/src/features/catalogue/definition-publication/actions.ts",
         "apps/web/src/features/catalogue/definition-publication/workspace.tsx",
@@ -5063,7 +5065,12 @@
         "packages/operations/src/fic-source.ts",
         "packages/operations/src/fic-post.ts"
       ],
-      "publicEntries": ["@rezics/operations", "@rezics/operations/problem", "@rezics/operations/protocol"],
+      "publicEntries": [
+        "@rezics/operations",
+        "@rezics/operations/collection-designation",
+        "@rezics/operations/problem",
+        "@rezics/operations/protocol"
+      ],
       "allowedDependencies": [],
       "capabilities": ["operation-descriptors"]
     },
@@ -5413,6 +5420,7 @@
         "@rezics/client/account-key",
         "@rezics/client/automation",
         "@rezics/client/chapter-discovery",
+        "@rezics/client/collection-designation",
         "@rezics/client/book-transfer",
         "@rezics/client/read-next",
         "@rezics/client/reader-sync",
@@ -5476,6 +5484,7 @@
       "publicEntries": [
         "services/kernel/src/semantic/contract/subject-errors.ts",
         "services/kernel/src/semantic/contract/book-rank.ts",
+        "services/kernel/src/semantic/contract/collection-subject.ts",
         "services/kernel/src/semantic/contract/definition-values.ts",
         "services/kernel/src/semantic/contract/identity-values.ts",
         "services/kernel/src/semantic/contract/identity-source-schedule.ts",
@@ -5490,7 +5499,7 @@
         "services/kernel/src/semantic/contract/library-observation.ts",
         "services/kernel/src/semantic/events.ts"
       ],
-      "allowedDependencies": ["definitions", "kernel-library-contract"],
+      "allowedDependencies": ["definitions", "kernel-library-contract", "operations-resource"],
       "capabilities": ["semantic-contract"]
     },
     {

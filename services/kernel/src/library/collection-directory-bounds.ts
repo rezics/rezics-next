@@ -44,28 +44,30 @@ const bytes = (value: number): Bound =>
 // Collection schema: 200/2000 characters, UUIDs, int4 counters, int8 generation.
 // Presentation Types come from a validated immutable release. Its byte ceiling
 // bounds that identifier even though the Collection column itself is text.
-const collectionProjection = {
-  id: uuid,
-  curatorAccountId: uuid,
-  title: escaped(200),
-  description: escaped(2000),
-  visibility: 'unlisted',
-  type: 'rezics:Collection',
-  subjectOwner: 'library',
-  capabilities: COLLECTION_CAPABILITIES,
-  presentationKind: '',
-  coverMediaId: uuid,
-  sourceGeneration: '9'.repeat(19),
-  membershipKind: 'dynamic',
-  builtinKind: 'everything',
-  revision: -2147483648,
-  memberCount: -2147483648,
-  orderEpoch: -2147483648,
-  createdAt: escaped(64),
-  updatedAt: escaped(64),
-};
+function collectionProjection() {
+  return memoizedValue(collectionProjection, () => ({
+    id: uuid,
+    curatorAccountId: uuid,
+    title: escaped(200),
+    description: escaped(2000),
+    visibility: 'unlisted',
+    type: 'rezics:Collection',
+    subjectOwner: 'library',
+    capabilities: COLLECTION_CAPABILITIES,
+    presentationKind: '',
+    coverMediaId: uuid,
+    sourceGeneration: '9'.repeat(19),
+    membershipKind: 'dynamic',
+    builtinKind: 'everything',
+    revision: -2147483648,
+    memberCount: -2147483648,
+    orderEpoch: -2147483648,
+    createdAt: escaped(64),
+    updatedAt: escaped(64),
+  }));
+}
 function collectionBytes() {
-  return memoizedValue(collectionBytes, () => jsonBytes(collectionProjection) + 6 * RELEASE_LIMITS.bytes);
+  return memoizedValue(collectionBytes, () => jsonBytes(collectionProjection()) + 6 * RELEASE_LIMITS.bytes);
 }
 function directoryBytes() {
   return memoizedValue(directoryBytes, () => collectionBytes() + jsonBytes({ updatedAtExact: escaped(27) }));

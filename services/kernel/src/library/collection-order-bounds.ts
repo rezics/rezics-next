@@ -607,7 +607,6 @@ function continuationRequest() {
 
 const jsonSize = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 const uuid = '0'.repeat(uuidBytes);
-const widestTarget = libraryCollectionTarget(uuid);
 const nativeFamilyBytes = 'conversation'.length;
 const timestamp = '\0'.repeat(64);
 function memberResult() {
@@ -615,7 +614,7 @@ function memberResult() {
     collectionId: uuid,
     id: uuid,
     subjectId: uuid,
-    target: widestTarget,
+    target: libraryCollectionTarget(uuid),
     note: '\0'.repeat(NOTE_LIMIT),
     ordinalKey: '\0'.repeat(ordinalBytes()),
     addedAt: timestamp,
@@ -627,24 +626,33 @@ function memberResultBytes() {
 function revisionedMemberBytes() {
   return memoizedValue(revisionedMemberBytes, () => jsonSize({ ...memberResult(), collectionRevision: 2_147_483_647 }));
 }
-const memberEventBytes = jsonSize({
-  type: 'com.rezics.library.collection.member.changed.v1',
-  subject: uuid,
-  data: { collectionId: uuid, memberId: uuid, target: widestTarget },
-  id: uuid,
-});
+function memberEventBytes() {
+  return memoizedValue(memberEventBytes, () =>
+    jsonSize({
+      type: 'com.rezics.library.collection.member.changed.v1',
+      subject: uuid,
+      data: { collectionId: uuid, memberId: uuid, target: libraryCollectionTarget(uuid) },
+      id: uuid,
+    }),
+  );
+}
 const destinationBytes = 1024;
-const httpAddBytes =
-  destinationBytes +
-  jsonSize({
-    collectionId: uuid,
-    target: widestTarget,
-    note: '\0'.repeat(NOTE_LIMIT),
-    after: uuid,
-    position: 'after',
-    privateCollectionRevision: 2_147_483_647,
-    expectedVisibility: 'unlisted',
-  });
+function httpAddBytes() {
+  return memoizedValue(
+    httpAddBytes,
+    () =>
+      destinationBytes +
+      jsonSize({
+        collectionId: uuid,
+        target: libraryCollectionTarget(uuid),
+        note: '\0'.repeat(NOTE_LIMIT),
+        after: uuid,
+        position: 'after',
+        privateCollectionRevision: 2_147_483_647,
+        expectedVisibility: 'unlisted',
+      }),
+  );
+}
 const httpMoveBytes = jsonSize({ collectionId: uuid, memberId: uuid, after: uuid, expectedRevision: 2_147_483_647 });
 const httpBeginBytes = jsonSize({
   collectionId: uuid,
@@ -1049,7 +1057,13 @@ const addRespace = (count: number) => sumBounds(deferredConstraint(), respaceRew
 function addSuccessDirect() {
   return memoizedValue(addSuccessDirect, () =>
     sumBounds(
-      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, revisionedMemberBytes(), memberEventBytes, true),
+      actorEnvelope(
+        COLLECTION_ORDER_COMMAND_KINDS.add,
+        httpAddBytes(),
+        revisionedMemberBytes(),
+        memberEventBytes(),
+        true,
+      ),
       targetDisclosure(),
       addPlacementDirect(),
       addInsert(),
@@ -1060,7 +1074,13 @@ function addSuccessDirect() {
 function addSuccessRespace() {
   return memoizedValue(addSuccessRespace, () =>
     sumBounds(
-      actorEnvelope(COLLECTION_ORDER_COMMAND_KINDS.add, httpAddBytes, revisionedMemberBytes(), memberEventBytes, true),
+      actorEnvelope(
+        COLLECTION_ORDER_COMMAND_KINDS.add,
+        httpAddBytes(),
+        revisionedMemberBytes(),
+        memberEventBytes(),
+        true,
+      ),
       targetDisclosure(),
       addPlacementWindow(),
       addRespace(ORDER_WINDOW_SIZE - 2),
@@ -1081,7 +1101,7 @@ function addFailed() {
       addPlacementFailed(),
       rollbackControl(),
       commandHistoryAbsence(COLLECTION_ORDER_COMMAND_KINDS.add),
-      dimensions({ bytes: httpAddBytes }),
+      dimensions({ bytes: httpAddBytes() }),
     ),
   );
 }
@@ -1095,7 +1115,7 @@ function addReplay() {
       receiptLookup(revisionedMemberBytes()),
       commitControl(),
       commandHistoryAbsence(COLLECTION_ORDER_COMMAND_KINDS.add),
-      dimensions({ bytes: httpAddBytes + revisionedMemberBytes() }),
+      dimensions({ bytes: httpAddBytes() + revisionedMemberBytes() }),
     ),
   );
 }
@@ -1128,7 +1148,7 @@ function moveSuccessDirect() {
         COLLECTION_ORDER_COMMAND_KINDS.move,
         httpMoveBytes,
         revisionedMemberBytes(),
-        memberEventBytes,
+        memberEventBytes(),
         true,
       ),
       movePlacementDirect(),
@@ -1143,7 +1163,7 @@ function moveSuccessRespace() {
         COLLECTION_ORDER_COMMAND_KINDS.move,
         httpMoveBytes,
         revisionedMemberBytes(),
-        memberEventBytes,
+        memberEventBytes(),
         true,
       ),
       movePlacementWindow(),

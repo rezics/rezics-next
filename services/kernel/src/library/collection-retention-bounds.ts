@@ -110,28 +110,34 @@ const SEGMENT_WORKFLOW_NAME = 'library.collectionRetention.segment';
 const ROW = (row: object, count = 1) => Buffer.byteLength(JSON.stringify(Array.from({ length: count }, () => row)));
 const SIZE = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
-const collectionRow = Object.freeze({
-  id: UUID,
-  curatorAccountId: UUID,
-  title: ESCAPED(200),
-  description: ESCAPED(2000),
-  visibility: 'unlisted',
-  type: 'rezics:Collection',
-  subjectOwner: 'library',
-  capabilities: COLLECTION_CAPABILITIES,
-  presentationKind: '',
-  coverMediaId: UUID,
-  state: 'deleted',
-  revision: INT,
-  memberCount: INT,
-  orderEpoch: INT,
-  membershipKind: 'dynamic',
-  builtinKind: 'everything',
-  hasSavedRule: true,
-  createdAt: PG_TIMESTAMP,
-  updatedAt: PG_TIMESTAMP,
-});
-const deletedCollectionRow = Object.freeze({ ...collectionRow, deletionId: UUID });
+function collectionRow() {
+  return memoizedValue(collectionRow, () =>
+    Object.freeze({
+      id: UUID,
+      curatorAccountId: UUID,
+      title: ESCAPED(200),
+      description: ESCAPED(2000),
+      visibility: 'unlisted',
+      type: 'rezics:Collection',
+      subjectOwner: 'library',
+      capabilities: COLLECTION_CAPABILITIES,
+      presentationKind: '',
+      coverMediaId: UUID,
+      state: 'deleted',
+      revision: INT,
+      memberCount: INT,
+      orderEpoch: INT,
+      membershipKind: 'dynamic',
+      builtinKind: 'everything',
+      hasSavedRule: true,
+      createdAt: PG_TIMESTAMP,
+      updatedAt: PG_TIMESTAMP,
+    }),
+  );
+}
+function deletedCollectionRow() {
+  return memoizedValue(deletedCollectionRow, () => Object.freeze({ ...collectionRow(), deletionId: UUID }));
+}
 const dueRow = Object.freeze({
   route: ROUTE,
   collectionId: UUID,
@@ -279,7 +285,7 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
           epoch: INT,
           position: BIGINT,
           transactionId: UUID,
-          response: deletedCollectionRow,
+          response: deletedCollectionRow(),
           payloadState: 'complete',
         },
         1,
@@ -307,7 +313,7 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
             kind: 'library.collection.delete',
             key: `rk1.255.${'x'.repeat(43)}`,
             digest: 'A'.repeat(44),
-            response: deletedCollectionRow,
+            response: deletedCollectionRow(),
           },
         },
         2,
@@ -331,7 +337,7 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
             kind: 'library.collection.restore',
             key: `rk1.255.${'x'.repeat(43)}`,
             digest: 'A'.repeat(44),
-            response: collectionRow,
+            response: collectionRow(),
           },
         },
         2,
@@ -352,7 +358,7 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
         1,
         1,
         1,
-        collectionRow,
+        collectionRow(),
         1,
         0,
         0,
@@ -373,7 +379,7 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
         1,
         1,
         1,
-        collectionRow,
+        collectionRow(),
         1,
         0,
         0,
@@ -395,7 +401,7 @@ function shapes(): Readonly<Record<StatementId, SQLShape>> {
         1,
         1,
         1,
-        collectionRow,
+        collectionRow(),
         1,
         0,
         0,
@@ -1197,41 +1203,45 @@ function mountedDelete() {
     }),
   );
 }
-const mountedRestoreCollection = Object.freeze({
-  id: UUID,
-  curatorAccountId: UUID,
-  title: ESCAPED(200),
-  description: ESCAPED(2000),
-  visibility: 'unlisted',
-  membershipKind: 'curated',
-  revision: INT,
-  memberCount: INT,
-  orderEpoch: INT,
-  createdAt: PG_TIMESTAMP,
-  updatedAt: PG_TIMESTAMP,
-  type: 'rezics:Collection',
-  subjectOwner: 'library',
-  capabilities: COLLECTION_CAPABILITIES,
-  presentationKind: '',
-  presentationKindSource: 'owner',
-  cover: {
-    media: UUID,
-    width: INT,
-    height: INT,
-    placeholder: { thumbhash: 'x'.repeat(44), color: '#ffffff' },
-    variants: Array.from({ length: 12 }, () => ({ format: 'webp', width: INT })),
-    focalPoint: { x: 1, y: 1 },
-    credit: null,
-  },
-  coverSource: 'owner',
-  coverMediaId: UUID,
-});
+function mountedRestoreCollection() {
+  return memoizedValue(mountedRestoreCollection, () =>
+    Object.freeze({
+      id: UUID,
+      curatorAccountId: UUID,
+      title: ESCAPED(200),
+      description: ESCAPED(2000),
+      visibility: 'unlisted',
+      membershipKind: 'curated',
+      revision: INT,
+      memberCount: INT,
+      orderEpoch: INT,
+      createdAt: PG_TIMESTAMP,
+      updatedAt: PG_TIMESTAMP,
+      type: 'rezics:Collection',
+      subjectOwner: 'library',
+      capabilities: COLLECTION_CAPABILITIES,
+      presentationKind: '',
+      presentationKindSource: 'owner',
+      cover: {
+        media: UUID,
+        width: INT,
+        height: INT,
+        placeholder: { thumbhash: 'x'.repeat(44), color: '#ffffff' },
+        variants: Array.from({ length: 12 }, () => ({ format: 'webp', width: INT })),
+        focalPoint: { x: 1, y: 1 },
+        credit: null,
+      },
+      coverSource: 'owner',
+      coverMediaId: UUID,
+    }),
+  );
+}
 // Content admits at most 12 variants and validates serialized cover credit to 8192 bytes.
 // The empty Definition key and null credit reserve their exact replaced JSON-token sizes.
 function mountedRestore() {
   return memoizedValue(mountedRestore, () =>
     dimensions({
-      bytes: SIZE({ collection: mountedRestoreCollection }) + RELEASE_LIMITS.bytes - 2 + 8192 - SIZE(null),
+      bytes: SIZE({ collection: mountedRestoreCollection() }) + RELEASE_LIMITS.bytes - 2 + 8192 - SIZE(null),
     }),
   );
 }
