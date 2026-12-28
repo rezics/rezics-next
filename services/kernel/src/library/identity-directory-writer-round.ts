@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { noEffect, registerCommandCallback, type CommandTransaction } from '../command/command.ts';
@@ -67,19 +68,23 @@ const jobLock = `SELECT 1 FROM semantic.identity_epoch_job
   WHERE (partition_no,job_id,epoch)=($1,$2,$3) AND state='pending' FOR UPDATE`;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 class RoundTransitionUnavailable extends Error {}
-const costs = new Map<string, readonly [number, number]>([
-  [controlLock, [1, 64]],
-  [jobLock, [1, 64]],
-  [readRound.sql, [5, 512]],
-  [positiveDirectory.sql, [5, 4608]],
-  [openRound.sql, [4, 96]],
-  [withdrawRound.sql, [7, 96]],
-  [closeRound.sql, [3, 96]],
-  [sourceRead.sql, [3, 384]],
-  [sourceClose.sql, [13, 96]],
-]);
+function costs() {
+  return memoizedValue(costs, () =>
+    new Map<string, readonly [number, number]>([
+      [controlLock, [1, 64]],
+      [jobLock, [1, 64]],
+      [readRound.sql, [5, 512]],
+      [positiveDirectory.sql, [5, 4608]],
+      [openRound.sql, [4, 96]],
+      [withdrawRound.sql, [7, 96]],
+      [closeRound.sql, [3, 96]],
+      [sourceRead.sql, [3, 384]],
+      [sourceClose.sql, [13, 96]],
+    ]),
+  );
+}
 function footprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const cost = costs.get(sql);
+  const cost = costs().get(sql);
   if (!cost) return librarySealedFirstApplyFootprint(sql, values);
   const [points, output] = cost;
   return {

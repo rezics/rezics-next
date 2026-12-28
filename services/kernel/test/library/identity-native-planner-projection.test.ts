@@ -44,7 +44,7 @@ test('native planner projections are owned by the Reylo SQL statements', () => {
 test('the bounded effect page preserves the literal end anchor and paging SQL', () => {
   const projection =
     "SELECT CASE WHEN effect_key ~ '^library-native:[0-9a-f]{64}$' THEN effect_key ELSE NULL END AS effect_key,";
-  expect(libraryIdentityBoundedEffectPageSQL).toBe(
+  expect(libraryIdentityBoundedEffectPageSQL()).toBe(
     projection + libraryIdentitySQL.effectPage.slice('SELECT effect_key,'.length),
   );
   const { sql, values } = LIBRARY_IDENTITY_SELECTED_STATEMENTS().page;
