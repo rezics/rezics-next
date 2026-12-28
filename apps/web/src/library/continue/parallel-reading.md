@@ -48,6 +48,36 @@ the selected pair and its note. Clearing browser data removes all local pairs.
 Use a trusted browser profile. Pairs do not sync or enter Study, a shared notebook,
 a bookmark export or the account archive.
 
+## Take pairs to another browser
+
+1. In **Account bookmarks**, choose **Transfer pairs**. Select the pairs you
+   want to take and choose **Download pairs**. Keep `rezics-reading-pairs.json`
+   private. Anyone with this unencrypted file can read the account and bookmark
+   identifiers, positions and everything you typed. Library adds no passage
+   text, book titles, bookmark labels or credentials.
+2. Use a web browser with file selection, downloads and local storage. Sign in
+   to the same account, choose **Transfer pairs** even if you have no saved
+   pairs here and preview the file. The account ID guards against a mix-up.
+   It cannot authenticate an edited file. Only open a file you trust.
+3. Review A and B, including any § block references. A different order or
+   different block makes a new pair. New pairs start selected. Uncheck any
+   you want to leave out, including pairs you deleted here. In a long list,
+   **Clear selection** lets you start over. **Select new pairs** never selects
+   replacements. Identical pairs stay unchanged. For each difference, compare
+   **This browser** and **File**. Leave it unchecked to keep your local wording.
+   Choosing a file version without a note clears the local wording and keeps
+   the positions.
+4. Close to cancel or confirm **Import pairs**. Replacements take effect
+   together and have no undo. Back up local versions first if you need them.
+   If another tab changed a selected pair, choose the file again to review.
+   After an interruption previewing the same file shows completed changes
+   as matches.
+5. Choose **Compare passages** on an imported pair or use the finder later.
+   Opening checks the original sources again. An unavailable source leaves
+   its reference, the note and any other readable side. Import creates no
+   bookmarks or access. A [Passage Notebook](../../../../../docs/library/passage-notebook.md)
+   restore with a new bookmark ID cannot replace the original.
+
 ## Disclosure and work
 
 The fifth publication falls outside the first [directory page](passage-directory.tsx).
@@ -85,6 +115,19 @@ Opening a result checks the two keys directly.
 Each save or deletion checks admission with one first-page read, then validates the
 set and compares the affected version in one transaction. A conflicting tab cannot
 overwrite newer work. Copy any unsaved edits before reloading a conflict.
+
+[File review](comparison-transfer.tsx) handles one UTF-8
+[reading pairs JSON file](comparison-file.ts) of at most 1 MiB. Version 1
+accepts 1 to 128 distinct ordered pairs with the same position and personal
+text constraints as storage. Preview, download and import each check current
+admission with one first-page directory read. No file bytes go to the server.
+Matching uses a map over at most 128 local and 128 incoming pairs.
+The preview abbreviates each reference against at most 255 other positions,
+reusing these labels while the selection changes.
+Download checks selected versions. Import checks the expected presence and
+version of each chosen pair and the resulting count in one local transaction.
+Any conflict stops the whole write. Unselected rows survive. Local versions
+never travel. [Design comparison](../../../../../docs/research/product-visits/pairtransfer.md)
 
 [Reading a bilingual edition at two speeds](../../../../../docs/research/product-visits/dictionary.md)
 
