@@ -29,7 +29,9 @@ export const atlasAccess = {
 } as const;
 
 export const syncAccess = {
-  clientId: WEBSITE_CLIENT_ID,
+  get clientId(): typeof WEBSITE_CLIENT_ID {
+    return WEBSITE_CLIENT_ID;
+  },
   operation: 'application_data.sync',
   read: 'app_data:read',
   write: 'app_data:write',

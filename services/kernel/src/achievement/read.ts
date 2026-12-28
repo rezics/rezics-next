@@ -43,9 +43,6 @@ type AchievementProfileReadOptions = Readonly<{
   readProfilePublication?: AchievementProfilePublicationReader | undefined;
 }>;
 type ProfilePublicationProof = Awaited<ReturnType<typeof profilePublicationProof.run>>[number];
-const maxProfilePublicationProofs = ACHIEVEMENT_PAGE_SIZE * MAX_ACHIEVEMENT_REQUIREMENT;
-const maxProfilePublicationReads = MAX_ACHIEVEMENT_REQUIREMENT;
-
 function achievementTimestamp(value: string | null): string {
   if (value === null) throw new Error('Stored achievement timestamp is missing');
   return value;
@@ -191,6 +188,9 @@ export async function readAchievementProfile(
   accountId: string,
   options?: AchievementProfileReadOptions,
 ): Promise<AchievementBadge[]> {
+  const maxProfilePublicationProofs = ACHIEVEMENT_PAGE_SIZE * MAX_ACHIEVEMENT_REQUIREMENT;
+  const maxProfilePublicationReads = MAX_ACHIEVEMENT_REQUIREMENT;
+
   const input = { account_id: accountId, items: ACHIEVEMENT_PAGE_SIZE };
   const { candidates, proofs } = await readAchievementSnapshot(
     pool,
