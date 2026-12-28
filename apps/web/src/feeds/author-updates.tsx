@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Bookmark, BookmarkCheck, RefreshCw, Search, X } from 'lucide-react';
-import { useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { TextContentPreview } from '../features/feed/content-preview';
 import { PageSort } from '../features/feed/page-sort';
 import { isMentionHandle } from '../kernel/mention-handles';
@@ -22,7 +22,7 @@ import { firstPosition, targetPosition, type Position } from './reading';
 import { operations, Retry, useUpdateRead } from './update-read';
 import { ChooseWriters } from './choose-writers';
 import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';
-import { ArchiveStar } from './issue-star';
+import { ArchiveStar, ArchiveStarSync } from './issue-star';
 import { ReadingQueue, type QueueStart, type QueueVisit } from './reading-queue';
 import { usePlaceChanges, type PlaceControls } from './place-change';
 import type { Issue } from './next-issue';
@@ -434,6 +434,7 @@ function Issues({
   const locale = getLocale();
   const router = useRouter();
   const { save, busy } = useContext(SidebarContext);
+  const [starRevision, reloadStars] = useReducer((value: number) => value + 1, 0);
   const start = resume?.accountId === accountId && returns.get(router) === resume ? resume : undefined;
   const [order, sort] = useState<Order>(start?.order ?? 'newest');
   const [position, move] = useState(() => start?.position ?? firstPosition());
@@ -502,6 +503,7 @@ function Issues({
 
   return (
     <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-20">
+      {saved && <ArchiveStarSync onApplied={reloadStars} />}
       {saved && places.notice(saved)}
       {threadId && result && (
         <div role="status" className="mb-2 flex flex-wrap items-center gap-2 border-s-2 border-primary ps-3 text-sm">
@@ -577,7 +579,14 @@ function Issues({
               )}
               <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
                 <time dateTime={item.at}>{date.format(new Date(item.at))}</time>
-                {saved && <ArchiveStar accountId={accountId} threadId={item.threadId} title={item.title} />}
+                {saved && (
+                  <ArchiveStar
+                    revision={starRevision}
+                    accountId={accountId}
+                    threadId={item.threadId}
+                    title={item.title}
+                  />
+                )}
                 {save && saved && (
                   <Button
                     variant="ghost"
