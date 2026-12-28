@@ -45,8 +45,15 @@ change filters without typing it again.
 The highlighted words occur together in the post. A spoiler, paragraph break
 or embedded item interrupts a phrase. Choose **Read more context** when offered
 to see more of the same passage in the queue. An ellipsis marks omitted text.
-The title opens the original discussion. Back checks the post again, so a
-passage that the writer has removed can disappear from your results.
+
+When a phrase appears several times, use **Next match** and **Previous match**
+beside the count. They stay in that post. For example, the first mention of a
+landing might be a morning report and the third a correction. Use the page
+numbers to move to other posts.
+
+The title opens the discussion. Back checks the post again and restores your
+match in the queue if the opening is unchanged. A revised opening starts at
+its first match. A removed passage can disappear from the results.
 
 If you remember a few title words, type them in the search box. Choose
 the writer’s handle in **Search options** and check **Title words in any order**.
