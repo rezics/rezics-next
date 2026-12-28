@@ -6,6 +6,7 @@ import { ScreenReadingBoundary } from '../../../features/pages/data';
 import {
   screenCurrentGlobalHref,
   screenCurrentReturnHref,
+  screenCurrentVisitHref,
   screenCurrentSourceAddress,
   type ScreenCurrentVisit,
 } from '../../../features/catalogue/screen-current-visit';
@@ -13,7 +14,16 @@ import { screenProfileFixture } from '../../../kernel/fake/catalogue-screen-prof
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
+import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
+import {
+  animeContext,
+  animeRealm,
+  animeSpecial,
+  animeSubjectRead,
+  animeSummary,
+} from '../../../kernel/fixtures/anime-showcase';
+import { subjectHref } from '../../../subject/subject-href';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import type { Release } from '@rezics/definitions';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -22,8 +32,6 @@ type ScreenVisitStoryState =
   | 'selected-reading'
   | 'duplicate-evidence'
   | 'unsupported-context'
-  | 'selected-credit'
-  | 'unavailable-selection'
   | 'classification-handoff'
   | 'recorded-success-read-recovery'
   | 'cancelled-return-focus';
@@ -34,40 +42,10 @@ const editorialContext = '00000000-0000-4000-8000-000000000903';
 
 function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: ScreenVisitStoryState }) {
   const locale = getLocale();
-  const [retried, setRetried] = useState(false);
   const fixture = useMemo(() => screenProfileFixture('partial', locale, true), [locale]);
   const reading = fixture.facts.date.publicRead;
   const release = definitions.release as Release;
-  const credit = state === 'selected-credit' || state === 'unavailable-selection';
-  const readOnly = state === 'unsupported-context' || credit;
-  const property = credit ? 'schema:director' : 'schema:datePublished';
-  if (credit) {
-    const director = '00000000-0000-4000-8000-000000000905';
-    reading.related = { [director]: { type: 'schema:Person', labels: { en: 'Aya Mori' } } };
-    reading.subject.statements = {
-      [property]: [
-        {
-          id: '00000000-0000-4000-8000-000000000906',
-          rank: 'normal',
-          property: { id: property, data_type: 'wikibase-item' },
-          value: { type: 'value', content: director },
-          qualifiers: [],
-          references: [
-            {
-              hash: 'film-credits',
-              parts: [
-                {
-                  property: { id: 'schema:url', data_type: 'url' },
-                  value: { type: 'value', content: 'https://archive.example/observatory/credits' },
-                },
-              ],
-            },
-          ],
-          rezics: { release: definitions.digest, revision: 1 },
-        },
-      ],
-    };
-  }
+  const property = 'schema:datePublished';
   const statements = reading.subject.statements[property] ?? [];
   const selected = statements[0];
   const duplicateId = '00000000-0000-4000-8000-000000000904';
@@ -75,7 +53,7 @@ function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: Scree
     reading.subject.statements[property] = [...statements, { ...structuredClone(selected), id: duplicateId }];
   }
   reading.subject.id = subjectId;
-  reading.subject.context = readOnly ? editorialContext : PAGE_GLOBAL_CONTEXT;
+  reading.subject.context = state === 'unsupported-context' ? editorialContext : PAGE_GLOBAL_CONTEXT;
   const occurrence =
     state === 'duplicate-evidence' && selected
       ? { holder: subjectId, property, statement: duplicateId }
@@ -95,7 +73,6 @@ function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: Scree
   };
   const inspection = occurrence;
   const returnHref = screenCurrentReturnHref(visit);
-  const globalHref = screenCurrentGlobalHref(`/${locale}/subjects/${subjectId}/the-observatory/screen`);
   const sourceAddress = screenCurrentSourceAddress(
     `/${locale}/subjects/${subjectId}/the-observatory`,
     `?realm=${realmId}`,
@@ -108,12 +85,11 @@ function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: Scree
   return (
     <PatternStory path={`/subjects/${subjectId}/the-observatory/screen`} visitor="Signed In">
       <AppShell>
-        {state === 'recorded-success-read-recovery' || (state === 'unavailable-selection' && !retried) ? (
+        {state === 'recorded-success-read-recovery' ? (
           <ScreenCurrentVisitRecovery
             locale={locale}
             message="unavailable"
-            globalHref={globalHref}
-            {...(credit ? { returnHref, retry: () => setRetried(true) } : {})}
+            globalHref={`/${locale}/subjects/${subjectId}/the-observatory/screen`}
           />
         ) : (
           <div className="mx-auto w-full max-w-4xl min-w-0 space-y-6 px-4 py-8 sm:px-6">
@@ -132,7 +108,12 @@ function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: Scree
                 release={release}
                 currentVisit={currentVisit}
                 {...(inspection ? { inspection } : {})}
-                {...(readOnly ? { unsupportedCorrection: true, globalHref } : {})}
+                {...(state === 'unsupported-context'
+                  ? {
+                      unsupportedCorrection: true,
+                      globalHref: `/${locale}/subjects/${subjectId}/the-observatory/screen`,
+                    }
+                  : {})}
                 {...(returnHref ? { returnHref } : {})}
                 visitIdentity={`screen-current-visit:${state}`}
                 returnNotice={
@@ -145,6 +126,55 @@ function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: Scree
         )}
       </AppShell>
     </PatternStory>
+  );
+}
+
+function prepareFilm() {
+  selectAnimeShowcase('rich');
+  return () => selectAnimeShowcase();
+}
+
+/** Start on the second director so returning to the first matching property would be visible. */
+function SelectedFilmCredit({ unavailable = false }: { unavailable?: boolean }) {
+  const locale = getLocale();
+  const [retried, setRetried] = useState(false);
+  const { id } = animeSpecial;
+  const { subject } = animeSubjectRead(id, locale, animeContext);
+  const property = 'schema:director';
+  const source = subjectHref({ id, label: animeSummary(id, locale).label.value }, locale).href;
+  const entry = `${source}/screen`;
+  const visit: ScreenCurrentVisit = {
+    version: 1,
+    subject: id,
+    type: 'schema:Movie',
+    context: subject.context,
+    realm: animeRealm,
+    locale,
+    definition: subject.release,
+    source: `${source}?realm=${animeRealm}`,
+    occurrence: { holder: id, property, statement: subject.statements[property]![1]!.id },
+  };
+  if (unavailable && !retried)
+    return (
+      <PatternStory path={entry} visitor="Signed In">
+        <AppShell>
+          <ScreenCurrentVisitRecovery
+            locale={locale}
+            message="unavailable"
+            returnHref={screenCurrentReturnHref(visit)}
+            globalHref={screenCurrentGlobalHref(entry)}
+            retry={() => setRetried(true)}
+          />
+        </AppShell>
+      </PatternStory>
+    );
+  return (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={screenCurrentVisitHref(entry, visit)!}
+      prepareFixture={prepareFilm}
+    />
   );
 }
 
@@ -174,8 +204,8 @@ type Story = StoryObj<typeof meta>;
 export const SelectedReading: Story = { args: { state: 'selected-reading' } };
 export const DuplicateValueEvidence: Story = { args: { state: 'duplicate-evidence' } };
 export const UnsupportedCorrectionContext: Story = { args: { state: 'unsupported-context' } };
-export const SelectedCredit: Story = { args: { state: 'selected-credit' } };
-export const UnavailableSelection: Story = { args: { state: 'unavailable-selection' } };
+export const SelectedCredit: Story = { render: () => <SelectedFilmCredit /> };
+export const UnavailableSelection: Story = { render: () => <SelectedFilmCredit unavailable /> };
 export const ClassificationHandoffCoexistence: Story = { args: { state: 'classification-handoff' } };
 export const RecordedSuccessReadRecovery: Story = { args: { state: 'recorded-success-read-recovery' } };
 export const CancelledReturnFocus: Story = { args: { state: 'cancelled-return-focus' } };

@@ -31,7 +31,11 @@ export function CorrectionContext({
         {source && (
           <IdentifierDetail label={m.specialist_identity_subject_id({}, o)} value={source.subject} locale={locale} />
         )}
-        <IdentifierDetail label={m.context_title({}, o)} value={context} locale={locale} />
+        <IdentifierDetail
+          label={source ? m.setup_context_selected({}, o) : m.context_title({}, o)}
+          value={context}
+          locale={locale}
+        />
         {realm && <IdentifierDetail label={m.realm_resource_label({}, o)} value={realm} locale={locale} />}
         {source?.definition && (
           <IdentifierDetail label={m.correction_source_release({}, o)} value={source.definition} locale={locale} />
@@ -89,7 +93,7 @@ export function CorrectionChoice({
       {back?.note && (
         <p className="text-sm text-muted-foreground">
           {back.note}{' '}
-          <a className="ui-touch-target underline" href={back.href}>
+          <a className="ui-touch-target inline-flex min-h-10 items-center underline" href={back.href}>
             {back.label}
           </a>
         </p>
