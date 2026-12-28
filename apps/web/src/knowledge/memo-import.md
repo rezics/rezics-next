@@ -23,6 +23,27 @@ explicitly to see the choice. A destination can contain private information.
 Nothing follows a URL during review. Selecting the note and saving it are
 separate decisions. Comparing the words cannot verify the destinations.
 
+## Bring a checklist from Memos or Markdown
+
+Expand the row and check the completed count and indentation. In a Markdown
+bullet list, start a task with `[ ]`, `[x]` or `[X]`, then a space and the task.
+Nested tasks keep their own checkboxes. Ordinary bullets between tasks stay
+ordinary. The checkboxes in the preview show the file's state. Use the separate
+row control to select the memo. After saving, open the private copy to change a
+task and save the edit.
+
+A numbered step keeps its number and the bracket marker stays in the text.
+To make the step editable as a task, change its number to a bullet in a copy of
+the source and review the file again. For examples, escape the opening bracket
+or use a code block. Choose TXT to keep the spelling of the whole file. For
+a return trip from Notes choose **JSON**. A text export loses checkbox states.
+
+Two captures can have the same words and different completed tasks. Open both
+previews before skipping one. **Check full text** also looks for changes to
+checkbox positions and states, and recognizes earlier copies with the brackets
+still in the text. A progress file can point to such a copy. Verification labels
+it separately and leaves the original alone. See [the field checklist](../../../../docs/research/product-visits/tasktransfer.md).
+
 ## Keep Browser notes separate
 
 In Browser, choose **Notes → Export → Review selection → Save backup**. In Web
@@ -190,6 +211,11 @@ alone, without a claimed source date.
 Choose up to 128 loose files. Text and individual archive records allow 1 MiB each. Text allows
 10,000 lines. Total expanded reads and total retained document bytes each have a 16 MiB ceiling.
 The [writing codec](../threads/portable-writing.ts) handles ordinary Markdown up to 64 KiB.
+For a possible checklist, [task admission](memo-import-tasks.ts) also uses the
+[explicit document parser](../../../../packages/document/src/markdown.ts) on the same source.
+It rechecks the resulting Text tree, including extra list boundaries. Only one
+snapshot stays in the preview. The earlier wording with brackets contributes
+comparison keys. Numbered checkboxes stay out of **Review next group**.
 Larger Markdown or markup with images, link targets or unsupported structure stays literal with
 a warning. Notes JSON must contain validated Text snapshots without mention or link targets.
 For each record the reader examines the first 128 source tags, each at most 96 UTF-16 code
