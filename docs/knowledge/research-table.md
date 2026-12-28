@@ -22,6 +22,34 @@ choices also changes their sort and board order. Keep choices that records or fi
 still use. Remove references from saved views before deleting a property. Review the
 number of affected records before removing its answers across the file.
 
+## Bring in answers from memos
+
+1. In Notes, download a [memo JSON export](../../apps/web/src/knowledge/memo-portability.md)
+   of your completed [templates](../../apps/web/src/knowledge/writing.md#start-a-report-with-blank-fields).
+   In Research table, open the import panel and select **Choose memo JSON**.
+   Review one file at a time. **Open table file** remains for replacing
+   the table from its own backup.
+2. Check the file name, memo numbers and answers. The heading gives the
+   observation time the writer entered. **Captured** shows the original
+   capture time if available, otherwise creation time. **Saved** identifies
+   the revision. Those two timestamps are in UTC. Two stations can have the
+   same heading. Check matching answers before counting both.
+3. Check memos with the same prompts in the same order. Clear your picks to
+   switch to a different set of prompts. In **Map columns**, keep Observation
+   time as Title or choose another title. Map at least one answer. For a
+   [river survey](../research/product-visits/memosheet.md), assign Station to
+   Source or page, Fish to **New count property** and Notes to Finding.
+   Next time, choose the existing Fish property.
+4. **Preview** shows the mapping and each result. A blank or `___` leaves
+   a count unknown. Zero counts as known. Check a reading like *about 4*
+   against your source before correcting it, skip that record or keep the
+   value as text. A correction affects only the table copy.
+5. **Add records** appends the reviewed data in one undoable change. Each
+   imported record gets a fresh number, even on repeat imports. Sort by
+   Fish, open [Totals](#reconcile-totals) and follow the sum to a record.
+   Keep a table JSON copy to retain your work. Memos stay unchanged.
+   The table keeps no source IDs, tags, pins or capture and save times.
+
 ## Bring in a spreadsheet
 
 1. Choose **Import CSV**. For a Notion full-page database, extract its CSV from
@@ -276,6 +304,18 @@ numbers, maps the file once, repeats the same filter and stable sort on that
 candidate, then indexes old and new result positions by number. Applying
 uses that candidate once. Neither selection nor review reads a notebook
 or changes a saved view.
+
+The [memo reader](../../apps/web/src/knowledge/table/memo-sheet.ts) accepts
+one `rezics-memos-v1` JSON file up to 8 MiB with 1–10 entries. It checks the
+memo envelope and document limits before interpreting a body. Review requires
+the complete template layout, a level-two `YYYY-MM-DD · HH:mm` heading and
+1–32 paragraphs each starting with a single bold prompt ending in a colon.
+Only plain single-line answers follow. Each memo allows 64,000 text units
+and each answer 4,096. Repeated prompt names after Unicode normalization
+and lowercasing, entirely unanswered templates, hidden text and extra
+blocks exclude the whole entry. Up to 10 headings and 320 answers appear
+in selection. Mapping uses the same destination limits, four-row preview
+and backup check as CSV. Import reads no account and writes no file.
 
 The [CSV reader](../../apps/web/src/knowledge/table/csv.ts) checks 3 MiB before
 decoding strict UTF-8. Use comma delimiters, one header record with at least one
