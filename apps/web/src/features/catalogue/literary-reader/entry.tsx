@@ -25,7 +25,6 @@ import {
   literaryWindows,
   literaryWorkIdentity,
   type LiteraryDefinitions,
-  type LiteraryRow,
   type LiteraryWindow,
 } from './model';
 import { LiteraryReader } from './view';
@@ -34,7 +33,6 @@ import { LiteraryFacts } from './facts';
 import { LiteraryStreams } from './streams';
 import { LiteraryOverviewDestinations } from './overview';
 import { literaryFields, literaryView, literaryVisibleFamily } from './presentation';
-import { EditionChoice } from './edition-choice';
 
 /** The opening reading uses the ordinary native page's metadata, assertions and windows. */
 export function LiteraryReaderEntry({
@@ -496,27 +494,9 @@ export function LiteraryReaderEntry({
                     state === 'ready'
                       ? digest
                       : undefined;
-                  const comparison = editionDigest
-                    ? (rows: LiteraryRow[], notes: (row: LiteraryRow) => string[]) => (
-                        <EditionChoice
-                          work={work.id}
-                          notes={notes}
-                          rows={rows.filter((row) => literaryGrain(row.type, definitions) === 'edition')}
-                          locale={locale}
-                          context={context}
-                          realm={realm}
-                          viewer={viewer}
-                          digest={editionDigest}
-                          reader={reader}
-                          returnToFor={rowReturnTo}
-                          node={native.node}
-                        />
-                      )
-                    : undefined;
                   return (
                     <LiteraryNativeWindow
                       key={`${native.node}:${native.property}:${native.direction}`}
-                      comparison={comparison}
                       editionVisit={editionDigest ? { digest: editionDigest, viewer } : undefined}
                       searchEditions={
                         !!editionDigest &&
