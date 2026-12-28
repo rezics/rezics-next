@@ -177,8 +177,30 @@ index, URL, device preference or publication.
 Selecting a match from the inventory opens a new read of that document. The editor checks the saved revision and
 digest, then checks the text at the exact range before selecting it. If the draft changed,
 show the new text without selecting a guessed location. Keep the ordinary departure guard
-and conditional save. The back arrow restores the selected result. A save or conflict retires
-the results and keeps the query for a fresh search because an edit can reorder the list.
+and conditional save. The back arrow restores the selected result. For a single lookup a
+save or conflict retires results and keeps the query because an edit can reorder the list.
+
+### Review in order
+
+[Revision passes](../../../../docs/research/product-visits/revisionpass.md) start in the
+first inventory result group. [The editor controls](manuscript-find-review.tsx) act on
+the first pending occurrence only. The writer can select it again or explicitly keep it.
+Advancing requires the current clean, editable visit and a verified selection. For an edit,
+use the normal conditional save and confirmed head read. Back uses the existing departure
+guard and leaves the current occurrence pending when unchanged.
+
+[Rebuild the queue](manuscript-find-pass.ts) from the confirmed chapter after a save.
+Compare the previous and current editor documents through the end of the last kept range.
+Resume from that boundary only if the prefix still agrees. Otherwise retire this chapter’s
+keep count and review it from the beginning. Recheck a changed head when opening a queued
+chapter. A conflict or unconfirmed save can require a fresh search.
+
+Retain at most 12 pending excerpts, the first unread address and a local continuation
+inside a dense edited chapter. The editor can compare one prior head with its new save.
+No body enters the queue. Later chapters keep their place. The list cursor seeks older
+header keys, so saving a chapter already visited moves it ahead of the cursor. A different
+chapter can move there concurrently. Exhaustion describes this pass only. Leaving search
+retires it. Reference remains a separate read-only lookup.
 
 ### Cost and authority
 

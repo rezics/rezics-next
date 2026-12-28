@@ -14,7 +14,15 @@ type Address = {
 };
 
 export type DraftHit = { item: ManuscriptItem; passage: EditorPassage };
+export const draftGroupSize = 12;
 export type DraftResults = {
+  review?: {
+    kept: number;
+    inChapter: number;
+    through: number;
+    more?: number;
+    restarted?: boolean;
+  };
   query: string;
   hits: DraftHit[];
   previous: Address[];
@@ -23,7 +31,11 @@ export type DraftResults = {
   checked: number;
   issue?: 'changed' | 'unavailable' | undefined;
 };
-export type DraftReturn = { query: string; selection?: { hit: DraftHit; results: DraftResults } };
+export type DraftReturn = {
+  query: string;
+  pending?: DraftResults;
+  selection?: { hit: DraftHit; results: DraftResults };
+};
 
 export function draftPage(
   query: string,
@@ -66,11 +78,12 @@ export async function findDraftText(
     throw new SearchStopped(kind === 'stale' || kind === 'invalid' ? 'changed' : 'unavailable');
   }
 
-  const limit = 12;
+  const limit = draftGroupSize;
   let remainingReads = 42;
   let { next, checked, hits } = page;
   const progress = (): DraftResults => ({
     query: page.query,
+    ...(page.review && { review: page.review }),
     origin: page.origin,
     previous: page.previous,
     next,

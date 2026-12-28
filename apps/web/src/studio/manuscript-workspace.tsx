@@ -361,6 +361,10 @@ function ManuscriptTools({
   if (!alive || ended || source !== props.source || binding.csrfToken !== props.csrfToken)
     return <ManuscriptEnded locale={locale} />;
   const active = point?.selection ?? selection;
+  const found =
+    active?.kind === 'chapter' && active.documentId === listing?.returnTo?.documentId
+      ? listing?.returnTo?.find?.selection
+      : undefined;
   const options = { locale };
   return (
     <section
@@ -395,9 +399,29 @@ function ManuscriptTools({
           binding={binding}
           owner={owner}
           selection={active}
-          hit={
-            active.kind === 'chapter' && active.documentId === listing?.returnTo?.documentId
-              ? listing?.returnTo?.find?.selection?.hit
+          hit={found?.hit}
+          revisionPass={
+            found?.results.review && active.kind === 'chapter' && !point
+              ? {
+                  page: found.results,
+                  move: (pending, open) => {
+                    if (!current()) return;
+                    const hit = pending.hits[0];
+                    const documentId = hit?.item.documentId ?? found.hit.item.documentId;
+                    const revisionId = hit?.item.revisionId ?? found.hit.item.revisionId;
+                    setListing({
+                      returnTo: {
+                        documentId,
+                        revisionId,
+                        navigation: initialVersionNavigation(),
+                        find: { query: pending.query, pending, ...(hit && { selection: { hit, results: pending } }) },
+                      },
+                    });
+                    if (!open || !hit) setSelection(undefined);
+                    else if (documentId !== active.documentId)
+                      setSelection({ kind: 'chapter', catalogueId: active.catalogueId, documentId });
+                  },
+                }
               : undefined
           }
           structure={point?.structure}
