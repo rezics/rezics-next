@@ -37,6 +37,7 @@ import purgeTypePreparationProgress from './erasure-owned-type-preparation-progr
 import purgeTypePreparationHeader from './erasure-owned-type-preparation-header.sql';
 import purgeBulkTarget from './erasure-owned-bulk-target.sql';
 import purgeAniList from './list-import-anilist-erase.sql';
+import purgeYearlyGoals from './erasure-owned-yearly-goals.sql';
 import purgeDiaryNavigation from './erasure-owned-diary-navigation.sql';
 import purgeCopyLoan from './erasure-owned-copy-loan.sql';
 import purgeCopyLoanGeneration from './erasure-owned-copy-loan-generation.sql';
@@ -87,6 +88,7 @@ export function ownedQueries(): {
   readonly type_preparation_progress: typeof purgeTypePreparationProgress;
   readonly type_preparation_header: typeof purgeTypePreparationHeader;
   readonly bulk_target: typeof purgeBulkTarget;
+  readonly yearly_completion_goals: typeof purgeYearlyGoals;
   readonly diary_navigation: typeof purgeDiaryNavigation;
   readonly copy_loan: typeof purgeCopyLoan;
   readonly copy_loan_generation: typeof purgeCopyLoanGeneration;
@@ -140,6 +142,7 @@ export function ownedQueries(): {
         type_preparation_progress: purgeTypePreparationProgress,
         type_preparation_header: purgeTypePreparationHeader,
         bulk_target: purgeBulkTarget,
+        yearly_completion_goals: purgeYearlyGoals,
         diary_navigation: purgeDiaryNavigation,
         copy_loan: purgeCopyLoan,
         copy_loan_generation: purgeCopyLoanGeneration,

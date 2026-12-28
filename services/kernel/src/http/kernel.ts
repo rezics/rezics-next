@@ -76,6 +76,7 @@ import { feedRoutes } from '../content/feed-routes.ts';
 import { personalLabelRoutes } from '../library/label-routes.ts';
 import { pinRoutes } from '../library/pin-routes.ts';
 import { progressRoutes } from '../library/progress-routes.ts';
+import { readingReportRoutes } from '../library/reading-report-routes.ts';
 import { readingInsightsRoutes } from '../library/reading-insights-routes.ts';
 import { yearlyCompletionGoalRoutes } from '../library/yearly-goal-routes.ts';
 import { diaryRoutes } from '../library/diary-routes.ts';
@@ -572,6 +573,13 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       const value = Reflect.get(commands, property, commands);
       return typeof value === 'function' ? value.bind(commands) : value;
     },
+  });
+  readingReportRoutes(app, {
+    tokens,
+    clock,
+    pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   readingInsightsRoutes(app, {
     pool: dependencies.pool,
@@ -1196,6 +1204,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof checkInRoutes> &
   ReturnType<typeof economyPredictionRoutes> &
   ReturnType<typeof progressRoutes> &
+  ReturnType<typeof readingReportRoutes> &
   ReturnType<typeof readingInsightsRoutes> &
   ReturnType<typeof yearlyCompletionGoalRoutes> &
   ReturnType<typeof readingSignalsRoutes> &

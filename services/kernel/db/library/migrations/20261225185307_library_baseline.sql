@@ -2403,6 +2403,17 @@ CREATE FUNCTION library.reported_finish_valid(y integer, m integer, d integer) R
       WHEN m IN (4,6,9,11) THEN 30 ELSE 31 END)), false)
 $$;
 
+-- Dates compare as YYYYMMDD. An unknown date overlaps every reported interval.
+CREATE FUNCTION library.reading_finish_edge(y integer, m integer, d integer, upper_edge boolean) RETURNS integer
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  SELECT CASE
+    WHEN NOT library.reported_finish_valid(y,m,d) THEN CASE WHEN upper_edge THEN 100000000 ELSE 0 END
+    WHEN upper_edge THEN y*10000 + COALESCE(m,12)*100 + COALESCE(d,31)
+    ELSE y*10000 + COALESCE(m,1)*100 + COALESCE(d,1)
+  END
+$$;
+
 CREATE FUNCTION library.reported_year_apply(r integer, a uuid, s uuid, y integer, b smallint, delta integer, unknown_delta integer, month_delta integer, day_delta integer) RETURNS void
     LANGUAGE plpgsql
     AS $$
@@ -6674,13 +6685,16 @@ CREATE TABLE library.yearly_completion_goal (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     year integer NOT NULL,
+    metric text NOT NULL,
     target integer,
     revision bigint NOT NULL,
     changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     CONSTRAINT yearly_completion_goal_revision_check CHECK ((revision > 0)),
-    CONSTRAINT yearly_completion_goal_target_check CHECK ((target BETWEEN 1 AND 1000)),
+    CONSTRAINT yearly_completion_goal_metric_check CHECK (metric IN ('completed_consumption_occurrences', 'books', 'pages', 'seconds')),
+    CONSTRAINT yearly_completion_goal_target_check CHECK (target BETWEEN 1 AND CASE metric
+      WHEN 'pages' THEN 1000000 WHEN 'seconds' THEN 36000000 ELSE 1000 END),
     CONSTRAINT yearly_completion_goal_year_check CHECK ((year BETWEEN 1 AND 9999)),
-    CONSTRAINT yearly_completion_goal_pkey PRIMARY KEY (route, account_id, year)
+    CONSTRAINT yearly_completion_goal_pkey PRIMARY KEY (route, account_id, year, metric)
 );
 
 ALTER TABLE ONLY library.hosted_reading ALTER COLUMN activity_sequence SET DEFAULT nextval('library.hosted_reading_activity_sequence'::regclass);
@@ -7168,6 +7182,24 @@ CREATE INDEX progress_session_owner_seek ON library.progress_session (route, acc
 CREATE INDEX progress_session_raw_source ON library.progress_session (route, account_id, subject_id, session_id);
 
 CREATE INDEX progress_session_reported_bucket_diary ON library.progress_session (route, account_id, journal_finish_year, COALESCE((journal_finish_month)::integer, 13), started_at DESC, session_id DESC) WHERE ((state = 'completed'::text) AND library.reported_finish_valid(journal_finish_year, (journal_finish_month)::integer, (journal_finish_day)::integer));
+
+-- A first-read proof and a reread proof each need at most one other session in range.
+CREATE INDEX reading_report_possible ON library.progress_session
+  (route,account_id,subject_id,
+   library.reading_finish_edge(journal_finish_year,journal_finish_month,journal_finish_day,false),session_id)
+  WHERE state='completed' AND (
+    (library_profile_pin->>'acceptingType'='schema:Book' AND library_profile_pin->>'profileId'='book.reading') OR
+    (library_profile_pin->>'acceptingType'='bf:Instance' AND library_profile_pin->>'profileId'='book.edition'));
+
+CREATE INDEX reading_report_certain ON library.progress_session
+  (route,account_id,subject_id,
+   library.reading_finish_edge(journal_finish_year,journal_finish_month,journal_finish_day,true),session_id)
+  WHERE state='completed' AND (
+    (library_profile_pin->>'acceptingType'='schema:Book' AND library_profile_pin->>'profileId'='book.reading') OR
+    (library_profile_pin->>'acceptingType'='bf:Instance' AND library_profile_pin->>'profileId'='book.edition'));
+
+CREATE INDEX reading_report_abandoned ON library.progress_session
+  (route,account_id,session_id) WHERE state='abandoned';
 
 CREATE INDEX progress_session_reported_year_diary ON library.progress_session (route, account_id, journal_finish_year, started_at DESC, session_id DESC) WHERE ((state = 'completed'::text) AND library.reported_finish_valid(journal_finish_year, (journal_finish_month)::integer, (journal_finish_day)::integer));
 

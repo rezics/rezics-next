@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { ReadingInsightsView } from '../../../../library/activity/statistics/reading-insights/page';
+import { exampleBookPortraitReader } from '../../../../library/activity/statistics/reading-insights/book-story';
 import { readingInsightsExample } from '../../../../library/activity/statistics/reading-insights/story-values';
 import type { InsightsState } from '../../../../library/activity/statistics/reading-insights/current';
 import { m } from '../../../../paraglide/messages.js';
@@ -28,6 +29,10 @@ const meta = {
 } satisfies Meta<typeof ReadingInsightsView>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const BookPortrait: Story = {
+  args: { reportReader: exampleBookPortraitReader },
+};
 
 export const FivePanels: Story = {
   play: async ({ canvasElement }) => {

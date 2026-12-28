@@ -1,3 +1,4 @@
+import { YEARLY_GOAL_METRICS } from '@rezics/progress';
 import { memoizedValue } from '../memoized.ts';
 import { COLLECTION_TARGET_FAMILIES } from '@rezics/operations/resource';
 import { Type } from 'typebox';
@@ -59,7 +60,11 @@ export const LIBRARY_EVENTS = {
   ),
   'com.rezics.library.type-preparation.changed.v1': Type.Object({ preparationId: id }, { additionalProperties: false }),
   'com.rezics.library.yearly-goal.changed.v1': Type.Object(
-    { year: Type.Integer({ minimum: 1, maximum: 9999 }), revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }) },
+    {
+      year: Type.Integer({ minimum: 1, maximum: 9999 }),
+      metric: Type.Union(YEARLY_GOAL_METRICS.map((metric) => Type.Literal(metric))),
+      revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }),
+    },
     { additionalProperties: false },
   ),
   [PASSAGE_BOOKMARK_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),

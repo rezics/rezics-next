@@ -11,6 +11,7 @@
     "./entries": "./src/entries.ts",
     "./paths": "./src/paths.ts",
     "./resource": "./src/resource.ts",
+    "./reading-report": "./src/reading-report.ts",
     "./fic": "./src/fic.ts",
     "./reading-signals": "./src/reading-signals.ts",
     "./fic-source": "./src/fic-source.ts",
