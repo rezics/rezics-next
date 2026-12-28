@@ -145,7 +145,7 @@ export function installNativeRoleProducer(pool: Pool): void {
 
 /** Locks drain old in-flight writes. The durable armed bit plus BEFORE triggers
  * fence old transactions that were queued behind the deployment lock. Coverage
- * never follows from a momentary empty-table probe or an ordinal cutover. */
+ * never follows from a momentary empty-table probe or an ordinal boundary. */
 export async function installNativeRoleCoverage(pool: Pool): Promise<void> {
   await copyTransaction(pool, async (client) => {
     await requireNativePhaseVersion(client);
