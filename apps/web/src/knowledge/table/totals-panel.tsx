@@ -12,6 +12,7 @@ import { RecordEditor } from './editor';
 import { propertyLabel, optionLabel } from './labels';
 import type { ResearchTable, Study, View, Stage } from './records';
 import { totalsCopy } from './totals-copy';
+import { StudyTitle } from './views';
 import { summarizeResults, type SummaryCell, type Choice, type Measure } from './totals';
 
 const size = 6;
@@ -37,11 +38,15 @@ export function TotalsPanel({
   const locale = getLocale();
   const words = totalsCopy[locale];
   const properties = table.properties ?? [];
-  const measures = properties.filter((p): p is Measure => p.type !== 'text');
+  const measures: Measure[] = [
+    ...properties,
+    { key: 'title', name: copy.title, type: 'text' },
+    { key: 'source', name: copy.source, type: 'text' },
+  ];
   const choices = measures.filter((p): p is Choice => p.type === 'choice');
   const [group, setGroup] = useState(() => choices.find((p) => p.key === view.group));
   const [measure, setMeasure] = useState<Measure | undefined>(
-    () => measures.find((p) => p.type === 'count') ?? measures[0],
+    () => properties.find((p) => p.type === 'count') ?? choices[0],
   );
   const [detail, setDetail] = useState<Detail>();
   const [editing, setEditing] = useState<Study>();
@@ -55,12 +60,18 @@ export function TotalsPanel({
   const filters = [table.views?.find((v) => v.view === view)?.name, view.text, describe.summary]
     .filter(Boolean)
     .join(' · ');
-  const metric = measure ? propertyLabel(measure.name, copy) : copy.records;
+  function measureLabel(field: Measure) {
+    return field.key === 'title' || field.key === 'source' ? field.name : propertyLabel(field.name, copy);
+  }
+  const metric = measure ? measureLabel(measure) : copy.records;
+  const key = measure?.key;
+  const property = key && key !== 'title' && key !== 'source' ? key : undefined;
   const grouping = group ? propertyLabel(group.name, copy) : copy.status;
   const labels = {
     records: copy.records,
     known: words.known,
     missing: words.missing,
+    repeated: m.knowledge_table_repeated_rows(),
     sum: words.sum,
     low: m.library_insights_minimum(),
     high: m.library_insights_maximum(),
@@ -182,8 +193,9 @@ export function TotalsPanel({
             <ArrowLeft aria-hidden />
             {words.title}
           </Button>
-          <h3 className="font-semibold">
-            {grouping} · <bdi>{groupLabel(active.value)}</bdi> · {metric} · {columnLabel(cell)}{' '}
+          <h3 className="font-semibold wrap-anywhere">
+            {active.value !== null && <>{grouping} · </>}
+            <bdi>{groupLabel(active.value)}</bdi> · <bdi>{metric}</bdi> · {columnLabel(cell)}{' '}
             {cell.value === null ? '—' : number.format(cell.value)}
           </h3>
           <p role="status" className="text-muted-foreground">
@@ -193,21 +205,23 @@ export function TotalsPanel({
           </p>
           <ul className="divide-y divide-border border-y border-border">
             {visible.map((row) => {
-              const answer = measure ? row.answers?.[measure.key] : undefined;
+              const answer = property && row.answers?.[property];
               return (
-                <li key={row.id} className="grid items-center gap-x-4 py-2 @xl:grid-cols-[2fr_1fr_1fr]">
+                <li
+                  key={row.id}
+                  className="grid min-w-0 items-center gap-x-4 py-2 wrap-anywhere @xl:grid-cols-[2fr_1fr_1fr]"
+                >
                   <div className="min-w-0">
                     <button
                       type="button"
-                      className={`${knowledgeActionLink} scroll-my-28 gap-1 text-start font-medium`}
+                      className={`${knowledgeActionLink} scroll-my-28 text-start font-medium`}
                       data-contributor={row.id}
                       onClick={() => setEditing(row)}
                     >
-                      <span className="shrink-0">#{row.id} ·</span>
-                      <bdi>{row.title}</bdi>
+                      <StudyTitle row={row} />
                     </button>
                     {row.source && (
-                      <p dir="auto" className="text-muted-foreground">
+                      <p dir="auto" className="whitespace-break-spaces text-muted-foreground">
                         {row.source}
                       </p>
                     )}
@@ -215,14 +229,14 @@ export function TotalsPanel({
                   <span className="text-muted-foreground">
                     {row.year ?? '—'} · {copy[row.status]}
                   </span>
-                  {measure && (
-                    <strong className="font-medium @xl:text-end">
+                  {property && (
+                    <strong className="font-medium whitespace-break-spaces @xl:text-end">
                       <bdi>
                         {typeof answer === 'number'
                           ? number.format(answer)
-                          : answer && measure.type === 'choice'
+                          : answer && measure?.type === 'choice'
                             ? optionLabel(measure, answer)
-                            : m.subject_value_none()}
+                            : (answer ?? m.subject_value_none())}
                       </bdi>
                     </strong>
                   )}
@@ -247,18 +261,16 @@ export function TotalsPanel({
       ) : (
         <>
           <div className="grid gap-3 @sm:grid-cols-2">
-            {measures.length > 0 && (
-              <ChoiceField
-                wrap
-                label={words.measure}
-                items={[
-                  { value: '', label: copy.records },
-                  ...measures.map((p) => ({ value: p.key, label: propertyLabel(p.name, copy) })),
-                ]}
-                value={measure?.key ?? ''}
-                onValueChange={(key) => setMeasure(measures.find((p) => p.key === key))}
-              />
-            )}
+            <ChoiceField
+              wrap
+              label={words.measure}
+              items={[
+                { value: '', label: copy.records },
+                ...measures.map((p) => ({ value: p.key, label: measureLabel(p) })),
+              ]}
+              value={measure?.key ?? ''}
+              onValueChange={(key) => setMeasure(measures.find((p) => p.key === key))}
+            />
             {choices.length > 0 && (
               <ChoiceField
                 wrap
@@ -276,6 +288,7 @@ export function TotalsPanel({
               <p className="text-muted-foreground">
                 {words.hint}
                 {measure?.type === 'count' && ` ${words.dash}`}
+                {measure?.type === 'text' && ` ${m.knowledge_table_repeated_scope()}`}
               </p>
               <table className="block w-full text-start @3xl:table">
                 <thead className="sr-only @3xl:not-sr-only">

@@ -11,6 +11,10 @@ return to the person who offered it. The group may already manage that well with
 
 ## Compare two ways to return
 
+[Rehearse the chapter and year checks alone](../../../examples/opportunities/README.md#rehearse-a-year-in-fic)
+before inviting anyone. The four invented records contain no group posts. Use the
+group exercise below to check the sender and audience.
+
 Work with readers who already exchange recommendations. Use invented names and stories.
 Let each reader try both their usual routine and Fic. Swap the order for half the readers.
 Do not inspect private chat history. Let readers operate their own devices.

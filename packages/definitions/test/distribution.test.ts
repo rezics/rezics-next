@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { parseFilter, validateFilter } from '@rezics/filter';
-import { copyOnlyTypes } from './support/library-profiles.ts';
+import { sharedCopyTypes } from './support/library-profiles.ts';
 import { bundledRelease as release } from '../src/bundled.ts';
 import { checkStatementInput, checkSubjectInput } from '../src/validate.ts';
 
@@ -85,10 +85,17 @@ test('every listed medium supports private copies without invented progress or a
     ).toContain('owned');
     if (profile.id === 'catalogue.copies') copyOnly.push(id);
   }
-  expect(copyOnly.sort()).toEqual([...copyOnlyTypes].sort());
+  expect(copyOnly.sort()).toEqual([...sharedCopyTypes].sort());
   expect(release.libraryProfiles!['catalogue.copies']!.copies).toEqual(
     release.libraryProfiles!['book.reading']!.copies,
   );
+  const music = release.libraryProfiles!['music.release']!;
+  expect(release.types['schema:MusicRelease']!.library).toEqual({ profileId: music.id });
+  const [physical, digital] = release.libraryProfiles!['catalogue.copies']!.copies!.kinds;
+  expect(music).toEqual({
+    id: 'music.release',
+    copies: { kinds: [{ ...physical, condition: 'physical-v1' }, digital] },
+  });
   expect(release.types['rezics:Platform']!.library).toBeUndefined();
   expect(release.types['schema:MediaObject']!.library).toBeUndefined();
 });

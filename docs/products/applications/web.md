@@ -16,8 +16,9 @@ To show someone your own work, use its sharing controls.
 Visit **Products → Shortcuts** to put up to six links in the grid menu next
 to a workspace name. Try **My tasks**, **New private note** and **Account
 bookmarks**. Move them into the order you use them and choose **Save**.
-These choices stay in this browser on this site. Each account and the guest
-have separate menus.
+Guest shortcuts stay in this browser on this site. Each account has its own menu.
+When available, [account sync for shortcuts](../../../apps/web/src/products/README.md#choose-shortcuts)
+starts automatically. Check the status or pause it beside **Shortcuts** on this device.
 
 In **Products**, type a task in the search field with **This page** selected,
 then press Enter. Try **Journal** to write about today or
@@ -51,8 +52,16 @@ that site.
 
 If your browser offers installation, open the product in your preferred language first.
 The shortcut returns to its start. Sign in to open private work. A separate product address
-may ask you to sign in again. Files you download and boards saved in one browser stay on
-that device unless you move them.
+may ask you to sign in again. Downloads and guest boards stay on that device unless you move them.
+Signed-in readers can [sync selected boards](../community/boards.md#keep-a-board-with-your-account).
+
+Try **book club** to find [Lists](../personal/collections.md#plan-a-reading-club).
+Open a public guide with scheduled chapters and choose **Reading dates**.
+Use **Group comparison** for [Rank](../community/boards.md#compare-a-groups-answers)
+or **year in books** for [Reading Insights](../../library/reading-insights.md).
+For a fanfiction recap, search for **My year in fic** and choose
+**My year** on the [Fic shelf](../personal/fic.md#find-it-again).
+You can search for the same tasks when choosing a shortcut.
 
 ## Open a file from another app
 
@@ -71,6 +80,14 @@ For a draft you saved before choosing a notebook, enter the download name,
 such as `rezics-unfinished-page (2).json`. Choose **Open draft file** on a
 blank private note in the same account, then select that copy and check its
 title, date and links.
+
+To open [one story link from Connect](connect.md#take-a-story-link-to-fic),
+use `rezics-fic-link.json`. A [Fic export](../personal/fic.md#take-your-records-with-you)
+such as `rezics-fic-2.json` opens the same review. Check each part before saving.
+
+[Blank tables](../../../examples/opportunities/README.md#open-a-starter) open in
+**Research table**. Search for the filename, for example `club.research-table.json`,
+and choose **Open table file** there. Check the first view and fields before replacing any work.
 
 The receiving tool asks for the file. A lock means you need to sign in.
 Some accounts can read a list or notebook without permission to import into it.
@@ -101,6 +118,7 @@ a correction in the [Wiki](../knowledge/wiki.md).
 ## Continue on another device
 
 Public entries and public chapters are readable signed out. [Sign in](../platform/accounts.md)
-to return to your Library and drafts. [Desktop](desktop.md) and [Mobile](mobile.md)
+to return to your Library and drafts. Check [what follows your account](../../accounts/device-sync.md#choose-what-to-carry)
+before changing devices. [Desktop](desktop.md) and [Mobile](mobile.md)
 open the same website in development apps. [REZICS Browser](browser.md) is a
 separate browser for working across many sites. Any supported browser can open REZICS.

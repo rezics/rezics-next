@@ -217,7 +217,7 @@ export function releaseWith(profile: unknown = compiledProfile(libraryProfile())
     properties: {},
   } as unknown as Release;
 }
-export const copyOnlyTypes = [
+export const sharedCopyTypes = [
   'rezics:AIModel',
   'rezics:AIModelRelease',
   'rezics:CreativeAsset',
@@ -232,7 +232,6 @@ export const copyOnlyTypes = [
   'schema:SoftwareApplication',
   'rezics:SoftwareRelease',
   'schema:MusicAlbum',
-  'schema:MusicRelease',
   'schema:MusicRecording',
 ] as const;
 

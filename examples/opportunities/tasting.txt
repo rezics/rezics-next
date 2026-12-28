@@ -1,0 +1,7 @@
+Session: ___
+Batch: ___
+Leaf grams: ___
+Water millilitres: ___
+Temperature (C): ___
+Steep seconds: ___
+Impression: ___

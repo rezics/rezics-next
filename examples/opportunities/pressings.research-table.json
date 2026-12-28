@@ -1,0 +1,80 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Copy code",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Disc",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Sleeve",
+      "type": "text"
+    },
+    {
+      "key": "p4",
+      "name": "Decision",
+      "type": "choice",
+      "options": [
+        "Review",
+        "Keep",
+        "Replace",
+        "Pass on"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "Side by side",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "title",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Missing observations",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p1": "missing",
+          "p2": "missing",
+          "p3": "missing"
+        },
+        "anyMissing": true
+      }
+    },
+    {
+      "name": "By decision",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p4"
+      }
+    }
+  ]
+}

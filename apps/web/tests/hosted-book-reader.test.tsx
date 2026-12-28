@@ -50,6 +50,7 @@ const { NativeHostedBookReader } = await import('../src/books/reader/native-host
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { bookDisplayStorageKey, parseBookDisplay } = await import('../src/books/reader/display-settings');
+const { bookDisplayTabKey, secondBookDisplayKey } = await import('../src/books/reader/display-values');
 
 let root: Root | undefined;
 let host: HTMLElement;
@@ -61,6 +62,8 @@ afterEach(async () => {
   window.document.body.replaceChildren();
   window.getSelection()?.removeAllRanges();
   window.localStorage.removeItem(bookDisplayStorageKey);
+  window.localStorage.removeItem(secondBookDisplayKey);
+  window.sessionStorage.removeItem(bookDisplayTabKey);
 });
 afterAll(async () => {
   mock.module('@tanstack/react-start', () => actualStart);
@@ -3234,12 +3237,26 @@ test('Book reading display persists locally without replacing exact content or r
   expect(saved).not.toContain(address.selection.occurrenceId);
   expect(saved).not.toContain(address.selection.body.sha256);
 
+  await click(button(m.book_reader_layout_second()));
+  expect(article.dataset.face).toBe('serif');
+  await click(button(m.book_reader_display_wide()));
+  expect(article.dataset.width).toBe('wide');
+  expect(article.querySelector('.post-reading-document')).toBe(document);
+  expect(source.read).toHaveBeenCalledTimes(1);
+  expect(window.localStorage.getItem(bookDisplayStorageKey)).toBe(saved);
+  expect(Object.keys(JSON.parse(window.localStorage.getItem(secondBookDisplayKey)!)).sort()).toEqual(
+    Object.keys(JSON.parse(saved)).sort(),
+  );
+  expect(window.sessionStorage.getItem(bookDisplayTabKey)).toBe('second');
+
   await act(async () => root?.unmount());
   root = undefined;
   client.clear();
   host.remove();
   await mount(source, address);
-  expect((await waitForChapter('The keeper opened the eastern shutters.')).dataset.size).toBe('19');
+  expect((await waitForChapter('The keeper opened the eastern shutters.')).dataset.width).toBe('wide');
+  await click(button(m.book_reader_layout_main()));
+  expect(host.querySelector('article')?.dataset.size).toBe('19');
   expect(host.querySelector('article')?.dataset.width).toBe('narrow');
   expect(host.querySelector('article')?.dataset.face).toBe('sans');
   expect(host.querySelector('article')?.dataset.lineSpacing).toBe('relaxed');

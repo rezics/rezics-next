@@ -1,10 +1,10 @@
 import { stages, type Property, type Study } from './records';
 
 export type Choice = Extract<Property, { type: 'choice' }>;
-export type Measure = Exclude<Property, { type: 'text' }>;
+export type Measure = Property | { type: 'text'; key: 'title' | 'source'; name: string };
 
 export type SummaryCell = {
-  kind: 'records' | 'sum' | 'known' | 'missing' | 'low' | 'high' | 'option';
+  kind: 'records' | 'sum' | 'known' | 'missing' | 'low' | 'high' | 'option' | 'repeated';
   option?: string;
   value: number | null;
   rows: Study[];
@@ -17,6 +17,30 @@ export function groupValue(row: Study, group: Choice | undefined) {
 function cells(rows: Study[], measure: Measure | undefined): SummaryCell[] {
   const result: SummaryCell[] = [{ kind: 'records', value: rows.length, rows }];
   if (!measure) return result;
+  if (measure.type === 'text') {
+    // A repeat includes the first occurrence. Keep exact spellings and group in first-seen order.
+    const byText = new Map<string, Study[]>();
+    const missing: Study[] = [];
+    const key = measure.key;
+    for (const row of rows) {
+      const value = key === 'title' || key === 'source' ? row[key] : row.answers?.[key];
+      if (typeof value !== 'string' || !value.trim()) {
+        missing.push(row);
+        continue;
+      }
+      const peers = byText.get(value);
+      if (peers) peers.push(row);
+      else byText.set(value, [row]);
+    }
+    const repeated = Array.from(byText.values())
+      .filter((peers) => peers.length > 1)
+      .flat();
+    result.push(
+      { kind: 'repeated', value: repeated.length, rows: repeated },
+      { kind: 'missing', value: missing.length, rows: missing },
+    );
+    return result;
+  }
   const answer = (row: Study) => row.answers?.[measure.key];
   const missing = rows.filter((row) => answer(row) === undefined);
 

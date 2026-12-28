@@ -65,6 +65,8 @@ function scenario(mode: Mode) {
                 statusLabel: 'Owned',
                 statusLabelLanguage: 'en',
                 statusEditing: { state: 'supported', statuses: [{ id: 'owned', label: 'Owned', labelLanguage: 'en' }] },
+                mediaCondition: { state: 'not_recorded' },
+                packagingCondition: { state: 'not_recorded' },
                 conditionEditing: { state: 'unavailable', currentness: 'current', reason: 'unsupported' },
               },
             },

@@ -56,10 +56,7 @@ export type CopyConditionAdmission = Readonly<
   | { state: 'unavailable'; reason: 'unsupported' | 'unrecognized_vocabulary' }
 >;
 
-/** Only an explicit released kind capability admits condition. Never infer physicality from an ID or label.
- * The retained Definitions publisher must add `condition?: 'physical-v1'` to its closed kind contract.
- * Until then existing published kinds remain unavailable, including kinds named "physical".
- */
+/** Require an explicit capability on the released kind, even for kinds named "physical". */
 export function copyConditionAdmission(kind: LibraryCopyKindDescriptor | null): CopyConditionAdmission {
   if (!kind || !('condition' in kind)) return { state: 'unavailable', reason: 'unsupported' };
   if (kind.condition !== COPY_CONDITION_VOCABULARY) return { state: 'unavailable', reason: 'unrecognized_vocabulary' };

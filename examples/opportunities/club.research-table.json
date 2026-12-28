@@ -1,0 +1,81 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Meeting day",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Edition",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Stop after",
+      "type": "text"
+    },
+    {
+      "key": "p4",
+      "name": "Preparation",
+      "type": "choice",
+      "options": [
+        "Proposed",
+        "Selected",
+        "Read",
+        "Discussed",
+        "Deferred"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "Next meetings",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Before sharing",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "p1": "missing",
+          "p2": "missing",
+          "p3": "missing"
+        },
+        "anyMissing": true
+      }
+    },
+    {
+      "name": "My preparation",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p4"
+      }
+    }
+  ]
+}

@@ -1,0 +1,268 @@
+# Which handoffs cost a writer a second edit?
+
+[Current contract](../../opportunities.md#discovery)
+
+Look for an existing proof, style sheet or reader exchange. Repeat the handoff after
+the author changes a chapter. Public references checked on 28 December 2026.
+Competing tools demonstrate a practice. A buyer, a preference for REZICS and any
+saving in time still need observation. See [first public scope](../../scope.md).
+
+## Before the next instalment
+
+### Correct one live chapter while the next one waits
+
+**Direct.** [Royal Road's author tools](https://www.royalroad.com/support/knowledgebase/83)
+separate drafts and chapters. [A writer wants release dates visible in drafts](https://www.royalroad.com/ideas/2249).
+[An author describes releasing an earlier file by mistake](https://www.reddit.com/r/ProgressionFantasy/comments/10cm57g).
+In [Manuscript overview](../../products/creation/studio.md#manuscript-overview)
+[compare the two outlines](../../../apps/web/src/studio/release.md#compare-outlines).
+[Correct a chapter](../../products/creation/publishing.md#correct-a-chapter)
+and check the exact public version, including attached translations.
+Try fixing a repeated chapter at position 42 with 201 still private. Then release 201.
+Return to the untouched occurrence. A serial author could use this every week.
+If the real need is automatic release at a set hour, this manual workflow misses it.
+
+### Keep an alternative scene without changing the book
+
+**Direct.** [Scrivener describes comparing earlier drafts](https://www.literatureandlatte.com/blog/how-to-manage-compare-and-restore-snapshots-in-your-scrivener-projects).
+An author exploring a second narrator can [start a chapter from a scene](../../products/creation/studio.md#start-another-chapter-with-a-scene).
+Keep the original in the outline. Find the alternative among saved drafts next week.
+Compare two scenes with identical titles. If someone has to keep a separate file to tell
+them apart, improve identification before adding another variant tool.
+A copied scene will not track subsequent edits.
+
+### Catch a changed name across volumes
+
+**Combine.** The [Chartered Institute of Editing and Proofreading](https://www.ciep.uk/resource/fiction-style-sheets.html)
+describes a fiction style sheet's use across a series.
+[Chinese writing software](https://apps.apple.com/cn/app/id1042545642) also offers planning and naming tools.
+[German writers](https://community.papyrus.de/t/suchfunktion/10265) describe searching back
+through hundreds of pages. A simple rename can already work with whole-word replacement.
+A copy editor using the private development build of Local Editor can
+[open the terms sheet](../../../examples/opportunities/terms.research-table.json)
+and mark the character's old name in a flashback as an exception.
+[Review matches](../../products/applications/local-editor.md#replace-a-name-across-chapters)
+in each Markdown manuscript before applying changes. Save separately.
+The sheet has no live link to the manuscript. Compare the editor's second volume with
+their current checklist. Keep the exception intact or reject the workflow.
+
+### Check a promise the protagonist made earlier
+
+**Direct.** [Writers describe fragmented continuity notes](https://www.reddit.com/r/writing/comments/1rk2t3n/how_do_you_actually_track_continuity_across_a/).
+A serial writer can [search saved chapters](../../../apps/web/src/studio/manuscript-contract.md#find-a-passage-in-saved-chapters)
+and [open an older reference](../../products/creation/studio.md#check-another-chapter-while-writing)
+without replacing the current draft. Look for a phrase repeated in a cut scene.
+On the next visit verify which version reached readers. No automatic claim of consistency
+follows from two matching phrases.
+
+### Rearrange a local manuscript without losing subscenes
+
+**Direct.** An [Obsidian user writes in separate scenes](https://www.reddit.com/r/ObsidianMD/comments/1sh59al).
+In the private development build of [Local Editor](../../products/applications/local-editor.md#move-a-section), choose a scene by
+heading and source line, then move it with its children within the same parent.
+Review a similarly named section, undo and save. Try a second rearrangement after an
+external edit. An author committed to one file per scene may prefer a folder outliner.
+The command does not reorganize a directory.
+
+## When someone else reads the draft
+
+### Reconcile feedback from several beta readers
+
+**Combine.** A [writer asks how to combine feedback](https://www.reddit.com/r/writing/comments/14ood0w)
+and [another revises between readers](https://www.reddit.com/r/selfpublish/comments/1i6g0na).
+[BetaBooks](https://betabooks.co/pricing) already includes feedback triage and discussion
+for one book and up to three readers free.
+An indie author can send [individual review copies](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter)
+privately through an agreed channel. In the [feedback table](../../../examples/opportunities/beta-notes.research-table.json)
+keep separate rows per scene, version and reader code. When readers received the same
+version, review both returns before saving edits. A return for an older saved version is
+[rejected](../../../apps/web/src/studio/manuscript-review-file.ts). Carry suggestions forward
+manually after checking the new paragraph. A fingerprint cannot identify the reviewer.
+
+Compare with the free plan on [two versions and one paragraph that moved](../product-visits/opportunitytrials.md#check-a-late-correction).
+Does the author discover the
+old suggestion before applying it and reopen unresolved feedback for the next round?
+If recruiting readers or controlling distribution dominates, this is the wrong product.
+
+### Proof just the chapters that changed
+
+**Direct.** [Self-publishers describe reading proofs in a different format](https://www.reddit.com/r/selfpublish/comments/1x5s775/a_rant_about_proofreading/).
+[Reedsy](https://reedsy.com/studio/format-a-book/) offers free formatting and EPUB export.
+In Studio [reuse a selection](../../../apps/web/src/studio/manuscript-contract.md#reuse-a-selection)
+and [check an EPUB proof](../../../apps/web/src/studio/manuscript-contract.md#read-an-epub-proof).
+Reselect changed material and inspect the numbered table of contents. This copy uses plain
+words and media markers. Try one proofreader on a second pass. If the goal is final
+typesetting, direct the author to a publishing tool.
+
+### Offer a sample before listing a book
+
+**Direct.** [KDP's sample](https://kdp.amazon.com/en_US/help/topic/G200644250)
+illustrates previewing a listed work. On [Kakuyomu](https://kakuyomu.jp/help/entry/faq_works)
+an episode must be public before a reader can see the introduction.
+A serial writer can [publish just the opening](../../products/creation/publishing.md#publish-the-first-chapters-or-replace-the-table-of-contents)
+and send its link while chapter one is private. Test two originals with the same name.
+Ask readers to return after the first chapter goes live. [Full title lookup](../../products/creation/publishing.md#help-readers-find-an-opening-by-title)
+is optional. Turning it off still leaves the public link readable.
+Do not use a public opening for a confidential review.
+
+### Make a byline lead to the right reading order
+
+**Combine.** [BookBub provides author profiles](https://support.bookbub.com/articles/how-do-i-claim-my-author-profile-/).
+An anthology contributor can follow [a book credit](../../../apps/web/src/accounts/public-profile/README.md#follow-a-book-credit-to-a-profile)
+and feature [a public notebook](../../../apps/web/src/settings/profile.md#recommend-a-public-notebook)
+when the catalogue Person and account have a verified match. Arrange two to four
+published notes as a guide. Ask a reader to distinguish two pen names. Give them the
+latest link and a fixed order. Keep the same label on the replacement order. Does only
+the latest link change what it opens? [Review a correction](../../knowledge/public-notebooks.md#check-a-correction)
+before changing the recommended edition. A public recommendation
+can expose associations. Reject use across identities the author wants kept separate.
+Profile links alone cannot establish authorship or deliver email alerts.
+
+## Branching fiction and worldbuilding
+
+### Replay a route after editing its choices
+
+**Direct.** [Twine offers story testing](https://twinery.org/reference/en/publishing/testing.html).
+In [Studio](../../products/creation/studio.md#write-and-try-a-gamebook), remember an option,
+write a conditional passage, play both ways, then [record and replay the route](../../../apps/web/src/studio/book-structure.md#draft-trials-and-route-inspection).
+Change one condition and inspect the next divergence. An interactive author should be able
+to run the next trial without reconstructing every choice. A passing route leaves
+untried paths and unobserved prose changes open.
+
+### Translate a choice without changing its destination
+
+**Direct.** [Yarn Spinner](https://docs.yarnspinner.dev/yarn-spinner-for-unity/assets-and-localization)
+separates dialogue from localization assets. For a REZICS Gamebook,
+[translate a scene](../../products/creation/studio.md#translate-a-scene), carry over the rules
+and inspect missing translations. Verify both languages in [release review](../../products/creation/publishing.md#release-a-gamebook).
+Try two destinations with the same title after an outline change. A bilingual author
+could repeat this for each chapter. No game-engine import or translator seat management is implied.
+
+### Catch two incompatible sightings in a story world
+
+**Direct.** A [worldbuilder uses a spreadsheet](https://www.reddit.com/r/worldbuilding/comments/brmj9q).
+[World Anvil](https://www.worldanvil.com/features/maps) describes following character journeys.
+In [Worlds](../../products/knowledge/atlas.md#check-a-characters-route), link each event to
+the same Subject and compare places on the same day. Check both accounts before correcting
+a date. Try a false rumour alongside an impossible journey. A continuity editor benefits
+only if the conflict leads back to the right account. The draft cannot calculate travel time
+or decide which witness is right. Public release timing for Worlds is open.
+
+### Send a game group back to a place at story time
+
+**Direct.** [Campaign map tools](https://www.worldanvil.com/features/maps) let hosts organize
+locations. A game master can [share a place and time](../../products/knowledge/atlas.md#share-a-place-and-time)
+on a released atlas. At the next session a player can explore a nested drawing, then return
+to the shared view. Try a marker whose source Post becomes unavailable.
+Readers can reveal later events. Put no secret in an accessible release.
+Reject use for required per-player secrecy. Worlds remains in development.
+
+## Write on a small screen
+
+### Change the drafting font without restyling the book
+
+**Direct.** [A Japanese novelist asked for a different drafting font](https://syosetu.com/bbstopic/top/topicid/4366/).
+[A phone author asked about spacing](https://syosetu.com/bbstopic/top/topicid/5277/).
+[Syosetu](https://syosetu.com/helpcenter/helppage/helppageid/46) already remembers text size.
+In a Studio manuscript open **Editor preferences → This device → Writing appearance**.
+Choose an installed face, line spacing and width. These [personal settings](../../editor.md#user-preferences)
+leave the chapter text and authored formatting alone.
+
+Open the next draft on the phone and review the same words on desktop. A serial
+writer might keep the editor for the whole season. Stop if the change reaches the
+published page or if size alone already solves the problem in the writer's own editor.
+
+### Fix a skipped heading in the next chapter
+
+**Direct.** [A reader describes navigating ebooks by heading level](https://www.haveabook.eu/blog/how-blind-individuals-navigate-ebooks).
+[LibreOffice](https://help.libreoffice.org/latest/en-US/text/swriter/01/accessibility_check.html)
+includes a free accessibility check. In Studio try **Outline and statistics → Heading issues**.
+Use the [outline](../../editor.md#complete-authoring) to find a jump from H2 to H4 under a
+collapsed heading. Recheck the second of two identically named sections after the next edit.
+
+A press could compare time spent finding structural mistakes in two chapters.
+An ordinary bold paragraph pretending to be a heading can escape this check.
+The quick outline stops at 256 headings. Keep a separate check of the final publication.
+
+## Recover or withhold an existing text
+
+### Apply only the proofreader's intended corrections
+
+**Direct.** A [serial author](https://mypage.syosetu.com/mypageblog/view/userid/1248483/blogkey/3764308/)
+describes reports mixed across works and episodes. [Narō's report tool](https://syosetu.com/helpcenter/helppage/helppageid/109)
+lets authors apply corrections individually. For a private proofreader, send a
+[copy of one saved chapter](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter).
+Have the reader edit three different plain paragraphs. Accept two, keep the third speaker's
+dialect intact and preview the saved chapter. Return a copy of a different episode with the
+same title. Reject it. This exchange does not collect public typo reports. Stay with the
+serial platform if a public inbox is the job.
+
+### Hide a serial while a competition is judging
+
+**Direct.** [One entrant](https://kakuyomu.jp/users/koharuotonasi/news/822139836925770483)
+and [another](https://kakuyomu.jp/users/rindai2222/news/16818792438576580687) describe
+taking work out of public view. [Kakuyomu](https://kakuyomu.jp/info/entry/2018/04/26/184120)
+already supports hiding episodes. For a hosted REZICS book, finish pending uploads and
+save the draft. In Book opening [hide the entire book](../../products/creation/publishing.md#hide-the-entire-book-or-withdraw-a-chapter-release).
+Withdrawing the chapter release alone leaves the opening visible.
+
+Rehearse on an invented book. Test the opening and an old chapter link as a guest before
+hiding, after hiding and after deliberate republication. Confirm the saved draft survived.
+This cannot recall copies, schedule a return or establish eligibility for a competition.
+
+### Recover a cut scene and keep a newer ending
+
+**Direct.** [French writers](https://cocyclics.tremplinsdelimaginaire.com/viewtopic.php?t=205683)
+save cut passages separately. [One Scrivener user](https://nathaliebagadey.fr/5-raisons-pour-lesquelles-jutilise-scrivener/)
+describes keeping reusable material. Save the revised ending in a private chapter. In Studio
+[inspect an earlier version and insert a scene](../../../apps/web/src/studio/manuscript-workspace.md#insert-an-earlier-scene).
+Choose between two identical headings using the surrounding text. Check the insertion point,
+then undo before saving. Move the destination and repeat. Confirm the ending stayed intact.
+
+A protected block such as a spoiler can prevent insertion of the entire range. Narrow the
+range or keep the cut file. The same fallback can win when the author reuses cuts across books.
+
+## Review a companion before releasing another chapter
+
+### Check a flashback for early spoilers
+
+**Direct.** [Readers and a mapmaker](https://www.reddit.com/r/WoT/comments/kxqiyn/building_an_interactive_map/)
+identify a problem. An event can happen early and appear late. [Another companion](https://goehler.dk/projects/wot-unspoiled/)
+offers later books through Patreon. In the author's own Worlds draft,
+open [Preview → Compare reader views](../../../apps/web/src/atlas/studio.md#compare-reader-views).
+Hold the date and branch fixed. Compare adjacent chapters. Clear **Only visibility changes**
+to find a clue already visible in both. Choose [Keep for recheck](../../../apps/web/src/atlas/studio.md#recheck-a-repair),
+edit, then **Preview → Recheck views** before saving.
+
+Repeat after moving the reveal one chapter later. Stop if the publisher needs secrecy.
+Readers can inspect released text. Worlds has no confirmed release date.
+
+### Decide whether to adopt a redrawn map
+
+**Direct.** [An Inkarnate user](https://www.reddit.com/r/WorldAnvil/comments/1i64j0p)
+revises the drawing as the world grows. For a cosmetic update,
+[World Anvil](https://www.worldanvil.com/learn/map-making/maps) keeps pins on an equal-sized
+background. A [REZICS Post map](../../../apps/web/src/threads/subject-boards/maps.md)
+retains relative positions too. An atlas still cites the old Post revision.
+
+In a Worlds draft, choose [Sheet settings → Replace map](../../../apps/web/src/atlas/studio.md#change-a-drawing),
+paste the new revision link, then **Find maps → Review changes**.
+Check **Events**, **Markers** and **Sheets**. Incoming links follow the sheet.
+Marker settings reset and pinned events become sheet-wide. Cancel if you cannot
+reassign them. Reopen the same scene with the next draft. Worlds remains in development.
+
+## Take a chapter to another desk
+
+### Leave the office with an unsaved revision
+
+**Direct.** A [Wattpad writer](https://www.reddit.com/r/Wattpad/comments/1d5o3q9/story_not_synching_between_devices/)
+saw an older draft on the phone and expected to wait until Monday to reach the office
+computer. In Studio, change a chapter's working title and emphasize one sentence. Before
+leaving, choose [Chapter backup → Download backup](../../../apps/web/src/studio/manuscript-contract.md#chapter-backup).
+Keep the unencrypted JSON private.
+
+As the same author, open the same chapter placement and language on the second device.
+Choose **Review backup → Restore in editor**. Check both title and emphasis before saving.
+Repeat after advancing the saved revision. The backup should now be read-only.
+Prefer **Save draft** for ordinary work. The file excludes links and media and has a
+1 MiB limit.

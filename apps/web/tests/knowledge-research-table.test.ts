@@ -128,6 +128,18 @@ test('totals keep every tied record at the file limit, including the last one in
   expect(figures.find((c) => c.kind === 'high')?.rows).toEqual(rows);
 });
 
+test('text repeats include the first record and are recomputed within each group', () => {
+  const rows: ResearchTable['rows'] = ['007', '7', ' ', '', '007 ', '007'].map((source, i) => ({
+    ...pilot.rows[i]!,
+    source,
+    status: i === 5 ? 'reading' : 'queue',
+  }));
+  const [all, queued] = summarizeResults(rows, { type: 'text', key: 'source', name: 'Code' }, undefined);
+  expect(all!.cells.find((cell) => cell.kind === 'repeated')?.rows).toEqual([rows[0], rows[5]]);
+  expect(all!.cells.find((cell) => cell.kind === 'missing')?.rows).toEqual([rows[2], rows[3]]);
+  expect(queued!.cells.find((cell) => cell.kind === 'repeated')?.value).toBe(0);
+});
+
 test('a literal empty label, a missing choice and a known zero lead to different records', () => {
   const count: Measure = { key: 'p1', name: 'Passengers', type: 'count' };
   const route: Choice = { key: 'p2', name: 'Route', type: 'choice', options: ['East', 'No value'] };

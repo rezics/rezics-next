@@ -143,12 +143,16 @@ export function RankCircle({ active, board, answer, name }: Props) {
         (!first || !withdrawn.has(key)) &&
         label.normalize('NFC').toLowerCase().includes(needle),
     )
-    .sort((a, b) => a[1].localeCompare(b[1], getLocale()))
     .flatMap(([key, label]) => {
       const row = summary?.get(key);
       const pair = first ? pairTotals(selected, first, key) : undefined;
       if (different && !(pair?.divided || row?.divided)) return [];
       return [{ key, label, row, pair }];
+    })
+    .sort((a, b) => {
+      // The overview counts disputed opponents. A single pair has no such ordering.
+      if (different && a.row && b.row && a.row.divided !== b.row.divided) return b.row.divided - a.row.divided;
+      return a.label.localeCompare(b.label, getLocale());
     });
 
   return (

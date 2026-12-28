@@ -140,7 +140,7 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
                         <Field key={name} className="min-w-0">
                           <FieldLabel htmlFor={`${kindId}-${name}`}>{label}</FieldLabel>
                           <select id={`${kindId}-${name}`} name={name} className={fallbackSelect} defaultValue="">
-                            <option value="">{m.library_copy_condition_omit()}</option>
+                            <option value="">{m.library_copy_condition_not_recorded()}</option>
                             {copyConditionChoices().map((choice) => (
                               <option key={choice.id} value={choice.id}>
                                 {choice.label}

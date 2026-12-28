@@ -37,6 +37,9 @@ Open a specific entry to check its credits or read the linked text when availabl
 before concluding that the publisher cut it. [Compare the evidence](../knowledge/analytics.md)
 to see what supports a difference.
 
+For a club reading two editions, [copy the chapters into one assignment](../personal/collections.md#plan-a-reading-club).
+Check the last scene in each copy before you share it.
+
 ## Read or follow a serial
 
 Open the reading link for the edition and language you want. In [Reader](../applications/reader.md),

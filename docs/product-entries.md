@@ -71,6 +71,9 @@ mounted Collections and their data need separate admission.
 
 ## Portfolio decisions
 
+For audiences, public signals and trials of these tools together, see
+[Product opportunities](opportunities.md).
+
 Keep forty jobs distinct. Reordering a public notebook must preserve lists,
 author feeds and reading positions.
 

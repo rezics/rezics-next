@@ -806,13 +806,28 @@ describe('Comparison handoff remains independent of native editor and Undo inten
     await click(m.library_copy_compare_edit(), card());
     expect(calls.detail).toHaveLength(1);
     expect(latest('detail').input).toMatchObject({ data: { id: first.id } });
-    await settle(latest('detail'), { ok: true, copy: first });
+    await settle(latest('detail'), {
+      ok: true,
+      copy: {
+        ...first,
+        mediaCondition: { state: 'recorded', id: 'good', label: 'Good' },
+        packagingCondition: { state: 'cleared' },
+        conditionEditing: { state: 'unavailable', currentness: 'retired', reason: 'retired' },
+      },
+    });
+    expect(card().textContent).toContain(m.library_copy_condition_good());
+    expect(card().textContent).toContain(m.library_copy_condition_cleared());
+    expect(host.querySelector(`article[data-copy-comparison-id="${second.id}"]`)?.textContent).toContain(
+      m.library_copy_condition_unchecked(),
+    );
     await click(m.library_copy_more(), form());
     await text(m.library_copy_note(), 'Keep this exact draft');
     const editor = form();
     const key = editor.dataset.idempotencyKey;
     await submit();
     const submitted = latest('update');
+    expect(submitted.input).not.toHaveProperty('data.mediaCondition');
+    expect(submitted.input).not.toHaveProperty('data.packagingCondition');
     await reject(submitted);
     await click(m.library_copy_compare_reset());
     await click(m.library_copy_compare_close());
@@ -884,8 +899,19 @@ test('adopting server changes keeps overlapping edits dirty and inventory author
   await submit();
   await settle(latest('update'), { ok: false, reason: 'conflict' });
   await click(m.library_copy_conflict_review_open(), form());
-  const incoming = { ...copy, note: 'Server note', location: 'Server shelf', source: 'Server gift', revision: 9 };
+  const incoming = {
+    ...copy,
+    note: 'Server note',
+    location: 'Server shelf',
+    source: 'Server gift',
+    revision: 9,
+    mediaCondition: { state: 'recorded', id: 'mint', label: 'Mint' },
+    packagingCondition: { state: 'recorded', id: 'poor', label: 'Poor' },
+  } satisfies CopyItem;
   await settle(latest('detail'), { ok: true, copy: incoming });
+  const review = form().querySelector(`[aria-label="${m.library_copy_conflict_review_title()}"]`);
+  expect(review?.textContent).toContain(m.library_copy_condition_mint());
+  expect(review?.textContent).toContain(m.library_copy_condition_poor());
   await click(m.library_copy_conflict_review_accept(), form());
   expect(field(m.library_copy_note()).value).toBe('Local unsaved note');
   expect(field(m.library_copy_location()).value).toBe('');

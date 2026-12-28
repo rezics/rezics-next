@@ -285,6 +285,10 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   the meeting ID, date, selected Edition and reading text in place. Removed meetings do not count
   toward the twelve scheduled meetings. Sending the edit clears Undo, including when the delivery
   outcome is unknown. A retry reuses the original command.
+- [Reading assignments](reading-schedule.ts) use the Kernel limit of 300 Unicode code points.
+  Keep a [long paste](../stories/realms/readers-across-languages/readers-across-languages-settings.stories.tsx)
+  intact and block saving until corrected or removed. Undo restores the same error.
+  Weekly and fortnightly repeats use the edition and new dates with blank assignments.
 - The current reader's exact Realm advice independently admits bans through `realm:ban` with `realm.bans`,
   and queues through `moderation:read_reports`. The `realm.reports` operation opens reports about the Realm.
   The `publication_place.reports` operation opens discussion moderation and Insights for that place. The

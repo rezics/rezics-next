@@ -102,6 +102,12 @@ after you set the length and moves right across each row.
 You can enter any length from one to the number of cells. Changing the grid resets the
 loop to all cells. Select cell 7 or 8 with the slider to inspect it or **Save RGBA cell**.
 
+For a walk with three poses in each of four directions, choose **Sprite sheet** and set
+3 columns and 4 rows. Select cell 10, check **Loop this row back and forth** and choose
+**Play 10 ↔ 12**. The preview repeats 10, 11, 12, 11. A blank pose stays blank.
+Select another cell on the grid or slider to pause and switch rows. Set up each file
+separately when comparing revisions. Clear the checkbox to return to your earlier loop length.
+
 From a model version, open your own GLB or glTF in A and scroll below the controls.
 When the version label and a single exact count are available, **Recorded triangles**
 shows both. **Local scene triangles** gives the count for the file you chose.

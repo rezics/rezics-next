@@ -136,7 +136,9 @@ Type3 imports identify a MusicAlbum. Free-form track notes alone cannot identify
 An album can directly list known works and recordings through ordered `schema:track` statements.
 A release can supply a different sequence. Both use the shared catalogue editor for contributions.
 MusicAlbum, MusicRelease and MusicRecording support private physical and digital Copies on the
-selected identity. Listening progress and entry states
+selected identity. Only a physical MusicRelease copy with explicit support can carry
+[separate disc and packaging grades](../library/copies.md#physical-copy-condition).
+Listening progress and entry states
 remain unavailable. An album overview offers admitted inverse `schema:releaseOf` editions as destinations.
 Readers can check up to three editions on the current page without leaving the album. Each check reads only the
 chosen edition. Require the same viewer, Context, definition release and visible album statement before presenting

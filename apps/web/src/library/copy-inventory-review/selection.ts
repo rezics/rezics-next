@@ -8,7 +8,7 @@ export type RetiredCopy = ObservedCopy & { reason: 'changed' | 'missing' };
 type Selection = {
   scope: string;
   lifetime: object;
-  selected: (ObservedCopy & { trigger: HTMLButtonElement })[];
+  selected: ObservedCopy[];
   retired: RetiredCopy[];
   open: boolean;
   denied: boolean;
@@ -106,7 +106,7 @@ export function useCopyInventoryReview({
         ...state,
         selected: selected
           ? state.selected.filter((item) => item.id !== copy.id)
-          : [...state.selected, { id: copy.id, revision: copy.revision, trigger }],
+          : [...state.selected, { id: copy.id, revision: copy.revision }],
         retired: state.retired.filter((item) => item.id !== copy.id),
       });
     },
@@ -133,12 +133,11 @@ export function useCopyInventoryReview({
       const trigger = launcher.current;
       if (trigger?.isConnected) trigger.focus();
     },
-    handoff(copy: ObservedCopy, run: (row: CopyItem, trigger: HTMLButtonElement | null) => void) {
+    handoff(copy: ObservedCopy, run: (row: CopyItem) => void) {
       if (!available()) return;
       const row = exact(copy);
       if (!row || !latest.current.selected.some((item) => item.id === row.id && item.revision === row.revision)) return;
-      const trigger = latest.current.selected.find((item) => item.id === row.id)?.trigger;
-      run(row, trigger?.isConnected ? trigger : null);
+      run(row);
     },
   };
 }

@@ -1,8 +1,19 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { Input } from '@rezics/ui/shadcn/input';
 import { Check, Copy, FileJson, FolderSearch, FolderTree, Search, Workflow as WorkflowIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { compareFolder, filename, type Inventory, readWorkflow, type Workflow } from './references';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pager } from '../actions';
+import {
+  compareFolder,
+  filename,
+  type Inventory,
+  readWorkflow,
+  type Reference,
+  requestedPaths,
+  type RequestedPath,
+  type Workflow,
+} from './references';
 import { workflowText } from './file';
 import './workflow.css';
 
@@ -36,40 +47,52 @@ function CopyPaths({ paths }: { paths: string }) {
   );
 }
 
+const pageSize = 20;
+
 function ModelList({
   references,
   inventory,
-  grouped,
+  scope,
 }: {
-  grouped: boolean;
-  references: Workflow['references'];
+  scope: string | undefined;
+  references: (Reference | RequestedPath)[];
   inventory: Inventory | undefined;
 }) {
-  const rows = references.map(({ path, source }) => ({
-    path,
-    source,
-    match: inventory?.exact.get(path),
-    alternatives: inventory?.byName.get(filename(path)),
-  }));
-  const missing = rows.filter((row) => !row.match);
-  const paths = missing.map((row) => row.path).join('\n');
+  const [start, setStart] = useState(0);
+  const [query, search] = useState('');
+  const heading = useRef<HTMLParagraphElement>(null);
+  useEffect(() => setStart(0), [inventory]);
+  // The filter and the visible page never change what Copy includes.
+  const { rows, missing, paths } = useMemo(() => {
+    const rows = references
+      .map((ref) => ({ ref, match: inventory?.exact.get(ref.path) }))
+      .sort((a, b) => Number(!!a.match) - Number(!!b.match));
+    const unresolved = rows.filter((row) => !row.match);
+    const paths = inventory && unresolved.map(({ ref }) => ref.path).join('\n');
+    return { rows, missing: unresolved.length, paths };
+  }, [references, inventory]);
+  const filter = query.trim().toLowerCase();
+  const visible = filter
+    ? rows.filter(({ ref, match }) => ref.path.toLowerCase().includes(filter) || match?.toLowerCase().includes(filter))
+    : rows;
   const total = rows.length;
+  function page(offset: number) {
+    setStart(offset);
+    heading.current?.focus();
+  }
   return (
     <>
       <div className="section-heading">
-        <p role="status">
-          {grouped ? (
+        <p role="status" ref={heading} tabIndex={-1}>
+          {scope ? (
             <strong>
-              {!inventory
-                ? 'Referenced models'
-                : missing.length
-                  ? missing.length + ' to check'
-                  : 'All listed paths found'}
+              <bdi>{scope}</bdi> ·{' '}
+              {!inventory ? 'Referenced models' : missing ? missing + ' to check' : 'All listed paths found'}
             </strong>
           ) : inventory ? (
             <>
               <strong>
-                {total - missing.length} of {total} found
+                {total - missing} of {total} found
               </strong>{' '}
               in <bdi>{inventory.name}</bdi>
             </>
@@ -79,43 +102,88 @@ function ModelList({
             </strong>
           )}
         </p>
-        {inventory && paths && <CopyPaths key={paths} paths={paths} />}
+        {paths && <CopyPaths key={paths} paths={paths} />}
       </div>
+      {total > pageSize && (
+        <div className="section-heading">
+          <Input
+            type="search"
+            aria-label="Filter model paths"
+            placeholder="Filter model paths"
+            className="ui-control max-w-64"
+            value={query}
+            onChange={(event) => {
+              search(event.target.value);
+              setStart(0);
+            }}
+          />
+          <p className="muted" role="status">
+            {visible.length
+              ? start + 1 + '–' + Math.min(start + pageSize, visible.length) + ' of ' + visible.length
+              : 'No matching paths'}
+            {paths && (filter ? ' · Copy ignores this filter' : ' · Copy includes all pages')}
+          </p>
+        </div>
+      )}
       <ul>
-        {rows
-          .sort((a, b) => Number(!!a.match) - Number(!!b.match))
-          .map(({ path, source, match, alternatives }) => {
-            const Icon = match ? Check : !inventory ? FileJson : alternatives ? FolderTree : Search;
-            const local = match ?? path;
-            const split = local.lastIndexOf('/') + 1;
-            const issue = inventory && !match;
-            return (
-              <li key={path} data-result={issue ? 'check' : match ? 'found' : 'unchecked'}>
-                <Icon aria-hidden="true" size={17} />
-                <div>
-                  <div className="workflow-location">
-                    <strong>
-                      <bdi>{local.slice(split)}</bdi>
-                    </strong>
-                    {issue && <span>{alternatives ? 'Different location' : 'Not found here'}</span>}
-                    {match && <span className="workflow-found">Found</span>}
-                  </div>
+        {visible.slice(start, start + pageSize).map(({ ref, match }) => {
+          const { path } = ref;
+          const alternatives = inventory?.byName.get(filename(path));
+          const Icon = match ? Check : !inventory ? FileJson : alternatives ? FolderTree : Search;
+          const local = match ?? path;
+          const split = local.lastIndexOf('/') + 1;
+          const issue = inventory && !match;
+          return (
+            <li key={path} data-result={issue ? 'check' : match ? 'found' : 'unchecked'}>
+              <Icon aria-hidden="true" size={17} />
+              <div>
+                <div className="workflow-location">
+                  <strong>
+                    <bdi>{'requestedBy' in ref ? path : local.slice(split)}</bdi>
+                  </strong>
+                  {issue && <span>{alternatives ? 'Different location' : 'Not found here'}</span>}
+                  {match && <span className="workflow-found">Found</span>}
+                </div>
+                {'requestedBy' in ref ? (
+                  <p>
+                    Requested by{' '}
+                    {ref.requestedBy.map(({ file, source }, index) => (
+                      <span key={index}>
+                        {index > 0 && ', '}
+                        <bdi>{file}</bdi>
+                        {source === 'declared' && ' (declared)'}
+                      </span>
+                    ))}
+                  </p>
+                ) : (
                   <div className="workflow-path">
                     {issue && 'Expected in '}
                     <bdi>{local.slice(0, split)}</bdi>
-                    {source === 'declared' && ' · Declared in workflow'}
+                    {ref.source === 'declared' && ' · Declared in workflow'}
                   </div>
-                  {issue &&
-                    alternatives?.map((other) => (
-                      <p key={other}>
-                        Same name at <bdi>{other}</bdi>
-                      </p>
-                    ))}
-                </div>
-              </li>
-            );
-          })}
+                )}
+                {'requestedBy' in ref && match && match !== path && (
+                  <p>
+                    Found at <bdi>{match}</bdi>
+                  </p>
+                )}
+                {issue &&
+                  alternatives?.map((other) => (
+                    <p key={other}>
+                      Same name at <bdi>{other}</bdi>
+                    </p>
+                  ))}
+                {issue && alternatives?.length === 3 && <p className="muted">Up to three locations shown.</p>}
+              </div>
+            </li>
+          );
+        })}
       </ul>
+      <Pager
+        cursor={start ? String(start) : undefined}
+        previous={() => page(start - pageSize)}
+        next={start + pageSize < visible.length ? () => page(start + pageSize) : undefined}
+      />
     </>
   );
 }
@@ -134,6 +202,22 @@ async function inspectFile(file: File): Promise<Inspection> {
       error: reason instanceof Error ? reason.message : 'Could not read this workflow.',
     };
   }
+}
+
+function Coverage({ items }: { items: Inspection[] }) {
+  const partial = items.filter((item) => item.error || item.incomplete || !item.references.length);
+  if (!partial.length) return null;
+  return (
+    <div role="status">
+      <strong>Partial list. Review these files separately.</strong>
+      {partial.map((item, index) => (
+        <p key={index}>
+          <bdi>{item.file}</bdi> ·{' '}
+          {item.error ? 'Unreadable workflow' : item.incomplete ? 'Unresolved inputs' : 'No known models'}
+        </p>
+      ))}
+    </div>
+  );
 }
 
 function choiceSummary(item: Inspection, inventory: Inventory | undefined) {
@@ -171,13 +255,17 @@ function InspectionPanel() {
     [],
   );
   const [items, setItems] = useState<Inspection[]>([]);
-  const [chosen, choose] = useState(0);
+  const [chosen, choose] = useState<number | 'all'>(0);
   const [inventory, setInventory] = useState<Inventory>();
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
-  const result = items[chosen];
+  const paths = useMemo(() => requestedPaths(items), [items]);
+  const result = chosen === 'all' ? undefined : items[chosen];
+  const references = result?.references ?? paths;
+  const hasFiles = items.length > 0;
   const many = items.length > 1;
-  const canCompare = items.some((item) => item.references.length > 0);
+  const canCompare = paths.length > 0;
+  const scope = many ? (result?.file ?? 'All files') : undefined;
 
   function reset() {
     ++readId.current;
@@ -190,7 +278,7 @@ function InspectionPanel() {
 
   async function inspect(files: File[]) {
     if (files.length > 12) {
-      setError('Choose up to 12 workflows together.');
+      setError('Choose up to 12 workflows together.' + (hasFiles ? ' The previous selection is still shown.' : ''));
       return;
     }
     reset();
@@ -201,6 +289,10 @@ function InspectionPanel() {
     for (const file of files) {
       next.push(await inspectFile(file));
       if (id !== readId.current) return;
+    }
+    // Use the same selection positions in the chooser, coverage notes and path list.
+    if (new Set(next.map((item) => item.file)).size < next.length) {
+      for (const [index, item] of next.entries()) item.file = index + 1 + '. ' + item.file;
     }
     setItems(next);
     choose(
@@ -215,12 +307,7 @@ function InspectionPanel() {
   function compare(files: FileList) {
     setError('');
     try {
-      setInventory(
-        compareFolder(
-          items.flatMap((item) => item.references),
-          relativePaths(files),
-        ),
-      );
+      setInventory(compareFolder(paths, relativePaths(files)));
     } catch {
       setInventory(undefined);
       setError('No files to compare. Choose the models folder containing your model subfolders.');
@@ -240,9 +327,9 @@ function InspectionPanel() {
             onClick={() => workflow.current?.click()}
           >
             <FileJson />
-            {result ? 'Change files' : 'Choose files'}
+            {hasFiles ? 'Change files' : 'Choose files'}
           </Button>
-          {(result || reading) && (
+          {(hasFiles || reading) && (
             <Button
               type="button"
               className="ui-control"
@@ -270,17 +357,17 @@ function InspectionPanel() {
           if (files.length) void inspect(files);
         }}
       />
-      {!result && (
+      {!hasFiles && (
         <p className="muted" role="status">
           {reading
             ? 'Reading workflows…'
             : 'Compare the models used by up to 12 ComfyUI JSON or PNG files. Files stay on this device.'}
         </p>
       )}
-      {result && (
+      {hasFiles && (!many || canCompare) && (
         <div className="workflow-compare">
           <div>
-            {!many ? (
+            {!many && result ? (
               <h3>
                 <bdi>{result.file}</bdi>
               </h3>
@@ -327,35 +414,34 @@ function InspectionPanel() {
       {error && <p role="alert">{error}</p>}
       {many && (
         <div className="workflow-choices" role="group" aria-label="Selected workflows">
+          <Button variant="ghost" type="button" aria-pressed={chosen === 'all'} onClick={() => choose('all')}>
+            <bdi>All files</bdi>
+            <span>
+              {paths.length} distinct {paths.length === 1 ? 'path' : 'paths'}
+            </span>
+          </Button>
           {items.map((item, i) => (
             <Button variant="ghost" type="button" key={i} aria-pressed={chosen === i} onClick={() => choose(i)}>
-              <bdi>
-                {items.some((it, j) => j !== i && it.file === item.file) ? i + 1 + '. ' : ''}
-                {item.file}
-              </bdi>
+              <bdi>{item.file}</bdi>
               <span>{choiceSummary(item, inventory)}</span>
             </Button>
           ))}
         </div>
       )}
-      {result && (
-        <div
-          className="workflow-details"
-          key={chosen}
-          aria-label={many ? result.file : undefined}
-          role={many ? 'group' : undefined}
-        >
-          {result.error ? (
+      {hasFiles && (
+        <div className="workflow-details" key={chosen} aria-label={scope} role={many ? 'group' : undefined}>
+          {chosen === 'all' && <Coverage items={items} />}
+          {result?.incomplete && !!references.length && (
+            <p role="status">Some loader inputs could not be resolved. Check their values in ComfyUI.</p>
+          )}
+          {result?.error ? (
             <p role="alert">{result.error}</p>
-          ) : result.references.length ? (
-            <ModelList grouped={many} references={result.references} inventory={inventory} />
+          ) : references.length ? (
+            <ModelList scope={scope} references={references} inventory={inventory} />
           ) : (
             <p role="status">No model files identified. Check custom nodes and linked inputs in ComfyUI.</p>
           )}
-          {result.incomplete && !!result.references.length && (
-            <p role="status">Some loader inputs could not be resolved. Check their values in ComfyUI.</p>
-          )}
-          {!!result.references.length && (
+          {!!references.length && (
             <p className="muted">Check custom nodes, extra model folders and compatibility in ComfyUI.</p>
           )}
         </div>

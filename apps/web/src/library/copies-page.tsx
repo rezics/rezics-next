@@ -64,9 +64,9 @@ import {
   type CopyDraft as Draft,
 } from './copy-fields';
 import {
+  copyConditionChanges,
   copyConditionDraftOf,
   copyConditionDisplayText,
-  copyConditionOperand,
   copyConditionWritten,
   kindAdmitsCondition,
 } from './copy-condition';
@@ -207,6 +207,11 @@ export function CopyForm({
   const platformLabel = draft.platformId === platform.id ? platform.title : copy?.platformLabel;
   const disposing = !!loanPresent && !!copy && !!draft.disposedOn && draft.disposedOn !== copy.disposedOn;
   const originalDraft = useRef({ draft, kind, editionId: edition?.id ?? null });
+  const blockedGrades =
+    review.state === 'ready' &&
+    review.copy.conditionEditing?.state !== 'supported' &&
+    (draft.mediaCondition !== originalDraft.current.draft.mediaCondition ||
+      draft.packagingCondition !== originalDraft.current.draft.packagingCondition);
   const meaningfulChanges =
     (Object.keys(originalDraft.current.draft) as (keyof Draft)[]).some(
       (key) => draft[key] !== originalDraft.current.draft[key],
@@ -271,6 +276,16 @@ export function CopyForm({
   const change = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     current() && setDraft((draft) => ({ ...draft, [key]: value }));
 
+  function chooseKind(choice: CopyProfile['kinds'][number] | undefined) {
+    setKind(choice?.id ?? '');
+    setDraft((previous) => ({
+      ...previous,
+      status: choice?.statuses[0]?.id ?? '',
+      mediaCondition: '',
+      packagingCondition: '',
+    }));
+  }
+
   useLayoutEffect(() => {
     active.current = true;
     return () => {
@@ -301,8 +316,7 @@ export function CopyForm({
     binding.current = null;
     setEdition(subject);
     setEditionProfile({ state: subject ? 'loading' : 'idle' });
-    setKind('');
-    change('status', '');
+    chooseKind(undefined);
     setFailure(null);
     if (!subject) return;
     try {
@@ -316,9 +330,7 @@ export function CopyForm({
       setEditionProfile(result);
       if (result.state === 'ready') {
         binding.current = result;
-        const first = result.profile.kinds.find((kind) => kind.statuses.length);
-        setKind(first?.id ?? '');
-        change('status', first?.statuses[0]?.id ?? '');
+        chooseKind(result.profile.kinds.find((kind) => kind.statuses.length));
       }
     } catch {
       if (current('copy.create') && request === lookup.current) setEditionProfile({ state: 'unavailable' });
@@ -348,7 +360,15 @@ export function CopyForm({
   }
 
   function acceptCurrent() {
-    if (!current('copy.get') || !conflicted || review.state !== 'ready' || busy.current || intent.current) return;
+    if (
+      !current('copy.get') ||
+      !conflicted ||
+      review.state !== 'ready' ||
+      blockedGrades ||
+      busy.current ||
+      intent.current
+    )
+      return;
     const accepted = review.copy;
     const request = lookup.current;
     const accept = () => {
@@ -399,8 +419,6 @@ export function CopyForm({
     if (!intent.current) {
       if (!copy && !subjectId && (!edition || editionBinding?.subject.id !== edition.id)) return;
       if (!copy && !selected?.statuses.some((status) => status.id === draft.status)) return;
-      const mediaCondition = copyConditionOperand(draft.mediaCondition);
-      const packagingCondition = copyConditionOperand(draft.packagingCondition);
       const fields = {
         ...(draft.platformId === (copy?.platformId ?? '') ? {} : { platformId: blank(draft.platformId) }),
         ...(draft.externalItemId === (copy?.externalItemId ?? '') && draft.platformId === (copy?.platformId ?? '')
@@ -414,8 +432,11 @@ export function CopyForm({
         acquiredOn: blank(draft.acquiredOn),
         disposedOn: blank(draft.disposedOn),
         note: blank(draft.note),
-        ...(mediaCondition === undefined ? {} : { mediaCondition }),
-        ...(packagingCondition === undefined ? {} : { packagingCondition }),
+        ...copyConditionChanges(
+          draft,
+          originalDraft.current.draft,
+          copy ? copy.conditionEditing?.state === 'supported' : kindAdmitsCondition(selected?.condition),
+        ),
       };
       const status = copy ? copyStatusChange(copy, draft.status) : undefined;
       if (copy && !status) {
@@ -757,8 +778,7 @@ export function CopyForm({
               choices={choices!.kinds}
               onChange={(value) => {
                 if (!current() || intent.current) return;
-                setKind(value);
-                change('status', choices!.kinds.find((item) => item.id === value)?.statuses[0]?.id ?? '');
+                if (value !== kind) chooseKind(choices!.kinds.find((item) => item.id === value));
               }}
             />
           ) : (
@@ -908,6 +928,7 @@ export function CopyForm({
         {conflicted ? (
           <CopyConflictReview
             review={review}
+            blockedGrades={blockedGrades}
             disabled={!current('copy.get') || pending || confirming || !!intent.current}
             onReview={() => void reviewCurrent()}
             onAccept={acceptCurrent}
@@ -1579,41 +1600,63 @@ function LoadedCopiesPage({
       statusEditing: { state: 'unavailable' },
     });
     setDetailState('loading');
+    const failed = (reason: 'forbidden' | 'closed' | 'unavailable') => {
+      setDetailState(reason);
+      if (reason === 'unavailable' || previousPage.current !== page) return;
+      comparison.reset();
+      // Denial is not deletion evidence. Keep the list facts but drop the point presentation.
+      setCopies((rows) =>
+        rows.map((row) =>
+          row.id !== copy.id
+            ? row
+            : {
+                ...row,
+                kindLabel: undefined,
+                statusLabel: undefined,
+                kindLabelLanguage: undefined,
+                statusLabelLanguage: undefined,
+                meaning: undefined,
+                statusEditing: undefined,
+                mediaCondition: undefined,
+                packagingCondition: undefined,
+                conditionEditing: undefined,
+              },
+        ),
+      );
+    };
     try {
       const result = await (originating ? originating.readDetail(copy.id) : readCopyDetail({ data: { id: copy.id } }));
       if (!currentPage('copy.get') || current !== inspection.current || request !== detailRead.current) return;
-      if (result.ok && result.copy.id !== copy.id) {
-        setDetailState('unavailable');
-        return;
-      }
-      if (result.ok) {
-        setEditing(result.copy);
-        setDetailState('ready');
-      } else {
-        setDetailState(result.reason);
-        if (result.reason === 'forbidden') {
-          comparison.reset();
-          // Keep only the previously readable raw row; never retain point-detail presentation after denial.
-          setCopies((copies) =>
-            copies.map((item) =>
-              item.id !== copy.id
-                ? item
-                : {
-                    ...item,
-                    kindLabel: undefined,
-                    statusLabel: undefined,
-                    kindLabelLanguage: undefined,
-                    statusLabelLanguage: undefined,
-                    meaning: undefined,
-                    statusEditing: undefined,
-                  },
-            ),
-          );
-        }
-      }
+      if (!result.ok) return failed(result.reason);
+      const detail = result.copy;
+      if (detail.id !== copy.id || detail.revision < copy.revision) return failed('unavailable');
+      setEditing(detail);
+      setDetailState('ready');
+      if (previousPage.current !== page || !currentPage('copy.list')) return;
+      // A later observation retires the selection. Never put its grades next to older facts.
+      if (detail.revision > copy.revision) return replaceCopyInInventory(detail);
+      setCopies((rows) =>
+        rows.map((row) =>
+          row.id === detail.id &&
+          row.revision === detail.revision &&
+          row.kind === detail.kind &&
+          row.status === detail.status
+            ? {
+                ...row,
+                meaning: detail.meaning,
+                kindLabel: detail.kindLabel,
+                kindLabelLanguage: detail.kindLabelLanguage,
+                statusLabel: detail.statusLabel,
+                statusLabelLanguage: detail.statusLabelLanguage,
+                mediaCondition: detail.mediaCondition,
+                packagingCondition: detail.packagingCondition,
+              }
+            : row,
+        ),
+      );
     } catch (error) {
       if (currentPage('copy.get') && current === inspection.current && request === detailRead.current)
-        setDetailState(isPlatformClosedError(error) ? 'closed' : 'unavailable');
+        failed(isPlatformClosedError(error) ? 'closed' : 'unavailable');
     }
   }
   function replaceCopyInInventory(next: CopyItem) {
@@ -1915,6 +1958,7 @@ function LoadedCopiesPage({
           id={comparisonId}
           selection={comparison}
           copies={copies}
+          profile={page.profile}
           loanFor={loans.forCopy}
           returnTo={returnTo}
           editorOpen={editing !== undefined}

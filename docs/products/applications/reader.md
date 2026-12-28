@@ -17,15 +17,22 @@ Choose a release and use **Contents** to find a chapter. Open **Tools** to chang
 the display, search inside the chapter or switch to an available translation.
 A chapter can appear twice in a book. Each place has its own neighbours.
 
-To use the same typeface on two screens, sign in and select it under
-**Tools → Reading appearance**. [Reader display](../../../apps/web/src/books/reader/reading.md#reading-display-preferences)
-syncs your account choices by default. Other settings keep the browser layout.
-Choose **Use this browser’s layout** to review and copy differences. To set
-larger type just on your phone, pause Reader display there before changing it.
-
 In **Search chapters**, try a character or tag to find recorded appearances.
 A chapter can be readable without a linked entry. Switch to **All chapters**
 to check the full outline if a search misses it.
+
+## Switch layouts between books
+
+Open **Tools → Reading appearance**. Choose **Second layout** and set a larger size
+for one translation. Switch to **Main layout** for the other. Open one book in each
+tab to use both at once. The tab remembers your choice. **Reset display choices**
+changes only the selected layout. The reader keeps no list of which books used it.
+
+The second layout stays in this browser. Other tabs using it see the same settings.
+For the same typeface on two devices, sign in and change **Main layout** instead.
+[Reader display](../../../apps/web/src/books/reader/reading.md#reading-display-preferences)
+syncs your account choices by default. Other settings keep the main browser layout.
+Choose **Use this browser’s layout** to review and copy those differences.
 
 ## Read and return
 

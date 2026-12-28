@@ -12,6 +12,7 @@ import {
   COPY_CONDITION_CLEAR,
   copyConditionChoices,
   copyConditionDisplayText,
+  copyConditionDraftOf,
   type CopyConditionDraft,
 } from './copy-condition';
 import type { CopyConditionDisplay, CopyConditionEditing } from '@rezics/client';
@@ -291,10 +292,9 @@ export function CopyConditionFields({
   const supported = editing?.state === 'supported';
   if (!supported && (!media || media.state === 'not_recorded') && (!packaging || packaging.state === 'not_recorded'))
     return null;
-  const choices =
-    supported && editing.choices.length
-      ? editing.choices.map(({ id, label }) => ({ id, label }))
-      : copyConditionChoices();
+  const choices = copyConditionChoices(
+    supported && editing.choices.length ? editing.choices.map(({ id }) => id) : undefined,
+  );
   return (
     <section className="min-w-0 space-y-4">
       <h3 className="font-medium">{m.library_copy_condition_title()}</h3>
@@ -355,9 +355,10 @@ function CopyConditionSelect({
       </p>
     );
   }
+  const hasObservation = current && current.state !== 'not_recorded';
   const conditionOptions = [
-    { value: null, label: m.library_copy_condition_omit() },
-    { value: COPY_CONDITION_CLEAR, label: m.library_copy_condition_cleared() },
+    { value: null, label: hasObservation ? m.library_copy_condition_omit() : m.library_copy_condition_not_recorded() },
+    ...(hasObservation ? [{ value: COPY_CONDITION_CLEAR, label: m.library_copy_condition_cleared() }] : []),
     ...choices.map((choice) => ({ value: choice.id, label: choice.label })),
   ];
   return (
@@ -370,7 +371,7 @@ function CopyConditionSelect({
         name={field}
         disabled={disabled}
         value={value || null}
-        onValueChange={(next) => onChange(next ?? '')}
+        onValueChange={(next) => onChange(next ?? copyConditionDraftOf(current))}
       >
         <SelectTrigger id={id} aria-labelledby={`${id}-label`} className="w-full min-w-0 max-w-full">
           <SelectValue />

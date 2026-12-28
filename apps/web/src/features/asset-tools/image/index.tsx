@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -159,11 +160,16 @@ function Editor({ locale, source, settings, file, reference }: Props & { source:
   const [mode, setMode] = useState<'image' | 'tile' | 'sprite'>(record || cells > 1 ? 'sprite' : 'image');
   const [channel, setChannel] = useState<Channel>('rgba');
   const [playing, setPlaying] = useState(false);
-  const [frame, setFrame] = useState(0);
+  const [step, setStep] = useState(0);
+  const [rowStart, setRowStart] = useState<number>();
+  // A three-cell row uses four beats (0, 1, 2, 1). Keep the return beat across pauses and FPS changes.
+  const period = rowStart === undefined ? loopLength : 2 * (grid.columns - 1);
+  const frame = rowStart === undefined ? step : rowStart + Math.min(step, period - step);
   const [download, setDownload] = useState<'ready' | 'saving' | 'error'>('ready');
   const cell = cellRect(source, grid, frame);
   const preview = useRef<HTMLCanvasElement>(null);
   const frameLabel = useId();
+  const rowLoopId = useId();
   const generation = useRef(0);
   useEffect(
     () => () => {
@@ -179,13 +185,13 @@ function Editor({ locale, source, settings, file, reference }: Props & { source:
       const elapsed = Math.floor(((now - last) * grid.fps) / 1000);
       if (elapsed > 0) {
         last += (elapsed * 1000) / grid.fps;
-        setFrame((previous) => (previous + elapsed) % loopLength);
+        setStep((previous) => (previous + elapsed) % period);
       }
       id = requestAnimationFrame(advance);
     }
     id = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(id);
-  }, [playing, grid.fps, loopLength]);
+  }, [playing, grid.fps, period]);
   useEffect(() => {
     const canvas = preview.current;
     if (!canvas || mode !== 'sprite') return;
@@ -198,23 +204,25 @@ function Editor({ locale, source, settings, file, reference }: Props & { source:
     isolateChannel(ctx, channel, 0, 0, canvas.width, canvas.height);
   }, [source, mode, channel, frame, grid]);
 
-  function select(index: number) {
+  function select(index: number, row = rowStart !== undefined) {
     setPlaying(false);
-    setFrame(index);
+    const column = index % grid.columns;
+    setRowStart(row ? index - column : undefined);
+    setStep(row ? column : index);
   }
   function resize(columns: number, rows: number) {
     if (grid.columns === columns && grid.rows === rows) return;
-    select(0);
+    select(0, false);
     setLoopLength(columns * rows);
     setGrid({ ...grid, columns, rows });
   }
   function loop(count: number) {
-    select(0);
+    select(0, false);
     setLoopLength(count);
   }
   function toggle() {
-    if (frame >= loopLength) setFrame(0);
-    setPlaying(!playing && loopLength > 1);
+    if (step >= period) setStep(0);
+    setPlaying(!playing && period > 1);
   }
   function saveFrame() {
     const canvas = document.createElement('canvas');
@@ -334,7 +342,7 @@ function Editor({ locale, source, settings, file, reference }: Props & { source:
               <span id={frameLabel}>
                 {m.asset_media_cell({}, o)} {frame + 1}/{cells}
               </span>
-              {frame >= loopLength && <span>{m.asset_media_outside({}, o)}</span>}
+              {rowStart === undefined && frame >= loopLength && <span>{m.asset_media_outside({}, o)}</span>}
               <span dir="ltr">
                 {cell.width} × {cell.height} px
               </span>
@@ -346,30 +354,55 @@ function Editor({ locale, source, settings, file, reference }: Props & { source:
                 max={cells}
                 locale={locale}
                 thumbProps={{ 'aria-labelledby': frameLabel }}
+                // Seeking the currently visible beat (for example, End on the last cell) emits no value change.
+                onPointerDownCapture={(event) => {
+                  if (event.button === 0) setPlaying(false);
+                }}
+                onKeyDownCapture={({ key }) => {
+                  if (key.startsWith('Arrow') || ['Home', 'End', 'PageUp', 'PageDown'].includes(key)) setPlaying(false);
+                }}
                 onValueChange={(v) => select((Array.isArray(v) ? v[0]! : v) - 1)}
               />
             )}
-            <div className="flex flex-wrap items-end gap-2">
-              <NumberControl label={m.asset_media_length({}, o)} value={loopLength} max={cells} change={loop} />
-              {preset !== loopLength && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-auto min-h-11 whitespace-normal"
-                  onClick={() => loop(preset)}
-                >
-                  {preset === cells
-                    ? m.asset_media_all({ count: cells }, o)
-                    : m.asset_media_first({ count: preset }, o)}
-                </Button>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground">{m.asset_media_order({}, o)}</p>
+            {grid.columns > 1 && (
+              <Field orientation="horizontal" className="gap-2">
+                <Checkbox
+                  id={rowLoopId}
+                  checked={rowStart !== undefined}
+                  onCheckedChange={(row) => select(frame, row)}
+                />
+                <FieldLabel htmlFor={rowLoopId} className="min-h-11 cursor-pointer">
+                  {m.asset_media_row_loop({}, o)}
+                </FieldLabel>
+              </Field>
+            )}
+            {rowStart === undefined && (
+              <>
+                <div className="flex flex-wrap items-end gap-2">
+                  <NumberControl label={m.asset_media_length({}, o)} value={loopLength} max={cells} change={loop} />
+                  {preset !== loopLength && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-auto min-h-11 whitespace-normal"
+                      onClick={() => loop(preset)}
+                    >
+                      {preset === cells
+                        ? m.asset_media_all({ count: cells }, o)
+                        : m.asset_media_first({ count: preset }, o)}
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">{m.asset_media_order({}, o)}</p>
+              </>
+            )}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" className="min-h-11" disabled={loopLength === 1 && frame === 0} onClick={toggle}>
+              <Button type="button" className="min-h-11" disabled={period === 1 && frame === 0} onClick={toggle}>
                 {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
                 {playing ? m.asset_media_pause({}, o) : m.asset_media_play({}, o)}
-                {!playing && (loopLength === 1 ? ' 1' : ' 1–' + loopLength)}
+                {rowStart === undefined
+                  ? !playing && (loopLength === 1 ? ' 1' : ' 1–' + loopLength)
+                  : ` ${rowStart + 1} ↔ ${rowStart + grid.columns}`}
               </Button>
               <Button
                 type="button"

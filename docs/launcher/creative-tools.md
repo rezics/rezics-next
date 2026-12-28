@@ -33,23 +33,35 @@ These shortcuts do not create game instances, sessions, playtime or Footprints.
 
 ## Compare ComfyUI workflows
 
-Choose **ComfyUI workflows** beside the Tools heading in Work or All. The comparison works even when
-ComfyUI is absent and the tool list is empty. Choose up to twelve JSON exports
-or PNGs saved with workflow metadata. Choose the folder that contains `checkpoints`, `loras` and the
-other model directories. All selected workflows share that comparison. Switch between them to see
-which paths need attention. An unreadable file has its own explanation and leaves the other results available.
+Choose **ComfyUI workflows** beside the Tools heading in Work or All. This works with an empty
+tool list and without ComfyUI installed. Choose up to twelve JSON exports or PNGs saved with workflow
+metadata. Select the folder that contains `checkpoints`, `loras` and the other model directories.
+All selected files share this comparison.
 
-- **Different location** means a filename matches elsewhere in the selected folder. Check which copy the
-  loader selects before downloading another one.
-- **Not found here** concerns the chosen folder. Check extra model paths configured in ComfyUI.
-  **Copy paths to check** copies only unresolved paths for the selected workflow. Select the folder again
-  after moving or adding files.
-- A match compares the relative path, including ComfyUI's alternate folders for text encoders, diffusion
-  models and adapters. It cannot establish model contents, custom node availability or compatibility.
+With two or more files, choose **All files** to see each distinct model path once. Each row names
+the workflows that request it. Repeated filenames get selection numbers. **Partial list** identifies
+unreadable files, unresolved inputs and workflows with no recognized paths. Select an individual
+file for its own results or error. Other files remain available.
 
-The renderer reads user-selected files locally. It reads standard graph declarations, common loader fields
-and API prompts. For a PNG it prefers uncompressed workflow metadata and falls back to the prompt when
-the workflow is absent. The limits are 8 MiB of workflow data, 32 MiB per PNG and 512 distinct paths per
-workflow. Unknown custom loaders and dynamically linked inputs may need manual review. The comparison
-uses filenames only, opens no models, runs no nodes and follows no download links. Choose **Clear** to
-discard the selection. Closing the dialog also discards it and returns to the library.
+- **Different location** lists up to three places with the same filename. Check the expected path
+  and your extra ComfyUI model folders before downloading anything.
+- **Not found here** concerns the chosen folder only. Reselect the folder after changing files.
+- **Copy paths to check** copies each unresolved path once for the active report, including paths with
+  same-name alternatives. Long reports show twenty rows at a time. Filtering or changing pages leaves
+  the copy list intact. If clipboard access fails, select the text to copy it manually.
+
+A match compares the relative path, including alternate folders for text encoders, diffusion models and
+adapters. It cannot establish model contents, custom node availability or compatibility. A workflow can
+use paths the inspector cannot see. Never use this report alone to decide which files to delete.
+
+The renderer reads standard graph declarations, common loader fields and API prompts locally. For a PNG
+it prefers uncompressed workflow metadata and falls back to the prompt when the workflow is absent.
+It opens no models, runs no nodes and follows no download links. **Clear** or closing the dialog discards
+the selection. Closing returns to the library.
+
+**Cost.** [Read one file at a time](../../apps/launcher/src/renderer/creative-workflow/file.ts), up to
+8 MiB of workflow data or 32 MiB per PNG. The [path comparison](../../apps/launcher/src/renderer/creative-workflow/references.ts)
+groups at most 512 distinct paths per file by normalized relative path, up to 6,144 references in all.
+It scans the selected folder once, keeping one match per requested path and up to three examples per
+requested filename. The [report](../../apps/launcher/src/renderer/creative-workflow/index.tsx)
+puts unresolved paths first and preserves the first occurrence within each group.

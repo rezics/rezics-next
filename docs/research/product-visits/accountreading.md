@@ -30,6 +30,14 @@ At 390 CSS pixels in Web with synthetic sessions, a reader resumed sync at
 returned keyboard focus to the layout button. Confirming a separate review
 copied the three displayed choices.
 
+In two tabs, I set the main browser layout to 19 px serif and the second to
+24 px sans serif. Reloading the second tab kept the larger type while the first
+still showed 19 px. Resetting the second layout in another tab changed only that
+layout. Switching back restored the narrow main column. In a signed-in example,
+the main layout still showed the account settings after the same switch. With
+either tab or browser storage blocked, I could switch and edit for that visit.
+The two failures affect different things, the selected layout and its settings.
+
 With a second tab open in Lists, stopping and resuming Club readings kept
 the typed question, focus and completed checkbox in the guide. A paused
 save appeared on the same account shelf. In Rank the guest board stayed

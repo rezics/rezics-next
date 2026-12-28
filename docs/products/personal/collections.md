@@ -19,6 +19,19 @@ Open a work and use **Back to collection** or browser Back. If the curator moved
 **Find this entry in the Collection** again. If a link no longer opens, check with the curator or
 return to public Collections.
 
+## Put a reading list on another site
+
+Open the complete public list as a guest in the language you want. On the unfiltered
+first page, choose **Download ItemList**. In the JSON-LD file, follow `itemListElement`
+in order. Use each `name` as plain text and `url` for the link. Two meetings can use the
+same book. Keep both positions and use `identifier` to recognize each entry after a reorder.
+Review any curator notes in `description` before publishing.
+
+For a checklist of titles and links without notes, choose **Download Markdown** instead.
+A [complete export](../../library/portability.md#collection-exports) must fit one page.
+Both files are snapshots. Download again after a correction. Remove a withdrawn selection
+from your site separately.
+
 ## Pick up a story in your edition
 
 Start in **Products → Reading plan**. Search by title or paste the work’s REZICS link.
@@ -110,9 +123,24 @@ and saved rules.
 
 ## Plan a reading club
 
+Use a public guide for an order anyone can follow. For meetings in a particular
+group, use its [Realm schedule](../community/realms.md#plan-a-reading-in-a-realm).
+If two editions agree on section names, use the name. If they split a chapter differently,
+[check the contents](../guides/books.md#compare-the-chapters-in-two-editions) and confirm
+the stopping point in both books. For a stop inside a chapter, keep your page references
+in a private [club table](../../../examples/opportunities/README.md#open-a-starter).
+
+When both editions list the chapters, open **Compare → Chapters → Select chapters**.
+Pick the stops, then **Review → Reading plan**. Choose the active pair or all selected
+entries. Choose **Club assignment** and review the chapter names. **Copy text** gives you
+one line to paste into a schedule. It leaves out your private list title and reading progress.
+Shorten it if needed and check that both editions are still clear. Nothing is posted.
+
 1. In **My lists**, start a private list. Add the same book once for each meeting. Put the entries
    in reading order, even if your group plans to revisit an earlier chapter.
-2. Choose **Edit** and then **Schedule** beside an entry. Enter a stopping point such as “Chapter 3”
+   For one meeting in two editions, use one entry and give both stops together,
+   for example “Blue edition through chapter 4 · Gold edition through chapter 6”.
+2. Choose **Edit** and then **Schedule** beside an entry. Paste the line or enter a stop such as “Chapter 3”
    and a target date. An existing note becomes the optional discussion prompt. Everyone who can read
    the entry can reveal it. Paste a REZICS thread or post link to direct readers to that discussion.
    They still need access there. Keep private meeting details out of the list.
@@ -126,7 +154,9 @@ and saved rules.
    **Download reading date** saves an all-day calendar copy with a link back to that chapter.
    Check the link for changes. The file does not update itself or confirm attendance.
 
-You can reuse the same guide by changing the dates. Existing links follow the updated entries.
+To move several dates, choose **Edit → Shift dates**. [Review the selected entries](../../library/collections.md#shift-several-deadlines)
+on this page and leave any earlier meeting in place. Apply to the draft, then save.
+Existing links follow the updated entries. Calendar downloads need replacing.
 To start an independent guide, copy selected public entries to a private list. The copy keeps the
 order and repeated books. You supply new dates and prompts. Following a guide leaves personal
 reading progress unchanged.
@@ -138,14 +168,20 @@ tab. Pick the right text when available. Switch back to the first tab to
 return to the same assignment and your question.
 
 In **My progress and question**, jot down where you stopped or what you want
-to ask. Check **Finished this reading** when ready. Choose **Save in this browser**
-before you leave. Anyone using this browser can see saved readings, even after
-you sign out. Your question stays out of the club schedule and calendar files.
+to ask. Check **Finished this reading** when ready. Save before you leave.
+Your question stays out of the club schedule and calendar files.
 
-Return to **Saved readings** in Lists or in the guide’s **Reading dates**.
-Check the current reading before the meeting. If it moved, open it and save
-again to keep the new date. If the host removed it, you can still read your
-question or forget the saved reading. You can keep up to 12 across all guides.
+- Signed in, choose **Save to my readings**. Return through **Lists → My saved readings**.
+  [Club readings](../../library/collections.md#sync-selected-club-readings) syncs by default
+  when available. You can pause sync and keep working on this device.
+- As a guest, choose **Save in this browser**. Anyone using this browser can see
+  **Saved readings**, even after you sign out. To bring one into your account later,
+  choose **Review for my account**. Check the current assignment and choose
+  **Include my question** only for your own words. The shared copy stays here.
+
+Each shelf holds up to 12 readings across guides. Check the assignment before the
+meeting. If the date moved, open it and save again to keep the new date. If the host
+removed it, you can still read your question or forget the saved reading.
 
 ### Take a question to another browser
 
@@ -162,7 +198,7 @@ forgetting a saved reading to make room. Downloading leaves your saves intact.
 In the other browser, choose **Open a preparation file** in Lists or the
 guide’s **Reading dates**. Choose the file and **Check current reading**.
 Compare the old and current dates. Select **Include my question** again to
-save the text on this browser. If an answer already exists for that assignment,
+save the text to the selected shelf. If an answer already exists for that assignment,
 you can append a new question that fits. An earlier completion does not count
 for a different chapter. If the entry is unavailable, you can still read the
 file. To send dates to the group, use the calendar download.

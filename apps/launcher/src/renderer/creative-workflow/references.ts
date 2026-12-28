@@ -112,12 +112,31 @@ export function readWorkflow(text: string): Workflow {
   return { references: [...refs.values()], incomplete };
 }
 
+export type RequestedPath = {
+  path: string;
+  requestedBy: { file: string; source: Reference['source'] }[];
+};
+
+// readWorkflow has already normalized folders and kept one reference per path per file.
+export function requestedPaths(items: (Workflow & { file: string })[]) {
+  const paths = new Map<string, RequestedPath>();
+  for (const { file, references } of items) {
+    for (const { path, source } of references) {
+      const entry = paths.get(path);
+      if (entry) entry.requestedBy.push({ file, source });
+      else paths.set(path, { path, requestedBy: [{ file, source }] });
+    }
+  }
+  return [...paths.values()];
+}
+
 export type Inventory = { name: string; exact: Map<string, string>; byName: Map<string, string[]> };
 
 // Store paths only for relevant filenames. Never retain File objects or open model data.
-export function compareFolder(references: Reference[], paths: Iterable<string>): Inventory {
+export function compareFolder(references: Pick<Reference, 'path'>[], paths: Iterable<string>): Inventory {
   const exact = new Map<string, string>();
   const byName = new Map<string, string[]>();
+  const requested = new Set(references.map(({ path }) => path));
   const wanted = new Set(references.map(({ path }) => filename(path)));
   let name = '';
   for (const path of paths) {
@@ -130,7 +149,8 @@ export function compareFolder(references: Reference[], paths: Iterable<string>):
     const parts = local.split('/');
     const key = parts[0] ?? '';
     parts[0] = aliases.get(key) ?? key;
-    exact.set(parts.join('/'), local);
+    const canonical = parts.join('/');
+    if (requested.has(canonical) && (!exact.has(canonical) || canonical === local)) exact.set(canonical, local);
     const matches = byName.get(file) ?? [];
     if (matches.length < 3) matches.push(local);
     byName.set(file, matches);

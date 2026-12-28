@@ -1,0 +1,107 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 1,
+  "rows": [],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Audience",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Alternative",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Signal",
+      "type": "choice",
+      "options": [
+        "Request",
+        "Workaround",
+        "Offer",
+        "Observed return",
+        "Observed rejection"
+      ]
+    },
+    {
+      "key": "p4",
+      "name": "Next step",
+      "type": "choice",
+      "options": [
+        "Investigate",
+        "Try existing",
+        "Fix one step",
+        "Defer",
+        "Drop"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "By decision",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": true,
+        "group": "p4"
+      }
+    },
+    {
+      "name": "Missing evidence",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status",
+        "presence": {
+          "source": "missing",
+          "finding": "missing",
+          "p1": "missing",
+          "p2": "missing",
+          "p3": "missing"
+        },
+        "anyMissing": true
+      }
+    },
+    {
+      "name": "Try existing",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Try existing"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Counterexamples",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p3": "Observed rejection"
+        },
+        "sort": "",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ]
+}

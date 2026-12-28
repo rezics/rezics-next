@@ -74,7 +74,7 @@ export const readCollectionExport = createServerFn({ method: 'POST' })
   .validator((input: { capture: unknown; context: CollectionPublicContext; format?: CollectionExportFormat }) => {
     const format = input.format ?? 'item-list';
     if (format !== 'item-list' && format !== 'markdown') throw new Error('Invalid Collection export format');
-    if (format === 'markdown' && !locales.includes(input.context?.locale)) throw new Error('Invalid Markdown locale');
+    if (!locales.includes(input.context?.locale)) throw new Error('Invalid Collection export locale');
     return { capture: validateCollectionExportCapture(input.capture), context: input.context, format };
   })
   .handler(async ({ data }) => {
@@ -85,6 +85,6 @@ export const readCollectionExport = createServerFn({ method: 'POST' })
       data.format === 'markdown'
         ? { ...data.context, origin: validatePublicOrigin(environment.PUBLIC_ORIGIN, request.url) }
         : data.context;
-    const client = kernelClient(data.format === 'markdown' ? context.locale : undefined);
+    const client = kernelClient(context.locale);
     return loadCollectionExport(client, request, environment, data.capture, context, data.format);
   });

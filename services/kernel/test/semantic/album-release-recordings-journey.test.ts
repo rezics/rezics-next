@@ -132,7 +132,8 @@ test('a reader follows an album through two released editions and ordered record
   expect(bundledDigest).not.toBe(pins['1.0.1']);
   for (const type of ['schema:MusicRelease', 'schema:MusicRecording'] as const) {
     const descriptor = definition.types[type]!;
-    expect(selectLibraryProfile(definition, type)?.id).toBe('catalogue.copies');
+    const profile = selectLibraryProfile(definition, type);
+    expect(profile?.id).toBe(type === 'schema:MusicRelease' ? 'music.release' : 'catalogue.copies');
     for (const locale of locales) {
       expect(descriptor.labels[locale]?.trim().length).toBeGreaterThan(0);
       expect(descriptor.descriptions?.[locale]?.trim().length).toBeGreaterThan(10);

@@ -67,6 +67,13 @@ in the current router. It never searches a person's notes or library. The
 [comparison](../../../../docs/research/product-visits/findtool.md) illustrates
 why two links to one tool can still describe different tasks.
 
+[Shortcuts](shortcuts.tsx) matches the same English and local destinations as Find.
+Match one action at a time. **Book club** and **共读** in Simplified Chinese
+lead to Lists with **Reading dates**, while **Group comparison** leads to Rank.
+A start link carries no meeting ID or comparison data. A year in books opens
+Reading Insights after sign-in. For **My year in fic**, open [Fic](../library/fic/README.md)
+in Lists and choose **My year**. That summary uses the current Fic shelf.
+
 ## Open an export
 
 Choose **Imports** and type the source, format or original filename.
@@ -83,6 +90,10 @@ Match the file to the task. The [second download](../../../../docs/research/prod
 can have a number before the extension. Check which copy you chose in
 the receiving tool.
 
+- For `rezics-fic-link.json` from Connect, `rezics-fic.json` or a later part such as
+  `rezics-fic-2.json`, go to **Fic → Import and export**. Check each part in Fic.
+- For `club.research-table.json` or another [starter](../../../../examples/opportunities/README.md),
+  follow **Research table → Open table file**. The filename alone cannot validate a table.
 - For `rezics-unfinished-page.json`, open **New private note** in the same account.
   Choose **Open draft file** while the editor is blank and review it before continuing.
 - For a memo progress record, open the original file first.

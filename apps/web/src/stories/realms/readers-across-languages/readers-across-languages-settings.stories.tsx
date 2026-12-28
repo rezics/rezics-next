@@ -274,3 +274,21 @@ export const Schedule: Story = {
     await expect(restored).toHaveValue('Bring two translations.');
   },
 };
+
+export const LongAssignment: Story = {
+  name: 'Shorten an assignment without losing the last edition',
+  render: render(`${manage}?section=schedule`, realmSettingsOwnerId),
+  play: async ({ canvasElement }) => {
+    const view = await workspace(canvasElement, m.realm_reading_schedule_heading());
+    const reading = view.getByRole('textbox', { name: m.realm_reading_schedule_reading() });
+    const assignment = [
+      'Bring both translations. Before the meeting, compare the end of the first part with the opening of the next.',
+      'Bilingual edition · Finish the first section. Include the last illustration and the letter that follows it.',
+      'Pocket edition · The first section ends earlier. Read into the next chapter and stop immediately after the letter.',
+    ].join(' ');
+    await userEvent.clear(reading);
+    await userEvent.paste(assignment);
+    await expect(reading).toHaveValue(assignment);
+    await expect(view.getByRole('button', { name: m.realm_reading_schedule_save() })).toBeDisabled();
+  },
+};

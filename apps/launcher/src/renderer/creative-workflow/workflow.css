@@ -115,8 +115,12 @@
 }
 .workflow-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: 6px;
+  max-height: min(35dvh, 15rem);
+  overflow-y: auto;
+  margin: -4px;
+  padding: 4px;
 }
 .workflow-choices [data-slot='button'] {
   display: grid;

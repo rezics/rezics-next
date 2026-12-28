@@ -5441,7 +5441,7 @@
       },
       "schemaOrgType": "https://schema.org/MusicRelease",
       "library": {
-        "profileId": "catalogue.copies"
+        "profileId": "music.release"
       },
       "descriptions": {
         "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und Titelliste. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",
@@ -23560,6 +23560,83 @@
         "kinds": [
           {
             "id": "physical",
+            "statuses": [
+              {
+                "id": "owned",
+                "labels": {
+                  "en": "Owned",
+                  "de": "Im Besitz",
+                  "es": "En propiedad",
+                  "fr": "Possédé",
+                  "ja": "所持",
+                  "ko": "소장",
+                  "zh-Hans": "拥有",
+                  "zh-Hant": "擁有"
+                }
+              },
+              {
+                "id": "disposed",
+                "labels": {
+                  "en": "Disposed",
+                  "de": "Abgegeben",
+                  "es": "Desprendido",
+                  "fr": "Cédé",
+                  "ja": "手放した",
+                  "ko": "처분함",
+                  "zh-Hans": "已处置",
+                  "zh-Hant": "已處置"
+                }
+              }
+            ],
+            "labels": {
+              "en": "Physical",
+              "de": "Physisch",
+              "es": "Físico",
+              "fr": "Physique",
+              "ja": "物理",
+              "ko": "실물",
+              "zh-Hans": "实体",
+              "zh-Hant": "實體"
+            }
+          },
+          {
+            "id": "digital",
+            "statuses": [
+              {
+                "id": "owned",
+                "labels": {
+                  "en": "Owned",
+                  "de": "Im Besitz",
+                  "es": "En propiedad",
+                  "fr": "Possédé",
+                  "ja": "所持",
+                  "ko": "소장",
+                  "zh-Hans": "拥有",
+                  "zh-Hant": "擁有"
+                }
+              }
+            ],
+            "labels": {
+              "en": "Digital",
+              "de": "Digital",
+              "es": "Digital",
+              "fr": "Numérique",
+              "ja": "デジタル",
+              "ko": "디지털",
+              "zh-Hans": "数字",
+              "zh-Hant": "數位"
+            }
+          }
+        ]
+      }
+    },
+    "music.release": {
+      "id": "music.release",
+      "copies": {
+        "kinds": [
+          {
+            "id": "physical",
+            "condition": "physical-v1",
             "statuses": [
               {
                 "id": "owned",

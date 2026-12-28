@@ -243,7 +243,12 @@ The third answer exceeds the two-board comparison. Repeated two-board reads
 cannot maintain the selected set or account for a pair absent on the host.
 Index at most 17 × 200 entries. Recompute up to 19,900 pairs across 17 answers
 on a change. Store counts per choice and recover one row of peers on demand.
-Search the complete roster. Selection and exclusions last only inside Challenge.
+Search the complete roster. In **Differences only**, sort active choices by descending
+number of disputed opponents, then by localized name. Peers for one choice stay in name
+order. Filtering searches the existing summary, so hiding an opponent in search leaves
+the count intact. Withdrawing one recomputes the counts. Selection and exclusions last only inside Challenge.
+In the [panel example](../../../../../docs/research/opportunities/communities.md#find-the-talks-that-split-a-panel),
+read the result as a meeting agenda. A score variance or a winner needs different evidence.
 In `pages-rank--challenge-group` compare Cove with Rowan, uncheck the second
 file and return to that pair. Compare Kestrel with Lark for a gap.
 

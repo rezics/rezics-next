@@ -1,4 +1,6 @@
 export const bookDisplayStorageKey = 'rezics.book-reader.display.v1';
+export const secondBookDisplayKey = 'rezics.book-reader.second-display.v1';
+export const bookDisplayTabKey = 'rezics.book-reader.layout.v1';
 export const bookTextSizes = [12, 14, 15, 16, 17, 18, 19, 20, 22, 24, 25, 26, 28, 30, 32] as const;
 export type BookDisplay = {
   size: number;
