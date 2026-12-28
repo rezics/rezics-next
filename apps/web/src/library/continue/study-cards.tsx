@@ -99,6 +99,7 @@ export function useStudyCards({
   const [revision, setRevision] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const warning = useRef<HTMLDivElement>(null);
   const recovery = useRef<HTMLButtonElement>(null);
   const focus = useRef(!!returning);
   const lifetime = useRef<AbortController | null>(null);
@@ -238,6 +239,12 @@ export function useStudyCards({
       : node
     ).scrollIntoView({ block: 'nearest' });
   });
+
+  useLayoutEffect(() => {
+    if (!storage || !expanded || mode !== 'review' || draft) return;
+    recovery.current?.focus({ preventScroll: true });
+    warning.current?.scrollIntoView({ block: 'start' });
+  }, [storage, expanded, mode, draft]);
 
   async function reveal(target: PassageKey, range?: StudyRange, browsing?: number) {
     hideSource();
@@ -491,16 +498,19 @@ export function useStudyCards({
           {label}
           {cards.length > 0 && (
             <span className="font-normal text-muted-foreground">
-              {practice?.selection
+              {practice?.selection || practice?.resumed
                 ? !expanded && selectionProgress(practice)
                 : m.study_count({ due, total: cards.length })}
+              {!expanded && !practice && expires && expires > now && (
+                <> · {m.study_break_until({ date: date(expires) })}</>
+              )}
               {!expanded && !practice && held.size > 0 && <> · {m.study_held({ count: held.size })}</>}
             </span>
           )}
           <ChevronDownIcon aria-hidden className="size-4 group-aria-expanded:rotate-180" />
         </button>
         {storage && (
-          <div role="alert" className="flex scroll-my-24 flex-wrap items-center gap-2">
+          <div ref={warning} role="alert" className="flex scroll-my-24 flex-wrap items-center gap-2">
             {conflict
               ? deck
                 ? mode === 'transfer'

@@ -176,7 +176,16 @@ export async function studyDeck(reader: string, signal: AbortSignal, change?: De
           signal.removeEventListener('abort', abort);
           resolve(value);
         };
-        tx.onabort = () => finish(unavailable);
+        const write = (value: Deck) => {
+          try {
+            store.put(value, reader);
+          } catch {
+            // Some browser storage failures occur synchronously inside the request callback.
+            abort();
+          }
+        };
+        // Failure to purge an expired pause cannot prevent reading the rest of the deck.
+        tx.onabort = () => finish(!change && !signal.aborted ? result : unavailable);
         tx.oncomplete = () => finish(signal.aborted ? unavailable : result);
         request.onsuccess = () => {
           const saved = v.safeParse(deck, request.result === undefined ? { version: null, cards: [] } : request.result);
@@ -184,7 +193,7 @@ export async function studyDeck(reader: string, signal: AbortSignal, change?: De
           if (!change) {
             // Expiry removes only the checkpoint. A later stale write cannot restore it.
             const current = unexpired(saved.output);
-            if (current !== saved.output) store.put(current, reader);
+            if (current !== saved.output) write(current);
             result = { state: 'ready', deck: current };
             return;
           }
@@ -194,7 +203,7 @@ export async function studyDeck(reader: string, signal: AbortSignal, change?: De
           }
           const next = v.safeParse(deck, { ...unexpired(change), version: crypto.randomUUID() });
           if (!next.success) return;
-          store.put(next.output, reader);
+          write(next.output);
           result = { state: 'ready', deck: next.output };
         };
       });
