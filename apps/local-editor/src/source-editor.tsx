@@ -20,11 +20,13 @@ import { markdownBuffer, markdownSource, reviewTransaction } from './markdown-bu
 import { exchanged, movePlace, sceneHistory } from './scene-history.ts';
 import { MoveDialog } from './move-dialog.tsx';
 import type { MoveRequest } from './scene-move.ts';
+import type { FileLink } from './file-links.ts';
 import { JumpHistory } from './jump-history.tsx';
 import { FindDialog } from './find-dialog.tsx';
 import { sourceWrapping } from './source-wrapping.ts';
 import { lineAnchor, type ManuscriptNavigation, type Place, type PreviewPosition } from './manuscript-navigation.ts';
 
+const FileLinksDialog = lazy(() => import('./file-links-dialog.tsx'));
 const ManuscriptPreview = lazy(() => import('./manuscript-preview.tsx'));
 
 function keepNavigationLocal(event: MouseEvent<HTMLElement>) {
@@ -50,6 +52,8 @@ export function SourceEditor({
   present,
   finding,
   historyOpen,
+  links,
+  onLinks,
   move,
   onMove,
   cancelDialog,
@@ -63,6 +67,8 @@ export function SourceEditor({
   present: (mode: 'source' | 'preview') => void;
   finding: boolean;
   historyOpen: boolean;
+  links: FileLink[] | 'all' | null;
+  onLinks: (links: FileLink[]) => void;
   move?: MoveRequest;
   onMove: (request: MoveRequest) => void;
   cancelDialog: () => void;
@@ -257,6 +263,21 @@ export function SourceEditor({
           }}
         />
       )}
+      {links && view && (
+        <Suspense fallback={null}>
+          <FileLinksDialog
+            editor={view}
+            parent={session.name}
+            preview={preview ? reading.current : null}
+            links={links}
+            onClose={() => {
+              cancelDialog();
+              if (covered()) outline.current?.focus();
+              else focusView();
+            }}
+          />
+        </Suspense>
+      )}
       {historyOpen && view && (
         <JumpHistory doc={view.state.doc} navigation={navigation} onJump={go} onCancel={cancelDialog} />
       )}
@@ -312,6 +333,8 @@ export function SourceEditor({
                   caret={view.state.selection.main.head}
                   target={target?.doc === view.state.doc ? target : null}
                   onMissing={fallback}
+                  onLinks={onLinks}
+                  busy={session.pending !== null}
                 />
               </Suspense>
             </section>

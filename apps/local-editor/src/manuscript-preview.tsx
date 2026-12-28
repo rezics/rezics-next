@@ -1,3 +1,6 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { FileSearch } from 'lucide-react';
+import { fileLinks, type FileLink } from './file-links.ts';
 import type { Text } from '@codemirror/state';
 import { fromMarkdown, type DocumentNode } from '@rezics/document';
 import { DocumentBody } from '@rezics/editor/reader';
@@ -23,10 +26,31 @@ function project(source: string, visit: number) {
     }
     collect(document.doc);
     const anchors = new Map<string, HTMLHeadingElement>();
-    const body = (
+    const links = fileLinks(document.doc);
+    const body = (onLinks: (links: FileLink[]) => void, disabled: boolean) => (
       <DocumentBody
         document={document}
         visitKey={String(visit)}
+        renderTextBlockEnd={(id) => {
+          const indices = links.blocks.get(id);
+          if (!indices) return null;
+          const items = indices.map((i) => links.items[i]!);
+          const title = items.length === 1 ? 'Review file link to ' + items[0]!.path : 'Review ' + items.length + ' file links';
+          return (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="ui-touch-target ms-1 align-middle text-muted-foreground"
+              aria-haspopup="dialog"
+              disabled={disabled}
+              aria-label={title}
+              title={title}
+              onClick={() => onLinks(items)}
+            >
+              <FileSearch aria-hidden />
+            </Button>
+          );
+        }}
         headingAttributes={(id) => ({
           id: 'preview-' + id,
           tabIndex: -1,
@@ -66,6 +90,8 @@ export default function ManuscriptPreview({
   caret,
   target,
   onMissing,
+  onLinks,
+  busy,
 }: {
   panel: RefObject<HTMLElement | null>;
   position: RefObject<PreviewPosition | null>;
@@ -74,6 +100,8 @@ export default function ManuscriptPreview({
   caret: number;
   target: PreviewTarget | null;
   onMissing: () => void;
+  onLinks: (links: FileLink[]) => void;
+  busy: boolean;
 }) {
   const [page, setPage] = useState<{ doc: Text; target: PreviewTarget | null; at: number; previous: boolean }>();
   const browsing = page?.doc === doc && page.target === target;
@@ -180,7 +208,7 @@ export default function ManuscriptPreview({
       {!deferred.length ? (
         <p className="text-muted-foreground">Write in Source to see your preview here.</p>
       ) : projection ? (
-        projection.body
+        projection.body(onLinks, busy || deferredReading !== reading)
       ) : (
         <p role="status">This Markdown could not be rendered. You can still edit and save its source.</p>
       )}
