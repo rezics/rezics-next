@@ -15,3 +15,5 @@ export { credentialVersion, indexVersion, passwordPage } from './credentials';
 export { Refused } from './sync';
 export { accountRoot, credentialsFor, passwordItem, credentialOrigin, matchesAccount, splitLogin } from './credentials';
 export * from './organization';
+export { categories, itemKinds } from './client';
+export { comparisonCode } from './trusted';
