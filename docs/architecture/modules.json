@@ -1567,7 +1567,9 @@
         "services/kernel/src/semantic/global-context-read.ts",
         "services/kernel/src/semantic/subject-marker.ts",
         "services/kernel/src/semantic/subject-visibility-point.ts",
-        "services/kernel/src/semantic/zone-catalogue-points.ts"
+        "services/kernel/src/semantic/zone-catalogue-points.ts",
+        "services/kernel/src/semantic/book-topics.ts",
+        "services/kernel/src/semantic/related-works.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -1620,6 +1622,8 @@
         "services/kernel/src/semantic/http/subjects.ts",
         "services/kernel/src/semantic/http/withdrawn-proposals.ts",
         "services/kernel/src/semantic/relation-relays.ts",
+        "services/kernel/src/semantic/search-book-cards.ts",
+        "services/kernel/src/semantic/search-subject-enrollment.ts",
         "services/kernel/src/semantic/setup.ts",
         "services/kernel/src/semantic/subject-page-feed.ts",
         "services/kernel/src/semantic/subject-page-publication.ts",
@@ -2075,7 +2079,9 @@
         "services/kernel/src/command/subject-installation.ts",
         "services/kernel/src/command/subject-preparation.ts",
         "services/kernel/src/http/admission-limits.ts",
-        "services/kernel/src/http/job.ts"
+        "services/kernel/src/http/job.ts",
+        "services/kernel/src/http/public-representation.ts",
+        "services/kernel/src/request/post-history-phase.ts"
       ],
       "allowedDependencies": [
         "kernel-inference-provider",
@@ -2158,7 +2164,8 @@
         "services/kernel/src/launcher/routes.ts",
         "services/kernel/src/paths/routes.ts",
         "services/kernel/src/private-files/routes.ts",
-        "services/kernel/src/resource/content-access.ts"
+        "services/kernel/src/resource/content-access.ts",
+        "services/kernel/src/http/listeners.ts"
       ]
     },
     {
