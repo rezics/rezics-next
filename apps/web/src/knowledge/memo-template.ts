@@ -86,17 +86,26 @@ export function checklistBody(heading: string, tasks: TaskPrompt[]) {
   if (list?.length) return stampedBody(heading, list);
 }
 
-export function templateBody(heading: string, fields: Prompt[]) {
-  return stampedBody(
-    heading,
-    fields.map(({ label }) => ({
-      type: 'paragraph',
-      content: [
-        { type: 'text', text: label + ':', marks: [{ type: 'bold' }] },
-        { type: 'text', text: ' ___' },
-      ],
-    })),
-  );
+export function templateBody(heading: string, fields: Prompt[], tasks: readonly string[] = []) {
+  const blocks: DocumentNode[] = fields.map(({ label }) => ({
+    type: 'paragraph',
+    content: [
+      { type: 'text', text: label + ':', marks: [{ type: 'bold' }] },
+      { type: 'text', text: ' ___' },
+    ],
+  }));
+  if (tasks.length) {
+    const rows = tasks.map((label) => ({
+      label,
+      level: undefined,
+      parent: undefined,
+      depth: 0,
+      answer: '',
+      selected: true,
+    }));
+    blocks.push(...promptBlocks(rows, false)!);
+  }
+  return stampedBody(heading, blocks);
 }
 
 function stampedBody(heading: string, blocks: DocumentNode[]) {
