@@ -2873,6 +2873,7 @@
   "cite_merge_resolve": "還有 {count} 個來源需要選擇作者名單。",
   "cite_merge_result": "合併後的書目",
   "cite_merge_summary": "新增引文 {count} 筆 · 變更作者名單 {names} 份",
+  "cite_merge_unavailable": "記錄暫時無法使用。勾選的引文需在匯出前核對。",
   "cite_merge_unchanged": "未選擇任何變更。目前的書目維持不變。",
   "cite_missing": "條目缺少 · {fields}",
   "cite_moved": "已移至第 {position} 位。",

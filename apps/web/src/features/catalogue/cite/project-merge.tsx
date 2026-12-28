@@ -139,7 +139,9 @@ function Preview({
   );
   const start = useRef<HTMLHeadingElement>(null);
   const end = useRef<HTMLHeadingElement>(null);
-  function jump(target: HTMLHeadingElement | null) {
+  const conflictField = useRef<HTMLFieldSetElement>(null);
+  const firstConflict = groups.find((group) => group.conflict && !group.choice)?.id;
+  function jump(target: HTMLElement | null) {
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'start' });
   }
@@ -151,10 +153,11 @@ function Preview({
   return (
     <div className="grid min-w-0 items-start gap-6 text-sm lg:grid-cols-2 lg:gap-10">
       <div className="min-w-0 space-y-2">
-        <h3 ref={start} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold outline-none">
+        <h3 ref={start} tabIndex={-1} className="scroll-mt-44 text-lg font-semibold outline-none">
           {from} · <bdi>{file.name}</bdi>
         </h3>
         <p className="text-muted-foreground">{m.cite_merge_hint({}, o)}</p>
+        {over && <p className="font-medium text-destructive">{m.cite_merge_limit({ limit: maxCitations }, o)}</p>}
         <Button type="button" variant="link" className="ui-control lg:hidden" onClick={() => jump(end.current)}>
           {to} ({rows.length} / {maxCitations})
         </Button>
@@ -170,7 +173,7 @@ function Preview({
                   @{citationKey(id)}
                 </code>
               </p>
-              {!first.source && <p>{m.cite_unavailable({}, o)}</p>}
+              {!first.source && <p>{m.cite_merge_unavailable({}, o)}</p>}
               {kept.length > 0 && (
                 <p className="text-muted-foreground">
                   {m.cite_merge_current({}, o)} ·{' '}
@@ -217,12 +220,16 @@ function Preview({
                 );
               })}
               {conflict && existing ? (
-                <fieldset className="min-w-0">
+                <fieldset
+                  ref={id === firstConflict ? conflictField : undefined}
+                  tabIndex={-1}
+                  className="min-w-0 scroll-mt-24 outline-none"
+                >
                   <legend className="font-medium">{m.cite_merge_authors({}, o)}</legend>
                   <RadioGroup
                     className="gap-1"
                     value={choice ?? ''}
-                    aria-label={m.cite_merge_authors({}, o)}
+                    aria-label={m.cite_merge_authors({}, o) + ' · ' + (first.source?.isbn ?? id)}
                     onValueChange={(value) => {
                       if (value === 'current' || value === 'file') setBylines(new Map(bylines).set(id, value));
                     }}
@@ -302,8 +309,13 @@ function Preview({
           <Button type="button" className="ui-control" disabled={!ready} onClick={() => apply(rows)}>
             {m.cite_merge_apply({}, o)}
           </Button>
-          <Button type="button" className="ui-control" variant="outline" onClick={() => jump(start.current)}>
-            {from}
+          <Button
+            type="button"
+            className="ui-control"
+            variant="outline"
+            onClick={() => jump((!over && conflictField.current) || start.current)}
+          >
+            {m.library_selection_review({}, o)}
           </Button>
           <Button type="button" className="ui-control" variant="ghost" onClick={cancel}>
             {m.action_cancel({}, o)}

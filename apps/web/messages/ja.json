@@ -2873,6 +2873,7 @@
   "cite_merge_resolve": "残り {count} 件の資料について著者一覧を選択してください。",
   "cite_merge_result": "統合後のリスト",
   "cite_merge_summary": "追加する引用 {count} 件 · 変更する著者一覧 {names} 件",
+  "cite_merge_unavailable": "資料の情報を取得できません。選択した引用は書き出す前に確認が必要です。",
   "cite_merge_unchanged": "変更点が選択されていないため、リストは変わりません。",
   "cite_missing": "未記載 · {fields}",
   "cite_moved": "{position}番目に移動しました。",
