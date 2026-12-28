@@ -153,6 +153,25 @@ Retry an interruption there. A missing target requires returning to the citing r
 following a newly disclosed link. Returning to the comparison checks its admitted sources again.
 The trail lives only inside this Research visit and never enters a share, sign-in return or draft.
 
+Choose **Compare citation** in a reading to read [the citing passage](../../../../docs/research/product-visits/papertrail.md).
+Research verifies the exact target again before checking its current version and the immediately
+preceding sources. At the first step these are the distinct selected publications that referred
+to the target. At later steps only the previous publication qualifies. Read up to four referring
+passages per page. Each shows its own attachment and authored role. An unavailable origin leaves
+a gap. The current publication can differ from the cited one.
+
+With space for both selections, **Add both sources** brings the referring attachment and exact
+target back together. If the target is already selected, choose **Add referring source**. If the
+origin is selected, use **Add source** on the target. The paired action rechecks both pins and
+their relationship before adding either. A change of role, attachment or target can prevent the
+addition even when both sources still open separately.
+
+In comparison and review, numbered connections link the selected passages in either direction.
+Read each relationship from the first number to the second. Research derives it from a visible
+reference on that exact attachment to the selected document, revision, digest and block.
+A whole-document reference matches only a whole-document selection. Reopening a public comparison
+recomputes these connections from its admitted readings.
+
 **Check versions and review** checks the current public selection for each admitted document.
 A matching document, revision, publication, source digest and optional block verify the pin.
 For a different version, Research checks the original exact address separately. It offers the

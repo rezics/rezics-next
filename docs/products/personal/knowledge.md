@@ -338,6 +338,15 @@ adding it to your comparison. Follow another reference, then go back to the
 previous list or choose **Add source** to bring just that reading back. Returning
 checks the exact versions again. A missing reference can leave a gap in the argument.
 
+For example, a regional review cites a study reporting a 12% reduction. In the
+study, choose **Compare citation**. Read the review’s passage alongside the
+original result.
+The current publication may give a different figure. With two free places,
+choose **Add both sources** to keep the review and the result it cites. Follow
+**[3] Cites [4]** from either selection to jump to the other. Selecting a different
+passage can remove the connection. To check a newer result on its own, choose
+**Add current passage** instead.
+
 For a paper with a separate correction or retraction notice, add the notice as another
 source. An unavailable paper alone cannot tell you why it disappeared. The comparison
 link includes only the selected public references. Readers check availability again
