@@ -133,6 +133,30 @@ export const Community: Story = {
 };
 
 export const Editor: Story = { name: 'New script in the editor', args: { visit: 'editor' } };
+export const SaveConflict: Story = {
+  name: 'Correct a version after a rejected save',
+  args: { visit: 'saveConflict' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the final comment and choose Save and review. Compare the headers, select Edit @version, enter 1.10.1 and save again. Inspect the new version and return to the original.',
+      },
+    },
+  },
+};
+export const ChangedOriginal: Story = {
+  name: 'Check a replaced original before saving',
+  args: { visit: 'changedOriginal' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the final comment. On the first save the preview replaces the original in memory. Reload the catalogue and compare the descriptions before deciding whether to save a new version or discard the draft.',
+      },
+    },
+  },
+};
 export const Requests: Story = { name: 'Review pending requests', args: { visit: 'requests' } };
 export const SDK: Story = { name: 'Offline SDK reference', args: { visit: 'sdk' } };
 

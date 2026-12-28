@@ -51,6 +51,8 @@ function archiveVersion(version: string, hosts: string[]) {
 const archive = archiveVersion('1.9.0', ['books.example', 'journals.example', 'papers.example']);
 
 const paths = {
+  saveConflict: href('catalogue', archive),
+  changedOriginal: href('catalogue', archive),
   compare: '#installed',
   catalogue: '#catalogue',
   long: href('catalogue', longRelease),
@@ -70,7 +72,14 @@ const paths = {
 };
 type Visit = keyof typeof paths;
 
-function catalogue(visit: Visit) {
+function catalogue(visit: Visit): Catalogue {
+  if (visit === 'saveConflict' || visit === 'changedOriginal') {
+    return {
+      releases: [archive, archiveVersion('1.10.0', ['books.example'])],
+      revision: 'initial',
+      installed: [],
+    };
+  }
   let book: Catalogue = { releases: examples, revision: 'initial', installed: [] };
   if (visit === 'long') return editCatalogue(book, { type: 'save', source: longRelease.source });
   if (visit === 'empty') return book;
@@ -149,6 +158,14 @@ function preview(visit: Visit, record: (message: string) => void): ManagerServic
     protectDraft: () => () => {},
     async command(command) {
       if (command.type === 'edit') {
+        if (visit === 'changedOriginal' && command.edit.type === 'save' && book.revision === 'initial') {
+          const changed = readRelease(archive.source.replace('for archive articles', 'for longer articles'));
+          book = {
+            ...book,
+            revision: 'replaced',
+            releases: book.releases.map((row) => (row === archive ? changed : row)),
+          };
+        }
         if (command.revision !== book.revision) throw new Error('Refresh and review this release again.');
         book = editCatalogue(book, command.edit);
         inbox = inbox.filter((item) => book.installed.some((entry) => entry.channel === item.installation));
