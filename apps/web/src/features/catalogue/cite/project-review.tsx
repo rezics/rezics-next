@@ -111,6 +111,17 @@ function FileChoice({
   );
 }
 
+export function projectCredits(row: Row, locale: Locale) {
+  const o = { locale };
+  return row.authors
+    ?.map((author) =>
+      'literal' in author
+        ? `${m.cite_author_literal({}, o)} · ${author.literal}`
+        : `${m.cite_author_family({}, o)} · ${author.family} / ${m.cite_author_given({}, o)} · ${author.given}`,
+    )
+    .join('\n');
+}
+
 function Review({ before, after, locale, swap }: { before: Copy; after: Copy; locale: Locale; swap: () => void }) {
   const o = { locale };
   const [failed, setFailed] = useState(false);
@@ -139,15 +150,6 @@ function Review({ before, after, locale, swap }: { before: Copy; after: Copy; lo
     before.project.numbered !== after.project.numbered
       ? `${m.editor_preferences_plain({}, o)} · ${numbering(before)} → ${numbering(after)}`
       : '';
-  function credits(row: Row) {
-    return row.authors
-      ?.map((author) =>
-        'literal' in author
-          ? `${m.cite_author_literal({}, o)} · ${author.literal}`
-          : `${m.cite_author_family({}, o)} · ${author.family} / ${m.cite_author_given({}, o)} · ${author.given}`,
-      )
-      .join('\n');
-  }
   const entries = pairs.map(({ before, after, differences }) => {
     const id = (before ?? after)!.id;
     const title = differences.map((key) => labels[key]).join(' · ');
@@ -163,7 +165,7 @@ function Review({ before, after, locale, swap }: { before: Copy; after: Copy; lo
           ]
             .filter(Boolean)
             .join(' · '),
-          names: credits(row),
+          names: projectCredits(row, locale),
         },
     );
     return { id, title, sides, pending: before?.review || after?.review };
