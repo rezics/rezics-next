@@ -7,11 +7,11 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { readCopyDetailCurrent } from '../copies-actions';
 import { copiesAddress, sameCopiesAddress } from '../copies-query';
 import type { CopiesOrigin } from '../copies-page';
-import type { CopyItem } from '../copies-read';
 import { InventoryLoan, useInventoryLoans } from '../copy-inventory-loans';
 import { LibraryTitle } from '../title';
 
-export type Mark = 'here' | 'away' | 'skip';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { outcome, WALK_PAGES, withEntries, type Mark, type Position, type Sheet } from './walk';
 
 function Changed({ origin, id, peers }: { origin: CopiesOrigin; id: string; peers: string[] }) {
   const [location, setLocation] = useState<string>();
@@ -52,34 +52,8 @@ function Changed({ origin, id, peers }: { origin: CopiesOrigin; id: string; peer
   );
 }
 
-type Props = {
-  origin: CopiesOrigin;
-  copies: CopyItem[];
-  marks: Map<string, Mark>;
-  changed: string[];
-  restarted: boolean;
-  next: string | null;
-  review: boolean;
-  toggle(id: string, mark: Mark): void;
-  reviewPage(): void;
-  advance(): void;
-  reset(): void;
-};
-export function Checklist({
-  origin,
-  copies,
-  marks,
-  changed,
-  restarted,
-  next,
-  review,
-  toggle,
-  reviewPage,
-  advance,
-  reset,
-}: Props) {
-  const loans = useInventoryLoans(origin, copies);
-  const labels = {
+function outcomeLabels() {
+  return {
     here: m.library_walk_here(),
     away: m.library_walk_away(),
     skip: m.library_walk_skip(),
@@ -88,34 +62,96 @@ export function Checklist({
     unknown: m.library_walk_unknown(),
     conflict: m.library_walk_conflict(),
   };
+}
+
+export function Tally({ sheet }: { sheet: Sheet }) {
+  const labels = outcomeLabels();
   const counts = { here: 0, away: 0, skip: 0, pending: 0, loan: 0, unknown: 0, conflict: 0 };
+  let total = 0;
+  for (const page of sheet.pages.slice(0, sheet.through + 1)) {
+    for (const entry of page.entries.values()) {
+      counts[entry.outcome]++;
+      total++;
+    }
+  }
+  return (
+    <div role="status" className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm tabular-nums">
+      <strong>
+        {m.library_walk_count()} · {total}
+      </strong>
+      {(Object.keys(counts) as (keyof typeof counts)[]).map(
+        (key) =>
+          counts[key] > 0 && (
+            <span key={key}>
+              {labels[key]} <b>{counts[key]}</b>
+            </span>
+          ),
+      )}
+    </div>
+  );
+}
+
+type Props = {
+  origin: CopiesOrigin;
+  sheet: Sheet;
+  review: boolean;
+  toggle(id: string, mark: Mark): void;
+  move(current: Sheet, position: Position, review: boolean): void;
+  reset(): void;
+};
+
+export function Checklist({ origin, sheet, review, toggle, move, reset }: Props) {
+  const { copies, next, changed, restarted, pages, index, cursor } = sheet;
+  const loans = useInventoryLoans(origin, copies);
+  const labels = outcomeLabels();
   const ids = copies.map((copy) => copy.id);
+  const entries = new Map(pages[index]!.entries);
   const rows = copies.map((copy) => {
-    const mark = marks.get(copy.id);
+    const entry = entries.get(copy.id)!;
     const loan = loans.forCopy(copy.id);
-    const state =
-      loan === undefined
-        ? 'unknown'
-        : loan
-          ? mark === 'here' || loan.direction === 'borrowed'
-            ? 'conflict'
-            : 'loan'
-          : (mark ?? 'pending');
-    counts[state]++;
-    return { copy, mark, loan, state };
+    const state = outcome(entry.mark, loan);
+    entries.set(copy.id, { ...entry, outcome: state });
+    return { copy, loan, mark: entry.mark, state };
   });
+  const current = withEntries(sheet, entries);
+  const canMove = review || !copies.length;
+  const limit = index + 1 === WALK_PAGES;
+  const repeated = !!next && pages.slice(0, index + 1).some((page) => page.cursor === next);
   const controls = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       {!!copies.length && (
-        <Button className="ui-control" onClick={reviewPage}>
+        <Button className="ui-control" onClick={() => move(current, { index, cursor }, !review)}>
           {review ? m.library_walk_resume() : m.library_walk_review()}
         </Button>
       )}
-      {(review || !copies.length) && (
+      {canMove && (
         <>
-          {next && (
-            <Button className="ui-control" variant="outline" onClick={advance}>
-              {m.library_next_page()}
+          <VisitedPageNavigation
+            section={m.library_walk_check()}
+            current={index === 0 ? undefined : cursor}
+            trail={{
+              page: index + 1,
+              prior: pages.slice(0, index).map((part, i) => (i === 0 ? undefined : part.cursor)),
+            }}
+            offered={limit || repeated ? null : next}
+            onSelect={(target, movement) => {
+              const to =
+                movement === 'next'
+                  ? index + 1
+                  : target === undefined
+                    ? 0
+                    : pages.findIndex((part) => part.cursor === target);
+              if (to >= 0)
+                move(current, { index: to, cursor: movement === 'next' ? target : pages[to]!.cursor }, false);
+            }}
+          />
+          {limit && next && !repeated && (
+            <Button
+              className="ui-control"
+              variant="outline"
+              onClick={() => move(current, { index: index + 1, cursor: next }, false)}
+            >
+              {m.library_walk_new_count()}
             </Button>
           )}
           <Button className="ui-control" variant="link" onClick={reset}>
@@ -141,24 +177,19 @@ export function Checklist({
         </div>
       )}
       <div className="space-y-2">
-        {copies.length ? (
-          <div role="status" className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm tabular-nums">
-            <strong>
-              {m.library_walk_page()} · {copies.length}
-            </strong>
-            {(Object.keys(counts) as (keyof typeof counts)[]).map(
-              (key) =>
-                counts[key] > 0 && (
-                  <span key={key}>
-                    {labels[key]} <b>{counts[key]}</b>
-                  </span>
-                ),
-            )}
-          </div>
-        ) : (
-          <p>{m.library_copy_page_empty()}</p>
+        <Tally sheet={current} />
+        <p className="text-sm text-muted-foreground">
+          {m.library_window_number({ page: index + 1 })} ·{' '}
+          {copies.length ? m.library_walk_page() + ' ' + copies.length : m.library_copy_page_empty()}{' '}
+          {next && m.library_walk_more()}
+        </p>
+        {sheet.through < pages.length - 1 && (
+          <p role="status" className="text-sm">
+            {m.library_walk_recheck()}
+          </p>
         )}
-        {next && <p className="text-sm text-muted-foreground">{m.library_walk_more()}</p>}
+        {repeated && <p role="alert">{m.library_walk_stalled()}</p>}
+        {limit && next && !repeated && <p className="text-sm">{m.library_walk_limit({ pages: WALK_PAGES })}</p>}
         {review && <p className="text-sm">{m.library_walk_discard()}</p>}
         {loans.notice}
         {controls}
