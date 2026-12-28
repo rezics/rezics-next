@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, mock, test } from 'bun:test';
 import { mountDiscovery } from './support/discovery-dom';
 import { act } from 'react';
@@ -41,7 +42,7 @@ function page(): DiscoveryPage {
     visibility: 'public',
     revision: 1,
     sourceGeneration: '1',
-    membershipKind: 'curated',
+    ...curatedCollectionFields(),
     memberCount: 12,
     orderEpoch: 7,
     createdAt: '2026-11-01T00:00:00Z',

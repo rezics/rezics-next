@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, test } from 'bun:test';
 import { admitFilter } from '@rezics/filter';
 import { createElement } from 'react';
@@ -267,7 +268,7 @@ test('one members request per filter change and page at 0, 20 and 100 members wi
                 memberCount: size,
                 createdAt: '2026-10-29T00:00:00Z',
                 updatedAt: '2026-10-29T00:00:00Z',
-                membershipKind: 'curated',
+                ...curatedCollectionFields(),
               },
             },
           }),

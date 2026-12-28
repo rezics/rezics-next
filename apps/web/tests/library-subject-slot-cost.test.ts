@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed.ts';
@@ -112,7 +113,7 @@ test('subject library slot stays within its bound as its collections grow', asyn
             collections: Array.from({ length: Math.min(size, limit) }, (_, index) => ({
               id: `mine-${index}`,
               curatorAccountId: 'owner',
-              membershipKind: 'curated',
+              ...curatedCollectionFields(),
               title: `Mine ${index}`,
               description: null,
               visibility: 'private',

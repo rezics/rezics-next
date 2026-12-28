@@ -1,5 +1,5 @@
+import { curatedCollectionFields } from '../fixtures/collection-subject';
 import type { CollectionDesignation, CollectionDesignationChange } from '@rezics/client/collection-designation';
-import type { CollectionCapability } from '@rezics/definitions';
 import { collectionCapabilities } from '../../library/collections/collection-capabilities';
 import { isCatalogueTarget, isCollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
 import recordedThread from '../recorded/thread.json';
@@ -126,16 +126,11 @@ function memberCover(cover: typeof subject.summary.cover): NonNullable<Collectio
   };
 }
 const importedCover = memberCover(subject.summary.cover);
-const baseCollection: Omit<typeof collection.collection, keyof CollectionPresentationData | 'capabilities' | 'type'> &
-  CollectionPresentationData & {
-    membershipKind: 'curated';
-    type: 'rezics:Collection';
-    capabilities: CollectionCapability[];
-  } = {
+const baseCollection: Omit<typeof collection.collection, keyof CollectionPresentationData> &
+  CollectionPresentationData &
+  ReturnType<typeof curatedCollectionFields> = {
   ...clone(collection.collection),
-  type: 'rezics:Collection',
-  subjectOwner: 'library',
-  membershipKind: 'curated',
+  ...curatedCollectionFields(),
   presentationKindSource: 'mixed',
 };
 let editedCollection: typeof baseCollection & CollectionPresentationData & { coverMediaId?: string | null } =

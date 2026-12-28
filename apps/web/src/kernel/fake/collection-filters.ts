@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../fixtures/collection-subject';
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
 
@@ -54,7 +55,7 @@ export const routes: FakeRoute[] = [
       status: 200,
       collection: {
         id: collectionId,
-        membershipKind: 'curated',
+        ...curatedCollectionFields(),
         curatorAccountId: 'story-filter-curator',
         title: 'A filtered reading list',
         description: null,

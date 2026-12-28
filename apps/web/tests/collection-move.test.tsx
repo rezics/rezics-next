@@ -1,3 +1,4 @@
+import { savedCollectionFrom } from '../src/kernel/fixtures/collection-subject';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import * as start from '../.storybook/react-start';
@@ -46,6 +47,7 @@ let nativeRevision = 7,
   destinationIdentity = 'destination',
   emptyCatalogue = false;
 const calls: Request[] = [];
+const saved = savedCollectionFrom(recording.collection);
 const client = createKernelClient('https://kernel.test', {
   fetch: async (input, init) => {
     const call = new Request(input, init);
@@ -63,7 +65,7 @@ const client = createKernelClient('https://kernel.test', {
       return Response.json({
         collections: [
           { ...recording.collection, id: 'source', membershipKind: 'curated' },
-          { ...recording.collection, id: 'dynamic', membershipKind: 'dynamic' },
+          { ...saved, id: 'dynamic' },
         ],
         next: null,
       });
@@ -76,7 +78,7 @@ const client = createKernelClient('https://kernel.test', {
               ? []
               : [
                   { ...recording.collection, id: 'source', membershipKind: 'curated' },
-                  { ...recording.collection, id: 'dynamic', membershipKind: 'dynamic' },
+                  { ...saved, id: 'dynamic' },
                 ],
         next:
           url.searchParams.get('cursor') === 'destinations-page-3'
@@ -104,11 +106,10 @@ const client = createKernelClient('https://kernel.test', {
     }
     return Response.json({
       collection: {
-        ...recording.collection,
+        ...(destinationKind === 'dynamic' ? saved : recording.collection),
         id: destinationIdentity,
         curatorAccountId: 'owner',
         revision: nativeRevision,
-        membershipKind: destinationKind,
       },
     });
   },

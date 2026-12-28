@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import recordedSubject from '../src/kernel/recorded/subject.json';
@@ -38,7 +39,7 @@ function native(initial: unknown[] = members) {
           : {
               collection: {
                 id: 'list',
-                membershipKind: 'curated',
+                ...curatedCollectionFields(),
                 title: 'List',
                 description: null,
                 visibility: 'public',

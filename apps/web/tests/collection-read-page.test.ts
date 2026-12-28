@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, mock, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { defaultCoverRatio } from '@rezics/ui/cover';
@@ -135,7 +136,7 @@ test('Collection read page has real owner actions, readable member rows and comp
         return Response.json({
           collection: {
             id,
-            membershipKind: 'curated',
+            ...curatedCollectionFields(),
             title: 'Read states',
             description: null,
             visibility: 'public',
@@ -227,7 +228,7 @@ test('Members status recovery keeps the addressed Collection, filter and cursor 
           return Response.json({
             collection: {
               id,
-              membershipKind: kind,
+              ...(kind === 'curated' ? curatedCollectionFields() : { membershipKind: kind }),
               title: 'Recovery',
               visibility: 'public',
               revision: 1,
@@ -317,7 +318,7 @@ test('curated filtered reads preserve canonical members and distinguish finite p
         return Response.json({
           collection: {
             id,
-            membershipKind: 'curated',
+            ...curatedCollectionFields(),
             title: 'Filtered',
             description: null,
             curatorAccountId: 'someone-else',
@@ -378,7 +379,7 @@ test('Members recovery retains its Collection, filter and opaque cursor through 
       return Response.json({
         collection: {
           id,
-          membershipKind: 'curated',
+          ...curatedCollectionFields(),
           title: 'Retained shell',
           description: null,
           curatorAccountId: 'owner',

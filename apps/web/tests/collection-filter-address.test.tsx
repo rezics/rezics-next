@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
@@ -129,8 +130,9 @@ test('rejected addresses dispatch no members request for curated or dynamic Coll
         return Response.json({
           collection: {
             id: 'c',
-            membershipKind,
-            builtinKind: 'everything',
+            ...(membershipKind === 'curated'
+              ? curatedCollectionFields()
+              : { membershipKind, builtinKind: 'everything' }),
             title: 'Collection',
             visibility: 'public',
             curatorAccountId: 'owner',

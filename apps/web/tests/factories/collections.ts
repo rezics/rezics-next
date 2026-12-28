@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../../src/kernel/fixtures/collection-subject';
 import type { KernelClient } from '@rezics/client';
 import type { MineCollection } from '../../src/library/collections/directory/mine-collections';
 import type { MineCollectionsViewerPage } from '../../src/library/collections/directory/mine-collections-route';
@@ -22,15 +23,17 @@ export function nativeCollection({
   title = 'Reading collection',
   curatorAccountId = '019a0000-0000-7000-8000-000000000001',
   previewMembers = [previewMember()],
+  capabilities = [],
 }: {
   id?: Collection['id'];
   title?: Collection['title'];
   curatorAccountId?: Collection['curatorAccountId'];
   previewMembers?: PreviewMember[];
+  capabilities?: Collection['capabilities'];
 } = {}): ReadyCollection {
   return {
     id,
-    membershipKind: 'curated',
+    ...curatedCollectionFields(capabilities),
     curatorAccountId,
     title,
     description: null,

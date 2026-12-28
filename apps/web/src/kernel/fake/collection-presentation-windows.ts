@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../fixtures/collection-subject';
 import type { KernelClient } from '@rezics/client';
 import type { ReviewItem } from '../fixtures/collection-showcase';
 import type { FakeRoute } from '../fake-modules';
@@ -57,7 +58,7 @@ function metadata(dataset: CollectionWindowDataset): CollectionDTO {
   const curator = sample ? recorded.collection.curator : fixtureCurator;
   return {
     id: collectionWindowKey(dataset),
-    membershipKind: 'curated',
+    ...curatedCollectionFields(),
     title: fixture.title,
     description: sample
       ? recorded.collection.description

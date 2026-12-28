@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectTrigger, selectValue, chooseSelect } from './support/select';
 import { renderPublicCollection } from '../src/search/public-collection-directory/presentation';
@@ -59,7 +60,7 @@ const card: PublicCollectionSummary['card'] = {
   visibility: 'public',
   revision: 1,
   sourceGeneration: '1',
-  membershipKind: 'curated',
+  ...curatedCollectionFields(),
   memberCount: 3,
   orderEpoch: 1,
   createdAt: '2026-11-01T00:00:00Z',

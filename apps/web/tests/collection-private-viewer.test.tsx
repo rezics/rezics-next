@@ -1,3 +1,4 @@
+import { savedCollectionFrom } from '../src/kernel/fixtures/collection-subject';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, useLayoutEffect, type ComponentProps, type ComponentType } from 'react';
@@ -936,11 +937,11 @@ test('server provenance comes from the actual prepared subject for curated/dynam
         return Response.json(status === 200 ? { members: [], next: null } : { preparing: status === 202 }, { status });
       return Response.json({
         collection: {
-          ...collectionRecording.collection,
+          ...(kind === 'dynamic'
+            ? { ...savedCollectionFrom(collectionRecording.collection), builtinKind: 'everything' }
+            : collectionRecording.collection),
           id: 'server-address',
           curatorAccountId: 'actual-server-viewer',
-          membershipKind: kind,
-          builtinKind: 'everything',
         },
       });
     },

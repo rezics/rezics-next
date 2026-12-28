@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../fixtures/collection-subject';
 import type { SearchText } from '../../../../../packages/search-text/src/index.ts';
 import { isCatalogueTarget, isCollectionTarget } from '@rezics/operations/resource';
 import { exampleSearchLink } from './search-link';
@@ -603,7 +604,7 @@ export function collectionReviewCard(kind: ReviewCollection, members: ReturnType
       label: item.curator.displayName,
       destination: typeof kind === 'number' || kind === 'readingGroup' ? (`/@${item.curator.handle}` as const) : null,
     },
-    membershipKind: 'curated' as const,
+    ...curatedCollectionFields(item.capabilities),
     memberCount: members.length,
     orderEpoch: 1,
     createdAt: item.createdAt,

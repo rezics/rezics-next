@@ -1,3 +1,4 @@
+import { curatedCollectionFields } from '../src/kernel/fixtures/collection-subject';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
@@ -44,7 +45,7 @@ const client = createKernelClient('https://kernel.test', {
             collection: {
               id,
               title: 'Mixed',
-              membershipKind: 'curated',
+              ...curatedCollectionFields(),
               curatorAccountId: 'curator',
               visibility: 'public',
               revision: 1,
