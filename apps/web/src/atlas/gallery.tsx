@@ -14,7 +14,7 @@ import { websiteSignInHref } from '../session/return-target';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { ResourceIdentifier } from '../resource-identifier';
 import { PageHeading, ProductHeading } from '../shell/page-heading';
-import { PickSubject } from '../threads/subject-boards/picker';
+import { PickSubject } from '../threads/subject-boards/pick-subject';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { atlasHref, atlasListHref, atlasNewHref } from './address';
 import { useAtlasSession } from './reader-session';

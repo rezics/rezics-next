@@ -16,7 +16,6 @@ import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { browserPublicOrigin } from '../shell/origin';
 import { Choice } from '../subject/artwork-controls';
-import { actionSize } from '../threads/subject-boards/settings';
 import { inWindow, onTimeline, sheetPath } from './reader-model';
 import { useAtlasSession } from './reader-session';
 import { useAtlasDetail, useAtlasList } from './api';
@@ -402,7 +401,7 @@ function PickerSession({ initial, save, cancel, remove, signedIn }: Picker & { s
               type="button"
               size="sm"
               variant="outline"
-              className={actionSize}
+              className="ui-control-sm"
               onClick={() => {
                 setView(undefined);
                 fail(false);
@@ -417,7 +416,7 @@ function PickerSession({ initial, save, cancel, remove, signedIn }: Picker & { s
               type="button"
               size="sm"
               variant="ghost"
-              className={actionSize + ' ms-auto text-destructive'}
+              className="ui-control-sm ms-auto text-destructive"
               onClick={() => {
                 if (!confirm) ask(true);
                 else if (!remove()) fail(true);
@@ -430,7 +429,7 @@ function PickerSession({ initial, save, cancel, remove, signedIn }: Picker & { s
             type="button"
             size="sm"
             variant="ghost"
-            className={actionSize}
+            className="ui-control-sm"
             onClick={confirm ? () => ask(false) : cancel}
           >
             {m.action_cancel()}

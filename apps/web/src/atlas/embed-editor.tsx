@@ -6,7 +6,6 @@ import type { EditorExtensionControls, EditorExtensionTools } from '@rezics/edit
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { atlasInput } from '../threads/subject-boards/editor-input';
-import { actionSize } from '../threads/subject-boards/settings';
 
 const AtlasPicker = lazy(() => import('./embed-picker').then(({ AtlasPicker }) => ({ default: AtlasPicker })));
 const AtlasEmbed = lazy(() => import('./embed').then(({ AtlasEmbed }) => ({ default: AtlasEmbed })));
@@ -45,7 +44,7 @@ export function AtlasInsert({ tools }: { tools: EditorExtensionTools }) {
       <Button
         type="button"
         size="sm"
-        className={actionSize}
+        className="ui-control-sm"
         variant="ghost"
         aria-haspopup="dialog"
         title={m.atlas_embed_title() + ' · /atlas'}
@@ -72,7 +71,7 @@ export function AtlasEdit({ view, controls }: { view: AtlasReference; controls: 
   return (
     <div className="min-w-0 space-y-2">
       {controls.editable ? (
-        <Button type="button" size="sm" className={actionSize} variant="outline" onClick={() => edit(true)}>
+        <Button type="button" size="sm" className="ui-control-sm" variant="outline" onClick={() => edit(true)}>
           <BookOpenText aria-hidden />
           {m.board_preview_edit({ name: m.atlas_embed_title() })}
         </Button>

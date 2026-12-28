@@ -22,7 +22,7 @@ import { styleChange } from './preview-model';
 import { actionSize, Settings, useBoardUpload } from './settings';
 import { BoardLayout, createBoard } from './layout';
 import { BoardFormats } from './layout-tools';
-import { PickSubject } from './picker';
+import { PickSubject } from './pick-subject';
 import { MapReader } from './map-reader';
 import { MapWorkshop } from './map-workshop';
 import { Workshop, panel } from './workshop';
