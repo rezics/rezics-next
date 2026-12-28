@@ -1,4 +1,4 @@
-import { specialistVisitHash } from '../../features/catalogue/correction-field-address';
+import { specialistVisitAddress } from '../../features/catalogue/specialist-visit-location';
 import { SpecialistVisit } from '../../features/catalogue/specialist-visit';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -8,7 +8,7 @@ import { AddonProfileSession } from '../../features/catalogue/addon-profile-sess
 import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
-import { canonicalRedirect, keepSearch, subjectHref } from '../../subject/subject-href';
+import { canonicalRedirect, subjectHref } from '../../subject/subject-href';
 
 const canonicalAddon = createServerFn({ method: 'GET', strict: false })
   .validator((input: { id: string; slug: string; locale: string; search: string }) => {
@@ -51,14 +51,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/addon')({
     work: typeof input.work === 'string' ? input.work : undefined,
     classificationHandoff: classificationHandoffSearch(input),
   }),
-  loader: ({ params, location }) =>
-    canonicalAddon({
-      data: {
-        ...params,
-        locale: getLocale(),
-        search: keepSearch('', location.searchStr, specialistVisitHash(location.hash)),
-      },
-    }),
+  loader: ({ params, location }) => canonicalAddon({ data: specialistVisitAddress(params, getLocale(), location) }),
   head: () => ({ meta: [{ title: m.addon_title() }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: AddonRoute,
 });
