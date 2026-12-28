@@ -142,6 +142,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
             read: async (_address, request) => ({
               state: 'ready',
               page: {
+                ...(request.scope === 'live' ? { liveHead: { revisionId: revisionA, sha256: 'a'.repeat(64) } } : {}),
                 items:
                   request.revisionId === revisionA
                     ? [

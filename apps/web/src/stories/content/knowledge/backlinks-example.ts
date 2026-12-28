@@ -1,3 +1,4 @@
+import { liveUsesExample } from './live-uses-example';
 import { fromPlainText } from '@rezics/document';
 import { KNOWLEDGE_BACKLINKS_LIMIT } from '../../../knowledge/backlinks-read';
 import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
@@ -73,9 +74,37 @@ export function backlinkExample(
               'Missing notes',
             )
           : first;
-    heads.set(documentId, { ...source, ...draft, sha256: 'c'.repeat(64) });
+    const live = { kind: 'document', documentId: current.documentId } as const;
+    const linked =
+      index === 20
+        ? writeReference(
+            writeReference(
+              draft,
+              {
+                id: 'watch',
+                role: 'uses',
+                target: live,
+                sourceBlockId: body.doc.content![0]!.attrs!.id as string,
+              },
+              'Current signal',
+            ),
+            {
+              id: 'decision',
+              role: 'explains',
+              target: live,
+              sourceBlockId: body.doc.content![1]!.attrs!.id as string,
+            },
+            'Current ending',
+          )
+        : index > 21
+          ? writeReference(draft, { id: 'watch', role: 'uses', target: live }, 'Current signal')
+          : draft;
+    heads.set(documentId, { ...source, ...linked, sha256: 'c'.repeat(64) });
   }
   let moved = false;
+  let liveInterrupted = false;
+  let currentChecks = 0;
+  let liveRevision = current.revisionId;
   let publicInterrupted = false;
   let interrupted = false;
   let receipt: { key: string; documentId: string; revisionId: string } | undefined;
@@ -98,6 +127,24 @@ export function backlinkExample(
     backlinks: {
       readNotebooks: async () => ({ state: 'ready', page: { kind: 'owned', notebooks: [], next: null } }),
       read: async (address, request) => {
+        if (request.scope === 'live') {
+          const head = heads.get(address.documentId)!;
+          const page = { ...head, sha256: head.sha256 ?? 'b'.repeat(64) };
+          if (!request.cursor) {
+            liveRevision = page.revisionId;
+            return liveUsesExample(page, request, [], 'later-live');
+          }
+          if (liveRevision !== page.revisionId) return { state: 'stale', status: 409 };
+          if (!liveInterrupted) {
+            liveInterrupted = true;
+            return { state: 'unavailable' };
+          }
+          return liveUsesExample(
+            page,
+            request,
+            scenes.slice(20).map(({ documentId }) => heads.get(documentId)!),
+          );
+        }
         if (request.cursor === later && !interrupted) {
           interrupted = true;
           return { state: 'unavailable' };
@@ -169,10 +216,21 @@ export function backlinkExample(
         input.notebookId !== current.notebookId
       )
         return operations.inspectReference!(input, expected);
+      if (target.kind === 'document' && liveInterrupted && ++currentChecks === 2) {
+        const newer = {
+          ...current,
+          revisionId: crypto.randomUUID(),
+          sha256: 'e'.repeat(64),
+          title: 'The revised promise',
+          body: knowledgeBody('Three flashes now mark the last departure.'),
+        };
+        heads.set(current.documentId, newer);
+        saved.set(newer.revisionId, newer);
+      }
       const head = target.kind === 'revision' ? saved.get(target.revisionId) : heads.get(target.documentId);
       if (!head) return { state: 'not-found' };
       const { documentId, revisionId, title, body } = head;
-      const sha256 = revisionId === previous.revisionId ? 'a'.repeat(64) : 'b'.repeat(64);
+      const sha256 = head.sha256 ?? (revisionId === previous.revisionId ? 'a'.repeat(64) : 'b'.repeat(64));
       if (target.kind === 'revision' && target.sha256 !== sha256) return { state: 'not-found' };
       return {
         state: 'ready',

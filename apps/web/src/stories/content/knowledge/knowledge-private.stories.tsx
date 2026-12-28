@@ -210,7 +210,9 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
     [scenario],
   );
   const access: KnowledgePrivatePageAccess = useMemo(
-    () => (scenario === 'signed-out' ? { state: 'signed-out' } : session),
+    () => scenario === 'signed-out' ? { state: 'signed-out' }
+      : scenario === 'extract' ? { ...session, history: 'available', backlinks: 'available', compare: 'denied' }
+      : session,
     [scenario],
   );
   const router = useMemo(() => {
