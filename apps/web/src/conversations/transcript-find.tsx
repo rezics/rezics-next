@@ -115,10 +115,16 @@ export function TranscriptFind({ text, turns }: TranscriptFile) {
           (query.length > 256 ? (
             m.knowledge_body_invalid()
           ) : !matches || !excerpt ? (
-            m.editor_workbench_no_matches()
+            matchCase ? (
+              m.conversation_txt_case_empty()
+            ) : (
+              m.editor_workbench_no_matches()
+            )
           ) : (
             <>
-              {m.editor_workbench_match_count({ current: String(index + 1), total: String(matches.length) })}
+              {matches.length === 1
+                ? m.conversation_txt_single()
+                : m.editor_workbench_match_count({ current: String(index + 1), total: String(matches.length) })}
               {' · '}
               {turn < 0
                 ? m.conversation_txt_heading()
