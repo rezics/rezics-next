@@ -150,8 +150,22 @@ Open an opponent to see the pair side by side and read the reasons each
 included answer shared. A shared tier is a tie. Passes, unfinished choices,
 missing and ambiguous entries supply no preference. **Differences
 only** finds pairs where the answers disagree, including a tie against a
-preference. Choose **Sources** to uncheck or remove a file. **View comparison**
-returns to the same pair. Closing Challenge clears the comparison.
+preference. **Sources** lets you uncheck an answer without freeing its file slot.
+Choose **View comparison** to return to the same pair. Closing Challenge clears
+the comparison.
+
+#### Replace one answer
+
+In **Sources**, open **More actions** (•••) beside the numbered file and choose
+**Replace**. Pick one revised file. This works even with 16 files. Check the source
+number and compare **Current** with **New file**. The review shows changes to
+positions, passes and shared reasons for choices on your board. Entries match by
+name and Subject ID. If the wrong choice changed, select **Cancel**.
+
+For example, if answer #3 now passes on C, check that only C changed, then
+choose **Replace #3**. The number and checkmark stay as they were. An invalid file
+or a duplicate of another source leaves the original in place. **View comparison**
+returns to your pair. Use **More actions** → **Remove** to free a slot.
 
 ### Find a place in a long ranking
 
