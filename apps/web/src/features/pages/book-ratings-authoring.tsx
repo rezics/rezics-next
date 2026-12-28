@@ -11,6 +11,7 @@ import {
   RatingsRecoveryContext,
 } from './subject-ratings-view';
 import { RatingControlContext } from './rating-control-context';
+import { BookPrivacyRatingContext } from '../../library/subject-entry-state-review/rating';
 
 export const SubjectRatingContext = createContext<ReactNode>(null);
 
@@ -30,15 +31,32 @@ export function BookRatingProvider({
   const preview = useContext(RatingsPreviewContext);
   const control = useContext(RatingControlContext);
   const recover = useContext(RatingsRecoveryContext);
-  const surface = (editor: ReactNode) => (
-    <SubjectRatingContext.Provider value={editor}>{children}</SubjectRatingContext.Provider>
-  );
   const personal = control?.subjectId === subjectId && control.locale === locale ? control : undefined;
+  const surface = (editor: ReactNode, overall?: number) => (
+    <SubjectRatingContext.Provider value={editor}>
+      <BookPrivacyRatingContext.Provider
+        value={
+          subjectType === 'schema:Book' && editor && personal?.binding && personal.session === 'signed-in'
+            ? {
+                subjectId,
+                subjectType,
+                locale,
+                editor,
+                // The bound control withholds overall while a save is unresolved.
+                audience: overall !== undefined && personal.own?.kind === 'ready' ? personal.own.audience : undefined,
+              }
+            : null
+        }
+      >
+        {children}
+      </BookPrivacyRatingContext.Provider>
+    </SubjectRatingContext.Provider>
+  );
   const data = preview === undefined ? native : preview;
   // A host without a rating source has no request to wait for. Explicit failures still render.
   if (data === undefined || ratingTargetGrain(subjectType) !== 'work') return surface(null);
   const question = data ? ('figures' in data ? suppliedRatingSources(data) : data).question : undefined;
-  const render = (rating: ReactNode) => {
+  const render = (rating: ReactNode, overall?: number) => {
     const editor = rating ?? (
       <p className="text-center text-sm text-muted-foreground wrap-anywhere" role="status">
         {question?.kind === 'idle'
@@ -61,7 +79,7 @@ export function BookRatingProvider({
       ) : (
         editor
       );
-    return surface(content);
+    return surface(content, overall);
   };
   if (!personal) return render(null);
   return (

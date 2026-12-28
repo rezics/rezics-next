@@ -25,7 +25,7 @@ type Props = {
   canCreate: boolean;
   canChangeShelf: boolean;
   defaultAudience: RecordAudience;
-  feedback?: (id: string) => ReactNode;
+  feedback?: (target: Pick<ProgressSessionCore, 'subjectId' | 'versionSubjectId' | 'versionSubject'>) => ReactNode;
   onResult: (result: { busy: boolean; attempted: boolean; retry?: boolean; entry?: SubjectSlotEntry }) => void;
 };
 
@@ -218,8 +218,11 @@ export function ReadingReview({
         )}
         <div className="flex flex-wrap gap-x-5 gap-y-1">
           {result.sessionId && (
-            <a className={link} href={`/${locale}/library/progress/${encodeURIComponent(result.sessionId)}`}>
-              {m.library_journal_edit_entry()}
+            <a
+              className={link}
+              href={`/${locale}/library/progress/${encodeURIComponent(result.sessionId)}#reading-journal`}
+            >
+              {m.reading_finish_correct()}
             </a>
           )}
           {success ? (
@@ -237,7 +240,13 @@ export function ReadingReview({
             </a>
           )}
         </div>
-        {success && !retry && feedback?.(proposal.reading.versionSubjectId ?? subjectId)}
+        {success &&
+          !retry &&
+          feedback?.({
+            subjectId: proposal.reading.subjectId,
+            versionSubjectId: proposal.reading.versionSubjectId ?? null,
+            versionSubject: proposal.versionSubject,
+          })}
       </>
     );
   }

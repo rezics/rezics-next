@@ -1,11 +1,10 @@
 import { useLayoutEffect, useState, type ComponentProps } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../../paraglide/messages.js';
 import { useLibraryWorkspaceAdmission } from '../../application';
-import { ReadingFeedbackAction } from '../../reading-signals/action';
 import { useRecordDefault } from '../../record-audience';
 import type { SubjectReference } from '../../subject-ref';
+import { ReadingFeedbackTarget } from './feedback';
 import { readingPort } from './port';
 import { ReadingReview } from './review';
 
@@ -70,16 +69,7 @@ export default function ReadingDialog({
         if (session && !result.busy && live())
           void client.invalidateQueries({ queryKey: ['private-occurrence-journal', viewer, credential, session.id] });
       }}
-      feedback={(subjectId) => (
-        <ReadingFeedbackAction
-          subjectId={subjectId}
-          title={
-            subjectId === subject.id
-              ? subject.label
-              : [subject.label, m.content_edition_id(), shortenIdentifier(subjectId)].join(' · ')
-          }
-        />
-      )}
+      feedback={(target) => <ReadingFeedbackTarget {...target} subject={subject} />}
     />
   );
 }

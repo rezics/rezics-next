@@ -40,7 +40,11 @@ export function initialDraft(selection: Selection, shelf: Shelf | null, defaultA
 }
 
 type DatedReading = ReadingFinishInput & { journal: { finishDate: ProgressSessionJournalDate } };
-export type Proposal = { reading: DatedReading; shelf?: SubjectLibraryMutation };
+export type Proposal = {
+  reading: DatedReading;
+  versionSubject: ProgressSessionCore['versionSubject'];
+  shelf?: SubjectLibraryMutation;
+};
 export type Issue = 'date' | 'score' | 'reflection' | 'shelf';
 
 export function propose(subjectId: string, selection: Selection, shelf: Shelf | null, draft: Draft): Proposal | Issue {
@@ -64,11 +68,13 @@ export function propose(subjectId: string, selection: Selection, shelf: Shelf | 
     keys: { start: crypto.randomUUID(), complete: crypto.randomUUID(), journal: crypto.randomUUID() },
     journal,
   };
+  // Retain the selected summary for the receipt only. The command still carries just the session's exact IDs.
+  const proposal = { reading, versionSubject: row?.versionSubject ?? null };
   const entry = shelf?.entry;
-  if (!draft.state || (entry?.state === draft.state && entry.audience === draft.audience)) return { reading };
+  if (!draft.state || (entry?.state === draft.state && entry.audience === draft.audience)) return proposal;
   if (!shelf?.stateOptions?.some((choice) => choice.id === draft.state)) return 'shelf';
   return {
-    reading,
+    ...proposal,
     shelf: {
       subjectId,
       action: 'save',

@@ -7,7 +7,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { RecordAudienceField, audienceLabel, type RecordAudience } from '../../record-audience';
-import { displayLibraryTitle } from '../../title';
+import { LibraryTitle } from '../../title';
 import { ProgressChoice } from '../progress/progress-actions';
 import { progressRecord } from '../progress/progress-label';
 import type { ProgressSessionCore } from '../progress/progress-reads';
@@ -16,7 +16,7 @@ import { initialDraft, propose, today, type Issue, type Proposal, type Selection
 
 export function SessionIdentity({ session }: { session: ProgressSessionCore }) {
   const locale = getLocale();
-  const edition = session.versionSubject;
+  const version = session.versionSubject;
   const started = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(session.startedAt),
   );
@@ -28,10 +28,13 @@ export function SessionIdentity({ session }: { session: ProgressSessionCore }) {
       </p>
       {session.versionSubjectId && (
         <div className="flex flex-wrap items-center gap-1">
-          {edition?.id === session.versionSubjectId
-            ? displayLibraryTitle(edition.label, locale).text
-            : m.library_subject_unavailable()}
-          <ResourceIdentifier value={session.versionSubjectId} label={m.content_edition_id()} />
+          <span className="text-muted-foreground">{m.library_diary_version_subject()} · </span>
+          {version?.id === session.versionSubjectId ? (
+            <LibraryTitle label={version.label} locale={locale} />
+          ) : (
+            m.library_diary_version_unavailable()
+          )}
+          <ResourceIdentifier value={session.versionSubjectId} label={m.library_diary_version_subject()} />
         </div>
       )}
       <div className="flex items-center gap-1 text-muted-foreground">
