@@ -1,8 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
 import { ChevronDown } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useId, useMemo, useRef, useState } from 'react';
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { PageLink } from '../pages/shared';
@@ -16,6 +16,7 @@ const countClass =
 
 type Props = {
   page: SourcesPageData;
+  visible: boolean;
   visit: object;
   locale: Locale;
   link: PageLink;
@@ -23,7 +24,7 @@ type Props = {
   onInspect: (value: CoveredValue, triggerId: string) => void;
 };
 
-export function SubjectSourcesCoverage({ page, visit, locale, link, index, onInspect }: Props) {
+export function SubjectSourcesCoverage({ page, visible, visit, locale, link, index, onInspect }: Props) {
   const prefix = useId();
   const o = { locale };
   const number = new Intl.NumberFormat(locale).format;
@@ -31,11 +32,12 @@ export function SubjectSourcesCoverage({ page, visit, locale, link, index, onIns
   const coverage = useMemo(() => citationCoverage(page.fields, index.numbers), [page.fields, index.numbers]);
   const { entries, uncited, total, limited } = coverage;
   const [expanded, setExpanded] = useState<{ visit: object; group: number; only: boolean }>();
+  const returning = useRef<string | undefined>(undefined);
   const selected = expanded?.visit === visit ? expanded : undefined;
   if (!total) return <p role="status">{m.sources_coverage_unavailable({}, o)}</p>;
-  function values(rows: CoveredValue[], group: number) {
+  function values(rows: CoveredValue[], group: number, triggerId: string) {
     return (
-      <ul id={prefix + '-values'} className="min-w-0 divide-y divide-border border-s-2 border-border ps-3">
+      <ul className="min-w-0 divide-y divide-border border-s-2 border-border ps-3">
         {rows.map((value) => {
           const { field, fact, references } = value;
           const id = `${prefix}-${group}-${value.fieldIndex}-${value.factIndex}`;
@@ -60,7 +62,10 @@ export function SubjectSourcesCoverage({ page, visit, locale, link, index, onIns
                 variant="link"
                 aria-describedby={id}
                 className="ui-control scroll-mt-56 scroll-mb-24 px-0"
-                onClick={(event) => onInspect(value, event.currentTarget.id)}
+                onClick={(event) => {
+                  returning.current = event.currentTarget.id;
+                  onInspect(value, triggerId);
+                }}
               >
                 {m.sources_view_fact({}, o)}
               </Button>
@@ -70,8 +75,10 @@ export function SubjectSourcesCoverage({ page, visit, locale, link, index, onIns
       </ul>
     );
   }
-  function toggle(group: number, count: number, label: string, all?: number) {
-    const only = all !== undefined;
+  function toggle(group: number, rows: CoveredValue[], label: string, soleCount?: number) {
+    const only = soleCount !== undefined;
+    const count = soleCount ?? rows.length;
+    const triggerId = prefix + '-' + group + (only ? '-only' : '-all');
     const open = selected?.group === group && selected.only === only;
     const text = (
       <span className="min-w-0 text-balance">
@@ -79,25 +86,46 @@ export function SubjectSourcesCoverage({ page, visit, locale, link, index, onIns
         {number(count)}
       </span>
     );
-    if (count === 0 || count === all) return <span className="text-muted-foreground">{text}</span>;
+    if (count === 0 || (only && count === rows.length)) return <span className="text-muted-foreground">{text}</span>;
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        className="ui-control scroll-mt-28 scroll-mb-24 gap-1 px-2 tabular-nums"
-        aria-label={label + ' · ' + number(count)}
-        aria-controls={open ? prefix + '-values' : undefined}
-        aria-describedby={group ? prefix + '-ref-' + group : undefined}
-        aria-expanded={open}
-        onClick={(event) => {
-          const doc = event.currentTarget.ownerDocument;
-          flushSync(() => setExpanded(open ? undefined : { visit, group, only }));
-          if (!open) doc.getElementById(prefix + '-values')?.firstElementChild?.scrollIntoView?.({ block: 'nearest' });
+      <Popover
+        open={open && visible}
+        onOpenChange={(next) => {
+          if (!visible) return;
+          if (next) {
+            returning.current = undefined;
+            setExpanded({ visit, group, only });
+          } else if (open) setExpanded(undefined);
         }}
       >
-        {text}
-        <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : ''} />
-      </Button>
+        <PopoverTrigger
+          id={triggerId}
+          aria-label={label + ' · ' + number(count)}
+          aria-describedby={group ? prefix + '-ref-' + group : undefined}
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-control scroll-mt-28 scroll-mb-24 gap-1 px-2 tabular-nums"
+            />
+          }
+        >
+          {text}
+          <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : ''} />
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          className="max-h-[min(60dvh,var(--available-height))] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain wrap-anywhere"
+          initialFocus={() => (returning.current ? (document.getElementById(returning.current) ?? true) : true)}
+          finalFocus={() => visible}
+        >
+          <PopoverTitle>
+            {group !== 0 && <bdi>[{number(group)}] </bdi>}
+            {label} · {number(count)}
+          </PopoverTitle>
+          {open && values(only ? rows.filter((row) => row.references.length === 1) : rows, group, triggerId)}
+        </PopoverContent>
+      </Popover>
     );
   }
   const valuesLabel = m.sources_coverage_values({}, o);
@@ -108,12 +136,7 @@ export function SubjectSourcesCoverage({ page, visit, locale, link, index, onIns
         {m.sources_coverage_cited({ cited: number(total - uncited.length), total: number(total) }, o)}
       </h2>
       {limited && <p role="status">{m.sources_coverage_limit({}, o)}</p>}
-      {uncited.length > 0 && (
-        <div>
-          {toggle(0, uncited.length, m.wikievidence_none({}, o))}
-          {selected?.group === 0 && values(uncited, 0)}
-        </div>
-      )}
+      {uncited.length > 0 && <div>{toggle(0, uncited, m.wikievidence_none({}, o))}</div>}
       {entries.length > 0 && (
         <>
           <Table
@@ -147,21 +170,11 @@ export function SubjectSourcesCoverage({ page, visit, locale, link, index, onIns
                       {referencePresentation(index.rows[entry.number - 1]!.parts, reading).heading}
                     </div>
                   </TableHead>
-                  <TableCell className={countClass}>{toggle(entry.number, entry.values.length, valuesLabel)}</TableCell>
+                  <TableCell className={countClass}>{toggle(entry.number, entry.values, valuesLabel)}</TableCell>
                   <TableCell className={countClass}>
-                    {toggle(entry.number, entry.only, onlyLabel, entry.values.length)}
+                    {toggle(entry.number, entry.values, onlyLabel, entry.only)}
                   </TableCell>
                 </TableRow>
-                {selected?.group === entry.number && (
-                  <TableRow className="@max-lg/reader:block">
-                    <TableCell colSpan={3} className="px-1 py-2 whitespace-normal @max-lg/reader:block">
-                      {values(
-                        selected.only ? entry.values.filter((row) => row.references.length === 1) : entry.values,
-                        entry.number,
-                      )}
-                    </TableCell>
-                  </TableRow>
-                )}
               </TableBody>
             ))}
           </Table>

@@ -1,7 +1,7 @@
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { CreateReviewEdit, CreateTermsReview, type EditCreateTerm } from './create-terms-review';
@@ -64,7 +64,7 @@ export function LiteraryCreateReview({
           label={`${m.literary_review_open({}, o)} · ${m.literary_review_type({}, o)}`}
           edit={() => onJump('create-type')}
         />
-        <NativeDisclosure label={m.catalogue_creation_technical_details({}, o)}>
+        <ResourceDetails locale={locale} label={m.catalogue_creation_technical_details({}, o)}>
           <p lang={typeLabel.lang ?? undefined}>{typeLabel.text}</p>
           <p>
             <code className="break-all">{item.type}</code>
@@ -73,7 +73,7 @@ export function LiteraryCreateReview({
             {m.literary_review_type_language({}, o)}{' '}
             <span lang={typeLabel.lang ?? undefined}>{typeLabel.lang || locale}</span>
           </p>
-        </NativeDisclosure>
+        </ResourceDetails>
       </div>
       <CreateTermsReview
         terms={item}

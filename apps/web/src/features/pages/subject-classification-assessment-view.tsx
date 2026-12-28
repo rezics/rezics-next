@@ -1,4 +1,5 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ChevronDown } from 'lucide-react';
 import { IdentifierDetail } from '../../resource-identifier';
 import {
   ClassificationAnswer,
@@ -596,7 +597,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
             type="button"
             size="sm"
             variant={expanded ? 'secondary' : 'ghost'}
-            className="ui-control-sm max-w-[45%] shrink-0 text-sm whitespace-normal wrap-anywhere"
+            className="ui-control-sm w-full justify-start gap-2 px-0 text-start text-sm whitespace-normal wrap-anywhere"
             aria-expanded={expanded}
             aria-controls={expanded ? id : undefined}
             aria-label={`${name} · ${label}`}
@@ -614,6 +615,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
             }}
           >
             {name}
+            <ChevronDown aria-hidden className={expanded ? 'rotate-180' : ''} />
           </Button>
         ),
         detail: expanded && (
@@ -752,7 +754,7 @@ function SubjectClassificationRows(
           );
           return (
             controls && (
-              <li key={statement.id} className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 py-1">
+              <li key={statement.id} className="grid min-w-0 gap-1 py-1">
                 <span className="min-w-0 wrap-anywhere">{name}</span>
                 {controls.trigger}
                 {controls.detail}

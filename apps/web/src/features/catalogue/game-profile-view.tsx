@@ -1,6 +1,6 @@
 import { IdentifierDetail } from '../../resource-identifier';
 import { ArrowLeft } from 'lucide-react';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { AnchoredDisclosure } from '../anchored-disclosure';
 import { FactRows } from '../pages/fact-rows';
 import { CurrentFacts, CurrentFactRow, CurrentAssertion } from './current-facts';
 import { AssertionName, StatementChoice } from './assertion-reading';
@@ -664,19 +664,22 @@ function GameCorrection({
             )}
           </WorkIdentity>
           {visit?.source && (
-            <div ref={returnRow} className={workSectionTarget + ' flex flex-wrap items-center gap-x-4 gap-y-1 text-sm'}>
+            <div
+              ref={returnRow}
+              className={workSectionTarget + ' relative flex flex-wrap items-center gap-x-4 gap-y-1 text-sm'}
+            >
               <a className={workLink} href={selectedReturnHref} onClick={correctionReturn}>
                 <ArrowLeft className="me-1 size-4 rtl:rotate-180" aria-hidden />
                 {m.game_visit_return({}, o)}
               </a>
-              <NativeDisclosure label={m.provider_scope_context({}, o)} className="text-muted-foreground open:w-full">
+              <AnchoredDisclosure label={m.provider_scope_context({}, o)} className="text-muted-foreground">
                 <dl className="space-y-2 py-2">
                   <IdentifierDetail label={m.context_title({}, o)} value={visit.context} locale={locale} />
                   {visit.realm && (
                     <IdentifierDetail label={m.realm_resource_label({}, o)} value={visit.realm} locale={locale} />
                   )}
                 </dl>
-              </NativeDisclosure>
+              </AnchoredDisclosure>
             </div>
           )}
 
@@ -836,7 +839,7 @@ function GameCorrection({
                               const active = selected?.property === property && selectedStatement?.id === statement.id;
                               return (
                                 <Button
-                                  className={gameActionClass + ' max-w-full whitespace-normal'}
+                                  className={gameActionClass + ' w-full justify-start whitespace-normal'}
                                   type="button"
                                   variant={active ? 'default' : 'outline'}
                                   size="sm"

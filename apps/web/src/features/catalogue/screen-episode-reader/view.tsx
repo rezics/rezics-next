@@ -393,8 +393,8 @@ export function ScreenEpisodeList({
                             />
                           </div>
                         ) : null}
-                        <div className="flex min-w-0 max-w-full flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-                          <div className="min-w-0 flex-1 basis-36 space-y-1">
+                        <div className="grid min-w-0 flex-1 gap-1">
+                          <div className="min-w-0 space-y-1">
                             {(!seasonShelf || entry.position !== undefined) && (
                               <p className="flex flex-wrap items-baseline gap-x-1 text-sm text-muted-foreground">
                                 {entry.position && wholeScreenNumber.test(entry.position) ? (
@@ -440,7 +440,7 @@ export function ScreenEpisodeList({
                               variant="ghost"
                               size="sm"
                               type="button"
-                              className="ui-control-sm relative z-10 text-sm text-primary"
+                              className="ui-control-sm relative z-10 w-full justify-start px-0 text-start text-sm text-primary"
                               aria-expanded={expanded}
                               {...(expanded
                                 ? { 'aria-controls': `screen-episode-evidence-${entry.membershipId}` }

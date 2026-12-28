@@ -105,7 +105,7 @@ function ContentRow({
     (group === 'edition' || group === 'bundle') && release.types[summary.type]?.properties.includes(includedProperty);
   const body = (
     <div className="min-w-0">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4">
+      <div className="grid min-w-0">
         <a
           ref={ref}
           href={href}
@@ -130,7 +130,7 @@ function ContentRow({
           <Button
             variant="ghost"
             type="button"
-            className="min-h-11 px-1 text-sm"
+            className="min-h-11 w-full justify-start px-1 text-sm"
             aria-expanded={open}
             aria-label={m.game_included({}, o) + ' · ' + label.value}
             onClick={() => setOpen(!open)}

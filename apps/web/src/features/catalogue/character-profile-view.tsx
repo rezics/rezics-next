@@ -397,7 +397,7 @@ function CharacterProfileLive({
         </a>
       )}
       {current && (
-        <div ref={reloadResult} hidden={!currentRead} tabIndex={-1} className="space-y-4">
+        <div ref={reloadResult} hidden={!currentRead} tabIndex={-1} className="relative space-y-4">
           {currentRead && character && (
             <WorkSections
               compact

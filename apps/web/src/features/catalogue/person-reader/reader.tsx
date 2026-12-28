@@ -181,16 +181,22 @@ function PersonFacts(reading: Reading) {
           {m.person_identity_conflicting({}, o)}
         </p>
       )}
-      {biography && <div className="min-w-0 max-w-prose">{renderGroup(biography)}</div>}
-      {!!(professions.length || essentialFields.length) && (
-        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-5 gap-y-3 lg:grid-cols-3">
-          {professions.map(renderGroup)}
-          {essentialFields.map((field) => (
-            <PeopleFactField key={field.id} field={field} reading={reading} />
-          ))}
-        </div>
-      )}
-      <ProfileFactDetails reading={reading}>
+      <ProfileFactDetails
+        reading={reading}
+        primary={
+          <>
+            {biography && <div className="min-w-0 max-w-prose">{renderGroup(biography)}</div>}
+            {!!(professions.length || essentialFields.length) && (
+              <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-5 gap-y-3 lg:grid-cols-3">
+                {professions.map(renderGroup)}
+                {essentialFields.map((field) => (
+                  <PeopleFactField key={field.id} field={field} reading={reading} />
+                ))}
+              </div>
+            )}
+          </>
+        }
+      >
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium">
           <ProfileDetailsLink locale={locale} />
           {!lead && (

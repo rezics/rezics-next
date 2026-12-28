@@ -1288,14 +1288,14 @@ function ReleaseFidelityLive({
                               )}
                             </div>
                             {occurrence && target?.kind === 'release' && (
-                              <ListRowControl className="min-w-0 max-w-full">
+                              <ListRowControl className="min-w-0 w-full">
                                 <Button
                                   data-release-inspect=""
                                   aria-describedby={`${labelId}-title ${labelId}`}
                                   aria-expanded={isSelected}
                                   type="button"
                                   variant="outline"
-                                  className={actionClass}
+                                  className={actionClass + ' w-full justify-start'}
                                   disabled={!!draft}
                                   aria-current={isSelected ? 'true' : undefined}
                                   onClick={(event) => (isSelected ? clearSelection() : inspect(row, event))}

@@ -3,7 +3,7 @@ import { pickText } from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import type { ReactNode } from 'react';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { AnchoredDisclosure } from '../anchored-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { SubjectTermsEntry } from './subject-terms-entry';
@@ -67,7 +67,7 @@ export function WorkIdentity({
           <SubjectTermsEntry id={subject.id} label={title.text} locale={locale} className={workLink} />
         </CorrectionSubject>
       </section>
-      <div className="flex flex-wrap items-center gap-x-3">
+      <div className="relative flex flex-wrap items-center gap-x-3">
         <nav
           aria-label={m.facts_other_editors({}, o)}
           className="flex min-w-0 flex-wrap items-center gap-x-5 text-sm [&_a]:h-auto [&_a]:min-h-11 md:pointer-fine:[&_a]:min-h-8 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere"
@@ -75,9 +75,9 @@ export function WorkIdentity({
           {children}
         </nav>
         {actions}
-        <NativeDisclosure label={m.rw_works_scope({}, o)} className="open:w-full">
+        <AnchoredDisclosure label={m.rw_works_scope({}, o)}>
           <div className="max-w-prose space-y-2 text-muted-foreground">{help}</div>
-        </NativeDisclosure>
+        </AnchoredDisclosure>
       </div>
     </header>
   );

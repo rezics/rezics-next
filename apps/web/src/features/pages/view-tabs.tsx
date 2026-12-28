@@ -86,7 +86,10 @@ function destination(
       >
         {placement === 'facts' ? <span className="min-w-0">{labels.names[view]}</span> : labels.names[view]}
         {count && (
-          <span data-slot="count" className="text-xs leading-none text-muted-foreground tabular-nums">
+          <span
+            data-slot="count"
+            className="shrink-0 text-xs leading-none whitespace-nowrap text-muted-foreground tabular-nums"
+          >
             {formatCount(count, locale)}
           </span>
         )}

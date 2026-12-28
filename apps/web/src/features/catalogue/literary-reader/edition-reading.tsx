@@ -48,7 +48,7 @@ export function EditionReadingOptions({
       <Button
         type="button"
         variant="secondary"
-        className="ui-control-sm max-w-full justify-self-start whitespace-normal"
+        className="ui-control-sm w-full justify-start whitespace-normal"
         ref={trigger}
         aria-expanded={open}
         aria-controls={panel}
@@ -58,7 +58,7 @@ export function EditionReadingOptions({
         {m.literary_edition_reading({}, { locale: reading.locale })}
         <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
       </Button>
-      <div id={panel} hidden={!open} className="min-w-0 space-y-2 sm:col-span-2">
+      <div id={panel} hidden={!open} className="min-w-0 space-y-2">
         {open && (
           <>
             <EditionIdentity id={details} scope={identity} locale={reading.locale} />

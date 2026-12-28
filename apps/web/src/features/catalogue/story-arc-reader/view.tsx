@@ -474,9 +474,9 @@ function ArcWindow({
                     summary;
                   const content = (
                     <div data-arc-statement={row.statementId} className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-                      <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+                      <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3">
                         {summary && image && (
-                          <span className="row-span-2 pt-1 sm:row-span-1 sm:pt-0">
+                          <span className="row-span-2 pt-1">
                             <Cover
                               subject={{ id: summary.id, title: summary.label?.value ?? '', types: [summary.type] }}
                               cover={image}
@@ -511,8 +511,8 @@ function ArcWindow({
                         </div>
                         <div
                           className={cn(
-                            '-ms-3 flex flex-wrap gap-1 sm:ms-auto sm:max-w-72 sm:justify-end',
-                            image ? 'col-start-2 sm:col-start-3' : 'col-span-2 sm:col-span-1 sm:col-start-3',
+                            'grid min-w-0 gap-1 [&>*]:justify-start [&>*]:px-0',
+                            image ? 'col-start-2' : 'col-span-2',
                           )}
                         >
                           {chapters && (

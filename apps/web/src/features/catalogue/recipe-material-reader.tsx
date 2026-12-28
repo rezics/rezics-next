@@ -85,15 +85,10 @@ export function RecipeMaterialReader({
   return (
     <div className="min-w-0 space-y-2">
       {!shopping && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {state !== 'closed' && (
-            <h3 className="scroll-my-24 font-semibold" tabIndex={-1} ref={heading}>
-              {m.recipe_ingredients_heading({}, o)}
-            </h3>
-          )}
+        <div className="grid min-w-0 gap-2">
           <Button
             type="button"
-            className="ui-control h-auto max-w-full whitespace-normal"
+            className="ui-control h-auto w-full justify-start whitespace-normal"
             variant={state === 'closed' ? 'outline' : 'ghost'}
             aria-expanded={state !== 'closed'}
             ref={trigger}
@@ -101,6 +96,11 @@ export function RecipeMaterialReader({
           >
             {state === 'closed' ? m.recipe_materials_check({}, o) : m.candidate_cancel({}, o)}
           </Button>
+          {state !== 'closed' && (
+            <h3 className="scroll-my-24 font-semibold" tabIndex={-1} ref={heading}>
+              {m.recipe_ingredients_heading({}, o)}
+            </h3>
+          )}
         </div>
       )}
       <div hidden={state !== 'closed'}>{children}</div>

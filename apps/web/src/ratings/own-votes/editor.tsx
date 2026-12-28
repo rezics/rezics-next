@@ -138,6 +138,47 @@ export function OwnVoteEditor({
         <p role="status">{m.library_my_ratings_read_only()}</p>
       ) : null}
 
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <ResourceDetails label={m.library_my_ratings_original_key()} locale={locale} className="text-sm">
+          <dl className="space-y-3" data-slot="own-vote-original-pair">
+            <IdentifierDetail label={m.home_card_kind_subject()} value={entry.targetId} locale={locale} />
+            <IdentifierDetail label={m.rating_population_source_question()} value={entry.questionId} locale={locale} />
+            {entry.question.realmId && (
+              <IdentifierDetail label={m.realm_resource_label()} value={entry.question.realmId} locale={locale} />
+            )}
+          </dl>
+          {!editing || !editable || recovering ? (
+            <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p>
+          ) : null}
+          {comparison ? <p className="text-sm tabular-nums">{comparison}</p> : null}
+        </ResourceDetails>
+        {canClear && !recovering ? (
+          <Button
+            ref={clear}
+            aria-describedby={describedBy}
+            className="ui-control"
+            variant="outline"
+            disabled={locked || busy || editing}
+            onClick={() => setConfirmingClear(true)}
+          >
+            {m.library_my_ratings_clear()}
+          </Button>
+        ) : null}
+      </div>
+      {editable && !recovering ? (
+        <Button
+          aria-describedby={describedBy}
+          ref={edit}
+          data-own-vote-edit=""
+          variant="outline"
+          className="ui-control w-full justify-start"
+          aria-expanded={editing}
+          disabled={locked || busy || editing}
+          onClick={() => onEdit(entry.own)}
+        >
+          {m.library_my_ratings_edit()}
+        </Button>
+      ) : null}
       {feedback?.kind === 'conflict' ? (
         <div className="space-y-2">
           <p role="status">{m.rating_conflict_notice()}</p>
@@ -228,33 +269,7 @@ export function OwnVoteEditor({
             </p>
           ) : null}
         </form>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {editable ? (
-            <Button
-              aria-describedby={describedBy}
-              ref={edit}
-              className="ui-control"
-              disabled={locked || busy}
-              onClick={() => onEdit(entry.own)}
-            >
-              {m.library_my_ratings_edit()}
-            </Button>
-          ) : null}
-          {canClear ? (
-            <Button
-              ref={clear}
-              aria-describedby={describedBy}
-              className="ui-control"
-              variant="outline"
-              disabled={locked || busy}
-              onClick={() => setConfirmingClear(true)}
-            >
-              {m.library_my_ratings_clear()}
-            </Button>
-          ) : null}
-        </div>
-      )}
+      ) : null}
 
       {feedback &&
       feedback.kind !== 'uncertain' &&
@@ -285,19 +300,6 @@ export function OwnVoteEditor({
           {m.library_my_ratings_review_original()}
         </Button>
       ) : null}
-      <ResourceDetails label={m.library_my_ratings_original_key()} locale={locale} className="text-sm">
-        <dl className="space-y-3" data-slot="own-vote-original-pair">
-          <IdentifierDetail label={m.home_card_kind_subject()} value={entry.targetId} locale={locale} />
-          <IdentifierDetail label={m.rating_population_source_question()} value={entry.questionId} locale={locale} />
-          {entry.question.realmId && (
-            <IdentifierDetail label={m.realm_resource_label()} value={entry.question.realmId} locale={locale} />
-          )}
-        </dl>
-        {!editing || !editable || recovering ? (
-          <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p>
-        ) : null}
-        {comparison ? <p className="text-sm tabular-nums">{comparison}</p> : null}
-      </ResourceDetails>
 
       <AlertDialog open={confirmingClear && canClear} onOpenChange={setConfirmingClear}>
         <AlertDialogContent initialFocus={cancelClear} className="max-h-[90dvh] overflow-y-auto">

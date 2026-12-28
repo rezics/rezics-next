@@ -1113,7 +1113,7 @@ function LiteraryCorrection({
         {session === 'signed-in' && privateRead?.current && (
           <>
             {visible && current && privateFields && subject && (
-              <div className="flex min-w-0 flex-wrap items-start gap-x-6 border-y border-border">
+              <div className="relative grid min-w-0 border-y border-border divide-y divide-border">
                 <WorkSections
                   compact
                   title={title.text || m.subject_value_unlabelled({}, o)}

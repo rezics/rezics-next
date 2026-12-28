@@ -303,16 +303,17 @@ async function openJoinedDestinations(context: { canvasElement: HTMLElement }) {
   await userEvent.type(title, 'The garden in winter');
   const change = writer.getByRole('button', { name: m.thread_review_change_place() });
   await userEvent.click(change);
-  const picker = within(await writer.findByRole('region', { name: m.thread_review_choose_realm() }));
+  const overlay = within(context.canvasElement.ownerDocument.body);
+  const picker = within(await overlay.findByRole('region', { name: m.thread_review_choose_realm() }));
   await picker.findByRole('button', { name: memberships.items[0]!.name });
-  return { writer, picker, title, change };
+  return { writer, picker, title, change, overlay };
 }
 
 export const KnownJoinedRealm: Story = {
   beforeEach: prepareJoinedDestinations,
   render: () => <BookReview />,
   play: async (context) => {
-    const { writer, picker, title, change } = await openJoinedDestinations(context);
+    const { writer, picker, title, change, overlay } = await openJoinedDestinations(context);
     const input = picker.getByRole('textbox', { name: m.realm_picker_input() });
     await userEvent.click(input);
     await userEvent.paste(publicClub.realm.realmId);
@@ -325,15 +326,16 @@ export const KnownJoinedRealm: Story = {
     const choose = await picker.findByRole('button', { name: m.home_realm_select() });
     await expect(choose).toHaveAccessibleDescription(expect.stringContaining(chamberRealm.title));
     await userEvent.click(choose);
-    await expect(await writer.findByRole('button', { name: m.thread_review_copy_continue() })).toBeEnabled();
-    await userEvent.click(writer.getByRole('button', { name: m.thread_authoring_stay() }));
-    await expect(change).toHaveFocus();
+    await expect(await overlay.findByRole('button', { name: m.thread_review_copy_continue() })).toBeEnabled();
+    await userEvent.click(overlay.getByRole('button', { name: m.thread_authoring_stay() }));
+    await waitFor(() => expect(change).toHaveFocus());
     await expect(title).toHaveValue('The garden in winter');
+    const publish = writer.getByRole('button', { name: m.thread_review_publish() });
     await userEvent.click(change);
-    const reopened = await writer.findByRole('textbox', { name: m.realm_picker_input() });
+    const reopened = await overlay.findByRole('textbox', { name: m.realm_picker_input() });
     await userEvent.type(reopened, `r/${circleAddress}{Enter}`);
-    await expect(await writer.findByRole('button', { name: m.home_realm_select() })).toBeEnabled();
-    await expect(writer.getByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
+    await expect(await overlay.findByRole('button', { name: m.home_realm_select() })).toBeEnabled();
+    await expect(publish).toBeDisabled();
   },
 };
 
@@ -426,19 +428,22 @@ export const ChangeDestination: Story = {
     const canvas = within(context.canvasElement);
     await userEvent.click(await canvas.findByRole('link', { name: m.subject_book_review_write() }));
     const { writer, title, body } = await ratedDraft(context);
+    const overlay = within(context.canvasElement.ownerDocument.body);
+    const publish = writer.getByRole('button', { name: m.thread_review_publish() });
+    const includeRating = writer.getByRole('checkbox', { name: m.review_rating_include() });
     const change = writer.getByRole('button', { name: m.thread_review_change_place() });
     await userEvent.click(change);
-    await userEvent.click(await writer.findByRole('button', { name: memberships.items[0]!.name }));
-    await expect(await writer.findByText(m.thread_review_blocked())).toBeVisible();
+    await userEvent.click(await overlay.findByRole('button', { name: memberships.items[0]!.name }));
+    await expect(await overlay.findByText(m.thread_review_blocked())).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await expect(change).toHaveFocus();
+    await waitFor(() => expect(change).toHaveFocus());
     await expect(title).toHaveValue('The last chapter');
     await expect(body).toHaveTextContent('A quiet ending.');
     await userEvent.click(change);
-    await userEvent.click(await writer.findByRole('button', { name: chamberRealm.title }));
-    await expect(await writer.findByRole('button', { name: m.thread_review_copy_continue() })).toBeEnabled();
-    await expect(writer.getByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
-    await expect(writer.getByRole('checkbox', { name: m.review_rating_include() })).toBeChecked();
+    await userEvent.click(await overlay.findByRole('button', { name: chamberRealm.title }));
+    await expect(await overlay.findByRole('button', { name: m.thread_review_copy_continue() })).toBeEnabled();
+    await expect(publish).toBeDisabled();
+    await expect(includeRating).toBeChecked();
   },
 };
 

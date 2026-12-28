@@ -163,20 +163,10 @@ function IdentifierVisitReader({
       data-slot="identifier-current-visit"
       className="mx-auto w-full min-w-0 max-w-4xl border-b border-border px-4 py-3 [overflow-wrap:anywhere] sm:px-6"
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        {opened && (
-          <h2
-            ref={heading}
-            id={headingId}
-            tabIndex={-1}
-            className="min-w-0 scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {m.identifiers_public_heading({}, o)}
-          </h2>
-        )}
+      <div className="grid min-w-0 gap-1">
         <Button
           variant="ghost"
-          className={visitControl}
+          className={visitControl + ' w-full'}
           type="button"
           aria-controls={panelId}
           aria-expanded={opened}
@@ -192,6 +182,16 @@ function IdentifierVisitReader({
           {opened ? m.catalogue_file_inspection_close({}, o) : m.identifiers_inspect_open({}, o)}
         </Button>
       </div>
+      {opened && (
+        <h2
+          ref={heading}
+          id={headingId}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {m.identifiers_public_heading({}, o)}
+        </h2>
+      )}
       <div hidden={!opened} id={panelId}>
         {opened && (
           <div className="min-w-0 space-y-3 py-2">

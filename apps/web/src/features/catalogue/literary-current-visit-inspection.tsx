@@ -283,7 +283,7 @@ export function LiteraryCurrentAssertionInspection({
       amount && occurrences.get(name) === 1 ? name : name + ' · ' + m.facts_selected_value({ number: index + 1 }, o),
   }));
   return (
-    <details open={!!visit} data-literary-assertion-inspection="" className="min-w-0 open:w-full open:pb-3">
+    <details open={!!visit} data-literary-assertion-inspection="" className="min-w-0 open:pb-3">
       <NativeDisclosureSummary className="flex min-h-8 w-fit items-center text-sm font-medium">
         {m.literary_visit_sources({}, o)}
       </NativeDisclosureSummary>

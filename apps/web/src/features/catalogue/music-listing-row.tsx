@@ -154,25 +154,25 @@ export function MusicListingRow({
               </div>
             </div>
           </div>
-          <div className="flex items-center justify-end gap-1">
-            <PlayRecording occurrence={row.statementId} />
-            <Button
-              type="button"
-              ref={opener}
-              data-slot={kind === 'album' ? 'album-track-inspect' : 'music-release-inspect'}
-              variant={expanded ? 'secondary' : 'ghost'}
-              className="ui-control min-w-10 justify-self-start gap-1 px-1 text-start text-sm text-muted-foreground sm:justify-self-end sm:px-2"
-              disabled={busy}
-              aria-label={`${expanded ? m.music_listing_hide({}, o) : inspect} · ${identity} · ${title}`}
-              aria-expanded={expanded}
-              aria-controls={expanded ? inspectionId : undefined}
-              onClick={(event) => (expanded ? onClose(event.currentTarget) : onInspect(event))}
-            >
-              <span className="hidden sm:inline">{expanded ? m.music_listing_hide({}, o) : inspect}</span>
-              <ChevronDown aria-hidden="true" className={expanded ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
-            </Button>
-          </div>
+
+          <PlayRecording occurrence={row.statementId} />
         </div>
+        <Button
+          type="button"
+          ref={opener}
+          data-slot={kind === 'album' ? 'album-track-inspect' : 'music-release-inspect'}
+          variant={expanded ? 'secondary' : 'ghost'}
+          className="ui-control w-full justify-start gap-1 px-0 text-start text-sm text-muted-foreground"
+          disabled={busy}
+          aria-label={`${expanded ? m.music_listing_hide({}, o) : inspect} · ${identity} · ${title}`}
+          aria-expanded={expanded}
+          aria-controls={expanded ? inspectionId : undefined}
+          onClick={(event) => (expanded ? onClose(event.currentTarget) : onInspect(event))}
+        >
+          <span>{expanded ? m.music_listing_hide({}, o) : inspect}</span>
+          <ChevronDown aria-hidden="true" className={expanded ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
+        </Button>
+
         {children}
       </ContentItemFrame>
     </MusicFact>
