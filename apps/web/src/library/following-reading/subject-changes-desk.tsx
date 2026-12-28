@@ -3,7 +3,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { ChevronDown, ExternalLink, History } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { loadSubjectChanges } from '../../features/catalogue/subject-changes-actions';
+import { loadRecentSubjectChanges } from '../../features/catalogue/recent-subject-changes';
 import { m } from '../../paraglide/messages.js';
 import { followedEntryLinks } from './destinations';
 import type { FollowingRow } from './presentation';
@@ -111,8 +111,8 @@ function SelectedHistory({ rows, locale, reader, credential }: DeskProps) {
     const current = () => mounted.current && requests.get(id) === request && credential() === csrf;
     setResults((values) => new Map(values).set(id, { state: 'reading' }));
     try {
-      const result = await loadSubjectChanges({
-        data: { id, locale, expectedReader: reader, cursor: undefined, session: undefined },
+      const result = await loadRecentSubjectChanges({
+        data: { id, locale, expectedReader: reader },
         headers: { 'X-CSRF-Token': csrf },
         signal: request.signal,
       });

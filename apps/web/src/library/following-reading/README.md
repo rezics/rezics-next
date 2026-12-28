@@ -131,10 +131,10 @@ checks and offers a retry for that entry. A sparse or empty page triggers no ref
 
 Closing the panel, replacing the Following window or its active rows, leaving the page or losing reader or
 operation admission retires the selection, checks, requests and results. Nothing enters persistent storage,
-the URL or browser history. Each explicit batch starts at most four existing Subject history list calls.
-Each call includes the public Subject read, a native page of at most twenty revision summaries, definition
-labels and viewer advice. The panel retains at most twelve revision links and no history tokens, details,
-editorial advice or candidate bodies. Full history and its permissions stay with the Subject reader.
+the URL or browser history. Each explicit batch starts at most four signed-in reads. Each pairs the public Subject
+with [its three latest revisions](../../features/catalogue/recent-subject-changes.ts) under the original reader.
+Only the revision numbers, kinds and public destination reach the panel. It retains at most twelve links.
+Full history and its permissions stay with the Subject reader.
 
 ## Inspecting followed entries
 

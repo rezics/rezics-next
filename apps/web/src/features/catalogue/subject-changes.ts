@@ -10,6 +10,7 @@ import type { SourceDefinitions } from './source-explanation';
 import { sourceFact, type SourceFact } from './source-fields';
 import { publicSourceStatements } from './source-statements';
 import { matchesValueRevision } from './value-explanation';
+import { readRevisionWindow } from './subject-revision-window';
 import {
   changesFailure,
   problemCode,
@@ -218,64 +219,46 @@ export async function readSubjectChanges(
       ...(options.authorization ? { authorization: options.authorization } : {}),
       ...(options.session ? { 'rezics-session-token': options.session } : {}),
     };
-    const [current, revisions, definitions] = await Promise.all([
-      // Navigation returns to the actual PUBLIC reading, with no privileged fallback.
-      client.subjects({ id }).get({
-        fetch: { redirect: 'manual', cache: 'no-store' },
-        ...(options.session ? { headers: { 'rezics-session-token': options.session } } : {}),
-      }),
-      client
-        .subjects({ id })
-        .revisions.get({
-          query: { limit: 20, ...(options.cursor !== undefined ? { cursor: options.cursor } : {}) },
-          headers,
-          fetch: { cache: 'no-store', redirect: 'manual' },
-        })
-        .catch(() => null),
+    const [window, definitions] = await Promise.all([
+      readRevisionWindow(client, id, headers, 20, options.cursor),
       options.definitions?.catch(() => undefined),
     ]);
-    if (current.status !== 200 || !current.data) {
-      const failure = changesFailure(current.status, current.error?.value);
-      return {
-        ...failure,
-        ...(['missing', 'denied'].includes(failure.kind) ? { scope: 'subject' as const } : {}),
-      };
-    }
-    if (current.data.subject.id !== id) return { kind: 'unavailable', scope: 'subject' };
+    if (window.kind !== 'ready') return window;
+    const { current, revisions } = window;
     const currentActions = await client.viewerActions
       .post(
         {
           resources: [
             { type: 'semantic.context', id: candidateContext },
-            { type: current.data.subject.type, id },
+            { type: current.subject.type, id },
           ],
         },
         { headers, fetch: { cache: 'no-store', redirect: 'manual' } },
       )
       .catch(() => null);
-    const currentOperations = currentOperationsRead(currentActions, id, current.data.subject.type);
+    const currentOperations = currentOperationsRead(currentActions, id, current.subject.type);
     if (!revisions) return { kind: 'unavailable', currentOperations };
     if (revisions.status !== 200 || !revisions.data)
       return { ...changesFailure(revisions.status, revisions.error?.value), currentOperations };
-    const title = pageText(current.data.subject.labels, locale, originalLanguage(current.data.subject));
+    const title = pageText(current.subject.labels, locale, originalLanguage(current.subject));
     const session = tokenOf(revisions.headers, options.session);
     return {
       kind: 'ready',
       page: {
         id,
         title,
-        type: current.data.subject.type,
-        edition: editionCorrectionFacts(current.data, locale),
+        type: current.subject.type,
+        edition: editionCorrectionFacts(current, locale),
         summary:
-          current.data.summary?.id === id
+          current.summary?.id === id
             ? {
                 id,
-                type: current.data.subject.type,
-                ...(current.data.summary.types ? { types: current.data.summary.types } : {}),
-                cover: current.data.summary.cover ?? null,
+                type: current.subject.type,
+                ...(current.summary.types ? { types: current.summary.types } : {}),
+                cover: current.summary.cover ?? null,
               }
             : null,
-        typeLabel: pageText(definitions?.types[current.data.subject.type]?.labels, locale),
+        typeLabel: pageText(definitions?.types[current.subject.type]?.labels, locale),
         href: subjectHref({ id, label: title.text }, locale).href,
         // No provenance or release identifiers are serialized into the private page model.
         revisions: revisions.data.revisions.map((row) => {

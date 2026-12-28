@@ -3848,6 +3848,7 @@
         "apps/web/src/features/catalogue/publication-languages.ts",
         "apps/web/src/features/catalogue/value-link.ts",
         "apps/web/src/features/catalogue/subject-changes-link.tsx",
+        "apps/web/src/features/catalogue/recent-subject-changes.ts",
         "apps/web/src/features/catalogue/wiki-citation.tsx",
         "apps/web/src/features/catalogue/value-evidence.ts",
         "apps/web/src/features/catalogue/work-franchise-reading/navigation.ts",
