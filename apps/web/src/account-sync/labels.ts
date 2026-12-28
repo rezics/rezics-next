@@ -4,16 +4,16 @@ import type { Locale } from '../paraglide/runtime.js';
 // The order here follows the installed profiles. A scope label is always present when several
 // independent choices (for example, notes and study cards) appear on the same screen.
 const areas: Record<Locale, string> = {
-  en: 'Reading orders|Chapter marks|Study deck|Passage notes|Comparison notes|Research projects|Read letters|Shortcuts|Saved boards|Club readings|Quotation bookmarks|Starred letters|Benchmark sheets|Ending guides',
+  en: 'Reading orders|Chapter marks|Study deck|Passage notes|Comparison notes|Research projects|Read letters|Shortcuts|Saved boards|Club readings|Quotation bookmarks|Starred letters|Benchmark sheets|Ending guides|Reader display|Opening scenarios',
   'zh-Hant':
-    '閱讀順序|章節已讀標記|學習卡片|段落筆記|對照筆記|研究專案|已讀文章|常用捷徑|已存排行|共讀準備|引文書籤|星號文章|評測比較表|結局攻略',
+    '閱讀順序|章節已讀標記|學習卡片|段落筆記|對照筆記|研究專案|已讀文章|常用捷徑|已存排行|共讀準備|引文書籤|星號文章|評測比較表|結局攻略|閱讀排版|場次試算',
   'zh-Hans':
-    '阅读顺序|章节已读标记|学习卡片|段落笔记|对照笔记|研究项目|已读文章|常用快捷方式|已存排行|共读准备|引文书签|星标文章|评测比较表|结局攻略',
-  ja: '読む順序|既読の章|学習カード|段落メモ|比較メモ|研究プロジェクト|既読の記事|ショートカット|保存した順位|読書会の準備|引用のしおり|スター付き記事|評価シート|エンディング攻略',
-  ko: '읽기 순서|읽은 장|학습 카드|문단 메모|비교 메모|연구 프로젝트|읽은 글|바로가기|저장한 순위|독서 모임|인용 북마크|별표 글|평가표|엔딩 가이드',
-  de: 'Lesereihenfolgen|Gelesene Kapitel|Lernkarten|Textnotizen|Vergleichsnotizen|Forschungsprojekte|Gelesene Beiträge|Kurzbefehle|Ranglisten|Lesekreis|Zitatlesezeichen|Markierte Beiträge|Bewertungen|Spielenden',
-  fr: 'Ordres de lecture|Chapitres lus|Cartes de révision|Notes de passage|Notes de comparaison|Projets de recherche|Articles lus|Raccourcis|Classements|Club de lecture|Signets de citation|Articles favoris|Fiches de mesure|Guides des fins',
-  es: 'Orden de lectura|Capítulos leídos|Tarjetas de estudio|Notas de pasajes|Notas de comparación|Proyectos de investigación|Artículos leídos|Atajos|Clasificaciones|Club de lectura|Citas guardadas|Artículos favoritos|Evaluaciones|Guías de finales',
+    '阅读顺序|章节已读标记|学习卡片|段落笔记|对照笔记|研究项目|已读文章|常用快捷方式|已存排行|共读准备|引文书签|星标文章|评测比较表|结局攻略|阅读排版|场次试算',
+  ja: '読む順序|既読の章|学習カード|段落メモ|比較メモ|研究プロジェクト|既読の記事|ショートカット|保存した順位|読書会の準備|引用のしおり|スター付き記事|評価シート|エンディング攻略|読書の表示設定|開催シミュレーション',
+  ko: '읽기 순서|읽은 장|학습 카드|문단 메모|비교 메모|연구 프로젝트|읽은 글|바로가기|저장한 순위|독서 모임|인용 북마크|별표 글|평가표|엔딩 가이드|읽기 화면 설정|개최 시뮬레이션',
+  de: 'Lesereihenfolgen|Gelesene Kapitel|Lernkarten|Textnotizen|Vergleichsnotizen|Forschungsprojekte|Gelesene Beiträge|Kurzbefehle|Ranglisten|Lesekreis|Zitatlesezeichen|Markierte Beiträge|Bewertungen|Spielenden|Leseansicht|Veranstaltungsszenarien',
+  fr: 'Ordres de lecture|Chapitres lus|Cartes de révision|Notes de passage|Notes de comparaison|Projets de recherche|Articles lus|Raccourcis|Classements|Club de lecture|Signets de citation|Articles favoris|Fiches de mesure|Guides des fins|Affichage de lecture|Scénarios de séances',
+  es: 'Orden de lectura|Capítulos leídos|Tarjetas de estudio|Notas de pasajes|Notas de comparación|Proyectos de investigación|Artículos leídos|Atajos|Clasificaciones|Club de lectura|Citas guardadas|Artículos favoritos|Evaluaciones|Guías de finales|Vista de lectura|Escenarios de sesiones',
 };
 type Words = [
   string,

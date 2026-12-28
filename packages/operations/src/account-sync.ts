@@ -14,6 +14,8 @@ export const syncAreas = [
   'issue-stars',
   'benchmarks',
   'ending-guides',
+  'reader-display',
+  'opening-scenarios',
 ] as const;
 export type SyncArea = (typeof syncAreas)[number];
 export const syncLimits = {
