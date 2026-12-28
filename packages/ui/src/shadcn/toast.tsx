@@ -7,8 +7,6 @@ import { cn } from "cn"
 import { Button } from "@rezics/ui/shadcn/button"
 import { XIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-import { Toaster, ToastPortal, ToastProvider, ToastViewport, toast } from "@rezics/ui/toaster"
-
 function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
   return (
     <ToastPrimitive.Root
@@ -182,17 +180,12 @@ const createToastManager = ToastPrimitive.createToastManager
 const useToastManager = ToastPrimitive.useToastManager
 
 export {
-  Toaster,
   Toast,
   ToastAction,
   ToastClose,
   ToastContent,
   ToastDescription,
-  ToastPortal,
-  ToastProvider,
   ToastTitle,
-  ToastViewport,
   createToastManager,
-  toast,
   useToastManager,
 }

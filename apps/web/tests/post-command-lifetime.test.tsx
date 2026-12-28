@@ -71,7 +71,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
-  const { Toaster } = await import('@rezics/ui/shadcn/toast');
+  const { Toaster } = await import('@rezics/ui/toaster');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { sessionQuery } = await import('../src/session/query');

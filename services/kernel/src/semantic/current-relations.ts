@@ -10,7 +10,7 @@ import readKeyedRelationCandidates from './current-relations-compact.sql';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { hiddenCandidateKeys, slotView } from './slots.ts';
 import slotsReadHidden from './slots-read-hidden.sql';
-import { readsPrivateStatements, statementAudience } from './statement-disclosure.ts';
+import { readsPrivateStatements, statementAudience } from './statement-reader.ts';
 import type { FactRow } from './item.ts';
 import readLinkRedirects from './read-link-redirects.sql';
 import globalLinkPreviews from './subject-global-link-previews.sql';

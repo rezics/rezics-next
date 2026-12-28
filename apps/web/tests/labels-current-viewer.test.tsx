@@ -217,7 +217,7 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
     const menu = await import('@rezics/ui/menu');
     const dialogs = await import('@rezics/ui/shadcn/dialog');
     const inputs = await import('@rezics/ui/shadcn/input');
-    const notifications = await import('@rezics/ui/shadcn/toast');
+    const notifications = await import('@rezics/ui/toaster');
     const { undoToast } = await import('@rezics/ui/undo-toast');
     const actions = await import('../src/library/labels-actions');
     const { m } = await import('../src/paraglide/messages.js');

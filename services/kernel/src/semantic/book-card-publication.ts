@@ -1,22 +1,19 @@
 import { memoizedValue } from '../memoized.ts';
 import { isDeepStrictEqual } from 'node:util';
 import {
-  ANONYMOUS_SUBJECT_OBSERVATION_LIMIT,
   anonymousSubjectObservationSql,
   anonymousSubjectRead,
   type AnonymousSubjectDecision,
   type AnonymousSubjectReadObservation,
 } from '../access/anonymous-subject-read.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
-import { readFencesInSnapshot, type SourceFenceTuple } from '../content/source-fences.ts';
-import type { AccessClient, ReadDecisionEligibility, ReadDecisions } from '../request/access.ts';
-import { checkBookCardCoversInSnapshot, nativeContentLifecycle } from './adapters/content-lifecycle.ts';
+import type { AccessClient } from '../request/access.ts';
 import { nativeSubjectReadingApplication } from './adapters/subject-reading.ts';
+import { summaryKeys, type BookSummaryPublicationInputs } from './book-summary-publication-basis.ts';
 import {
-  prepareBookSummaryClosingInputs,
-  summaryKeys,
-  type BookSummaryClosingObservation,
-  type BookSummaryPublicationInputs,
+  bookCardPublicationVariant,
+  prepareSummaryClose,
+  type BookCardLookahead,
 } from './book-summary-publication-inputs.ts';
 import type {
   CopyWorkListPresentationDependencies,
@@ -24,10 +21,7 @@ import type {
   CopyWorkSearchEvidencePort,
 } from './copy-work-reader-port.ts';
 import { prepareSubjectReadDecisions } from './eligibility.ts';
-import { chooseLabel } from './language.ts';
-import { fenceKey } from './fences.ts';
 import {
-  bookListPublicationView,
   captureBookListPublications,
   openPublishedBookListPage,
   prepareBookListPublication,
@@ -37,13 +31,10 @@ import {
   type BookListPublicationResult,
 } from './list-presentation.ts';
 import { withReadTransaction } from './read.ts';
-import {
-  canBatchSummaryDecisions,
-  prepareSummaryDecisions,
-  sameBookSummarySelections,
-  type SubjectSummaryBatchAuthorizer,
-} from './subject-reading-application.ts';
+import { canBatchSummaryDecisions, prepareSummaryDecisions } from './subject-reading-application.ts';
 import type { SubjectSummary, SummaryCoverState } from './summaries.ts';
+
+export { bookCardPublicationVariant, preparePublishedBookSummary } from './book-summary-publication-inputs.ts';
 
 export type BookCardPublication = Readonly<{
   format: 1;
@@ -85,15 +76,6 @@ export function encodeBookCardPublicationBundle(
     (originalMappingGuard && bounded(serializedBookListBasis(withoutGuard))) ??
     (observation.factProof && bounded(serializedBookListBasis(withoutGuard, false)))
   );
-}
-
-export function bookCardPublicationVariant(
-  original: string,
-  basis: BookListPublicationBasis,
-  variant: BookCardVariant,
-): BookCardPublication {
-  const { result, ...display } = variant;
-  return { ...display, format: 1, original, list: bookListPublicationView(basis, display.languages, result) };
 }
 
 const bookMembershipSql = `SELECT s.subject_id::text AS id
@@ -157,215 +139,6 @@ export async function prepareBookCardMembership(
     });
     return accept(rows.length);
   };
-}
-
-type BookCardLookahead = Readonly<{ id: string; changed(): never }>;
-
-type PublishedBookSummary = Pick<BookCardPublication, 'original' | 'languages' | 'summary' | 'summaryInputs'>;
-
-async function prepareSummaryClose(
-  deps: CopyWorkListPresentationDependencies,
-  cards: readonly PublishedBookSummary[],
-  {
-    lookahead,
-    retainedSummary,
-    onStaleCover,
-    detailLabels,
-    prepared,
-  }: {
-    lookahead?: BookCardLookahead | undefined;
-    retainedSummary?: SubjectSummaryBatchAuthorizer;
-    detailLabels?: Record<string, string> | null | undefined;
-    onStaleCover?: ((original: string) => void) | undefined;
-    prepared?: Promise<ReadDecisions>;
-  } = {},
-) {
-  const cover = nativeContentLifecycle();
-  const ids = [
-    ...new Set(
-      cards.flatMap(({ original, summaryInputs }) =>
-        summaryInputs.edition ? [original, summaryInputs.edition] : [original],
-      ),
-    ),
-  ];
-  const subjectHomes = new Map(summaryKeys(ids).map(({ id, partition_no }) => [id, partition_no]));
-  const representatives = summaryKeys(
-    cards.filter(({ summaryInputs }) => summaryInputs.representatives !== null).map(({ original }) => original),
-  );
-  const media = [...new Set(cards.flatMap(({ summaryInputs }) => (summaryInputs.media ? [summaryInputs.media] : [])))];
-  const tuples = new Map<string, SourceFenceTuple>();
-  const sources = new Map<string, boolean | null>();
-  function observeSource(source: Omit<SourceFenceTuple, 'route'>, allowed: boolean) {
-    const tuple = { ...source, route: cover.importedTupleRoute(deps.routeKey, source.source, source.external_id) };
-    const key = fenceKey(tuple);
-    tuples.set(key, tuple);
-    // Two packets can have observed the same tuple on opposite sides of a takedown.
-    sources.set(key, sources.has(key) && sources.get(key) !== allowed ? null : allowed);
-  }
-  for (const {
-    summaryInputs: { reference, sourceAllowed, descriptionSources },
-  } of cards) {
-    if (reference) observeSource(reference.source, sourceAllowed);
-    if (descriptionSources) {
-      const withheld = new Set(descriptionSources.withheld);
-      for (const [language, source] of Object.entries(descriptionSources.sources))
-        observeSource(source, !withheld.has(language));
-    }
-  }
-  const partitions = [
-    ...new Set(cards.flatMap(({ summaryInputs }) => summaryInputs.basis.homes.map(({ partition }) => partition))),
-  ];
-  const decide = retainedSummary ?? (await prepareSummaryDecisions(deps, prepared));
-  const readIds = [...new Set(lookahead ? [...ids, lookahead.id] : ids)];
-  const readKeys = summaryKeys(readIds);
-  const load = prepareBookSummaryClosingInputs(partitions, readKeys, representatives, lookahead?.id);
-  const native =
-    prepared &&
-    !retainedSummary &&
-    media.length === 0 &&
-    tuples.size === 0 &&
-    readIds.length <= ANONYMOUS_SUBJECT_OBSERVATION_LIMIT
-      ? anonymousSubjectRead(await prepared)
-      : undefined;
-  const close = async (
-    client: AccessClient,
-    observedInputs: BookSummaryClosingObservation,
-    observedDecide?: AnonymousSubjectDecision,
-  ) => {
-    const { basis: current, visible, lookaheadReady, selected } = observedInputs;
-    const eligibility: ReadDecisionEligibility = async (_client, requested) =>
-      Object.fromEntries(requested.map((id) => [id, visible.has(id)]));
-    const decideVisible = () => observedDecide?.(readIds, visible) ?? decide(client, readIds, eligibility);
-    // Summary and lookahead use the same related-read formula on this snapshot.
-    // Keep membership loss distinct from a stale display that can be rebuilt.
-    let allowed: ReadonlyMap<string, boolean> | undefined;
-    if (lookahead) {
-      if (!lookaheadReady) lookahead.changed();
-      allowed = await decideVisible();
-      requireAccessDeadline(deps.deadline);
-      if (allowed.get(lookahead.id) !== true) lookahead.changed();
-    }
-    if (!current) return false;
-    const homes = new Map(current.homes.map((home) => [home.partition, home]));
-    const changedBooks: Parameters<typeof sameBookSummarySelections>[2][number][] = [];
-    const changedEditions: { id: string; media: string | null }[] = [];
-    for (const { original, languages, summary, summaryInputs } of cards) {
-      const { basis, edition } = summaryInputs;
-      if (!summaryInputs.reference && summaryInputs.sourceAllowed) return false;
-      if (current.lineage !== basis.lineage || !isDeepStrictEqual(current.release, basis.release)) return false;
-      if (basis.homes.some((old) => homes.get(old.partition)?.epoch !== old.epoch)) return false;
-      const advanced = (id: string) => {
-        const home = subjectHomes.get(id);
-        const old = basis.homes.find(({ partition }) => partition === home);
-        return old?.revision == null || homes.get(old.partition)?.revision !== old.revision;
-      };
-      // The home clock also advances for unrelated subjects. Both Detail and list
-      // readers can prove the exact selections again inside this closing snapshot.
-      if (advanced(original)) {
-        if (
-          detailLabels &&
-          !summary.description &&
-          !summaryInputs.descriptionSources &&
-          cards.length === 1 &&
-          !edition &&
-          summaryInputs.representatives?.length === 0 &&
-          summaryInputs.media === null &&
-          summaryInputs.reference === null
-        ) {
-          if (!isDeepStrictEqual(chooseLabel(detailLabels, languages), summary.label)) return false;
-        } else
-          changedBooks.push({
-            original,
-            languages,
-            label: summary.label,
-            description: summary.description,
-            inputs: summaryInputs,
-          });
-      }
-      if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
-    }
-    allowed ??= await decideVisible();
-    if (ids.some((id) => allowed.get(id) !== true)) return false;
-    if (
-      cards.some(
-        ({ original, summaryInputs: inputs }) =>
-          inputs.representatives !== null && !isDeepStrictEqual(inputs.representatives, selected.get(original) ?? []),
-      )
-    )
-      return false;
-    if (!(await sameBookSummarySelections(client, selected, changedBooks, changedEditions))) return false;
-    const references = await checkBookCardCoversInSnapshot(client, media);
-    let coversMatch = true;
-    for (const {
-      original,
-      summaryInputs: { media: id, reference },
-    } of cards) {
-      if (!id || isDeepStrictEqual(references.get(id) ?? null, reference)) continue;
-      if (!onStaleCover) return false;
-      onStaleCover(original);
-      coversMatch = false;
-    }
-    if (!coversMatch) return false;
-    const selectedTuples = [...tuples.values()];
-    for (let offset = 0; offset < selectedTuples.length; offset += 100) {
-      requireAccessDeadline(deps.deadline);
-      const batch = selectedTuples.slice(offset, offset + 100);
-      const fences = await readFencesInSnapshot(client, batch);
-      if (fences.length !== batch.length || fences.some((fence) => sources.get(fenceKey(fence)) !== !fence.takenDown))
-        return false;
-    }
-    requireAccessDeadline(deps.deadline);
-    return current.release;
-  };
-  return async (
-    client: AccessClient,
-    observedInputs?: BookSummaryClosingObservation,
-    observedDecide?: AnonymousSubjectDecision,
-  ) => {
-    requireAccessDeadline(deps.deadline);
-    if (lookahead && !readKeys.some(({ id }) => id === lookahead.id)) return lookahead.changed();
-    if (observedInputs) return close(client, observedInputs, observedDecide);
-    if (native) return native.read(client, load, (inputs, decide) => close(client, inputs, decide));
-    return close(client, (await load(client)).row);
-  };
-}
-
-/** Admit the same published summary on the Detail snapshot using its exact selected edition and cover. */
-export async function preparePublishedBookSummary(
-  deps: CopyWorkListPresentationDependencies,
-  original: string,
-  languages: readonly string[],
-  digest: string,
-  prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>,
-) {
-  if (deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes || !canBatchSummaryDecisions(deps)) return;
-  // The request-scoped handle shares preparation only. It decides on this summary's closing snapshot.
-  const decide = await prepareDecisions();
-  const confirm = async (
-    client: AccessClient,
-    card: PublishedBookSummary,
-    observedInputs: BookSummaryClosingObservation,
-    observedDecide?: AnonymousSubjectDecision,
-    detailLabels?: Record<string, string> | null,
-  ) => {
-    if (
-      card.original !== original ||
-      card.summary.id !== original ||
-      card.summary.type !== 'schema:Book' ||
-      card.summaryInputs.basis.release.digest !== digest ||
-      !isDeepStrictEqual(card.languages, languages)
-    )
-      return;
-    const close = await prepareSummaryClose(deps, [card], { retainedSummary: decide, detailLabels });
-    const native =
-      card.summaryInputs.media === null &&
-      card.summaryInputs.reference === null &&
-      !card.summaryInputs.descriptionSources
-        ? observedDecide
-        : undefined;
-    return (await close(client, observedInputs, native)) ? card.summary : undefined;
-  };
-  return { confirm, anonymousSubjectRead: decide.anonymousSubjectRead };
 }
 
 // The prepared Search owner admits only the keyword and word-count Book shape.

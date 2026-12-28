@@ -15,16 +15,14 @@ import {
 } from '../../src/search/discovery-finalization-trace.ts';
 import { requestDiscoveryRebuild } from '../../src/search/discovery-rebuild.ts';
 import { resolveDiscoveryOwnerAdapters } from '../../src/search/discovery-owner-registry.ts';
+import { admitSearchTurn, runSearchTurn, searchTurnMetadataProducers } from '../../src/search/search-turn.ts';
 import {
-  admitSearchTurn,
   advanceDiscovery,
   checkDiscoveryCutBatch,
   createDiscoveryActiveCoverage,
   discoveryConsumer,
   discoveryGenerations,
   readDiscoveryCuts,
-  runSearchTurn,
-  searchTurnMetadataProducers,
 } from '../../src/search/generations.ts';
 import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
 import { maintenanceCutCandidates } from '../../src/search/discovery-maintenance-cuts.ts';

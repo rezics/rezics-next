@@ -1,3 +1,4 @@
+import { digest, publicFilterRegistrationIdentity } from './public-filter-registration.ts';
 import { routeOf } from '../route/route.ts';
 import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
 import { isPreparedTypeFacet, isTypeFacetCapture } from './public-filter-capture-dependencies.ts';
@@ -200,29 +201,7 @@ export {
   encode as encodePublicFilterNativeState,
   decode as decodePublicFilterNativeState,
 } from './public-filter-codec.ts';
-const digest = (value: unknown) => createHash('sha256').update(encode(value)).digest('hex');
-export function publicFilterRegistrationIdentity(
-  input: Omit<Parameters<PublicFilterCustody['register']>[0], 'definition'> & {
-    definition: Pick<CustodyDefinition, 'source' | 'meaning' | 'readDefinition'>;
-  },
-  incarnation: string,
-) {
-  const definition = input.definition;
-  const consumer: PublicFilterConsumer = {
-    physicalTarget: input.physicalTarget,
-    incarnation,
-    consumerGeneration: input.consumerGeneration,
-    projectionGeneration: input.projectionGeneration,
-    meaningDigest: definition.meaning.digest,
-    readDefinition: definition.readDefinition,
-    catalogue: canonicalDiscoveryCatalogue(input.catalogue ?? null),
-  };
-  const identity = {
-    partition: definition.source.partition,
-    id: digest({ consumer, source: definition.source.id }),
-  };
-  return { consumer, identity };
-}
+
 function validText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 65536 && !value.includes('\0');
 }

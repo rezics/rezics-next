@@ -20,7 +20,20 @@ import { parseStoredDocument, recentCanonicalDocument, serializeDocument } from 
 import { realmRulesDocumentByteLimit } from '@rezics/document/realm-rules';
 import { isSpdxLicense } from './document.ts';
 import presentationRuleBodies from './community-presentation-rules.sql';
-import { readCommunityPresentations } from './community-presentation.ts';
+import {
+  rulesKey,
+  type CommunityPresentation,
+  type PresentedRules,
+  type RulesReference,
+} from './community-presentation-model.ts';
+import {
+  none,
+  prepareCommunityPresentationRound,
+  unavailable,
+  unknownMembers,
+  type CommunityPresentationDependencies,
+} from './community-presentation-source.ts';
+import { readRealmPresentationImages } from './realm-media.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool } from 'pg';
 import {
@@ -1182,6 +1195,74 @@ async function observeThreadPublication(
       return !realm || (currentRealm?.value === true && currentRealm.anchor.epoch === realm.anchor.epoch);
     },
   };
+}
+
+/** One batch per row kind, one snapshot per round. Source failures fail the
+ * container read; optional producer failures carry no cached positive value. */
+export async function readCommunityPresentations(
+  deps: CommunityPresentationDependencies,
+  realmIds: readonly string[],
+  context: ReadContext,
+  { includeJoin = true } = {},
+): Promise<ReadonlyMap<string, CommunityPresentation>> {
+  const ids = [...new Set(realmIds)];
+  if (ids.length > 100 || ids.some((id) => routeOf(id) === null)) throw new RangeError('At most 100 routed Realms');
+  if (!ids.length) return new Map();
+  const decisions = await prepareReadDecisions(deps.access, {
+    actor: context.actor,
+    actions: new Set(includeJoin ? ['realm:read', 'realm:join'] : ['realm:read']),
+    context: { pool: deps.pool, deadline: context.deadline },
+  });
+  const round = prepareCommunityPresentationRound(deps, ids, context, includeJoin, decisions);
+  const initial = await round();
+  const refs = [...initial.values()].flatMap((r) =>
+    r.reference ? [{ ...r.reference, realmId: r.value.realmId }] : [],
+  );
+  let rules: Awaited<ReturnType<typeof readExactPublishedRules>> | null = null;
+  try {
+    rules = await readExactPublishedRules(deps, refs, context);
+  } catch {
+    /* Optional native dependency is unavailable. */
+  }
+  const images = new Map<string, Awaited<ReturnType<typeof readRealmPresentationImages>>>();
+  // Source snapshots are released. Each unique Realm contributes at most two
+  // exact media keys to the native reader, shared by every board in this page.
+  for (const [realmId, prepared] of initial) {
+    const { avatarMediaId, bannerMediaId } = prepared.presentation;
+    if (avatarMediaId === null && bannerMediaId === null) continue;
+    images.set(realmId, await readRealmPresentationImages(deps, { realmId, avatarMediaId, bannerMediaId }, context));
+  }
+  const final = await round();
+  const output = new Map<string, CommunityPresentation>();
+  for (const [id, current] of final) {
+    const prepared = initial.get(id);
+    if (prepared?.signature !== current.signature) continue;
+    // A changed or lost native count is withheld under this fixed protocol.
+    // Never refill or label a prepared cached value current after a transition.
+    const before = prepared.value.members;
+    const after = current.value.members;
+    const members =
+      before.state === 'current' &&
+      after.state === 'current' &&
+      before.version === after.version &&
+      before.count === after.count
+        ? after
+        : unknownMembers;
+    const rule = current.reference && rules?.get(rulesKey(current.reference, current.value.realmId));
+    output.set(id, {
+      ...current.value,
+      ...images.get(id),
+      members,
+      rules: !current.reference
+        ? none
+        : rules === null
+          ? unavailable
+          : rule
+            ? { state: 'available', value: rule }
+            : none,
+    });
+  }
+  return output;
 }
 
 export async function readBoard(
@@ -4547,7 +4628,7 @@ async function discloseThreadBatch(
 export type ExactPublishedRulesAuthoringObservation =
   | Readonly<{
       state: 'available';
-      rules: import('./community-presentation-rules.ts').PresentedRules;
+      rules: PresentedRules;
       title: string | null;
       authorId: string;
       threadId: string;
@@ -4561,9 +4642,9 @@ export type ExactPublishedRulesAuthoringObservation =
 
 export async function readExactPublishedRules(
   dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
-  references: readonly (import('./community-presentation-rules.ts').RulesReference & { realmId: string })[],
+  references: readonly (RulesReference & { realmId: string })[],
   context: ReadContext,
-): Promise<ReadonlyMap<string, import('./community-presentation-rules.ts').PresentedRules>> {
+): Promise<ReadonlyMap<string, PresentedRules>> {
   return (await readExactPublishedRulesInternal(dependencies, references, context, false)).rules;
 }
 
@@ -4571,7 +4652,7 @@ export async function readExactPublishedRules(
  * Erasure is disclosed only when the same native post/thread read authority admits it. */
 export async function readExactPublishedRulesForAuthoring(
   dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
-  references: readonly (import('./community-presentation-rules.ts').RulesReference & { realmId: string })[],
+  references: readonly (RulesReference & { realmId: string })[],
   context: ReadContext,
 ): Promise<ReadonlyMap<string, ExactPublishedRulesAuthoringObservation>> {
   return (await readExactPublishedRulesInternal(dependencies, references, context, true)).authoring;
@@ -4928,7 +5009,7 @@ export async function prepareSubjectIntroductions(
 
 function publishedRulesBody(
   row: (typeof presentationRuleBodies)['~reylo']['element'],
-): import('./community-presentation-rules.ts').PresentedRules | null {
+): PresentedRules | null {
   if (!row.body || !row.body_sha256) return null;
   const body = parseStoredDocument(Buffer.from(row.body).toString('utf8'));
   if (!body || body.profile !== 'text' || !isSpdxLicense(row.licence)) return null;
@@ -4942,7 +5023,7 @@ function publishedRulesBody(
 /** Reuse the exact publication reader. The writer owns its final source, ancestry and Access observation. */
 export async function preparePublishedRulesForReport(
   dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
-  reference: import('./community-presentation-rules.ts').RulesReference & { realmId: string },
+  reference: RulesReference & { realmId: string },
   context: ReadContext,
   attempt: CommandAttempt,
 ) {
@@ -4960,11 +5041,11 @@ export async function preparePublishedRulesForReport(
 
 async function readExactPublishedRulesInternal(
   dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
-  inputReferences: readonly (import('./community-presentation-rules.ts').RulesReference & { realmId: string })[],
+  inputReferences: readonly (RulesReference & { realmId: string })[],
   inputContext: ReadContext,
   includeAuthoring: boolean,
 ): Promise<{
-  rules: ReadonlyMap<string, import('./community-presentation-rules.ts').PresentedRules>;
+  rules: ReadonlyMap<string, PresentedRules>;
   authoring: ReadonlyMap<string, ExactPublishedRulesAuthoringObservation>;
 }> {
   if (inputReferences.length > 100) throw new RangeError('At most 100 rules references');
@@ -4974,7 +5055,7 @@ async function readExactPublishedRulesInternal(
   const round = await prepareExactPublishedPosts(dependencies, refs, inputContext, includeAuthoring);
   const initial = await round();
   const final = await round(initial.value.passed);
-  const output = new Map<string, import('./community-presentation-rules.ts').PresentedRules>();
+  const output = new Map<string, PresentedRules>();
   for (const row of final.value.clientBodies) {
     const rules = publishedRulesBody(row);
     if (!rules) continue;

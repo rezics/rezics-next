@@ -26,9 +26,9 @@ import {
   advanceDiscovery,
   allocateDiscovery,
   discoveryGenerations,
-  DiscoveryProducerCoverageError,
   discoveryConsumer,
 } from '../../src/search/generations.ts';
+import { DiscoveryProducerCoverageError } from '../../src/search/discovery-errors.ts';
 import { createDiscoveryIndex, discoveryIndexName, discoveryIndexUuid } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { startDiscoveryIndexing } from '../../src/search/runner.ts';

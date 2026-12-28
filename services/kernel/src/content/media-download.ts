@@ -26,7 +26,8 @@ import { coverPreparedAccessWork } from './cover-prepared-access-work.ts';
 import { COVER_MEDIA_WORK_DEPENDENCY, mediaEligibilityCallbacks } from './media-eligibility-access-work.ts';
 import { authorizeManuscriptImage } from './manuscript-media-read.ts';
 import type { ManuscriptMediaSelection } from './manuscript-media-selection.ts';
-import { prepareKnowledgeMediaRead, type KnowledgeMediaSelection } from './knowledge-media.ts';
+import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
+import { prepareKnowledgeMediaRead } from './knowledge-media-read.ts';
 
 type Row = NonNullable<Awaited<ReturnType<typeof read.run>>>;
 type RealmHeadRow = NonNullable<Awaited<ReturnType<typeof realmHead.run>>>;

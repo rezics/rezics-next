@@ -4,7 +4,7 @@ import { withBoundedCommandConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { lockDefinitionActivation } from '../semantic/definition-activation-admission.ts';
 import { type DiscoveryCandidateRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
-import type { DiscoveryGeneration } from './generations.ts';
+import type { DiscoveryGeneration } from './discovery-capability.ts';
 import { discoveryAlias, discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
 import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import { tryLockPublicationFence } from './publication-admission.ts';

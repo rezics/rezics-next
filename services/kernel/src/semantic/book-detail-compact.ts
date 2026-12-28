@@ -9,7 +9,7 @@ import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { currentSemanticRecordSourceSet } from './record-source-set.ts';
 import { candidateFact, type Candidate, type GlobalPropertySlotReader } from './slots.ts';
 import { detailSlotId } from './item.ts';
-import { readsPrivateStatements, statementAudience } from './statement-disclosure.ts';
+import { readsPrivateStatements, statementAudience } from './statement-reader.ts';
 import type { SubjectReadRow } from './subject-reading-application.ts';
 import type { SubjectDetailIdentity } from './eligibility.ts';
 import identity from './read-subject-identity.sql';

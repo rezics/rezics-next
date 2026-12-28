@@ -19,7 +19,7 @@ import {
   type publicStockRankInputs,
 } from './stock-book-rank-window.ts';
 import { publicBookScopeSql, type readBookDiscoveryScope } from './discovery-owner-registry.ts';
-import { discoveryCapabilityMatches } from './generations.ts';
+import { discoveryCapabilityMatches } from './discovery-capability.ts';
 import {
   decodeDiscoveryCursor,
   encodeDiscoveryCursor,

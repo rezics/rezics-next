@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { observedActiveRelease, readRelease, verifiedBaseRelease } from '../semantic/definition-release-read.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import type { DiscoveryGeneration } from './generations.ts';
+import type { DiscoveryGeneration } from './discovery-capability.ts';
 import type { BookRankGrant } from './book-rank-receiver.ts';
 import {
   classifyDiscoveryMetadataProducers,

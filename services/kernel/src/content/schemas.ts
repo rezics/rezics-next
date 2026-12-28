@@ -30,7 +30,7 @@ import { AuthorConversationActivitySchema } from './author-item-context-schema.t
 import { AuthorContributionSelectionSchema } from './author-contribution-actions-schema.ts';
 import type { BoardView } from './model.ts';
 import type { FeedReviewContext } from './model.ts';
-import { FeedReviewContextSchema } from './feed-context-schema.ts';
+import { FeedAuthorSchema, FeedParentContextSchema, FeedReviewContextSchema } from './feed-context-schema.ts';
 import { ContributionAttributionSchema } from '../access/contribution-attribution.ts';
 import type { ItemView, PostEntry, ThreadView } from './reads.ts';
 import { RELATED_REPORT_CASE_LIMIT, type ReporterReportView, type ReportReadView, type ReportView } from './reports.ts';
@@ -40,8 +40,6 @@ import type { DocumentMediaPage } from './media-presentation.ts';
 import type { OwnDraftEntry } from './own-drafts.ts';
 import { RealmPresentationImageSchema } from './realm-presentation-image.ts';
 export { RealmPresentationImageSchema };
-import { FeedAuthorSchema } from './feed-contract.ts';
-import { FeedParentContextSchema } from './feed-context-schema.ts';
 import type { SubjectThreadCard, SubjectThreadCardEntry } from './subject-threads-cards.ts';
 import type { SubjectThreadEntry } from './subject-entry.ts';
 
