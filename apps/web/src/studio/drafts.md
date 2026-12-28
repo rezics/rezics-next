@@ -41,6 +41,15 @@ authorization epoch, project, Post and exact starting revision. A confirmation i
 settled. On this device an unlocked draft can continue in the shared Editor after connection loss. Its dedicated
 offline Studio page can reopen an enrolled copy using its local passphrase after the browser page closes.
 
+Under **Draft on this device**, choose **Unlock device drafts**. Choose a recovery passphrase of at least
+12 characters the first time. Use the same passphrase to reopen the copy in this browser. Make an edit and
+wait for the device write to settle. When preparation finishes, bookmark **Open or bookmark the offline draft**.
+Use **Save draft** to update the private account draft separately.
+
+Open **Compare draft versions** to read the starting version alongside your current writing. The latest and
+original server versions, when present, show what Studio read at those times. Reconnect and open Studio to
+check for further changes, especially if the previous save has an unknown outcome.
+
 While a device write or removal is pending or failed, Studio requests the browser's leave warning. Retry uses
 the latest pending edit or removal and the last confirmed storage token. A changed token stops retries so another
 copy cannot be overwritten.
@@ -56,8 +65,10 @@ cut, the standalone page shows the Open Studio action. A remote revocation first
 server check is possible.
 
 The offline shell has a standalone client build. The Website publishes its JavaScript, styles and other assets at
-`/studio-offline/assets/` without adding a client entry to the Start manifest. The standalone Editor's picker uses
-the full English dataset, matching the offline interface. Authored text keeps its original Unicode content.
+`/studio-offline/assets/` without adding a client entry to the Start manifest. The mounted offline page uses the
+Website's language preference, falling back to browser languages. It shares [device draft labels](device-draft-copy.ts)
+and editor controls with Studio. The emoji picker still uses English names and search terms offline.
+Authored text keeps its original Unicode content.
 The scoped worker fetches up to three assets at a time and caches only the offline graph and public shell. Its
 generation binds the emitted HTML and the worker's instructions, including the asset paths. Studio observes worker
 activation for the life of the current draft visit. An activated shell keeps the saved draft bookmark available

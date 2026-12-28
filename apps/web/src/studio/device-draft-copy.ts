@@ -302,7 +302,7 @@ export const deviceDraftCopy: Record<Locale, typeof en> = {
     compare: 'Comparer les versions du brouillon',
     compareHelp: 'Studio affiche les versions déjà lues sur le serveur. Elles ont pu changer depuis.',
     base: 'Version de départ',
-    local: 'Brouillon de cet appareil en attente d’envoi',
+    local: 'Brouillon local non envoyé',
     current: 'Dernière version lue sur le serveur',
     receipt: 'Première version lue sur le serveur',
     unknown:
