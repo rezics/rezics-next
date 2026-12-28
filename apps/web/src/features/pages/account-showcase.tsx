@@ -44,7 +44,7 @@ export function PublicShowcase({
     const title = row?.result?.state === 'public' ? row.result.title : host;
     const href = !row
       ? link.url
-      : row.target.kind === 'series' || row.target.kind === 'note'
+      : row.target.kind === 'series' || row.target.kind === 'note' || row.target.kind === 'guide'
         ? row.target.id
         : '/' + encodeURIComponent(locale) + targetPath(row.target);
     const Icon = !row ? ArrowUpRight : row.target.kind === 'threads' ? MessagesSquare : BookOpen;

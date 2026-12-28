@@ -1,0 +1,68 @@
+import { configuredStaticZoneGuideFake as atlas } from '../../../zones/static-fakes';
+import { zoneReadVisit } from './zone-read-visit';
+
+export const id = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e83';
+export const pages = [
+  ['', 'Tideglass field school', 'Choose a workshop or look up a crossing in the island atlas.'],
+  ['accommodation', 'Staying overnight', 'Leave your room key with the warden before boarding.'],
+  ['atlas', 'Reading the atlas', ''],
+  ['east/return', 'Island ferry', 'Collect your bicycle by the blue shed on the eastern quay.'],
+  ['fieldwork', 'Fieldwork', 'Join the shoreline survey on the beach at midday.'],
+  ['food', 'Lunch', 'Pick up packed lunches in the school kitchen.'],
+  ['groups', 'Group visits', 'Allow ten minutes to sign in at the desk.'],
+  ['harbour', 'Harbour office', 'Return borrowed maps here before you leave.'],
+  ['kayaks', 'Boat hire', 'Paddles are available beside the small slipway.'],
+  ['luggage', 'Day lockers', 'Find the lockers under the library stairs.'],
+  ['map-room', 'Reading room', 'View the original survey sheets with an archivist.'],
+  ['observatory', 'After sunset', 'Book a viewing at the front desk.'],
+  ['packing', 'What to bring', 'Bring a raincoat and pencils for your notebook.'],
+  ['survey', 'Survey dates', 'We measure the dunes each spring.'],
+  ['tickets', 'Tickets', 'Show your field school pass at the harbour office.'],
+  ['west/return', 'Island ferry', 'Collect your bicycle at the red boathouse on the western quay.'],
+] as const;
+
+export function fieldSchool(mode: 'complete' | 'retry' | 'changed' | 'unlisted' | 'removed' | 'interrupted') {
+  return zoneReadVisit(id, (target, index) => {
+    if (!('route' in target)) return;
+    const route = target.route === 'maps' ? 'atlas' : target.route;
+    const page = pages.find(([path]) => path === route);
+    if (!page || (mode === 'retry' && index === 4)) return Response.json({ code: 'not_found' }, { status: 404 });
+    const [, title, text] = page;
+    const ferry = route.endsWith('/return');
+    if (mode === 'interrupted' && index === 0) return Response.json({ code: 'unavailable' }, { status: 503 });
+    const replaced = mode === 'removed' && route === 'west/return' && index >= 2;
+    return Response.json({
+      ...atlas,
+      zone: {
+        ...atlas.zone,
+        id,
+        ...(mode === 'unlisted' ? { visibility: 'unlisted' } : {}),
+        labels: { en: pages[0][1] },
+        primaryLanguage: 'en',
+        navigation: pages.map(([path]) => ({ route: path })),
+        revision: replaced || (mode === 'changed' && index >= 4) ? '2' : '1',
+      },
+      template: { scope: 'route', key: route },
+      ...(target.route !== route ? { alias: target.route } : {}),
+      document:
+        route === 'atlas'
+          ? atlas.document
+          : {
+              root: { props: {} },
+              content: [
+                { type: 'Heading', props: { id: 'title', level: 1, text: title } },
+                ...(ferry
+                  ? [
+                      { type: 'Text', props: { id: 'intro', text: 'Keep your pass for the return crossing.' } },
+                      {
+                        type: 'Heading',
+                        props: { id: replaced ? 'replacement' : 'landing', level: 2, text: 'After landing' },
+                      },
+                    ]
+                  : []),
+                { type: 'Text', props: { id: 'body', text } },
+              ],
+            },
+    });
+  }).prepare;
+}

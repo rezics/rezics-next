@@ -2,13 +2,29 @@ import { knowledgeIdPattern } from '../knowledge/public-address';
 import { publicationSource } from '../knowledge/public-reference';
 import { reviewedSeries } from '../knowledge/series/address';
 import { routedIdPattern } from '../paths/address';
+import { parseZoneVisit, zoneVisitHref } from '../zones/visit';
 import { siteLink } from '../paths/site-link';
 import type { ProfileLink } from './profile-model';
 
-export type ShowcaseTarget = { kind: 'collections' | 'threads' | 'series' | 'note'; id: string };
+export type ShowcaseTarget = { kind: 'collections' | 'threads' | 'series' | 'note' | 'guide'; id: string };
 export type PublicationCheck = { state: 'public'; title: string } | { state: 'hidden' | 'failed' };
 export type ShowcaseResult = PublicationCheck & { notes?: PublicationCheck[] };
 export const showcaseId = new RegExp('^' + routedIdPattern + '$');
+
+export function profileGuide(id: string) {
+  const visit = parseZoneVisit(id);
+  if (
+    !visit ||
+    visit.target.kind !== 'route' ||
+    visit.cursor ||
+    visit.selection ||
+    visit.focus?.includes('.') ||
+    !showcaseId.test(visit.zoneId) ||
+    zoneVisitHref(visit) !== id
+  )
+    return;
+  return { locale: visit.locale, zoneId: visit.zoneId, route: visit.target.route, focus: visit.focus };
+}
 
 // The shared citation parser checks the original path, locale, revision, digest and publication.
 export function profileNote(id: string) {
@@ -28,7 +44,7 @@ export function showcaseTarget(url: string, origin: string): ShowcaseTarget | 'i
   const path = siteLink(url, origin);
   if (!path) {
     // A dedicated Notes site can also have private editor URLs. Do not publish those as external websites.
-    if (!url.includes('/knowledge/')) return;
+    if (!url.includes('/knowledge/') && !url.includes('/zones/')) return;
     let external: URL;
     try {
       external = new URL(url);
@@ -36,15 +52,17 @@ export function showcaseTarget(url: string, origin: string): ShowcaseTarget | 'i
       return;
     }
     const [product, area, id] = siteLink(url, external.origin)?.parts ?? [];
+    if (product === 'zones' && area && knowledgeIdPattern.test(area)) return 'invalid';
     if (product === 'knowledge' && (area === 'notebooks' || area === 'documents') && id && knowledgeIdPattern.test(id))
       return 'invalid';
     return;
   }
   const [kind, raw] = path.parts;
-  if (kind === 'knowledge') {
+  if (kind === 'knowledge' || kind === 'zones') {
     const base = new URL(url, origin).origin;
     const id = url.slice(base.length);
     if (url.length > 2048 || !base.startsWith('https://') || !url.startsWith(base + '/')) return 'invalid';
+    if (kind === 'zones') return profileGuide(id) ? { kind: 'guide', id } : 'invalid';
     if (raw === 'documents' && profileNote(id)) return { kind: 'note', id };
     return reviewedSeries(id) ? { kind: 'series', id } : 'invalid';
   }
@@ -64,7 +82,7 @@ export function showcaseTarget(url: string, origin: string): ShowcaseTarget | 'i
 }
 
 export function targetPath({ kind, id }: ShowcaseTarget) {
-  return kind === 'series' || kind === 'note' ? id : '/' + kind + '/' + id;
+  return kind === 'series' || kind === 'note' || kind === 'guide' ? id : '/' + kind + '/' + id;
 }
 
 /** Only a public identifier belongs in the saved URL. Discard cosmetic slugs on paste. */
@@ -75,6 +93,7 @@ export function profileLinkInput(url: string, origin: string, locale: string) {
     target === 'invalid' ||
     target.kind === 'series' ||
     target.kind === 'note' ||
+    target.kind === 'guide' ||
     !/^https:\/\//i.test(url)
   )
     return url;
