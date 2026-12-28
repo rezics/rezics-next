@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { findCopies, openMatch, sample, type Match, type Search } from './find';
+import { findCopies, indexMatch, openMatch, sample, type Match, type Search } from './find';
+import { MatchHighlight } from './match-highlight';
 import { MatchReader } from './match-reader';
 import type { ClipCursor, ResearchSet } from './saved';
 import { useCapture } from './services';
@@ -31,6 +32,7 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
   const [choosing, choose] = useState(false);
   const [opening, open] = useState<Match>();
   const [copy, read] = useState<Awaited<ReturnType<typeof openMatch>>>();
+  const [editing, edit] = useState<number>();
   const [last, remember] = useState<{ row: Match; index: number }>();
   const [version, refresh] = useState(0);
   const search = useRef<HTMLInputElement>(null);
@@ -60,6 +62,15 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
     };
   }, [port, query, history, version]);
 
+  const unavailable = useCallback((message: string) => {
+    edit(undefined);
+    read(undefined);
+    remember(undefined);
+    show(undefined);
+    fail(message);
+    window.scrollTo(0, 0);
+  }, []);
+
   useEffect(() => {
     if (!opening) return;
     let current = true;
@@ -72,14 +83,13 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
       (error) => {
         if (!current) return;
         open(undefined);
-        fail(error.message);
-        window.scrollTo(0, 0);
+        unavailable(error.message);
       },
     );
     return () => {
       current = false;
     };
-  }, [port, query, opening]);
+  }, [port, query, opening, unavailable]);
 
   useLayoutEffect(() => {
     if (!focus.current || copy || !result) return;
@@ -111,10 +121,32 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
     search.current?.focus();
   }
 
+  if (copy && editing !== undefined)
+    return (
+      <MatchHighlight
+        source={copy.item}
+        hit={copy.at(editing)}
+        set={set}
+        unavailable={unavailable}
+        done={(item) => {
+          const next = item.revision === copy.item.revision ? copy : indexMatch(item, query, copy.row);
+          if (next !== copy)
+            show(
+              (page) =>
+                page && { ...page, matches: page.matches.map((match) => (match.id === item.id ? next.row : match)) },
+            );
+          remember({ row: next.row, index: editing });
+          read(next);
+          edit(undefined);
+        }}
+      />
+    );
+
   if (copy)
     return (
       <MatchReader
         copy={copy}
+        highlight={edit}
         initial={last?.row.id === copy.item.id && last.row.revision === copy.item.revision ? last.index : 0}
         back={(index) => {
           const hit = copy.at(index);

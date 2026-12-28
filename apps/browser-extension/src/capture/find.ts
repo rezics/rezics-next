@@ -4,9 +4,9 @@ import { clipPageSize, type ClipCursor, type ResearchSet, type SavedClip } from 
 
 export type Scope = 'all' | 'text' | 'notes';
 export type Search = { phrase: string; scope: Scope; set?: ResearchSet };
-type Field = { label: string; text: string; highlight?: Highlight };
+type Field = { body?: true; label: string; text: string; highlight?: Highlight };
 export type Hit = Field & { start: number; end: number };
-export type Match = Pick<SavedClip, 'id' | 'revision' | 'title' | 'url' | 'captured'> & {
+export type Match = Pick<SavedClip, 'id' | 'revision' | 'mode' | 'title' | 'url' | 'captured'> & {
   count: number;
   label: string;
   before: string;
@@ -33,7 +33,7 @@ function pattern(phrase: string) {
 
 function fields(item: SavedClip, scope: Scope) {
   const values: Field[] = [];
-  if (scope !== 'notes') values.push({ label: 'Saved text', text: savedText(item) });
+  if (scope !== 'notes') values.push({ body: true, label: 'Saved text', text: savedText(item) });
   if (scope !== 'text') {
     if (item.note) values.push({ label: 'Clip annotation', text: item.note });
     for (const highlight of item.highlights ?? []) {
@@ -63,8 +63,8 @@ export async function findCopies(
       }
     }
     if (first) {
-      const { id, title, captured, url, revision } = item;
-      matches.push({ id, title, captured, url, revision, count, label: first.label, ...sample(first), position });
+      const { id, title, captured, url, revision, mode } = item;
+      matches.push({ id, title, captured, url, revision, mode, count, label: first.label, ...sample(first), position });
     }
     return matches.length > clipPageSize;
   }
@@ -88,22 +88,38 @@ export async function findCopies(
 // Only the open snapshot needs offsets. Store number pairs instead of allocating
 // a preview and a copy of the source for every word in a dense document.
 export async function openMatch(port: Pick<CaptureServices, 'readSelection' | 'getClip'>, search: Search, row: Match) {
-  const item = search.set ? (await port.readSelection(search.set)).get(row.id) : await port.getClip(row.id);
-  const stale = Error('This copy changed. Refresh results before opening it.');
-  if (!item || item.revision !== row.revision) throw stale;
+  const item = search.set ? (await port.readSelection(search.set, row.id)).get(row.id) : await port.getClip(row.id);
+  if (
+    !item ||
+    item.id !== row.id ||
+    item.mode !== row.mode ||
+    item.captured !== row.captured ||
+    item.url !== row.url ||
+    item.title !== row.title ||
+    item.revision !== row.revision
+  )
+    throw Error('This copy changed. Refresh results before opening it.');
+  const copy = indexMatch(item, search, row);
+  if (copy.row.count !== row.count) throw Error('This copy changed. Refresh results before opening it.');
+  return copy;
+}
+
+// Body hits always come first. Edits to notes may change the total but cannot
+// move the body occurrence that opened the editor.
+export function indexMatch(item: SavedClip, search: Search, row: Match) {
   const regex = pattern(search.phrase);
   const groups = fields(item, search.scope).map((field) => {
     const offsets: number[] = [];
     for (const hit of field.text.matchAll(regex)) offsets.push(hit.index, hit.index + hit[0].length);
     return { field, offsets };
   });
-  if (groups.reduce((sum, g) => sum + g.offsets.length / 2, 0) !== row.count) throw stale;
+  const count = groups.reduce((sum, g) => sum + g.offsets.length / 2, 0);
   function at(index: number): Hit {
     for (const { field, offsets } of groups) {
       if (index < offsets.length / 2) return { ...field, start: offsets[index * 2]!, end: offsets[index * 2 + 1]! };
       index -= offsets.length / 2;
     }
-    throw stale;
+    throw Error('Choose a current occurrence.');
   }
-  return { item, row, at };
+  return { item, row: { ...row, revision: item.revision, count }, at };
 }

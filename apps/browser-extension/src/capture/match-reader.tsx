@@ -5,16 +5,21 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { type Hit, type openMatch, sample } from './find';
 import { location, savedText } from './highlights';
 import { readingParts } from './saved';
+import { matchAction } from './match-highlight';
 import { ClipSource } from './reader';
 import { useReadingSize } from './reading-size';
 
 type Copy = Awaited<ReturnType<typeof openMatch>>;
 
-function MatchText({ hit }: { hit: Hit }) {
+function MatchText({ hit, away }: { hit: Hit; away?: (value: boolean) => void }) {
   const focus = useRef<HTMLElement>(null);
   const parts = useMemo(() => readingParts(hit.text), [hit.text]);
   const origin = location(parts, hit.start);
-  const [part, turn] = useState(origin.part);
+  const [part, display] = useState(origin.part);
+  function turn(next: number) {
+    display(next);
+    away?.(next !== origin.part);
+  }
   const current = origin.part === part;
   const heading = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -68,19 +73,33 @@ function MatchText({ hit }: { hit: Hit }) {
   );
 }
 
-export function MatchReader({ copy, initial, back }: { copy: Copy; initial: number; back: (index: number) => void }) {
+export function MatchReader({
+  copy,
+  initial,
+  back,
+  highlight,
+}: {
+  copy: Copy;
+  highlight: (index: number) => void;
+  initial: number;
+  back: (index: number) => void;
+}) {
   const { item, row, at } = copy;
   const [{ index, visit }, setMatch] = useState({ index: initial, visit: 0 });
+  const [away, browse] = useState(false);
   const [showSource, show] = useState(false);
   const list = useRef<HTMLElement>(null);
   function go(next: number) {
     setMatch({ index: next, visit: visit + 1 });
     show(false);
+    browse(false);
   }
   const hit = at(index);
   const size = useReadingSize();
   const body = savedText(item);
   const anchor = hit.highlight;
+  const parts = useMemo(() => readingParts(body), [body]);
+  const marking = !away && matchAction(hit, item, parts);
   const start = Math.max(0, Math.min(index - 2, row.count - 5));
   return (
     <div
@@ -92,7 +111,7 @@ export function MatchReader({ copy, initial, back }: { copy: Copy; initial: numb
         }
       }}
     >
-      <header className="clip-status">
+      <header className="clip-status" data-marking={!!marking}>
         <div className="row justify-between">
           <Button className="ui-control-sm" size="sm" variant="ghost" onClick={() => back(index)}>
             <ArrowLeft aria-hidden /> Results
@@ -126,6 +145,18 @@ export function MatchReader({ copy, initial, back }: { copy: Copy; initial: numb
           </div>
           {size.toggle}
         </div>
+        {marking && (
+          <div className="row justify-between clip-match-action">
+            <small>{marking.label}</small>
+            {marking.action ? (
+              <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => highlight(index)}>
+                {marking.action}
+              </Button>
+            ) : (
+              <small>Find a shorter phrase within one part to highlight it.</small>
+            )}
+          </div>
+        )}
         {size.options}
       </header>
       <ClipSource item={item} />
@@ -158,11 +189,11 @@ export function MatchReader({ copy, initial, back }: { copy: Copy; initial: numb
               />
             </>
           ) : (
-            <MatchText hit={hit} key={visit} />
+            <MatchText hit={hit} key={visit} away={browse} />
           )}
           {anchor && !showSource && (
             <div className="stack">
-              <small>Highlighted in saved text · {location(readingParts(body), anchor.start).label}</small>
+              <small>Highlighted in saved text · {location(parts, anchor.start).label}</small>
               <blockquote className="clip-passage" dir="auto">
                 {anchor.start > 90 && '…'}
                 {body.slice(Math.max(0, anchor.start - 90), anchor.start)}
