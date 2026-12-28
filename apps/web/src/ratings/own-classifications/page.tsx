@@ -107,13 +107,16 @@ export function OwnClassificationsWorkspace({
       : commands && frontier.selected
         ? classificationPair(frontier.selected)
         : null;
+  const available = admitted?.items.filter((row) => row.state === 'available') ?? [];
+  const names = (row: (typeof available)[number]) => [
+    row.subject.label ?? m.subject_value_unlabelled({}, options),
+    row.target.label ?? m.subject_value_unlabelled({}, options),
+  ];
+  const concepts = identityPeers(available, (row) => row.association.targetId, names);
   const peers = identityPeers(
-    admitted?.items.filter((row) => row.state === 'available') ?? [],
+    available,
     (row) => row.associationId,
-    (row) => [
-      row.subject.label ?? m.subject_value_unlabelled({}, options),
-      row.target.label ?? m.subject_value_unlabelled({}, options),
-    ],
+    (row) => [...names(row), row.association.targetId],
   );
   const selected = admitted && selectedKey ? index?.get(selectedKey) : null;
   const opener = useRef<HTMLButtonElement>(null);
@@ -232,6 +235,21 @@ export function OwnClassificationsWorkspace({
           <p role="status" className="text-sm leading-relaxed text-muted-foreground">
             {m.own_classifications_coverage({}, options)}
           </p>
+          {selected?.state === 'available' &&
+            frontier.selected &&
+            selectedKey === classificationPair(frontier.selected) &&
+            selected !== admitted.items[0] && (
+              <Button
+                type="button"
+                variant="link"
+                className="ui-control px-0"
+                onClick={() => {
+                  if (selectionCurrent()) opener.current?.focus();
+                }}
+              >
+                {m.own_classifications_jump({}, options)}
+              </Button>
+            )}
           {admitted.items.length === 0 ? (
             <p role="status">
               {admitted.next === null
@@ -261,7 +279,7 @@ export function OwnClassificationsWorkspace({
                               {index ? ' · ' : null}
                               <a
                                 dir="auto"
-                                className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                                className="rounded-sm text-destination underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                                 href={subjectHref({ id: summary.id, label: '' }, locale).href}
                                 onClick={(event) => {
                                   if (!current()) event.preventDefault();
@@ -272,6 +290,17 @@ export function OwnClassificationsWorkspace({
                             </Fragment>
                           ))
                         : m.own_classifications_withheld({}, options)}
+                      {row.state === 'available' && concepts.has(row.association.targetId) && (
+                        <>
+                          {' '}
+                          <ResourceIdentifier
+                            label={m.bd_names_concept({}, options)}
+                            value={row.association.targetId}
+                            peers={concepts.get(row.association.targetId)}
+                            locale={locale}
+                          />
+                        </>
+                      )}
                       {row.state === 'available' && peers.has(row.associationId) && (
                         <>
                           {' '}

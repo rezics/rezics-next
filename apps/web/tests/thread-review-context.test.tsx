@@ -89,6 +89,7 @@ test('review context follows the current target and exact published citation, pr
   expect(html).not.toContain('<details');
   expect(html).not.toContain(m.search_review_historical_question_unavailable());
   expect(html.split(m.review_rating_recorded_units({ units: '0' }))).toHaveLength(2);
+  expect(html).toContain(m.review_rating_scale_unknown());
   const linked = view(context, [post], subjectId);
   expect(linked).not.toContain(`/en/subjects/${subjectId}/`);
   expect(linked).toContain('data-cited-value="0"');
@@ -119,6 +120,7 @@ test('the book header uses the same ten-point score as the review list for the e
     },
   });
   expect(html).toContain('8.5 / 10</span>');
+  expect(html).not.toContain(m.review_rating_scale_unknown());
 });
 
 test('withheld targets stay explicit and absent or stale ratings do not decorate the review', () => {

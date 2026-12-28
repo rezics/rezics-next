@@ -1,5 +1,6 @@
 import { ClassificationAnswer, classificationCountStatus } from '../classification-ballot';
 import { IdentifierDetail } from '../../resource-identifier';
+import { subjectCompanionHref } from '../../subject/subject-href';
 import { AssociationDetails } from '../association-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
@@ -64,6 +65,17 @@ export function ClassificationInspection({
       {row.state === 'available' ? (
         <>
           <Aggregate row={row} locale={locale} />
+          {row.target.type === 'skos:Concept' && row.target.id === row.association.targetId && (
+            <a
+              className="ui-control-sm inline-flex items-center text-sm text-destination underline underline-offset-4"
+              href={subjectCompanionHref({ id: row.target.id, label: '' }, locale, 'concepts')}
+              onClick={(event) => {
+                if (!isCurrent()) event.preventDefault();
+              }}
+            >
+              {m.subject_classification_meaning({}, options)}
+            </a>
+          )}
           <details>
             <NativeDisclosureSummary className={`${classificationControl} cursor-pointer underline`}>
               {m.own_classifications_technical({}, options)}
@@ -177,7 +189,16 @@ function Aggregate({ row, locale }: { row: OwnClassification; locale: string }) 
           )}
         </p>
       ) : null}
-      <p>{m.subject_classification_assessment_as_of({ date: row.aggregate.asOf }, options)}</p>
+      <time dateTime={row.aggregate.asOf} title={row.aggregate.asOf}>
+        {m.subject_classification_assessment_as_of(
+          {
+            date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+              new Date(row.aggregate.asOf),
+            ),
+          },
+          options,
+        )}
+      </time>
     </div>
   );
 }

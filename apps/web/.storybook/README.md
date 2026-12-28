@@ -123,6 +123,13 @@ Overview pairs each starting point with a task you can try. **Filter examples** 
 guide’s group and link labels, including component names and their uses. Press Tab to reach the first match, then Enter to open it. Use
 **Find components** in the sidebar to search the full catalogue. The link carries
 the current toolbar choices into the composed story. Back returns through the visit to Overview.
+
+[Journeys](https://storybook.rezics.com/?path=/docs/journeys--docs) groups a few decisions across folders.
+Keep the starting page, editable form and result together. Link to visible stories, with the relevant
+choice ready to try. Each link starts an independent visit. The filter keeps every step of a matching
+journey. Edit the [shared list](../../../scripts/storybook/journeys.ts) for the guide and the
+[repository command](../../../docs/development/storybook/preview.md#agent-access).
+
 Child guides link to standalone examples in a new tab. The shared
 [catalogue links](../../../scripts/storybook/overview-links.ts) handler forwards the current toolbar
 choices from docs and from story directories marked with `data-catalogue-links`. Product links and

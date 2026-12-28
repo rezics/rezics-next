@@ -17,10 +17,11 @@ import type { DiscussionMeeting } from '../community/reading-schedule';
 import { ReadingMeetingPreview } from '../community/reading-schedule-copy-preview';
 import type { QueryClient } from '@tanstack/react-query';
 import { notFound, useRouter } from '@tanstack/react-router';
-import { useCallback, useEffect, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
+import { ratingCounts } from '../features/pages/rating-counts';
 import { subjectHref } from '../subject/subject-href';
 import { startThread } from './actions';
 import { threadLocation } from './thread-href';
@@ -342,11 +343,12 @@ function NewThreadEditor({
   const place = bound ? (label ?? m.own_drafts_board_unavailable()) : m.own_drafts_board_unavailable();
   const reference = discussionHome ? realmReference(placeId, board.realmAddress) : null;
   const subjectRealm = bound && origin.subjectRoot && board.realmId === placeId;
-  const visibility = board.visibility === 'protected'
-    ? m.realm_setup_protected()
-    : subjectRealm && board.visibility === 'public'
-      ? m.realm_setup_public()
-      : null;
+  const visibility =
+    board.visibility === 'protected'
+      ? m.realm_setup_protected()
+      : (subjectRealm && board.visibility === 'public') || (review && placeId === PAGE_GLOBAL_CONTEXT)
+        ? m.realm_setup_public()
+        : null;
   const community = visibleDestination?.community;
   const realm = community?.state === 'available' ? community : null;
   const realmLink = realm ? (
@@ -436,31 +438,54 @@ function NewThreadEditor({
         </Field>
       </>
     ) : null;
-  const options = bound && (
-    <div className="min-w-0 space-y-4" inert={!editable}>
-      {review ? (
+  const reviewOptions = review && admitted && bound && subjectId && lifetime.accountId && (
+    <ReviewRatingSelection
+      key={searchScope}
+      expectedReader={lifetime.accountId}
+      subjectId={subjectId}
+      {...(board.realmId ? { realmId: board.realmId } : {})}
+      themes={
         <ReviewThemePicker
-          key={JSON.stringify([subjectId, searchScope])}
           value={reviewTags}
           disabled={!editable}
           onChange={(items) => {
             if (lifetime.isEditable(ticket)) setReviewTags(items);
           }}
         />
-      ) : (
-        <DiscussionSubjects
-          inputId={subjectsInputId}
-          key={searchScope}
-          value={discussionSubjects}
-          onValueChange={(items) => {
-            if (lifetime.isEditable(ticket)) setDiscussionSubjects(items.filter(({ id }) => id !== origin.subjectRoot));
-          }}
-          {...(origin.subjectRoot ? { requiredSubjectId: origin.subjectRoot } : {})}
+      }
+      standard={
+        <ReviewRating
+          subjectId={subjectId}
+          subjectType={presetSubject === subjectId ? presetSubjectType : undefined}
           disabled={!editable}
-          searchScope={searchScope}
+          citation={standard}
+          onChange={setStandard}
+          full={extra.length >= 5}
+          onPendingChange={setRatingPending}
         />
-      )}
-      {!review && !accountDraft ? (
+      }
+      value={extra}
+      limit={standard ? 4 : 5}
+      disabled={!editable}
+      onChange={(next) => {
+        if (lifetime.isEditable(ticket)) setExtra(next);
+      }}
+    />
+  );
+  const discussionOptions = bound && !review && (
+    <div className="min-w-0 space-y-4" inert={!editable}>
+      <DiscussionSubjects
+        inputId={subjectsInputId}
+        key={searchScope}
+        value={discussionSubjects}
+        onValueChange={(items) => {
+          if (lifetime.isEditable(ticket)) setDiscussionSubjects(items.filter(({ id }) => id !== origin.subjectRoot));
+        }}
+        {...(origin.subjectRoot ? { requiredSubjectId: origin.subjectRoot } : {})}
+        disabled={!editable}
+        searchScope={searchScope}
+      />
+      {!accountDraft ? (
         <CommunityPollFields
           key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
           value={pollDraft}
@@ -492,7 +517,7 @@ function NewThreadEditor({
           : {})}
       >
         <article
-          className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${hasRules ? 'max-w-6xl' : 'max-w-3xl'}`}
+          className={`mx-auto w-full min-w-0 text-foreground wrap-anywhere ${review ? 'space-y-2' : 'space-y-5'} ${hasRules ? 'max-w-6xl' : 'max-w-3xl'}`}
         >
           <header className="min-w-0 space-y-2">
             <div className={review ? 'flex min-w-0 items-center gap-3' : 'contents'}>
@@ -584,31 +609,6 @@ function NewThreadEditor({
                 </div>
               ) : null}
             </dl>
-            {review && !existing && admitted && bound && subjectId && lifetime.accountId && (
-              <ReviewRatingSelection
-                key={searchScope}
-                expectedReader={lifetime.accountId}
-                subjectId={subjectId}
-                {...(board.realmId ? { realmId: board.realmId } : {})}
-                standard={
-                  <ReviewRating
-                    subjectId={subjectId}
-                    subjectType={presetSubject === subjectId ? presetSubjectType : undefined}
-                    disabled={!editable}
-                    citation={standard}
-                    onChange={setStandard}
-                    full={extra.length >= 5}
-                    onPendingChange={setRatingPending}
-                  />
-                }
-                value={extra}
-                limit={standard ? 4 : 5}
-                disabled={!editable}
-                onChange={(next) => {
-                  if (lifetime.isEditable(ticket)) setExtra(next);
-                }}
-              />
-            )}
             {!hasRules ? rules : null}
             {meeting && origin.returnTo && board.realmId === placeId && destination && editable ? (
               <ReadingMeetingPreview
@@ -719,7 +719,7 @@ function NewThreadEditor({
                         !review && !question && editable && admitted && discussionTargets.length === 1
                           ? { subjectId: discussionTargets[0]!, placeId }
                           : undefined,
-                      options,
+                      options: review ? reviewOptions : discussionOptions,
                       subjectSuggestion,
                       draftChoice,
                       delivery,
@@ -951,7 +951,7 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
   };
 }
 
-/** Keep the destination and selected scores beside Publish while the place chooser is above the viewport. */
+/** The submitted selection is authoritative, including during a retry of a locked request. */
 function ReviewReminder({
   place,
   visibility,
@@ -966,53 +966,32 @@ function ReviewReminder({
   const citations = review.voteCitations ?? (review.voteCitation ? [review.voteCitation] : []);
   const standard = citations.find((vote) => vote.questionId === STANDARD_QUESTION_ID);
   const otherCount = citations.length - Number(!!standard);
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    const node = target.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry) setShow(!entry.isIntersecting && entry.boundingClientRect.top < 0);
-      },
-      { rootMargin: '-60px 0px 0px 0px' },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [target]);
-  return show ? (
+  return (
     <Button
       type="button"
       variant="link"
       size="sm"
-      className="me-auto min-w-0 max-w-full justify-start px-0 text-start text-sm font-medium max-sm:basis-full"
+      className="me-auto h-auto min-h-10 min-w-0 max-w-full flex-wrap justify-start gap-x-3 gap-y-0 px-0 text-start text-sm whitespace-normal max-sm:basis-full"
       onClick={() => {
         target.current?.focus({ preventScroll: true });
         target.current?.scrollIntoView({ block: 'start' });
       }}
     >
-      <span className="truncate">{m.thread_review_target({ place })}</span>
-      {visibility && <span className="shrink-0">{visibility}</span>}
-      {(standard || otherCount > 0) && (
-        <span className="shrink-0 tabular-nums">
-          <span aria-hidden="true">· </span>
-          {standard ? (
-            <>
-              <span className="sr-only">{m.review_rating_draft()} </span>
-              <bdi>{citationScore(standard, undefined, getLocale())}</bdi>
-              {otherCount > 0 && (
-                <bdi>
-                  {' '}
-                  +{otherCount} <span className="sr-only">{m.subject_ratings()}</span>
-                </bdi>
-              )}
-            </>
-          ) : (
-            <>
-              {m.subject_ratings()} ({otherCount})
-            </>
-          )}
-        </span>
-      )}
+      <span className="flex min-w-0 max-w-full items-baseline gap-1.5">
+        <bdi className="truncate">{place}</bdi>
+        {visibility && <span className="shrink-0 text-muted-foreground">· {visibility}</span>}
+      </span>
+      <span aria-live="polite" className="min-w-0 tabular-nums wrap-anywhere">
+        {citations.length ? (
+          <>
+            {m.review_rating_shown()} · {standard && <bdi>{citationScore(standard, undefined, getLocale())}</bdi>}
+            {standard && otherCount > 0 && ' + '}
+            {otherCount > 0 && <bdi>{ratingCounts(getLocale()).total(otherCount)}</bdi>}
+          </>
+        ) : (
+          m.review_rating_excluded()
+        )}
+      </span>
     </Button>
-  ) : null;
+  );
 }
