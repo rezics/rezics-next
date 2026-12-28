@@ -37,6 +37,37 @@ Keep it somewhere private and delete it after checking the recovered save.
   or choose **Save revision**. A matching read after an uncertain save never
   confirms what happened to the earlier command.
 
+## When another writer saves first
+
+If **Save revision** reports that the saved version changed, use **Read current version again**.
+Read the current note beside your retained draft. **Keep editing my draft** keeps every word of
+your draft, including old text you never touched. Saving it can undo another writer’s changes.
+
+With edit and comparison access, use **Choose edits to keep** to start from the current save.
+In the [collaboration pilot](../../../../docs/knowledge/access.md#private-notebook-collaboration-pilot)
+an Editor can check this exact pair without opening a history list.
+
+1. Review up to four changes per page. Block numbers refer to the current save. Independent
+   wording starts checked. If both of you changed the same text, compare the starting version
+   with both alternatives. Check the box to replace the saved wording with yours. A matching
+   edit needs no choice. The count covers every page.
+2. **Cancel** leaves your draft intact. **Use in draft** checks the pair and reads the current
+   version again before opening Preview. **Use current save only** leaves nothing new to save.
+   A newer save requires a fresh review. A temporary failure leaves your choices for another
+   attempt. Loss of access can close the editor and discard unsaved writing.
+3. Check the title, both writers’ passages and the order. **Undo choices** returns to the
+   original draft and conflict during this visit, before further edits or a save attempt.
+   **Back to editing** lets you refine the result. **Save revision** submits the whole note
+   against the reviewed revision. Another intervening save can still stop that command.
+
+The [selection](parallel-writing.ts) carries a title and unmarked text in existing top-level
+paragraphs or headings by exact block ID. It retains current block attributes, order and
+document details. The writing projection stays in memory and uses the same size and change
+limits as draft recovery. If any part cannot be represented, keep the draft open and reconcile
+manually. This includes local moves, insertions, deletions, formatting and metadata edits,
+missing or incompatible destinations and edits to reference source blocks.
+See the [two-writer example](../../../../docs/research/product-visits/parallelnotes.md).
+
 ## Revision history navigation
 
 If the history check or operation is unavailable, return to the open document. No history page has been
