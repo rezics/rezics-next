@@ -4,12 +4,12 @@ import { progressView } from './progress-label';
 import type { LibraryProgressMode } from '@rezics/definitions';
 import type { Release } from '../../../subject/definitions.ts';
 import {
-  libraryProfile,
   libraryChoices,
   libraryUnitLabel,
   libraryUnitPresentation,
   type LibraryUnitPresentation,
 } from '../../profiles.ts';
+import { libraryProfile } from '../../released-profile.ts';
 
 export type ProgressPair = { mode: LibraryProgressMode; unit: string };
 

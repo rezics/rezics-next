@@ -1,5 +1,5 @@
 import type { Release } from '../subject/definitions';
-import { libraryProfile } from './profiles';
+import { libraryProfile } from './released-profile';
 
 export const gameWork = 'schema:VideoGame';
 export const gameRelease = 'wd:Q20631656';

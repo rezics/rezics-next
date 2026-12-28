@@ -1,4 +1,4 @@
-import { pickText } from '@rezics/composition';
+import { pickText } from '@rezics/composition/display';
 import type {
   LibraryCountForms,
   LibraryLabels,
@@ -9,6 +9,7 @@ import type {
 import type { Release } from '../subject/definitions.ts';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { libraryProfile } from './released-profile';
 
 type ProfileState = NonNullable<LibraryProfile['entryStateSet']>['states'][number];
 type ProfileKind = NonNullable<LibraryProfile['copies']>['kinds'][number];
@@ -48,15 +49,6 @@ type ProfileIndex = {
 };
 
 const indexes = new WeakMap<LibraryProfile, ProfileIndex>();
-
-/** Return the exact profile named by the accepting type in this release. */
-export function libraryProfile(release: Release, type: string): LibraryProfile | undefined {
-  const definition = Object.hasOwn(release.types, type) ? release.types[type] : undefined;
-  const profileId = definition?.library?.profileId;
-  const registry = release.libraryProfiles;
-  if (typeof profileId !== 'string' || !registry || !Object.hasOwn(registry, profileId)) return undefined;
-  return registry[profileId];
-}
 
 /** The choices enabled by the accepting type's current profile, in the order the release declares them. */
 export function libraryChoices(release: Release, type: string): LibraryChoices | undefined {
