@@ -135,7 +135,7 @@ while retaining the choice.
 An HTML `<select>` belongs only at a browser form boundary that must work without scripting.
 The [search GET field](../../../apps/web/src/search/get-choice-field.tsx) preserves edits and focus across
 hydration. [Library copies](../../../apps/web/src/library/copies-fallback.tsx) and
-[rating](../../../apps/web/src/features/pages/rating-control.tsx) provide fallback forms.
+[rating](../../../apps/web/src/features/pages/rating-control-view.tsx) provide fallback forms.
 For navigation without JavaScript, use links or submit buttons.
 
 ### Bounded values
@@ -152,7 +152,7 @@ Use `thumbProps` for a [custom value such as Muted](https://storybook.rezics.com
 The range input carries that text. The root labels the group. Compose
 [separate Base UI thumbs](https://storybook.rezics.com/ui/?path=/story/forms-slider--named-range) when the two
 ends need distinct names. For a vote use [RatingInput](https://storybook.rezics.com/ui/?path=/story/forms-rating--rate-with-one-control)
-or the [Subject rating control](../../../apps/web/src/features/pages/rating-control.tsx) for its question and audience.
+or the [Subject rating control](../../../apps/web/src/features/pages/rating-control-view.tsx) for its question and audience.
 Both distinguish an unrated question from a value on its scale.
 
 Ordinary inputs, grouped comboboxes and select triggers align with the default Button in a form row. Inline combobox tokens and editor tools use compact sizes. Keep pointer targets within their own control or the space reserved for it. Grouped inputs keep their shared boundary. Focus, invalid and disabled states use the shared component styles.

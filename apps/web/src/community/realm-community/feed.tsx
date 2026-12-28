@@ -5,7 +5,7 @@ import { TextContentPreview } from '../../features/feed/content-preview';
 import { FeedActionBar } from '../../features/feed/action-bar';
 import { ThreadCardMenu, ThreadCardSave } from '../../features/feed/thread-card-menu';
 import { FeedResults, type FeedItemPresentation } from '../../features/feed/feed-results';
-import type { VerificationConfig } from '../../report/turnstile';
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import { boardOpeningReaction, type BoardOpeningReactionOrigin } from '../../threads/board-opening';
 import {
   BoardPinBadge,

@@ -4,7 +4,7 @@ import { FeedRows } from '../features/feed/feed-results';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceMoreActions } from '../report/content-actions';
-import type { VerificationConfig } from '../report/turnstile';
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 import { ConversationKind } from './conversation-presentation';
 import { useDiscussionOpening } from './discussion-trail';
 import { DiscussionActivity } from './discussion-activity';

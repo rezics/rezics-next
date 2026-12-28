@@ -8,7 +8,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { subjectHref } from '../subject/subject-href';
 import type { ContentEditionState } from './edition-model';
-import { NativeDocumentImage } from '../threads/document-media-image';
+import { NativeDocumentImage } from '../threads/document-media';
 
 export type ContentEditionReturnOrigin = {
   kind: 'order' | 'entitlement';

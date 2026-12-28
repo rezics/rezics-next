@@ -7,7 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { DefinitionTextField } from '../../ratings/question-management/definition';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { useSession } from '../../session/query';
-import { RatingControlView } from './rating-control';
+import { RatingControlView } from './rating-control-view';
 import type { SubjectPersonalLease } from './subject-personal-reader';
 import {
   personalQuestionAction,
