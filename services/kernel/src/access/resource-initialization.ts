@@ -1,4 +1,4 @@
-import { subjectBirthInstall } from '../command/subject-birth.ts';
+import { subjectBirthInstall } from '../command/subject-installation.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { authoritativeTimeValue, currentCommand, type CommandTransaction } from '../command/command.ts';
 import type { Resource } from '../request/access.ts';

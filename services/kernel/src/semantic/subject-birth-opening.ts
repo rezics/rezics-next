@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import type { checkSubjectInput } from '@rezics/definitions/validate';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { bindSubjectOpening } from '../command/subject-opening.ts';
-import type { subjectBirthInstall } from '../command/subject-birth.ts';
+import type { subjectBirthInstall } from '../command/subject-installation.ts';
 import { jsonParameter } from '../database/json.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Resource } from '../request/access.ts';
