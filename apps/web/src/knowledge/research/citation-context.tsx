@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { PassagePreview } from '../passage-preview';
+import { sameKnowledgeRequest } from '../public-read';
 import { referenceCopy } from '../reference-copy';
 import { samePassage, sharedSourceLimit, type KnowledgeReadRequest } from '../public-address';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
-import { duplicate, sourceHref, type Source } from './evidence';
+import { checkSource, duplicate, researchHref, sourceHref, type Source } from './evidence';
 import { citationRoles, type CitationCheck, type CitationOrigin } from './citation-check';
 
 export function SelectedConnections({
@@ -44,26 +45,79 @@ export function SelectedConnections({
 
 export type CloseTrail = (request?: KnowledgeReadRequest, origin?: CitationOrigin) => void;
 
+type Pair = { origin: CitationOrigin; href?: string | null };
+export type PairFailure = 'interrupted' | 'changed';
+
 export function CitationContext({
   check,
   sources,
   request,
   close,
   retry,
+  onFailure,
 }: {
   check: CitationCheck;
   sources: Source[];
   request: KnowledgeReadRequest;
   close: CloseTrail;
   retry: () => void;
+  onFailure: (failure: PairFailure) => void;
 }) {
   const [page, setPage] = useState(1);
+  const [pair, setPair] = useState<Pair>();
+  const attempt = useRef(0);
+  const link = useRef<HTMLAnchorElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { origins, incomplete, version } = check;
   const pages = Math.ceil(origins.length / 4);
   const peers = [request.revisionId!, ...origins.map((row) => row.request.revisionId!)];
   const added = duplicate(sources, request);
   const title = m.research_pair_from();
+  useLayoutEffect(
+    () => () => {
+      attempt.current++;
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    link.current?.focus();
+  }, [pair]);
+
+  // Re-read this exact attachment, even if the reader entered its publication
+  // at a different block. A live version lookup cannot establish this edge.
+  async function prepare(origin: CitationOrigin) {
+    const id = ++attempt.current;
+    setPair({ origin });
+    const [from, to] = await Promise.all([
+      checkSource({ request: origin.request, comment: '' }),
+      checkSource({ request, comment: '' }),
+    ]);
+    if (id !== attempt.current) return;
+    if (from.failure === 'interrupted' || to.failure === 'interrupted') {
+      onFailure('interrupted');
+      return;
+    }
+    if (
+      !sameKnowledgeRequest(from.request, origin.request) ||
+      !sameKnowledgeRequest(to.request, request) ||
+      !citationRoles(from, to).has(origin.role)
+    ) {
+      onFailure('changed');
+      return;
+    }
+    setPair({ origin, href: researchHref(request.locale, [from.request, to.request]) });
+  }
+
+  // Let the native new-tab action finish before retiring the link. The next
+  // opening requires another check, even if the reader never left this page.
+  function opened(anchor: HTMLAnchorElement) {
+    const id = attempt.current;
+    window.setTimeout(() => {
+      if (attempt.current !== id) return;
+      anchor.closest('li')?.querySelector('button')?.focus({ preventScroll: true });
+      setPair(undefined);
+    }, 0);
+  }
   return (
     <section className="min-w-0 space-y-3 text-sm">
       <h3 className="scroll-mt-24 text-base font-semibold" ref={heading} tabIndex={-1}>
@@ -74,7 +128,10 @@ export function CitationContext({
         {origins.slice((page - 1) * 4, page * 4).map((origin, index) => {
           const { request: from, role, title, text } = origin;
           const selected = duplicate(sources, from);
-          const fits = sources.length + (added ? 1 : 2) <= sharedSourceLimit;
+          const separate =
+            !samePassage(from, request) &&
+            (sources.length === sharedSourceLimit || (!selected && !added && sources.length + 2 > sharedSourceLimit));
+          const checking = pair?.origin === origin && pair.href === undefined;
           return (
             <li className="space-y-2 pb-3 not-first:pt-3" key={index}>
               <a
@@ -105,11 +162,46 @@ export function CitationContext({
                 </bdi>{' '}
                 · <bdi>{request.citation?.blockId ?? m.knowledge_reference_whole()}</bdi>
               </p>
-              {selected ? (
+              {separate ? (
+                <div className="space-y-2">
+                  <p className="text-muted-foreground">{m.research_pair_scope()}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={knowledgeControl}
+                    aria-disabled={checking}
+                    onClick={() => {
+                      if (!checking) void prepare(origin);
+                    }}
+                  >
+                    {checking ? m.knowledge_reference_loading() : m.research_pair_prepare()}
+                    <span className="sr-only">
+                      {' '}
+                      · {title} · {from.citation?.blockId}
+                    </span>
+                  </Button>
+                  {pair?.origin === origin &&
+                    (pair.href ? (
+                      <p>
+                        <a
+                          ref={link}
+                          className={knowledgeActionLink + ' gap-1 font-medium'}
+                          href={pair.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => opened(event.currentTarget)}
+                        >
+                          {m.research_pair_open()} <ExternalLink aria-hidden className="size-4 shrink-0" />
+                        </a>
+                      </p>
+                    ) : (
+                      pair.href === null && <p role="alert">{m.research_too_long()}</p>
+                    ))}
+                </div>
+              ) : selected ? (
                 <p>{m.research_duplicate()}</p>
               ) : (
-                !samePassage(from, request) &&
-                (fits ? (
+                !samePassage(from, request) && (
                   <Button className={knowledgeControl} onClick={() => close(request, origin)}>
                     {added ? m.research_pair_add_from() : m.research_pair_add()}
                     <span className="sr-only">
@@ -117,9 +209,7 @@ export function CitationContext({
                       · {title} · {from.citation?.blockId}
                     </span>
                   </Button>
-                ) : (
-                  <p>{added ? m.research_version_full() : m.research_pair_full()}</p>
-                ))
+                )
               )}
             </li>
           );
@@ -130,6 +220,8 @@ export function CitationContext({
           page={page}
           pages={pages}
           onPageChange={(next) => {
+            attempt.current++;
+            setPair(undefined);
             setPage(next);
             heading.current?.focus({ preventScroll: true });
             heading.current?.scrollIntoView({ block: 'start' });
