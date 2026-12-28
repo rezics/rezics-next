@@ -20702,6 +20702,7 @@
   "thread_recovery_unknown": "Se desconoce el resultado de esta solicitud. Puedes seguir escribiendo localmente. Reintentar envía solo la solicitud original; no se permite otra acción hasta conocer el resultado.",
   "thread_recovery_working": "Seguir escribiendo localmente",
   "thread_related_questions": "Buscar preguntas sobre «{subject}»",
+  "thread_related_search_denied": "El acceso a la búsqueda ha cambiado. Puedes seguir escribiendo aquí.",
   "thread_related_sections": "Todas las secciones de «{realm}», incluidas las preguntas con respuestas.",
   "thread_related_browse_questions": "Ver preguntas",
   "thread_related_browse": "Buscar en todas las conversaciones de este espacio",

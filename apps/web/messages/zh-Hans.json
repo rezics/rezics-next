@@ -20702,6 +20702,7 @@
   "thread_recovery_unknown": "此请求的结果未知。你可以继续在本地写作。重试只会发送原始请求；结果明确前，不能发送其他操作。",
   "thread_recovery_working": "继续本地写作",
   "thread_related_questions": "查找关于“{subject}”的问题",
+  "thread_related_search_denied": "搜索权限已变更。你可以在这里继续撰写。",
   "thread_related_sections": "搜索“{realm}”的所有版块，包括已有回复的问题。",
   "thread_related_browse_questions": "浏览问题",
   "thread_related_browse": "搜索这里的所有讨论",

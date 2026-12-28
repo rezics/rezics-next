@@ -20702,6 +20702,7 @@
   "thread_recovery_unknown": "Le résultat de cette demande est inconnu. Vous pouvez continuer à écrire localement. Réessayer envoie uniquement la demande initiale ; aucune autre action ne peut être envoyée tant que son résultat reste inconnu.",
   "thread_recovery_working": "Continuer à écrire localement",
   "thread_related_questions": "Trouver des questions sur « {subject} »",
+  "thread_related_search_denied": "L’accès à la recherche a changé. Vous pouvez continuer à écrire ici.",
   "thread_related_sections": "Toutes les sections de « {realm} », y compris les questions avec réponses.",
   "thread_related_browse_questions": "Parcourir les questions",
   "thread_related_browse": "Rechercher dans toutes les discussions de cet espace",
