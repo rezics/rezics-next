@@ -6,9 +6,10 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowUpRight, Download, NotebookPen, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Dialog, field } from './common';
-import { describeLink, type Item, type Run, type Workspace } from './library';
+import { type Run, type Workspace } from './library';
+import { matchesReference, noteReferences, referenceText, type Reference } from './note-references';
 import { NoteFiles } from './NoteFiles';
 import {
   noteDisplay,
@@ -22,16 +23,15 @@ import {
 
 const titles = new Intl.Collator(undefined, { numeric: true });
 
-function preview(note: ResearchNote, needle: string, links: Map<string, Item>) {
+function preview(note: ResearchNote, needle: string, links: Map<string, Reference>, words: string[]) {
   const { title, detail } = noteDisplay(note, 180);
   if (!needle || title.toLowerCase().includes(needle)) return { title, detail };
   const match = noteMatch(note, needle);
   if (match) return { title, detail: match };
   for (const id of note.references) {
-    const item = links.get(id);
-    if (!item) continue;
-    const link = item.name + ' · ' + describeLink(item);
-    if (link.toLowerCase().includes(needle)) return { title, detail: link };
+    const link = links.get(id);
+    if (link && words.length && matchesReference(link, words))
+      return { title, detail: referenceText(link), reference: true };
   }
 }
 
@@ -40,7 +40,7 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
   const [sort, setSort] = useState<'updated' | 'title'>('updated');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [dialog, show] = useState<
-    'new' | 'export' | 'import' | { note: ResearchNote; title: string; detail: string }
+    'new' | 'export' | 'import' | { note: ResearchNote; title: string; detail: string; reference?: boolean }
   >();
   const close = () => show(undefined);
   const reviewing = dialog === 'export' || dialog === 'import';
@@ -51,10 +51,11 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
   }, [reviewing, space.id, onReview]);
   const notes = space.notes ?? [];
   const needle = query.trim().toLowerCase();
-  const links = new Map(space.items.map((item) => [item.id, item]));
+  const links = useMemo(() => noteReferences(space), [space]);
+  const words = needle.split(/[\s/]+/).filter(Boolean);
   const results = notes
     .flatMap((note) => {
-      const display = preview(note, needle, links);
+      const display = preview(note, needle, links, words);
       return display ? [{ note, ...display }] : [];
     })
     .sort((a, b) => {
@@ -122,7 +123,7 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
       )}
       {results.length > 0 ? (
         <ul className="rows mt-2">
-          {results.map(({ note, title, detail }) => (
+          {results.map(({ note, title, detail, reference }) => (
             <ListRow key={note.id}>
               <Button variant="ghost" className="row-main" onClick={() => run(() => openNote(space.id, note.id))}>
                 <span className="tile max-sm:hidden">
@@ -130,7 +131,9 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
                 </span>
                 <span className="row-label">
                   <bdi className="local-name line-clamp-2">{title}</bdi>
-                  <small dir="auto">{detail}</small>
+                  <small className={reference ? 'destination' : undefined} dir="auto">
+                    {detail}
+                  </small>
                 </span>
                 {note.references.length > 0 && (
                   <small className="ms-auto inline-flex shrink-0 items-center gap-1">
@@ -145,7 +148,7 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
                 size="icon-sm"
                 className="ui-touch-target"
                 aria-label={'Delete ' + title + (note.name ? '' : ' · ' + detail)}
-                onClick={() => show({ note, title, detail })}
+                onClick={() => show({ note, title, detail, reference })}
               >
                 <Trash2 />
               </Button>
@@ -210,7 +213,7 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
       )}
       {typeof dialog === 'object' && (
         <Dialog title="Delete note?" close={close} label="Delete" danger save={() => removeNote(space.id, dialog.note)}>
-          <bdi className="line-clamp-3">{dialog.detail}</bdi>
+          <bdi className={dialog.reference ? 'wrap-anywhere' : 'line-clamp-3'}>{dialog.detail}</bdi>
           <p>
             Delete “<bdi>{dialog.title}</bdi>” from <bdi>{space.name}</bdi>? Saved links and files stay in place.
           </p>
