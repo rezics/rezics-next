@@ -3,10 +3,7 @@ import type { Pool } from 'pg';
 import { readModerationAccessCandidates } from '../access/moderation-access-candidates.ts';
 import { mintReadTime, releaseOperationalTime } from '../command/command.ts';
 import { readRealmVisibilityEpoch } from '../community/realm-visibility-epoch.ts';
-import type {
-  ModerationDirectoryAuthorityReader,
-  ModerationDirectoryCandidateReader,
-} from '../content/moderation-directory-authority.ts';
+import type { ModerationDirectoryAuthorityReader, ModerationDirectoryCandidateReader } from '../content/http.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { readNativePartitionCoverage } from '../partition/partition.ts';
 import type { Access, AccessClient } from '../request/access.ts';
