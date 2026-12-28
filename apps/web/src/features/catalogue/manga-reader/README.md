@@ -67,8 +67,11 @@ switching holders. An unconfirmed tag disables both actions. **Any** leaves the 
 [The language reader](../publication-languages.ts) supplies the statement for the chosen holder.
 Save that fact with each pick. Changing this field leaves earlier picks unchanged.
 
-Review earlier chapters in
-reverse contents order or return to the cited entry. The reader selects any gaps and the
+**Start with next entry** uses the second row of the exact forward window while the first,
+cited placement is selected. Show the actual position. A missing second row, failed link or
+unconfirmed requested language gives no shortcut. This adds no reads. It never crosses a volume
+boundary or derives a position by adding one. Review earlier chapters in reverse contents
+order or return to the cited entry. The reader selects any gaps and the
 direct continuation. Group picks from one episode under that episode. For mixed plans keep the episode with each
 comparison. Both preserve the cited starting point after another lookup. Opening the sources reveals the screen link and citation URLs.
 

@@ -49,8 +49,9 @@ needs the review and its audience to travel too.
 and [players can sync progress automatically](https://github.com/x-Armin/mpv_bangumi_sync).
 For a disputed special, use [Compare episode marks](../../library/episode-progress.md#compare-episode-marks)
 on an editable session. Use the saved Bangumi v0 episode response for this season.
-A general collection export will not work. Pair watched episodes to the precise unmarked
-entries yourself. Check titles as well as ordinals.
+A general collection export will not work. **Select possible matches** stages ordinary
+episodes with matching titles and unique numbers for review. Check both sides and pair
+specials, conflicting numbers and ambiguous entries individually.
 
 Save pairing progress after confirming one batch. [Return with both files](../../library/episode-progress.md#resume-bangumi-pairing)
 and the same account and session. Reject a pairing based on the number alone.

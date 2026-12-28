@@ -11,6 +11,7 @@ export type FileMark = { id: string; marked: boolean; label: string; reference?:
 export type BangumiFile = {
   source: 'bangumi';
   entries: Map<string, FileMark>;
+  ordinary: Map<string, { number: string; titles: string[] }>;
   ignored: number;
   identity: Awaited<ReturnType<typeof bangumiIdentity>> | null;
   pairs: Map<string, string>;
@@ -88,7 +89,10 @@ function bangumi({ data, limit, offset, total }: Record<string, unknown>): Bangu
   )
     return null;
   const entries = new Map<string, FileMark>();
+  const ordinary: BangumiFile['ordinary'] = new Map();
   const seen = new Set<number>();
+  const repeated = new Set<number>();
+  const numbers = new Set<number>();
   for (const row of data) {
     if (!record(row) || !integer(row.type) || row.type > 3 || !record(row.episode)) return null;
     const { id, type, sort, ep, name, name_cn } = row.episode;
@@ -106,7 +110,12 @@ function bangumi({ data, limit, offset, total }: Record<string, unknown>): Bangu
     )
       return null;
     seen.add(id);
+    if (numbers.has(sort)) repeated.add(sort);
+    numbers.add(sort);
     if (row.type !== 2) continue;
+    if (type === 0 && Number.isSafeInteger(sort) && sort > 0 && (ep == null || ep === sort)) {
+      ordinary.set(String(id), { number: String(sort), titles: [name, name_cn] });
+    }
     const kind = ['EP', 'SP', 'OP', 'ED'][type];
     const label = caption([
       `#${id}`,
@@ -117,7 +126,41 @@ function bangumi({ data, limit, offset, total }: Record<string, unknown>): Bangu
     ]);
     entries.set(String(id), { id: String(id), label, marked: true });
   }
-  return { source: 'bangumi', entries, ignored: data.length - entries.size, pairs: new Map(), identity: null };
+  for (const [id, item] of ordinary) if (repeated.has(Number(item.number))) ordinary.delete(id);
+  return {
+    source: 'bangumi',
+    entries,
+    ordinary,
+    ignored: data.length - entries.size,
+    pairs: new Map(),
+    identity: null,
+  };
+}
+
+// A label can suggest a pair within this file and window. Only the viewer establishes identity.
+export function possiblePairs(file: BangumiFile, rows: readonly ChecklistRow[]) {
+  const matches = new Map<string, FileMark>();
+  const known = knownEpisodes(rows);
+  const normalize = (value: string | null) => value?.normalize('NFC').trim() ?? '';
+  const claimed = new Set(file.pairs.values());
+  const byNumber = new Map<string, ChecklistRow[]>();
+  for (const { row } of known) {
+    if (!row.ordinal) continue;
+    const group = byNumber.get(row.ordinal) ?? [];
+    group.push(row);
+    byNumber.set(row.ordinal, group);
+  }
+  for (const [key, entry] of file.ordinary) {
+    const group = byNumber.get(entry.number);
+    if (group?.length !== 1) continue;
+    const row = group[0]!;
+    const id = row.episodeSubjectId!;
+    const title = normalize(row.label);
+    if (row.completed || claimed.has(id) || !/\p{L}/u.test(title) || !entry.titles.some((t) => normalize(t) === title))
+      continue;
+    if (!file.pairs.has(key)) matches.set(id, file.entries.get(key)!);
+  }
+  return matches;
 }
 
 export async function readEpisodeFile(file: File, binding: ChecklistViewerBinding) {

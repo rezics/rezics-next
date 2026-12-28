@@ -12,6 +12,7 @@ import { ReadingTextPreview } from '../../reading-text-preview';
 import { useCollectionCurrentAdmission, type CollectionAdmission } from '../reader/collection-current-admission';
 import type { CollectionWriteResult } from '../collection-records';
 import { AppendPlan, type ComparisonPlan } from './append';
+import { PlanMeeting } from './meeting';
 import { savePlan } from './commands';
 import { entries, planLimit, type PlanEntry, type ReadingStop } from './contract';
 import { planCopy } from './copy';
@@ -201,6 +202,9 @@ function Actions({
               current={admission.observed}
               label={m.subject_compare_chapter_selection()}
             />
+          )}
+          {open && comparison && viewer && session.state === 'signed-in' && session.subject === viewer && (
+            <PlanMeeting comparison={comparison} viewer={viewer} current={admission.observed} />
           )}
         </ResponsiveDialog>
       )}

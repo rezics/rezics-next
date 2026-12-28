@@ -88,16 +88,16 @@ Opening [Library](../personal/library.md) or a discussion leaves the clip on you
    address, open the work’s direct link and choose **Check active tab**.
    Queries and fragments are rejected in full. Check the path for private
    information yourself. **Back** or Escape closes the review.
-3. Choose **Download link file**. If the tab or address changed, review
-   it again first. Check your downloads for `rezics-fic-link.json`.
-   Anyone with this file can read the address. Delete copies separately.
-4. Check the REZICS destination and choose **Open Fic import**. This opens
-   **My shelf → Import and export**. Choose your file there, check the link
-   and confirm the private save in the current browser or account. You can
-   also open Fic later and choose the file yourself.
+3. Check the REZICS destination. **Send link to Fic** requests site access and
+   rechecks your active tab before filling in the address in a new Fic tab.
+   If the tab, window or address changed, review the current link again.
+4. Without site access choose **Download link file → Open Fic import** and
+   select `rezics-fic-link.json`. Anyone with this file can read the address.
+   Delete downloaded copies separately.
+5. Name the story and check the address and storage location before saving
+   in the current browser or account.
 
-The download leaves your clip library unchanged. Opening Fic sends no story
-address. Neither action posts a recommendation or records reading progress.
+Neither route posts a recommendation, changes your clips or records reading progress.
 See [Fic](../personal/fic.md) to set a spoiler boundary or return to a group.
 
 ## Resume an article offline

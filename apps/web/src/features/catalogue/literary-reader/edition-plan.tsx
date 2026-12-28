@@ -27,7 +27,7 @@ export function EditionReadingPlan({ selection, update, pair, ...props }: Props)
   const { points } = selection;
   const { locale } = props;
   const o = { locale };
-  const plan = selection.plan ?? { all: false, open: false, order: points.map((_, index) => index) };
+  const plan = selection.plan ?? { all: points.length > 2, open: false, order: points.map((_, index) => index) };
   const change = (next: Partial<EditionPlan>) => update({ ...selection, plan: { ...plan, ...next } });
   const chosen = plan.all ? points : pair;
   const editable = plan.all || points.length === 2;
@@ -209,6 +209,7 @@ function Review({
           title={books.map((book) => book.label).join(' / ')}
           beforeHandoff={verify}
           comparison={{
+            editions: books.map(({ id, label }) => ({ id, label })),
             ...readingLabels(
               order.map((index) => entries[index]!),
               locale,

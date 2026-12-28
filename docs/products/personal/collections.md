@@ -64,20 +64,22 @@ open **Chapter records**. **Public collections** finds guides that include the s
    over chapters without marking them. If the list changed, load the current version and
    choose again. The other entries and your reading history keep their own positions.
 5. Under **Details**, use **Compare editions** to check a different placement of that same
-   chapter. Confirm the change after checking the destination. **View fact** opens the exact
+   chapter. Each result opens the exact placement in another tab without changing your list.
+   To move your saved location, choose the placement and confirm the change. **View fact** opens the exact
    catalogue statement. For a Global entry you can check the work’s changes, find related
    atlases or open **Sources**. A citable fact there can start a [private note](knowledge.md).
    Publishing a list or note is a separate decision.
 
 For example, an episode might use parts of chapters 10 and 13. If the bilingual volume prints
 chapter 13 as chapter 7, keep that volume’s entry. Check chapter 10 before continuing if you want
-the earlier material. A source credit alone cannot tell you how far the episode got.
+the earlier material. **Start with next entry** can take you from chapter 7 to the next
+listed entry in that volume. A source credit alone cannot tell you how far the episode got.
 
 ### Add chapters from Compare to a list you already use
 
 In **Compare**, open **Chapters** and choose **Select chapters**. Choose entries from
-both editions, then **Review → Reading plan**. Keep the active pair or select the whole
-group. Use the arrows to put the chapters in reading order.
+both editions, then **Review → Reading plan**. Keep all selected chapters or switch to the active
+pair. Use the arrows to put the chapters in reading order.
 
 1. Choose **Add to existing list**. Search by the start of the title or go to the next
    page. Pick one of your private lists. Check the short ID if two titles match.
@@ -133,10 +135,13 @@ the stopping point in both books. For a stop inside a chapter, keep your page re
 in a private [club table](../../../examples/opportunities/README.md#open-a-starter).
 
 When both editions list the chapters, open **Compare → Chapters → Select chapters**.
-Pick the stops, then **Review → Reading plan**. Choose the active pair or all selected
-entries. Choose **Club assignment** and review the chapter names. **Copy text** gives you
-one line to paste into a schedule. It leaves out your private list title and reading progress.
-Shorten it if needed and check that both editions are still clear. Nothing is posted.
+Pick the stops, then **Review → Reading plan**. The plan includes every selected part
+unless you switch to **Active pair**. Choose **Club assignment** and review the chapter names.
+
+If you manage the club, use **Choose a Realm → Edit reading club schedule** in this tab.
+The chapters are checked again. [Add a meeting for either edition](../community/realms.md#plan-a-reading-in-a-realm)
+and enter the date. Reloading loses the transfer. **Copy text** remains available for a
+separate list or worksheet. Both routes leave out your private title and progress.
 
 1. In **My lists**, start a private list. Add the same book once for each meeting. Put the entries
    in reading order, even if your group plans to revisit an earlier chapter.

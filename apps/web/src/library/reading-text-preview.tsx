@@ -9,10 +9,11 @@ type Props = {
   current: () => boolean;
   label: string;
   notice?: string;
+  edit?: (text: string) => void;
   children?: ReactNode;
 };
 
-export function ReadingTextPreview({ text, preview, current, label, notice, children }: Props) {
+export function ReadingTextPreview({ text, preview, current, label, notice, edit, children }: Props) {
   const id = useId();
   const [result, setResult] = useState<'pending' | 'copied' | 'manual' | null>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
@@ -36,8 +37,8 @@ export function ReadingTextPreview({ text, preview, current, label, notice, chil
   }
 
   return (
-    <div className="min-w-0 space-y-2 border-t pt-3">
-      <label className="font-medium" htmlFor={id}>
+    <div className={edit ? 'min-w-0 space-y-2' : 'min-w-0 space-y-2 border-t pt-3'}>
+      <label className={edit ? 'sr-only' : 'font-medium'} htmlFor={id}>
         {label}
       </label>
       {notice && (
@@ -49,7 +50,15 @@ export function ReadingTextPreview({ text, preview, current, label, notice, chil
         id={id}
         ref={preview}
         className="min-h-36 max-h-72 scroll-mt-24"
-        readOnly
+        readOnly={!edit || busy}
+        onChange={
+          edit
+            ? (event) => {
+                setResult(null);
+                edit(event.currentTarget.value);
+              }
+            : undefined
+        }
         spellCheck={false}
         value={text}
         aria-describedby={notice ? `${id}-notice ${id}-status` : id + '-status'}
@@ -65,7 +74,7 @@ export function ReadingTextPreview({ text, preview, current, label, notice, chil
           aria-describedby={notice ? id + '-notice' : undefined}
           className="ui-control"
           aria-busy={busy}
-          disabled={busy}
+          disabled={busy || !text.trim()}
           focusableWhenDisabled
           onClick={copy}
         >
