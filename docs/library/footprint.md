@@ -141,6 +141,13 @@ target, process interval, duration and roles. A different or removed record stay
 A refusal or uncertain response stops the batch. Retry an uncertain row with the original
 body. Confirm remaining rows separately.
 
+Choose **Compare session** on an acknowledged line to [follow a moved record](../research/product-visits/runcompare.md)
+by its private record ID. Each opening reads that record again for the same signed-in
+session. Compare the submitted target, roles, UTC interval and duration with the facts
+visible now. A missing record, an unavailable subject and a failed read mean different
+things. Closing returns to your choices. Comparison leaves the import result and any
+retry unchanged. A line without an acknowledged ID has no comparison.
+
 Use **Timeline** during review to inspect the exact title, up to 20 records at a time.
 Close the preview to return to the checked rows or confirmation. For editing, open the
 full title timeline in a separate tab. Reopen the preview for current details. **Reload timeline**
