@@ -12,11 +12,11 @@ import {
 } from '@rezics/client';
 import { env } from 'cloudflare:workers';
 import { typeListGeoMatch } from '@rezics/composition';
-import type { GeoClusterPage, GeoLocation, GeoScopedClusterRequest, GeoSearchCriteria } from '@rezics/geo-contract';
+import type { GeoClusterPage, GeoLocation, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import { kernelClient, type SessionEnv } from '../../kernel/client';
 import { requestLanguages } from '../../kernel/languages';
 import { parseRetryAfterDeadline } from '../../kernel/retry-after';
-import { realmSearchRequest } from '../../search/search-request';
+import { geographyVisitRequest } from '../../search/geography-visit';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { geoAreaCursorLimit, hasAreaBoundary } from './model';
 import type { GeoArea, GeoDetails, GeoLayer, GeoPage, GeoQuery, GeoReply, GeoRow, GeoSource } from './model';
@@ -24,9 +24,7 @@ import { readGeoSearchVisit } from './search-handoff';
 import type { GeoClusterReply } from './use-scoped-geo-clusters';
 import type { WebGeoRequest, WebGeoResult } from './transport';
 
-type SearchBody = ReturnType<typeof realmSearchRequest> & {
-  geo: GeoSearchCriteria;
-};
+type SearchBody = NonNullable<ReturnType<typeof geographyVisitRequest>>;
 
 type GeoFailure = Exclude<GeoReply<never>, { state: 'ready' }>;
 type ConcreteLayer = Exclude<GeoLayer, 'all' | 'other'>;
@@ -136,8 +134,8 @@ function layerFilter(layer: GeoLayer | undefined) {
 function geographicSearchRequest(read: Read, query: GeoQuery): SearchBody | undefined {
   if (query.searchVisit !== undefined) {
     const visit = readGeoSearchVisit(query.searchVisit);
-    if (!visit?.geo) return;
-    return { ...realmSearchRequest({ ...visit, cursor: query.cursor }, requestLanguages(read.locale)), geo: visit.geo };
+    if (!visit) return;
+    return geographyVisitRequest(visit, query.cursor, requestLanguages(read.locale));
   }
   const { area, layer, q, subject, zone } = query.search;
   if (subject || zone || (!area && !q && (!layer || layer === 'all'))) return;

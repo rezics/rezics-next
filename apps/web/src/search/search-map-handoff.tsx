@@ -1,10 +1,8 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { useGeoAdmission } from '../features/geography/admission';
-import { geoSearchVisitHref } from '../features/geography/search-handoff';
+import { useSearchMapLink } from '../features/geography/search-entry';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import type { SearchLoaderDeps } from './search-params';
-import { searchSessionOwner } from './search-session-owner';
 
 /** The destination opens the committed Search criteria through its own current admission. */
 export function SearchMapHandoff({
@@ -20,17 +18,14 @@ export function SearchMapHandoff({
   isCurrent(): boolean;
   onNavigate?: ((href: string) => void) | undefined;
 }) {
-  const admission = useGeoAdmission();
-  if (admission.state !== 'ready' || reader !== searchSessionOwner({ state: 'signed-in', subject: admission.subject }))
-    return null;
-  const href = geoSearchVisitHref(state, locale);
-  if (!href) return null;
+  const link = useSearchMapLink(state, locale, reader);
+  if (!link) return null;
   return (
     <a
-      href={href}
+      href={link.href}
       className={buttonVariants({ variant: 'outline', className: 'ui-touch-target h-auto min-h-9 whitespace-normal' })}
       onClick={(event) => {
-        if (!isCurrent() || !admission.isCurrent()) {
+        if (!isCurrent() || !link.isCurrent()) {
           event.preventDefault();
           return;
         }
@@ -45,7 +40,7 @@ export function SearchMapHandoff({
         )
           return;
         event.preventDefault();
-        onNavigate(href);
+        onNavigate(link.href);
       }}
     >
       {m.search_open_geo_results({}, { locale: locales.find((value) => value === locale) ?? 'en' })}
