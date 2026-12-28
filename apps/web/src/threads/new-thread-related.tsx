@@ -5,7 +5,7 @@ import { ExternalLinkIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { realmDiscussionsHref } from '../community/realm-community/discussion-address';
 import { hasSubjectAccess } from '../community/realm-community/linked-subject-trail';
-import { managedAddress, managedQuery, type ManagedFilters } from '../community/realm-community/managed-address';
+import { managedAddress, managedHref, managedQuery, type ManagedFilters } from '../community/realm-community/managed-address';
 import { searchManagedDiscussions } from '../community/realm-community/managed-reply-search';
 import { publicDiscussionOpen, useOperationAdmission, usePublicDiscussionAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime } from '../kernel/viewer-exposure';
@@ -88,7 +88,54 @@ type Comparison = {
   focusTitle: () => void;
 };
 
-type Origin = { returnTo: string | undefined; visibility: 'public' | 'protected' | undefined };
+type Origin = { suggestTitle: boolean; returnTo: string | undefined; visibility: 'public' | 'protected' | undefined };
+
+/** Only the bound question and its public Realm define this lookup, never a draft or a return address. */
+export function PublicRealmQuestions({
+  realmId,
+  realm,
+  subjectId,
+  subject,
+  focusTitle,
+}: {
+  realmId: string;
+  realm: string;
+  subjectId: string;
+  subject: string;
+  focusTitle: () => void;
+}) {
+  const visit = useThreadCreationVisit();
+  const client = useQueryClient();
+  const directory = usePublicDiscussionAdmission(true);
+  const readers = viewerExposureLifetime(client);
+  const reader = readers.getSnapshot();
+  const locale = getLocale();
+  if (
+    directory !== 'available' ||
+    realmId === PAGE_GLOBAL_CONTEXT ||
+    reader.state !== 'signed-in' ||
+    reader.observation.subject !== visit.lifetime?.accountId
+  )
+    return null;
+  const current = () =>
+    visit.isEditable() && reader === readers.getSnapshot() && publicDiscussionOpen(client) && getLocale() === locale;
+  const selection = { subjectId, questionsOnly: 'yes' } as const;
+  return (
+    <SelectionSearch
+      key={JSON.stringify([locale, reader.observation.id, realmId, subjectId])}
+      viewerId={reader.observation.subject}
+      locale={locale}
+      scope={{ realm, subject }}
+      intent="all"
+      placeReturn={managedHref(`/${locale}/realms/${realmId}`, selection)}
+      onResume={focusTitle}
+      isCurrent={current}
+      read={(request) =>
+        searchManagedDiscussions({ ...request, data: { ...request.data, realmId, publicRead: true, selection } })
+      }
+    />
+  );
+}
 
 export function RelatedDiscussions(props: Comparison & Origin) {
   const visit = useThreadCreationVisit();
@@ -105,7 +152,7 @@ export function RelatedDiscussions(props: Comparison & Origin) {
     placeReturn,
     viewerId: visit.lifetime.accountId,
     isCurrent: visit.isEditable,
-    initialText: managedQuery(props.title) ?? '',
+    initialText: props.suggestTitle ? managedQuery(props.title) ?? '' : '',
     onResume: props.focusTitle,
   };
   // Retire the comparison independently of the editable opening and its command key.
