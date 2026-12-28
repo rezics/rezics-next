@@ -88,14 +88,18 @@ number of affected records before removing its answers across the file.
 
 1. Keep a full JSON copy first. A CSV has no record numbers or table identity.
    In **Import rows**, set **Match by** to **Source or page** or an existing
-   text property with a unique, stable value such as an accession code.
-   Map that column and the fields to compare. Use existing fields only.
-   To correct Source itself, match on a different key.
+   text property. For a unique accession code, leave **Also match by**
+   empty. If the station and the day each repeat, choose Station and
+   Survey day as two distinct text properties. Map both columns and the
+   fields to compare. Only existing fields can be used. To correct Source
+   itself, keep it out of the key.
 2. **Preview** compares the whole file with the entire table, including
-   hidden records. Case, spaces and leading zeros matter. A blank key or
-   multiple occurrences on either side block that row. Correct the key only
-   if you can establish the right value. A changed key with no match looks
-   like a new record, even with the same title.
+   hidden records. Check the numbered CSV columns against their destinations.
+   Station can be CSV column three and Survey day column one. Both values
+   must match the same record exactly. Case, spaces and leading zeros matter.
+   A blank component or a repeated pair on either side blocks that row. Check
+   the conflicting CSV positions or table numbers. Correct a key only with
+   evidence. A changed key can look like a new record even with the same title.
 3. Check each numbered record. **Edit record** lets you correct the incoming
    values, including a choice the property no longer accepts. Editing clears
    that row’s selection and any selection with a newly conflicting key.
@@ -109,7 +113,8 @@ number of affected records before removing its answers across the file.
    returns to the unfiltered table. **Undo** restores the prior rows, view,
    page and selection while retiring new numbers. **Keep a copy** saves the
    result. Choose **Include private IDs** to carry notebook references.
-   See [the two crossings](../research/product-visits/tablereconcile.md).
+   See [the two crossings](../research/product-visits/tablereconcile.md)
+   and [station by survey day](../research/product-visits/pairedkey.md).
 
 ## Check the source of a finding
 
@@ -268,8 +273,9 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
      importing a template.
 2. Start with Title and Year. Check the examples before adding other
    columns. Move the selected columns up or down. Include a title to
-   [add records](#bring-in-a-spreadsheet) and a unique source or text
-   property to [compare corrections](#compare-a-revised-spreadsheet).
+   [add records](#bring-in-a-spreadsheet). To
+   [compare corrections](#compare-a-revised-spreadsheet), include the
+   source or text property you match on, or both columns for a pair.
    Check the header names if a property shares a name with a fixed field.
 3. Choose **Preview CSV**. Check the counts, skipped columns and every page
    you need. For [checked records](../research/product-visits/checkedrows.md),
@@ -403,8 +409,12 @@ also has a 4,096 unit ceiling. Adding requires enough row and ID space for
 the whole selection. The candidate must pass the JSON backup reader before
 one local change. [Key comparison](../../apps/web/src/knowledge/table/csv-match.ts)
 indexes up to 200 incoming and 200 stored keys, including conflicts outside
-the preview page. Applying a selection walks the comparison and table once,
-then validates the full file. No upload, automatic save or notebook lookup occurs.
+the preview page. A single field already fails on the second day at one station.
+Two levels of lookup preserve each cell exactly. Each record contributes
+one position to one group, even when all 200 pairs repeat. Each displayed
+conflict lists up to four positions per side. Apply repeats the comparison,
+checks every selection and validates the full candidate. No upload, automatic
+save or notebook lookup occurs.
 
 The [checked export](../../apps/web/src/knowledge/table/csv-export.tsx) resolves
 the same local selection against at most 200 stored records and compares it
