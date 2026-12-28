@@ -14,7 +14,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useId, useMemo, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import { bookOrderLabels, bookSources, toComposition, type PageEditorData } from '../../pages/editor-config';
+import { bookSources, toComposition, type PageEditorData } from '../../pages/editor-config';
+import { bookOrderLabels } from '../../pages/book-order-labels';
 
 const useEditor = createUsePuck();
 const orders = ['latestChapters', 'updated', 'newSerials'] as const satisfies readonly BookFeedRead['order'][];

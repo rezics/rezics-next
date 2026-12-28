@@ -3,14 +3,8 @@ import type { CompositionRegistry } from '@rezics/composition';
 import { useMemo, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { presentationMessageOptions } from './curate-view-editor-messages';
-import {
-  bookOrderLabels,
-  bookSources,
-  listTabChoices,
-  listOrderLabels,
-  toComposition,
-  type PageEditorData,
-} from './editor-config';
+import { bookSources, listTabChoices, listOrderLabels, toComposition, type PageEditorData } from './editor-config';
+import { bookOrderLabels } from './book-order-labels';
 import { isRecord, pageText } from './shared';
 import { typeListItems } from './type-list-field';
 

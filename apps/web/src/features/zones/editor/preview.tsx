@@ -11,7 +11,7 @@ import { ZoneHeaderTitle } from '../../../shell/zone-header';
 import { zoneLabel } from '../../../zones/zone-title';
 import { isZoneProse, ZoneProse, isZoneLead, ZoneLead } from '../../../zones/zone-prose';
 import { bookEditorialNames } from '../../../zones/book-editorial-names';
-import { bookOrderLabels } from '../../pages/editor-config';
+import { bookOrderLabels } from '../../pages/book-order-labels';
 import { pageText } from '../../pages/shared';
 import { RoutePage, type RoutePageData } from '../../pages/route';
 import { subjectPageMessages } from '../../pages/route-support';
