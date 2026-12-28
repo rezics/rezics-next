@@ -40,20 +40,39 @@ Incomplete coverage stays visible independently of rows and pagination. `partial
 `unavailable` means only the reported home is covered, and `complete` is a native census claim rather than an
 inference from an empty page. Empty sparse pages retain their native continuation.
 
-**Filter this page by title** narrows the loaded rows in Works, publication history and chapter drafts.
-The filter stays in memory while paging and never enters the URL. **More books** follows one native
-continuation even when the current page has no matches or no visible rows. For example, finding Book 21
-after a full page and an empty page takes two explicit continuations. **Previous page** revisits a
-recent address and **First page** starts over. The [inventory visit](hosted-inventory.ts) uses
-[version navigation](version-navigation.ts) for up to eight previous addresses, retaining no past
-pages. Returning from a Book starts at its Works page and focuses its title if still present.
+While browsing, **More books** follows one native continuation, even on empty pages.
+**Previous page** revisits a recent address and **First page** starts over. The
+[inventory visit](hosted-inventory.ts) uses [version navigation](version-navigation.ts)
+for up to eight previous addresses, retaining no past pages. Previous rows remain visible
+and inactive during paging. Failure clears them. The page title filter still applies to
+publication history and chapter drafts.
 
-The mounted inventory owns its page and opaque continuation. Previous rows remain visible while the next page
-is pending. Failure or session retirement clears them. Paging keeps the native scope
-and viewer binding, and retry repeats the failed cursor. A repeated continuation, changed scope/home, denied access
-or changed native viewer cannot expose the previous page as current. Browser session replacement permanently retires
-the visit, aborts its request and removes its rows, including replacement by the same account. Reopening starts a new
-observation; it never silently replaces a rejected cursor with the first page.
+### Find a book across pages
+
+In [Works](../../../../docs/products/creation/studio.md#find-a-book-in-works), typing a title
+or choosing an opening status starts at the beginning of the admitted inventory. Book 21
+after a full page and an empty one previously took two manual advances. Now one
+[search step](work-search.ts) follows up to five native pages, reusing the current page
+when opening the search. Each page admits up to 20 summaries, with a 20-second deadline
+per additional read. Changes to the title and opening filters scan this group locally.
+Search sends no query text and requests no book bodies.
+
+[Search results](work-search-view.tsx) show up to 12 matches at a time. The range counts
+visible books traversed, including nonmatches. It can shift after catalogue changes.
+**Search more books** replaces the group from the next raw cursor. **Previous books** rereads
+a group from one of eight recent addresses. Incomplete coverage carries forward. A temporary
+failure retains confirmed matches and retries the interrupted page. A stale cursor or
+repeated page boundary stops the search and offers a fresh start. A changed home, denied
+access or changed viewer removes results. Session replacement, including another session
+for the same account, retires the visit and fences late replies.
+
+Opening a matched title, chapter list or manuscript overview carries the selected row's
+native cursor. The tab remembers one selection, filter and group addresses in memory,
+keyed to the session source and generation. The **Works** link supplies the catalogue
+anchor. Browser Back can also identify the original history entry. Both require a fresh
+admitted inventory with the same viewer and home before the group can reopen. If the book
+no longer matches, focus stays with the result summary. A reload or another tab can reopen
+the linked page without the search.
 
 Book selection carries the native catalogue ID and viewer comparison operands, with an optional
 Works cursor. A manuscript link can also specify a document, occurrence and outline revision. The BFF derives the acting

@@ -73,12 +73,29 @@ left in the 512-position outline editor. This needs a fully visible draft outlin
 If a draft or the outline changes, refresh and review the versions again. If confirmation
 is interrupted, retry the same operation while the review is open.
 
+## Find a book in Works
+
+In **Works**, enter part of a saved title. Under **All openings**,
+choose **Private draft** or **Published** to narrow the list. **Private opening update**
+finds published openings with newer private edits. Check the outline release separately.
+
+1. **Search more books** keeps the title and opening filter as you move to the next
+   group. Each group spans up to five pages, including empty ones. The numbers above
+   the results cover that group only. If indexing is incomplete, more books may
+   appear later. **Retry this page** resumes an interrupted search.
+2. For [three books with the same title](../../research/product-visits/findmanuscript.md),
+   compare dates and the short references. Choose **Chapter drafts** on the right
+   book, or use **Organize → Manuscript overview** to compare saved and released chapters.
+3. Choose **Works** in the manuscript navigation. In the same tab and session, the
+   list reads that group again and marks the book **Last selected** if it still matches.
+   Use **Previous books** to look earlier. **Clear search** returns to ordinary browsing.
+
 ## Pick up where you left off
 
 In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**,
 then **Resume editing here** to return to the passage you edited. If the outline changed,
-reselect the placement in the table of contents before replacing it. In longer lists under
-**Works** and **Chapter drafts**, filter titles on the page and continue to the next page to look further.
+reselect the placement in the table of contents before replacing it. Inside **Chapter
+drafts**, filter titles on this page or choose **Find in drafts** for saved text across pages.
 
 If a save is interrupted, keep the editor open. Copy your writing for safekeeping and choose
 **Retry the same operation**. If another session saved a different version, choose **Compare with

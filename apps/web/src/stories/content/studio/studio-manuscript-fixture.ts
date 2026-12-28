@@ -1578,7 +1578,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   };
 }
 
-export function prepareManuscript(scenario: Scenario, { allowNewBook = false, library = false } = {}) {
+export function prepareManuscript(scenario: Scenario, { allowNewBook = false, library = false, series = false } = {}) {
   return () => {
     const respond = manuscriptResponses(scenario);
     // A returning writer can start a separate book without replacing the original or its chapters.
@@ -1588,7 +1588,16 @@ export function prepareManuscript(scenario: Scenario, { allowNewBook = false, li
     const prefixes = [inventory, cataloguePath(catalogueId), manuscripts];
     if (additional) prefixes.push(cataloguePath(newId));
     const shelves = new Map<string, ReturnType<typeof manuscriptResponses>>();
-    if (library) {
+    if (series) {
+      // Real manuscript routes for every row. The last three books share a title and creation time.
+      for (let index = 100; index > 0; index--) {
+        const offset = (index + 1) * 10_000;
+        const title =
+          index <= 2 ? opening.title : index === 92 ? 'The Last Ferry · Autumn' : 'The coast road · ' + index;
+        shelves.set(bookId(offset), manuscriptResponses(index === 2 ? 'published' : 'saved', offset, title));
+        prefixes.push(cataloguePath(bookId(offset)));
+      }
+    } else if (library) {
       for (let index = 0; index < 20; index++) {
         const title =
           index < 2
@@ -1625,15 +1634,25 @@ export function prepareManuscript(scenario: Scenario, { allowNewBook = false, li
           if (library) {
             if (request.method === 'GET' && pathname === inventory) {
               const cursor = url.searchParams.get('cursor');
-              if (cursor === 'middle') return Response.json({ ...binding, items: [], nextCursor: 'older' });
-              if (!cursor) {
+              const addresses = series ? [null, 'middle', 'autumn', 'summer', 'spring', 'winter'] : [null, 'middle'];
+              const pageIndex = addresses.indexOf(cursor);
+              if (pageIndex >= 0) {
+                const nextCursor = addresses[pageIndex + 1] ?? 'older';
+                if (cursor === 'middle') return Response.json({ ...binding, items: [], nextCursor });
+                const start = Math.max(0, pageIndex - 1) * 20;
+                url.searchParams.delete('cursor');
+                const before = Array.from(shelves.values()).slice(start, start + 20);
                 const rows = await Promise.all(
-                  Array.from(shelves.values(), async (handler) => {
-                    const page = await (await handler)(request);
+                  before.map(async (handler) => {
+                    const page = await (await handler)(new Request(url, request));
                     return ((await page.json()) as HostedOwnerInventory).items[0]!;
                   }),
                 );
-                return Response.json({ ...binding, items: rows, nextCursor: 'middle' });
+                return Response.json({ ...binding, items: rows, nextCursor });
+              }
+              if (series && cursor === 'older' && unavailable) {
+                unavailable = false;
+                return Response.json({}, { status: 503 });
               }
               if (cursor !== 'older') return missing();
               url.searchParams.delete('cursor');
