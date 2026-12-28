@@ -58,8 +58,10 @@ export function directoryMatcher(query: string) {
   const tokens = words(query);
   return (...fields: (string | undefined)[]) => {
     if (!query) return true;
-    const text = words(fields.join(' ')).join(' ');
-    return tokens.length > 0 && tokens.every((word) => text.includes(word));
+    const parts = words(fields.join(' '));
+    const text = parts.join(' ');
+    // JSON Lines is a different file format. Keep short searches such as “laun” useful.
+    return tokens.length > 0 && tokens.every((word) => (word === 'json' ? parts.includes(word) : text.includes(word)));
   };
 }
 

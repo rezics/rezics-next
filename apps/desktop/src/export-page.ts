@@ -79,7 +79,12 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
   }
   if (path === '/library/continue') {
     return (
-      (filename === 'rezics-reading-report.txt' || filename === 'rezics-reading-pairs.json') &&
+      [
+        'rezics-reading-report.txt',
+        'rezics-reading-pairs.json',
+        'rezics-passage-notes.json',
+        'rezics-study-set.json',
+      ].includes(filename) &&
       (!url.hash || url.hash === '#account-bookmarks') &&
       (!query.size || (query.size === 1 && query.get('section') === 'bookmarks'))
     );

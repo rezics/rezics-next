@@ -115,6 +115,9 @@ leaving the page. If you cancel, request the file again.
   open the tracking session and save `rezics-episodes.json` from its checklist.
 - A Lists reading preparation can travel with or without your question. At **Account
   bookmarks**, the reading pairs file keeps selected observations separately from a report.
+  Keep notes on individual passages in `rezics-passage-notes.json`. To move a named study set,
+  save its file as well as your cards. Restore the cards first, then choose
+  **Transfer cards → Transfer a saved set** to check which questions still match.
 - In **Notes**, use [Import folder](../personal/knowledge.md#bring-a-markdown-folder-into-a-notebook)
   to download a transfer record before saving and after each batch. Keep the folder separately.
   **Download notebook backup** saves the active outline and its saved pages when available.

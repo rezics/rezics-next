@@ -25,6 +25,8 @@ type DirectoryCopy = {
   noSource: string;
   folder: string;
   project: string;
+  openOriginal: string;
+  activeTitle: string;
   tasks: Record<ProductId, string>;
 };
 
@@ -42,6 +44,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     noSource: 'No matching source. Try a file type such as CSV or JSON.',
     folder: 'Markdown folder',
     project: 'Cite project',
+    openOriginal: 'Open the original file first',
+    activeTitle: 'Choose the active title',
     reading: 'Reading',
     community: 'Community',
     help: 'Help & direct links',
@@ -82,6 +86,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     noSource: '找不到相符的來源。試試 CSV 或 JSON 等檔案格式。',
     folder: 'Markdown 資料夾',
     project: '引用專案',
+    openOriginal: '先開啟原始檔案',
+    activeTitle: '選擇進行中的作品',
     reading: '閱讀',
     community: '社群',
     help: '說明與直接連結',
@@ -118,6 +124,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     noSource: '找不到相符的来源。试试 CSV 或 JSON 等文件格式。',
     folder: 'Markdown 文件夹',
     project: '引用项目',
+    openOriginal: '先打开原始文件',
+    activeTitle: '选择进行中的作品',
     reading: '阅读',
     community: '社区',
     help: '帮助与直达链接',
@@ -154,6 +162,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     noSource: '一致する移行元がありません。CSV や JSON などの形式でお試しください。',
     folder: 'Markdown フォルダ',
     project: '引用プロジェクト',
+    openOriginal: '先に元のファイルを開く',
+    activeTitle: '進行中の作品を選ぶ',
     reading: '読書',
     community: 'コミュニティ',
     help: 'ヘルプと直接リンク',
@@ -194,6 +204,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     noSource: '일치하는 출처가 없어요. CSV나 JSON 같은 파일 형식을 입력해 보세요.',
     folder: 'Markdown 폴더',
     project: '인용 프로젝트',
+    openOriginal: '원본 파일 먼저 열기',
+    activeTitle: '진행 중인 작품 선택',
     reading: '독서',
     community: '커뮤니티',
     help: '도움말 및 바로가기',
@@ -234,6 +246,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     noSource: 'Keine passende Quelle. Versuche es mit einem Format wie CSV oder JSON.',
     folder: 'Markdown-Ordner',
     project: 'Zitationsprojekt',
+    openOriginal: 'Zuerst die Originaldatei öffnen',
+    activeTitle: 'Aktiven Titel wählen',
     reading: 'Lesen',
     community: 'Community',
     help: 'Hilfe und Direktlinks',
@@ -275,6 +289,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     noSource: 'Aucune source ne correspond. Essayez un format comme CSV ou JSON.',
     folder: 'Dossier Markdown',
     project: 'Projet de citations',
+    openOriginal: 'Ouvrir d’abord le fichier d’origine',
+    activeTitle: 'Choisir un titre en cours',
     reading: 'Lecture',
     community: 'Communauté',
     help: 'Aide et liens directs',
@@ -316,6 +332,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     noSource: 'No hay coincidencias. Prueba con un formato como CSV o JSON.',
     folder: 'Carpeta Markdown',
     project: 'Proyecto de citas',
+    openOriginal: 'Abre primero el archivo original',
+    activeTitle: 'Elige el título en curso',
     reading: 'Lectura',
     community: 'Comunidad',
     help: 'Ayuda y enlaces directos',
