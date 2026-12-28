@@ -166,7 +166,7 @@ and recover eligible plain text. The unencrypted file cannot confirm a save.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| [Books](book-discovery.md) | Choose a Work and [filter its editions](../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions) by language and publisher. Apply the filters to the next page, check the translator and try **Read** | An empty page can have more results. Each printing needs its own reading check |
+| [Books](book-discovery.md) | On a Work, [keep up to three editions](../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions) across pages in one tab. Compare translator and ISBN, then check **Reading options** for one printing | A page with no matches can lead to another page. Check reading access separately for each printing |
 | [Edition comparison](products/knowledge/analytics.md#compare-two-entries) | In **Chapters**, [select up to four entries per edition](../apps/web/src/features/catalogue/README.md#following-a-split-chapter). Switch between two chapters numbered 3. Compare records or check for readable text | The selection lasts for this visit. Numbers alone cannot identify a passage. Reading requires access |
 | [Citations](products/knowledge/cite.md#choose-the-printing-and-passage) | Choose a printing and page from [Zotero CSL-JSON](products/knowledge/cite.md#bring-books-back-from-zotero) or [RIS](products/knowledge/cite.md#check-a-library-ris-export). Copy a [Chicago print book note](products/knowledge/cite.md#paste-a-chicago-book-note) or [Pandoc citation](products/knowledge/cite.md#write-with-pandoc-and-biblatex) | One ISBN can match several printings. Keep chapter credits in the citation manager. Recheck pasted notes after reordering |
 | [Personal shelves](library/loans.md#taking-due-dates-to-a-personal-calendar) | [Check an ISBN](library/copies.md#check-a-book-by-isbn), then [check the shelf](library/copies.md#check-a-shelf) by binding and Copy ID. Export up to 100 loan dates | Shelf marks last for one page in the open view. Finding a lent copy calls for a loan review. Update calendar events yourself |
@@ -197,15 +197,20 @@ use **Select all text** and copy it yourself. Both omit replies and marked spoil
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
 | [Long-form writing](products/creation/studio.md#check-another-chapter-while-writing) | Consult a saved chapter in **Reference**. Before correcting a serial, [compare outlines](../apps/web/src/studio/release.md#compare-outlines), check translations and open the intended occurrence | A saved draft can differ from both outlines. One correction preserves the published position and title. Reordering needs whole-Book preparation |
-| [Branching stories](../apps/web/src/studio/book-structure.md#draft-trials-and-route-inspection) | Save a private playtest report. Reopen it after an edit, replay to the first difference and try the repair | Reports cover up to 128 moves. Matching choices and endings can hide a change to the prose |
+| [Branching stories](../apps/web/src/studio/book-structure.md#draft-trials-and-route-inspection) | Replay a private playtest report after an edit. In **Choice coverage**, try the route to an unplayed choice, then **Return to original** | Reports hold up to 128 moves. Sampling can miss paths. Matching choices and endings can hide changed prose |
 | [Worlds](../apps/web/src/atlas/studio.md#follow-one-subject) | Follow a Subject across sheets. [Compare reader views](../apps/web/src/atlas/studio.md#compare-reader-views) on one date and branch with and without chapter five. Check events as well as markers | A note can disclose a clue while a marker stays hidden. Reveal rules guide presentation. Keep confidential material out of the release |
 | [Public notebooks](knowledge/public-notebooks.md#choose-the-reading-order) | [Find a repeated passage](knowledge/public-notebooks.md#read-and-cite-one-note). Send that published note alone or choose **Include notebook order** to share two to four publications | The wider link reveals the whole selection. After a correction, share a new order. Old links still request the earlier versions |
 | [Guide sites](zones/configuration.md#rename-or-remove-a-path) | In a public or unlisted static guide, compare a grid link’s words with its destination. Repair one occurrence, save and [check as a guest](zones/configuration.md#check-a-whole-guide) | Text edits preserve the address. Check up to 16 paths per step, including aliases. Printed links and other sites need separate review |
 | [Author letters](feeds.md#author-updates) | Save a place in one author’s letters. Read a later issue out of order and return to the saved opening | Only saving a place moves it. The subscription sends no email |
 | [Author pages](../apps/web/src/accounts/public-profile/README.md#follow-a-book-credit-to-a-profile) | Follow a byline to a verified profile. Choose **Book credits**, open a volume and return to its credit. Compare the author’s [recommended notebook](../apps/web/src/settings/profile.md#recommend-a-public-notebook) | The directory follows direct book credits. An edition’s translator may be absent. A credit cannot establish who wrote an account’s posts |
-| [Tables and boards](knowledge/research-table.md) | [Map CSV columns](knowledge/research-table.md#bring-in-a-spreadsheet), [change statuses](knowledge/research-table.md#change-several-statuses) and [trace a total](knowledge/research-table.md#reconcile-totals) to matching records across pages | Imports add rows, even duplicates, up to 200 per table. Zero counts as known. [CSV exports](knowledge/research-table.md#send-selected-columns) omit notebook links. Save the editable table as JSON |
+| [Tables and boards](knowledge/research-table.md) | [Append CSV rows](knowledge/research-table.md#bring-in-a-spreadsheet) or [match corrections](knowledge/research-table.md#compare-a-revised-spreadsheet) by a unique code. [Change statuses](knowledge/research-table.md#change-several-statuses) and [trace totals](knowledge/research-table.md#reconcile-totals) | Up to 200 rows. Appending allows duplicates. Blank cells keep matched values. Zero can replace a count. [CSV](knowledge/research-table.md#send-selected-columns) omits notebook links. Keep the editable JSON |
 | [Forums](research/communities/forum-replacement.md) | Filter a Realm by section and opening Subject. From a [complete empty result](realm-classification.md#start-from-an-empty-selection), start a question about that Subject. Return to the filters | Public filters require an enabled directory. [Protected filters](realm-classification.md#change-a-classification) need separate access. The form rechecks posting rights and filing choices |
 | [Feeds](feeds.md#reading-queue) | [Search for a phrase](feeds.md#search-subscribed-posts) in titles and visible opening posts from up to 16 subscribed authors. [Star a letter](feeds.md#starred-posts) and find it again after marking it read | Check for another page after no matches. Unavailable authors leave gaps. This browser keeps marks for this account separately from the saved place |
+
+In Studio, choose [**From file**](../apps/web/src/studio/manuscript-workspace.md#start-from-a-file)
+in **New book** or **New chapter** before writing in the body. Check both
+ends of one Markdown or plain text passage for private notes.
+Apply it to the draft, then save separately. The original file stays on the device.
 
 For an [EPUB proof](../apps/web/src/studio/manuscript-contract.md#read-an-epub-proof),
 [reuse a selection](../apps/web/src/studio/manuscript-contract.md#reuse-a-selection).
@@ -221,44 +226,47 @@ Replacing a notebook link leaves old copies of the address intact.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| [Anime and manga](../apps/web/src/features/catalogue/manga-reader/README.md#after-the-anime) | Find an [unmarked episode](library/episode-progress.md#return-to-an-unmarked-episode) in an active session you can update. Open **After the anime** separately to check the cited overlap | Only directly listed episodes qualify. Opening one leaves marks alone. One episode can combine distant scenes |
+| [Anime and manga](../apps/web/src/features/catalogue/manga-reader/README.md#after-the-anime) | In an active session you can update, [compare episode marks](library/episode-progress.md#compare-episode-marks) with a REZICS file or pair watched entries from a Bangumi JSON page by hand. [Find the next gap](library/episode-progress.md#return-to-an-unmarked-episode) | Only directly listed episodes qualify. Use **After the anime** separately to check the cited overlap |
 | [Film journal](library/consumption-diary.md#transfer-a-letterboxd-diary-row) | Sign in with History and journal permissions. Prepare several Letterboxd screenings. Confirm one at a time, choosing the cut and viewing date if known | Resume with the CSV and private progress file. Recheck drafts and inspect possible saves. Log dates cannot fill missing viewing dates. Ratings, tags and reviews stay behind |
-| [Scene music](catalogue/music.md#trace-a-scene-to-an-edition) | Find the second use of a recording in one episode and return to the cue | A composition credit alone cannot establish which performance was heard |
+| [Scene music](catalogue/music.md#trace-a-scene-to-an-edition) | From a scene or recording, [keep up to six credits](catalogue/music.md#keep-a-cue-sheet) in this tab. Reopen **Cue sheet** to check the cut and time of each use | Review changed credits again. A composition credit alone cannot identify a performance |
 | [Record collections](research/index/recordings-and-copies.md) | Compare [two track lists](catalogue/music.md#compare-two-track-lists) by recording ID and edition order. Follow repeated tracks to their sources and check your copies | Each side holds up to 50 pages, 1,000 entries and 4 MiB. A listing cannot identify your physical disc |
 | [Games](catalogue/games.md) | On your shelf of game releases, [shortlist two tracked releases](catalogue/games.md#plan-the-next-session) across pages. Compare planned minutes with free time and reopen the right session | Confirm access on today’s device. Planning never detects installations, logs time or transfers saves |
 | [Software alternatives](../apps/web/src/features/catalogue/software-releases/README.md#choosing-one-file) | Keep up to four releases in one tab. Check licence sources and choose one file for your system and CPU | Non-book Search is closed by default. Platform filtering requires Advanced Search. A digest cannot establish compatibility |
 | [Model reports](research/index/model-reports.md) | Compare two releases against [up to five requirements](benchmarks.md#decision-sheet). Reopen your targets in this browser and check each report’s method and conditions | Changed scores need review. Missing or incompatible evidence leaves gaps. The sheet runs no model. Public release of reports remains undecided |
 | [Visual novels](catalogue/games.md#choose-a-release-for-a-language-or-patch) | Compare two translation packages for the same release, including a choice from another page | The publisher still has to confirm the exact build and region. A listed language says nothing about translation quality |
-| [Paper trails](products/personal/knowledge.md#follow-the-evidence) | Check a DOI or versioned arXiv link externally. Paste a public note link or, with Search access, find a publication by Subject. Trace two papers to a shared passage | An external ID cannot select a REZICS revision. A later version alone cannot establish a retraction |
+| [Paper trails](products/personal/knowledge.md#follow-the-evidence) | Check a DOI or versioned arXiv link externally. Paste a public note link or find a publication by Subject with Search access. Follow a reference and choose **Compare citation** | An external ID cannot select a REZICS revision. A newer result alone cannot establish a retraction |
 | [Recipes](catalogue/recipes.md#shop-for-several-dishes) | [Combine exact amounts](catalogue/recipes.md#review-a-shopping-total) in one unit across up to eight dishes. Keep garnish separate. [Save a cooking step](catalogue/recipes.md#follow-the-method) in this tab | Amounts cover the whole dish. Rescaling clears affected checks. The tab recalls one step in the same version. Choose servings again |
 
 ### Choose a client
 
 Use [Desktop](products/applications/desktop.md#return-from-windows) for a Windows
 shortcut to a recurring workspace and [Browser](products/applications/browser.md)
-for a saved research layout. [Review what to open](../browser/docs/layouts.md#review-what-to-open)
-in the current workspace and window. **Missing** selects one copy per absent
-destination. **Switch to tab** takes you back to an unfinished note. Opening
-a fresh copy shows the last save.
+for a saved research layout. From an unfinished note, [find saved tabs](../apps/browser/README.md#find-saved-tabs)
+across layouts in this workspace. Review up to 16 distinct destinations
+to open in the background. Search skips unsaved edits. To resume a live
+draft, [review one layout](../browser/docs/layouts.md#review-what-to-open) and
+choose **Switch to tab**.
 
 In [Local Editor](products/applications/local-editor.md#move-a-section), move
-a scene one step or **Choose destination**. Check the original lines and opening
-words of both neighbours. The section and its subheadings move together under
-one parent at the same heading level in a single Markdown file.
+a scene and its subheadings to a new position under the same parent.
+Use [Jump history](products/applications/local-editor.md#return-to-an-earlier-place)
+to return to a Source selection or Preview scene after the move. It keeps
+up to 50 places in the open manuscript. Opening another file clears the list.
+
 [Rename a character](products/applications/local-editor.md#replace-a-name-across-chapters)
-across up to 1,000 selected matches. Undo either edit in one step and save to disk
-separately. The [Mira example](research/product-visits/replacepass.md) shows which
+across up to 1,000 selected matches. Undo a move or rename in one step.
+Save to disk separately. The [Mira example](research/product-visits/replacepass.md) shows which
 matches to skip.
 
 If another editor saves first, [compare both drafts with the last save](products/applications/local-editor.md#when-another-program-changed-the-file).
 Review overlaps one by one. Applying the choices changes the draft. Choose
 **Save a Copy** to keep the result under a new name.
 
-On Android, [Mobile](products/applications/mobile.md#if-a-chapter-fails-to-load)
-can open an exact download after a chapter fails to load. If only other chapters
-are available, choose one in **Downloaded chapters** or dismiss the list and
-retry the original link online. Readers on this device share up to eight downloaded
-CC0 chapters per site.
+On Android builds with the offline reader, [Mobile](products/applications/mobile.md#if-a-chapter-fails-to-load)
+can open an exact download after a failed read. Readers on the device share
+up to eight CC0 chapters per site. [Switch downloads](products/applications/mobile.md#switch-chapters-offline)
+by language and version. **Go to saved place** needs the exact chapter and
+a confirmed account with a position on this device. Reconnect for reading order.
 
 On Windows x64, [Launcher](products/applications/launcher.md) identifies one
 installation and [Overlay](products/applications/overlay.md#open-the-panel) returns
