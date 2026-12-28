@@ -1091,11 +1091,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/search/recent-searches.ts",
-          "edge": "type import \"../http/admission.ts\" #1 => services/kernel/src/http/admission.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/recent-searches.ts",
           "edge": "value import \"../library/builtin-identity.ts\" #1 => services/kernel/src/library/builtin-identity.ts"
         },
         {
@@ -2901,11 +2896,6 @@
         {
           "rule": "rule 3",
           "file": "<module:web-performance>",
-          "edge": "web-performance => web-accounts (module dependency cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "<module:web-performance>",
           "edge": "web-performance => web-app (module dependency cycle)"
         },
         {
@@ -2924,11 +2914,6 @@
       "owner": "search",
       "reason": "pre-boundary code",
       "violations": [
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/account-read.ts",
-          "edge": "value import \"../../settings/account-safety-links\" #1 => apps/web/src/settings/account-safety-links.ts"
-        },
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/account.tsx",
