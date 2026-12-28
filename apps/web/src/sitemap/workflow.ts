@@ -1,10 +1,5 @@
-import {
-  sitemapStepRetryPolicy,
-  type PublishedRun,
-  type SitemapObject,
-  type SitemapStepRunner,
-  type SitemapStore,
-} from './export.ts';
+import type { PublishedRun, SitemapObject, SitemapStepRunner, SitemapStore } from './export.ts';
+import { sitemapStepRetryPolicy } from './retry.ts';
 import { groupSize, readIndexPage, type IndexPosition } from './inventory.ts';
 
 const retentionMs = 7 * 24 * 60 * 60 * 1_000;
