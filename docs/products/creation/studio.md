@@ -82,12 +82,18 @@ Choose **Reference** (the open book) in a chapter. Pick another saved draft in t
 Book. Compare the document IDs if two chapters have the same name. **Next drafts** goes
 beyond the current page. **Versions** lets you choose an older save.
 
-Search the chapter text and use the arrows for repeated words. **Write** returns to your
-sentence with the reference still open. On a phone, choose **Reference** to return to it.
-**Check again** checks the selected version and tells you if a newer save exists.
-If it’s unavailable, retry or choose **Change chapter**. Close the panel to put it away.
-The reference shows text, including spoilers. It can differ from the outline and the
-published book.
+If you remember a phrase, choose **Find in drafts** in Reference. Enter the phrase and
+choose **Search**. This checks the latest saves of other chapters in the Book, including
+translations and drafts outside the outline. Use **Continue search** for more matches.
+Choose an excerpt to read that occurrence. **Results** returns to the same group.
+
+Search within the open chapter and use the arrows for repeated words. **Write** returns
+to your sentence with the reference still open. On a phone, choose **Reference** to
+return to it. **Check again** checks for a newer save. If a search result changed,
+search again to choose a current excerpt. If a read fails, retry it.
+If you picked a version by title, you can keep reading that save or choose **Change chapter**.
+Close the panel to put it away. The text includes spoilers and can differ from the
+outline and the published book.
 
 ## Start another chapter with a scene
 

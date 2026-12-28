@@ -42,10 +42,12 @@ export function ManuscriptFind({
   const selected = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   useLoadingFeedback(busy, 'activity');
+  const inReference = !!reference;
   useLayoutEffect(() => {
-    (selected.current ?? field.current)?.focus();
+    // A stale reference can remount this form after the author resumed typing.
+    if (!inReference || document.activeElement === document.body) (selected.current ?? field.current)?.focus();
     return () => controller.current?.abort();
-  }, []);
+  }, [inReference]);
   const query = text.trim();
   function cancel() {
     controller.current?.abort();
@@ -122,7 +124,15 @@ export function ManuscriptFind({
           }
           actions={
             busy ? (
-              <Button key="cancel" type="button" variant="outline" onClick={cancel}>
+              <Button
+                key="cancel"
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  cancel();
+                  field.current?.focus();
+                }}
+              >
                 {m.action_cancel({}, options)}
               </Button>
             ) : (

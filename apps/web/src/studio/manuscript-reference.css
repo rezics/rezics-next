@@ -14,11 +14,11 @@
   padding-block-end: 0.75rem;
 }
 
-.studio-reference > :not(ol, [tabindex]) {
+.studio-reference > :not(ol, .studio-reference-text) {
   flex: none;
 }
 
-.studio-reference > [tabindex] {
+.studio-reference > .studio-reference-text {
   min-block-size: 7rem;
 }
 
