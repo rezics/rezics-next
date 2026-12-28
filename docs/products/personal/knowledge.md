@@ -232,12 +232,19 @@ private memo with its own history. Check the results before continuing.
 
 ## Write in a notebook
 
-Choose **Write in a notebook** on a saved memo. Choose a Subject and an
-unshared notebook. In the blank note, choose **Use a saved memo**, find the
-memo and select the passage. Check the text and choose **Insert into draft**.
-You can edit it before saving. Only the selected plain text travels. Anyone
-you give notebook access to later can read the new note. The original memo
-and its history remain yours alone.
+Finish any open or paused draft. Open the saved memo and choose
+**Write in a notebook**. Choose a Subject and an unshared notebook, then
+**Review this memo**. Check the save time, select a passage and review the
+text and location. Choose **Insert into draft**, edit the note and choose
+**Save**. If the notebook was shared, choose **Change location**, pick another
+notebook and **Confirm location** before saving. Only the selected plain text
+travels. Anyone you give notebook access to later can read the new note.
+The original memo and its history remain yours alone.
+
+**Back to saved memo** reopens the original in this visit, even after saving.
+If it changed, check the latest save there or use **Choose another memo** in the review.
+After a reload or a blank start, choose **Use a saved memo** to find it.
+See [how the review handles identical copies](../../research/product-visits/passmemo.md).
 
 Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
