@@ -10,7 +10,7 @@ import {
   type DirectoryLease,
 } from './directory-lease.ts';
 import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
-import { publishedImportIssues } from './architecture.ts';
+import { reviewPublishedImports } from './architecture.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 import { parseSharedMigrations } from '../services/kernel/scripts/migration-versions.ts';
@@ -600,9 +600,13 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
         if (sources.length) {
           const review = `bun scripts/architecture.ts --imports ${base} ${tip}`;
           try {
-            const imports = publishedImportIssues(root, manifest, sources, base, tip, env, 1024);
-            for (const issue of imports.slice(0, 8)) console.warn('Review ' + issue);
-            if (imports.length > 8) console.warn(`${imports.length - 8} more import issues. See all with ${review}`);
+            const { issues, outsideRoots } = reviewPublishedImports(root, manifest, sources, base, tip, env, 1024);
+            const notices = [
+              ...issues.map((issue) => 'Review ' + issue),
+              ...outsideRoots.map((path) => 'Check whether this code ships: ' + path),
+            ];
+            for (const notice of notices.slice(0, 8)) console.warn(notice);
+            if (notices.length > 8) console.warn(`${notices.length - 8} more import notices. See all with ${review}`);
           } catch {
             console.warn(
               `Direct import review unavailable. Publication and retirement succeeded. Inspect with ${review}`,

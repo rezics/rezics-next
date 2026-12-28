@@ -1690,8 +1690,8 @@ function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[])
   return blobs;
 }
 
-/** Local advice about newly written direct imports. No graph, checkout reads or baseline suppression. */
-export function publishedImportIssues(
+/** Inspect newly written direct imports from Git. A build-only dependency can legitimately sit outside the graph. */
+export function reviewPublishedImports(
   root: string,
   manifest: ArchitectureManifest,
   paths: string[],
@@ -1699,9 +1699,11 @@ export function publishedImportIssues(
   tip: string,
   env: NodeJS.ProcessEnv,
   maxFiles = Infinity,
-): string[] {
+): { issues: string[]; outsideRoots: string[] } {
+  const issues: string[] = [];
+  const outsideRoots: string[] = [];
   const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
-  if (!files.length) return [];
+  if (!files.length) return { issues, outsideRoots };
   if (files.length > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
   // Bound the source bytes retained at once even for a multi-workspace publication.
@@ -1724,7 +1726,7 @@ export function publishedImportIssues(
       if (added.length) additions.set(file, added);
     }
   }
-  if (!additions.size) return [];
+  if (!additions.size) return { issues, outsideRoots };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
     env,
@@ -1753,12 +1755,19 @@ export function publishedImportIssues(
     () => {
       const packages = packageRoots(root, manifest);
       const exports = packageExportTargetMap(root, manifest);
-      const issues: string[] = [];
       for (const [file, added] of additions) {
         const [source, second] = moduleForFile(file, manifest);
         if (!source || second) continue;
         for (const edge of added) {
-          for (const target of resolveSpecifier(root, file, edge.specifier, packages, targets)) {
+          const resolved = resolveSpecifier(root, file, edge.specifier, packages, targets);
+          if (!resolved.length) {
+            for (const path of resolveSpecifier(root, file, edge.specifier, packages, tracked)) {
+              if (CODE_EXTENSIONS.has(extname(path)) && !targets.has(path)) {
+                outsideRoots.push(`${file}:${edge.line} — ${path} is outside production roots`);
+              }
+            }
+          }
+          for (const target of resolved) {
             const [destination, other] = moduleForFile(target, manifest);
             if (!destination || other) continue;
             const problems = dependencyIssues(source, destination, edge.specifier, target, exports);
@@ -1770,7 +1779,7 @@ export function publishedImportIssues(
           }
         }
       }
-      return issues;
+      return { issues, outsideRoots };
     },
   );
 }
@@ -2014,8 +2023,9 @@ async function main(): Promise<void> {
         tip,
         '--',
       ])!.split('\0');
-      const issues = publishedImportIssues(root, captured, paths, base, tip, process.env);
+      const { issues, outsideRoots } = reviewPublishedImports(root, captured, paths, base, tip, process.env);
       for (const issue of issues) console.error('Review ' + issue);
+      for (const path of outsideRoots) console.warn('Check whether this code ships: ' + path);
       console.log(`${issues.length} new direct import issues between ${base} and ${tip}.`);
       if (issues.length) process.exitCode = 1;
       return;
