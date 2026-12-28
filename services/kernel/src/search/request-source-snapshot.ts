@@ -1,7 +1,6 @@
 import { isCalendarDate } from '@rezics/filter';
 import { SearchUnavailableError } from './opensearch.ts';
 import {
-  SUBJECT_CANDIDATE_BATCH as REQUEST_SOURCE_KEYS,
   subjectPartition,
   validQuantityFacet,
   type BookSourcePosition,
@@ -9,6 +8,7 @@ import {
   type SubjectAnchor,
   type SubjectAnchorSnapshot,
 } from './source.ts';
+import { SUBJECT_CANDIDATE_BATCH as REQUEST_SOURCE_KEYS } from './subject-candidates.ts';
 
 export { REQUEST_SOURCE_KEYS };
 

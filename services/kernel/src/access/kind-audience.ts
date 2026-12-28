@@ -6,7 +6,7 @@ import type {
 import type { CollectionKindInputBinding } from '../library/collection-kind-input.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import type { AccessContext, AccountActor, Actor } from '../request/access.ts';
-import type { CollectionKindPreparationWorkContext } from '../search/scope-work-context.ts';
+import type { CollectionKindPreparationWorkContext } from '../search/access-capabilities.ts';
 import type { AccessWork, AccessWorkAccounting } from './work.ts';
 
 /** SERVER ONLY. Every reference below is a native lookup key, never a principal,

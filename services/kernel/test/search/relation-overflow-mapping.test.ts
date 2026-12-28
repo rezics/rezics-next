@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bulkLines, documentActions } from '../../src/search/document.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
-import { MAX_RELATION_FACET_VALUES, type IndexedSubject } from '../../src/search/source.ts';
+import type { IndexedSubject } from '../../src/search/source.ts';
+import { MAX_RELATION_FACET_VALUES } from '../../src/search/subject-candidates.ts';
 
 const url = process.env.OPENSEARCH_URL;
 if (!url) throw new Error("OPENSEARCH_URL must name the check's OpenSearch node");

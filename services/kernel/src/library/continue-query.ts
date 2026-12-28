@@ -6,7 +6,7 @@ import { encodeListCursor } from '../tokens/list-cursor.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { systemClock } from '../clock.ts';
 import { continuePreparingClass, continuePosition, pendingAddresses } from './continue-position.ts';
-import { zeroScopeWork } from '../search/scope-execution.ts';
+import { zeroScopeWork } from '../search/contract/index.ts';
 import type { PoolClient } from 'pg';
 import { builtinCollectionId } from './builtin-identity.ts';
 import { openOwnerQuery, continueOwnerQueryWork, type OwnerQueryDependencies } from './builtin-runtime-query.ts';

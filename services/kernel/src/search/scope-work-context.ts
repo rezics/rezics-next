@@ -89,7 +89,7 @@ export function collectionKindPreparationNativeWork(
     : undefined;
 }
 
-type WorkOptions = Readonly<{
+export type WorkOptions = Readonly<{
   pool: Pool;
   access: Access;
   deadline: number;
@@ -341,14 +341,6 @@ export async function readScopeWorkDefinition(
     default:
       unready();
   }
-}
-
-export async function admitScopeWork(work: ScopeWorkContext, options: WorkOptions): Promise<AuthoritativeTime> {
-  await readScopeWorkDefinition(work, options);
-  const time = commandTime(work.tx);
-  if (!time) unready();
-  authoritativeTimeValue(time);
-  return time;
 }
 
 /** Read the actual immutable producer inputs on each use, with no retained admission verdict. */

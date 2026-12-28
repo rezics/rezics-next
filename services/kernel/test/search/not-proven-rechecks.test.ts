@@ -8,13 +8,13 @@ import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.t
 import { FACET_TEMPLATE, SEARCH_TEMPLATE, SUGGEST_TEMPLATE } from '../../src/search/query.ts';
 import { createSearchService } from '../../src/search/service.ts';
 import {
-  MAX_RELATION_FACET_PROBES,
   subjectPartition,
   type IndexedSubject,
   type RelationFacetMatch,
   type RelationFacetProbe,
   type SubjectSource,
 } from '../../src/search/source.ts';
+import { MAX_RELATION_FACET_PROBES } from '../../src/search/subject-candidates.ts';
 import { createFakeSource } from './support/fake-source.ts';
 
 const databaseUrl = process.env.DATABASE_URL;

@@ -9,8 +9,8 @@ import { createCollectionSource, type CollectionSourceContext } from '../../src/
 import type { Access } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { scopeAllowance } from '../../src/search/scope-execution.ts';
+import { admitScopeWork } from '../../src/search/scope-admission.ts';
 import {
-  admitScopeWork,
   readCollectionKindPreparationWorkDefinition,
   readCollectionPublicationScopeWorkDefinition,
   readMembersPreparationWorkDefinition,

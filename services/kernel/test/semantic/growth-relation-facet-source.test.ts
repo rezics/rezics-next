@@ -4,11 +4,8 @@ import { releaseDigest, valueSchema, type Release } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { runCommand } from '../../src/command/command.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
-import {
-  MAX_RELATION_FACET_VALUES,
-  type IndexedSubject,
-  type RelationFacetProbe as SharedRelationFacetProbe,
-} from '../../src/search/source.ts';
+import type { IndexedSubject, RelationFacetProbe as SharedRelationFacetProbe } from '../../src/search/source.ts';
+import { MAX_RELATION_FACET_VALUES } from '../../src/search/subject-candidates.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { LINKS_CHANGED, SUBJECT_REVISED } from '../../src/semantic/events.ts';
 import { factDataTypes, itemFacts } from '../../src/semantic/item.ts';

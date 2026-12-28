@@ -1,7 +1,6 @@
 import type { SpoilerThreshold } from '@rezics/filter';
 import { holdsCurrentStatements } from './current-leaf.ts';
 import {
-  MAX_RELATION_FACET_PROBES,
   subjectPartition,
   type BookKeywordReleaseCheck,
   type IndexedStatement,
@@ -9,6 +8,7 @@ import {
   type RelationFacetProbe,
   type RetainedRelationFacetPage,
 } from './source.ts';
+import { MAX_RELATION_FACET_PROBES } from './subject-candidates.ts';
 
 export type DisclosedStatement = { subject: string; statement: IndexedStatement };
 const appearanceKey = (subject: string, character: string, threshold: SpoilerThreshold) =>

@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { SubjectListingSource } from '../search/source.ts';
+import type { SubjectListingSource } from '../search/index.ts';
 import readCounts from './listing-counts.sql';
 
 const nativeReaders = new WeakMap<SubjectListingSource, { pool: Pool; read: SubjectListingSource['read'] }>();

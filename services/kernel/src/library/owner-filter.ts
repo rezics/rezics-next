@@ -18,7 +18,7 @@ import type { Access, Actor } from '../request/access.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { routeOf } from '../route/route.ts';
 import { activeRelease, freeze, readRelease } from '../semantic/definitions.ts';
-import type { RelationFacetMatch } from '../search/source.ts';
+import type { RelationFacetMatch } from '../search/index.ts';
 import {
   compileCurrentOwnerFilter,
   currentOwnerClauseKey,
