@@ -77,6 +77,7 @@ export function ExportPreview({
   async function run(action: 'share' | 'download' | CopyKind) {
     const attempt = new AbortController();
     pending.current = attempt;
+    if (verify) document.addEventListener('visibilitychange', () => attempt.abort(), { signal: attempt.signal });
     async function approved() {
       if (!verify) return true;
       if (attempt.signal.aborted || !(await verify())) return false;
@@ -111,6 +112,7 @@ export function ExportPreview({
       if (error instanceof DOMException && error.name === 'AbortError') report({ output, status: 'Cancelled.' });
       else report({ output, error: 'Could not ' + action + '. Copy Markdown instead.' });
     } finally {
+      attempt.abort();
       pending.current = null;
       wait(false);
     }

@@ -178,7 +178,7 @@ export function Editor({
         refresh={(next) => {
           set(next);
           remember(next);
-          setInclude(defaultInclusion(next));
+          setInclude((options) => ({ ...options, note: false }));
           fail('');
           report('');
         }}
