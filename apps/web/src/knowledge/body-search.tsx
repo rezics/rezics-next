@@ -1,12 +1,10 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Link } from '@tanstack/react-router';
-import { ArrowLeft, Search } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { PassageLinks, PassageQuery } from './passage-results';
+import { ArrowLeft } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
-import { ResourceIdentifier } from '../resource-identifier';
 import { advanceTrail, startTrail } from '../search/visited-pages';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { validBodyQuery, type BodyPosition, type BodyRead } from './body-read';
@@ -42,7 +40,6 @@ export function NotebookBodySearch({
 }) {
   const options = { locale: locale as never };
   const label = m.knowledge_body_open({}, options);
-  const id = useId();
   const [draft, setDraft] = useState(initial);
   const [request, setRequest] = useState<BodyPosition | undefined>(
     () => restored?.frontier?.bodies ?? (validBodyQuery(initial) ? first(initial) : undefined),
@@ -130,7 +127,6 @@ export function NotebookBodySearch({
   }
   const page = result?.read.state === 'ready' ? result.read : undefined;
   const position = result?.position;
-  const peers = page?.rows.map((row) => row.documentId);
   const long = !!page && page.rows.length > 5;
   const pager = (footer: boolean) =>
     page &&
@@ -159,45 +155,18 @@ export function NotebookBodySearch({
         <ArrowLeft aria-hidden />
         {m.knowledge_navigation_outline({}, options)}
       </Button>
-      <form
-        role="search"
-        aria-label={label}
-        className="space-y-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (validBodyQuery(draft) && !searching) change(first(draft.trim()));
+      <PassageQuery
+        locale={locale}
+        scope={m.knowledge_body_scope({}, options)}
+        field={field}
+        draft={draft}
+        edit={(value) => {
+          setDraft(value);
+          change();
         }}
-      >
-        <label htmlFor={id} className="block font-medium">
-          {m.knowledge_body_scope({}, options)}
-        </label>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Input
-            id={id}
-            ref={field}
-            type="search"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={256}
-            className="ui-control min-w-0 flex-1 basis-40"
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.currentTarget.value);
-              change();
-            }}
-          />
-          <Button type="submit" disabled={!validBodyQuery(draft) || searching} className={knowledgeControl}>
-            <Search aria-hidden />
-            {m.search_submit({}, options)}
-          </Button>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {draft.trim() && !validBodyQuery(draft)
-            ? m.knowledge_body_invalid({}, options)
-            : m.knowledge_body_hint({}, options)}
-        </p>
-      </form>
+        searching={searching}
+        submit={(q) => change(first(q))}
+      />
       <div
         ref={boundary}
         tabIndex={-1}
@@ -262,49 +231,25 @@ export function NotebookBodySearch({
                       : m.knowledge_body_empty({}, options)}
                   </p>
                 )}
-                <ul className="min-w-0 divide-y divide-border border-y border-border empty:hidden">
-                  {page.rows.map((row) => (
-                    <li key={row.documentId} className="flex min-w-0 items-start gap-2">
-                      <Link
-                        to="/knowledge/notebooks/$notebookId/documents/$documentId"
-                        params={{ notebookId, documentId: row.documentId }}
-                        preload={false}
-                        ref={restored?.documentId === row.documentId ? selected : undefined}
-                        className="group min-w-0 flex-1 scroll-mt-20 space-y-1 rounded-sm py-3 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:px-2"
-                        onClick={(event) => {
-                          if (!active()) return event.preventDefault();
-                          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-                            return;
-                          returning?.save(
-                            binding,
-                            { notebookId, documentId: row.documentId },
-                            {
-                              request: { kind: 'outline', notebookId, parentPlacementId: null },
-                              breadcrumbs: [],
-                              bodies: { ...position, revisionId: row.revisionId },
-                            },
-                          );
-                        }}
-                      >
-                        <h2 className="font-semibold leading-snug group-hover:underline">
-                          <bdi>{row.title}</bdi>
-                        </h2>
-                        <bdi className="block whitespace-pre-wrap leading-relaxed">
-                          {row.before}
-                          <mark className="rounded-sm bg-primary px-0.5 text-primary-foreground">{row.text}</mark>
-                          {row.after}
-                        </bdi>
-                      </Link>
-                      <ResourceIdentifier
-                        value={row.documentId}
-                        peers={peers}
-                        locale={locale}
-                        label={m.knowledge_private_document_id({}, options)}
-                        className="mt-3 text-xs text-muted-foreground"
-                      />
-                    </li>
-                  ))}
-                </ul>
+                <PassageLinks
+                  notebookId={notebookId}
+                  locale={locale}
+                  rows={page.rows}
+                  selected={selected}
+                  selectedId={restored?.documentId}
+                  active={active}
+                  open={(row) =>
+                    returning?.save(
+                      binding,
+                      { notebookId, documentId: row.documentId },
+                      {
+                        request: { kind: 'outline', notebookId, parentPlacementId: null },
+                        breadcrumbs: [],
+                        bodies: { ...position, revisionId: row.revisionId },
+                      },
+                    )
+                  }
+                />
                 {!page.next && (page.rows.length > 0 || position.cursor) && (
                   <p role="status" className="text-sm text-muted-foreground">
                     {m.knowledge_find_end({}, options)}

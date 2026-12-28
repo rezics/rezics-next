@@ -120,6 +120,20 @@ export function KnowledgeNavigationRoute({
   const operations = useMemo<KnowledgeNavigationOperations>(
     () => ({
       canCreateChild,
+      ...(notebookId === undefined &&
+      subjectId === undefined &&
+      outline === 'available' &&
+      readDocument === 'available' &&
+      search === 'available'
+        ? {
+            findAcross: (request, signal) =>
+              readNotebookBodies({
+                signal,
+                data: { ...request, expected: { viewer, csrfToken } },
+                headers: { 'X-CSRF-Token': csrfToken ?? '' },
+              }),
+          }
+        : {}),
       ...(notebookId && readDocument === 'available' && search === 'available'
         ? {
             findBodies: (request, signal) =>
@@ -139,8 +153,9 @@ export function KnowledgeNavigationRoute({
               }),
           }
         : {}),
-      read: (request) =>
+      read: (request, signal) =>
         readKnowledgeNavigationVisit({
+          ...(signal ? { signal } : {}),
           data: { request, expected: { viewer, csrfToken } },
           headers: { 'X-CSRF-Token': csrfToken ?? '' },
         }),
@@ -186,7 +201,7 @@ export function KnowledgeNavigationRoute({
         };
       },
     }),
-    [binding, notebookId, move, history, canCreateChild, readDocument, search, lifetime, exposure],
+    [binding, notebookId, subjectId, outline, move, history, canCreateChild, readDocument, search, lifetime, exposure],
   );
   const trashOperations = useMemo<KnowledgeNotebookTrashOperations | undefined>(() => {
     const { current, subscribeRetirement } = operations;

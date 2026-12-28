@@ -1,4 +1,5 @@
 import type { BodyPosition } from './body-read';
+import type { DirectoryPosition } from './directory-scan';
 import type { TitlePosition } from './title-read';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type {
@@ -16,13 +17,17 @@ export type KnowledgeNavigationFrontier = Readonly<{
   structureRevisionId?: string;
   titles?: TitlePosition;
   bodies?: BodyPosition & { revisionId: string };
+  directorySearch?: DirectoryPosition & { revisionId: string; filterText?: string };
 }>;
 export type KnowledgeNavigationSnapshot = Readonly<{
   state: 'preparing' | 'ready' | 'denied' | 'unavailable' | 'changed' | 'signed-out' | 'retired';
   frontier: KnowledgeNavigationFrontier;
   page?: KnowledgeNavigationPage;
 }>;
-export type KnowledgeNavigationReader = (request: KnowledgeNavigationRequest) => Promise<KnowledgeNavigationResult>;
+export type KnowledgeNavigationReader = (
+  request: KnowledgeNavigationRequest,
+  signal?: AbortSignal,
+) => Promise<KnowledgeNavigationResult>;
 
 /** One active reading. Replacement synchronously releases every row and invalidates old callbacks/results. */
 export class KnowledgeNavigationReading {

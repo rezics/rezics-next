@@ -188,6 +188,19 @@ including one seek and bounded candidate work per read. Small sparse pages can f
 A million such pages still need at least 15,625 reads for absence. Use title lookup for a known
 prefix. Reconsider a maintained private text index for frequent exhaustive searches at that scale.
 
+[Your notebooks](../../apps/web/src/knowledge/directory-search.tsx) also starts a
+[phrase search across owned notebooks](../research/product-visits/allnotebooks.md).
+Keep the current Subject filter. Each action allows at most eight sequential reads
+**including** the directory, so at most seven body windows, 448 examined pages and
+14 MiB processed in Kernel. A directory page discloses at most 20 notebooks. Recheck
+the notebook ID and structure on continuation. An empty directory page can offer
+another. Stop on the first window of hits. Skipping a notebook retains a partial
+coverage notice until restart or a return to an earlier group. The same private
+return retains at most eight prior positions and the supplying window, with no rows.
+Reopen the exact window even if the selected page no longer matches. A stable visit
+costs O(directory pages + notebook body windows), including bounded rechecks, without
+an account index or background copies.
+
 ### Owned notebook organization consumer
 
 Decision: the existing notebook route offers explicit source selection, lazy destination-parent browsing, and a

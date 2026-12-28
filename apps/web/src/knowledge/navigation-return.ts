@@ -21,7 +21,9 @@ export class KnowledgeNavigationReturn {
         located?: boolean;
       }
     | undefined;
-  private intent: { binding: string; notebookId: string; orientation?: KnowledgeNavigationFocus } | undefined;
+  private intent:
+    | { binding: string; notebookId: string | undefined; orientation?: KnowledgeNavigationFocus }
+    | undefined;
   constructor(private now = () => Date.now()) {}
   save(binding: string, address: KnowledgePrivateAddress, frontier: KnowledgeNavigationFrontier, placementId?: string) {
     this.clear();
@@ -35,12 +37,20 @@ export class KnowledgeNavigationReturn {
   }
   get hasSearch() {
     const visit = this.pending;
-    return !!visit && !!(visit.frontier.titles || visit.frontier.bodies) && visit.expires > this.now();
+    return (
+      !!visit &&
+      !!(visit.frontier.titles || visit.frontier.bodies || visit.frontier.directorySearch) &&
+      visit.expires > this.now()
+    );
+  }
+  get fromDirectory() {
+    return !!this.pending?.frontier.directorySearch && this.pending.expires > this.now();
   }
   hasPassage(binding: string, address: KnowledgePrivateAddress) {
     const visit = this.pending;
     return (
-      !!visit?.frontier.bodies &&
+      !!visit &&
+      !!(visit.frontier.bodies || visit.frontier.directorySearch) &&
       visit.binding === binding &&
       visit.expires > this.now() &&
       visit.address.notebookId === address.notebookId &&
@@ -54,7 +64,7 @@ export class KnowledgeNavigationReturn {
     const visit = this.pending;
     if (!visit || visit.located || !this.hasPassage(binding, address)) return;
     visit.located = true;
-    return visit.frontier.bodies;
+    return visit.frontier.bodies ?? visit.frontier.directorySearch;
   }
   returnTo(binding: string, address: KnowledgePrivateAddress, orientation?: KnowledgeNavigationFocus) {
     this.intent?.orientation?.cancel();
@@ -64,9 +74,13 @@ export class KnowledgeNavigationReturn {
       this.pending.address.documentId !== address.documentId
     )
       this.pending = undefined;
-    this.intent = { binding, notebookId: address.notebookId, ...(orientation ? { orientation } : {}) };
+    this.intent = {
+      binding,
+      notebookId: this.fromDirectory ? undefined : address.notebookId,
+      ...(orientation ? { orientation } : {}),
+    };
   }
-  take(binding: string, notebookId: string): KnowledgeNavigationRestoration | undefined {
+  take(binding: string, notebookId?: string): KnowledgeNavigationRestoration | undefined {
     const intent = this.intent;
     const pending = this.pending;
     // Transfer the focus request to the mounted reading; clearing the slot later cannot revive it.
@@ -96,13 +110,19 @@ export class KnowledgeNavigationReturn {
     )
       this.clear();
   }
-  leave(pathname: string) {
+  leave(pathname: string, view?: unknown) {
     const path = pathname.replace(/\/$/, '');
     if (this.pending) {
       const { notebookId, documentId } = this.pending.address;
       if (path.endsWith(`/knowledge/notebooks/${notebookId}/documents/${documentId}`)) return;
     }
-    if (this.intent && path.endsWith(`/knowledge/notebooks/${this.intent.notebookId}`)) return;
+    if (
+      this.intent &&
+      (this.intent.notebookId === undefined
+        ? path.endsWith('/knowledge') && view === 'notebooks'
+        : path.endsWith(`/knowledge/notebooks/${this.intent.notebookId}`))
+    )
+      return;
     this.clear();
   }
   retireUnless(binding: string) {

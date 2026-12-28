@@ -524,6 +524,12 @@ in an owned notebook. It can also start with the filter text. On a same-tab visi
 [resolves the phrase](body-arrival.tsx) against the fresh, unmodified head. The result row
 never supplies editable content. Retain the existing Save and departure decisions.
 
+In [Your notebooks](navigation-directory.tsx), [Find text](directory-search.tsx)
+starts at the first owned page under the current Subject filter. Require directory,
+outline, private read and search admission. The [scan](directory-scan.ts) checks
+each directory page before consulting its notebooks. [Returning to the exact group](../../../../docs/research/product-visits/allnotebooks.md)
+can reveal that an edited page no longer matches. Keep the next group reachable.
+
 The private return holds the query, revisions, current cursor and up to eight visited cursor
 positions for at most 15 minutes. Return to results reads that page again under the current viewer
 and notebook access. Keep rows and query out of browser addresses and storage. A change of access
