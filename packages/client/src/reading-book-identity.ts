@@ -69,13 +69,7 @@ function characterCount(subject: Subject): number | null {
   if (!value || typeof value !== 'object' || !('unit' in value) || value.unit !== '1' || !('amount' in value))
     return null;
   const digits = canonicalQuantityDecimal(value.amount);
-  if (
-    !digits ||
-    !/^\d+$/.test(digits) ||
-    ('lowerBound' in value && canonicalQuantityDecimal(value.lowerBound) !== digits) ||
-    ('upperBound' in value && canonicalQuantityDecimal(value.upperBound) !== digits)
-  )
-    return null;
+  if (!digits || !/^\d+$/.test(digits) || 'lowerBound' in value || 'upperBound' in value) return null;
   const count = Number(digits);
   return Number.isSafeInteger(count) ? count : null;
 }

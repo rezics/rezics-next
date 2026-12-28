@@ -20,6 +20,7 @@ export const readingCharts = [
   'author',
   'length',
   'words',
+  'characters',
   'score',
   'format',
   'mood',
@@ -42,8 +43,21 @@ export const readingCharts = [
 ] as const;
 export type ReadingChart = (typeof readingCharts)[number];
 export type ReadingFilter = { chart: ReadingChart; key: string };
+export const readingBucketDefaults = Object.freeze({ length: 200, words: 50_000, characters: 100_000 });
+export type ReadingLengthChart = keyof typeof readingBucketDefaults;
+export type ReadingBucketWidths = Partial<Record<ReadingLengthChart, number>>;
+// Four bands and a bounded width keep even the widest localized interval on one image line.
+export const readingBucketWidthLimit = 1_000_000_000;
+export function isReadingLengthChart(chart: string): chart is ReadingLengthChart {
+  return Object.hasOwn(readingBucketDefaults, chart);
+}
+export function validReadingBucketWidth(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= readingBucketWidthLimit;
+}
+
 export type ReadingRange = { from: string; through: string };
 export type ReadingReportOptions = {
+  bucketWidths?: ReadingBucketWidths;
   year: number;
   month?: number;
   chart?: ReadingChart;
@@ -121,13 +135,57 @@ export function readingReportReader(client: KernelClient, authorization?: string
   };
 }
 
-function groups(row: ReadingObservation, chart: ReadingChart, language: string | undefined) {
-  const simple = (values: string[]) => values.map((key) => ({ key, label: key }));
-  const bucket = (value: string | null, step: number) => {
-    if (value === null) return [];
-    const amount = BigInt(value.split('.')[0]!);
-    return simple([amount < step ? 'short' : amount < step * 2 ? 'medium' : amount < step * 3 ? 'long' : 'very_long']);
+export function readingLengthRanges(
+  chart: ReadingLengthChart,
+  width: number = readingBucketDefaults[chart],
+  locale?: string,
+) {
+  if (!isReadingLengthChart(chart) || !validReadingBucketWidth(width))
+    throw new RangeError('Invalid reading group width');
+  const format = locale ? new Intl.NumberFormat(locale).format : String;
+  return [0, 1, 2, 3].map((index) => {
+    const start = index * width;
+    const end = start + width - 1;
+    const label =
+      index === 3
+        ? format(start) + '+'
+        : index === 0
+          ? '< ' + format(width)
+          : width === 1
+            ? format(start)
+            : format(start) + '–' + format(end);
+    return { key: `${chart}:${width}:${index}`, label };
+  });
+}
+
+function lengthBands(input: ReadingBucketWidths | undefined, filters: readonly ReadingFilter[]) {
+  const widths = { ...input };
+  for (const [chart, width] of Object.entries(widths)) {
+    if (!isReadingLengthChart(chart) || !validReadingBucketWidth(width))
+      throw new RangeError('Invalid reading group width');
+  }
+  // A copied key carries its original chart and width, even when grouping by another field.
+  for (const { chart, key } of filters) {
+    if (!isReadingLengthChart(chart)) continue;
+    const width = widths[chart] ?? Number(key.split(':')[1]);
+    if (!readingLengthRanges(chart, width).some((range) => range.key === key))
+      throw new RangeError('Reading group does not match the selected unit and width');
+    widths[chart] = width;
+  }
+  const band = (chart: ReadingLengthChart) => {
+    const width = widths[chart] ?? readingBucketDefaults[chart];
+    return { width: BigInt(width), ranges: readingLengthRanges(chart, width) };
   };
+  return { length: band('length'), words: band('words'), characters: band('characters') };
+}
+
+function groups(
+  row: ReadingObservation,
+  chart: ReadingChart,
+  language: string | undefined,
+  bands: ReturnType<typeof lengthBands>,
+) {
+  const simple = (values: string[]) => values.map((key) => ({ key, label: key }));
   switch (chart) {
     case 'book':
     case 'edition': {
@@ -168,9 +226,17 @@ function groups(row: ReadingObservation, chart: ReadingChart, language: string |
     case 'language':
       return simple(row.dimensions?.language ?? []);
     case 'length':
-      return bucket(row.totalPages ?? row.dimensions?.pages ?? null, 200);
     case 'words':
-      return bucket(row.dimensions?.words ?? null, 50000);
+    case 'characters': {
+      const total = row.totalPages;
+      const pages = total && /^[0-9]+(?:\.0+)?$/.test(total) ? total.split('.')[0] : null;
+      const amount =
+        chart === 'length' ? (pages && BigInt(pages) > 0n ? pages : row.dimensions?.pages) : row.dimensions?.[chart];
+      if (amount == null) return [];
+      const band = bands[chart];
+      const index = BigInt(amount) / band.width;
+      return [band.ranges[index >= 3n ? 3 : Number(index)]!];
+    }
     case 'month':
       return simple(row.month === null ? [] : [String(row.month)]);
     case 'score':
@@ -270,15 +336,17 @@ function accumulator({ cohort, year }: ReadingReportQuery, chart: ReadingChart) 
         finishDays: days.size,
         groups: [...counts]
           .sort(([a, left], [b, right]) =>
-            chart === 'month' || chart === 'score' || chart === 'era'
-              ? Number(a) - Number(b)
-              : left.count === right.count
-                ? a < b
-                  ? -1
-                  : 1
-                : left.count > right.count
-                  ? -1
-                  : 1,
+            isReadingLengthChart(chart)
+              ? a.localeCompare(b)
+              : chart === 'month' || chart === 'score' || chart === 'era'
+                ? Number(a) - Number(b)
+                : left.count === right.count
+                  ? a < b
+                    ? -1
+                    : 1
+                  : left.count > right.count
+                    ? -1
+                    : 1,
           )
           .map(([key, { label, count }]) => ({ key, label, count: String(count) })),
       };
@@ -327,9 +395,13 @@ export function createReadingReport(options: ReadingReportOptions) {
     !readingCharts.includes(chart) ||
     cohorts.some((key) => key !== 'planned' && key !== 'owned' && key !== 'abandoned') ||
     filters.length > readingCharts.length ||
-    filters.some((item) => !readingCharts.includes(item.chart) || !item.key || item.key.length > 192)
+    filters.some(
+      (item) =>
+        !readingCharts.includes(item.chart) || typeof item.key !== 'string' || !item.key || item.key.length > 192,
+    )
   )
     throw new RangeError('Invalid reading report');
+  const bands = lengthBands(options.bucketWidths, filters);
   const fields = [chart, ...filters.map((item) => item.chart)];
   if (fields.includes('reason') && !cohorts.includes('abandoned')) throw new RangeError('Select abandoned sessions');
   if (fields.includes('home') && !language) throw new RangeError('Choose a home language');
@@ -350,6 +422,7 @@ export function createReadingReport(options: ReadingReportOptions) {
       'language',
       'length',
       'words',
+      'characters',
     ].includes(field),
   );
   const feedback = fields.some((field) => ['mood', 'pace', 'warning', 'difficulty', 'focus', 'reason'].includes(field));
@@ -413,7 +486,7 @@ export function createReadingReport(options: ReadingReportOptions) {
         !filters.every(
           (filter) =>
             (filter.chart === 'reason' && page.cohort !== 'abandoned') ||
-            groups(row, filter.chart, language).some((item) => item.key === filter.key),
+            groups(row, filter.chart, language, bands).some((item) => item.key === filter.key),
         )
       )
         continue;
@@ -421,7 +494,7 @@ export function createReadingReport(options: ReadingReportOptions) {
         date,
         pages: row.pages,
         seconds: row.seconds,
-        terms: chart === 'reason' && page.cohort !== 'abandoned' ? [] : groups(row, chart, language),
+        terms: chart === 'reason' && page.cohort !== 'abandoned' ? [] : groups(row, chart, language, bands),
       };
       current.add(contribution);
       if (results.length === 0) {

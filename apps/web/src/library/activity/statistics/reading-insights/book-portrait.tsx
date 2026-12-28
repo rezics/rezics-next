@@ -1,7 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { XIcon } from 'lucide-react';
 import {
   readingCharts,
+  isReadingLengthChart,
+  readingBucketDefaults,
+  readingBucketWidthLimit,
+  readingLengthRanges,
+  validReadingBucketWidth,
+  type ReadingBucketWidths,
+  type ReadingLengthChart,
   type ReadingReview,
   type ReadingReport,
   type ReadingRange,
@@ -43,6 +50,7 @@ function chartTitle(chart: ReadingChart) {
     genre: m.library_portrait_genre(),
     length: m.library_portrait_length(),
     words: m.library_portrait_words(),
+    characters: m.search_book_characters(),
     score: m.library_portrait_score(),
     format: m.library_portrait_format(),
     mood: m.library_portrait_mood(),
@@ -67,13 +75,9 @@ function chartTitle(chart: ReadingChart) {
 
 function groupLabel(chart: ReadingChart, { key, label }: ReadingCount) {
   if (chart === 'month') return monthName(Number(key));
-  if (chart === 'length' || chart === 'words') {
-    const size = chart === 'length' ? 200 : 50000;
-    const step = ['short', 'medium', 'long', 'very_long'].indexOf(key);
+  if (isReadingLengthChart(chart)) {
     const format = new Intl.NumberFormat(getLocale());
-    if (step === 3) return format.format(3 * size) + '+';
-    if (step === 0) return '< ' + format.format(size);
-    return format.format(step * size) + '–' + format.format((step + 1) * size - 1);
+    return label.replace(/[0-9]+/g, (value) => format.format(Number(value)));
   }
   if (chart === 'format')
     return key === 'page'
@@ -249,6 +253,7 @@ function Distribution({
       (key) => [labels.get(key)!],
     );
     for (const [key, others] of peers) labels.set(key, labels.get(key) + ' · ' + shortenIdentifier(key, others));
+    if (isReadingLengthChart(chart)) keys.sort();
     if (chart === 'month' || chart === 'score' || chart === 'era') keys.sort((a, b) => Number(a) - Number(b));
     let peak = 1;
     for (const group of counts) for (const value of group.values()) peak = Math.max(peak, Number(value));
@@ -419,6 +424,82 @@ function ReviewImage({
   );
 }
 
+function LengthControls({
+  chart,
+  width,
+  filtered,
+  apply,
+}: {
+  chart: ReadingLengthChart;
+  width: number;
+  filtered: boolean;
+  apply: (next: number) => void;
+}) {
+  const id = useId();
+  const [draft, edit] = useState(String(width));
+  const next = /^[1-9][0-9]{0,9}$/.test(draft) ? Number(draft) : null;
+  const valid = validReadingBucketWidth(next);
+  const locale = getLocale();
+  const label = {
+    length: m.library_portrait_pages_group(),
+    words: m.library_portrait_words_group(),
+    characters: m.library_portrait_characters_group(),
+  }[chart];
+  const initial = readingBucketDefaults[chart];
+  const ranges = readingLengthRanges(chart, width, locale)
+    .map((range) => range.label)
+    .join(' · ');
+  return (
+    <form
+      className="space-y-1 text-sm"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid && next !== width) apply(next);
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor={id}>{label}</label>
+        <Input
+          id={id}
+          inputMode="numeric"
+          autoComplete="off"
+          className="w-32 tabular-nums"
+          value={draft}
+          aria-invalid={!valid}
+          aria-describedby={id + '-help'}
+          onChange={(event) => edit(event.target.value)}
+        />
+        <Button type="submit" aria-label={m.editor_apply() + ' · ' + label} disabled={!valid || next === width}>
+          {m.editor_apply()}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="ui-control"
+          disabled={width === initial && draft === String(initial)}
+          onClick={() => {
+            edit(String(initial));
+            if (width !== initial) apply(initial);
+          }}
+        >
+          {m.library_portrait_group_default({ width: initial.toLocaleString(locale) })}
+        </Button>
+      </div>
+      <div id={id + '-help'} className="space-y-1">
+        {!valid && (
+          <p role="alert">
+            {m.library_portrait_group_invalid({ max: readingBucketWidthLimit.toLocaleString(locale) })}
+          </p>
+        )}
+        <p className="text-muted-foreground" aria-live="polite">
+          {m.library_portrait_group_ranges({ ranges })}
+        </p>
+        {filtered && <p>{m.library_portrait_group_filter({ chart: chartTitle(chart) })}</p>}
+      </div>
+    </form>
+  );
+}
+
 function yearDates(year: number): ReadingRange {
   const yyyy = String(year).padStart(4, '0');
   return { from: yyyy + '-01-01', through: yyyy + '-12-31' };
@@ -492,6 +573,7 @@ export function BookPortrait({
   const [languageDraft, editLanguage] = useState('');
   const languageKey = canonicalLanguageKey(languageDraft);
   const [chart, setChart] = useState<ReadingChart>('format');
+  const [bucketWidths, setWidths] = useState<ReadingBucketWidths>({});
   const [table, setTable] = useState(false);
   const [compare, select] = useState<Comparison>('none');
   const [other, setOther] = useState(year === 1 ? 2 : year - 1);
@@ -585,6 +667,18 @@ export function BookPortrait({
           onValueChange={(value) => setTable(value === 'table')}
         />
       </div>
+      {isReadingLengthChart(chart) && (
+        <LengthControls
+          key={chart}
+          chart={chart}
+          width={bucketWidths[chart] ?? readingBucketDefaults[chart]}
+          filtered={filters.some((item) => item.chart === chart)}
+          apply={(width) => {
+            setWidths((current) => ({ ...current, [chart]: width }));
+            filter((current) => current.filter((item) => item.chart !== chart));
+          }}
+        />
+      )}
       {custom && (
         <form
           className="space-y-2"
@@ -713,6 +807,7 @@ export function BookPortrait({
           options={{
             year,
             chart,
+            bucketWidths,
             filters,
             reviewBooks: !custom,
             ...(month ? { month } : {}),

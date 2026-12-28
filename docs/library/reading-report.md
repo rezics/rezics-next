@@ -27,6 +27,26 @@ the report takes you back to the corresponding year or month.
 - Select a number’s label to visit the corresponding [yearly goal](yearly-goals.md).
   Goal progress always uses the complete year. Filters and comparisons stay in this visit.
 
+## Compare book lengths
+
+Choose **Book length (pages)**, **Word count** or **Character count** under
+**Group by**. The initial group sizes are 200 pages, 50,000 words and 100,000
+characters. Change the number per group and select **Apply**. The displayed
+ranges belong to the applied size. **Use default** restores just this unit.
+
+For example, enter 250,000 as `250000` in **Characters per group**. The groups
+are under 250,000, 250,000–499,999, 500,000–749,999 and 750,000 or more. Select
+a range and switch to **Genre** to explore just those books. Missing evidence
+stays in **Unknown**. Changing the size clears that unit’s filter and starts a
+fresh image selection. Other filters and group sizes stay in this visit.
+
+Page length uses a positive whole session total or the edition’s page count.
+Words and characters use separate reported counts for the exact work or edition.
+A translation needs its own counts. Catalogue values must be unambiguous whole
+quantities in unit `1`. A contributor may still have supplied an estimate.
+No ratio converts between units. These groups do not affect recorded reading
+progress or goals.
+
 ## Preview an image
 
 For a whole year or month, choose **Preview image**. Start with no books selected.
@@ -85,6 +105,28 @@ for image review when enabled. For a custom chart, take a key from a previous
 All active filters must match. A reason filter applies only to abandoned sessions.
 Use the exported `readingCharts` list for supported groupings. Supply `language` for
 `home` and include `abandoned` in `cohorts` for `reason`.
+
+The SDK uses `length` for pages, `words` for words and `characters` for characters.
+Set `bucketWidths` independently with integer sizes from 1 through 1,000,000,000.
+The SDK applies these to all series and to the approved image subset. Use the
+selected subset’s groups for an image and give the breakdown a title naming the
+unit. Four intervals bound each distribution, and an image includes at most three
+rows. Keep the whole group key when filtering. The key carries its unit and
+original width. Supplying a conflicting width or unit raises a range error.
+
+```ts
+import { readingLengthRanges } from '@rezics/client/reading-report';
+
+const characters = 250_000;
+const ranges = readingLengthRanges('characters', characters);
+const sizes = await readReadingReport(client, {
+  year: 2026, chart: 'characters', bucketWidths: { characters },
+}, signal);
+const genres = await readReadingReport(client, {
+  year: 2026, chart: 'genre',
+  filters: [{ chart: 'characters', key: ranges[1]!.key }],
+}, signal);
+```
 
 For an interactive agent use `createReadingReport(options)` and
 `readingReportReader(client)`. Await one `walk.step(reader, signal)` at a time.

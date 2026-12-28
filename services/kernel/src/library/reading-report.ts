@@ -269,7 +269,8 @@ export async function readReadingReportPage(
       let dimensions: BookDimensions | null = null;
       if (catalogue) {
         const base = await dimensionsFor(item.subject);
-        dimensions = base;
+        // A translated or unverified selection cannot inherit its work's text length.
+        dimensions = versioned ? { ...base, pages: null, words: null, characters: null } : base;
         if (edition?.edition && (linked || (!versioned && direct))) {
           const work = linked ? base : edition.book ? await dimensionsFor(edition.book.id) : null;
           if (work?.book && work.book.id === edition.book?.id) {
@@ -280,7 +281,8 @@ export async function readReadingReportPage(
               pages: edition.pages,
               language: edition.language,
               translator: edition.translator,
-              words: edition.words ?? work.words,
+              words: edition.words,
+              characters: edition.characters,
             };
           }
         }

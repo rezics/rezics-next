@@ -76,6 +76,7 @@ export const exampleBookPortraitReader: ReadingReportReader = async ({
               language,
               pages: String(145 + 65 * n),
               words: String(46000 + n * 12950),
+              characters: n === 6 ? null : String(50000 * (n + 1)),
             }
           : null,
       feedback:

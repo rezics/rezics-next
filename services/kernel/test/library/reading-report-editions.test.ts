@@ -18,11 +18,20 @@ async function subject(
     {
       type: edition ? 'bf:Instance' : 'schema:Book',
       labels: { en: label },
-      ...(country && { statements: { 'schema:countryOfOrigin': statement('schema:countryOfOrigin', country) } }),
+      ...(country && {
+        statements: {
+          'schema:countryOfOrigin': statement('schema:countryOfOrigin', country),
+          'rezics:characterCount': statement('rezics:characterCount', { amount: '+90000', unit: '1' }),
+          'schema:wordCount': statement('schema:wordCount', { amount: '+15000', unit: '1' }),
+        },
+      }),
       ...(edition && {
         statements: {
           'schema:exampleOfWork': statement('schema:exampleOfWork', edition.work),
           'schema:inLanguage': statement('schema:inLanguage', edition.language),
+          ...(edition.language === 'en'
+            ? { 'rezics:characterCount': statement('rezics:characterCount', { amount: '+100000', unit: '1' }) }
+            : { 'schema:wordCount': statement('schema:wordCount', { amount: '+22000', unit: '1' }) }),
           'schema:datePublished': statement('schema:datePublished', {
             time: `+${edition.year}-00-00T00:00:00Z`,
             precision: 9,
@@ -114,6 +123,8 @@ test('direct editions share their verified Work while a mismatched version canno
           country: [country],
           edition,
           language: [language],
+          characters: language === 'en' ? '100000' : null,
+          words: language === 'fr' ? '22000' : null,
           editionYear: publishedYear,
           publishedYear: null,
         },

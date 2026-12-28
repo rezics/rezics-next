@@ -17,7 +17,7 @@ In this example the reader can review the following distinctions.
 | Requested | Evidence and decision |
 | --- | --- |
 | Chinese | An explicit `zh` language or a more specific tag such as `zh-Hans` on that work or edition. A translated title alone cannot establish language. |
-| At most 200,000 characters | The inclusive upper bound applies to an exact character count. Pages, words and audio length use different units. |
+| At most 200,000 characters | Apply the inclusive maximum to one character count without a range. A contributor can supply an estimate. Pages, words and audio length use different units. |
 | Light | The reader asked for a mood. Pace and difficulty stay open. Show the number of supporting readers and the contributing sample. |
 | Avoid tragedy | Any matching warning from a reader or a verified creator rules the book out, even in the presence of a contrary declaration. Missing information stays unconfirmed. No vote guarantees the ending. |
 | Ideally bought and unread | Rank recorded purchases and unstarted books first. An owned copy may be a gift. Mark purchases privately in [Copies](copies.md#how-you-got-a-copy). |

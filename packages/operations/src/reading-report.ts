@@ -24,6 +24,7 @@ export const ReadingReportQuerySchema = T.Object(
 );
 
 const amount = T.Union([T.Null(), T.String({ pattern: '^[0-9]{1,32}(\\.[0-9]{1,6})?$' })]);
+const textCount = T.Union([T.Null(), T.String({ pattern: '^(?:0|[1-9][0-9]{0,31})$' })]);
 const term = T.Object(
   {
     id: T.String({ pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$' }),
@@ -40,8 +41,9 @@ const dimensions = T.Object(
     genre: terms,
     author: terms,
     language: codes,
-    pages: amount,
-    words: amount,
+    pages: T.Union([T.Null(), T.String({ pattern: '^[1-9][0-9]{0,31}$' })]),
+    words: textCount,
+    characters: textCount,
     book: T.Union([term, T.Null()]),
     edition: T.Union([term, T.Null()]),
     editionYear: T.Union([year, T.Null()]),

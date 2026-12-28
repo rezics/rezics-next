@@ -21,6 +21,7 @@ import {
 import {
   type BookLifecycle,
   readBookLifecycle,
+  isPointQuantity,
   resolveBookPublicationScheme,
   subjectOriginalLanguage,
   type SubjectSummary,
@@ -52,6 +53,7 @@ export type BookDimensions = {
   publication: BookLifecycle['status'] | 'serialized' | 'reopened';
   pages: string | null;
   words: string | null;
+  characters: string | null;
 };
 type Dependencies = { pool: Pool; access: Access; actor: Actor; routeKey: Uint8Array; deadline: number };
 const limit = 12;
@@ -70,6 +72,7 @@ const unknown = (): BookDimensions => ({
   publication: null,
   pages: null,
   words: null,
+  characters: null,
 });
 
 function caption(summary: SubjectSummary): Term | null {
@@ -105,12 +108,17 @@ function originalLanguage(subject: Item) {
   return subjectOriginalLanguage({ 'schema:name': titles, 'schema:inLanguage': languages }) ?? null;
 }
 
-function length(subject: Item, property: string) {
-  const rows = selected(subject, property);
+// A preferred count cannot disambiguate another live assertion. The property
+// supplies the meaning of the dimensionless unit, independently for each holder.
+function length(subject: Item, property: 'schema:numberOfPages' | 'schema:wordCount' | 'rezics:characterCount') {
+  const all = subject.statements[property] ?? [];
+  if (subject.resolution[property] !== undefined || all.length > limit) return null;
+  const rows = all.filter((row) => row.rank !== 'deprecated');
   const row = rows[0];
   if (
     rows.length !== 1 ||
-    row?.property.data_type !== 'quantity' ||
+    row?.property.id !== property ||
+    row.property.data_type !== 'quantity' ||
     row.qualifiers.length ||
     row.value.type !== 'value'
   )
@@ -120,8 +128,10 @@ function length(subject: Item, property: string) {
     return null;
   const count = canonicalQuantityDecimal(value.amount);
   if (!count || !/^\d{1,32}$/.test(count) || (property === 'schema:numberOfPages' && count === '0')) return null;
-  if ('lowerBound' in value && canonicalQuantityDecimal(value.lowerBound) !== count) return null;
-  if ('upperBound' in value && canonicalQuantityDecimal(value.upperBound) !== count) return null;
+  if (property === 'schema:numberOfPages')
+    return isPointQuantity(count, value as Record<string, unknown>) ? count : null;
+  // The released exact word and character quantities do not admit bounds.
+  if ('lowerBound' in value || 'upperBound' in value) return null;
   return count;
 }
 
@@ -345,6 +355,7 @@ export async function readBookDimensions(
           publication: publication(),
           pages: edition ? length(subject, 'schema:numberOfPages') : null,
           words: length(subject, 'schema:wordCount'),
+          characters: length(subject, 'rezics:characterCount'),
         };
       },
       deadline,

@@ -221,3 +221,102 @@ test('image selection recomputes all measures for one exact edition and omits hi
   expect(details.svg).toContain('Moods &amp; &lt;notes&gt;');
   expect(() => readingReportImage(data, {})).toThrow(RangeError);
 });
+
+function measured(key: string, characters: string | null, totalPages?: string): ReadingObservation {
+  return row(key, {
+    title: key,
+    totalPages: totalPages ?? null,
+    dimensions: {
+      book: null,
+      edition: null,
+      editionYear: null,
+      country: [],
+      tag: [],
+      genre: [],
+      author: [],
+      translator: [],
+      language: [],
+      originalLanguage: null,
+      publishedYear: null,
+      publication: null,
+      pages: null,
+      words: '45000',
+      characters,
+    },
+  });
+}
+
+test('character groups keep their exact width across pages, comparisons, filters and private image choices', async () => {
+  const widths = { characters: 1000 };
+  const walk = createReadingReport({
+    year: 2026,
+    chart: 'characters',
+    bucketWidths: widths,
+    compareYear: 2025,
+    reviewBooks: true,
+  });
+  widths.characters = 5000;
+  const first = [measured('large', '9007199254740993'), measured('unknown', null)];
+  const final = [measured('edge', '1000'), measured('before', '999')];
+  const signal = new AbortController().signal;
+  expect(await walk.step(async () => page(first, { detail: 'catalogue', next: 'last' }), signal)).toBeNull();
+  expect(await walk.step(async () => page(final, { detail: 'catalogue' }), signal)).toBeNull();
+  const report = await walk.step(
+    async () =>
+      page(
+        [
+          row('old', {
+            dimensions: measured('old', '2000').dimensions,
+          }),
+        ],
+        { detail: 'catalogue', year: 2025 },
+      ),
+    signal,
+  );
+  const current = report!.series[0];
+  expect(current.missingGroup).toBe('1');
+  expect(current.groups.map(({ label }) => label)).toEqual(['< 1000', '1000–1999', '3000+']);
+  expect(report!.series[1]!.groups[0]!.label).toBe('2000–2999');
+  const selected = report!.review!.selected(new Set(['edge', 'unknown']));
+  expect(selected.groups).toEqual([current.groups[1]!]);
+  const image = readingReportImage(
+    {
+      ...selected,
+      month: null,
+      breakdown: { title: 'Character count', rows: selected.groups },
+    },
+    { breakdown: true },
+  );
+  expect(image.alt).toContain('1000–1999');
+  expect(image.svg).not.toContain('3000+');
+
+  const filter = { chart: 'characters' as const, key: current.groups[1]!.key };
+  const cross = createReadingReport({ year: 2026, chart: 'words', bucketWidths: { words: 20000 }, filters: [filter] });
+  const result = await cross.step(
+    async () =>
+      page(
+        [...first, ...final].map((item) => ({ ...item, title: null })),
+        {
+          detail: 'catalogue',
+        },
+      ),
+    signal,
+  );
+  expect(result!.series[0].books).toBe('1');
+  expect(result!.series[0].groups[0]!.label).toBe('40000–59999');
+  expect(() => createReadingReport({ year: 2026, bucketWidths: widths, filters: [filter] })).toThrow(RangeError);
+  expect(() => createReadingReport({ year: 2026, filters: [{ ...filter, chart: 'words' }] })).toThrow(RangeError);
+});
+
+test('page bands do not floor fractional totals or permit unbounded widths', async () => {
+  for (const length of [0, 0.5, 1_000_000_001, Infinity]) {
+    expect(() => createReadingReport({ year: 2026, chart: 'length', bucketWidths: { length } })).toThrow(RangeError);
+  }
+  const walk = createReadingReport({ year: 2026, chart: 'length', bucketWidths: { length: 250 }, reviewBooks: true });
+  const result = await walk.step(
+    async () =>
+      page([measured('fractional', '1234', '249.9'), measured('exact', null, '250.000000')], { detail: 'catalogue' }),
+    new AbortController().signal,
+  );
+  expect(result!.series[0]).toMatchObject({ missingGroup: '1', groups: [{ label: '250–499', count: '1' }] });
+});

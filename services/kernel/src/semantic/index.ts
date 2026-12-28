@@ -7,6 +7,7 @@ export {
   AccountAgentWriteDeniedError,
   accountAgentId,
 } from './agents.ts';
+export { isPointQuantity } from './search-quantity.ts';
 export type { AgentSelfSource } from './subject.ts';
 export { readSemanticLifecycle } from './lifecycle-state.ts';
 export { admitZoneCleanup, advanceZoneCleanupGrants } from './deletion/index.ts';
