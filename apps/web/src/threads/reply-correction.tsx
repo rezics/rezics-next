@@ -275,7 +275,7 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
             className="ui-control"
             variant="outline"
             onClick={() => {
-              navigate(start);
+              navigate(page.state === 'changed' || page.state === 'lost' ? 0 : start);
               retry(attempt + 1);
             }}
           >
@@ -283,7 +283,7 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
           </Button>
         </div>
       )}
-      {(start > 0 || page.ids.length > windowSize) && (
+      {page.state === 'ready' && (start > 0 || page.ids.length > windowSize) && (
         <div className="flex flex-wrap justify-between gap-2">
           <Button
             type="button"
