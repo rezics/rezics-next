@@ -493,8 +493,9 @@ enter the number and check the title. A position can have several entries.
 Reading a text requires an accessible linked publication.
 
 In [The Lantern Ships](../../../apps/web/src/stories/book/works/the-lantern-ships.stories.tsx)
-find the last ferry at 1600. Next week, find the interlude at 1601 and try 1602.
-The second number has no entry. Stop on a wrong substitution or if Find in a full
+find the last ferry at 1600. Next week paste the chapter label in the current
+interface language. In Chinese, try 第１６０１章. Choose the interlude among
+the two matches. Now try 1602. There is no entry. Stop on a wrong substitution or if Find in a full
 directory works just as well. Membership for the reading app gives no price for a shortcut.
 
 ### Reorganize a shelf of imported comics

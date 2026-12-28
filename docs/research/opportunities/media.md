@@ -735,6 +735,13 @@ the right reason both times? Keep team decisions in ParaTranz. Stop without stab
 over 200 entries or if [a spreadsheet](https://note.com/allgames_kari/n/n1fc620810daf)
 catches both as quickly.
 
+Already writing a glossary in a saved Blocks note? Recheck the same two
+terms under [Import glossary → Rows with entry IDs](../../../packages/editor/README.md#recheck-glossary-entries-in-notes).
+Paste the tab-separated ID, original and translation. Include a reading before
+the translation if needed. See which line differs from the current draft.
+Inspect reformatted entries by hand. Only new IDs can be added.
+Use at most 100 entries and 32 KiB per paste.
+
 ### Find the artist behind an unmarked print
 
 **Direct.** An [Anime Expo visitor](https://www.reddit.com/r/animeexpo/comments/1unpc9q/)
