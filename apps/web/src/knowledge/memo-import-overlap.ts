@@ -1,11 +1,11 @@
 import { documentText, documentTextWithoutSpoilers } from '@rezics/document';
 import type { MemoPage, MemoResult, MemoSummary } from './memo';
-import { sourceLine, type ImportRow } from './memo-import-preview';
+import { copyTexts, type ImportRow } from './memo-import-preview';
 
 export type Candidate = {
   memo: MemoSummary;
   difference?: { file: string; saved: string };
-  check?: 'same' | 'appended' | 'different' | 'unavailable' | 'changed';
+  check?: 'titled' | 'same' | 'appended' | 'different' | 'unavailable' | 'changed';
 };
 export type Matches = {
   current: Candidate;
@@ -33,9 +33,8 @@ export function indexExcerpts(rows: ImportRow[]) {
   for (const row of rows) {
     if (!row.preview) continue;
     const text = documentText(row.preview.body);
-    const plain = prefix(text.trim());
-    const appended = prefix((text + '\n' + sourceLine(row)).trim());
-    for (const key of new Set([plain, appended])) {
+    const keys = copyTexts(row, text).map((variant) => prefix(variant.trim()));
+    for (const key of new Set(keys)) {
       const entries = index.get(key);
       if (entries) entries.push(row);
       else index.set(key, [row]);
@@ -111,7 +110,7 @@ export function compareText(row: ImportRow, memo: MemoSummary, result: MemoResul
   const file = text.trim();
   const saved = documentText(body).trim();
   if (saved === file) return { memo, check: 'same' };
-  if (saved === (text + '\n' + sourceLine(row)).trim()) return { memo, check: 'appended' };
+  if (saved === copyTexts(row, text)[1]?.trim()) return { memo, check: row.browser ? 'titled' : 'appended' };
   // Never locate or quote a difference inside concealed content.
   if (documentTextWithoutSpoilers(original).trim() !== file || documentTextWithoutSpoilers(body).trim() !== saved)
     return { memo, check: 'different' };

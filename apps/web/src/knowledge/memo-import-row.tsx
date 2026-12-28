@@ -76,6 +76,7 @@ export function ReviewedRow({
     check &&
     {
       same: m.notes_import_same(),
+      titled: m.notes_import_titled(),
       appended: m.notes_import_appended(),
       different: m.notes_import_different(),
       changed: m.notes_import_changed(),
@@ -87,6 +88,7 @@ export function ReviewedRow({
   const warnings = [
     row.issue && (row.issue === 'flomo' ? m.notes_import_flomo_row() : issueText(row.issue)),
     prior &&
+      (!open || !verified) &&
       (verified === 'changed'
         ? m.notes_import_saved_changed()
         : verified === 'same'
@@ -98,6 +100,7 @@ export function ReviewedRow({
       !open &&
       (verdict || m.notes_import_possible()) +
         (matches.total > 1 ? ' (' + matches.position + '/' + matches.total + ')' : ''),
+    row.browser?.titleOnly && m.notes_import_title_only(),
     row.archived && m.notes_import_archived(),
     row.reply && m.notes_import_comment(),
     row.attachment && row.issue !== 'empty' && m.notes_import_attachment(),
@@ -116,7 +119,7 @@ export function ReviewedRow({
         </bdi>
       )}
       <span className="block text-xs font-normal text-muted-foreground">
-        {row.number}. <bdi>{row.name}</bdi>
+        {row.number}. <bdi>{row.browser?.title || row.name}</bdi>
         {row.wallClock && (!saved || copy.source) && <bdi> · {row.wallClock}</bdi>}
         {date && (
           <>
@@ -356,6 +359,11 @@ export function ReviewedRow({
             </div>
           )}
           <div className="max-h-[40dvh] min-w-0 overflow-auto" tabIndex={0}>
+            {copy.titles && (
+              <p dir="auto" className="mb-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {row.browser?.title}
+              </p>
+            )}
             <DocumentBody document={row.preview.body} locale={locale} />
             {copy.source && (
               <p className="mt-3">

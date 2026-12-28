@@ -164,6 +164,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
         ) : null}
         <p className="text-xs leading-relaxed text-muted-foreground">
           {m.notes_import_formats({ count: looseFileLimit })}
+          <span className="mt-1 block">{m.notes_import_browser_file()}</span>
           <span className="mt-1 block">{m.notes_import_flomo_file({ count: flomoLimit })}</span>
         </p>
       </div>
@@ -288,7 +289,13 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
           {unsaved.some((row) => row.created) && (
             <ImportOption visit={visit} name="dates" label={m.notes_import_dates()} locked={locked} />
           )}
-          <ImportOption visit={visit} name="source" label={m.notes_import_source()} locked={locked} />
+          {review.browser ? (
+            unsaved.some((row) => row.browser?.title) && (
+              <ImportOption visit={visit} name="titles" label={m.notes_import_titles()} locked={locked} />
+            )
+          ) : (
+            <ImportOption visit={visit} name="source" label={m.notes_import_source()} locked={locked} />
+          )}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1">
