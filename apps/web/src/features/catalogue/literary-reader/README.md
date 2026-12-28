@@ -126,6 +126,12 @@ Check the same facts again on confirmation. A partial lookup, another Work or a 
 selection alone. The ISBN never selects an edition by itself. Try [adding a third printing](../../../stories/book/works/edition-isbn.stories.tsx)
 or see the [ISBN lookup study](../../../../../../docs/research/product-visits/pickisbn.md).
 
+For a guest comparing two or three confirmed Global editions, **Details** offers
+[Cite these editions](../../../../../../docs/products/knowledge/cite.md#cite-two-or-three-editions-together).
+Require a fresh public overview of each printing and current membership before
+leaving. [The handoff](../cite/edition-visit.ts) sends the IDs in column order
+in this router only. It never supplies a title, Work claim, chapter or locator.
+
 Compare two or three choices in selection order. Scroll across columns on narrow screens.
 **Change editions** reopens the picker with those choices intact. Compare requests the selected editions’
 ordinary pages together. The comparison reconfirms the exact inverse membership and uses each current Edition's own
