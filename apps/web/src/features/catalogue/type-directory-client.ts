@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { UI_LOCALES } from '@rezics/composition';
 import type { PropertyDefinition, TypeDefinition } from '@rezics/definitions';
 import { RELEASE_LIMITS } from '@rezics/definitions/contract';
 
@@ -13,7 +14,7 @@ type TypeDirectorySummary = {
 type TypeDirectoryDescriptor = TypeDirectorySummary & {
   definition: Record<string, unknown>;
   releaseDigest?: string;
-  properties?: Record<string, PropertyDefinition>;
+  properties?: Record<string, unknown>;
 };
 export type DescriptorRead =
   | { ok: true; descriptor: TypeDirectoryDescriptor }
@@ -26,25 +27,6 @@ export type CurrentTypeDescriptor = TypeDirectorySummary & {
 export type CurrentTypeRead =
   | { ok: true; descriptor: CurrentTypeDescriptor }
   | { ok: false; reason: 'missing' | 'unavailable' };
-type ApiResult<T> = { data?: T; error?: unknown };
-type DefinitionTypesApi = {
-  get(input: {
-    query: { locale: string; query?: string; typeId?: string; cursor?: string; limit: number };
-  }): Promise<ApiResult<{ types: TypeDirectorySummary[]; next: string | null }>>;
-  (input: { typeId: string }): {
-    get(input: { query: { locale: string } }): Promise<ApiResult<TypeDirectoryDescriptor>>;
-  };
-};
-
-export function httpStatus(error: unknown): number | undefined {
-  if (typeof error !== 'object' || error === null || !('status' in error)) return undefined;
-  return typeof error.status === 'number' ? error.status : undefined;
-}
-
-/** The generated list and descriptor queries still narrow locale to never. */
-export function definitionTypes(client: KernelClient): DefinitionTypesApi {
-  return (client as unknown as { definitionTypes: DefinitionTypesApi }).definitionTypes;
-}
 
 /** Fresh caller-aware metadata: no descriptor outlives an authority or catalogue change. */
 export async function readDirectoryDescriptor(
@@ -54,11 +36,11 @@ export async function readDirectoryDescriptor(
 ): Promise<DescriptorRead> {
   if (typeof typeId !== 'string' || typeId.length === 0 || typeId.length > 4_194_304)
     return { ok: false, reason: 'missing' };
+  const language = UI_LOCALES.find((entry) => entry === locale);
+  if (!language) return { ok: false, reason: 'unavailable' };
   try {
-    const response = await definitionTypes(client)({ typeId }).get({
-      query: { locale },
-    });
-    if (response.error) return { ok: false, reason: httpStatus(response.error) === 404 ? 'missing' : 'unavailable' };
+    const response = await client.definitionTypes({ typeId }).get({ query: { locale: language } });
+    if (response.error) return { ok: false, reason: response.status === 404 ? 'missing' : 'unavailable' };
     const descriptor = response.data;
     if (
       !descriptor ||
