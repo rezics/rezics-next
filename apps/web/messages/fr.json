@@ -832,7 +832,7 @@
   "atlas_studio_remove_help": "Les événements de cette planche et les liens vers elle seront supprimés. Ses sous-planches remonteront d’un niveau. La publication d’origine restera intacte.",
   "atlas_studio_remove_sheet": "Retirer la planche",
   "atlas_studio_replace": "Remplacer la carte",
-  "atlas_studio_replace_help": "Le remplacement efface les réglages des repères et détache les événements de ces repères. Les liens vers la planche et le texte des événements restent en place.",
+  "atlas_studio_replace_help": "Vérifiez les événements et les règles des repères avant de remplacer la carte. La publication d’origine reste intacte.",
   "atlas_studio_reset_marker": "Effacer les réglages du repère",
   "atlas_studio_reuse": "Partager la progression avec un autre repère",
   "atlas_studio_root": "Premier niveau",

@@ -832,7 +832,7 @@
   "atlas_studio_remove_help": "このページのイベントと、このページへのリンクも削除されます。子ページは 1 階層上に移ります。元の投稿はそのまま残ります。",
   "atlas_studio_remove_sheet": "ページを削除",
   "atlas_studio_replace": "地図を差し替え",
-  "atlas_studio_replace_help": "地図を差し替えると、マーカーの設定が消え、イベントとマーカーの関連付けが解除されます。ページへのリンクとイベントの文章は残ります。",
+  "atlas_studio_replace_help": "地図を差し替える前にイベントとマーカーの表示条件を確認できます。元の投稿は変更されません。",
   "atlas_studio_reset_marker": "マーカー設定をクリア",
   "atlas_studio_reuse": "別のマーカーと進捗を共有",
   "atlas_studio_root": "最上位",

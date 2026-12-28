@@ -61,6 +61,16 @@ const comparison: AtlasDetail = {
     ],
   },
 };
+// The driver requires staying aboard. The ending also needs a separate ticket choice.
+const twoChoices: AtlasDetail = {
+  ...comparison,
+  definition: {
+    ...comparison.definition,
+    events: comparison.definition.events.map((event) =>
+      event.key === 'ending' ? { ...event, choice: 'keep-ticket' } : event,
+    ),
+  },
+};
 const comparisonDrawings = routes.map((drawing) => ({
   ...drawing,
   map: {
@@ -74,16 +84,18 @@ const prepareBooks = prepareManuscript('trial');
 function Editor({
   mode,
 }: {
-  mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty' | 'transfer' | 'timeline' | 'compare';
+  mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty' | 'transfer' | 'timeline' | 'compare' | 'choices';
 }) {
   useEffect(prepareBooks, []);
   useEffect(() => (mode === 'timeline' ? prepareParticipants() : undefined), [mode]);
-  const transfer = mode === 'transfer' || mode === 'timeline' || mode === 'compare';
+  const compare = mode === 'compare' || mode === 'choices';
+  const transfer = mode === 'transfer' || mode === 'timeline' || compare;
+  const example = mode === 'choices' ? twoChoices : comparison;
   const atlas = {
-    ...(mode === 'compare' ? comparison : mode === 'timeline' ? chronology : transfer ? crossings : originalAtlas),
+    ...(compare ? example : mode === 'timeline' ? chronology : transfer ? crossings : originalAtlas),
     ownerId: author.accountId,
   };
-  const drawings = mode === 'compare' ? comparisonDrawings : transfer ? routes : originals;
+  const drawings = compare ? comparisonDrawings : transfer ? routes : originals;
   const [error, report] = useState<string | null>(null);
   const [saved, save] = useState<AtlasDetail | null>(null);
   const [destination, arrive] = useState<AtlasReference>();
@@ -243,3 +255,4 @@ export const MissingMapAndConflict: Story = { args: { mode: 'conflict' } };
 export const TransferPreview: Story = { args: { mode: 'transfer' } };
 export const SubjectTimeline: Story = { args: { mode: 'timeline' } };
 export const RevealComparison: Story = { args: { mode: 'compare' } };
+export const TwoChoices: Story = { args: { mode: 'choices' } };

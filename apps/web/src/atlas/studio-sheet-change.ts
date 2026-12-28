@@ -19,9 +19,10 @@ function inherit<T extends AtlasSheet | AtlasEvent>(
   const next = { ...item };
   if (gate.chapter !== undefined) next.chapter = Math.max(gate.chapter, item.chapter ?? 1);
   if (gate.spoiler) next.spoiler = true;
-  if (gate.choice) {
-    if (item.choice && item.choice !== gate.choice) conflicts.add(item);
-    else next.choice = gate.choice;
+  const choice = gate.choice?.trim();
+  if (choice) {
+    if (item.choice?.trim() && item.choice.trim() !== choice) conflicts.add(item);
+    else next.choice = choice;
   }
   if (gate.branch) {
     if (item.branch && item.branch !== gate.branch) conflicts.add(item);
@@ -112,11 +113,11 @@ export function undoSheetChange(change: SheetChange, current: AtlasDefinition): 
   const byKey = new Map(current.sheets.map((item, i) => [item.key, { item, expected: after.sheets[i]! }]));
   const sheets: AtlasSheet[] = [];
   for (const original of before.sheets) {
-    if (original === sheet && !key) {
+    if (original.key === sheet.key && !key) {
       sheets.push(sheet);
       continue;
     }
-    const { item, expected } = byKey.get(original === sheet ? key! : original.key)!;
+    const { item, expected } = byKey.get(original.key === sheet.key ? key! : original.key)!;
     if (original === expected) {
       if (key && (item.parent === key || item.bindings.some((binding) => binding.to === key))) return;
       sheets.push(item);

@@ -1,3 +1,4 @@
+import { atlasIndex } from './reader-model';
 import { planSheetChange, undoSheetChange } from './studio-sheet-change';
 import { canRecheck, readerSettings } from './studio-compare-model';
 import { subjectChronology } from './studio-chronology';
@@ -184,7 +185,9 @@ test('reordering preserves identities, the first root and an eight-level limit i
 
 test('removing a sheet drops only its events and incoming portals and retains unrelated progress and visibility', () => {
   const { definition } = journey();
+  definition.sheets[1]!.chapter = 5;
   const next = planSheetChange(definition, definition.sheets[1]!).after;
+  expect(next.sheets[1]?.chapter).toBe(5);
   expect(next.sheets[1]?.parent).toBe('port');
   expect(next.events).toEqual([definition.events[0]!]);
   expect(next.sheets[0]?.bindings).toEqual([{ marker: 'door', target: 'station', from: 0, branch: 'snow' }]);
@@ -237,6 +240,34 @@ test('replacing an exact map rekeys inbound references without binding old marke
   expect(canRecheck(definition, kept)).toBe(true);
   expect(canRecheck(replaced, kept)).toBe(false);
   expect(canRecheck(replaced, { ...kept, tab: 'events', sheet: undefined, target: 'b' })).toBe(true);
+});
+
+test('a detached marker keeps the chapter gate but only limits undated events to its opening hours', () => {
+  const { definition } = journey();
+  const hall = definition.sheets[1]!;
+  hall.bindings = [{ marker: 'exit', from: 2, until: 3, chapter: 5 }];
+  definition.events.push({ key: 'c', title: 'Dusk', sheet: 'hall', marker: 'exit', at: null, from: 3 });
+  const change = planSheetChange(definition, hall, other, 'new');
+  const index = (at: number, chapter: number) =>
+    atlasIndex(change.after, { at, branch: 'snow' }, { revealed: new Set(), choices: new Set(['ride']), chapter });
+  expect(index(3, 4).events.map((item) => item.key)).toEqual(['a']);
+  expect(index(3, 5).events.map((item) => item.key)).toEqual(['a', 'b', 'c']);
+  expect(index(6, 5).events.map((item) => item.key)).toEqual(['a', 'b']);
+  expect(change.after.events[2]).toMatchObject({ from: 3, until: 3 });
+  hall.bindings[0]!.choice = 'walk';
+  expect(planSheetChange(definition, hall, other).conflicts.has(definition.events[1]!)).toBe(true);
+});
+
+test('undoing a drawing replacement keeps later prose and refuses to overwrite a new event rule', () => {
+  const { definition } = journey();
+  const change = planSheetChange(definition, definition.sheets[1]!, other, 'new');
+  const events = change.after.events.map((event) => ({ ...event, note: 'Revised ' + event.key }));
+  const current = { ...change.after, events };
+  expect(undoSheetChange(change, current)?.events).toEqual(
+    definition.events.map((event) => ({ ...event, note: 'Revised ' + event.key })),
+  );
+  events[1]!.spoiler = true;
+  expect(undoSheetChange(change, current)).toBeUndefined();
 });
 
 test('repeated locations can share one target and clearing a marker restores independent progress', () => {

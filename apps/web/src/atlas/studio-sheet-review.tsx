@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Input } from '@rezics/ui/shadcn/input';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { pageSize, usePage } from './exploration-row';
 import { previewDialog, previewTitle } from './gallery-parts';
@@ -46,6 +46,7 @@ function impact({ before, after, sheet, key, conflicts }: SheetChange, markers: 
   const names = new Map(sheetOptions(before.sheets).map((option) => [option.value, option.label]));
   const pins = new Map(markers.map((option) => [option.value, option.label]));
   const pin = (marker: string) => pins.get(marker) ?? m.atlas_studio_marker() + ' · ' + marker;
+  const gates = new Map(sheet.bindings.map((binding) => [binding.marker, rules(binding)]));
   const affected = new Map(after.events.map((event) => [event.key, event]));
   const events: Row[] = studioEvents(before.events)
     .filter(({ event }) => event.sheet === sheet.key && (!key || event.marker))
@@ -53,9 +54,9 @@ function impact({ before, after, sheet, key, conflicts }: SheetChange, markers: 
       const { event } = row;
       const next = affected.get(event.key);
       return {
-        title: eventLabel(row),
+        title: [eventLabel(row), rules(event)].filter(Boolean).join(' · '),
         note: event.note,
-        detail: [event.marker && pin(event.marker), rules(event)].filter(Boolean).join(' · '),
+        detail: event.marker ? [pin(event.marker), gates.get(event.marker)].filter(Boolean).join(' · ') : undefined,
         effect: next
           ? [m.atlas_studio_whole_sheet(), rules(next)].filter(Boolean).join(' · ')
           : m.atlas_studio_remove_event(),
@@ -76,7 +77,7 @@ function impact({ before, after, sheet, key, conflicts }: SheetChange, markers: 
   const links: Row[] = [];
   const remaining = new Map(after.sheets.map((item) => [item.key, item]));
   for (const item of before.sheets) {
-    if (item === sheet) continue;
+    if (item.key === sheet.key) continue;
     const incoming = item.bindings.filter((binding) => binding.to === sheet.key);
     const child = item.parent === sheet.key;
     if (!incoming.length && !child) continue;
@@ -85,7 +86,8 @@ function impact({ before, after, sheet, key, conflicts }: SheetChange, markers: 
       title: names.get(item.key)!,
       detail: [
         incoming.length && m.atlas_change_links({ count: incoming.length }),
-        child && m.atlas_studio_parent() + ' · ' + sheet.title,
+        child && m.atlas_studio_parent() + ' · ' + names.get(sheet.key),
+        child && rules(item),
       ]
         .filter(Boolean)
         .join(' · '),
@@ -149,7 +151,7 @@ function Results({ rows }: { rows: Row[] }) {
 }
 
 function ImpactList({ change, markers }: { change: SheetChange; markers: Option[] }) {
-  const { groups } = impact(change, markers);
+  const { groups } = useMemo(() => impact(change, markers), [change, markers]);
   const [tab, select] = useState(
     () =>
       groups.find((group) => group.rows.some((row) => row.conflict))?.key ??
@@ -159,10 +161,12 @@ function ImpactList({ change, markers }: { change: SheetChange; markers: Option[
   const [query, search] = useState('');
   const current = groups.find((group) => group.key === tab)!;
   const term = query.trim().normalize('NFKC').toLowerCase();
-  const rows = current.rows.filter(
-    (row) =>
-      !term || [row.title, row.detail, row.note, row.effect].join(' ').normalize('NFKC').toLowerCase().includes(term),
-  );
+  const rows = current.rows
+    .filter(
+      (row) =>
+        !term || [row.title, row.detail, row.note, row.effect].join(' ').normalize('NFKC').toLowerCase().includes(term),
+    )
+    .sort((a, b) => Number(!!b.conflict) - Number(!!a.conflict));
   return (
     <Tabs
       value={tab}
@@ -206,11 +210,11 @@ export function SheetChangeDialog({ review, replacement }: { review: ReviewSheet
       onOpenChange={(open) => set(open ? planSheetChange(definition, sheet, replacement?.source) : undefined)}
     >
       <DialogTrigger
+        disabled={!!replacement && sameSource(sheet.source, replacement.source)}
         render={
           <Button
             type="button"
             size="sm"
-            disabled={!!replacement && sameSource(sheet.source, replacement.source)}
             className={replacement ? 'ui-control-sm' : 'ui-control-sm text-destructive'}
             variant={replacement ? 'secondary' : 'ghost'}
           />
