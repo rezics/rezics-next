@@ -34,6 +34,7 @@ test('Zone resource point metadata and bounded owned keys retain native growth b
         'id',
         'labels',
         'navigation',
+        'primaryLanguage',
         'revision',
         'visibility',
       ]);

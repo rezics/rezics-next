@@ -1,4 +1,5 @@
 import { createKernelClient } from '@rezics/client';
+import type { ZoneConfiguration } from '@rezics/composition';
 import { starterChoices } from '../../../features/zones/manage/starters';
 import type { CreateCommand, LifecycleCommand, ListInput, OwnedZone } from '../../../features/zones/manage/model';
 import { changeOwnedZone, createOwnedZone, readOwnedZones } from '../../../features/zones/manage/request';
@@ -35,6 +36,7 @@ export function fixtureZone(deleted = false): OwnedZone {
   return {
     id: fixtureZoneId,
     revision: '3',
+    primaryLanguage: 'en',
     labels: { ...starterChoices.find((starter) => starter.id === 'book')!.labels },
     ownerId,
     visibility: 'private',
@@ -101,39 +103,24 @@ export function zonesFixture(scenario: Scenario = 'list', createdId = fixtureZon
     if (scenario === 'fenced' || scenario === 'expired') return reply({ code: 'conflict' }, 409);
     if (scenario === 'conflict') return reply({ code: 'precondition_failed' }, 412);
     if (scenario === 'missing') return reply({ code: 'not_found' }, 404);
-    if (scenario === 'invalid')
-      return reply(
-        {
-          code: 'invalid_request',
-          errors: [
-            {
-              pointer: `/configuration/labels/${(body as { configuration?: { primaryLanguage?: string } })?.configuration?.primaryLanguage ?? 'en'}`,
-              code: 'invalid_format',
-            },
-          ],
-        },
-        400,
-      );
+    if (scenario === 'invalid') {
+      const language = (body as { configuration?: ZoneConfiguration } | null)?.configuration?.primaryLanguage;
+      const pointer = language ? `/configuration/labels/${language}` : '/configuration/primaryLanguage';
+      return reply({ code: 'invalid_request', errors: [{ pointer, code: 'invalid_format' }] }, 400);
+    }
     if (scenario === 'unavailable') return reply({ code: 'dependency_unavailable' }, 503);
     const key = request.headers.get('idempotency-key')!;
     if (receipts.has(key))
       return reply(receipts.get(key), request.method === 'POST' && url.pathname === '/v1/zones' ? 201 : 200);
     let zone: OwnedZone;
     if (url.pathname === '/v1/zones' && request.method === 'POST') {
-      const input = body as {
-        configuration: {
-          labels: OwnedZone['labels'];
-          primaryLanguage?: OwnedZone['primaryLanguage'];
-          pages: { route: string }[];
-        };
-        visibility: OwnedZone['visibility'];
-      };
+      const input = body as { configuration: ZoneConfiguration; visibility: OwnedZone['visibility'] };
       zone = {
         ...fixtureZone(),
         id: createdId,
         labels: input.configuration.labels,
         navigation: input.configuration.pages.map(({ route }) => ({ route })),
-        ...(input.configuration.primaryLanguage ? { primaryLanguage: input.configuration.primaryLanguage } : {}),
+        primaryLanguage: input.configuration.primaryLanguage,
         visibility: input.visibility,
         revision: '1',
       };

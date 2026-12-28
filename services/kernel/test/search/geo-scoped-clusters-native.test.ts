@@ -270,7 +270,7 @@ test('mounted Search and Geo Zone aggregate only the complete current native coh
     await fixtures.grantAccount(reader, ['gate:zone_sources', ...geoGrant]);
     await fixtures.grantAccount(other, ['gate:zone_sources']);
 
-    const configuration = structuredClone(musicZone);
+    const configuration = { ...structuredClone(musicZone), primaryLanguage: 'en' };
     configuration.pages[0]!.document.content[0]!.props.limit = 1;
     const { id: zoneId, revision } = status(
       await fixtures.send(creator, 'POST', '/v1/zones', { configuration, mounts: [], visibility: 'private' }, key()),

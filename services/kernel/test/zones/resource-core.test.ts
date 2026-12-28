@@ -179,6 +179,7 @@ test('Zone metadata and own listing disclose only current allowed resources and 
     'id',
     'labels',
     'navigation',
+    'primaryLanguage',
     'revision',
     'visibility',
   ]);

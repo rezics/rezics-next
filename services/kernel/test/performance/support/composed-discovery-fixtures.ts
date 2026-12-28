@@ -242,7 +242,7 @@ async function subjectLabel(fixture: ReleasedDiscoveryFixture, subject: CreatedS
 async function publishZone(
   population: ReleasedLibraryPopulation,
   fixture: ReleasedDiscoveryFixture,
-  configuration: ZoneStarter,
+  starter: ZoneStarter,
   mounts: readonly string[],
 ): Promise<string> {
   await fixture.grant('editor', ['zone:create'], GLOBAL_CONTEXT);
@@ -252,7 +252,7 @@ async function publishZone(
       'editor',
       'POST',
       '/v1/zones',
-      { configuration, mounts, visibility: 'private' },
+      { configuration: { ...starter, primaryLanguage: 'en' }, mounts, visibility: 'private' },
       discoveryKey(),
     ),
     201,

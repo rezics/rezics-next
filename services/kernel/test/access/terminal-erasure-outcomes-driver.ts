@@ -307,7 +307,7 @@ export async function createTerminalErasureDriver(): Promise<TerminalErasureDriv
 
       const prepared = await json<{ exportId: string }>('alice', 'POST', '/v1/libraryExports');
       const zoneMarker = marker('zone');
-      const configuration = structuredClone(bookStarter) as { labels: Record<string, string> };
+      const configuration = { ...structuredClone(bookStarter), primaryLanguage: 'en' };
       configuration.labels.en = zoneMarker;
       const zone = await json<{ zone: { id: string } }>('alice', 'POST', '/v1/zones', {
         configuration,

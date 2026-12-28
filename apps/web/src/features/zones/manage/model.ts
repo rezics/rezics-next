@@ -18,18 +18,10 @@ export type CommandOutcome = ({ kind: 'saved'; zone: OwnedZone } | Failure) & {
   ownerObservation?: OwnerReadObservation;
 };
 export type LifecycleCommand = { id: string; revision: string; key: string; operation: 'delete' | 'restore' };
-export type CreateCommand = {
-  starter: string;
-  labels: ZoneConfiguration['labels'];
-  primaryLanguage?: ZoneLanguage;
-  key: string;
-};
+type ZoneNaming = Pick<ZoneConfiguration, 'labels' | 'primaryLanguage'> & { key: string };
+export type CreateCommand = ZoneNaming & { starter: string };
 export type DuplicateSource = Pick<OwnedZone, 'id' | 'revision'>;
-export type DuplicateCommand = DuplicateSource & {
-  labels: ZoneConfiguration['labels'];
-  primaryLanguage: ZoneLanguage;
-  key: string;
-};
+export type DuplicateCommand = DuplicateSource & ZoneNaming;
 export const pageLimit = 20;
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const labelPattern = new RegExp(Reflect.get(plainText({ maxLength: 80 }), 'pattern'), 'u');
@@ -57,14 +49,14 @@ export function validLifecycle(command: LifecycleCommand): boolean {
   return validRevisionCommand(command) && ['delete', 'restore'].includes(command.operation);
 }
 
-export function invalidLabels(labels: ZoneConfiguration['labels'], primaryLanguage?: ZoneLanguage): string[] {
-  if (!labels || typeof labels !== 'object') return UI_LOCALES.map((locale) => `/configuration/labels/${locale}`);
-  if (primaryLanguage !== undefined && !UI_LOCALES.includes(primaryLanguage)) return ['/configuration/primaryLanguage'];
+export function invalidLabels(labels: ZoneConfiguration['labels'], primaryLanguage: ZoneLanguage): string[] {
+  if (!UI_LOCALES.includes(primaryLanguage)) return ['/configuration/primaryLanguage'];
+  if (!labels || typeof labels !== 'object') return [`/configuration/labels/${primaryLanguage}`];
   const unknown = Object.keys(labels).filter((key) => !UI_LOCALES.includes(key as ZoneLanguage));
   return [
     ...unknown.map((key) => `/configuration/labels/${key}`),
     ...UI_LOCALES.filter((locale) => {
-      if (primaryLanguage !== undefined && locale !== primaryLanguage && !Object.hasOwn(labels, locale)) return false;
+      if (locale !== primaryLanguage && !Object.hasOwn(labels, locale)) return false;
       const value = labels[locale];
       return typeof value !== 'string' || !value.trim() || [...value].length > 80 || !labelPattern.test(value);
     }).map((locale) => `/configuration/labels/${locale}`),

@@ -20,6 +20,8 @@ import { previewSources } from '../src/features/zones/editor/preview-sources';
 import { EditorFailure, EditorLoading, ZoneConfigurationEditor } from '../src/features/zones/editor/view';
 import { m } from '../src/paraglide/messages.js';
 
+const guideConfiguration = () => ({ ...copyStarter('guide')!, primaryLanguage: 'en' as const });
+
 function draft(session: ZoneEditorSession): ZoneConfigureInput {
   const value = session.snapshot().draft;
   if (!value) throw new Error('Expected a loaded draft');
@@ -58,8 +60,8 @@ test('plain pages defer choices and expanding settings keeps unsaved text before
 });
 
 test('two independent guide drafts retain translations and keep each local continuation on its own site', () => {
-  const first = copyStarter('guide')!;
-  const second = copyStarter('guide')!;
+  const first = guideConfiguration();
+  const second = guideConfiguration();
   const home = first.pages[0]!;
   const saved = zoneEditorFixture().current();
   saved.configuration = second;
@@ -136,7 +138,7 @@ test('guest checks follow the saved page through editing and end at the next rev
 test('a stopped guide check cannot authorize copying or finish a later pass over the same page', async () => {
   const fixture = zoneEditorFixture('unlisted');
   const author = new ZoneEditorSession(fixture.transport, fixture.initial);
-  author.edit({ configuration: copyStarter('guide')!, mounts: [] });
+  author.edit({ configuration: guideConfiguration(), mounts: [] });
   await author.save();
   const first = Promise.withResolvers<void>();
   const second = Promise.withResolvers<void>();
@@ -213,7 +215,7 @@ test('renaming preserves only saved paths and updates exact local references whe
 
 test('a primary page opening cannot certify a heading, another occurrence or an undisclosed destination', () => {
   const saved = zoneEditorFixture('unlisted').current();
-  saved.configuration = copyStarter('guide')!;
+  saved.configuration = guideConfiguration();
   const [home, destination] = saved.configuration.pages;
   destination!.aliases = ['walk'];
   destination!.document.content = [{ type: 'Heading', props: { id: 'new', level: 2, text: 'Meeting point' } }];

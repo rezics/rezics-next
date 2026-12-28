@@ -192,7 +192,7 @@ export async function provisionPersonalFixture(stack: NativeWebStack, input: unk
   // Use the native mounted-source contract. Never replace it with a static page
   // that happens to print the same seven subjects, or grant its closed gate.
   const starter = (await import('../../../../packages/definitions/presentation/book/zone.json')).default;
-  const configuration = structuredClone(starter);
+  const configuration = { ...structuredClone(starter), primaryLanguage: 'en' };
   configuration.labels.en = data.members.zone.title;
   configuration.scope = []; // This fixture tests mounts, not the released catalogue scope.
   const zone = await nativePersonalJson<{ zone: { id: string } }>(

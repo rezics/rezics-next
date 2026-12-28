@@ -3,7 +3,6 @@ import {
   MAX_ZONE_INTRODUCTION_LENGTH,
   UI_LOCALES,
   platformRegistry,
-  zonePrimaryLanguage,
   type CompositionDocument,
 } from '@rezics/composition';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
@@ -106,7 +105,7 @@ export function fieldGuidance(issue: FieldIssue, draft: ZoneConfigureInput | und
     if (parts.length !== 2 || !UI_LOCALES.some((language) => language === token)) return generic;
     const language = token!;
     const name = new Intl.DisplayNames([locale], { type: 'language' }).of(language) ?? language;
-    const primary = draft ? (zonePrimaryLanguage(draft.configuration) ?? 'en') : undefined;
+    const primary = draft?.configuration.primaryLanguage;
     const exists = draft && (language === primary || Object.hasOwn(draft.configuration.labels, language));
     return result(m.zone_recovery_name({ language: name }, options), m.zone_name_invalid({ language: name }, options), {
       id: exists ? `zone-label-${language}` : 'zone-names',
