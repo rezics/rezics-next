@@ -1,7 +1,9 @@
 # Staff permissions
 
 Staff permissions opens the [resource grant editor](../../accounts/resource-access/README.md) for the Global
-Context. Admission comes from the native Global grant read. This roster shows active and scheduled grants on
+Context. The [session page](../../accounts/resource-access/session-page.tsx) binds the current reader.
+Activity history and the editor share [role labels](../../accounts/resource-access/permission-presentation.ts).
+Admission comes from the native Global grant read. This roster shows active and scheduled grants on
 the current page, including indirect grants. It describes sources of authority, with no separate employment flag.
 A link from User accounts filters this window and addresses a new grant by immutable ID. Paging
 checks each new window. Display the matching handle from the current read in the header and editor while keeping the

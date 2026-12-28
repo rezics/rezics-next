@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { withVerificationDeadline } from '../../account-verification/deadline';
+import { withReviewDeadline } from '../../settings/managed-read-deadline';
 import { kernelClient } from '../../kernel/client';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../../moderation/private-reader-origin';
 import { caseId, triageCase, type ModerationTasksPage } from '../../moderation/triage-model';
@@ -139,19 +139,19 @@ export const loadStaffModeration = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<ModerationOverview | null> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    await withVerificationDeadline(() => prepareSession(request, env as Partial<SessionEnv>), request.signal);
+    await withReviewDeadline(() => prepareSession(request, env as Partial<SessionEnv>), request.signal);
     const authorization = viewerCredential(request);
     const origin = await preparedPrivateReaderOrigin(request, authorization);
     if (!authorization || !origin) return null;
     const validUntil = Date.now() + 60_000;
     const [tasks, queues] = await Promise.all([
-      withVerificationDeadline(
+      withReviewDeadline(
         (signal) => assigned(kernelClient(), authorization, signal, data, origin.subject),
         request.signal,
       ).catch(() => null),
       data.expanded || data.reportId
         ? null
-        : withVerificationDeadline(
+        : withReviewDeadline(
             (signal) => metrics(kernelClient(), authorization, origin, signal, data.scope),
             request.signal,
           ).catch(() => null),

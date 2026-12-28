@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
-import type { AgentVerificationRequest } from '../settings/verification-core';
+import type { AgentVerificationRequest } from './contract/verification';
 
 const linkClass =
   'inline-flex max-w-full ui-control items-center font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';

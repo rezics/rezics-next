@@ -1,4 +1,4 @@
-import { routedId } from '../resource-access/data';
+import { routedId } from '../reference';
 
 /** Local consumer contract for the native private GET, independent of generated-client readiness. */
 export type ErasureStatus = {

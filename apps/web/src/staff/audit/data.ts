@@ -1,8 +1,8 @@
 import type { KernelClient, StaffAuditPage, StaffAuditQuery } from '@rezics/client';
 import * as v from 'valibot';
 import { auditTarget } from '../address';
-import { withVerificationDeadline } from '../../account-verification/deadline';
-import { routedId } from '../../accounts/resource-access/data';
+import { withReviewDeadline } from '../../settings/managed-read-deadline';
+import { routedId } from '../../accounts/reference';
 
 const id = v.pipe(
   v.string(),
@@ -76,7 +76,7 @@ export async function loadAudit(
   signal: AbortSignal,
 ): Promise<AuditResult> {
   try {
-    const response = await withVerificationDeadline(
+    const response = await withReviewDeadline(
       (deadline) =>
         client.platform.staff.audit.get({
           headers: { authorization },

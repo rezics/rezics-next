@@ -1,7 +1,7 @@
 import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
-import { ApplicationEvidence, Evidence } from './evidence';
+import { ApplicationEvidence, Evidence } from '../settings/verification-evidence';
 import { BadgeCheck, ChevronDown, ChevronLeft } from 'lucide-react';
 import { verificationHref, reviewHref } from './links';
 import { PageHeading } from '../shell/page-heading';

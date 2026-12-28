@@ -3,7 +3,7 @@ import { initials } from '@rezics/ui/avatar-initials';
 import { ResourceIdentifier } from '../resource-identifier';
 import { UserRoundX } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
-import type { Identity } from './management/data';
+import type { AccountIdentity } from './reference';
 
 export function AccountReference({
   id,
@@ -24,7 +24,7 @@ export function AccountReference({
   );
 }
 
-type Target = Identity & { deleted?: boolean; automated?: boolean; verifiedAs?: string | null };
+type Target = AccountIdentity & { deleted?: boolean; automated?: boolean; verifiedAs?: string | null };
 
 /** Render only the identity disclosed by this observation. No independent profile lookup. */
 export function InterventionIdentity({

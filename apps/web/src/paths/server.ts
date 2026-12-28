@@ -19,7 +19,7 @@ import { kernelClient, type SessionEnv } from '../kernel/client';
 import { directKernelFetch } from '../kernel/direct-fetch';
 import { readPageAuthors } from '../identity/read';
 import { readWithin } from '../kernel/read-deadline';
-import type { AccountChoice } from '../accounts/account-choice';
+import type { AccountIdentity as AccountChoice } from '../accounts/reference';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import { prepareExpectedReader } from '../session/expected-reader';
 import { selectedTarget, type PathSearch } from './address';

@@ -1,5 +1,5 @@
 import { readPageAuthors } from '../identity/read';
-import type { AccountChoice } from '../accounts/account-choice';
+import type { AccountIdentity as AccountChoice } from '../accounts/reference';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
