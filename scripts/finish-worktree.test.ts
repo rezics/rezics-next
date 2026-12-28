@@ -214,7 +214,7 @@ test('a moved story identifies the still-cited path at publication without chang
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
-test('an ordinary edit reports new private imports and code outside production roots using the published aliases', () => {
+test('publication reports new private imports, external code and omitted data under production roots', () => {
   const f = fixture();
   const page = 'apps/web/src/page.tsx';
   const config = 'apps/web/tsconfig.json';
@@ -227,7 +227,7 @@ test('an ordinary edit reports new private imports and code outside production r
     'docs/architecture/modules.json',
     JSON.stringify({
       version: 1,
-      sourceRoots: [{ path: 'apps/web/src', extensions: ['.tsx'] }],
+      sourceRoots: [{ path: 'apps/web/src', extensions: ['.tsx'], exclude: ['**/fixture.json'] }],
       modules: [
         { id: 'web', kind: 'adapter', paths: [page], publicEntries: [], allowedDependencies: ['peer'] },
         {
@@ -247,6 +247,8 @@ test('an ordinary edit reports new private imports and code outside production r
   mkdirSync(join(f.work, 'apps/web/scripts'), { recursive: true });
   f.commit(f.work, 'apps/web/scripts/shared.ts', 'export const name = "shared";');
   f.commit(f.work, 'apps/web/scripts/names.json', '[]');
+  f.commit(f.work, peer + '/mapping.json', '{}');
+  f.commit(f.work, peer + '/fixture.json', '{}');
   const old = "import 'peer/old';";
   const retired = `type import "peer/retired" #1 => ${peer}/retired.tsx`;
   const exceptions = [`value import "peer/old" #1 => ${peer}/old.tsx`, retired].map((edge) => ({
@@ -272,6 +274,8 @@ test('an ordinary edit reports new private imports and code outside production r
       "import type { Item } from 'peer/bind';",
       "import '../scripts/shared';",
       "import '../scripts/names.json';",
+      "import 'peer/mapping.json';",
+      "import 'peer/fixture.json';",
     ].join('\n'),
   );
   const result = f.finish(branch, f.work);
@@ -282,6 +286,8 @@ test('an ordinary edit reports new private imports and code outside production r
   expect(result.message).toContain(`boundary-baseline.json for ${page} — ${retired}`);
   expect(result.message).toContain(page + ':4 — apps/web/scripts/shared.ts is outside production roots');
   expect(result.message).not.toContain('names.json');
+  expect(result.message).toContain(page + ':6 — ' + peer + '/mapping.json is omitted');
+  expect(result.message).not.toContain('fixture.json');
   expect(readFileSync(join(f.root, config), 'utf8')).toBe('{}');
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });

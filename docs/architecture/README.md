@@ -44,8 +44,9 @@ edited production sources with the previous Origin tip. It reports newly written
 entries and forbidden dependencies, including type imports. Follow the source line with
 `bun run guide --path <target>` for the owning contract. Advice uses the published source paths,
 aliases and package exports, even when the primary checkout has local edits.
-If a new import resolves to tracked code outside the production roots, check whether it ships.
-Register shipped code under its owner. Leave build tools and development fixtures out.
+Check whether newly imported code outside the roots ships. The same advice covers JSON and SQL
+value imports inside a root that omits their file type. Register shipped inputs under the owner,
+including [Search mappings](../../services/kernel/db/search/indices/subjects.json). Keep tools and fixtures excluded.
 This advice does not count as an import violation.
 
 Closeout also flags private-entry exceptions still recorded at the published tip after a

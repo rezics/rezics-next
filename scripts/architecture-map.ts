@@ -62,11 +62,14 @@ export function matchesAny(path: string, patterns: string[] | undefined): boolea
 
 // Keep working-tree enumeration and the captured Git tree on the same boundary.
 // A workspace can declare an individual entry point beside unrelated build outputs.
-export function isIncludedByRoot(path: string, sourceRoot: SourceRoot): boolean {
+export function isRootCandidate(path: string, sourceRoot: SourceRoot): boolean {
   const base = sourceRoot.path.replace(/\/$/, '');
   if (path !== base && !path.startsWith(base + '/')) return false;
-  if (!sourceRoot.extensions.some((extension) => path.endsWith(extension))) return false;
   return !matchesAny(path, sourceRoot.exclude);
+}
+
+export function isIncludedByRoot(path: string, sourceRoot: SourceRoot): boolean {
+  return isRootCandidate(path, sourceRoot) && sourceRoot.extensions.some((extension) => path.endsWith(extension));
 }
 
 export function moduleForFile(path: string, manifest: ArchitectureManifest): ArchitectureModule[] {

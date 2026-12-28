@@ -99,6 +99,7 @@ import {
   ownershipIssue,
   missingWorkspaceRoot,
   isIncludedByRoot,
+  isRootCandidate,
 } from './architecture-map.ts';
 const BASELINE_PATH = 'docs/architecture/boundary-baseline.json';
 const CACHE_PATH = '.temp/architecture/graph.json';
@@ -1753,8 +1754,16 @@ function directImportReview(
       const resolved = resolveSpecifier(root, file, edge.specifier, packages, targets);
       if (!resolved.length) {
         for (const path of resolveSpecifier(root, file, edge.specifier, packages, files)) {
-          if (CODE_EXTENSIONS.has(extname(path)) && !targets.has(path))
+          if (targets.has(path)) continue;
+          const extension = extname(path);
+          if (CODE_EXTENSIONS.has(extension))
             outsideRoots.push(`${file}:${edge.line} — ${path} is outside production roots`);
+          else if (
+            edge.kind === 'value' &&
+            (extension === '.json' || extension === '.sql') &&
+            manifest.sourceRoots.some((entry) => isRootCandidate(path, entry))
+          )
+            outsideRoots.push(`${file}:${edge.line} — ${path} is omitted by the production root's file types`);
         }
       }
       for (const target of resolved) {
@@ -2336,7 +2345,7 @@ async function main(): Promise<void> {
       );
       for (const issue of issues) console.error('Review ' + issue);
       for (const notice of initializers) console.warn('Review ' + notice);
-      for (const path of outsideRoots) console.warn('Check whether this code ships: ' + path);
+      for (const path of outsideRoots) console.warn('Check whether this file ships: ' + path);
       for (const notice of exceptions) console.warn(notice);
       console.log(`${issues.length} new direct import issues between ${base} and ${tip}.`);
       if (issues.length) process.exitCode = 1;
