@@ -85,7 +85,7 @@ export function proposedSession(
       local.chapter !== current.chapter ||
       local.day !== current.day ||
       !question ||
-      local.question.includes(question)
+      ('\n' + local.question + '\n').includes('\n' + question + '\n')
     )
       return;
     const combined = [local.question, question].filter(Boolean).join('\n');

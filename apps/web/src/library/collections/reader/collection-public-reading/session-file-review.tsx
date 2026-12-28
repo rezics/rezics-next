@@ -61,21 +61,23 @@ function Download({ row, earlier }: DownloadProps) {
         <Choice
           checked={original}
           label={m.collection_transfer_earlier()}
-          change={(v) => {
-            setOriginal(v);
+          change={(value) => {
+            setOriginal(value);
             setInclude(false);
             setNotice(undefined);
           }}
         />
       )}
       <Preview row={selected} show={include} />
-      <ResourceIdentifier value={selected.id} />
+      <div>
+        <ResourceIdentifier value={selected.id} />
+      </div>
       {selected.question && (
         <Choice
           checked={include}
           label={m.collection_transfer_include()}
-          change={(v) => {
-            setInclude(v);
+          change={(value) => {
+            setInclude(value);
             setNotice(undefined);
           }}
         />
@@ -88,7 +90,7 @@ function Download({ row, earlier }: DownloadProps) {
           try {
             downloadLocalBlob(
               sessionFile(selected, include),
-              'reading-' + selected.day + '-' + selected.id.slice(-8) + '.json',
+              'reading-' + selected.day + '-' + selected.id.slice(-8) + (include ? '-with-question.json' : '.json'),
             );
             setNotice(m.collection_plan_downloaded());
           } catch {
@@ -119,7 +121,7 @@ export function PreparationIntake(props: IntakeProps) {
 }
 
 function ChooseFile({ collectionId, saved }: IntakeProps) {
-  const [file, setFile] = useState<SessionNote>();
+  const [file, setFile] = useState<{ row: SessionNote; visit: number }>();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const version = useRef(0);
@@ -133,7 +135,7 @@ function ChooseFile({ collectionId, saved }: IntakeProps) {
       const row = await readSessionFile(input);
       if (visit !== version.current) return;
       if (collectionId && collectionId !== row.collectionId) setError(m.collection_transfer_other());
-      else setFile(row);
+      else setFile({ row, visit });
     } catch {
       if (visit === version.current) setError(m.collection_transfer_invalid());
     } finally {
@@ -147,14 +149,10 @@ function ChooseFile({ collectionId, saved }: IntakeProps) {
         guidance={m.collection_transfer_local()}
         accept=".json,application/json"
         error={error}
-        onChange={(event) => {
-          const input = event.currentTarget;
-          void choose(input.files?.[0]);
-          input.value = '';
-        }}
+        onChange={(event) => void choose(event.currentTarget.files?.[0])}
       />
       {loading && <p role="status">{m.collection_lists_agenda_loading()}</p>}
-      {file && <Review key={version.current} file={file} saved={saved} />}
+      {file && <Review key={file.visit} file={file.row} saved={saved} />}
     </div>
   );
 }
@@ -221,7 +219,9 @@ function Review({ file, saved }: { file: SessionNote; saved: () => void }) {
   return (
     <div className="space-y-2 wrap-anywhere">
       <Preview row={file} show />
-      <ResourceIdentifier value={file.id} />
+      <div>
+        <ResourceIdentifier value={file.id} />
+      </div>
       {!check && (
         <Button className={control} type="button" variant="outline" disabled={busy} onClick={() => void review(false)}>
           {m.collection_session_check()}
@@ -246,7 +246,7 @@ function Review({ file, saved }: { file: SessionNote; saved: () => void }) {
                 <Preview row={check.local} show />
               </>
             )}
-            {file.chapter !== check.current.chapter && <p>{m.collection_transfer_replaced()}</p>}
+            {!check.local && file.chapter !== check.current.chapter && <p>{m.collection_transfer_replaced()}</p>}
             <p className="text-muted-foreground">{m.collection_session_scope()}</p>
             {file.question && !busy && (
               <Choice
