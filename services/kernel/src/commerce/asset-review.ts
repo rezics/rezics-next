@@ -4,7 +4,7 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import { approved, inventorySchema, shopChunkBytes, type Approval } from './asset-shop-contract.ts';
+import { approved, assetInventorySchema, shopChunkBytes, type Approval } from './asset-shop-contract.ts';
 import { loadStock, validateOffer } from './asset-shop-model.ts';
 import { submissionStamp } from './asset-submissions.ts';
 
@@ -47,7 +47,7 @@ export async function reviewAssetSubmission(
     if (inventory.offers.some((row) => row.id === proposal.id)) throw new Error('Choose a fresh offer ID.');
     const next = { ...inventory, offers: [...inventory.offers, proposal] };
     const manifest = JSON.stringify(next, null, 2) + '\n';
-    if (!Value.Check(inventorySchema, next) || Buffer.byteLength(manifest) > 256 * 1024)
+    if (!Value.Check(assetInventorySchema(), next) || Buffer.byteLength(manifest) > 256 * 1024)
       throw new Error('Invalid or full inventory.');
     mkdirSync(output, { mode: 0o700 });
     created = true;

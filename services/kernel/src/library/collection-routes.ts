@@ -1091,7 +1091,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                 title: createMetadata.title,
                 description: createMetadata.description,
                 visibility: t.Literal('private'),
-                plan: planSchema,
+                plan: planSchema(),
               },
               closed,
             ),

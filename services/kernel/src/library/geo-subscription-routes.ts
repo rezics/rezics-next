@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
 import { GEO_RADIUS_LIMIT_METERS } from '@rezics/geo-contract';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
@@ -16,27 +17,32 @@ const revision = t.Integer({ minimum: 1, maximum: 2147483647 });
 const state = t.Union([t.Literal('active'), t.Literal('paused')]);
 const utc = t.String({ format: 'date-time' });
 const params = t.Object({ subscriptionId: id }, closed);
-const condition = t.Union([
-  t.Object({ kind: t.Literal('area'), areaSubjectId: id }, closed),
-  t.Object(
-    {
-      kind: t.Literal('radius'),
-      center: t.Tuple([t.Number({ minimum: -180, maximum: 180 }), t.Number({ minimum: -90, maximum: 90 })]),
-      radiusMeters: t.Number({ minimum: 1, maximum: GEO_RADIUS_LIMIT_METERS }),
-    },
-    closed,
-  ),
-]);
-const details = t.Object(
-  { id, revision, condition, state, createdAt: utc, updatedAt: utc, enrolledAt: t.Union([utc, t.Null()]) },
-  closed,
-);
-const receipt = t.Object(
-  { id, revision, state: t.Union([t.Literal('active'), t.Literal('paused'), t.Literal('deleted')]) },
-  closed,
-);
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
-const responseHeaders = { [SESSION_HEADER]: t.String() };
+function geoSubscriptionSchemas() {
+  return memoizedValue(geoSubscriptionSchemas, () => {
+    const condition = t.Union([
+      t.Object({ kind: t.Literal('area'), areaSubjectId: id }, closed),
+      t.Object(
+        {
+          kind: t.Literal('radius'),
+          center: t.Tuple([t.Number({ minimum: -180, maximum: 180 }), t.Number({ minimum: -90, maximum: 90 })]),
+          radiusMeters: t.Number({ minimum: 1, maximum: GEO_RADIUS_LIMIT_METERS }),
+        },
+        closed,
+      ),
+    ]);
+    const details = t.Object(
+      { id, revision, condition, state, createdAt: utc, updatedAt: utc, enrolledAt: t.Union([utc, t.Null()]) },
+      closed,
+    );
+    const receipt = t.Object(
+      { id, revision, state: t.Union([t.Literal('active'), t.Literal('paused'), t.Literal('deleted')]) },
+      closed,
+    );
+    const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
+    const responseHeaders = { [SESSION_HEADER]: t.String() };
+    return { condition, details, receipt, headers, responseHeaders };
+  });
+}
 function detail(operation: 'list' | 'read' | 'create' | 'update' | 'delete', write = false) {
   return {
     operationId: `geo_subscription.${operation}`,
@@ -68,6 +74,7 @@ export function geoSubscriptionRoutes(
   app: ReturnType<typeof createApp>,
   subscriptions: () => ReturnType<typeof createGeoSubscriptionCommands>,
 ) {
+  const { condition, details, receipt, headers, responseHeaders } = geoSubscriptionSchemas();
   const failures = {
     400: problemSchema('invalid_request', 'invalid_argument'),
     401: problemSchema('authentication_required', 'invalid_credentials'),

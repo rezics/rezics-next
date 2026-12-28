@@ -5,7 +5,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { encodeListCursor } from '../tokens/list-cursor.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { systemClock } from '../clock.ts';
-import { ContinuePreparing, continuePosition, pendingAddresses } from './continue-position.ts';
+import { continuePreparingClass, continuePosition, pendingAddresses } from './continue-position.ts';
 import { zeroScopeWork } from '../search/scope-execution.ts';
 import type { PoolClient } from 'pg';
 import { builtinCollectionId } from './builtin-identity.ts';
@@ -287,6 +287,7 @@ export async function readContinueOwnerPage(
         clock(),
         { profile: 'search' },
       );
+      const ContinuePreparing = continuePreparingClass();
       throw new ContinuePreparing(position);
     }
     return {

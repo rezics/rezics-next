@@ -12,8 +12,6 @@ const metadata = {
   description: t.String({ maxLength: 2000 }),
   subjectIds: t.Array(id, { maxItems: 16, uniqueItems: true }),
 };
-const definition = t.Unsafe<AtlasDefinition>(atlasSchema);
-const draft = t.Object({ ...metadata, definition }, closed);
 const source = t.Object({ id, revision }, closed);
 const versioned = { id, version: revision };
 const date = t.String({ format: 'date-time' });
@@ -38,16 +36,6 @@ export const atlasList = t.Object(
   },
   closed,
 );
-export const atlasDetail = t.Object(
-  {
-    ...card,
-    definition,
-    latest: revision,
-    history: t.Array(t.Object({ revision, title, createdAt: date }, closed), { maxItems: 20 }),
-    nextHistory: t.Nullable(revision),
-  },
-  closed,
-);
 export const params = t.Object({ id }, closed);
 export const detailQuery = t.Object(
   { revision: t.Optional(numberParameter), before: t.Optional(numberParameter), published: t.Optional(t.Literal('1')) },
@@ -63,11 +51,27 @@ export const listQuery = t.Object(
   },
   closed,
 );
-export const command = t.Union([
-  t.Object({ action: t.Literal('create'), draft, realmId: t.Optional(id), source: t.Optional(source) }, closed),
-  t.Object({ action: t.Literal('edit'), ...versioned, draft }, closed),
-  t.Object({ action: t.Literal('publish'), ...versioned, revision, visibility }, closed),
-  t.Object({ action: t.Literal('retire'), ...versioned }, closed),
-  t.Object({ action: t.Literal('restore'), ...versioned }, closed),
-]);
 export const commandResult = t.Object({ ...versioned, revision }, closed);
+
+export function createAtlasSchemas() {
+  const definition = t.Unsafe<AtlasDefinition>(atlasSchema);
+  const draft = t.Object({ ...metadata, definition }, closed);
+  const atlasDetail = t.Object(
+    {
+      ...card,
+      definition,
+      latest: revision,
+      history: t.Array(t.Object({ revision, title, createdAt: date }, closed), { maxItems: 20 }),
+      nextHistory: t.Nullable(revision),
+    },
+    closed,
+  );
+  const command = t.Union([
+    t.Object({ action: t.Literal('create'), draft, realmId: t.Optional(id), source: t.Optional(source) }, closed),
+    t.Object({ action: t.Literal('edit'), ...versioned, draft }, closed),
+    t.Object({ action: t.Literal('publish'), ...versioned, revision, visibility }, closed),
+    t.Object({ action: t.Literal('retire'), ...versioned }, closed),
+    t.Object({ action: t.Literal('restore'), ...versioned }, closed),
+  ]);
+  return { atlasDetail, command };
+}

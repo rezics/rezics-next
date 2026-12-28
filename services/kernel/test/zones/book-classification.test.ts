@@ -70,7 +70,7 @@ async function readAll(
     const encoded = JSON.stringify(position);
     expect(encoded).not.toEqual(before);
     expect(encoded).not.toContain('Family');
-    position = Value.Decode(ZonePagePositionSchema, JSON.parse(encoded)) as ZonePagePosition;
+    position = Value.Decode(ZonePagePositionSchema(), JSON.parse(encoded)) as ZonePagePosition;
     afterStep?.();
   }
   throw new Error('Classification did not finish under stable input');

@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { jsonParameter } from '../database/json.ts';
@@ -16,7 +17,11 @@ type Head = {
   committedRevision: string | null;
 };
 export const cutCost = { nativePoints: 8, nativeRows: 32, emptySeeks: 1, statements: 1, bytes: 12288 };
-const lockCut = cut.sql.trimEnd().replace(/;$/, '') + ' FOR SHARE OF c,p,a,h,g,s,i';
+function lockCut() {
+  return memoizedValue(lockCut, () =>
+    cut.sql.trimEnd().replace(/;$/, '') + ' FOR SHARE OF c,p,a,h,g,s,i',
+  );
+}
 
 /** Both the standalone cut and the guest admission bind the same native
  * identity and verify the complete current basis before issuing a head. */
@@ -65,6 +70,6 @@ export async function readCuratedHead(
   lock: boolean,
 ) {
   const point = curatedHeadPoint(metadata);
-  const row = (await client.query<Head>(lock ? lockCut : cut.sql, point.values)).rows[0];
+  const row = (await client.query<Head>(lock ? lockCut() : cut.sql, point.values)).rows[0];
   return row ? point.verify(row) : null;
 }

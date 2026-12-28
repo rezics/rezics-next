@@ -140,11 +140,30 @@ async function lockOperation(client: Query, type: 'listing' | 'trade', homeId: s
   );
 }
 
-// An issuer can supply a group. Otherwise copies of one release share its source identity.
-const definition = pg`COALESCE(item.definition_id,
+function createItemFragments() {
+  // An issuer can supply a group. Otherwise copies of one release share its source identity.
+  const definition = pg`COALESCE(item.definition_id,
   'release:' || (item.release_source ->> 'packageId') || ':' || (item.release_source ->> 'releaseId'), item.item_id)`;
+  // A managed hold has no deadline. Preparation and abort fences outlive a fixed-price offer.
+  const heldReservation = pg`LEFT JOIN LATERAL (
+  SELECT book_id, listing_id, reservation_id, protected_until, phase
+  FROM economy.market_item_listing
+  WHERE home_id = item.home_id AND item_id = item.item_id
+    AND holder_id = item.holder_id AND generation = item.generation
+    AND phase IN ('reserved', 'prepared', 'fenced')
+    AND (phase <> 'reserved' OR protected_until IS NULL
+      OR protected_until > floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint)
+  LIMIT 1
+) hold ON true`;
+  return { definition, heldReservation };
+}
+let cachedFragments: ReturnType<typeof createItemFragments> | undefined;
+function itemFragments() {
+  return (cachedFragments ??= createItemFragments());
+}
 
 async function loadItem(client: Query, homeId: string, itemId: string, lock = false): Promise<CustodiedItem | null> {
+  const { definition } = itemFragments();
   const query =
     pg`SELECT home_id AS "homeId", item_id AS "itemId", holder_id AS "holderId", generation::text, marketable,
         ${definition} AS "definitionId", release_source AS "releaseSource"
@@ -326,18 +345,6 @@ async function applyItemTrade(
   }
 }
 
-// A managed hold has no deadline. Preparation and abort fences outlive a fixed-price offer.
-const heldReservation = pg`LEFT JOIN LATERAL (
-  SELECT book_id, listing_id, reservation_id, protected_until, phase
-  FROM economy.market_item_listing
-  WHERE home_id = item.home_id AND item_id = item.item_id
-    AND holder_id = item.holder_id AND generation = item.generation
-    AND phase IN ('reserved', 'prepared', 'fenced')
-    AND (phase <> 'reserved' OR protected_until IS NULL
-      OR protected_until > floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint)
-  LIMIT 1
-) hold ON true`;
-
 /** Resolve the holder, current generation, reservation and manageable listing in one statement snapshot. */
 export async function listInventoryItems(
   client: Query,
@@ -356,6 +363,7 @@ export async function listInventoryItems(
     limit > WALLET_BALANCE_PAGE_LIMIT
   )
     return { kind: 'invalid_operation' };
+  const { definition, heldReservation } = itemFragments();
   const query = pg`WITH page AS MATERIALIZED (
           SELECT home_id, item_id, holder_id, generation, marketable, definition_id, release_source
           FROM economy.market_item
@@ -398,6 +406,7 @@ function validRegistration(input: ItemRegistration | ReleaseItemRegistration) {
 /** Trusted item-home operations. The HTTP boundary must admit the current actor before invoking them. */
 export function createItemCustody(database: MarketStoreDatabase, homeId: string, authority: ItemCustodyAuthority) {
   if (!custodyKey.test(homeId)) throw new Error('Invalid item custody home ID');
+  const { heldReservation } = itemFragments();
 
   function registerItem(
     input: ItemRegistration,
