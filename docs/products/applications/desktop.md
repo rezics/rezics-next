@@ -25,11 +25,16 @@ page, **Go Back** returns to it.
 
 On Windows, press **Alt+W**, then **P** for All Products. For Compare, press **Alt+W**,
 then **N**, then **M** to open a new window, or **Alt+W**, then **M** to replace the
-current page. Use **K** for Notes (Knowledge), **S** for Studio or **C** for Dialogue
-(Conversations) in place of **M**. **Escape** backs out of a menu.
+current page. Use **K** for Notes, **S** for Studio or **C** for Dialogue in place of
+**M**. **Escape** backs out of a menu. These keys work across languages.
 
 Desktop opens each product on the configured website in the current page’s language
 when available. Otherwise the website chooses.
+
+The Desktop menu follows the language of the active page or downloaded chapter.
+Switch windows to see each window’s menu. If the website address has no supported
+language, Desktop uses your system language when available, then English.
+Standard system commands and file pickers can use your operating system’s language.
 
 ## Return from Windows
 
@@ -51,8 +56,8 @@ It cannot reopen a specific private note or recover unsaved text after you close
 the window. Keep a copy before closing. Anyone who sees the shortcut can see
 the product and language. Delete the shortcut in Windows when you no longer need it.
 
-If the site is unreachable, reconnect and choose **Try again**. In the main
-window you can also choose **Downloaded chapters** to check for offline reading.
+If the site is unreachable, reconnect and choose **Try Again**. In the main
+window you can also choose **Downloaded Chapters** to check for offline reading.
 From the download list, choose **View → Reload** to try the workspace again.
 In a separate window, **Close Window** returns you to your other work.
 

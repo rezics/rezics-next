@@ -1,7 +1,8 @@
 import { app, BrowserWindow, dialog, type WebContents } from 'electron';
+import type { NativeWords } from './native-words';
 
 /** Let the focused page decide first. A cancelled quit must leave the other windows alone. */
-export function webWindowDepartures() {
+export function webWindowDepartures(wordsFor: (window: BrowserWindow) => NativeWords) {
   const windows = new Set<BrowserWindow>();
   let quitting: BrowserWindow | undefined;
 
@@ -31,13 +32,12 @@ export function webWindowDepartures() {
       if (window.isMinimized()) window.restore();
       window.focus();
       const behindReader = reading?.();
+      const words = wordsFor(window);
       const choice = dialog.showMessageBoxSync(window, {
         type: 'warning',
-        message: behindReader ? 'Leave the Web page behind this reader?' : 'Leave this page?',
-        detail: behindReader
-          ? 'Unsaved changes may be lost. Stay keeps both pages open. Use Back to return to your Web page.'
-          : 'Unsaved changes may be lost. Stay to check your work before leaving.',
-        buttons: ['Stay', 'Leave'],
+        message: behindReader ? words.leaveWeb : words.leavePage,
+        detail: behindReader ? words.leaveWebDetail : words.leaveDetail,
+        buttons: [words.stay, words.leave],
         defaultId: 0,
         cancelId: 0,
       });

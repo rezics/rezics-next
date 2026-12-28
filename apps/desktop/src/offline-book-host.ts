@@ -30,6 +30,7 @@ type Attachment = {
   window: Electron.BrowserWindow;
   hosted: Electron.WebContents;
   changed: () => void;
+  readerNavigated: () => void;
   retired: () => void;
   retryOnline: (chapter?: string) => void;
 };
@@ -401,6 +402,13 @@ export function createOfflineBookHost({ webOrigin, webSession, offlineSession, a
       const reader = { view, parent, scope, reconnecting: false };
       local = reader;
       const contents = view.webContents;
+      const navigated = () => {
+        if (local === reader && usable(parent)) parent.readerNavigated();
+      };
+      contents.on('did-navigate', navigated);
+      contents.on('did-navigate-in-page', (_event, _url, mainFrame) => {
+        if (mainFrame) navigated();
+      });
       contents.on('did-start-navigation', forgetPreview);
       contents.on('did-navigate-in-page', forgetPreview);
       const failed = () => {

@@ -35,8 +35,8 @@ function menuTitle(encoded: string | null) {
 }
 
 // The native menu receives text only. Keep labels separate from the workspace checkpoint.
-export function pinMenuEntries(pins: readonly WorkspacePin[], titles: ReadonlyMap<string, string>) {
-  const languages = new Intl.DisplayNames(['en'], { type: 'language' });
+export function pinMenuEntries(pins: readonly WorkspacePin[], titles: ReadonlyMap<string, string>, locale = 'en') {
+  const languages = new Intl.DisplayNames([locale], { type: 'language' });
   const rows = pins.map((pin) => {
     const id = pinMenuId(pin);
     const title = titles.get(id);
