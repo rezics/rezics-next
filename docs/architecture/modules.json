@@ -2894,9 +2894,19 @@
         "web-localization",
         "web-search-presentation",
         "web-asset-labels",
-        "web-settings-navigation"
+        "web-settings-navigation",
+        "web-routed-id"
       ],
       "capabilities": ["search-pages"]
+    },
+    {
+      "id": "web-routed-id",
+      "kind": "contract",
+      "owner": "web",
+      "paths": ["apps/web/src/kernel/routed-id.ts"],
+      "publicEntries": ["apps/web/src/kernel/routed-id.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
     },
     {
       "id": "web-account-reference",
@@ -3011,7 +3021,8 @@
         "web-account-reads",
         "web-localization",
         "web-search-presentation",
-        "web-settings-session"
+        "web-settings-session",
+        "web-routed-id"
       ],
       "capabilities": ["account-pages"],
       "excludes": [
@@ -3404,7 +3415,8 @@
         "web-search-contract",
         "web-search-presentation",
         "web-asset-labels",
-        "web-settings-navigation"
+        "web-settings-navigation",
+        "web-routed-id"
       ],
       "capabilities": ["content-pages"]
     },
@@ -3796,7 +3808,8 @@
         "web-staff",
         "web-account-reads",
         "web-account-reference",
-        "web-localization"
+        "web-localization",
+        "web-routed-id"
       ],
       "capabilities": []
     },
@@ -3873,7 +3886,8 @@
         "apps/web/src/kernel/mention-handles.ts",
         "apps/web/src/paraglide/messages.js",
         "apps/web/src/paraglide/runtime.js",
-        "apps/web/src/paraglide/server.js"
+        "apps/web/src/paraglide/server.js",
+        "apps/web/src/kernel/routed-id.ts"
       ],
       "publicEntries": [
         "apps/web/src/account-sync/dispatcher.ts",
@@ -4111,6 +4125,9 @@
         "apps/web/src/atlas/gallery.tsx",
         "apps/web/src/atlas/studio.tsx",
         "apps/web/src/benchmarks/workspace.tsx",
+        "apps/web/src/conversations/published-visit.tsx",
+        "apps/web/src/conversations/studio-visit.tsx",
+        "apps/web/src/conversations/subject-visit.tsx",
         "apps/web/src/economy/current.tsx",
         "apps/web/src/favorites/page.tsx",
         "apps/web/src/features/achievement-live/notice-proof.tsx",
@@ -4146,6 +4163,9 @@
         "apps/web/src/shell/preferences-script.ts",
         "apps/web/src/sitemap/robots.ts",
         "apps/web/src/studio/book-recovery.tsx",
+        "apps/web/src/studio/manuscript-handoff-contract.ts",
+        "apps/web/src/studio/manuscript-handoff-handler.ts",
+        "apps/web/src/studio/manuscript-handoff-view.tsx",
         "apps/web/src/studio/owner-read.ts",
         "apps/web/src/studio/visit-search.ts",
         "apps/web/src/studio/visit-state.tsx",
@@ -4196,7 +4216,8 @@
         "web-opening-scenario",
         "web-localization",
         "web-asset-labels",
-        "web-settings-navigation"
+        "web-settings-navigation",
+        "web-routed-id"
       ],
       "capabilities": ["web-interface"]
     },
