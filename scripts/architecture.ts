@@ -1698,25 +1698,31 @@ export function publishedImportIssues(
   base: string,
   tip: string,
   env: NodeJS.ProcessEnv,
+  maxFiles = Infinity,
 ): string[] {
   const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
   if (!files.length) return [];
-  if (files.length > 256) throw new Error('Large source change.');
-  const inputs = [...architectureEnvironmentPaths(manifest), 'tsconfig.json'];
-  const blobs = publicationBlobs(root, env, [
-    ...inputs.map((path) => tip + ':' + path),
-    ...files.flatMap((path) => [tip + ':' + path, base + ':' + path]),
-  ]);
+  if (files.length > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
-  for (const file of files) {
-    const source = blobs.get(tip + ':' + file);
-    if (source === undefined) throw new Error('Missing published source.');
-    const before = collectImports(blobs.get(base + ':' + file) ?? '', file);
-    const after = collectImports(source, file);
-    if (before.errors.length || after.errors.length) throw new Error('Incomplete import list.');
-    const existing = new Set(before.imports.map((edge) => stableEdge(edge, '')));
-    const added = after.imports.filter((edge) => !existing.has(stableEdge(edge, '')));
-    if (added.length) additions.set(file, added);
+  // Bound the source bytes retained at once even for a multi-workspace publication.
+  const batchSize = 128;
+  for (let index = 0; index < files.length; index += batchSize) {
+    const batch = files.slice(index, index + batchSize);
+    const blobs = publicationBlobs(
+      root,
+      env,
+      batch.flatMap((path) => [tip + ':' + path, base + ':' + path]),
+    );
+    for (const file of batch) {
+      const source = blobs.get(tip + ':' + file);
+      if (source === undefined) throw new Error('Missing published source.');
+      const before = collectImports(blobs.get(base + ':' + file) ?? '', file);
+      const after = collectImports(source, file);
+      if (before.errors.length || after.errors.length) throw new Error('Incomplete import list.');
+      const existing = new Set(before.imports.map((edge) => stableEdge(edge, '')));
+      const added = after.imports.filter((edge) => !existing.has(stableEdge(edge, '')));
+      if (added.length) additions.set(file, added);
+    }
   }
   if (!additions.size) return [];
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
@@ -1729,6 +1735,12 @@ export function publishedImportIssues(
   if (tree.error || tree.status !== 0) throw new Error('Cannot list published source paths.');
   // Resolve only the names the changed imports can reach. Do not classify the entire tree.
   const tracked = new Set(tree.stdout.split('\0'));
+  const inputs = [...architectureEnvironmentPaths(manifest), 'tsconfig.json'];
+  const config = publicationBlobs(
+    root,
+    env,
+    inputs.map((path) => tip + ':' + path),
+  );
   const generated = architectureTargets(manifest, []);
   const targets = {
     has(file: string) {
@@ -1737,7 +1749,7 @@ export function publishedImportIssues(
   };
 
   return withSnapshot(
-    (file) => blobs.get(tip + ':' + slash(relative(root, file))) ?? null,
+    (file) => config.get(tip + ':' + slash(relative(root, file))) ?? null,
     () => {
       const packages = packageRoots(root, manifest);
       const exports = packageExportTargetMap(root, manifest);
@@ -1955,6 +1967,11 @@ function architectureDeltaErrors(
 
 export function parseArchitectureArguments(args: string[]) {
   const changed: string[] = [];
+  if (args[0] === '--imports') {
+    if (args.length !== 3 || !args.slice(1).every((ref) => /^[0-9a-f]{7,64}$/i.test(ref)))
+      throw new Error('--imports requires two Git commit IDs.');
+    return { changed, imports: [args[1]!, args[2]!] as const };
+  }
   if (args.length === 1 && args[0] === '--update-baseline') return { changed, updateBaseline: true };
   let changedBase: string | undefined;
   let map: string[] | undefined;
@@ -1979,6 +1996,30 @@ async function main(): Promise<void> {
   let args: ReturnType<typeof parseArchitectureArguments>;
   try {
     args = parseArchitectureArguments(Bun.argv.slice(2));
+    if (args.imports) {
+      const [base, tip] = args.imports.map((ref) =>
+        gitOutput(root, ['--no-replace-objects', 'rev-parse', '--verify', ref + '^{commit}'])!.trim(),
+      ) as [string, string];
+      const captured = JSON.parse(
+        gitOutput(root, ['--no-replace-objects', 'show', tip + ':' + MANIFEST_PATH])!,
+      ) as ArchitectureManifest;
+      const paths = gitOutput(root, [
+        '--no-replace-objects',
+        'diff',
+        '--no-renames',
+        '--name-only',
+        '-z',
+        '--diff-filter=AMT',
+        base,
+        tip,
+        '--',
+      ])!.split('\0');
+      const issues = publishedImportIssues(root, captured, paths, base, tip, process.env);
+      for (const issue of issues) console.error('Review ' + issue);
+      console.log(`${issues.length} new direct import issues between ${base} and ${tip}.`);
+      if (issues.length) process.exitCode = 1;
+      return;
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 2;

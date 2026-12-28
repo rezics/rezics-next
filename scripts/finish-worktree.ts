@@ -515,12 +515,15 @@ function finishWorktree(name: string, retirementOnly: boolean) {
         }
         if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <file>.`);
         if (sources.length) {
+          const review = `bun scripts/architecture.ts --imports ${base} ${tip}`;
           try {
-            const imports = publishedImportIssues(root, manifest, sources, base, tip, env);
+            const imports = publishedImportIssues(root, manifest, sources, base, tip, env, 1024);
             for (const issue of imports.slice(0, 8)) console.warn('Review ' + issue);
-            if (imports.length > 8) console.warn(`${imports.length - 8} more import issues since ${base}.`);
+            if (imports.length > 8) console.warn(`${imports.length - 8} more import issues. See all with ${review}`);
           } catch {
-            console.warn(`Direct import review unavailable for ${base}..${tip}. Publication and retirement succeeded.`);
+            console.warn(
+              `Direct import review unavailable. Publication and retirement succeeded. Inspect with ${review}`,
+            );
           }
         }
       } catch {
