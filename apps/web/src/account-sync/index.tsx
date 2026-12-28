@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { useAccountSync } from './controller';
@@ -10,36 +10,42 @@ export { syncChanged, useAccountSync, useSyncEnabled } from './controller';
 export { syncLimits, type SyncArea } from '@rezics/operations/account-sync';
 export { SyncCapacityError, type SyncAdapter } from './types';
 
-type Props = { adapter: SyncAdapter; onApplied?: (() => void) | undefined };
+type Props = { explain?: string | undefined; adapter: SyncAdapter; onApplied?: (() => void) | undefined };
 export function AccountSync(props: Props) {
   const session = useSession();
   if (session.state !== 'signed-in' || session.subject !== props.adapter.owner) return null;
   return <Controls key={props.adapter.owner + props.adapter.area} {...props} />;
 }
-function Controls({ adapter, onApplied }: Props) {
+function Controls({ adapter, onApplied, explain }: Props) {
   const t = copy(getLocale(), adapter.area);
   const state = useAccountSync(adapter, onApplied);
   const [open, setOpen] = useState(false);
   const [clear, setClear] = useState<string>();
   const panel = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
   const problem = state.conflicts[0];
   const busy = state.status === 'working';
   function preview(value: string | null) {
     if (value === null) return t.deleted;
     if (!problem) return '';
     try {
-      return adapter.describe?.(problem.id, value) || problem.id.slice(0, 12);
+      return (
+        adapter.describe?.(problem.id, value, value === problem.local ? problem.remote : problem.local) ||
+        problem.id.slice(0, 12)
+      );
     } catch {
       return problem.id.slice(0, 12);
     }
   }
   function close() {
+    toggle.current?.focus({ preventScroll: true });
     setOpen(false);
     setClear(undefined);
   }
   return (
     <div className="min-w-0 max-w-full text-sm" role="group" aria-label={t.name}>
       <button
+        ref={toggle}
         type="button"
         aria-controls={panel}
         aria-expanded={open}
@@ -56,6 +62,7 @@ function Controls({ adapter, onApplied }: Props) {
       <div id={panel} hidden={!open}>
         {!state.enabled ? (
           <div className="grid max-w-prose gap-2 pb-2">
+            {explain && <p>{explain}</p>}
             <p>{t.explain}</p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -110,7 +117,10 @@ function Controls({ adapter, onApplied }: Props) {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => void state.run({ ...problem, use: 'local' })}
+                    onClick={() => {
+                      toggle.current?.focus();
+                      void state.run({ ...problem, use: 'local' });
+                    }}
                   >
                     {t.local}
                   </Button>
@@ -118,7 +128,10 @@ function Controls({ adapter, onApplied }: Props) {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => void state.run({ ...problem, use: 'remote' })}
+                    onClick={() => {
+                      toggle.current?.focus();
+                      void state.run({ ...problem, use: 'remote' });
+                    }}
                   >
                     {t.remote}
                   </Button>

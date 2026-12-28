@@ -1,3 +1,4 @@
+import { syncTopics } from '../account-sync/selection';
 import { m } from '../paraglide/messages.js';
 import { notificationName } from './notification-target';
 import type { PreferencePageKind } from './preferences';
@@ -92,6 +93,7 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
             m.settings_account_rename_heading(),
             m.settings_account_first_handle(),
             ...(scope.gameSaves ? [m.settings_game_save_heading()] : []),
+            ...syncTopics(),
             m.settings_export_heading(),
             m.settings_export_auth(),
             m.settings_export_library(),

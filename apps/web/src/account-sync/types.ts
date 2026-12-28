@@ -7,7 +7,7 @@ export type SyncAdapter = {
   read(signal: AbortSignal): Promise<Map<string, string>>;
   /** Compare and replace one item inside the feature's own local transaction. */
   apply(id: string, expected: string | null, next: string | null, signal: AbortSignal): Promise<boolean>;
-  describe?(id: string, value: string): string;
+  describe?(id: string, value: string, other?: string | null): string;
   merge?(id: string, base: string | null, local: string | null, remote: string | null): string | null | undefined;
 };
 export class SyncCapacityError extends Error {}

@@ -1,5 +1,5 @@
-import type { SyncArea } from '@rezics/operations/account-sync';
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { syncAreas, type SyncArea } from '@rezics/operations/account-sync';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { browserSessionOwner, cachedBrowserSession } from '../reader/lifetime/index';
 import { journal, scope } from './journal';
 import { clearRemote, reconcile } from './reconcile';
@@ -48,11 +48,23 @@ class Controller {
   #timer: number | undefined;
   #again = false;
   #failures = 0;
+  #changedHere = false;
+  #last: SyncAdapter | undefined;
+  #releaseTimer: number | undefined;
+  readonly #stopSession: () => void;
   constructor(
     readonly owner: string,
     area: SyncArea,
   ) {
     this.key = scope({ owner, area });
+    this.#stopSession = browserSessionOwner.subscribe(() => {
+      if (!signedIn(owner)) {
+        this.cancel();
+        this.publish(off);
+        if (!this.views.size) this.dispose();
+      } else this.wake();
+    });
+    window.addEventListener('focus', this.wake);
     window.addEventListener('online', this.wake);
     window.addEventListener('storage', this.onStorage);
     document.addEventListener('visibilitychange', this.wake);
@@ -62,7 +74,32 @@ class Controller {
     this.state = next;
     notify();
   }
+  attach(refresh: () => void, adapter: SyncAdapter) {
+    window.clearTimeout(this.#releaseTimer);
+    this.#last = undefined;
+    this.views.set(refresh, adapter);
+  }
+  detach(refresh: () => void, adapter: SyncAdapter) {
+    this.views.delete(refresh);
+    if (this.views.size) return;
+    // Closing a dialog immediately after Save must not cancel the only pending upload.
+    // Keep the account fence, drop the view callback and bound the remaining lifetime.
+    if ((this.#changedHere || this.#request) && signedIn(this.owner) && optedIn(this.key)) {
+      this.#last = adapter;
+      this.#releaseTimer = window.setTimeout(() => this.dispose(), 30000);
+      if (!this.#request) this.wake();
+    } else this.dispose();
+  }
+  localChange() {
+    if (!optedIn(this.key)) return;
+    this.#changedHere = true;
+    this.wake();
+  }
   dispose() {
+    this.#stopSession();
+    this.#last = undefined;
+    window.clearTimeout(this.#releaseTimer);
+    window.removeEventListener('focus', this.wake);
     this.cancel();
     window.removeEventListener('online', this.wake);
     window.removeEventListener('storage', this.onStorage);
@@ -112,7 +149,7 @@ class Controller {
   };
   async run(choice?: Command) {
     if (this.#request || !optedIn(this.key) || !signedIn(this.owner)) return;
-    const adapter = this.views.values().next().value;
+    const adapter = this.views.values().next().value ?? this.#last;
     if (!adapter) return;
     const request = new AbortController();
     this.#request = request;
@@ -133,6 +170,7 @@ class Controller {
       const result = await reconcile(adapter, signal, apply, choice);
       if (signal.aborted || !signedIn(this.owner)) return;
       this.#failures = 0;
+      if (!this.#again) this.#changedHere = false;
       urgent = result.wrote;
       this.publish({
         enabled: true,
@@ -152,10 +190,16 @@ class Controller {
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof ResetRequired) {
-        const history = await journal(this.key, signal);
-        await journal(this.key, signal, { stamp: history.stamp, rows: new Map() });
-        this.enable(false);
-        this.publish({ ...off, status: 'reset' });
+        // Pause before forgetting the previous generation. An interrupted reset must never
+        // make an old device appear to be starting its first upload.
+        try {
+          localStorage.removeItem(this.key);
+          const history = await journal(this.key, signal);
+          await journal(this.key, signal, { stamp: history.stamp, rows: new Map() });
+          if (!signal.aborted) this.publish({ ...off, status: 'reset' });
+        } catch {
+          if (!signal.aborted) this.publish({ ...off, status: 'error' });
+        }
         return;
       }
       this.#failures++;
@@ -182,7 +226,8 @@ class Controller {
             /* Other tabs refresh on focus. */
           }
         }
-        if (again) this.wake();
+        if (!this.views.size && !this.#changedHere && !again) this.dispose();
+        else if (again) this.wake();
         else if (document.visibilityState === 'visible' && this.state.status !== 'denied') {
           this.#timer = window.setTimeout(() => {
             if (document.visibilityState === 'visible') this.wake();
@@ -195,7 +240,7 @@ class Controller {
 
 export function syncChanged(owner: string, area: SyncArea) {
   const key = scope({ owner, area });
-  active.get(key)?.wake();
+  active.get(key)?.localChange();
   if (optedIn(key) && signedIn(owner)) {
     try {
       localStorage.setItem(key + ':changed', crypto.randomUUID());
@@ -207,15 +252,7 @@ export function syncChanged(owner: string, area: SyncArea) {
 
 export function useSyncEnabled(owner: string | null | undefined, area: SyncArea) {
   const key = owner ? scope({ owner, area }) : '';
-  const observe = useCallback((listener: () => void) => {
-    const stop = subscribe(listener);
-    window.addEventListener('storage', listener);
-    return () => {
-      stop();
-      window.removeEventListener('storage', listener);
-    };
-  }, []);
-  return useSyncExternalStore(observe, () => optedIn(key), disabled);
+  return useSyncExternalStore(observeSelection, () => optedIn(key), disabled);
 }
 
 export function useAccountSync(adapter: SyncAdapter | null, onApplied?: () => void) {
@@ -228,23 +265,52 @@ export function useAccountSync(adapter: SyncAdapter | null, onApplied?: () => vo
     const current = active.get(key) ?? new Controller(adapter.owner, adapter.area);
     active.set(key, current);
     const refresh = () => callback.current?.();
-    current.views.set(refresh, adapter);
-    const stop = browserSessionOwner.subscribe(() => {
-      if (!signedIn(adapter.owner)) {
-        current.cancel();
-        current.publish(off);
-      } else current.wake();
-    });
+    current.attach(refresh, adapter);
     notify();
-    return () => {
-      stop();
-      current.views.delete(refresh);
-      if (!current.views.size) current.dispose();
-    };
+    return () => current.detach(refresh, adapter);
   }, [adapter, key]);
   return {
     ...state,
     enable: (value: boolean) => active.get(key)?.enable(value),
     run: (choice?: Command) => active.get(key)?.run(choice),
+  };
+}
+
+function enabledKey(owner: string) {
+  return syncAreas.map((area) => (optedIn(scope({ owner, area })) ? '1' : '0')).join('');
+}
+export function useDeviceSelection(owner: string) {
+  const current = useSyncExternalStore(
+    observeSelection,
+    () => enabledKey(owner),
+    () => ''.padEnd(syncAreas.length, '0'),
+  );
+  const save = (before: string, next: ReadonlySet<SyncArea>) => {
+    if (!signedIn(owner) || before !== enabledKey(owner)) return false;
+    try {
+      for (const [i, area] of syncAreas.entries()) {
+        if ((before[i] === '1') === next.has(area)) continue;
+        const key = scope({ owner, area });
+        const manager = active.get(key);
+        if (manager) manager.enable(next.has(area));
+        else if (next.has(area)) localStorage.setItem(key, 'enabled');
+        else localStorage.removeItem(key);
+        if (optedIn(key) !== next.has(area)) return false;
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      notify();
+    }
+  };
+  return { current, save };
+}
+function observeSelection(listener: () => void) {
+  const stop = subscribe(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    stop();
+    window.removeEventListener('storage', listener);
   };
 }
