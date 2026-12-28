@@ -26,6 +26,14 @@ const subscribe = (notify: () => void) => {
 };
 const notify = () => listeners.forEach((fn) => fn());
 const active = new Map<string, Controller>();
+const dispatchers = new Map<string, () => void>();
+export function registerDispatcher(owner: string, schedule: () => void) {
+  dispatchers.set(owner, schedule);
+  return () => {
+    if (dispatchers.get(owner) === schedule) dispatchers.delete(owner);
+  };
+}
+
 const disabled = () => false;
 const idle = () => off;
 export function syncAllowed(key: string) {
@@ -88,10 +96,10 @@ class Controller {
         if (!this.views.size) this.dispose();
       } else this.wake();
     });
-    window.addEventListener('focus', this.wake);
-    window.addEventListener('online', this.wake);
+    window.addEventListener('focus', this.check);
+    window.addEventListener('online', this.check);
     window.addEventListener('storage', this.onStorage);
-    document.addEventListener('visibilitychange', this.wake);
+    document.addEventListener('visibilitychange', this.check);
     if (syncAllowed(this.key)) {
       this.state = { enabled: true, status: 'working', conflicts: [] };
       this.wake();
@@ -127,11 +135,11 @@ class Controller {
     this.#stopSession();
     this.#last = undefined;
     window.clearTimeout(this.#releaseTimer);
-    window.removeEventListener('focus', this.wake);
+    window.removeEventListener('focus', this.check);
     this.cancel();
-    window.removeEventListener('online', this.wake);
+    window.removeEventListener('online', this.check);
     window.removeEventListener('storage', this.onStorage);
-    document.removeEventListener('visibilitychange', this.wake);
+    document.removeEventListener('visibilitychange', this.check);
     active.delete(this.key);
     notify();
   }
@@ -167,6 +175,9 @@ class Controller {
     this.publish(value ? { enabled: true, status: 'working', conflicts: [] } : off);
     if (value) this.wake();
   }
+  check = () => {
+    if (!dispatchers.has(this.owner)) this.wake();
+  };
   wake = () => {
     if (!syncAllowed(this.key)) return;
     if (this.#request) {
@@ -190,6 +201,7 @@ class Controller {
     const request = new AbortController();
     this.#request = request;
     const signal = request.signal;
+    let completed = false;
     let changed = false;
     let urgent = false;
     let reviewed: string | undefined;
@@ -216,6 +228,7 @@ class Controller {
         choice,
       );
       if (signal.aborted || !signedIn(this.owner)) return;
+      completed = !this.#again && !result.wrote && !result.conflicts.length;
       this.#failures = 0;
       if (!this.#again) this.#changedHere = false;
       urgent = result.wrote;
@@ -287,21 +300,47 @@ class Controller {
         if (command) void this.run(command);
         else if (!this.views.size && !this.#changedHere && !again) this.dispose();
         else if (again) this.wake();
-        else if (document.visibilityState === 'visible' && this.state.status !== 'denied') {
+        else if (
+          !dispatchers.has(this.owner) &&
+          document.visibilityState === 'visible' &&
+          this.state.status !== 'denied'
+        ) {
           this.#timer = window.setTimeout(() => {
             if (document.visibilityState === 'visible') this.wake();
           }, 60_000);
         }
       }
     }
+    return completed;
+  }
+}
+
+// Background and mounted editors share the same queue, lock and session fence. An
+// active editor keeps its own refresh callback and continues to own its adapter.
+export async function runSelection(adapter: SyncAdapter) {
+  const key = scope(adapter);
+  const current = active.get(key);
+  if (current) return current.run();
+  if (!signedIn(adapter.owner) || !syncAllowed(key)) return false;
+  const controller = new Controller(adapter.owner, adapter.area);
+  active.set(key, controller);
+  const temporary = () => {};
+  controller.attach(temporary, adapter);
+  try {
+    return await controller.run();
+  } finally {
+    if (active.get(key) === controller) controller.detach(temporary, adapter);
   }
 }
 
 export function syncChanged(owner: string, area: SyncArea) {
   const key = scope({ owner, area });
   active.get(key)?.localChange();
-  if (syncAllowed(key) && signedIn(owner)) {
+  if (signedIn(owner)) {
     try {
+      localStorage.setItem(key + ':dirty', crypto.randomUUID());
+      if (!syncAllowed(key)) return;
+      if (!active.has(key)) dispatchers.get(owner)?.();
       localStorage.setItem(key + ':changed', crypto.randomUUID());
     } catch {
       /* Other tabs refresh on focus. */
@@ -373,6 +412,7 @@ export function useDeviceSelection(owner: string) {
     } catch {
       return false;
     } finally {
+      dispatchers.get(owner)?.();
       notify();
     }
   };

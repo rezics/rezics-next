@@ -1,4 +1,10 @@
-import { isSyncId, syncDocumentBytes, syncLimits, type SyncPage } from '@rezics/operations/account-sync';
+import {
+  isSyncId,
+  syncDocumentBytes,
+  syncLimits,
+  type SyncPage,
+  type SyncMutation,
+} from '@rezics/operations/account-sync';
 import { SyncCapacityError, SyncAccessError, SyncRace } from './types';
 
 export * from './types';
@@ -37,4 +43,27 @@ export function checkedPage(response: { status: number; page?: SyncPage | undefi
     throw new Error('Invalid account data');
   if (remote.writable !== true) throw new SyncAccessError();
   return remote;
+}
+
+export function validMutation(key: unknown, body: SyncMutation): boolean {
+  if (typeof key !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key) || !body) return false;
+  if (body.operation === 'clear') return validCursor(body.cursor);
+  if (
+    body.operation !== 'save' ||
+    !revision(body.generation) ||
+    !Array.isArray(body.changes) ||
+    !body.changes.length ||
+    body.changes.length > syncLimits.batch
+  )
+    return false;
+  let bytes = 0;
+  for (const change of body.changes) {
+    if (!change || !isSyncId(change.id) || !revision(change.expectedRevision)) return false;
+    if (change.value !== null) {
+      const size = syncDocumentBytes(change.value);
+      bytes += size;
+      if (!size || bytes > syncLimits.bytes) return false;
+    }
+  }
+  return true;
 }

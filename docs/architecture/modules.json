@@ -91,6 +91,10 @@
       "extensions": [".ts"]
     },
     {
+      "path": "packages/account-sync/src",
+      "extensions": [".ts", ".tsx"]
+    },
+    {
       "path": "packages/operations/src",
       "extensions": [".ts"]
     },
@@ -2567,6 +2571,7 @@
         "apps/web/src/reader/lifetime/**"
       ],
       "publicEntries": [
+        "apps/web/src/account-sync/dispatcher.ts",
         "apps/web/src/account-sync/index.tsx",
         "apps/web/src/account-sync/selection.tsx",
         "apps/web/src/paths/address.ts",
@@ -2770,6 +2775,7 @@
         "apps/web/src/templates/api.ts"
       ],
       "allowedDependencies": [
+        "account-sync",
         "auth-contract",
         "benchmark-reports",
         "benchmark-tasks",
@@ -2842,6 +2848,15 @@
       "publicEntries": ["@rezics/bounds"],
       "allowedDependencies": [],
       "capabilities": ["work-bounds"]
+    },
+    {
+      "id": "account-sync",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": ["packages/account-sync/src/**"],
+      "publicEntries": ["@rezics/account-sync/core", "@rezics/account-sync/identity", "@rezics/account-sync/companion"],
+      "allowedDependencies": ["browser-contract", "operations-resource", "ui"],
+      "capabilities": []
     },
     {
       "id": "operations-resource",

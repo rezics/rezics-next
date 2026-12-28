@@ -1,9 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import {
   isSyncArea,
-  isSyncId,
-  syncDocumentBytes,
-  syncLimits,
+  syncAreas,
+  type SyncHeads,
   type SyncArea,
   type SyncMutation,
   type SyncPage,
@@ -11,6 +10,7 @@ import {
 import { getLocale } from '../paraglide/runtime.js';
 import { sessionCsrfToken } from '../reader/lifetime/index';
 import {
+  validMutation,
   checkedPage,
   checkSyncResponse,
   revision,
@@ -48,24 +48,7 @@ const page = createServerFn({ method: 'GET', strict: false })
 const write = createServerFn({ method: 'POST', strict: false })
   .validator((input: WriteRequest) => {
     target(input);
-    const body = input.mutation;
-    if (
-      typeof input.key !== 'string' ||
-      !uuid.test(input.key) ||
-      !body ||
-      (body.operation === 'clear'
-        ? !validCursor(body.cursor)
-        : body.operation !== 'save' ||
-          !revision(body.generation) ||
-          !Array.isArray(body.changes) ||
-          !body.changes.length ||
-          body.changes.length > syncLimits.batch ||
-          body.changes.some(
-            (c) =>
-              !isSyncId(c.id) || !revision(c.expectedRevision) || (c.value !== null && !syncDocumentBytes(c.value)),
-          ))
-    )
-      throw new Error('Invalid account change');
+    if (!validMutation(input.key, input.mutation)) throw new Error('Invalid account change');
     return input;
   })
   .handler(async ({ data }): Promise<{ status: number; generation?: number }> => {
@@ -107,4 +90,30 @@ export function websiteTransport({ owner, area }: SyncAdapter): SyncTransport {
         throw new Error('Invalid account save');
     },
   };
+}
+
+const heads = createServerFn({ method: 'GET', strict: false })
+  .validator((input: Omit<Target, 'area'>) => {
+    if (!input || !uuid.test(input.owner)) throw new Error('Invalid account');
+    return input;
+  })
+  .handler(async ({ data }): Promise<SyncHeads | null> => {
+    const { accountClient } = await import('./request.server');
+    const session = await accountClient(data.owner, data.locale);
+    if (!session) return null;
+    const result = await session.account['application-data']['sync-heads'].get({
+      fetch: { signal: session.signal, cache: 'no-store' },
+    });
+    return result.data ?? null;
+  });
+
+export async function readHeads(owner: string, signal: AbortSignal) {
+  const result = await heads({ data: { owner, locale: getLocale() }, signal });
+  if (!result?.writable || !Array.isArray(result.items) || result.items.length > syncAreas.length) return null;
+  const list = new Map<SyncArea, string>();
+  for (const { area, generation, sequence } of result.items) {
+    if (!isSyncArea(area) || list.has(area) || !revision(generation) || !/^[0-9]{1,16}$/.test(sequence)) return null;
+    list.set(area, String(generation) + ':' + sequence);
+  }
+  return list;
 }
