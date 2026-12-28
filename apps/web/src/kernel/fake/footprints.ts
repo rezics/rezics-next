@@ -1,3 +1,4 @@
+import { gameSummary, isGameShowcase } from '../fixtures/game-showcase';
 import { playTimes, playTitles } from '../fixtures/game-time';
 import { subjectRoles } from '../../footprint/model';
 import type { EntryInput, FootprintLoad } from '../../footprint/server';
@@ -183,6 +184,16 @@ function summarize(entries: Entry[]): Totals {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      if (storyFixture(request)?.scenario !== 'launcher') return;
+      const original = new URL(request.url).searchParams.get('ids') ?? '';
+      if (!isGameShowcase(original) || !Object.hasOwn(playTitles, original)) return;
+      return { status: 200, previews: [{ original, summary: gameSummary(original), artwork: [], typeLabel: '' }] };
+    },
+  },
   {
     method: 'POST',
     path: '/v1/footprints',
