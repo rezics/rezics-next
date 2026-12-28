@@ -409,6 +409,22 @@ annotation starts excluded again. Body text can itself contain addresses.
 Deselecting a passage clears its annotation choice. Removing the last selection
 from a source clears its address approval.
 
+For an article without numbered highlights, open **Choose excerpts**.
+Select text directly or find a literal phrase. Use the arrows to compare occurrences,
+then Enter and Shift with the arrow keys to adjust the selection. **Add excerpt**
+keeps a range in this step. **Cancel** restores the previous choices.
+**Use excerpts** replaces the whole body with the selected words in source
+order. Changed excerpts require fresh address and annotation choices.
+**Clear excerpts** returns to the unchecked whole text. A Reading note with
+Part and Character headings keeps its own passage choices.
+
+The [excerpt step](connect-excerpts.tsx) keeps up to 48 non-overlapping ranges
+per body. Search scans that body for case-insensitive literal matches, up to
+1,024 UTF-16 units per query. Only start offsets are retained for matches.
+Each excerpt uses the original string slice. Its label gives one-based inclusive
+positions in the pasted body, counting Unicode code points and line breaks.
+These positions cannot resolve a live page. See [the repeated sentence](../../../../docs/research/product-visits/clipwindow.md).
+
 A second paste can contain the same words at a different position. Keep occurrences
 independent and flag equal citation text or an exact URL within the review. Never merge
 or search the notebook by title. Across pastes cap the review at 32 sources, 1 MiB
