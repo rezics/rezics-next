@@ -54,6 +54,32 @@ unverified canonical HTTPS link can be sent directly to the test app with a pack
 ordinary HTTPS link needs the `rezics.com` Digital Asset Links association for the installed signing certificate.
 Verify that association separately with `adb shell pm get-app-links com.rezics.mobile`.
 
+## Retry a packaged chapter
+
+Returning to the foreground or regaining connectivity leaves the current packaged
+chapter and any removal review open. Choose **More actions → Retry this reading**
+to request the Website. This applies to the [packaged entry](../web/src/books/reader/mobile-offline-entry.tsx).
+The hosted route still revalidates its viewer and source when connectivity changes.
+
+The [plugin](android/app/src/main/java/com/rezics/mobile/RezicsOfflineBookPlugin.java)
+accepts `retryPackagedChapter({ href })` from the modern origin-scoped main frame.
+The address is an equality check against the canonical document currently served by
+[the bootstrap](android/app/src/main/java/com/rezics/mobile/OfflineReaderBootstrap.java).
+The resumed [activity](android/app/src/main/java/com/rezics/mobile/MainActivity.java)
+owns navigation. A different active document, a pending sign-in completion or an
+invalid selection cannot supply a retry. No caller provides a return destination.
+
+- `offline` keeps the reader open. Retry after Android validates the network.
+- `unavailable` or rejection leaves the current document alone.
+- `opening` starts a fresh Website request. The activity retires local interception
+  first. [MobileLinks](android/app/src/main/java/com/rezics/mobile/MobileLinks.java)
+  keeps the original validated Web path, including `returnParent` and `returnCursor`,
+  only while its download key matches. Choosing another chapter or translation
+  starts a separate return path. The Website checks current access and Contents.
+
+A restored document still needs revalidation. No new position or return history is
+stored. [Why reconnect leaves a reader in place](../../docs/research/product-visits/pocketplace.md)
+
 ## Recover a failed chapter load
 
 The [local page](native-assets/index.html) embeds its mark, typeface and

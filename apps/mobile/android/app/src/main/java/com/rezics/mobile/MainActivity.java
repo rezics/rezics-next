@@ -460,7 +460,7 @@ public final class MainActivity extends BridgeActivity {
         });
     }
 
-    // Only a gesture in the packaged reader asks to leave the downloaded text.
+    // The caller identifies the active document. Only the activity supplies the Website destination.
     String retryPackagedChapter(String document, String href) {
         OfflineReaderBootstrap reader = offlineReader;
         if (reader == null || signInCompletion != null || isFinishing() || !reader.isServing(document)
