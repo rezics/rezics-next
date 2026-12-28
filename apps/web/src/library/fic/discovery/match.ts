@@ -1,5 +1,5 @@
 import type { FicDraft, FicItem } from '@rezics/operations/fic';
-import { ficReadiness } from '../model';
+import { ficReadiness, ficStatus, type FicStatus } from '../model';
 import type { FicOrigin } from './entry';
 
 export const fields = [
@@ -19,6 +19,7 @@ export type Filter = {
   text: string;
   origin?: FicOrigin | undefined;
   clauses: Clause[];
+  readingStatus: '' | FicStatus;
   completion: '' | 'complete' | 'ongoing';
   min: string;
   max: string;
@@ -31,6 +32,7 @@ export const initialFilter = (origin?: FicOrigin): Filter => ({
   text: '',
   origin,
   clauses: [],
+  readingStatus: '',
   completion: '',
   min: '',
   max: '',
@@ -87,6 +89,7 @@ export type Evidence = {
     | 'source'
     | 'note'
     | 'readingNotes'
+    | 'readingStatus'
     | 'words'
     | 'completion'
     | 'original'
@@ -114,6 +117,10 @@ export function findFic(item: FicItem, filter: Filter): Omit<Hit, 'item'> | unde
     const linked = item.fandomId === origin.subject || item.subjectId === origin.subject;
     if (!linked) return;
     reasons.push({ field: 'original', unknown: false });
+  }
+  if (filter.readingStatus) {
+    if (ficStatus(item) !== filter.readingStatus) return;
+    reasons.push({ field: 'readingStatus', unknown: false });
   }
   const text = normal(filter.text);
   let notes: ReadingMatches | undefined;

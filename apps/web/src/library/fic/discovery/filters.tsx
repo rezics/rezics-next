@@ -5,18 +5,20 @@ import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '
 import { Input } from '@rezics/ui/shadcn/input';
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
+import { readingStatuses } from '../model';
 import type { Labels } from './copy';
 import { clauseLimit, fields, initialFilter, validFilter, type Filter, type Clause } from './match';
 
 const emptyClause: Clause = { field: 'fandom', mode: 'include', value: '' };
 
 export function filterTerms(t: Labels, filter: Filter) {
-  const { clauses, min, max, completion, warnings, ready } = filter;
+  const { clauses, min, max, readingStatus, completion, warnings, ready } = filter;
   return [
     ...clauses.map((line) => t[line.mode] + ' · ' + t[line.field] + ' · ' + line.value),
     min && t.words + ' ≥ ' + min,
     max && t.words + ' ≤ ' + max,
-    completion && t[completion],
+    readingStatus && t.readingStatus + ' · ' + t[readingStatus],
+    completion && t.completion + ' · ' + t[completion],
     warnings && (warnings === 'recorded' ? t.recorded : t.noWarnings),
     ready && t.boundary,
     !filter.review && t.only,
@@ -139,7 +141,20 @@ export function Filters({ t, filter, apply }: { t: Labels; filter: Filter; apply
               </Button>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3 border-t pt-3">
+          <div className="grid grid-cols-2 gap-3 border-t pt-3 sm:grid-cols-3">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
+              <ChoiceField<Filter['readingStatus']>
+                label={t.readingStatus}
+                wrap
+                items={[
+                  { value: '', label: t.any },
+                  { value: 'later', label: t.later },
+                  ...readingStatuses.map((value) => ({ value, label: t[value] })),
+                ]}
+                value={draft.readingStatus}
+                onValueChange={(readingStatus) => patch({ readingStatus })}
+              />
+            </div>
             <ChoiceField<Filter['completion']>
               label={t.completion}
               wrap

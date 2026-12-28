@@ -84,10 +84,11 @@ function Hits({
       <ul className="divide-y border-y">
         {rows.map(({ item, reasons, notes }) => {
           const missing = reasons.filter((line) => line.unknown).map((line) => t[line.field]);
+          const byReadingStatus = reasons.some((line) => line.field === 'readingStatus');
           const details = [
             item.fandom,
             item.language,
-            item.completion && t[item.completion],
+            item.completion && (byReadingStatus ? t.completion + ' · ' : '') + t[item.completion],
             item.words && t.words + ' ' + item.words,
           ].filter(Boolean);
           return (
