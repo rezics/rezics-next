@@ -1,4 +1,5 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { LiveBacklinkTarget } from './live-backlink-target';
 import { BacklinkPassage, citedPassage } from './backlink-passage';
 import { ReferencePassages, savedPassages } from './reference-passages';
 import { knowledgeLiveHref } from './public-read';
@@ -41,7 +42,7 @@ import {
   replaceReferenceTarget,
   sameExactReferenceTarget,
   selectedSourceReference,
-  type ReferenceRepairSelection,
+  type BacklinkSelection,
 } from './reference-repair-selection';
 import type { ReferenceInspection } from './reference-read';
 import { referenceInput } from './reference-view';
@@ -104,7 +105,7 @@ type BacklinkVisit = {
   move: (position: number) => void;
   returnToDocument: () => void;
   canInspect: boolean;
-  targetTitle: string;
+  targetTitle: string | undefined;
   onRetire: (state: 'signed-out' | 'retired') => void;
   notebookId: string;
   canRepair: boolean;
@@ -114,7 +115,7 @@ type BacklinkVisit = {
 
 const blank = { documentId: '', notebookId: '', blockId: '', revisionId: '', sha256: '' };
 
-function sourceReference(result: KnowledgePrivateVisitRead, selection: ReferenceRepairSelection, expected: Expected) {
+function sourceReference(result: KnowledgePrivateVisitRead, selection: BacklinkSelection, expected: Expected) {
   if (
     result.state !== 'ready' ||
     !result.credential ||
@@ -230,7 +231,7 @@ export function ReferenceRepairVisit({
   locale,
   backlink,
 }: {
-  selection: ReferenceRepairSelection;
+  selection: BacklinkSelection;
   visit: ReferenceRepairOperations;
   backlink?: BacklinkVisit;
   locale: ReturnType<typeof getLocale>;
@@ -669,7 +670,7 @@ export function ReferenceRepairVisit({
   }
 
   async function checkPassage(
-    target: Target,
+    target: KnowledgeReferenceTarget,
     notebookId: string | null,
     receive: (result: ReferenceInspection) => void,
   ) {
@@ -800,6 +801,18 @@ export function ReferenceRepairVisit({
             )}{' '}
             {source.label && <bdi className="whitespace-pre-wrap text-foreground">{source.label}</bdi>}
           </p>
+          {view.state === 'context' &&
+            backlink?.canInspect &&
+            before?.kind === 'document' &&
+            selection.target.kind === 'document' && (
+              <LiveBacklinkTarget
+                documentId={before.documentId}
+                observed={selection.target.observed}
+                locale={locale}
+                checking={checking}
+                check={(receive) => void checkPassage(before, backlink.notebookId, receive)}
+              />
+            )}
           {view.state === 'context' && backlink && before?.kind === 'revision' && (
             <div className="min-w-0 space-y-2 border-t border-border pt-3">
               <p className="text-sm">
@@ -841,7 +854,7 @@ export function ReferenceRepairVisit({
           </KnowledgeDetails>
         </section>
       )}
-      {view.state === 'context' && backlink?.canRepair && (
+      {view.state === 'context' && before?.kind === 'revision' && backlink?.canRepair && (
         <>
           {view.failed && (
             <p role="alert" ref={feedback} tabIndex={-1} className="w-full text-sm">
@@ -1135,9 +1148,17 @@ export function ReferenceRepairVisit({
   return (
     <ResponsiveDialog
       open={open}
-      title={m.knowledge_backlinks_heading({}, options)}
+      title={
+        selection.target.kind === 'document'
+          ? m.knowledge_backlinks_live({}, options)
+          : m.knowledge_backlinks_heading({}, options)
+      }
       description={
-        view.state === 'context' || view.state === 'loading' || view.state === 'missing' || view.state === 'stale'
+        selection.target.kind === 'document' ||
+        view.state === 'context' ||
+        view.state === 'loading' ||
+        view.state === 'missing' ||
+        view.state === 'stale'
           ? m.knowledge_backlinks_source_revision({}, options)
           : m.knowledge_reference_repair_heading({}, options)
       }
