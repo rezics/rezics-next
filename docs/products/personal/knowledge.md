@@ -395,6 +395,9 @@ the menu named after your current view, such as **Recent memos**. You can
 leave the title as **Untitled note**. Before leaving, save or
 [keep a draft file](#finish-a-new-page-later).
 
+No Subject yet? Before choosing a location, [save a private memo](../../../apps/web/src/knowledge/writing.md#save-an-unfiled-page-as-a-memo).
+Review the title as a heading and check the text. You can file a copy later.
+
 To start with a particular memo, finish any open or paused edits, open the
 saved memo and choose **Write in a notebook** → **Review this memo**.
 Check the save time. **Edit selection** lets you add more memos.

@@ -1,6 +1,6 @@
 # Keep the question with the second visit
 
-[Current contract](../../library/collections.md#select-from-another-public-collection)
+[Current contract](../../library/guide-adaptation.md#reuse-a-saved-question)
 
 A reader has two visits to Chapter 2 of *The Little Prince* on the same day.
 They saved a question about the box in this browser during the second visit.
