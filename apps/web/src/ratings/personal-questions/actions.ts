@@ -6,7 +6,6 @@ import { createOwnVoteClient } from '../own-votes/transport';
 import type { SessionEnv } from '../../session/client';
 import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from '../../session/expected-reader';
 
-export type { PersonalQuestionPage };
 export type PersonalQuestion = PersonalQuestionPage['questions'][number];
 export type PersonalState = PersonalQuestion['lifecycle']['state'];
 export type QuestionAction =
@@ -76,7 +75,7 @@ function validate(input: Request) {
   throw new Error('Invalid personal rating request');
 }
 
-export async function resolvePersonalQuestions(
+async function resolvePersonalQuestions(
   client: KernelClient,
   authorization: string,
   { targetId, action }: Request,

@@ -1,8 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef } from 'react';
-import { audienceLabel, type RecordAudience } from '../library/record-audience';
-import { m } from '../paraglide/messages.js';
-import { voteDisplayNumber, type RatingQuestion } from './question-contract';
+import { audienceLabel, type RecordAudience } from '../../library/record-audience';
+import { m } from '../../paraglide/messages.js';
+import { voteDisplayNumber, type RatingQuestion } from '../../ratings/question-contract';
 
 type RatingDraft = { units: number | null; audience?: RecordAudience | undefined };
 export type RatingConflict = {
