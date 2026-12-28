@@ -209,6 +209,14 @@ function readBlock(block: Node, source: string, profile: DocumentProfile, dialec
   }
 }
 
+/** Compare inserted source with the same restricted projection used for a single block. */
+export function matchesBlockMarkdown(block: Node, source: string): boolean {
+  if (!['paragraph', 'heading', 'codeBlock'].includes(block.type.name)) return false;
+  if (block.type.name !== 'codeBlock' && /[<>]/u.test(source) && source.replace(/^#{1,6} /u, '') !== block.textContent)
+    return false;
+  return readBlock(block, source, 'blocks', 'commonmark')?.eq(block) === true;
+}
+
 /** Only expose a projection when it reconstructs the exact original native node. */
 export function editableBlockMarkdown(
   block: Node,

@@ -33,6 +33,17 @@ export const editorWorkbenchLabels = {
 };
 
 export const editorSourceLabels = {
+  insertMarkdown: 'Insert Markdown',
+  markdownPlace: 'Blocks will appear before empty paragraph #{number}.',
+  markdownTarget: 'Place the cursor in an empty paragraph outside a list, quote or table, then reopen Insert Markdown.',
+  markdownHint: 'Paste headings, paragraphs, bullet lists, checklists or fenced code.',
+  markdownReview: 'Preview blocks',
+  markdownBack: 'Edit source',
+  markdownInvalid:
+    'Use one line per paragraph or item. Close code fences and remove links, images and unsupported markup.',
+  markdownLimit: 'Use up to 256 lines and 16,384 characters at a time.',
+  markdownStale: 'The document or cursor moved. Copy the source and reopen Insert Markdown.',
+  markdownDeclined: 'The editor could not insert these blocks. Copy the source and check the document limits.',
   editBlockSource: 'Edit block Markdown',
   sourceDescription: 'Edit one block with bold, italic, inline code or a code fence. Other blocks stay unchanged.',
   sourceInput: 'Block Markdown source',

@@ -5,7 +5,7 @@ import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import type { Editor } from '@tiptap/core';
-import { Search, ListTree, Settings2, Ellipsis, Command as CommandIcon } from 'lucide-react';
+import { FilePlus2, Search, ListTree, Settings2, Ellipsis, Command as CommandIcon } from 'lucide-react';
 import { useCallback, useId, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   defaultEditorKeyboardBindings,
@@ -36,7 +36,13 @@ import {
 } from './editor-emoji-picker.tsx';
 import { SectionTools, type SectionLabels } from './editor-sections.tsx';
 import { EditorOutline, type EditorOutlineWordTarget } from './editor-outline.tsx';
-import { BlockActions, blockActionNames, isAdjacentMove, type ListMoveLabels } from './editor-block-actions.tsx';
+import {
+  revealAfterMove,
+  BlockActions,
+  blockActionNames,
+  isAdjacentMove,
+  type ListMoveLabels,
+} from './editor-block-actions.tsx';
 import { DomainTextControls } from './editor-domain-controls.tsx';
 import { AuthorFormattingControls } from './editor-formatting-controls.tsx';
 import { EditorMediaControls } from './editor-image.tsx';
@@ -48,7 +54,10 @@ import { useEditorState } from '@tiptap/react';
 import { isInTable } from '@tiptap/pm/tables';
 import { canInsertSizedTable, tableCommands, runTableCommand, type TableCommandName } from './editor-table-commands.ts';
 import { tableControlLabels } from './editor-upstream/reactjs-tiptap-editor/table-labels.ts';
-import { editorWorkbenchLabels, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
+import { MarkdownDialog } from './editor-markdown-dialog.tsx';
+import { prepareMarkdownInsertion } from './editor-markdown-insertion.ts';
+import { returnFocus } from './editor-menu-helpers.ts';
+import { editorSourceLabels, editorWorkbenchLabels, type EditorWorkbenchLabels } from './editor-workbench-labels.ts';
 import { productControlLabels } from './editor-upstream/reactjs-tiptap-editor/control-labels.ts';
 import { EditorBlockSourceControl } from './editor-block-source-control.tsx';
 
@@ -142,7 +151,10 @@ export function EditorWorkbench({
   readOnly = false,
   ref,
 }: Props) {
-  const text = useMemo(() => ({ ...editorWorkbenchLabels, ...workbenchLabels }), [workbenchLabels]);
+  const text = useMemo(
+    () => ({ ...editorWorkbenchLabels, ...editorSourceLabels, ...workbenchLabels }),
+    [workbenchLabels],
+  );
   const emoji = useEditorEmojiPicker(editor, isCurrent, text.close, emojiPicker, onInvalidContent);
   const [findIntent, setFindIntent] = useState<EditorFindIntent | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -151,6 +163,13 @@ export function EditorWorkbench({
   const moreButton = useRef<HTMLButtonElement>(null);
   const utilities = useRef<HTMLDivElement>(null);
   const showMore = !toolbarHidden && preset !== 'compact';
+  const canInsertMarkdown = showMore && !readOnly && profile === 'blocks';
+  const [markdown, setMarkdown] = useState<ReturnType<typeof prepareMarkdownInsertion>>();
+  const openMarkdown = useCallback(() => {
+    if (!canInsertMarkdown || !isCurrent() || editor.view.composing) return false;
+    setMarkdown(prepareMarkdownInsertion(editor, isCurrent));
+    return true;
+  }, [canInsertMarkdown, editor, isCurrent]);
   const foldUtilities = Boolean(primaryToolbar) && showMore && !moreOpen && !docked;
   const moreLabel = labels.moreTools ?? productControlLabels.moreTools;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -235,6 +254,9 @@ export function EditorWorkbench({
       ...blockActions,
       ...formattingActions,
       ...mediaActions,
+      ...(canInsertMarkdown
+        ? [{ id: 'insertMarkdown', label: text.insertMarkdown, afterPaletteClose: true, run: openMarkdown }]
+        : []),
       { id: 'insertEmoji', afterPaletteClose: true, label: emoji.label, disabled: !emoji.available, run: emoji.open },
       ...navigation,
       { id: 'replace', afterPaletteClose: true, label: text.replaceWith, run: () => openFind('replace') },
@@ -262,6 +284,8 @@ export function EditorWorkbench({
     blockActions,
     formattingActions,
     mediaActions,
+    canInsertMarkdown,
+    openMarkdown,
     emoji.available,
     emoji.label,
     emoji.open,
@@ -535,6 +559,19 @@ export function EditorWorkbench({
               isCurrent={isCurrent}
               onCommands={acceptMediaActions}
             />
+            {canInsertMarkdown ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-auto min-h-9 max-w-full whitespace-normal text-start pointer-coarse:min-h-11"
+                aria-haspopup="dialog"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={openMarkdown}
+              >
+                <FilePlus2 aria-hidden="true" data-icon="inline-start" />
+                {text.insertMarkdown}
+              </Button>
+            ) : null}
             <EditorBlockSourceControl
               editor={editor}
               profile={profile}
@@ -622,6 +659,21 @@ export function EditorWorkbench({
             {inspection}
           </EditorOutline>
         </div>
+      ) : null}
+      {canInsertMarkdown && markdown !== undefined ? (
+        <MarkdownDialog
+          editor={editor}
+          target={markdown}
+          text={text}
+          labels={labels}
+          onClose={(applied) => {
+            setMarkdown(undefined);
+            if (applied) {
+              setMoreOpen(false);
+              revealAfterMove(editor, isCurrent);
+            } else returnFocus(editor, isCurrent)();
+          }}
+        />
       ) : null}
       {emoji.dialog}
       <EditorCommandPalette
