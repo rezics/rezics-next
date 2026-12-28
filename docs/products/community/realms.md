@@ -127,6 +127,16 @@ list. When no visible discussions match, you may still see **Ask about** for the
 selected Subject. With a section alone, **Draft a discussion** lets you review
 the available choices.
 
+While writing a question, look below the editor for **Find questions about** and
+the edition name. When available, this covers all sections of the public Realm
+shown there. Choose **Browse questions** or type a separate phrase and choose
+**Search**. For example, searching for `footnotes` can find replies in **Comparing
+editions** even if you started in **Bugs** with **No visible replies** selected.
+
+Follow **Next page** when offered, even after a page without matches. Read a result
+in a new tab. Return to the original tab and choose **Continue writing** to get
+back to your draft. Searching leaves your section and posting destination intact.
+
 Choose **Stay** to cancel leaving the editor. To keep the title and body on this
 device, open **Browser-only writing recovery**, choose **Save in this browser** and
 wait for confirmation. Reopen the same question in that browser and choose
