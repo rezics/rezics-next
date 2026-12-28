@@ -61,7 +61,9 @@ export function PublicationComparison({
         );
         if (attempt !== sequence) return;
         if (saved.state !== 'ready')
-          return fail(saved.state === 'not-found' || saved.state === 'conflict' ? 'changed' : saved.state);
+          return fail(
+            saved.state === 'not-found' ? 'unavailable' : saved.state === 'conflict' ? 'changed' : saved.state,
+          );
         const candidate = saved.preview.document;
         if (
           candidate.documentId !== documentId ||
@@ -93,7 +95,7 @@ export function PublicationComparison({
   return <Changes live={live} candidate={review.document} locale={locale} onClose={onClose} />;
 }
 
-// Emphasize one envelope around the changed middle, not a word-by-word edit script.
+// Mark the span from the first edit to the last within this visible block.
 // Include adjacent digits so removing the 1 from 12% still shows 2% on the other side.
 function excerpt(text: string, other: string) {
   let start = 0;
@@ -106,13 +108,14 @@ function excerpt(text: string, other: string) {
   }
   const same = text === other;
   if (same) start = 0;
-  while (start && /[\d.,%\uDC00-\uDFFF]/u.test(text[start]!)) start--;
+  if (start && /[\uDC00-\uDFFF]/u.test(text[start] ?? '')) start--;
+  while (start && /[\d.,]/u.test(text[start - 1]!)) start--;
   while (end < text.length && /[\d.,%\uDC00-\uDFFF]/u.test(text[end]!)) end++;
   const slice = (from: number, to: number) => text.slice(from, to).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/gu, '');
   const middle = end - start > 220 ? slice(start, start + 110) + ' … ' + slice(end - 110, end) : text.slice(start, end);
   return {
     clipped: start > 65 || end - start > 220 || text.length - end > 65,
-    before: (start > 65 ? '… ' : '') + slice(Math.max(0, start - 65), start),
+    before: start > 65 ? '… ' + slice(start - 65, start).replace(/^\S{1,16}\s/u, '') : text.slice(0, start),
     middle: same ? (
       middle
     ) : (
@@ -143,10 +146,16 @@ function Changes({
   const [index, setIndex] = useState(0);
   const pair = changes[index];
   const tools = useRef<HTMLDivElement>(null);
-  function move(to: number) {
-    setIndex(to);
+  const moved = useRef(false);
+  useLayoutEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
     tools.current?.focus({ preventScroll: true });
     tools.current?.scrollIntoView({ block: 'start' });
+  }, [index]);
+  function move(to: number) {
+    moved.current = true;
+    setIndex(to);
   }
   const sides = [live, candidate];
   const subjects = sides.map((side) => [...new Set([side.subjectId, ...side.subjectIds])]);

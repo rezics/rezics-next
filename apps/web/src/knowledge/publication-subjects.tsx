@@ -65,17 +65,26 @@ export function PublicationSubjects({
 }) {
   const [pages, setPages] = useState(1);
   const options = { locale: locale as never };
+  // Surface membership changes even when both lists have many shared Subjects.
+  const changed = comparison ? ids.filter((id) => !comparison.other.includes(id)) : [];
+  const ordered = changed.length ? [...changed, ...ids.filter((id) => !changed.includes(id))] : ids;
   return (
     <div className="min-w-0 border-t border-border pt-3 text-sm">
       <p className="font-medium">
         {comparison ? m.following_kind_subject({}, options) : m.knowledge_publication_subjects({}, options)} (
         {ids.length})
+        {comparison && changed.length > 0 && (
+          <>
+            {' '}
+            · {comparison.action} {changed.length}
+          </>
+        )}
       </p>
       <ul className="flex min-w-0 flex-wrap gap-x-4">
         {Array.from({ length: pages }, (_, page) => (
           <PublicationSubjectLinks
             key={page}
-            ids={ids.slice(page * bookSubjectPageSize, (page + 1) * bookSubjectPageSize)}
+            ids={ordered.slice(page * bookSubjectPageSize, (page + 1) * bookSubjectPageSize)}
             locale={locale}
             comparison={comparison}
           />

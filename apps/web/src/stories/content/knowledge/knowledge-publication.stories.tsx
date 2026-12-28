@@ -52,6 +52,7 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
 };
 type Scenario =
   | 'CompareCorrection'
+  | 'CompareMetadata'
   | 'CompareDenied'
   | 'CompareReissued'
   | 'CompareStalePreview'
@@ -131,14 +132,14 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       language: 'en-GB',
       licence: 'CC-BY-4.0',
       subjectIds: [prince.subject.id, knowledgeSubjectId],
-      body: survey(true),
+      body: survey(scenario !== 'CompareMetadata'),
     };
-  let opened = false;
+  let reads = 0;
   return {
     ...(comparing ? { readPublishedRevision: async () => knowledgeRevisionId } : {}),
     readPublic: async () => {
-      opened = true;
-      if (scenario === 'CompareDenied' || !comparing) return { state: 'denied', status: 403 };
+      reads++;
+      if ((scenario === 'CompareDenied' && reads === 1) || !comparing) return { state: 'denied', status: 403 };
       return {
         state: 'ready',
         document: knowledgeAdmitted({
@@ -155,7 +156,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     preview: async () => ({
       state: 'ready',
       preview: {
-        previewSha256: (opened && scenario === 'CompareStalePreview' ? 'c' : 'b').repeat(64),
+        previewSha256: (reads && scenario === 'CompareStalePreview' ? 'c' : 'b').repeat(64),
         document: {
           documentId: head.documentId,
           revisionId: head.revisionId,
@@ -270,6 +271,7 @@ async function review(canvasElement: HTMLElement) {
 }
 
 export const CompareCorrection: Story = { args: { scenario: 'CompareCorrection' } };
+export const CompareMetadata: Story = { args: { scenario: 'CompareMetadata' } };
 export const CompareDenied: Story = { args: { scenario: 'CompareDenied' } };
 export const CompareReissued: Story = { args: { scenario: 'CompareReissued' } };
 export const CompareStalePreview: Story = { args: { scenario: 'CompareStalePreview' } };
