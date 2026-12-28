@@ -314,6 +314,18 @@ saved positions alone. Count the time to place everyone twice. Stick with
 the printed chart if it works as well. A rehearsal leader buying training
 may value an exercise. Do not infer a seat licence from a single grid.
 
+### What ownership means after a handoff
+
+[A workshop account](https://note.com/riasec/n/n5a7fb52220b6)
+describes different reasons for picking the same card. A
+[printable deck](https://www.etsy.com/listing/1801125230/values-cards-printable-digital-download)
+has buyer reviews. Start with the team's own words. Let a replacement
+facilitator [find different expectations behind the same rating](../opportunities/communities.md#ask-why-two-teammates-kept-the-same-word).
+At the next handoff ask who would make the decision and who would review
+it. Keep a live session or [free Wevox](https://note.wevox.io/n/n851372d77da2)
+if that answers both questions. Ask about a paid follow-up exercise only
+if it survives the change in facilitator.
+
 ## Start with a guide or a file
 
 The smallest useful delivery may be a link, a worked example or a blank file.
@@ -454,6 +466,49 @@ an episode](../opportunities/media.md#find-the-episodes-that-need-another-subtit
 next delivery. Compare the time including the first manual inventory with
 the editor's own report. Stop if a project import is essential, the staff
 cannot run local commands or the producer already packages every dependency.
+
+### Receipts at a shared stall
+
+[A tracker buyer](https://www.etsy.com/listing/1451982229/garage-sale-inventory-and-sales-tracker)
+mentions both a multi-family sale and later online sales. Ask a coordinator
+how the last disputed item was handled. [Reassign one receipt line](../opportunities/everyday.md#credit-the-right-household-when-the-total-still-balances)
+using the retained tag. Repeat with two identical items and a different
+helper. Ask each household for its own subtotal before looking at the
+grand total. Include rekeying time. Keep the $5 workbook or separate
+checkouts if either prevents the error as quickly. Limit the proposal
+to a reconciliation file.
+
+### A revised list for the wedding photographer
+
+[A photographer's template buyer](https://www.etsy.com/listing/1414258240/wedding-photographer-shot-list-template)
+reports saving setup time with clients. Ask a studio for the last time a
+group changed after the call sheet was printed. [Change the order and
+remove one group](../opportunities/everyday.md#call-the-right-portrait-groups-after-a-cancellation). Give a new helper just the revised names and codes for
+their location. Have them call both remaining groups in order. Keep a
+[free list builder](https://www.sdubmedia.com/wedding-family-photo-list-builder/)
+if a fresh list is just as quick. Stop for any disclosure of a private
+explanation. Replace old paper copies by hand.
+
+### A quote before sending a chapter
+
+[These EPUB terms](https://clibo.tw/commissions/PxsgLl) name the source,
+exclusions and counter. Give a returning author two sets of inclusion rules.
+[Count the submitted part](../opportunities/publishing.md#count-a-submitted-passage-with-two-pricing-rules) before quoting, then revise a heading and
+add a space inside the prose. Does the author correctly predict which
+estimate moves? Confirm with the contractor's counter. Keep the estimate in
+the editor's instructions if it saves a query. A submission that always
+requires a separate formatted file may see little benefit.
+
+### Weekly repair of difficult questions
+
+[A learner](https://forums.ankiweb.net/t/filtered-deck-for-recent-frequently-failed-cards/6091)
+already reviews hundreds of cards a day. Start much smaller. Give a tutor
+one old miss and two new misses. [Repair this week's prompt](../opportunities/learning.md#rewrite-the-question-missed-twice-this-week). On a
+second visit remove a date by pushing its grade out of the retained log.
+Can the tutor still find the card without claiming it was missed this week?
+Use [Anki search](https://docs.ankiweb.net/manual/searching#answered)
+if the student needs complete weekly history. A help example can cover
+a small deck.
 
 ## When to wait
 

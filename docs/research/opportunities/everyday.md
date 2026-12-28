@@ -237,3 +237,37 @@ Next Friday, reopen a [saved search](../../../apps/web/src/knowledge/README.md#s
 for unfinished calls. Have the planner find two identical calls on different days.
 Checking the new one must leave the previous shift's record intact. Skip the copy
 if the planner wants one shared due date or an automatically recurring reminder.
+
+## Hand on a revised list
+
+### Credit the right household when the total still balances
+
+**Direct.** A buyer of a [$5 sale tracker](https://www.etsy.com/listing/1451982229/garage-sale-inventory-and-sales-tracker)
+used it for a multi-family sale and kept using it online.
+[People sharing stalls](https://www.reddit.com/r/CraftFairs/comments/1jndnyq)
+describe retaining tags by seller. In a Research table use one row per
+receipt line and integer cents in one currency. In the [sample](../../../examples/opportunities/README.md#which-household-sold-the-mugs)
+on R7, Red has 400 and
+Blue 600. Tomorrow a tag assigns the first line to Blue.
+[Compare the correction](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by receipt and line. Leave the seller out of the key. Change just the seller.
+[Trace Blue's 1,000](../../knowledge/research-table.md#reconcile-totals)
+to both rows. The till total never changed. Duplicate the line on another
+return. Resolve it with the tag. Keep separate checkouts or
+[The Garage Sale App](https://apps.apple.com/us/app/the-garage-sale-app/id6764306839)
+if they prevent the error. Limit this file to six households and 200 rows.
+
+### Call the right portrait groups after a cancellation
+
+**Direct.** A buyer of a [wedding photography bundle](https://www.etsy.com/listing/1414258240/wedding-photographer-shot-list-template)
+describes saving preparation time and using it with clients.
+[A photographer](https://www.reddit.com/r/WeddingPhotography/comments/1l0n7h7)
+received 24 groups. Give each shot a code in the [call sheet](../../../examples/opportunities/README.md#which-groups-should-the-usher-call).
+Keep caller, order and status separate
+from private explanations. Tomorrow one group drops out. In a Research table
+[compare the revised list](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by code. An absent row remains. Confirm the cancellation. Mark it, filter
+and sort. Leave that cancelled row checked. [Send only the code and names](../../knowledge/research-table.md#send-selected-columns)
+from **Current results**. Checked rows can include hidden shots.
+Keep the [free builder](https://www.sdubmedia.com/wedding-family-photo-list-builder/)
+if it is as quick. Stop if a private note escapes or a required group is missed.

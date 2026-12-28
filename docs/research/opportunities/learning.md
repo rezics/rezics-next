@@ -410,7 +410,9 @@ before grading. After a week use **Last 7 days → Most missed**. Look for a car
 missed twice ahead of another missed ten times last month and once this week.
 [Rewrite its prompt](../../../apps/web/src/library/continue/study.md#review-and-repair).
 **Practice these misses** leaves dates alone. Only the latest 256 saved grades
-across the deck survive, including retries. Keep [desktop Anki](https://apps.ankiweb.net/)
+across the deck survive, including retries. When the log leaves out a missed
+card, use **Practice all missed cards** to include older work. A missing date
+cannot place a miss in this week. Keep [desktop Anki](https://apps.ankiweb.net/)
 if the week exceeds that or [finding any recent miss](https://docs.ankiweb.net/manual/searching#answered)
 with `rated:7:1` suffices.
 

@@ -593,3 +593,21 @@ the sections meet, sing the same chord and **Compare with original** before
 adopting the change. A swap inside a single cell would be invisible.
 Use a [printable chart](https://bandsection.com/fr/plan-de-placement/chorale)
 if it works as well. Rank cannot compute spacing or vocal blend.
+
+## Look behind agreement
+
+### Ask why two teammates kept the same word
+
+**Direct.** [An editorial team](https://note.com/gc_story/n/n75c405ddc630)
+shared five values per person after a staff change.
+[Workshop participants](https://note.com/riasec/n/n5a7fb52220b6) chose the same
+card for different reasons. Make a tier list using the team's own words.
+[Send a blank challenge](../../products/community/boards.md#rank-independently-with-a-friend).
+Ask where “ownership” matters during a handoff. Let each person choose which
+reasons travel. Give a second facilitator two identical orders next week.
+One person would decide alone. The other would see the decision through review.
+In [Group comparison](../../products/community/boards.md#compare-a-groups-answers)
+leave **Differences only** off. Open the word and expand **Ranked in**.
+Would the facilitator ask who signs off? Keep [free Wevox](https://note.wevox.io/n/n851372d77da2)
+if the live conversation already does that. A private reason cannot be inferred
+from a position.

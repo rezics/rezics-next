@@ -58,6 +58,7 @@ could serve one group, [compare reasons to switch](switching.md).
 | Who comes back | Where to start and what survives |
 | --- | --- |
 | Illustrator or editor | [Reuse the questions in an illustration brief](../opportunities/publishing.md#reuse-a-jacket-illustration-brief-without-the-last-clients-answers) or [choose two sample chapters for a private quote](../opportunities/publishing.md#prepare-a-private-sample-for-an-editing-quote). Review the copy for private details. |
+| Author comparing quotes | [Count only the submitted prose](../opportunities/publishing.md#count-a-submitted-passage-with-two-pricing-rules) before checking the typesetter’s own counter. |
 | Translation editor | [Check the source behind conflicting samples](../opportunities/publishing.md#compare-sample-translations-of-the-same-passage) before asking a translator to revise. |
 | Picture researcher | [Keep free images distinct from unanswered quotes](../opportunities/publishing.md#separate-a-free-picture-from-an-unanswered-quote). A zero counts. An unknown stays blank. |
 | Accessibility editor or novelist | [Reconcile corrected image descriptions](../opportunities/publishing.md#deliver-corrected-image-descriptions-in-a-press-template) before preparing a Word file by hand. In Studio, [keep the intended reading with a Japanese name](../opportunities/publishing.md#keep-a-japanese-name-and-its-intended-reading-together). |
@@ -114,6 +115,7 @@ could serve one group, [compare reasons to switch](switching.md).
 | Specialist reader | [Read a few authors without following](../opportunities/communities.md#read-specialists-without-following-them) or [reserve an event for one Home tab](../opportunities/communities.md#separate-a-tournament-from-everyday-recommendations). Neither controls every feed. |
 | Teaching assistant | In a Realm, [triage duplicate errata by printing](../opportunities/communities.md#triage-textbook-errata-by-printing). Keep marks and credit in the school's own process. |
 | Workshop trainer | [Give a trainee a whole lesson](../opportunities/communities.md#send-the-whole-lesson-with-a-practice-passage) along with the practice passage. |
+| Workshop facilitator | [Find different reasons for the same choice](../opportunities/communities.md#ask-why-two-teammates-kept-the-same-word) after a staff change. |
 | Fan voter or forum reader | In Rank, [recover a song left off last year's ballot](../opportunities/communities.md#remember-a-song-left-off-the-last-ballot). In a long discussion, [keep a useful reply and a different place to resume](../opportunities/communities.md#keep-a-useful-reply-and-a-different-place-to-resume). |
 | Returning member | In Inbox, [follow a selected answer without every reply](../opportunities/communities.md#hear-about-the-accepted-answer-without-every-reply). At Check-in, [keep two identically named groups apart](../opportunities/communities.md#keep-two-daily-check-ins-apart). |
 | Local archive | In a Realm, [recover unresolved photo identifications](../opportunities/communities.md#reopen-an-archives-unanswered-photo-identifications) and preserve the selected version of a reply. |
@@ -185,6 +187,8 @@ and [Overlay](../../products/applications/overlay.md) have separate device requi
 | Cataloguer or bookseller | [Propose a correction for a printing](../opportunities/everyday.md#correct-the-printing-behind-a-reading-list) or [let a visitor save the exact edition](../opportunities/everyday.md#let-a-visitor-save-the-exact-edition-from-another-site) from another site. |
 | Model report editor | With access, [compare conditions behind two reports](../opportunities/everyday.md#compare-two-model-reports-before-repeating-a-headline) and [review releases against several requirements](../opportunities/everyday.md#shortlist-a-model-release-against-several-requirements). Public access is undecided. |
 | Film photographer | Reuse a Notes checklist to [find the next frame on a partly used roll](../opportunities/everyday.md#find-the-next-frame-on-a-partly-used-film-roll) without carrying over old checks. |
+| Wedding photographer | [Send a revised call list](../opportunities/everyday.md#call-the-right-portrait-groups-after-a-cancellation) after a cancellation. |
+| Neighbours sharing a stall | [Correct one seller](../opportunities/everyday.md#credit-the-right-household-when-the-total-still-balances) without moving the overall receipts. |
 | Shift planner | In Notes, [carry unfinished work into next week](../opportunities/everyday.md#carry-unfinished-work-into-a-new-week) or close the original task. |
 
 ## Transfer and recovery

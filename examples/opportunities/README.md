@@ -3,7 +3,8 @@
 A club host needs to decide where two editions should stop. A student needs to reconstruct
 which answer influenced a paragraph. Try each task with a few entries before building an
 integration. These [Research tables](../../docs/knowledge/research-table.md) have
-up to four editable properties and saved views. Only Bingo preloads rows, one per square.
+up to four editable properties and saved views. Start with a blank file or practise
+[revising a list](#correct-a-list-after-someone-leaves) with fictional records.
 No account, public catalogue entry or particular source site is needed to open a file.
 
 ## Open a starter
@@ -90,6 +91,38 @@ Keep your working table private. These files contain invented names and counts.
 
 The table reads the lists alone. Open the actual files separately to check
 which expression they show, their revision and whether they work.
+
+## Correct a list after someone leaves
+
+Use **Open table file** for each JSON and **Import rows → Choose CSV file**
+for its revision. Both exercises use invented names. Opening a second table
+replaces the first. Download a private copy before switching.
+
+### Which household sold the mugs?
+
+1. Open [the sale](sale.research-table.json). In **All receipts → Totals** check
+   **Amount (cents)** grouped by **Seller**. Red has 800, Blue 600 and Yellow 300.
+2. The next morning someone finds blue tag 17 on receipt R7, line 1. Import
+   [the correction](sale-corrected.csv). Set **Match by** to **Receipt** and preview.
+   Both receipts repeat, blocking all four rows. Return to **Map columns**, set
+   **Also match by** to **Line** and preview again.
+3. Select the single seller change. Choose **Review changes → Apply selected changes**.
+   Return to **All receipts → Totals**. Red now has 400, Blue 1,000 and Yellow 300.
+   The total stays 1,700. Open Blue's sum. Both items belong to R7.
+   The identical mugs on R8 still belong to Red.
+
+### Which groups should the usher call?
+
+1. Open [the portrait list](portraits.research-table.json). Import
+   [the revised order](portraits-revised.csv) and match by **Shot code**.
+   Preview and expand **Absent from CSV**. P02 is missing. Select both order
+   changes, review and apply. **Steps essentials** still includes P02.
+2. The couple now confirms that the full family photo is cancelled. Open
+   **All relatives** and set **Plan** to **Cancelled**. Choose **Apply**.
+   In **Cancelled shots**, check P02. Switch back to **Steps essentials**.
+3. **Export CSV** offers the checked row, now hidden. Choose **Current results**.
+   Keep **Title**, clear **Year** and add **Shot code**. Preview two rows,
+   grandparents P03 then parents P01. Leave out P02 and all crew notes.
 
 ## Check two matching corrections
 

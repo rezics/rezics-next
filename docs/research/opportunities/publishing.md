@@ -250,3 +250,21 @@ translation. Long changes may exceed the [highlight limits](../../conversations.
 Count time spent coding and checking the next sample against [LibreOffice Compare](https://help.libreoffice.org/latest/zh-TW/text/shared/guide/redlining_doccompare.html).
 Keep the publisher's normal process if formatting takes longer than the review.
 The comparison provides neither anonymous assessment nor a quality score.
+
+## Check the scope of a typesetting quote
+
+### Count a submitted passage with two pricing rules
+
+**Combine.** [One ebook typesetter](https://clibo.tw/commissions/PxsgLl)
+excludes spaces, chapter headings and several other parts of the manuscript.
+[Another offer](https://rainrainsayhi.wixsite.com/rainrainsayhi/copy-of-%E5%A7%94%E8%A8%97-%E6%9B%B8%E5%B0%81%E6%8E%92%E7%89%88)
+includes spaces, punctuation and front matter in its first 20,000 characters.
+In Studio or a private notebook [select the body below the heading](../../editor.md#count-a-passage).
+Compare **Selection** with **Document** and read both counts. For separate
+passages, add only the agreed ranges. Repeat after adding a title and a
+full-width space. The two estimates should move differently.
+
+Count Unicode code points here. Some emoji add several. Keep the provider's
+specified counter for the final figure. [Google Docs](https://support.google.com/docs/answer/39003?hl=en)
+also counts selections. Skip the estimate if the provider already receives
+a clean copy and checking twice saves no revision.
