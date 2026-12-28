@@ -17,7 +17,7 @@ import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { PAGE_GLOBAL_CONTEXT, relatedWorkProperties, type SelectedContext } from '@rezics/composition';
+import { relatedWorkProperties, type SelectedContext } from '@rezics/composition';
 import { useGallerySource } from '../catalogue/subject-artwork/preview-source';
 import { OverviewContext, viewHref } from './overview-context';
 import { isAssetShelf } from '../../library/asset-shelf';
@@ -47,29 +47,27 @@ import {
 } from '../../subject/relations';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { Reader } from '../../subject/reader';
-import type { Related, Subject, Summary as SubjectCover } from '../../subject/types';
+import type { Subject } from '../../subject/read-contract';
 import { subjectViewHref } from '../../subject/subject-href';
 import type { AccountProfile } from './account-profile-reading';
 import { CreditList } from './credit-directory';
 import { CoverCarousel } from '@rezics/ui/cover-carousel';
 import { CoverList, ItemCard } from './cover-list';
 import { CharacterPreviewRows } from './work-character-preview';
-import { characterProperty, characterTarget } from './character-directory/model';
+import { characterProperty } from './character-directory/model';
 import { spoilerLevel as appearanceSpoilerLevel } from './character-directory/profile';
-import { creditAssertion, creditVisit, type CreditAssertion } from '../catalogue/credit-inspection/model';
+import { creditVisit, type CreditAssertion } from '../catalogue/credit-inspection/model';
 import { listView, profileWorkStream, readerViewLabel } from './views';
 import { subjectStreamHref } from './subject-streams';
 import { RelationStream } from './relation-stream';
-import { qualifiedNotes, type QualifiedNote } from '../../subject/qualified-relations';
-import { relationPreviewCount } from './subject-relations-preview';
-import { relationItemRows } from './relation-item-identity';
+import type { QualifiedNote } from '../../subject/qualified-relations';
+import { statementItems, subjectRead, type SubjectRead } from './overview-statement-items';
 import { holderItems } from './overview-holder-items';
 import { isCastProperty } from '../../subject/cast';
 import { workCastAdmitted } from '../catalogue/work-cast/model';
 import { WorkCastWindow } from '../catalogue/work-cast/view';
 import { collectionListValue } from './collection-list-value';
 import {
-  bestRank,
   fieldLabel,
   isRecord,
   linkClass,
@@ -80,7 +78,6 @@ import {
   type PageLink,
   type Snak,
   type OverviewSources as Sources,
-  type Stmt,
 } from './shared';
 import { statementDocument } from './documents';
 import { readPublicSubjectDocument } from './subject-queries';
@@ -116,19 +113,6 @@ export type Section =
       retryAt?: number | undefined;
     }
   | { ok: true; read: PageRead; body: Record<string, unknown>; sources?: Sources };
-
-/** The page representation a continuation must retain while extending one native stream. */
-export type PageRepresentation = {
-  context: string;
-  population: 'global' | 'realm';
-  populationId?: string;
-};
-
-export function pageRepresentation(context?: SelectedContext): PageRepresentation {
-  if (context?.population.kind === 'realm')
-    return { context: context.id, population: 'realm', populationId: context.population.id };
-  return { context: context?.id ?? PAGE_GLOBAL_CONTEXT, population: 'global' };
-}
 
 export type OverviewValue = {
   locale: string;
@@ -220,7 +204,7 @@ export function OverviewRoot({
 }
 
 import { OverviewTitle, OverviewSection, OverviewSectionCount, useOverview, Preview, Failed } from './overview-section';
-import { selectedRelationEvidence, type RelationEvidenceSlot } from './relation-evidence';
+import type { RelationEvidenceSlot } from './relation-evidence';
 export { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
 const anchorClass = 'scroll-mt-32';
 
@@ -230,7 +214,6 @@ export type RowValue = Pick<
   'locale' | 'link' | 'reader' | 'labels' | 'unlabelled' | 'spoilerShow' | 'ratio' | 'context'
 >;
 
-type SubjectRead = { subject: Subject; related: Related; documents?: unknown; summary?: SubjectCover | null };
 export type Item = {
   id: string;
   label: ReturnType<typeof pageText>;
@@ -252,13 +235,6 @@ export type Item = {
   /** Private Home controls are an in-memory projection and never part of a public relation identity. */
   supportSlot?: ReactNode;
 };
-function subjectRead(section: Section | undefined): SubjectRead | undefined {
-  if (!section?.ok || section.read.kind !== 'subject') return;
-  const { body } = section;
-  return isRecord(body.subject) && body.subject.id === section.read.id && isRecord(body.related)
-    ? (body as unknown as SubjectRead)
-    : undefined;
-}
 
 /** A native continuation belongs to exactly one configured node/property stream. */
 function StreamLink({
@@ -342,137 +318,7 @@ function linkItems(
   return holderItems(section.body, limit, value?.locale, value?.reader.spoilerLevel);
 }
 
-export { holderItems } from './overview-holder-items';
-
-/** The statements the page subject holds for one property, shown as items with their qualifiers. */
-export function statementItems(
-  section: Section | undefined,
-  property: unknown,
-  limit: number,
-  value: OverviewValue,
-): { items: Item[]; count: Count | undefined; more?: boolean } | undefined {
-  if (section?.ok && section.read.kind === 'relations') {
-    const appearances = property === characterProperty;
-    if (appearances && section.read.property !== property) return;
-    const rows = relationItemRows(section.body.relations, 'relations');
-    if (!rows || (appearances && rows.length > section.read.limit)) return;
-    const items = rows.slice(0, limit).flatMap((row): Item[] => {
-      if (typeof row.target !== 'string' || !isRecord(row.statement) || !isRecord(row.summary)) return [];
-      if (appearances && !characterTarget(row)) return [];
-      const statement = row.statement;
-      const level = (appearances ? appearanceSpoilerLevel : spoilerLevel)(statement as unknown as Stmt);
-      if (level > 2) return [];
-      const evidenceProperty = typeof property === 'string' ? property : undefined;
-      const evidenceSlot = selectedRelationEvidence(
-        evidenceProperty,
-        row.target,
-        evidenceProperty === undefined ? undefined : value.relations[evidenceProperty]?.slotKey,
-        statement,
-      );
-      const originalCredit =
-        value.subject && isCastProperty(property)
-          ? creditAssertion({
-              subject: value.subject,
-              property,
-              statement: statement.id,
-              assertion: statement,
-              related: row.related,
-            })
-          : undefined;
-
-      return [
-        {
-          id: row.target,
-          label: { text: typeof row.label === 'string' ? row.label : '', lang: undefined },
-          ...(typeof row.type === 'string' ? { type: row.type } : {}),
-          ...(typeof row.date === 'string' ? { date: row.date } : {}),
-          statement: typeof statement.id === 'string' ? statement.id : undefined,
-          ...(isRecord(row.summary) ? { summary: row.summary as unknown as SubjectSummary } : {}),
-          notes: [],
-          ...(originalCredit ? { credit: originalCredit } : {}),
-          ...(evidenceSlot ? { evidenceSlot } : {}),
-          qualified: qualifiedNotes(statement as unknown as Stmt, row.related, value.locale),
-          gated: level > value.reader.spoilerLevel,
-        },
-      ];
-    });
-    const count =
-      isRecord(section.body.count) && typeof section.body.count.value === 'number'
-        ? countFromLinks({ value: section.body.count.value, exact: section.body.count.exact === true }, items.length)
-        : undefined;
-    return {
-      items,
-      count,
-      more: hasMore(count, items.length) || typeof section.body.next === 'string' || rows.length > limit,
-    };
-  }
-  const read = subjectRead(section);
-  if (!read || typeof property !== 'string') return;
-  const held = Object.hasOwn(read.subject.statements, property) ? read.subject.statements[property] : undefined;
-  const candidates = (held ?? []) as unknown as Stmt[];
-  const statements = (read.subject.relationCounts ? candidates : bestRank(candidates)).filter(
-    (statement) =>
-      statement.rank !== 'deprecated' &&
-      statement.value.type === 'value' &&
-      statement.property.data_type === 'wikibase-item' &&
-      typeof statement.value.content === 'string',
-  );
-  const qualifierRelated = Object.fromEntries(
-    Object.entries(read.related).map(([id, related]) => {
-      const label = pageText(related.labels, value.locale);
-      return [
-        id,
-        {
-          id: related.redirect ?? id,
-          ...(related.type ? { type: related.type } : {}),
-          ...(related.types ? { types: related.types } : {}),
-          label: { value: label.text, language: label.lang ?? value.locale },
-          ...(related.cover !== undefined ? { cover: related.cover } : {}),
-        },
-      ];
-    }),
-  );
-  const items = statements.slice(0, limit).flatMap((statement): Item[] => {
-    const target = statement.value.content as string;
-    const entry = Object.hasOwn(read.related, target) ? read.related[target] : undefined;
-    if (!entry) return [];
-    return [
-      {
-        id: entry.redirect ?? target,
-        label: pageText(entry.labels, value.locale),
-        statement: statement.id,
-        ...(entry.type ? { type: entry.type } : {}),
-        ...(entry.type
-          ? {
-              summary: {
-                id: entry.redirect ?? target,
-                type: entry.type,
-                ...(entry.types ? { types: entry.types } : {}),
-                label: { value: pageText(entry.labels, value.locale).text, language: value.locale },
-                ...(entry.cover ? { cover: entry.cover } : {}),
-              },
-            }
-          : {}),
-        notes: [],
-        ...(isCastProperty(property) && value.subject
-          ? {
-              credit: creditAssertion({
-                subject: value.subject,
-                property,
-                statement: statement.id,
-                assertion: statement,
-                related: qualifierRelated,
-              }),
-            }
-          : {}),
-        qualified: qualifiedNotes(statement, qualifierRelated, value.locale),
-        gated: spoilerLevel(statement) > value.reader.spoilerLevel,
-      },
-    ];
-  });
-  const count = relationPreviewCount(read.subject as unknown as Record<string, unknown>, property);
-  return { items, count, more: count ? hasMore(count, items.length) : statements.length > 0 };
-}
+export { holderItems, statementItems };
 
 function LinkSection(
   props: Record<string, unknown>,
