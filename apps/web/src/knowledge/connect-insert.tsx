@@ -13,28 +13,23 @@ import { revisionAudience } from './revision-audience';
 import { RevisionLocation, type RevisionTarget } from './revision-destination';
 import { knowledgeControl } from './workspace';
 
+type NewNote = {
+  destination: KnowledgeAuthoringDestination;
+  detail?: string | undefined;
+  subjectIds: readonly string[];
+  target?: never;
+};
+type SavedNote = { target: RevisionTarget };
+type Append = {
+  defaultTitle?: never;
+  check: () => Promise<'shared' | 'location' | 'failed' | undefined>;
+};
 type Props = {
   locale: string;
   title: string;
   insert: (body: DocumentSnapshot, title: string) => void | 'large' | 'draft';
   disabled?: boolean;
-} & (
-  | {
-      destination: KnowledgeAuthoringDestination;
-      detail?: string | undefined;
-      subjectIds: readonly string[];
-      target?: never;
-      defaultTitle: string;
-      check?: never;
-    }
-  | ({
-      defaultTitle?: never;
-      check: () => Promise<'shared' | 'location' | 'failed' | undefined>;
-    } & (
-      | { destination: KnowledgeAuthoringDestination; detail?: string | undefined; subjectIds: readonly string[]; target?: never }
-      | { target: RevisionTarget; destination?: never; detail?: never; subjectIds?: never }
-    ))
-);
+} & ((NewNote & { defaultTitle: string; check?: never }) | ((NewNote | SavedNote) & Append));
 
 export function PasteConnectClips(props: Props) {
   const [open, setOpen] = useState(false);
@@ -73,10 +68,13 @@ export function PasteConnectClips(props: Props) {
         finalFocus={() => opener.current ?? false}
       >
         {open && (
-          <Review {...props} done={() => {
-            returning.current = true;
-            setOpen(false);
-          }} />
+          <Review
+            {...props}
+            done={() => {
+              returning.current = true;
+              setOpen(false);
+            }}
+          />
         )}
       </ResponsiveDialog>
     </>
@@ -167,9 +165,12 @@ function Review(props: Props & { done: () => void }) {
   const { locale, title, check, target } = props;
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  useLayoutEffect(() => () => {
-    pending.current = false;
-  }, []);
+  useLayoutEffect(
+    () => () => {
+      pending.current = false;
+    },
+    [],
+  );
   const [review, setReview] = useState<ClipReview>({ clips: [], bytes: 0, lines: 0 });
   const [pasting, setPasting] = useState(true);
   const [input, setInput] = useState('');

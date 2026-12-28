@@ -3424,7 +3424,7 @@ function PrivateKnowledgeEditor({
                 )}
                 {target && !preview && (
                   <PasteConnectClips
-                    key={head.revisionId}
+                    key={JSON.stringify(['connect', head.revisionId, head.placement])}
                     locale={locale}
                     target={target}
                     title={draft.title}
