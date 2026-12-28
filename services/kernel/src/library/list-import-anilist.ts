@@ -16,7 +16,7 @@ import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { newId, partitionOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import readClaim from '../semantic/bulk-read-claim.sql';
+import { readImportedSubjectClaim } from '../semantic/references.ts';
 import { readLibraryProfileSourceObservation } from './profile-source.ts';
 import type { LibraryProfileDescriptor, LibraryProfilePin } from './profile.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
@@ -508,13 +508,17 @@ export function createAniListImport(deps: Dependencies) {
       const route = tupleRoute(deps.routeKey, identifier.source, identifier.externalId);
       const claim = await withBoundedReadConnection(pool, deadline, async (client) => {
         await partitionReadClient(client, partitionOf(route));
-        return readClaim.run(client, { route, source: identifier.source, external_id: identifier.externalId });
+        return readImportedSubjectClaim(client, {
+          route,
+          source: identifier.source,
+          externalId: identifier.externalId,
+        });
       });
       if (!claim) {
         claims.push([identifier, null]);
         continue;
       }
-      const observed = await observe(actor, claim.subject_id, deadline);
+      const observed = await observe(actor, claim.subjectId, deadline);
       if (!observed) {
         unavailable = true;
         claims.push([identifier, 'unavailable']);

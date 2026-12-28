@@ -7,8 +7,11 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import {
+  identityEpochWake,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   identitySourceConsumerLibraryWork,
   isPrepaidIdentitySourceConsumerMaintenance,
@@ -232,9 +235,7 @@ export async function retainLibraryDirectoryWriterCustody(
     });
     return {
       value: true,
-      events: [
-        { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
-      ],
+      events: [identityEpochWake(job, home)],
     };
   });
 }

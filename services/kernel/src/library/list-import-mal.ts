@@ -18,7 +18,7 @@ import type { SessionComponent } from '../tokens/session.ts';
 import type { ProgressSessionJournalDate, ProgressSessionJournalPatch } from './progress-model.ts';
 import { ProgressConflictError } from './sessions.ts';
 import type { createSessionCommands, ProgressSessionJournalAdmission } from './sessions.ts';
-import readClaim from '../semantic/bulk-read-claim.sql';
+import { readImportedSubjectClaim } from '../semantic/references.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { createEntryCommands } from './entries.ts';
@@ -693,16 +693,16 @@ export function createMalImport(deps: Dependencies) {
       identifier = row.identifier;
     const route = tupleRoute(deps.routeKey, identifier.source, identifier.value);
     const claim = await withBoundedReadConnection(pool, deadline, (client) =>
-      readClaim.run(deadlineClient(client, deadline), {
+      readImportedSubjectClaim(deadlineClient(client, deadline), {
         route,
         source: identifier.source,
-        external_id: identifier.value,
+        externalId: identifier.value,
       }),
     );
-    const target = chosen ?? claim?.subject_id ?? null;
+    const target = chosen ?? claim?.subjectId ?? null;
     const binding: Binding | null =
       chosen === null && claim
-        ? { subject: claim.subject_id, route, source: identifier.source, externalId: identifier.value }
+        ? { subject: claim.subjectId, route, source: identifier.source, externalId: identifier.value }
         : null;
     if (!target)
       return {

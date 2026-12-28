@@ -17,6 +17,7 @@ import { identityJobPartition } from './identity-adapters/identity-epoch-contrac
 import { serializeIdentityValue as json } from './identity-core/index.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
+import pendingSource from './identity-scoped-pending-library-plan.sql';
 import releasedPage from './identity-epoch-pending-directory-page.sql';
 import { pendingLibrarySourceSQL as sql } from './identity-pending-library-source-statements.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
@@ -97,6 +98,24 @@ const digestValue = (value: object) =>
     .digest('hex');
 const locatorKey = ({ job, sourceIdentity, scope, key, registration, captureId }: PendingLibrarySourceLocator) =>
   canonicalize(JSON.parse(json({ job, sourceIdentity, scope, key, registration, captureId })))!;
+
+/** Same-home planning verifies the copied pre-arm receipt under the registration lock in
+ * the caller's command. Cross-home planning requires a released claim instead.
+ */
+export async function holdLocalPendingLibrarySource(tx: CommandTransaction, locator: PendingLibrarySourceLocator) {
+  const { job, sourceIdentity } = locator;
+  const held = await tx.query(pendingSource.sql, [
+    identityJobPartition(job),
+    locator.key,
+    locator.scope,
+    locator.registration,
+    job.jobId,
+    job.epoch.toString(),
+    locator.captureId,
+    json({ kind: 'library', identity: sourceIdentity }),
+  ]);
+  return held.rowCount === 1;
+}
 
 export async function readPendingLibrarySourceClaim(
   pool: Pool,

@@ -13,18 +13,18 @@ import type {
   LibraryDirectoryInputLocator,
   LibraryDirectoryTicketTurn,
 } from '../semantic/contract/identity-epoch-ports.ts';
-import type {
-  IdentityFrontier,
-  IdentityJobRef,
-  IdentityNativeReceipt,
+import {
+  identityEpochWake,
+  type IdentityFrontier,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   identitySourceConsumerLibraryWork,
   isPrepaidIdentitySourceConsumerMaintenance,
   type IdentitySourceConsumerMaintenanceContext,
 } from '../semantic/identity-source-consumer-maintenance.ts';
-import type { IdentityScopeKey } from '../semantic/identity-scope-types.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import type { IdentityScopeKey } from '../semantic/index.ts';
 import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
 import { LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS } from './contract/identity-admitted-directory-bounds.ts';
 import { libraryAdmittedDirectorySQL, libraryAdmittedDirectoryStep } from './identity-admitted-directory-statements.ts';
@@ -399,9 +399,7 @@ export async function advanceLibraryAdmittedDirectory(
         });
         return {
           value: 'ticket-progress',
-          events: [
-            { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
-          ],
+          events: [identityEpochWake(job, home)],
         };
       }
       const input = inputs[current.segment]!;
@@ -517,9 +515,7 @@ export async function advanceLibraryAdmittedDirectory(
       });
       return {
         value: 'progress',
-        events: [
-          { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
-        ],
+        events: [identityEpochWake(job, home)],
       };
     });
 

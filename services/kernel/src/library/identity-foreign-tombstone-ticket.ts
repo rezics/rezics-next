@@ -8,8 +8,10 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
+import {
+  identityEpochWake,
+  type IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { identitySourceConsumerLibraryWork } from '../semantic/identity-source-consumer-maintenance.ts';
 import type { NativeCollectionWork } from './collection-native-work.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
@@ -169,9 +171,7 @@ export async function retainForeignLibraryTombstoneTicket(
       });
       return {
         value: { state: 'retained', disposition: 'tombstone', copy },
-        events: [
-          { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
-        ],
+        events: [identityEpochWake(job, home)],
       };
     },
     footprint,

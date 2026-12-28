@@ -17,7 +17,7 @@ import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
-import { languageRanges } from '../semantic/language.ts';
+import { languageRanges } from '@rezics/definitions';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { ProgressIntent, ProgressPresentation, ProgressScalarMeasure, ProgressSession } from './progress-model.ts';
 import { MAX_PROGRESS_MEASURES } from './progress.ts';

@@ -65,6 +65,7 @@ function retainedGenerationsSQL() {
 }
 
 export const libraryIdentitySQL = Object.freeze({
+  // The Library work catalog matches the statement issued by holdLocalPendingLibrarySource.
   get pendingSource() {
     return pendingSource.sql;
   },

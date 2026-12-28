@@ -1,8 +1,7 @@
 import type { Pool } from 'pg';
 import { noEffect } from '../command/command.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { identityJobPartition } from '../semantic/identity-adapters/index.ts';
-import type { IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
+import { identityEpochWake, type IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { isPrepaidIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { NativeCollectionWork } from './collection-source-work.ts';
@@ -118,12 +117,7 @@ export async function advanceLibraryIdentityOwnerReadback(
     if (saved.rowCount !== 1) return noEffect('blocked');
     return {
       value: 'progress',
-      events: [
-        {
-          type: IDENTITY_EPOCH_ADMITTED,
-          data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home },
-        },
-      ],
+      events: [identityEpochWake(job, home)],
     };
   });
 }
