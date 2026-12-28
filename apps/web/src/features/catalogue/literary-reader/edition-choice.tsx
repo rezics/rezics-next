@@ -35,6 +35,7 @@ import { literaryDestination } from './navigation';
 import { type Locale } from '../../../paraglide/runtime.js';
 import { editionDescriptionLabel } from '../../pages/work-shelf';
 import { comparisonLimit, type EditionPick } from './edition-filter-visit';
+import { EditionIsbn } from './edition-isbn';
 import { EditionReading } from './edition-reading';
 import { literaryStyle } from './style';
 
@@ -51,6 +52,7 @@ const fields = [
 ] as const;
 
 type EditionChoiceProps = {
+  searchEditions: boolean;
   picks: EditionPick[];
   setPicks(picks: EditionPick[]): void;
   remember(event: MouseEvent, returnTo?: string): void;
@@ -69,7 +71,7 @@ type EditionChoiceProps = {
 
 type EditionScope = Omit<
   EditionChoiceProps,
-  'rows' | 'notes' | 'returnToFor' | 'node' | 'picks' | 'setPicks' | 'remember'
+  'rows' | 'notes' | 'returnToFor' | 'node' | 'picks' | 'setPicks' | 'remember' | 'searchEditions'
 >;
 type Candidate = EditionPick & { source: LiteraryRow | undefined };
 
@@ -449,6 +451,7 @@ function EditionComparison({
 
 /** Keep exact selections when filters hide a row or the reader turns the page. */
 export function EditionChoice({
+  searchEditions,
   rows,
   notes,
   returnToFor,
@@ -468,9 +471,17 @@ export function EditionChoice({
   const disclosure = useRef<HTMLDetailsElement>(null);
   const picker = useRef<HTMLFieldSetElement>(null);
   const results = useRef<HTMLDivElement>(null);
-  const focus = useRef<'picker' | 'results' | null>(null);
+  const compare = useRef<HTMLButtonElement>(null);
+  const focus = useRef<'picker' | 'results' | 'compare' | null>(null);
   useLayoutEffect(() => {
-    const target = focus.current === 'results' ? results.current : focus.current === 'picker' ? picker.current : null;
+    const target =
+      focus.current === 'compare'
+        ? compare.current
+        : focus.current === 'results'
+          ? results.current
+          : focus.current === 'picker'
+            ? picker.current
+            : null;
     focus.current = null;
     target?.focus();
   }, [compared]);
@@ -523,7 +534,7 @@ export function EditionChoice({
       return undefined;
     });
   }, [router, owner]);
-  if (!chosen.length && !candidates.length) return null;
+  if (!searchEditions && !chosen.length && !candidates.length) return null;
 
   const titles = new Map<string, number>();
   for (const row of candidates) {
@@ -569,6 +580,25 @@ export function EditionChoice({
         className="min-w-0 scroll-mt-32 space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <legend className={literaryStyle.muted}>{m.literary_edition_compare_select({}, o)}</legend>
+        {expanded && !comparing && searchEditions && picks.length < comparisonLimit && (
+          <EditionIsbn
+            key={JSON.stringify([owner, picks])}
+            scope={scope}
+            picks={picks}
+            keep={(edition) => {
+              if (picks.some((item) => item.id === edition.id) || picks.length >= comparisonLimit) return;
+              const row = unique.get(edition.id);
+              // Only a row in this window can supply a return focus. ISBN discovery supplies no cursor.
+              const choice =
+                row?.statement.id === edition.membership && row.type === edition.type
+                  ? pick(row)
+                  : { ...edition, returnTo: returnToFor('') };
+              setPicks([...picks, choice]);
+              focus.current = picks.length ? 'compare' : 'picker';
+              setCompared([]);
+            }}
+          />
+        )}
         {expanded && !comparing && earlier.length > 0 && (
           <EarlierChoices
             rows={earlier}
@@ -625,7 +655,8 @@ export function EditionChoice({
       </fieldset>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
         <Button
-          className="ui-control"
+          ref={compare}
+          className="ui-control scroll-my-32"
           type="button"
           variant={comparing ? 'outline' : 'default'}
           aria-controls={comparing ? id : undefined}
