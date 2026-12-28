@@ -5,6 +5,11 @@ Subject, candidate, digest and language. The shared document renderer places a c
 eligible paragraph, including list paragraphs. Blank lines, notes, headings and concealed text supply
 no step action. A named `rezics:RecipeStep` may exist with no document at all.
 
+The [cooking view](guide.ts) selects the published method and resolves the same identified
+paragraphs. It offers step-by-step text only if the document can be read without dropping an
+instruction. [Remembering a place](../../catalogue/recipe-guide.ts) belongs to the caller.
+A change to the revision, chosen statement or digest requires a fresh choice.
+
 A reference pairs the Recipe Subject with `step:<language>:<block-id>`. The same string is the
 overview fragment and the `rezics:chapterLocator` on a relation or quotation reference. The number in
 the menu follows the displayed order only. Moving an instruction or editing its wording preserves the

@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
 import { searchSessionOwner } from '../../search/search-session-owner';
-import { readSteps, rememberStep, savedStep, type Method, type ReadMethod } from './recipe-guide';
+import { readSteps, type Method, type ReadMethod } from '../pages/recipe-publication/guide';
+import { rememberStep, savedStep } from './recipe-guide';
 
 type Props = {
   method: Method;

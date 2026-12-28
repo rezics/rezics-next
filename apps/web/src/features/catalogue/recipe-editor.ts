@@ -24,7 +24,7 @@ export type RecipeRead =
   | { ok: false; reason: 'concealed' | 'invalid' | 'unavailable' | 'unsupported-context' }
   | { ok: true; release: Release; public: SubjectRead | null; fields: string[]; actions?: CandidateViewerActions };
 export type RecipeTransport = {
-  readMethod?: import('./recipe-guide').ReadMethod;
+  readMethod?: import('../pages/recipe-publication/guide').ReadMethod;
   load: () => Promise<RecipeRead>;
   /** Current parent subject.create observation. Fresh create only; later correction omits it. */
   eligibility?: () => Promise<CreateAuthority>;

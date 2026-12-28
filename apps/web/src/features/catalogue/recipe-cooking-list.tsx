@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
 import { RecipeCookMode } from './recipe-cook-mode';
-import { recipeMethod, type ReadMethod } from './recipe-guide';
+import { recipeMethod, type ReadMethod } from '../pages/recipe-publication/guide';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
