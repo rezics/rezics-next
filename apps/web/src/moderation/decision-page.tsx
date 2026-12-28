@@ -32,6 +32,8 @@ import { ModerationReference, moderationControl, moderationLink } from './presen
 import { samePrivateReader } from './private-reader-origin';
 import { OwnAppealStatusControl } from './own-appeal-status-control';
 
+export { decisionReadFailure };
+
 function relativeTime(instant: string, now: number, locale: string) {
   const delta = Date.parse(instant) - now;
   const units = [
