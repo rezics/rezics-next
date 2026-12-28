@@ -59,7 +59,7 @@ export function useFavoriteCommand(
   reader: FavoritesReader | null,
   allows: (command: FavoriteCommand, expected: FavoriteEntry | undefined, replayingMove: boolean) => boolean,
   visit: object,
-  onNoteConflict?: (id: string) => void,
+  onNoteConflict?: (id: string, kind: 'annotate' | 'remove') => void,
 ) {
   const client = useQueryClient();
   const latestAllows = useRef(allows);
@@ -151,11 +151,11 @@ export function useFavoriteCommand(
         if (!current()) return;
         if (
           result.kind === 'conflict' &&
-          (command.kind === 'annotate' || (command.kind === 'remove' && !command.removeNote && allowed())) &&
+          (command.kind === 'annotate' || (command.kind === 'remove' && allowed())) &&
           samePrivateReader(result.readerOrigin, { subject: reader.subject, csrfFingerprint })
         ) {
           retry.current = null;
-          onNoteConflict?.(command.id);
+          onNoteConflict?.(command.id, command.kind);
           return;
         }
         if (
@@ -177,7 +177,8 @@ export function useFavoriteCommand(
         if (!moves) {
           savedId = result.savedId;
           if (command.kind === 'save' && savedId) lastSave.set(reader.snapshot, savedId);
-          if (command.kind === 'remove' && command.id === lastSave.get(reader.snapshot)) lastSave.delete(reader.snapshot);
+          if (command.kind === 'remove' && command.id === lastSave.get(reader.snapshot))
+            lastSave.delete(reader.snapshot);
           break;
         }
         confirmed++;

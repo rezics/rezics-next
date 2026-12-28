@@ -1,10 +1,10 @@
-import type { CollectionTarget } from '@rezics/operations/resource';
+import { sameResource, type CollectionTarget } from '@rezics/operations/resource';
 import { toast } from '@rezics/ui/toaster';
 import { Bookmark, RefreshCw } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { audienceLabel, type RecordAudience } from '../library/record-audience';
-import type { FavoriteStates } from './contract';
+import type { FavoriteEntry, FavoriteStates } from './contract';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +18,7 @@ import {
 import { m } from '../paraglide/messages.js';
 import {
   favoritesKey,
+  type FavoritesReader,
   readCurrentFavorites,
   useFavoriteAdmission,
   useFavoriteCommand,
@@ -69,6 +70,7 @@ export function useBookmark(
 ) {
   const reader = useFavoritesReader();
   const read = useFavoriteAdmission('states') === 'available';
+  const list = useFavoriteAdmission('list') === 'available';
   const save = useFavoriteAdmission('save') === 'available';
   const remove = useFavoriteAdmission('remove') === 'available';
   const query = useQuery({
@@ -88,7 +90,7 @@ export function useBookmark(
       ? result.states.favorite
       : undefined;
   const id = favorite === null ? null : favorite?.id || undefined;
-  const visit = useMemo(() => ({}), [target.family, target.id, reader, id]);
+  const visit = useMemo(() => ({}), [target.family, target.id, reader, id, read, remove, list]);
   const [checked, setChecked] = useState<object>();
   const [confirmation, setConfirmation] = useState<object | null>(null);
   const mutation = useFavoriteCommand(
@@ -96,7 +98,9 @@ export function useBookmark(
     (command) =>
       current() &&
       read &&
-      (command.kind === 'remove' ? remove && id === command.id : command.kind === 'save' && save && id === null),
+      (command.kind === 'remove'
+        ? remove && id === command.id && (command.expectedNote === null || list)
+        : command.kind === 'save' && save && id === null),
     visit,
     () => setConfirmation(visit),
   );
@@ -141,36 +145,21 @@ export function useBookmark(
     disabled,
     confirmation:
       confirmation === visit && id && remove && read && reader?.current() && current() ? (
-        <AlertDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setConfirmation(null);
+        <RemovalReview
+          reader={reader}
+          target={target}
+          id={id}
+          source={source}
+          audience={favorite?.audience}
+          canRead={list}
+          disabled={disabled}
+          current={current}
+          close={() => setConfirmation(null)}
+          confirm={(expectedNote) => {
+            setConfirmation(null);
+            void mutation.run({ kind: 'remove', id, expectedNote }, announceChange);
           }}
-        >
-          <AlertDialogContent className="w-[calc(100%-2rem)]">
-            <AlertDialogHeader>
-              <AlertDialogTitle>{m.rw_personal_confirm()}</AlertDialogTitle>
-              <AlertDialogDescription className="wrap-anywhere">
-                {source && <bdi className="mb-2 line-clamp-3 text-foreground">{source}</bdi>}
-                <span className="mb-1 block font-medium text-foreground">{destination(favorite?.audience)}</span>
-                <span>{m.rw_personal_remove_note()}</span>
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{m.action_cancel()}</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                disabled={disabled}
-                onClick={() => {
-                  setConfirmation(null);
-                  void mutation.run({ kind: 'remove', id, removeNote: true }, announceChange);
-                }}
-              >
-                {m.favorites_remove()}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        />
       ) : null,
     toggle: () => {
       if (disabled || !read || active.current !== scope || !reader?.current() || !current()) return;
@@ -181,7 +170,143 @@ export function useBookmark(
         else void query.refetch();
         return;
       }
-      void mutation.run(id ? { kind: 'remove', id } : { kind: 'save', target }, announceChange);
+      void mutation.run(id ? { kind: 'remove', id, expectedNote: null } : { kind: 'save', target }, announceChange);
     },
   };
+}
+
+// Keep the owner's private value out of menu labels, state probes, query keys and the shared cache.
+function RemovalReview({
+  reader,
+  target,
+  id,
+  source,
+  audience,
+  canRead,
+  disabled,
+  current,
+  close,
+  confirm,
+}: {
+  reader: FavoritesReader;
+  target: CollectionTarget;
+  id: string;
+  source: string | undefined;
+  audience: RecordAudience | undefined;
+  canRead: boolean;
+  disabled: boolean;
+  current: () => boolean;
+  close: () => void;
+  confirm: (note: string | null) => void;
+}) {
+  const [review, setReview] = useState<Pick<FavoriteEntry, 'note' | 'audience'> | 'loading' | 'failed' | 'missing'>();
+  const request = useRef<AbortController | null>(null);
+  const note = useRef<HTMLDivElement>(null);
+  const reload = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (typeof review === 'object') note.current?.focus();
+    if (review === 'failed') reload.current?.focus();
+  }, [review]);
+  async function load() {
+    if (!canRead || disabled || request.current || !current() || !reader.current()) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setReview('loading');
+    try {
+      const result = await readCurrentFavorites(
+        reader,
+        { subject: reader.subject, kind: 'review', id },
+        controller.signal,
+      );
+      if (controller.signal.aborted || !current() || !reader.current()) return;
+      if (result.kind !== 'list') {
+        setReview(result.kind === 'unavailable' ? 'failed' : 'missing');
+        return;
+      }
+      const entry = result.page.entries[0];
+      setReview(
+        entry?.id === id && entry.target && sameResource(entry.target, target)
+          ? { note: entry.note, audience: entry.audience }
+          : 'missing',
+      );
+    } catch {
+      if (!controller.signal.aborted && current() && reader.current()) setReview('failed');
+    } finally {
+      request.current = null;
+    }
+  }
+  const observation = typeof review === 'object' ? review : undefined;
+  const missing = !canRead || review === 'missing';
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <AlertDialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
+        <AlertDialogHeader className="min-w-0">
+          <AlertDialogTitle>{observation ? m.rw_personal_confirm() : m.favorites_unsave_link()}</AlertDialogTitle>
+          <AlertDialogDescription className="min-w-0 wrap-anywhere">
+            {source && <bdi className="mb-2 line-clamp-3 text-foreground">{source}</bdi>}
+            <span className="mb-1 block font-medium text-foreground">
+              {destination(observation?.audience ?? audience)}
+            </span>
+            <span role="status">
+              {missing
+                ? m.favorites_review_unavailable()
+                : review === 'failed'
+                  ? m.favorites_action_failed()
+                  : review === 'loading'
+                    ? m.candidate_loading()
+                    : observation
+                      ? observation.note === null
+                        ? m.favorites_remove_only()
+                        : m.rw_personal_remove_note()
+                      : m.favorites_removal_conflict()}
+            </span>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {observation && (
+          <div
+            ref={note}
+            tabIndex={0}
+            className="max-h-[35dvh] min-w-0 space-y-1 overflow-auto rounded-xl bg-muted p-3 text-sm focus-visible:outline"
+          >
+            <p className="font-medium">{m.favorites_private_note()}</p>
+            <p dir="auto" className="wrap-anywhere whitespace-pre-wrap">
+              {observation.note ?? m.favorites_note_cleared()}
+            </p>
+          </div>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel className="ui-control">{m.action_cancel()}</AlertDialogCancel>
+          {observation ? (
+            <AlertDialogAction
+              className="ui-control"
+              variant="destructive"
+              disabled={disabled}
+              onClick={() => {
+                if (current() && reader.current()) confirm(observation.note);
+              }}
+            >
+              {m.favorites_remove()}
+            </AlertDialogAction>
+          ) : (
+            !missing && (
+              <AlertDialogAction
+                ref={reload}
+                className="ui-control"
+                disabled={disabled || review === 'loading'}
+                onClick={() => void load()}
+              >
+                {m.favorites_reload_note()}
+              </AlertDialogAction>
+            )
+          )}
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 }

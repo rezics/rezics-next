@@ -46,6 +46,7 @@ export function FavoritesList({
   recovery,
   refresh,
   noteConflict,
+  removalConflict,
   moves,
   initialFilters,
   returnEntry,
@@ -70,6 +71,7 @@ export function FavoritesList({
   linkVisit?: (() => boolean) | undefined;
   recovery?: ReactNode;
   refresh?: () => void;
+  removalConflict?: string | undefined;
   noteConflict?: { id: string; phase: 'reload' | 'compare' } | null;
   moves?:
     | {
@@ -465,6 +467,7 @@ export function FavoritesList({
                 rowRef={returnEntry === entry.id ? row : undefined}
                 onVisit={(event) => onVisit?.(event, entry.id, filters)}
                 draft={editor === entry.id ? (draft?.text ?? entry.note ?? '') : null}
+                reloadRemoval={removalConflict === entry.id ? refresh : undefined}
                 reloadNote={noteConflict?.id === entry.id && noteConflict.phase === 'reload' ? refresh : undefined}
                 changed={
                   (noteConflict?.id === entry.id && noteConflict.phase === 'compare') ||
@@ -600,6 +603,7 @@ function FavoriteRow({
   draft,
   changed,
   reloadNote,
+  reloadRemoval,
   onEdit,
   entry,
   identity,
@@ -620,6 +624,7 @@ function FavoriteRow({
   onVisit: (event: MouseEvent<HTMLAnchorElement>) => void;
   draft: string | null;
   changed: boolean;
+  reloadRemoval: (() => void) | undefined;
   reloadNote: (() => void) | undefined;
   onEdit: (text: string | null) => void;
   entry: FavoriteEntry;
@@ -636,7 +641,10 @@ function FavoriteRow({
     getLocale(),
     manual ? { dateStyle: 'medium', timeZone: 'UTC' } : { timeStyle: 'short', timeZone: 'UTC' },
   );
-  const [removing, setRemoving] = useState(false);
+  const [marked, setMarked] = useState<FavoriteEntry>();
+  const removing = marked === entry && !reloadRemoval;
+  const review = useRef<HTMLButtonElement>(null);
+  const returningFromReview = useRef(false);
   const remove = useRef<HTMLButtonElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
   const open = canUpdate && draft !== null;
@@ -682,8 +690,16 @@ function FavoriteRow({
   }
   // A changed note or a withdrawn source needs a fresh removal choice.
   useLayoutEffect(() => {
-    setRemoving(false);
-  }, [canRemove, entry, showing]);
+    setMarked(undefined);
+  }, [canRemove, entry, showing, !!reloadRemoval]);
+  useEffect(() => {
+    if (busy || !showing || open) return;
+    if (document.activeElement === document.body) {
+      if (reloadRemoval) review.current?.focus();
+      else if (returningFromReview.current) remove.current?.focus();
+    }
+    returningFromReview.current = false;
+  }, [busy, showing, open, !!reloadRemoval]);
   const target = entry.target;
   const { label } = identity;
   const audience = audienceLabel(entry.audience);
@@ -786,7 +802,7 @@ function FavoriteRow({
           onOpenChange={(next) => {
             if (open && draft !== (entry.note ?? '')) return;
             revealEditor.current = next;
-            if (next) setRemoving(false);
+            if (next) setMarked(undefined);
             onEdit(next ? (entry.note ?? '') : null);
           }}
         >
@@ -829,7 +845,7 @@ function FavoriteRow({
                 {m.favorites_move_first()}
               </Button>
             ) : null}
-            {canRemove ? (
+            {canRemove && !reloadRemoval ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -839,12 +855,34 @@ function FavoriteRow({
                 title={m.favorites_remove()}
                 ref={remove}
                 aria-expanded={removing}
-                onClick={() => setRemoving(!removing)}
+                onClick={() => setMarked(removing ? undefined : entry)}
               >
                 {m.favorites_remove()}
               </Button>
             ) : null}
           </div>
+          {reloadRemoval && canRemove && (
+            <div className="flex flex-wrap items-center gap-2 ps-2 text-sm">
+              <p role="alert" id={removalId}>
+                {m.favorites_removal_conflict()}
+              </p>
+              <Button
+                type="button"
+                ref={review}
+                variant="outline"
+                size="sm"
+                className="ui-control-sm"
+                aria-describedby={removalId}
+                disabled={busy}
+                onClick={() => {
+                  returningFromReview.current = true;
+                  reloadRemoval();
+                }}
+              >
+                {m.favorites_reload_note()}
+              </Button>
+            </div>
+          )}
           {removing && canRemove && (
             <div className="flex flex-wrap items-center gap-2 ps-2 text-sm">
               <p role="status" id={removalId}>
@@ -853,7 +891,7 @@ function FavoriteRow({
                     <SaveDetails identity={identity} />
                   </span>
                 )}
-                {m.rw_personal_remove_note()}
+                {marked.note === null ? m.favorites_remove_only() : m.rw_personal_remove_note()}
               </p>
               <Button
                 type="button"
@@ -862,7 +900,7 @@ function FavoriteRow({
                 className="ui-control-sm"
                 disabled={busy}
                 onClick={() => {
-                  setRemoving(false);
+                  setMarked(undefined);
                   remove.current?.focus();
                 }}
               >
@@ -875,7 +913,7 @@ function FavoriteRow({
                 aria-describedby={removalId}
                 className="ui-control-sm"
                 disabled={busy}
-                onClick={() => onCommand({ kind: 'remove', id: entry.id, removeNote: true })}
+                onClick={() => onCommand({ kind: 'remove', id: marked.id, expectedNote: marked.note })}
               >
                 {m.rw_personal_confirm()}
               </Button>

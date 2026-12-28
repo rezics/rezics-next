@@ -17,6 +17,7 @@ export const favoriteNoteLimit = 1_000;
 export type FavoriteListRead = { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
 export type FavoriteRead =
   | FavoriteListRead
+  | { subject: string; kind: 'review'; id: string }
   | {
       subject: string;
       kind: 'states';
@@ -28,7 +29,7 @@ export type FavoriteCommand =
   | { kind: 'annotate'; id: string; note: string | null; expectedNote: string | null }
   | { kind: 'visibility'; id: string; audience: 'public' | 'private' }
   | { kind: 'move'; id: string }
-  | { kind: 'remove'; id: string; removeNote?: true };
+  | { kind: 'remove'; id: string; expectedNote: string | null };
 export type FavoriteWrite = FavoriteCommand & {
   subject: string;
   csrfFingerprint: string;
@@ -75,6 +76,7 @@ export function parseFavoriteSort(value: unknown): FavoriteSort {
 export function validateFavoriteRead(value: unknown): FavoriteRead {
   const input = object(value);
   const subject = string(input.subject, 256);
+  if (input.kind === 'review') return { subject, kind: 'review', id: id(input.id) };
   if (input.kind === 'list')
     return {
       subject,
@@ -105,12 +107,12 @@ export function validateFavoriteWrite(value: unknown): FavoriteWrite {
   if (input.kind === 'visibility' && (audience === 'public' || audience === 'private'))
     return { ...owner, kind: 'visibility', id: id(input.id), audience };
   if (input.kind === 'move' && ('expectedNote' in input || 'note' in input)) throw new Error('Invalid favorite move');
-  if (input.kind === 'remove')
+  if (input.kind === 'remove' && isFavoriteNote(input.expectedNote) && !('removeNote' in input))
     return {
       ...owner,
       kind: 'remove',
       id: id(input.id),
-      ...(input.removeNote === true ? { removeNote: true as const } : {}),
+      expectedNote: input.expectedNote,
     };
   if (input.kind === 'move') return { ...owner, kind: input.kind, id: id(input.id) };
   if (input.kind === 'annotate' && isFavoriteNote(input.note) && isFavoriteNote(input.expectedNote))
