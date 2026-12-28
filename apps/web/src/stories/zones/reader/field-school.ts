@@ -21,6 +21,17 @@ export const pages = [
   ['west/return', 'Island ferry', 'Collect your bicycle at the red boathouse on the western quay.'],
 ] as const;
 
+// Several instructions under one linkable heading, including a fallback translation.
+const directions = [
+  'Use the north gate before nine. The garden crew keeps that gate unlocked until the first cart arrives. Families who arrive later should wait at the shelter. The side gate opens only for school groups.',
+  'The train from the capital stops at the harbour station. Walk past the ticket office, turn left beside the museum and follow the wall. The east gate has steps. If you have a pushchair, follow the painted birds to the level entrance.',
+  'Keep your receipt for the crossing. If the weather turns, listen for the bell and return to the shelter.',
+  'At low tide the path along the wall is closed. Follow the wooden signs to the rose garden and continue past the benches. Turn right at the fountain. From the café, 🧑🏽‍🦽‍➡️ follow the blue   gate signs past the orchard. After sunset ring twice at the WEST GATE for the last boat.',
+  {
+    ja: '潮が満ちたら西門から入ってください。西門の先で船に乗ります。',
+  },
+];
+
 export function fieldSchool(mode: 'complete' | 'retry' | 'changed' | 'unlisted' | 'removed' | 'interrupted') {
   return zoneReadVisit(id, (target, index) => {
     if (!('route' in target)) return;
@@ -61,6 +72,12 @@ export function fieldSchool(mode: 'complete' | 'retry' | 'changed' | 'unlisted' 
                     ]
                   : []),
                 { type: 'Text', props: { id: 'body', text } },
+                ...(route === 'west/return'
+                  ? directions.map((text, index) => ({
+                      type: 'Text',
+                      props: { id: 'directions-' + index, text },
+                    }))
+                  : []),
               ],
             },
     });
