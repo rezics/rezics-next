@@ -220,6 +220,46 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               };
             };
           };
+          "sync": {
+            ":area": {
+              "get": { // application_data.sync_read
+                body: unknown;
+                headers: unknown;
+                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; };
+                query: { cursor?: string; };
+                response: {
+                  200: { items: { id: string; revision: number; value: string | null; }[]; cursor: string; hasMore: boolean; generation: number; writable: boolean; };
+                  400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                  401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                  403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
+                  409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'>;
+                  500: ProblemDocument<'internal_error'>;
+                  503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+                };
+                error: never;
+              };
+              "put": { // application_data.sync_write
+                body: { operation: 'save'; generation: number; changes: { id: string; expectedRevision: number; value: string | null; }[]; } | { operation: 'clear'; cursor: string; };
+                headers: { "idempotency-key": string; };
+                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; };
+                query: unknown;
+                response: {
+                  200: { generation: number; };
+                  400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                  401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                  403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
+                  409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'>;
+                  410: ProblemDocument<'command_result_erased'>;
+                  413: ProblemDocument<'content_too_large'>;
+                  422: ProblemDocument<'idempotency_conflict'>;
+                  429: ProblemDocument<'rate_limited'>;
+                  500: ProblemDocument<'internal_error'>;
+                  503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+                };
+                error: never;
+              };
+            };
+          };
         };
         "benchmarks": {
           "post": { // benchmark.change

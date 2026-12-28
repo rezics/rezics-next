@@ -38568,6 +38568,361 @@
         }
       }
     },
+    "/v1/accounts/{accountId}/application-data/sync/{area}": {
+      "get": {
+        "operationId": "application_data.sync_read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "enum": [
+                "reading-orders",
+                "chapter-marks",
+                "study",
+                "passage-notes",
+                "comparison-notes",
+                "research-projects",
+                "issue-marks",
+                "shortcuts",
+                "rank-boards",
+                "reading-plans",
+                "passage-bookmarks",
+                "issue-stars",
+                "benchmarks",
+                "ending-guides"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "generation": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "pattern": "^[A-Za-z0-9_-]{1,96}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "value": {
+                            "maxLength": 1048576,
+                            "minLength": 2,
+                            "nullable": true,
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "~elyTyp": 7
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "revision",
+                          "value"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 32,
+                      "type": "array"
+                    },
+                    "writable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "cursor",
+                    "hasMore",
+                    "generation",
+                    "writable"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_472375e58092df23"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_fb06f63a76570c37"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_3a825cefb762f6d0"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "app_data:read",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "gate:application_data",
+        "x-private-response": true
+      },
+      "put": {
+        "operationId": "application_data.sync_write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "area",
+            "required": true,
+            "schema": {
+              "enum": [
+                "reading-orders",
+                "chapter-marks",
+                "study",
+                "passage-notes",
+                "comparison-notes",
+                "research-projects",
+                "issue-marks",
+                "shortcuts",
+                "rank-boards",
+                "reading-plans",
+                "passage-bookmarks",
+                "issue-stars",
+                "benchmarks",
+                "ending-guides"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 1024,
+              "minLength": 3,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "changes": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "expectedRevision": {
+                              "maximum": 2147483646,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "id": {
+                              "pattern": "^[A-Za-z0-9_-]{1,96}$",
+                              "type": "string"
+                            },
+                            "value": {
+                              "maxLength": 1048576,
+                              "minLength": 2,
+                              "nullable": true,
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "~elyTyp": 7
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "expectedRevision",
+                            "value"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 16,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "generation": {
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "operation": {
+                        "const": "save",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operation",
+                      "generation",
+                      "changes"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "cursor": {
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "operation": {
+                        "const": "clear",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operation",
+                      "cursor"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "generation": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "generation"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_472375e58092df23"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_fb06f63a76570c37"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_035f2ea2f990a3f5"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_11034a6654a24659"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "app_data:write",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 2105344,
+        "x-exposure": "gate:application_data",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
     "/v1/accounts/{accountId}/benchmarks": {
       "post": {
         "operationId": "benchmark.change",
