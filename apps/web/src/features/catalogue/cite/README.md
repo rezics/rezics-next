@@ -98,6 +98,11 @@ if (result.state === 'ready') {
 Render `parts.before`, italic `parts.title` and `parts.after` as text nodes
 when rich text is available. Ask the writer to verify the printing, title,
 credits and earlier use. Set `full: true` for a fresh first mention.
+To cite the same passage again, keep its index and set `priorFullNote: true`
+only when the writer confirms an earlier full citation of this edition.
+The first eligible position otherwise defaults to full. The result's
+`repeated` describes earlier eligible positions in the list, while `short`
+identifies the actual form. Ambiguity and `full: true` take precedence.
 A short form with `needsShortAuthor` requires the writer's `shortAuthor`.
 An empty required field gives `incomplete`. An unrelated short byline gives
 `name`. A conflicting short title gives `collision`. Ask the writer to
@@ -108,7 +113,8 @@ The optional fourth argument is a map from exact Subject ID to
 explicit review of a successful note, record `title` in the matching
 `full` or `short` entry. Include `shortAuthor: note.who` for a short
 note with `needsShortAuthor`. Clear by deleting the corresponding form.
-Discard local options on every passage or form switch. Discard the entire
-map on exit, expiry, selection change or recheck, even for unchanged IDs.
+Keep drafts separate by form and discard both on passage change. Discard
+the entire map on exit, expiry, selection change or recheck, even for
+unchanged IDs.
 Never project a location into the book's page count or save preview edits
 as catalogue data.

@@ -361,9 +361,13 @@ instance, one or two authors, one publisher, a four-digit year and at most
 one translator or editor. Keep the role explicit. Accept a whole book, a
 positive page or two increasing page numbers up to six digits each.
 
-Use a full note at the first eligible occurrence of each ID. Suggest a
-short note only after that position. Keep a full note when another credited
-book has the same main title and matching or uncertain family names. Never
+Default to a full note at the first eligible occurrence of each ID.
+For a [later use of the same passage](../research/product-visits/samelocator.md),
+let the writer explicitly choose a short note after citing this edition
+in full. Keep the original ID, position and locator, even with one passage.
+Never infer document order from copying. Check rivals at every position.
+Keep a full note when another credited book has the same main title and
+matching or uncertain family names. Never
 split a display name to infer a surname. Check a supplied short byline
 against the credited names in order. Preserve structured family names,
 including particles. Check for conflicts with other reviewed titles too.
@@ -371,9 +375,10 @@ including particles. Check for conflicts with other reviewed titles too.
 [Reuse reviewed wording](../research/product-visits/repeatcite.md) only on
 explicit request. Within one checked preview, keep a full title and a
 separate short title and name per exact Subject ID. Apply and clear them
-independently. Leave other edits local to one note. Resolve form, credits,
-location and imprint anew at each position. Rechecking, changing the list,
-closing or expiry discards all wording. Keep it out of saved projects.
+independently. Keep separate drafts for the two forms until the writer
+changes passages. Resolve form, credits, location and imprint anew at each
+position. Rechecking, changing the list, closing or expiry discards all
+wording. Keep it out of saved projects.
 
 Scan at most twelve checked entries per preview. Bound the plain equivalent
 to 8 KiB and offer both text and HTML with only the title italicized. Never

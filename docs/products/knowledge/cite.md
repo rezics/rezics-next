@@ -76,7 +76,8 @@ citations.
 1. Add a location such as “ch. II, pp. 38–39” or “01:43”. The preview identifies
    it as yours. Leave the field empty to cite the whole entry.
 2. Choose **Add citation** or press Enter in the location field. Choose **Cite again**
-   to add another location in the same source. A list holds up to 12 citations.
+   to add another location in the same source. To [cite the same page again](#cite-the-same-page-again),
+   use the passage already in the list. A list holds up to 12 citations.
 3. Choose **Edit** to correct the location, or **Change source** to replace an
    edition. Edit or clear the old location, or choose **Use the same location**
    after checking the new copy. Save your changes. The arrows move
@@ -159,6 +160,27 @@ Use this for a single-volume book with one or two authors, one publisher,
 a year and at most one editor or translator. For a numbered or revised edition,
 electronic book, chapter, complex credits or a formatted bibliography, use a
 citation manager with your complete record.
+
+### Cite the same page again
+
+Suppose you already gave a full note for page 10 of a paperback. Several
+notes later you quote that page again. Keep a single passage in Cite.
+
+1. Choose **Check & export** → **Chicago** and select the original page 10.
+   Check the edition. A hardback can have the same ISBN and different pages.
+2. Choose **Use short note** only if this edition already has a full note
+   in your document. Check the short title and name. Choose **Copy citation**
+   and paste the result into the new numbered note. For the paperback above,
+   the new note could read “Hayashi, *Atlas of Borrowed Days*, 10.”
+3. **Use full note** brings back the full title and publication details.
+   You can switch back and forth without losing corrections to either form
+   on this passage. If the edition would be unclear, keep the full note.
+
+The first passage defaults to a full note whenever you return from another
+passage or check the list again. Cite cannot tell what you pasted.
+**Cite again** in the list adds a different passage from the same source.
+If you tried to add the same page there, choose **Cancel** and select the
+existing passage in the export preview.
 
 ### Reuse a title and name across book notes
 
