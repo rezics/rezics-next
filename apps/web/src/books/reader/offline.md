@@ -63,7 +63,7 @@ chapter and publication. The exact address remains the sole selection and remova
 ## Review one removal
 
 The standalone library, chapter list and open offline chapter use the same
-[inline review](download-actions.tsx). **More actions → Remove download** opens it.
+[removal dialog](download-actions.tsx). **More actions → Remove download** opens it.
 Compare the selected publication and chapter titles, language, version and any
 distinguishing references with the current bounded [host list](download-host.ts).
 Start on **Cancel**. Cancel or Escape returns to the action before dispatch.

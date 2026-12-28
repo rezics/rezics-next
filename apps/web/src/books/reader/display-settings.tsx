@@ -132,7 +132,8 @@ export function BookDisplaySettings({
   selectLayout,
   tabError,
   locale,
-}: DisplayOwner & { locale: string }) {
+  groupName,
+}: DisplayOwner & { locale: string; groupName?: string }) {
   const options = { locale: locale as never };
   const index = bookTextSizes.indexOf(display.size as (typeof bookTextSizes)[number]);
   const group = <Key extends 'width' | 'face' | 'spacing' | 'punctuation' | 'lineSpacing' | 'paragraphSpacing'>(
@@ -160,7 +161,7 @@ export function BookDisplaySettings({
     </fieldset>
   );
   return (
-    <details data-slot="book-display-settings" className="group/appearance min-w-0 open:basis-full open:pb-3">
+    <details data-slot="book-display-settings" name={groupName} className="group/appearance min-w-0">
       <NativeDisclosureSummary
         title={m.book_reader_display_settings({}, options)}
         className="ui-control-sm flex min-w-8 w-fit items-center justify-center gap-2 px-2 text-sm font-medium no-underline hover:bg-muted"
@@ -169,7 +170,10 @@ export function BookDisplaySettings({
         <span>{m.book_reader_display_settings({}, options)}</span>
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/appearance:rotate-180" />
       </NativeDisclosureSummary>
-      <div className="grid min-w-0 gap-4 border-t px-2 pt-4 sm:grid-cols-2">
+      <div
+        data-reader-panel={groupName ? '' : undefined}
+        className="end-0 grid min-w-0 max-w-lg gap-4 border-t px-2 py-4 sm:grid-cols-2"
+      >
         <div className="min-w-0 space-y-2 sm:col-span-2">
           <div role="group" aria-label={m.book_reader_layout_tab({}, options)} className="flex flex-wrap gap-1">
             {[false, true].map((isSecond) => (

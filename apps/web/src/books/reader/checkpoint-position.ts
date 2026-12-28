@@ -7,6 +7,7 @@ import {
 } from '../../knowledge/quotation-location';
 import { checkpointBody, type CheckpointAddress, type CheckpointView } from './checkpoint-api';
 import { isVisibleChapterBlock, readChapterFindText } from './chapter-find-text';
+import { fitPassagePanel } from './chapter-find-position';
 import { offerQuotationDisclosure } from './quotation-disclosure';
 import { sameBookBody, type BookPage } from './source';
 
@@ -65,7 +66,8 @@ function checkpointInsets(viewport: Window, controls: HTMLElement | null) {
   const frame = controls?.closest<HTMLElement>('[data-slot="reading-position"]');
   const header = frame ? Number.parseFloat(viewport.getComputedStyle(frame).scrollMarginTop) || 0 : 0;
   const pinned =
-    frame?.dataset.pinned !== 'false' && (!frame || viewport.getComputedStyle(frame).position !== 'static');
+    frame?.dataset.pinned !== 'false' &&
+    (!frame || !['static', 'relative'].includes(viewport.getComputedStyle(frame).position));
   return { header, panel: frame ?? controls, pinned };
 }
 
@@ -95,7 +97,8 @@ function visibleAnchor(body: HTMLElement, anchor: HTMLElement | undefined): anch
 
 function revealReadingTop(viewport: Window, top: number, controls: HTMLElement | null) {
   const { header, panel, pinned } = checkpointInsets(viewport, controls);
-  const inset = header + (pinned ? (panel?.getBoundingClientRect().height ?? 0) : 0) + 16;
+  const bar = pinned ? (panel?.getBoundingClientRect().height ?? 0) : 0;
+  const inset = header + bar + fitPassagePanel(controls, top, pinned) + 16;
   viewport.scrollBy({ top: top - inset, behavior: 'instant' });
 }
 

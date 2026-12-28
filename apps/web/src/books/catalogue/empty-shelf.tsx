@@ -43,12 +43,12 @@ export function EmptyBookShelf({
         role="status"
         title={m.library_type_empty_title({ type: typeLabel })}
         actions={
-          <>
-            <Button aria-expanded={open} aria-controls={id} onClick={toggle}>
+          <div className="grid w-full min-w-0 grid-cols-1 justify-items-center gap-2">
+            <Button className="w-full" aria-expanded={open} aria-controls={id} onClick={toggle}>
               <Compass aria-hidden /> {m.books_discovery_find()}
             </Button>
             {children}
-          </>
+          </div>
         }
       />
       <div id={id} hidden={!open}>

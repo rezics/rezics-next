@@ -1,7 +1,17 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, BookOpen, Trash2 } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { revealReadingTool } from './reader-workspace';
 import type { Locale } from '../../paraglide/runtime.js';
 
 /** A tap beside Open must not immediately delete a named place. */
@@ -25,37 +35,16 @@ export function PassageBookmarkRow({
   elsewhere?: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const id = useId();
+  const cancel = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLLIElement>(null);
+  const afterRemove = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    const item = row.current;
-    const panel = item?.closest('details');
-    if (!item || !panel?.open || (!confirming && !saved)) return;
-    // Keep the named action in the panel without moving the underlying chapter.
-    const bar = panel.closest<HTMLElement>('[data-slot="reading-position"]');
-    if (bar) bar.scrollTop += Math.max(0, item.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom + 8);
-    if (!confirming) return;
-    const reset = () => setConfirming(false);
-    panel.addEventListener('toggle', reset);
-    return () => panel.removeEventListener('toggle', reset);
-  }, [confirming, saved]);
+    if (saved) revealReadingTool(row.current);
+  }, [saved]);
   const label = m.book_reader_bookmarks_remove({ name }, { locale });
-  function cancel() {
-    setConfirming(false);
-    trigger.current?.focus();
-  }
+
   return (
-    <li
-      ref={row}
-      className="min-w-0 py-0.5"
-      onKeyDown={(event) => {
-        if (confirming && event.key === 'Escape' && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          cancel();
-        }
-      }}
-    >
+    <li ref={row} className="min-w-0 py-0.5">
       {saved && (
         <p role="status" className="text-sm font-medium wrap-anywhere">
           {m.book_reader_bookmark_saved({ name }, { locale })}
@@ -80,43 +69,56 @@ export function PassageBookmarkRow({
             <span className="text-xs text-muted-foreground">{m.book_reader_quotation_retained({}, { locale })}</span>
           )}
         </Button>
-        <Button
-          ref={trigger}
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="ui-touch-target shrink-0 text-muted-foreground"
-          aria-label={label}
-          aria-expanded={confirming}
-          disabled={busy}
-          onClick={() => setConfirming(!confirming)}
+        <AlertDialog
+          open={confirming}
+          onOpenChange={(open) => {
+            if (open) afterRemove.current = null;
+            setConfirming(open);
+          }}
         >
-          <Trash2 aria-hidden="true" className="size-4" />
-        </Button>
-      </div>
-      {confirming && (
-        <div role="group" aria-labelledby={id} className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 ps-2">
-          <span id={id} className="min-w-0 grow basis-full wrap-anywhere sm:basis-auto">
-            {label}
-          </span>
-          <Button type="button" size="sm" variant="ghost" className="ui-control-sm" disabled={busy} onClick={cancel}>
-            {m.action_cancel({}, { locale })}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="destructive"
-            className="ui-control-sm"
-            disabled={busy}
-            onClick={(event) => {
-              if (event.detail === 0) trigger.current?.closest('details')?.querySelector('summary')?.focus();
-              remove();
+          <AlertDialogTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="ui-touch-target shrink-0 text-muted-foreground"
+                aria-label={label}
+                disabled={busy}
+              />
+            }
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+          </AlertDialogTrigger>
+          <AlertDialogContent
+            className="max-h-[85dvh] overflow-y-auto"
+            initialFocus={cancel}
+            finalFocus={() => {
+              revealReadingTool(afterRemove.current);
+              return afterRemove.current ?? true;
             }}
           >
-            {m.library_remove({}, { locale })}
-          </Button>
-        </div>
-      )}
+            <AlertDialogTitle className="wrap-anywhere">{label}</AlertDialogTitle>
+            <AlertDialogFooter>
+              <AlertDialogCancel ref={cancel} className="ui-control">
+                {m.action_cancel({}, { locale })}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                className="ui-control"
+                disabled={busy}
+                onClick={() => {
+                  afterRemove.current = row.current?.closest('details')?.querySelector('summary') ?? null;
+                  setConfirming(false);
+                  remove();
+                }}
+              >
+                {m.library_remove({}, { locale })}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
     </li>
   );
 }

@@ -936,7 +936,7 @@ function BookReaderView({
                   key={JSON.stringify(page.address)}
                   data-slot="chapter-outline"
                   name={headingId}
-                  className="group/outline @container/outline min-w-11 flex-1 open:basis-full"
+                  className="group/outline @container/outline min-w-11 flex-1"
                 >
                   <ChapterOutlineSummary
                     heading={heading}
@@ -944,7 +944,7 @@ function BookReaderView({
                     work={page.publicationTitle}
                     chapter={title}
                   />
-                  <div className="mx-auto max-w-2xl border-t py-2 text-foreground">
+                  <div data-reader-panel="" className="start-0 max-w-2xl px-3 py-2">
                     <p className="flex flex-wrap items-baseline gap-x-2 px-2 pt-1 text-sm empty:hidden">
                       {page.publicationTitle !== title && <bdi className="font-medium">{page.publicationTitle}</bdi>}
                       {chapterLanguage && <bdi className="text-muted-foreground">{chapterLanguage}</bdi>}
@@ -966,12 +966,19 @@ function BookReaderView({
                 key={`tools-${JSON.stringify(page.address)}`}
                 data-slot="chapter-tools"
                 name={headingId}
-                className="group/tools min-w-0 open:basis-full"
+                className="group/tools min-w-0"
                 onToggle={(event) => {
                   const tools = event.currentTarget;
                   if (event.target !== tools || tools.open) return;
+                  const panel = tools.querySelector<HTMLElement>('[data-reader-panel]');
+                  if (panel) {
+                    panel.style.removeProperty('--passage-space');
+                    panel.scrollTop = 0;
+                  }
                   // Closing Tools also cancels pending bookmark navigation. Keep forms mounted.
-                  for (const child of tools.querySelectorAll<HTMLDetailsElement>(':scope > div > details[open]'))
+                  for (const child of tools.querySelectorAll<HTMLDetailsElement>(
+                    ':scope > div > details[open], [data-slot="downloaded-chapters"][open]',
+                  ))
                     child.open = false;
                 }}
               >
@@ -980,15 +987,22 @@ function BookReaderView({
                     if (renderBookmarks && !event.currentTarget.parentElement?.hasAttribute('open'))
                       checkpointPosition.beforeTools(event.currentTarget);
                   }}
-                  className="ui-control-sm ms-auto flex w-fit min-w-11 justify-center items-center gap-2 rounded-md bg-background px-2 text-sm font-medium hover:bg-muted group-open/tools:sticky group-open/tools:top-0 group-open/tools:z-10"
+                  className="ui-control-sm ms-auto flex w-fit min-w-11 justify-center items-center gap-2 rounded-md bg-background px-2 text-sm font-medium hover:bg-muted group-open/tools:bg-muted group-open/tools:text-foreground"
                 >
                   <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0 group-open/tools:hidden" />
                   <X aria-hidden="true" className="hidden size-4 shrink-0 group-open/tools:block" />
-                  <span className="sr-only sm:not-sr-only group-open/tools:not-sr-only">
-                    {m.book_reader_tools({}, options)}
-                  </span>
+                  <span className="sr-only sm:not-sr-only">{m.book_reader_tools({}, options)}</span>
                 </NativeDisclosureSummary>
-                <div className="mx-auto flex min-w-0 max-w-3xl flex-wrap items-center gap-1 border-t py-1 text-foreground">
+                <div
+                  data-reader-panel=""
+                  className="end-0 grid max-w-lg grid-cols-1 divide-y divide-border/60 px-2 py-1"
+                  onToggle={(event) => {
+                    const panel = event.currentTarget;
+                    const section = event.target;
+                    if (!(section instanceof HTMLDetailsElement) || section.parentElement !== panel) return;
+                    panel.style.removeProperty('--passage-space');
+                  }}
+                >
                   <BookDisplaySettings {...display} locale={locale} />
                   {!offline && languageSource && (
                     <BookLanguageControls
@@ -1278,15 +1292,13 @@ function ChapterOutlineSummary({
   return (
     <NativeDisclosureSummary
       title={label}
-      className="ui-control-sm flex w-fit max-w-full min-w-11 items-center justify-center gap-1 rounded-md text-start text-sm font-medium hover:bg-muted @min-[7rem]/outline:gap-2 @min-[7rem]/outline:px-2 group-open/outline:sticky group-open/outline:top-0 group-open/outline:z-10 bg-background"
+      className="ui-control-sm flex w-fit max-w-full min-w-11 items-center justify-center gap-1 rounded-md text-start text-sm font-medium hover:bg-muted @min-[7rem]/outline:gap-2 @min-[7rem]/outline:px-2 group-open/outline:bg-muted group-open/outline:text-foreground"
     >
       <BookOpen aria-hidden="true" className="size-[1.125rem] shrink-0 group-open/outline:hidden" />
-      <X aria-hidden="true" className="hidden size-4 shrink-0 group-open/outline:block" />
-      <span className={cn('sr-only group-open/outline:not-sr-only', !pastHeading && '@min-[7rem]/outline:not-sr-only')}>
-        {label}
-      </span>
+      <X aria-hidden="true" className="hidden size-[1.125rem] shrink-0 group-open/outline:block" />
+      <span className={cn('sr-only', !pastHeading && '@min-[7rem]/outline:not-sr-only')}>{label}</span>
       {pastHeading && (
-        <span className="hidden min-w-0 text-xs @min-[5rem]/outline:grid @min-[10rem]/outline:text-sm group-open/outline:hidden">
+        <span className="hidden min-w-0 text-xs @min-[5rem]/outline:grid @min-[10rem]/outline:text-sm">
           {work !== chapter && (
             <bdi className="hidden truncate text-xs font-normal @min-[10rem]/outline:block">{work}</bdi>
           )}
@@ -1324,12 +1336,16 @@ function ChapterTrail({
       </li>
     ));
   return (
-    <nav aria-label={label} className="-mx-1 min-w-0" onKeyDown={dismissReadingDisclosure}>
+    <nav aria-label={label} className="relative -mx-1 min-w-0" onKeyDown={dismissReadingDisclosure}>
       <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-sm">
         <li className="min-w-0 max-w-full">{rootLink}</li>
         {compact ? (
-          <li className="min-w-0 max-w-full has-[details[open]]:basis-full">
-            <details>
+          <li className="min-w-0 max-w-full">
+            <details
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }}
+            >
               <NativeDisclosureSummary
                 className="ui-control-sm flex min-w-8 w-fit items-center justify-center text-muted-foreground hover:bg-muted"
                 title={fullPath}
@@ -1337,7 +1353,9 @@ function ChapterTrail({
                 <Ellipsis aria-hidden="true" className="size-4" />
                 <span className="sr-only">{fullPath}</span>
               </NativeDisclosureSummary>
-              <ol className="ms-2 grid min-w-0 grid-cols-1 border-s ps-2">{trail(ancestors.slice(0, -1))}</ol>
+              <ol className="absolute start-0 z-10 grid max-h-[40dvh] w-full max-w-sm grid-cols-1 overflow-y-auto overscroll-contain rounded-lg border bg-popover p-2 text-popover-foreground shadow-lg">
+                {trail(ancestors.slice(0, -1))}
+              </ol>
             </details>
           </li>
         ) : null}
@@ -1443,13 +1461,11 @@ function PublicationChoices({ label, children }: { label: string; children: Reac
   return (
     <NativeDisclosure
       label={label}
-      className="open:basis-full"
+      className="w-full"
       onKeyDown={dismissReadingDisclosure}
       onToggle={(event) => setExpanded(event.currentTarget.open)}
     >
-      {expanded ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-start">{children}</div>
-      ) : null}
+      {expanded ? <div className="grid min-w-0 grid-cols-1 gap-1 text-start">{children}</div> : null}
     </NativeDisclosure>
   );
 }

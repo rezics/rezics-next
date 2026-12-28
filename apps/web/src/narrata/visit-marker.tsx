@@ -1,9 +1,10 @@
 import { saveLimits } from '@rezics/narrata';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
 import { Bookmark, Pencil } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { narrataReaderCopy } from './reader-copy';
 import type { GamebookSession, Reading } from './session';
@@ -32,19 +33,8 @@ export function VisitMarker({
   const [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const form = useId();
   const open = draft !== undefined;
-  const restoreFocus = useRef(false);
   const [saved, setSaved] = useState(false);
-  useLayoutEffect(() => {
-    if (open) {
-      input.current?.focus();
-      restoreFocus.current = true;
-    } else if (restoreFocus.current && !disabled) {
-      button.current?.focus();
-      restoreFocus.current = false;
-    }
-  }, [open, disabled]);
   const close = () => {
     setDraft(undefined);
     setFailed(false);
@@ -53,10 +43,7 @@ export function VisitMarker({
     if (disabled) return;
     setFailed(false);
     if (await session.rename(step, name)) {
-      if (name === null && onRemoved) {
-        restoreFocus.current = false;
-        onRemoved();
-      }
+      if (name === null && onRemoved) requestAnimationFrame(onRemoved);
       setSaved(name !== null);
       close();
     } else setFailed(true);
@@ -80,11 +67,10 @@ export function VisitMarker({
         title={namedAction}
         aria-label={namedAction}
         aria-expanded={open}
-        aria-controls={open ? form : undefined}
+        aria-haspopup="dialog"
         onClick={() => {
           setSaved(false);
-          if (open) close();
-          else setDraft(marker?.name ?? '');
+          setDraft(marker?.name ?? '');
         }}
       >
         {ending && !compact && marker?.name ? (
@@ -97,54 +83,54 @@ export function VisitMarker({
       <span className="sr-only" role="status">
         {saved && copy.markSaved}
       </span>
-      {open && (
-        <form
-          id={form}
-          className="grid min-w-0 basis-full grid-cols-1 gap-2 px-1 py-3 text-sm"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save(draft.trim());
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
+        }}
+      >
+        <DialogContent className="max-h-[85dvh] overflow-y-auto wrap-anywhere" initialFocus={input} finalFocus={button}>
+          <DialogTitle className="pe-8">{namedAction}</DialogTitle>
+          <form
+            className="grid min-w-0 grid-cols-1 gap-3"
+            onSubmit={(event) => {
               event.preventDefault();
-              event.stopPropagation();
-              close();
-            }
-          }}
-        >
-          <label className="grid min-w-0 gap-1">
-            {copy.visitName}
-            <Input
-              ref={input}
-              maxLength={saveLimits.name}
-              value={draft}
-              disabled={disabled}
-              onChange={(event) => setDraft(event.currentTarget.value)}
-            />
-          </label>
-          {failed && <p role="alert">{copy.markFailed}</p>}
-          <div className="flex flex-wrap items-center gap-1">
-            <Button type="submit" className="ui-control" disabled={disabled}>
-              {m.favorites_save({}, { locale })}
-            </Button>
-            <Button type="button" variant="ghost" className="ui-control" onClick={close}>
-              {m.action_cancel({}, { locale })}
-            </Button>
-            {marker && (
-              <Button
-                type="button"
-                variant="link"
-                className="ui-control ms-auto h-auto whitespace-normal text-muted-foreground"
+              if (draft !== undefined) void save(draft.trim());
+            }}
+          >
+            <label className="grid min-w-0 gap-1">
+              {copy.visitName}
+              <Input
+                ref={input}
+                maxLength={saveLimits.name}
+                value={draft ?? ''}
                 disabled={disabled}
-                onClick={() => void save(null)}
-              >
-                {copy.removeMark}
+                onChange={(event) => setDraft(event.currentTarget.value)}
+              />
+            </label>
+            {failed && <p role="alert">{copy.markFailed}</p>}
+            <div className="flex flex-wrap items-center gap-1">
+              <Button type="submit" className="ui-control" disabled={disabled}>
+                {m.favorites_save({}, { locale })}
               </Button>
-            )}
-          </div>
-        </form>
-      )}
+              <Button type="button" variant="ghost" className="ui-control" onClick={close}>
+                {m.action_cancel({}, { locale })}
+              </Button>
+              {marker && (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="ui-control ms-auto h-auto whitespace-normal text-muted-foreground"
+                  disabled={disabled}
+                  onClick={() => void save(null)}
+                >
+                  {copy.removeMark}
+                </Button>
+              )}
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import type { KeyboardEvent, ReactNode, Ref, SyntheticEvent } from 'react';
 
 type ReaderWorkspaceProps = {
   chapter: boolean;
@@ -31,6 +31,27 @@ export function dismissReadingDisclosure(event: KeyboardEvent<HTMLElement>) {
   panel.querySelector<HTMLElement>(':scope > summary')?.focus();
 }
 
+/** Leave portalled dialogs and the selected quotation under the control of their opener. */
+export function dismissOtherReadingPanel(event: SyntheticEvent<HTMLElement>) {
+  const root = event.currentTarget;
+  const target = event.target;
+  if (!(target instanceof Element) || !root.contains(target)) return;
+  if (event.type === 'focus' && target.hasAttribute('data-block-id')) return;
+  const panel = root.querySelector<HTMLDetailsElement>(':scope > [data-reading-bar] > details[open]');
+  if (panel && !panel.contains(target)) panel.open = false;
+}
+
+/** Fit the focused control or a new receipt inside Tools without scrolling the chapter. */
+export function revealReadingTool(element: HTMLElement | null) {
+  const panel = element?.closest<HTMLElement>('[data-reader-panel]');
+  if (!element || !panel || !element.closest('details')?.open) return;
+  const bounds = panel.getBoundingClientRect();
+  const row = element.getBoundingClientRect();
+  const above = row.top - bounds.top - 4;
+  const below = row.bottom - bounds.bottom + 8;
+  panel.scrollTop += Math.min(above, Math.max(0, below));
+}
+
 /** Wide media can use the full canvas while the controls keep a single measure. */
 export function ReaderWorkspace({
   chapter,
@@ -57,10 +78,11 @@ export function ReaderWorkspace({
     <div
       data-slot="reading-position"
       data-pinned={chapter}
+      data-reading-bar={chapter || undefined}
       onKeyDown={dismissReadingDisclosure}
       className={`mx-auto flex w-full min-w-0 flex-wrap items-center sm:gap-x-1 bg-background py-0.5 wrap-anywhere scroll-mt-[var(--shell-header-height,0px)] ${
         chapter
-          ? 'min-h-12 border-b border-border/60 text-muted-foreground max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] sticky top-[var(--shell-header-height,0px)] z-20 max-h-[42dvh] self-start overflow-y-auto overscroll-contain'
+          ? 'min-h-12 border-b border-border/60 text-muted-foreground max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] sticky top-[var(--shell-header-height,0px)] z-20 self-start'
           : 'max-w-3xl border-y'
       }`}
     >
@@ -75,6 +97,8 @@ export function ReaderWorkspace({
   return (
     <section
       ref={rootRef}
+      onClickCapture={chapter ? dismissOtherReadingPanel : undefined}
+      onFocusCapture={chapter ? dismissOtherReadingPanel : undefined}
       aria-labelledby={headingId}
       aria-busy={busy}
       className={`mx-auto w-full min-w-0 max-w-[68rem] gap-2 sm:gap-3 sm:px-5 ${chapter ? 'relative min-h-dvh flex flex-col px-5 pt-[env(safe-area-inset-top)] [--bottom-nav-height:0px] [--shell-header-height:0px]' : 'grid grid-cols-1 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:pt-5'}`}
@@ -108,7 +132,7 @@ export function ReaderWorkspace({
             <div
               className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed ${chapter ? 'justify-center' : ''}`}
             >
-              <p id={titleNoteId} className="text-muted-foreground">
+              <p id={titleNoteId} className={chapter ? 'w-full text-muted-foreground' : 'text-muted-foreground'}>
                 {titleNote}
               </p>
               {titleNoteAction}

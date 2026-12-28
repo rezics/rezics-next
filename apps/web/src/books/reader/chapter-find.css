@@ -14,24 +14,10 @@
   outline-color: var(--muted-foreground);
 }
 
-[data-slot='chapter-tools'] > div:has(> [data-find-open]) > :not([data-find-open]) {
-  display: none;
-}
-
-[data-find-open] > button {
-  display: none;
-}
-
 .chapter-find-results {
   max-block-size: clamp(6rem, 28dvh, 15rem);
 }
 
 .chapter-find-results button:focus-visible {
   outline-offset: -3px;
-}
-
-@media (height > 28rem) {
-  [data-slot='reading-position']:has([data-slot='chapter-tools'][open] [data-find-open]) {
-    max-block-size: 58dvh;
-  }
 }

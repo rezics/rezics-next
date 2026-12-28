@@ -70,7 +70,7 @@ export function ChapterFind({
     const tools = opener.current?.closest<HTMLDetailsElement>('[data-slot="chapter-tools"]');
     if (!tools) return;
     const summary = tools.querySelector('summary');
-    // Opening Tools already changes the width and height available for reading.
+    // Capture the reading line before Tools covers it.
     const capture = () => {
       if (!open && !tools.open && article.current && current())
         origin.current = rememberChapterLine(article.current, tools);
@@ -142,6 +142,7 @@ export function ChapterFind({
 
   function close(restore = false) {
     const tools = opener.current?.closest<HTMLDetailsElement>('[data-slot="chapter-tools"]');
+    opener.current?.closest<HTMLElement>('[data-reader-panel]')?.style.removeProperty('--passage-space');
     setOpen(false);
     setQuery('');
     setSelected(null);
@@ -192,14 +193,14 @@ export function ChapterFind({
           : m.reader_find_position({ position: position + 1, count }, options);
 
   return (
-    <div className={open ? 'w-full min-w-0' : 'min-w-0'} data-book-reader-tools data-find-open={open || undefined}>
+    <div className="min-w-0" data-book-reader-tools>
       <Button
         size="sm"
         ref={opener}
         type="button"
         variant="ghost"
         title={m.reader_find_open({}, options)}
-        className={`${control} min-w-8`}
+        className={`${control} w-full justify-start`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
@@ -211,6 +212,7 @@ export function ChapterFind({
       >
         <Search aria-hidden="true" className="size-4 shrink-0" />
         <span>{m.reader_find_open({}, options)}</span>
+        <ChevronDown aria-hidden className={open ? 'ms-auto rotate-180' : 'ms-auto'} />
       </Button>
       {open ? (
         <form
@@ -308,14 +310,14 @@ export function ChapterFind({
             {status}
           </span>
           {(status || visited) && (
-            <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
+            <div className="grid min-w-0 gap-1 text-sm">
               {count ? (
                 <Button
                   type="button"
                   ref={toggle}
                   variant="ghost"
                   size="sm"
-                  className={control}
+                  className={`${control} w-full justify-start`}
                   aria-expanded={expanded}
                   aria-controls={expanded ? listId : undefined}
                   onClick={() => (!expanded && position >= 0 ? browse(position) : setExpanded(!expanded))}

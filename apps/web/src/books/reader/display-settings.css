@@ -147,7 +147,9 @@
 
 @media (max-height: 28rem) {
   /* At high zoom, the pinned panels can otherwise occupy the remaining reading area. */
-  [data-slot='hosted-book-reader'] [data-slot='reading-position'],
+  [data-slot='hosted-book-reader'] [data-slot='reading-position'][data-pinned='true'] {
+    position: relative;
+  }
   [data-slot='reading-content'] > .book-reading-display ~ [data-book-reader-tools] {
     position: static;
     max-block-size: none;
@@ -163,23 +165,40 @@
   margin-inline-start: auto;
 }
 
-/* Expanded panels use the bar itself so anchor geometry includes the visible controls. */
-[data-slot='reading-position']:has(> details[open]) > :not(details[open]),
-[data-slot='chapter-tools'] > div:has(> [data-bookmarks][open]) > :not([data-bookmarks][open]) {
-  display: none;
+/* Anchor the two native disclosures to their shared bar. Only the panel scrolls. */
+[data-reading-bar] > details > [data-reader-panel] {
+  position: absolute;
+  inset-block-start: 100%;
+  inline-size: 100%;
+  max-block-size: min(
+    var(--passage-space, 100dvh),
+    var(--reader-limit, 58dvh),
+    calc(100dvh - 100% - 4rem - env(safe-area-inset-bottom))
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-lg);
 }
 
-@media (height > 28rem) {
-  [data-slot='reading-position']:has([data-bookmarks][open]),
-  [data-slot='reading-position']:has(
-    [data-slot='book-display-settings'][open] [data-display-sync] :is([aria-expanded='true'], [data-display-review])
-  ) {
-    max-height: 54dvh;
-  }
+/* Give the bookmark form room to load without scrolling its trigger away from the pointer. */
+[data-slot='chapter-tools'] > [data-reader-panel]:has(> [data-bookmarks][open]) {
+  --reader-limit: 70dvh;
+}
 
-  [data-slot='reading-position']:has(> [data-slot='chapter-outline'][open])[data-pinned='true'] {
-    max-height: 65dvh;
-  }
+/* These controls own a full row even before the reader expands them. */
+[data-slot='chapter-tools'] > [data-reader-panel] > details > summary {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+[data-slot='chapter-tools'] > [data-reader-panel] > details > summary > svg:last-child,
+[data-slot='chapter-tools'] [data-bookmarks] > summary::after {
+  margin-inline-start: auto;
 }
 
 .book-reading-display [data-slot='post-reading-controls'] {
@@ -213,26 +232,6 @@
 .book-reading-display .post-reading-document :is(h1, h2, h3, h4, h5, h6) {
   text-wrap: balance;
   font-weight: 600;
-}
-
-/* A scrolling list must pass behind the whole close row, including its unpainted side. */
-[data-slot='reading-position'] > details[open] > summary {
-  width: 100%;
-  justify-content: flex-start;
-  text-decoration: none;
-}
-
-[data-slot='reading-position'] > [data-slot='chapter-tools'][open] > summary {
-  justify-content: flex-end;
-}
-
-/* The bar clips its panels. Keep the entire focus outline inside each disclosure. */
-[data-slot='reading-position'] > details > summary:focus-visible {
-  outline-offset: -2px;
-}
-
-[data-slot='reading-position'] {
-  scroll-padding-block-start: 3rem;
 }
 
 @media (height > 28rem) {

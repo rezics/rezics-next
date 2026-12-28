@@ -153,7 +153,7 @@ function Choices({ rows, port, selection, intent }: Journey & { rows: ChoiceEvid
                 <Experience row={row} selection={selection} />
               </div>
             </div>
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
+            <div className="grid min-w-0 grid-cols-1 gap-1">
               <QueueAction
                 port={port}
                 subjectId={book.subjectId}
