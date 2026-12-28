@@ -1,5 +1,5 @@
 import { ViewMenu, shelfViewOptions, type ShelfView } from '@rezics/ui/view-menu';
-import { DocumentMenu } from '../document-menu';
+import { DocumentMenu } from '../../features/document-menu';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { useHydrated, useNavigate } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';

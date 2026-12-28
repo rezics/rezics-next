@@ -9,7 +9,7 @@ import {
 } from '../command/command.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import realmRows from '../content/community-presentation-realms.sql';
+import { readRealmPresentationHeads } from './active-realm-head.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { AccessCheck, AccessClient, Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
@@ -220,7 +220,7 @@ export async function listSubjectCommunityRealms(
     // Batch the same bounded candidate window. Only a matching, subsequently admitted
     // Realm head can disclose one of these addresses. The spare cursor key is never hydrated.
     const candidates = keys.slice(0, scan).map((id) => ({ id, route: routeOf(id) }));
-    const heads = candidates.length ? await realmRows.run(client, { keys: JSON.stringify(candidates) }) : [];
+    const heads = candidates.length ? await readRealmPresentationHeads(client, candidates) : [];
     const targets = heads.flatMap((row) => (row.address ? [{ realmId: row.realm_id, address: row.address }] : []));
     const active = await readActiveRealmAddressClaims(client, targets);
     const addresses = new Map(

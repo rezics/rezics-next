@@ -19,9 +19,9 @@ import {
 import { m } from '../../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
+import { useReviewMenuHost } from '../../threads/review-page';
 import { reviewFilterNavigation } from './followed-reviews';
 import { OverviewContext } from './overview-context';
-import { useReviewMenuHost } from './review-menu';
 import { ReviewIntroduction, ReviewRatings, type ReviewRatingSource, type ReviewSources } from './review-ratings';
 import type { CommunityRegion } from './subject-community';
 import { actionClass } from './subject-community-feed';

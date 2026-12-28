@@ -1,4 +1,4 @@
-import { DocumentMenu } from './document-menu';
+import { DocumentMenu } from '../features/document-menu';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
 import {

@@ -5,7 +5,7 @@ import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@
 import { ShelfTitleSearch } from './shelf-title-search';
 import { ResultEmptyState } from '../../search/result-empty-state';
 import { useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
-import { DocumentMenu } from '../document-menu';
+import { DocumentMenu } from '../../features/document-menu';
 import { Menu } from '@rezics/ui/menu';
 import { ActionBar, ListToolbar } from '@rezics/ui/toolbar';
 import { ManageRecordVisibility } from '../record-links';

@@ -4,7 +4,7 @@ import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import heads from '../content/community-presentation-realms.sql';
+import { readRealmPresentationHeads } from './active-realm-head.ts';
 import { discoveryDescription } from './contract/index.ts';
 import { prepareReadDecisions } from './domain-ports.ts';
 import { readActiveRealmAddressClaims, realmAddressPartition } from './realm-address.ts';
@@ -49,7 +49,7 @@ export async function prepareRealmLabels(deps: Dependencies, actor: Actor, deadl
     });
     const admitted = keys.filter(({ id }) => present.has(id) && decisionsById[id]?.allowed);
     if (!admitted.length) return new Map();
-    const rows = await heads.run(client, { keys: JSON.stringify(admitted) });
+    const rows = await readRealmPresentationHeads(client, admitted);
     const byId = new Map(rows.map((row) => [row.realm_id, row]));
     const addressed = rows.flatMap((row) => (row.address ? [{ realmId: row.realm_id, address: row.address }] : []));
     if (addressed.length)

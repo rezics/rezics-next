@@ -1,4 +1,4 @@
-import { DocumentMenu } from '../document-menu';
+import { DocumentMenu } from '../../features/document-menu';
 import { useHydrated } from '@tanstack/react-router';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';

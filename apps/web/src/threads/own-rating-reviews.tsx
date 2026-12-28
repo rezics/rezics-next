@@ -5,13 +5,12 @@ import { dismissMenuForNavigation, Menu } from '@rezics/ui/menu';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useReviewMenuHost } from '../features/pages/review-menu';
 import { m } from '../paraglide/messages.js';
 import { useSession } from '../session/query';
 import { threadLocation } from './thread-href';
 import { readOwnRatingReviews } from './review-vote-read';
 import { citationScore } from './review-rating-display';
-import { ReviewPageControls, useReviewPage } from './review-page';
+import { ReviewPageControls, useReviewMenuHost, useReviewPage } from './review-page';
 import type { OwnWorkReview } from './own-work-reviews';
 
 type Props = {

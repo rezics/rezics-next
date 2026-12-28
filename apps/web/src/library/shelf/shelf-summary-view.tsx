@@ -1,6 +1,6 @@
 import { Menu } from '@rezics/ui/menu';
 import { ChevronDownIcon, CheckIcon } from 'lucide-react';
-import { DocumentMenu } from '../document-menu';
+import { DocumentMenu } from '../../features/document-menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, locales } from '../../paraglide/runtime.js';
