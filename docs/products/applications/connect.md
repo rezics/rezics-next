@@ -27,17 +27,24 @@ Opening [Library](../personal/library.md) or a discussion leaves the clip on you
 
 ## Resume an article offline
 
-Check **Add to Read later** when saving an article. Open **Saved → Read
-later** in the panel or library tab. The queue is newest first. Use
-**Filters → Reading state** to find unread, in-progress or read copies.
+Check **Add to Read later** when saving an article or use the bookmark
+with a plus in **Saved → All clips**. Open **Read later** in the panel or
+library tab. **To read** lists unfinished copies, newest additions first.
+Choose **Unread** for a fresh article or **In progress** to pick up where
+you stopped. For a quick read, check **Single part**. Use **Filters** to
+limit the list to a tag, clip type or copies with an annotation.
 
 Select the words where you stopped and choose **Save place**. With a
 keyboard, choose **Save place** first and pick a line by character number.
 Reopen the copy to resume at the underlined word. **Text size** applies
 to other copies in this profile too. Turning a page moves your place to
 the new part. Visiting a highlight keeps it. Choose **Saved place** to
-return. **Mark read** keeps your place and **Mark unread & restart**
-clears it. If you opened the line picker for **Save place** or **Highlight**,
+return.
+
+Choose **Mark read & return** to finish and continue down the filtered list.
+You can also **Mark read** from the list. Use **Undo** right away, or go to
+**Read → Reopen** later to keep reading from the same word. Only **Mark
+unread & restart** resets the place while keeping the copy in the queue. If you opened the line picker for **Save place** or **Highlight**,
 **Cancel** or Escape returns to the same view of the article.
 
 If interrupted while writing a highlight note, choose **Keep draft** or

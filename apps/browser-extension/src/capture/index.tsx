@@ -7,6 +7,7 @@ import { useCapture } from './services';
 import { Editor } from './editor';
 import { draft, type SavedClip } from './saved';
 import { Saved } from './list';
+import { readingChange, type ReadingChange } from './inbox';
 import { Subjects } from './subjects';
 import { Templates } from './templates';
 import './styles.css';
@@ -39,6 +40,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
   const [highlight, jump] = useState<number>();
   const [fromQueue, setFromQueue] = useState(false);
   const [fromReview, setFromReview] = useState(false);
+  const [receipt, setReceipt] = useState<ReadingChange>();
   const [returnId, setReturnId] = useState(initialClip?.id);
   const opener = useRef<HTMLButtonElement | null>(null);
   const [error, fail] = useState('');
@@ -200,6 +202,8 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
           active={view === 'saved'}
           editing={!!current}
           returnId={returnId}
+          receipt={receipt}
+          setReceipt={setReceipt}
           open={(item, later, start) => {
             jump(start);
             setFromQueue(later);
@@ -223,7 +227,8 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
           libraryOnly={libraryOnly}
           openSaved={open}
           webOrigin={webOrigin}
-          close={(saved, deleted) => {
+          close={(saved, deleted, finishedFrom) => {
+            setReceipt(saved && finishedFrom ? readingChange(saved, finishedFrom) : undefined);
             open(undefined);
             setFromReview(false);
             setFromQueue(false);

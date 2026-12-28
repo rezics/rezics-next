@@ -21,6 +21,7 @@ import { HighlightCopy } from './highlight-copy';
 import { HighlightEditor, LinePicker, selectedWords, UnfinishedHighlight } from './highlight-editor';
 import { excerpt, location, savedText, type Highlight } from './highlights';
 import { useCapture } from './services';
+import { inbox, stateNames } from './inbox-labels';
 import { useReadingSize } from './reading-size';
 import { placeLabel, progress } from './position';
 import { passageFile, queuePlace, readPassage } from './reading';
@@ -149,6 +150,7 @@ export function Reader({
   backLabel,
   edit,
   move,
+  finish,
 }: {
   item: SavedClip;
   webOrigin: string;
@@ -161,6 +163,7 @@ export function Reader({
   back: () => void;
   backLabel: string;
   edit: () => void;
+  finish?: () => void;
   move: (reading: SavedClip['reading']) => Promise<boolean>;
 }) {
   const text = savedText(item);
@@ -490,9 +493,14 @@ export function Reader({
           {reading && (
             <div className="row justify-between">
               <small role="status">
-                {progress(reading)} · {placeLabel(reading, parts)}
+                {stateNames[progress(reading)]} · {placeLabel(reading, parts)}
               </small>
               <div className="row">
+                {finish && (
+                  <Button size="sm" className="ui-control-sm" disabled={busy} onClick={finish}>
+                    {inbox.done}
+                  </Button>
+                )}
                 {!reading.finished && (
                   <Button
                     size="sm"
@@ -501,7 +509,7 @@ export function Reader({
                     disabled={busy}
                     onClick={() => void move({ ...reading, finished: true })}
                   >
-                    Mark read
+                    {inbox.finish}
                   </Button>
                 )}
                 {progress(reading) !== 'Unread' && (

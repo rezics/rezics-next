@@ -2,7 +2,7 @@ import { location } from './highlights';
 
 export type ReadingPlace = { added: string; part: number; start?: number; finished?: true };
 
-export function progress(place: ReadingPlace) {
+export function progress(place: ReadingPlace): 'Read' | 'In progress' | 'Unread' {
   if (place.finished) return 'Read';
   return place.start !== undefined || place.part ? 'In progress' : 'Unread';
 }

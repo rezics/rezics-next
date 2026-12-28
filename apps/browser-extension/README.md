@@ -46,7 +46,9 @@ also lists this catalogue under **REZICS Browser**. Standalone links use local s
 Use fictional inputs. Each story keeps its device in memory. Reload to restore the fixture. Browser tabs,
 file choices, server connections and agent requests are simulated. The extensions record external actions
 without sending data, invoking Chrome permissions or running user scripts.
-The toolbar controls the theme and available width. The extensions currently use English interface copy.
+The toolbar controls the theme and available width. Connect uses English interface copy. Its reading inbox actions and state filters
+follow the browser language for English, Chinese (Simplified and Traditional), Japanese, Korean,
+German, French and Spanish. Other languages fall back to English.
 
 Use the installed [Workspace](../browser/src/workspace/Workspace.tsx), [Connect shell](src/connect.tsx)
 and [Scripts manager](../browser-scripts/src/scripts-manager.tsx). Inject host operations through their
@@ -484,9 +486,9 @@ can still reject a write independently of these limits.
 ## Read later
 
 In **Web clipper → New clip**, preview a passage, article or site template.
-Check **Add to Read later** before saving. You can also open an existing
-clip under **Saved → All clips** and add it there. A citation alone has no
-reading copy.
+Check **Add to Read later** before saving. Under **Saved → All clips**,
+use the bookmark with a plus beside any saved text to add it directly.
+A citation alone has no reading copy.
 
 - Choose **Saved → Read later** in the panel or **Read later** in the library
   tab. Search and filters still apply. Check the address and captured words.
@@ -498,9 +500,20 @@ reading copy.
   selected word. Change **Text size** for this profile. **Saved place**
   returns from a highlight without moving the place. **Next** and **Previous**
   remember the new part instead. Scrolling alone changes nothing.
-- Use **Filters → Reading state** to see unread, in-progress or read copies.
-  Opening a copy leaves it unread. Saving a place starts or resumes it.
-  **Mark read** keeps the place. **Mark unread & restart** resets it.
+- **To read** shows unfinished copies. Choose **Unread** to start a new
+  one or **In progress** to resume. **Single part** limits any state to
+  copies that fit in one reader part, even across pages. Combine it with
+  a search, type, exact tag or annotation filter. **All** includes finished
+  copies. Opening a copy alone leaves its state unchanged.
+- Choose **Mark read & return** in the queue reader to keep the place and
+  return to your filtered page. If the copy leaves the list, focus moves
+  to the next row or the last remaining row. **Mark read** on its own stays
+  in the reader. **Mark unread & restart** clears your place.
+- From the queue use **Mark read** (double check) or, under **Read**, use
+  **Reopen** (curved arrow) to resume at the saved word. **Undo** beside the
+  last change restores the prior state until you change views or act on
+  another clip. If another panel changed that copy, refresh before deciding
+  again. These actions keep highlights, drafts and set selections.
 - **Clip details** opens the same clip for annotation, export and, in the
   panel, **Find passage**. The source link opens the live page, which can
   change or disappear. After a failed match, choose **Open offline copy**.
