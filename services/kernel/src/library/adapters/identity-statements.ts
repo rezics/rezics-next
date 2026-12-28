@@ -5,8 +5,7 @@ import { LIBRARY_ADMITTED_DIRECTORY_METADATA } from '../contract/identity-admitt
 import type { IdentityNativeCatalog, IdentitySqlWork } from '../contract/index.ts';
 import { libraryIdentitySQL } from '../identity-native-planner-statements.ts';
 import { libraryAdmittedDirectorySQL } from '../identity-admitted-directory-statements.ts';
-import { pendingLibraryMappingSQL } from '../../semantic/identity-pending-library-mapping-statements.ts';
-import { pendingLibrarySourceSQL } from '../../semantic/identity-pending-library-source-statements.ts';
+import { pendingLibraryIdentityWork } from '../../semantic/identity-pending-library-work.ts';
 import { BOUNDED_OWNER_ENTRY_WINNER_SQL, BOUNDED_OWNER_ORIGINAL_TRUTH_SQL } from '../owner-index.ts';
 import plan from '../identity-native-planner-read.sql';
 import job from '../identity-native-planner-job.sql';
@@ -136,60 +135,7 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       emptySeeks: 1,
       resultBytes: 64,
     },
-    ...Object.fromEntries(
-      (
-        [
-          ['source', 7, 7, 640],
-          ['hold', 7, 7, 640],
-          ['copy', 11, 9, 3072],
-          ['ticket', 4, 4, 32],
-          ['retain', 8, 8, 32],
-        ] as const
-      ).map(([name, nativeRows, nativePoints, resultBytes]) => [
-        `pendingLibrarySource:${name}`,
-        {
-          sql: pendingLibrarySourceSQL[name],
-          nativeRows,
-          nativePoints,
-          identityMetadataRows: nativeRows,
-          emptySeeks: nativePoints,
-          resultBytes,
-        },
-      ]),
-    ),
-    pendingLibraryMappingMembership: {
-      sql: pendingLibraryMappingSQL.membership,
-      nativeRows: 6,
-      nativePoints: 6,
-      identityMetadataRows: 6,
-      emptySeeks: 6,
-      resultBytes: 32,
-    },
-    pendingLibraryMappingAffected: {
-      sql: pendingLibraryMappingSQL.affected,
-      nativeRows: 7,
-      nativePoints: 6,
-      identityMetadataRows: 7,
-      emptySeeks: 6,
-      resultBytes: 512,
-    },
-    pendingLibraryMappingUnaffected: {
-      sql: pendingLibraryMappingSQL.unaffected,
-      nativeRows: 6,
-      nativePoints: 6,
-      identityMetadataRows: 6,
-      emptySeeks: 6,
-      resultBytes: 2048,
-    },
-    pendingLibraryMappingUnaffectedControl: {
-      sql: pendingLibraryMappingSQL.unaffectedControl,
-      nativeRows: 5,
-      nativePoints: 5,
-      identityMetadataRows: 5,
-      emptySeeks: 5,
-      resultBytes: 2048,
-    },
-    pendingSource: part('pendingSource', 15, 15, 13, 32, 14),
+    ...pendingLibraryIdentityWork(),
     labelOriginals: part('labelOriginals', 0, 1, 0, 256, 1, { rangeLimitParameter: 5 }),
     labelReferenceEncoding: part('labelReferenceEncoding', 1, 1, 0, 64),
     oldFacts: part('oldFacts', 0, 1, 0, 256, 1, { rangeLimitParameter: 8 }),
