@@ -7,13 +7,14 @@ import {
   ComboboxList,
 } from '@rezics/ui/shadcn/combobox';
 import { Button } from '@rezics/ui/shadcn/button';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { studyReference } from './study-content';
 import { m } from '../../paraglide/messages.js';
 import type { PassageKey } from './passage-directory-read';
 import { passageId, type StudyCard } from './study-deck';
 
 export function StudyNavigation({
   cards,
+  queue,
   current,
   busy,
   review,
@@ -21,6 +22,7 @@ export function StudyNavigation({
   date,
 }: {
   cards: StudyCard[];
+  queue: StudyCard[];
   current: StudyCard;
   busy: boolean;
   review: (target?: PassageKey) => void;
@@ -28,18 +30,20 @@ export function StudyNavigation({
   date: (time: number) => string;
 }) {
   const label = m.study_find();
-  const ids = cards.map((item) => item.target.id);
+  const available = new Set(queue);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={busy}
-        onClick={() => review(cards[(cards.indexOf(current) + 1) % cards.length]!.target)}
-      >
-        {m.study_skip()}
-      </Button>
-      {current !== cards[0] && cards[0]!.due <= now && (
+      {queue.length > 1 && available.has(current) && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() => review(queue[(queue.indexOf(current) + 1) % queue.length]!.target)}
+        >
+          {m.study_skip()}
+        </Button>
+      )}
+      {queue[0] && current !== queue[0] && queue[0].due <= now && available.has(current) && (
         <Button variant="ghost" size="sm" disabled={busy} onClick={() => review()}>
           {m.study_first()}
         </Button>
@@ -62,9 +66,10 @@ export function StudyNavigation({
                 <span className="grid min-w-0 gap-1 wrap-anywhere">
                   <bdi>{item.prompt}</bdi>
                   <span className="text-xs text-muted-foreground">
+                    {!available.has(item) && <>{m.study_hold_label()} · </>}
                     {item.due <= now ? m.study_due() : m.study_next({ date: date(item.due) })}
                     {' · '}
-                    <bdi>{shortenIdentifier(item.target.id, ids)}</bdi>
+                    <bdi>{studyReference(item.target, cards)}</bdi>
                   </span>
                 </span>
               </ComboboxItem>
