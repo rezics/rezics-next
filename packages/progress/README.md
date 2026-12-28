@@ -5,11 +5,14 @@ or `MAX_COMPLETED_UNITS` (`20_000`) and `MAX_PROGRESS_MEASURES` (`8`) from `@rez
 The root exports those ceilings too. A pure helper result does not establish API authorization or a
 completed business operation. Policy stays with
 [Library and Collections](../../docs/library/README.md).
+`package.json` exports `.` (`src/index.ts`) and `./limits` (`src/limits.ts`). The package is private
+and `AGPL-3.0-only`.
 
 Commands own the account and the stored rows. A reread is a new session. The calling adapter checks
-identity syntax and routing. No descriptor means the legacy unit set and the legacy percent cap. A
-descriptor is trusted compiled profile data. `'syntax'` checks shape only. `package.json` exports `.`
-(`src/index.ts`) and `./limits` (`src/limits.ts`). The package is private and `AGPL-3.0-only`.
+identity syntax and routing. Session, measure and record parsers require compiled rules for the selected
+mode and unit or an explicit `'syntax'` for a preliminary shape check. Library resolves the profile
+before writing. A new record must satisfy both the session's original rules and the compatible current
+rules. See [profile consumers](../../docs/library/profile-consumers.md).
 
 `ProgressOutcome<T>` is `{ ok: true, value: T }` or `ProgressInvalid` (`{ ok: false, field: string }`).
 `JournalPatchOutcome` and `JournalDraftOutcome` use the same `ok` split. `parseJournalDate`,
@@ -41,22 +44,22 @@ many fractional digits as that step string), `min`, and `max`. The step is a pre
 `'active' | 'completed' | 'abandoned' | 'retired'`. `ProgressAction` is `'complete' | 'abandon'`.
 `ProgressUnit` is `string`. `ProgressRecordContext` is `{ unit, state }`.
 
-`parseSessionCreate(input, descriptor?: ProgressUnitRules | 'syntax')` reads `subjectId`,
-`versionSubjectId`, `mode`, `unit`, `total`, and `additionalMeasures`. A subject id has length 1 to 128;
-a missing or `null` version id becomes `null`. Legacy units are `page`, `chapter`, `episode`, `volume`,
-`minute`, and `percent`. A descriptor requires `/^[a-z][a-z0-9_.-]{0,63}$/` on the whole string. `total`
-is kept only for `scalar_amount` and is `null` when unknown. Legacy `percent` rejects a value above 100;
-`100` and an all-zero fraction such as `100.0` remain. A rules descriptor can require or forbid that total.
+`parseSessionCreate(input, descriptor: ProgressUnitRules | 'syntax')` reads `subjectId`,
+`versionSubjectId`, `mode`, `unit`, `total`, and `additionalMeasures`. A subject id has length 1 to 128.
+A missing or `null` version id becomes `null`. Every unit id must match `/^[a-z][a-z0-9_.-]{0,63}$/`
+on the whole string. Only scalar sessions accept a total. It defaults to `null` unless required.
+The selected rules can also forbid totals. A maximum of `'100'` bounds both amount and supplied total,
+including for `percent` when its profile declares that maximum.
 
 `additionalMeasures` belongs to `scalar_amount`, holds 1 to 7 entries, and returns in code-unit order.
-Units are unique, including the primary, so the session stays within `MAX_PROGRESS_MEASURES`. Those
-entries use `'syntax'` when a descriptor was supplied, and the legacy rules when it was absent.
-`parseProgressMeasureCreate(input, descriptor?)` applies the descriptor it receives.
+Units are unique, including the primary, so the session stays within `MAX_PROGRESS_MEASURES`.
+Session parsing checks each additional measure with `'syntax'`. Before accepting it, the caller uses
+`parseProgressMeasureCreate(input, descriptor)` with that measure's own scalar rules.
 `ProgressMeasureCreate` and `ProgressMeasureDraft` are `{ unit, total }`.
 
-`parseRecord(mode, input, context, descriptor?)` requires `state: 'active'` and a context unit under the
-same unit rule. Scalar input is `{ amount }`. Cursor input is `{ locator, position }`: the locator has
-1 to 256 UTF-16 code units, and position uses the decimal rules with the percent cap off. Completed-unit
+`parseRecord(mode, input, context, descriptor)` requires `state: 'active'` and a valid context unit id.
+Scalar input is `{ amount }`. Cursor input is `{ locator, position }`. The locator has 1 to 256 UTF-16
+code units. Position uses the cursor unit's own decimal rules. Completed-unit
 input is `{ add }`, `{ remove }`, or both, with at least one id kept in submitted order. An id has length
 1 to 128 from `0-9A-Za-z` and `-.:_~`. Each list, and both lists together, holds at most 100 ids.
 Duplicates, overlap, a non-array, or an empty pair fail. The empty pair is field `add`. The combined cap

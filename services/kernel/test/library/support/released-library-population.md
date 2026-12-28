@@ -142,17 +142,12 @@ Catalogue-only Source proof cannot certify the mounted cells. This extension own
 
 ## Native writes and reads
 
-The following describes required native setup/assertions, not shipped profile-aware commands. Source inspection at
-integration base `21a2c4bbb75a3d17f3d25666a61cfd6c0eb0f679` finds `entries.ts` still checking five fixed
-`ENTRY_STATES` with `state()` before the command body, without a profile lookup or accepted pin. `copies.ts` and
-its HTTP DTO have fixed statuses and no kind/profile/pin admission. `sessions.ts` uses `parseSessionCreate` and
-`parseRecord` from `progress.ts` with fixed units. Profile/compiler/decimal helpers and prospective native command
-tests exist, but their existence establishes no profile-aware writer or native pass.
-
 Entry writes use `PUT /v1/libraryEntries/{subjectId}` with a state selected by declared active role from the actual
-Book profile. There is no universal `in_progress`. Copy creation sends the profile's declared kind and status;
-the legacy kindless route is not treated as proof of profile-aware admission. Session creation uses a declared
-scalar mode/unit, records its declared minimum (or zero where absent), then explicitly completes history sessions.
+Book profile. There is no universal `in_progress`. Copy creation sends the profile's declared kind and status.
+
+Session setup uses a declared scalar unit, records its declared minimum (or zero where absent), then explicitly
+completes history sessions. In `sessions.ts`, the initial `'syntax'` check precedes admission of each selected
+unit. Recording a value requires both the pinned and current profile rules.
 Recipe sessions require the actual declared scalar/minute pair; public cookTime storage's expanded Wikidata IRI is
 not a personal progress unit. Recording zero is a controlled progress fact, not a cooking duration inferred from
 catalogue data, and completion is the explicit native complete command. Missing required choices fail with release
