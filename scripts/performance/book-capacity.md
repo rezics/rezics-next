@@ -140,6 +140,17 @@ cluster WAL and checkpointer counters on the existing sampler query. Include
 the gaps between offers and the final drain. A change in bytes alone establishes
 neither higher throughput nor a recovery guarantee.
 
+For a separate checkpoint comparison set `REZICS_CAPACITY_MAX_WAL_SIZE` to
+`256MB` or `1GB` and set the same explicit compression in both arms. This
+changes the disposable database's soft WAL target, not the shared buffer
+budget. Allow for additional disk use and recovery work. The three table
+snapshots include `activity` with per-relation block reads and hits, backend
+I/O, reset times and, when available, distance from the latest checkpoint's
+redo position. Match objects by OID within one deployment and check reset
+times before differencing. Report missing or replaced objects separately.
+Reads can hit the operating system cache. Do not attribute cluster WAL to
+an individual table or infer recovery time from the redo distance.
+
 Use the `wal` entries in the three table snapshots to compare WAL writes and syncs
 by backend type and context. Check timing, reset timestamps and increasing counters
 before differencing. The client aggregate includes writers and relay work. Allow

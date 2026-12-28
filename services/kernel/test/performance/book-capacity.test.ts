@@ -235,7 +235,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         synchronous_commit: 'on',
         full_page_writes: 'on',
         shared_buffers: process.env.KERNEL_CHECK_CAPACITY_BUFFERS === '1' ? '256MB' : '32MB',
-        max_wal_size: '256MB',
+        max_wal_size: process.env.REZICS_CAPACITY_MAX_WAL_SIZE ?? '256MB',
         work_mem: '8MB',
       });
       const compression = process.env.REZICS_CAPACITY_WAL_COMPRESSION;
@@ -243,6 +243,8 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         const {
           rows: [wal],
         } = await pool.query(`SELECT current_setting('wal_compression') AS wal_compression,
+          current_setting('server_version_num') AS engine_version, current_setting('block_size') AS block_size,
+          current_setting('wal_segment_size') AS wal_segment_size,
           current_setting('wal_level') AS wal_level, current_setting('wal_buffers') AS wal_buffers,
           current_setting('checkpoint_timeout') AS checkpoint_timeout,
           current_setting('checkpoint_completion_target') AS checkpoint_completion_target`);

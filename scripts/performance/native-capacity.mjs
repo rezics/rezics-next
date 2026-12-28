@@ -354,6 +354,35 @@ export async function nativeCapacity({
   const readProfile = { read: 'book-reads', detail: 'book-detail', ranking: 'book-ranking' }[arm];
   const readOnly = Boolean(readProfile);
   if (statements) await pool.query('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
+  // Measure all paid phases independently. A database block miss can still
+  // hit the OS page cache. It cannot identify the cause of a WAL image.
+  async function relationActivity() {
+    const started = Date.now();
+    const activity = await pool.query(`
+      SELECT relid AS owner, relid AS object, schemaname, relname, NULL::name AS indexrelname,
+        heap_blks_read AS reads, heap_blks_hit AS hits, toast_blks_read AS toast_reads,
+        tidx_blks_read AS toast_index_reads
+      FROM pg_statio_user_tables
+      UNION ALL
+      SELECT relid, indexrelid, schemaname, relname, indexrelname,
+        idx_blks_read, idx_blks_hit, NULL, NULL
+      FROM pg_statio_user_indexes
+      ORDER BY owner, object LIMIT 8193`);
+    if (activity.rows.length > 8192) throw new Error('Book relation inventory exceeds the comparison limit');
+    const io = await pool.query(`SELECT backend_type, object, context, reads, writes, fsyncs, stats_reset::text
+      FROM pg_stat_io ORDER BY backend_type, object, context`);
+    // Keep the recovery distance visible when a larger log postpones a
+    // checkpoint. Do not acquire writer leases or request a checkpoint.
+    const state =
+      await pool.query(`SELECT stats_reset::text, pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'0/0')::bigint AS inserted,
+      CASE WHEN has_function_privilege('pg_catalog.pg_control_checkpoint()','EXECUTE')
+        THEN pg_wal_lsn_diff(pg_current_wal_insert_lsn(),(pg_control_checkpoint()).redo_lsn)::bigint
+      END AS redo_distance,
+      (SELECT to_jsonb(w) FROM pg_stat_wal w) AS wal,
+      (SELECT to_jsonb(c) FROM pg_stat_checkpointer c) AS checkpoints
+      FROM pg_stat_database WHERE datname=current_database()`);
+    return { started, finished: Date.now(), state: state.rows[0], io: io.rows, relations: activity.rows };
+  }
   async function prices(name) {
     const sql = statements ? await statementCosts(pool) : undefined;
     const { rows } =
@@ -392,6 +421,7 @@ export async function nativeCapacity({
         : undefined;
     record(name, {
       wal,
+      activity: process.env.REZICS_CAPACITY_MAX_WAL_SIZE === undefined ? undefined : await relationActivity(),
       tables: rows,
       changes: changes.rows,
       checkpoints: checkpoints.rows,

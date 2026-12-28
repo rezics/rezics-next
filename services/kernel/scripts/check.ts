@@ -1025,10 +1025,13 @@ export function startPostgresContainer(
   const nonce = options.nonce ?? newCompilerNonce(Number(pid));
   const durability = options.durable ? 'on' : 'off';
   const compression = process.env.REZICS_CAPACITY_WAL_COMPRESSION;
-  if (compression !== undefined) {
+  const walSize = process.env.REZICS_CAPACITY_MAX_WAL_SIZE;
+  if (compression !== undefined || walSize !== undefined) {
     if (!(options.durable && options.capacityBuffers && process.env.REZICS_CAPACITY_RUN))
       throw new Error('WAL comparison requires the durable Book capacity fixture with 256 MiB shared buffers');
     if (compression !== 'off' && compression !== 'lz4') throw new Error('Expected off or lz4 for WAL compression');
+    if (walSize !== undefined && walSize !== '256MB' && walSize !== '1GB')
+      throw new Error('Expected 256MB or 1GB for the Book checkpoint comparison');
   }
   const socketDirectory = options.socketDirectory;
   const socketMount = socketDirectory ? postgresSocketMount(socketDirectory) : [];
@@ -1110,7 +1113,7 @@ export function startPostgresContainer(
         '-c',
         'work_mem=8MB',
         '-c',
-        'max_wal_size=256MB',
+        `max_wal_size=${walSize ?? '256MB'}`,
         ...(compression === undefined ? [] : ['-c', `wal_compression=${compression}`]),
         // Each concurrent file opens several pools of up to ten connections; the default 100 runs out.
         '-c',
