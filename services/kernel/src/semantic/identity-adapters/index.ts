@@ -1,6 +1,5 @@
 import { createIdentitySubjectInitializer } from './subject-creation.ts';
 import { memoizedValue } from '../../memoized.ts';
-import { assertIdentityTerminalGroupsOpen } from '../identity-terminal-closure.ts';
 import { reserveSelectedFollowsIdentity } from '../selected-follows-identity-admission.ts';
 import { IdentityEpochStoreError } from '../contract/identity-errors.ts';
 export { IdentityEpochStoreError } from '../contract/identity-errors.ts';
@@ -58,7 +57,7 @@ import canonicalize from 'canonicalize';
 import type { CommandTransaction } from '../../command/command.ts';
 import { withConnection } from '../../database/pool.ts';
 import { readPartition } from '../../partition/partition.ts';
-import { assertIdentityGenerationCapacity } from '../identity-generation-reclaim.ts';
+import { assertIdentityGenerationCapacity, assertIdentityTerminalGroupsOpen } from '../identity-epoch-guards.ts';
 import { nativeIdentityCapabilities } from '../identity-adapter-bind.ts';
 import type { NativeIdentityCapabilities } from '../identity-adapter-port.ts';
 import {

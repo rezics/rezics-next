@@ -3,7 +3,7 @@ import { currentCommand, runCommand, withSingleCommandAttempt, type CommandTrans
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import { withReadTransaction } from './read.ts';
-import { IdentityEpochStoreError } from './contract/identity-errors.ts';
+import { terminalClosureUnavailable as unavailable } from './identity-epoch-guards.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { reserveIdentityTerminalClosure } from './identity-epoch-mapping.ts';
 import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
@@ -28,8 +28,6 @@ export type TerminalClosureSource = Readonly<{
 }>;
 type Source = Record<string, any>;
 type Directory = Record<string, any>;
-const unavailable = () =>
-  new IdentityEpochStoreError('identity_epoch_unavailable', 'Terminal directory custody unavailable');
 const home = (id: string) => {
   const route = routeOf(id);
   if (route === null) throw new TypeError('Terminal closure requires a native original');
@@ -1299,26 +1297,7 @@ async function recoverCancelledSuccessors(pool: Pool, partition: number): Promis
   }
 }
 
-/** Additive publication interlock. Rating and fixed participant checks retain
- * their own independent authority; this supplies no rating-effect permission.
- */
-export async function assertIdentityTerminalGroupsOpen(
-  tx: CommandTransaction,
-  terminals: readonly string[],
-): Promise<void> {
-  const { partition } = currentCommand(tx);
-  if (terminals.length > 100) throw new RangeError('Closure control page exceeds 100');
-  if (
-    (
-      await tx.query(
-        `SELECT 1 FROM semantic.identity_epoch_group WHERE partition_no=$1 AND terminal=ANY($2::uuid[])
-    AND closure_state<>'open' LIMIT 1 FOR UPDATE`,
-        [partition, terminals],
-      )
-    ).rowCount
-  )
-    throw unavailable();
-}
+export { assertIdentityTerminalGroupsOpen } from './identity-epoch-guards.ts';
 
 /** Delete only receipted withdrawn members, one native keyset page. A new
  * incarnation is opened only after the actual old directory range is empty.
