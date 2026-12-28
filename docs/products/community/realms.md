@@ -115,15 +115,22 @@ page. Open a result to read that version in context. **Back** returns to the lis
 **Copy link** shares the selection and submitted opening search. A reply search phrase
 stays private. Recipients start at the first page they can read.
 
-If the page has no discussions but offers **Next page**, keep looking. When no visible
-discussions match, you may see **Ask about** followed by the selected Subject. Check
-the edition and Realm in the editor. With a section alone, **Draft a discussion** lets
-you review the available choices. The search phrase stays in the filters.
+To ask a different question about the same edition, look below the discussions
+for **Ask about** and the edition name. For example, with **Opening links to Japanese
+paperback** selected, you can ask about a missing map even when a glossary report
+appears. Check the edition, Realm and section in the editor. **Discussion filters**
+returns to this page of your search. If you had to sign in, the same search starts
+at your first available page.
+
+If the page is empty but offers **Next page**, keep looking. Retry an incomplete
+list. When no visible discussions match, you may still see **Ask about** for the
+selected Subject. With a section alone, **Draft a discussion** lets you review
+the available choices.
 
 Choose **Stay** to cancel leaving the editor. To keep the title and body on this
 device, open **Browser-only writing recovery**, choose **Save in this browser** and
-wait for confirmation. **Discussion filters** returns to your search. Reopen the
-same question in that browser and choose **Restore** to continue.
+wait for confirmation. Reopen the same question in that browser and choose
+**Restore** to continue.
 
 Use **Saved views** to name a selection such as “Translation bugs for this release”.
 It is private to your account. Reopening the view runs the filters again. Choose a

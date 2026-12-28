@@ -67,6 +67,20 @@ A group that needs uninterrupted filing can keep an unrestricted local branch su
 **Other**. A group that accepts reports only for named products can omit it. If every
 ordinary path disappears, a manager must repair the policy. A draft cannot waive the rule.
 
+## Ask from a populated selection
+
+After the visible discussions and before paging, offer **Ask about** for a current
+[selection](../apps/web/src/community/realm-community/managed-start.tsx) with an explicit
+opening Subject disclosed on that page. A row, section, approval or search term cannot
+supply the Subject. The reader can ask on a later page even if more results remain.
+Incomplete coverage calls for a retry. See [the glossary example](research/product-visits/askhere.md).
+
+Use the same Realm participation decision and publication route as for an empty search.
+Keep the submitted filters and order in the validated return. Keep the cursor for the
+same reader. Across sign-in, pass the shared selection so the new reader starts at
+their own first page. Only the posting form decides which direct choices can still
+be offered. The reader writes the question.
+
 ## Start from an empty selection
 
 When a current managed result has no rows, no incoming cursor and no continuation,
