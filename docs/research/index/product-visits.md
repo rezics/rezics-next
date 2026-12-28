@@ -93,10 +93,21 @@ Reorder before copying. **Stay** keeps edits. After **Leave**, Back opens the ol
 On page two of the [Zone directory](../product-visits/zonevisit.md), open a guide. Press Back, then Enter.
 Did you reopen the guide or Home? What if the owner removes the page?
 
+On a ferry guide, [find *gate*](../product-visits/guidehits.md) under **After landing**
+on `/west/return`. Choose paragraph 5, then the sixth match.
+Where should the last boat’s passengers ring twice?
+Open the copied link. It leads to the heading. Can a friend tell which gate you meant?
+
 On a [guide site](../product-visits/zoneanchors.md), rename a stop. Save, **Check all pages as a guest** and
 **Review guide links**. Does the old path reach the grid heading?
 [Change one link](../product-visits/guidewords.md) from *Bus shelter* to *Market square*.
 Should *Where to catch the last bus* also change?
+
+In a [100-link guide](../product-visits/linkdeskcheck.md), filter **Guide links** by
+`/quarry` under **From**, `/transfers` under **To**, then **Local issues**.
+On page 2 fix *Meet at Station* in inbound slot 4. Does the outbound
+link with the same wording change? Which nine links still need attention?
+Save before checking guest access. What does an unconfirmed visit prove?
 
 Move a private guide’s meeting point south while a colleague [changes the timetable](../product-visits/guideconflict.md) to 10:30.
 Keep your Home and their timetable. Who fixes Home’s 09:00 promise?
@@ -219,10 +230,18 @@ Press Escape. Which control has focus now?
   Choose [**Compare with current reply**](../product-visits/answerchange.md), then **Next difference**.
   Which version counts the folded map? Which was accepted?
   Spoilers stay out of the text comparison.
+- In a [longer answer](../product-visits/answerfind.md), choose **Find in both revisions**.
+  Enter `356`, then **Show edits in this block**. Block 27 has two corrections.
+  The supplier’s count changed from 348 to 350. Which register changed
+  from 352 to 356? Does that count apply to both printings?
 - From the reply, [inspect the printing](../product-visits/correctionchoice.md) in **Edition details**. A qualifying hardback can appear
   first. Shared links carry no preference. [Keep both printings in view](../product-visits/printingpair.md) across two pages.
   Check **Sources** before **Edit this edition**. Does switching change
   the cited version? What if the reply disappears?
+- With [128 linked entries](../product-visits/replypairs.md), keep the hardback on page 1.
+  Jump to 32 and choose the paperback. Both give the same ISBN.
+  One lists 352 pages and the other 368. Which binding does the reply describe?
+  What evidence would justify proposing 356?
 - Follow the [second director’s credit](../product-visits/correctioncontext.md) to its source. Global already lists both directors.
   How do you return to the dispute?
 - In a [Realm forum](../communities/forum-replacement.md), choose **Bugs**, *Japanese paperback* and **Questions only**.
@@ -232,6 +251,11 @@ Press Escape. Which control has focus now?
   and [search for *footnotes*](../product-visits/alreadyasked.md). Try **Next page** after an empty page.
   Read a reply in **Comparing editions** in a new tab. Back in the draft,
   choose **Continue writing**. Which section will receive your question?
+- As a Realm manager, choose [**Link discussion**](../product-visits/duplicatecheck.md)
+  and search for *paragraph*. Two reports share a title. One loses the
+  sixth paragraph in the PDF, the other in the preview. Check both openings.
+  If the reader saw only five in the preview, which report should you link to?
+  A duplicate link leaves both histories intact.
 
 ### Check who can read and respond
 
@@ -266,48 +290,14 @@ to decide what needs a separate copy.
 
 ### Catch up on an author or a series
 
-In [Author updates](../product-visits/issuequeue.md), star a letter in **Reading queue**. Try **Select page** in Unread
-and mark that letter read separately. Find it in [Starred](../product-visits/authorqueue.md) after 200 newer posts.
-A second browser keeps the saved opening. Which marks are missing?
-
-In **All**, [find a phrase](../product-visits/feedsearch.md) beyond the preview. Continue past empty results to crossing 200.
-Two letters share a headline and date. Choose @river, try *garden keeper*
-with [title words in any order](../product-visits/issuefind.md) and mark only the old landing letter read.
-
-[Look for “bridge is open”](../product-visits/queuecontext.md). The dawn report hides a word between “is” and “open”.
-The ferry letter repeats the phrase intact later. **Read more context**.
-Who may cross? Try **Starred**.
-
-With **Title words in any order** off, find *old landing* in an unread letter.
-The morning report says boats can dock. Choose [**Next match**](../product-visits/allpassages.md) twice.
-Which pier should you use until Friday? Did the search mark the letter read?
-
-Star *Morning ferry* and mark the west dock notice read. After a correction,
-open [**Changed**](../product-visits/changedissue.md) in this browser. Choose @river in **Search options**.
-Search without a phrase. Continue to the east pier notice. Is it still at eight?
-**Mark this version read** keeps the star. The queue stores no earlier text.
-
-Save your place in 4. [Mark chapter 7 read](../product-visits/readmark.md) before 5 and 6.
-In **Saved chapters → Catch up**, find 10. Check **Before save** for the prequel.
-[**After save · Page 2**](../product-visits/chapterreturn.md) returns to 10.
-Try **More books**, then **Previous books**. A different saved page ends
-the search. [Chapter marks](../product-visits/chapterqueue.md) stay in this browser.
-
-An [episode checklist](../product-visits/episodeplan.md) belongs to one session.
-Opening a chapter or episode records no completion. Clear a mark and
-check the first of two episodes numbered 4.
-Choose [**Select unmarked on this page**](../product-visits/pageepisodes.md) and uncheck the second 4.
-Review, cancel and **Undo page selection**. Which two edits survive?
-
-[Save two pages together](../product-visits/episodefile.md). Which episode numbered 4 is on page two?
-[Compare marks](../product-visits/episodetransfer.md). A file adds 2, clears 1 and omits 3. Approve only 2.
-What survives?
-
-Pair Bangumi’s EP 4 (101) with the first episode numbered 4.
-After confirmation, [**Save pairing progress**](../product-visits/bangumicopy.md).
-Reopen the unchanged original and choose **Resume from progress**.
-On page two pair SP 4 (102) with the third 4 and save again.
-Why is 101 on hold? Would clearing its mark free the pair?
+- In **Author updates**, [find an old letter](catch-up.md#find-an-old-letter) by its misspelling.
+  How many empty pages can you pass in one step? Which marks stay in this browser?
+- In **Catch up**, two letters have the same title and time. Can you
+  [restore the one about the bell](catch-up.md#restore-a-saved-place) after moving your place?
+- [Return to chapter ten](catch-up.md#return-to-chapter-ten) after checking a prequel.
+  Did the saved chapter change?
+- [Three episodes say 4](catch-up.md#distinguish-three-episodes-numbered-four).
+  Which one did you pair with Bangumi’s special? What if you clear its mark?
 
 ### Check what recipients can reopen
 
