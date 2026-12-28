@@ -10,6 +10,19 @@ export const COLLECTION_PUBLICATION_REQUESTED = 'com.rezics.library.collection.p
 
 const id = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 
+function yearlyGoalChangedEvent() {
+  return memoizedValue(yearlyGoalChangedEvent, () =>
+    Type.Object(
+      {
+        year: Type.Integer({ minimum: 1, maximum: 9999 }),
+        metric: Type.Union(YEARLY_GOAL_METRICS.map((metric) => Type.Literal(metric))),
+        revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }),
+      },
+      { additionalProperties: false },
+    ),
+  );
+}
+
 function memberChangedEvent() {
   return memoizedValue(memberChangedEvent, () =>
     Type.Object(
@@ -60,14 +73,9 @@ export const LIBRARY_EVENTS = {
     { additionalProperties: false },
   ),
   'com.rezics.library.type-preparation.changed.v1': Type.Object({ preparationId: id }, { additionalProperties: false }),
-  'com.rezics.library.yearly-goal.changed.v1': Type.Object(
-    {
-      year: Type.Integer({ minimum: 1, maximum: 9999 }),
-      metric: Type.Union(YEARLY_GOAL_METRICS.map((metric) => Type.Literal(metric))),
-      revision: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }),
-    },
-    { additionalProperties: false },
-  ),
+  get 'com.rezics.library.yearly-goal.changed.v1'() {
+    return yearlyGoalChangedEvent();
+  },
   [PASSAGE_BOOKMARK_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
   [READING_DAY_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.fic.changed.v1': Type.Object({}, { additionalProperties: false }),

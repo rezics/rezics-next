@@ -161,3 +161,18 @@ Verify the exact post, viewer and current action advice. The opening uses
 Only submit an approved `.put({kind},{headers})` or `.delete(undefined,{headers})` with a
 fresh quoted idempotency key. Read back the result. A revealed passage supplies no voting
 or posting rights.
+
+## Evidence behind the schedule
+
+- [Bookclubs meeting setup](https://help.bookclubs.com/support/solutions/articles/39000026565-how-to-create-a-book-club-meet)
+  pairs material with a meeting date. Its [discussion guide](https://bookclubs.com/blog/how-to-run-an-online-book-club-discussion)
+  recommends identifying chapters before opening a thread. Use the date and section together.
+  Leave venues, invitations and the group's attendance outside a public guide.
+- [The StoryGraph readalongs](https://roadmap.thestorygraph.com/changelog/readalongs-)
+  separate forum target dates from progress locks. [One host](https://app.thestorygraph.com/readalongs/143bac0d-9d79-4a29-8a1e-73e34283f1f6)
+  explicitly avoids those locks for different editions, audio and rereads. We chose reader-controlled
+  disclosure because a finished book cannot identify which scheduled reading someone has reached.
+- [BookWyrm's List and ListItem source](https://github.com/bookwyrm-social/bookwyrm/blob/99ffe50c970826ea2398139cfecfe9658477e847/bookwyrm/models/list.py)
+  orders approved entries, derives their audience from the list and makes each edition unique
+  within it. Keep audience and order with the guide. Edition uniqueness would collapse two
+  meetings on the same text. Its group editing rules would also assume a separate membership model.

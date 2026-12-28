@@ -16,18 +16,18 @@ import {
 import { KnowledgeIdSchema as id } from '../knowledge-schemas.ts';
 import { strictContentSchema } from '../schema-validation.ts';
 import { accountUsage, reconcileUsage, reviewAction, reviewUsage } from './usage-review.ts';
-import { resolution, reviewDecision, reviewPage, reviewQuery, usagePage, usageQuery } from './usage-schemas.ts';
+import { benchmarkUsageSchemas } from './usage-schemas.ts';
 
 const closed = { additionalProperties: false } as const;
-const privateResponse = { 'x-private-response': true, 'x-exposure': 'public', security: writeSecurity };
-const operator = {
-  ...privateResponse,
-  'x-action': reviewAction,
-  'x-authority-resource-types': ['semantic.context'],
-  'x-authority-resource-id': PLATFORM_RESOURCE.id,
-};
-
 export function benchmarkUsageRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
+  const { resolution, reviewDecision, reviewPage, reviewQuery, usagePage, usageQuery } = benchmarkUsageSchemas();
+  const privateResponse = { 'x-private-response': true, 'x-exposure': 'public', security: writeSecurity };
+  const operator = {
+    ...privateResponse,
+    'x-action': reviewAction,
+    'x-authority-resource-types': ['semantic.context'],
+    'x-authority-resource-id': PLATFORM_RESOURCE.id,
+  };
   return app
     .get(
       '/v1/accounts/:accountId/benchmarks/usage',

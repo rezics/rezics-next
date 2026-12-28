@@ -184,38 +184,31 @@ Without the extra field, completing the current step still clears the pointer.
 
 ### Reading club schedules
 
-Start a [reading club](reading-clubs.md) with a public curated guide. Use the
-[Realm schedule](realm-clubs.md) for invitations, meeting discussions, a next-book poll and
-manager access to members. A reader can separately choose [reading partners](reading-matches.md)
-on a Book. Reading, matching, following and joining a Realm are independent decisions.
+A [reading club](reading-clubs.md) can use a public guide. The [Realm schedule](realm-clubs.md)
+handles invitations, meeting discussions, member management and next-book polls. Readers
+choose [reading partners](reading-matches.md) separately. A link conveys no personal
+progress, invitation, attendance or group membership.
 
-The [schedule editor](../../apps/web/src/library/collections/editor/reading-schedule-editor.tsx)
-changes one draft occurrence through the ordinary curator-note operation. A schedule is a
-[plain-text note convention](../../packages/operations/src/reading-schedule.ts).
-The first line is `[readalong 2027-01-12] Chapter 2`. Use a valid four-digit Gregorian year,
-month and day, a space after the bracket and a nonempty single-line stopping point. Subsequent
-lines hold the optional prompt. The entire note shares the 1,000-character limit. Unrecognized
-notes remain ordinary text. A chapter label can describe an edition or a reread without claiming
-a catalogue placement. Reordering a member carries its schedule. A private copy of a public
-selection starts with blank notes, so a second group can set its own pace.
+The [editor](../../apps/web/src/library/collections/editor/reading-schedule-editor.tsx)
+writes a [curator note](../../packages/operations/src/reading-schedule.ts) on one occurrence.
+Start with `[readalong 2027-01-12] Chapter 2`. Supply a Gregorian date with a four-digit year,
+one space and a nonempty stopping point on that line. Put the optional prompt below it.
+The whole note has a 1,000-character limit. Other text stays ordinary. A label alone
+cannot identify a catalogue placement. Reordering carries the schedule. A private copy
+of a public selection starts with blank notes.
 
-A date gives a reading deadline in the reader's local calendar. It never unlocks a prompt.
-The [reader](../../apps/web/src/library/collections/reader/reading-schedule.tsx) shows each
-chapter and date and lets the reader reveal the prompt independently. Keep prompts out of
-page-finder results and page metadata. This is a spoiler courtesy. The admitted note remains
-available in full through the API and note-bearing exports. Only the existing Collection and
-resource checks grant access. A shared entry link conveys neither the reader's place nor their
-Library state. It creates no group, invitation, attendance record or discussion.
+The [reader](../../apps/web/src/library/collections/reader/reading-schedule.tsx) displays the
+local deadline and stopping point. Readers reveal prompts independently of the date. Omit
+prompts from page-finder results and page metadata. The API and note exports still include
+the full note under the existing Collection and resource permissions.
 
-**Schedule** can also link a REZICS Thread or one Post in it. Insert a space and the
-lowercase Thread UUID, optionally followed by `/` and the Post UUID, before the closing
-bracket. [Local parsing](../../apps/web/src/library/collections/reading-discussion.ts)
-keeps neither the title slug nor the reader’s cursor and private returns. The IDs are
-part of the admitted note. Do not put private invitations in this field. Only the
-destination can decide whether someone may read or join the discussion. Open the exact
-entry to [review chapter reactions or a cited passage](reading-clubs.md#read-and-respond).
-A [club challenge](reading-clubs.md#choose-a-challenge) adds its minimum and selected
-entry IDs to the same header. Review them with any chapter link before publishing the note.
+To link a discussion, insert a space and the lowercase Thread UUID before the closing
+bracket. Optionally append `/` and the Post UUID to the Thread ID.
+[Parsing](../../apps/web/src/library/collections/reading-discussion.ts) drops the slug,
+cursor and private returns. The IDs are visible to readers of the note. Keep invitations
+private. The destination controls who may join or [respond to a chapter or passage](reading-clubs.md#read-and-respond).
+Review links and any [challenge](reading-clubs.md#choose-a-challenge) minimum and entry IDs
+in the same header before publishing.
 
 **Next reading on this page** focuses the earliest visible date on or after today,
 breaking ties in display order. **[Reading dates](../../apps/web/src/library/collections/reader/collection-public-reading/reading-calendar.tsx)**
@@ -225,14 +218,11 @@ filters, temporary sort and personal progress. Follow a supplied continuation ev
 on an empty page. A changed or expired window restarts from the requested day.
 [Cost and cursor](../../services/kernel/src/library/cost-collection-reads.md#public-reading-dates)
 
-Open the exact occurrence again to see current plans. Removing the entry or changing
-access can make that address unavailable. Never substitute a sibling. Its
-[calendar download](../../apps/web/src/library/collections/reader/collection-public-reading/reading-download.tsx)
-contains one transparent all-day event with title, stopping point and the occurrence
-URL. Its identity survives a date edit. The file contains no prompt, discussion,
-or attendees. The optional **Ask my calendar to remind me one day before** adds a
-generic display alarm. The calendar app handles delivery. A saved copy does not
-synchronise or send an RSVP.
+Reopen the exact occurrence. Never substitute a sibling after removal or lost access.
+Its [calendar file](../../apps/web/src/library/collections/reader/collection-public-reading/reading-download.tsx)
+holds one transparent all-day event with title, stopping point and occurrence URL. Its ID
+survives date edits. Omit prompts, discussion and attendees. Readers can request a generic
+one-day reminder from their calendar app. The file neither syncs nor sends an RSVP.
 [When a club needs a meeting service](../research/product-visits/clubagenda.md)
 
 #### Shift several deadlines
@@ -327,18 +317,8 @@ Replacement needs another explicit choice. Forgetting leaves imported events int
 
 #### Evidence behind the schedule
 
-- [Bookclubs meeting setup](https://help.bookclubs.com/support/solutions/articles/39000026565-how-to-create-a-book-club-meet)
-  pairs material with a meeting date. Its [discussion guide](https://bookclubs.com/blog/how-to-run-an-online-book-club-discussion)
-  recommends identifying chapters before opening a thread. Use the date and section together.
-  Leave venues, invitations and the group's attendance outside a public guide.
-- [The StoryGraph readalongs](https://roadmap.thestorygraph.com/changelog/readalongs-)
-  separate forum target dates from progress locks. [One host](https://app.thestorygraph.com/readalongs/143bac0d-9d79-4a29-8a1e-73e34283f1f6)
-  explicitly avoids those locks for different editions, audio and rereads. We chose reader-controlled
-  disclosure because a finished book cannot identify which scheduled reading someone has reached.
-- [BookWyrm's List and ListItem source](https://github.com/bookwyrm-social/bookwyrm/blob/99ffe50c970826ea2398139cfecfe9658477e847/bookwyrm/models/list.py)
-  orders approved entries, derives their audience from the list and makes each edition unique
-  within it. Keep audience and order with the guide. Edition uniqueness would collapse two
-  meetings on the same text. Its group editing rules would also assume a separate membership model.
+See the [reading club design evidence](reading-clubs.md#evidence-behind-the-schedule) for
+repeated editions, spoiler controls and the distinction between deadlines and meetings.
 
 ### Paste Edition links
 
