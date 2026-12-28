@@ -404,7 +404,7 @@ export function LoanControls({
                   ]}
                 />
                 <label className="min-w-0 space-y-1">
-                  <span>{m.library_loans_counterparty()}</span>
+                  <span>{direction === 'lent' ? m.library_loans_borrower_name() : m.library_loans_lender_name()}</span>
                   <Input
                     value={name}
                     required
@@ -436,7 +436,13 @@ export function LoanControls({
           ) : loan ? (
             <CalendarDayField
               id={`${id}-day`}
-              label={operation === 'extend' ? m.library_loans_due_new() : m.library_loans_returned()}
+              label={
+                operation === 'extend'
+                  ? m.library_loans_due_new()
+                  : loan.direction === 'lent'
+                    ? m.library_loans_received_back_on()
+                    : m.library_loans_gave_back_on()
+              }
               value={day}
               focusOn={today ?? undefined}
               min={operation === 'extend' ? extensionMin : loan.startedOn}
