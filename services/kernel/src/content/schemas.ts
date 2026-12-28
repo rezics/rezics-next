@@ -1269,34 +1269,48 @@ export function MediaImportPollSchema() {
     strictContentSchema(MediaImportStatusSchema, checkMediaImportStatus),
   );
 }
-const boardQuestion = t.Object(
-  {
-    threadId: ContentIdSchema,
-    status: DiscussionActivitySchema.properties.replyStatus,
-    answer: t.Optional(t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed)),
-  },
-  closed,
-);
-
-export const BoardThreadsQuerySchema = t.Object(
-  {
-    ...ContentPageQuerySchema.properties,
-    sort: t.Optional(
-      t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active'), t.Literal('recent'), t.Literal('hot')]),
+function boardQuestion() {
+  return memoizedValue(boardQuestion, () =>
+    t.Object(
+      {
+        threadId: ContentIdSchema,
+        status: DiscussionActivitySchema.properties.replyStatus,
+        answer: t.Optional(t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed)),
+      },
+      closed,
     ),
-    query: t.Optional(t.String({ maxLength: 4096 })),
-    questionsOnly: t.Optional(t.Literal('yes')),
-    replyStatus: t.Optional(ReplyStatus),
-  },
-  closed,
-);
+  );
+}
+
+export function BoardThreadsQuerySchema() {
+  return memoizedValue(BoardThreadsQuerySchema, () =>
+    t.Object(
+      {
+        ...ContentPageQuerySchema.properties,
+        sort: t.Optional(
+          t.Union([
+            t.Literal('newest'),
+            t.Literal('oldest'),
+            t.Literal('active'),
+            t.Literal('recent'),
+            t.Literal('hot'),
+          ]),
+        ),
+        query: t.Optional(t.String({ maxLength: 4096 })),
+        questionsOnly: t.Optional(t.Literal('yes')),
+        replyStatus: t.Optional(ReplyStatus),
+      },
+      closed,
+    ),
+  );
+}
 export function BoardThreadsResponseSchema() {
   return memoizedValue(BoardThreadsResponseSchema, () =>
     t.Object(
       {
         pinnedThreads: t.Array(ThreadViewSchema(), { maxItems: 5 }),
         threads: t.Array(ThreadViewSchema(), { maxItems: 100 }),
-        questions: t.Optional(t.Array(boardQuestion, { maxItems: 105 })),
+        questions: t.Optional(t.Array(boardQuestion(), { maxItems: 105 })),
         next: t.Union([t.String(), t.Null()]),
         rankRefreshedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
       },
@@ -1406,35 +1420,6 @@ export function BoardOpeningCardSchema() {
     ),
   );
 }
-export const BoardPageQuerySchema = t.Object(
-  {
-    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-    sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('recent'), t.Literal('hot')])),
-    query: t.Optional(t.String({ maxLength: 4096 })),
-    questionsOnly: t.Optional(t.Literal('yes')),
-    replyStatus: t.Optional(ReplyStatus),
-  },
-  closed,
-);
-export function BoardPageResponseSchema() {
-  return memoizedValue(BoardPageResponseSchema, () =>
-    t.Object(
-      {
-        board: BoardViewSchema(),
-        pinRevision: t.String({ pattern: '^(0|[1-9][0-9]{0,18})$' }),
-        pinnedThreads: t.Array(BoardOpeningCardSchema(), { maxItems: 5 }),
-        threads: t.Array(BoardOpeningCardSchema(), { maxItems: 20 }),
-        questions: t.Optional(t.Array(boardQuestion, { maxItems: 25 })),
-        next: t.Union([t.String(), t.Null()]),
-        rankRefreshedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
-        reactionsAsOf: reactionFreshness,
-        viewer: t.Object({ participation: boardAdvice }, closed),
-        actions: t.Object({ createThread: boardAdvice }, closed),
-      },
-      closed,
-    ),
-  );
-}
 /** Private, exact selected inspection; it is not a Board page or command. */
 export const BoardPinAdviceInputSchema = t.Object(
   {
@@ -1507,22 +1492,26 @@ export const SitemapThreadItemSchema = t.Object(
 );
 export const SitemapBoardPageSchema = sitemapPageSchema(SitemapBoardItemSchema);
 export const SitemapThreadPageSchema = sitemapPageSchema(SitemapThreadItemSchema);
-export const SubjectThreadsQuerySchema = t.Object(
-  {
-    place: ContentIdSchema,
-    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-    q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
-    reviewTagId: t.Optional(ContentIdSchema),
-    ratingQuestionId: t.Optional(ContentIdSchema),
-    stars: t.Optional(t.Numeric({ minimum: 1, maximum: 10, multipleOf: 1 })),
-    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
-    following: t.Optional(t.Literal('1')),
-    reviewTotal: t.Optional(t.Literal('1')),
-    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-    limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
-  },
-  closed,
-);
+export function SubjectThreadsQuerySchema() {
+  return memoizedValue(SubjectThreadsQuerySchema, () =>
+    t.Object(
+      {
+        place: ContentIdSchema,
+        kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+        q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
+        reviewTagId: t.Optional(ContentIdSchema),
+        ratingQuestionId: t.Optional(ContentIdSchema),
+        stars: t.Optional(t.Numeric({ minimum: 1, maximum: 10, multipleOf: 1 })),
+        sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+        following: t.Optional(t.Literal('1')),
+        reviewTotal: t.Optional(t.Literal('1')),
+        cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
+      },
+      closed,
+    ),
+  );
+}
 function subjectThreadCardAuthor() {
   return memoizedValue(subjectThreadCardAuthor, () =>
     t.Union([
@@ -1790,7 +1779,7 @@ export function SubjectThreadsResponseSchema() {
   return memoizedValue(SubjectThreadsResponseSchema, () =>
     t.Object(
       {
-        sort: SubjectThreadsQuerySchema.properties.sort,
+        sort: SubjectThreadsQuerySchema().properties.sort,
         following: t.Optional(t.Literal(true)),
         reviewTags: t.Optional(
           t.Array(
@@ -1815,9 +1804,9 @@ export function SubjectThreadsResponseSchema() {
         reviewQuery: t.Optional(
           t.Object(
             {
-              q: SubjectThreadsQuerySchema.properties.q,
-              reviewTagId: SubjectThreadsQuerySchema.properties.reviewTagId,
-              ratingQuestionId: SubjectThreadsQuerySchema.properties.ratingQuestionId,
+              q: SubjectThreadsQuerySchema().properties.q,
+              reviewTagId: SubjectThreadsQuerySchema().properties.reviewTagId,
+              ratingQuestionId: SubjectThreadsQuerySchema().properties.ratingQuestionId,
               stars: t.Optional(t.Integer({ minimum: 1, maximum: 10 })),
             },
             closed,
@@ -1857,16 +1846,20 @@ export function SubjectThreadsResponseSchema() {
 
 const subjectCommunityThreadKind = t.Union([t.Literal('discussion'), t.Literal('review'), t.Literal('question')]);
 
-export const SubjectCommunityQuerySchema = t.Object(
-  {
-    replyStatus: t.Optional(ReplyStatus),
-    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active')])),
-    kind: t.Optional(t.Union([t.Literal('all'), subjectCommunityThreadKind, t.Literal('quotation')])),
-    cursor: ContentPageQuerySchema.properties.cursor,
-    limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
-  },
-  closed,
-);
+export function SubjectCommunityQuerySchema() {
+  return memoizedValue(SubjectCommunityQuerySchema, () =>
+    t.Object(
+      {
+        replyStatus: t.Optional(ReplyStatus),
+        sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active')])),
+        kind: t.Optional(t.Union([t.Literal('all'), subjectCommunityThreadKind, t.Literal('quotation')])),
+        cursor: ContentPageQuerySchema.properties.cursor,
+        limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
+      },
+      closed,
+    ),
+  );
+}
 
 export function SubjectCommunityResponseSchema() {
   return memoizedValue(SubjectCommunityResponseSchema, () =>
