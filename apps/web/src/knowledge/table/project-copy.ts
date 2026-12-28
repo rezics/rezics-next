@@ -19,9 +19,9 @@ export const projectCopy = {
     visitor: 'Guest tables are visible to anyone using this browser while signed out.',
     member: 'Only this account sees these tables in the app on this browser.',
     local:
-      'Applied edits and private reference IDs stay in this browser profile. Use a trusted device. Clearing site data removes tables.',
+      'Applied edits, view settings and private reference IDs save automatically in this browser profile. Use a trusted device. Clearing site data removes tables.',
     remote:
-      'The table and private reference IDs will be saved to your account. Use Save view to reopen the same board.',
+      'Applied edits and private reference IDs save automatically to your account. Use Save view to reopen the same board.',
     confirm: 'Deletes this saved table and all its records. This cannot be undone.',
     nameTaken: 'Choose another name.',
     full: 'Table limit reached.',
@@ -49,8 +49,8 @@ export const projectCopy = {
     readonly: '只读',
     visitor: '在此浏览器中未登录的用户都能看到访客表格。',
     member: '在此浏览器的应用中，仅此账号可见这些表格。',
-    local: '已应用的更改和私密引用 ID 会保留在此浏览器配置中。请使用可信设备。清除网站数据会移除表格。',
-    remote: '表格和私密引用 ID 将保存到你的账号。使用保存视图即可重新打开同一看板。',
+    local: '已应用的更改、视图设置和私密引用 ID 将自动保存到此浏览器配置中。请使用可信设备。清除网站数据会移除表格。',
+    remote: '已应用的更改和私密引用 ID 将自动保存到你的账号。使用保存视图即可重新打开同一看板。',
     confirm: '将删除此表格和全部记录，无法撤销。',
     nameTaken: '请换个名称。',
     full: '已达表格数量上限。',
@@ -78,8 +78,9 @@ export const projectCopy = {
     readonly: '唯讀',
     visitor: '在此瀏覽器中未登入的使用者都能看到訪客表格。',
     member: '在此瀏覽器的應用程式中，僅此帳號能看到這些表格。',
-    local: '已套用的變更和私密參照 ID 會留在此瀏覽器設定檔中。請使用可信任的裝置。清除網站資料會移除表格。',
-    remote: '表格和私密參照 ID 將儲存至你的帳號。使用儲存檢視即可重新開啟同一看板。',
+    local:
+      '已套用的變更、檢視設定和私密參照 ID 會自動儲存到此瀏覽器設定檔中。請使用可信任的裝置。清除網站資料會移除表格。',
+    remote: '已套用的變更和私密參照 ID 將自動儲存至你的帳號。使用儲存檢視即可重新開啟同一看板。',
     confirm: '將刪除此表格及所有紀錄，無法復原。',
     nameTaken: '請換個名稱。',
     full: '已達表格數量上限。',
@@ -108,8 +109,9 @@ export const projectCopy = {
     visitor: 'ゲストのテーブルはこのブラウザでログアウト中の全員が閲覧できます。',
     member: 'このブラウザのアプリでは、このアカウントだけに表示されます。',
     local:
-      '適用した変更と非公開の参照 ID がこのブラウザのプロファイルに残ります。信頼できる端末を使用してください。サイトデータを消すとテーブルも消えます。',
-    remote: 'テーブルと非公開の参照 ID をアカウントに保存します。同じボードを開くにはビューを保存してください。',
+      '適用した変更、ビューの設定、非公開の参照 ID はこのブラウザのプロファイルに自動保存されます。信頼できる端末を使用してください。サイトデータを消すとテーブルも消えます。',
+    remote:
+      '適用した変更と非公開の参照 ID をアカウントに自動保存します。同じボードを開くにはビューを保存してください。',
     confirm: 'テーブルとすべての記録を削除します。元に戻せません。',
     nameTaken: '別の名前を選んでください。',
     full: 'テーブル数の上限です。',
@@ -138,8 +140,8 @@ export const projectCopy = {
     visitor: '이 브라우저에서 로그아웃한 사람은 누구나 방문자 표를 볼 수 있습니다.',
     member: '이 브라우저의 앱에서는 이 계정만 이 표를 볼 수 있습니다.',
     local:
-      '적용한 변경 사항과 비공개 참조 ID가 이 브라우저 프로필에 남습니다. 신뢰할 수 있는 기기를 사용하세요. 사이트 데이터를 지우면 표도 삭제됩니다.',
-    remote: '표와 비공개 참조 ID가 계정에 저장됩니다. 같은 보드를 다시 열려면 보기를 저장하세요.',
+      '적용한 변경 사항, 보기 설정 및 비공개 참조 ID가 이 브라우저 프로필에 자동 저장됩니다. 신뢰할 수 있는 기기를 사용하세요. 사이트 데이터를 지우면 표도 삭제됩니다.',
+    remote: '적용한 변경 사항과 비공개 참조 ID가 계정에 자동 저장됩니다. 같은 보드를 다시 열려면 보기를 저장하세요.',
     confirm: '이 표와 모든 기록을 삭제합니다. 되돌릴 수 없습니다.',
     nameTaken: '다른 이름을 입력하세요.',
     full: '표 개수 제한에 도달했습니다.',
@@ -168,9 +170,9 @@ export const projectCopy = {
     visitor: 'Alle abgemeldeten Personen in diesem Browser können Gasttabellen sehen.',
     member: 'In der App sieht nur dieses Konto die Tabellen in diesem Browser.',
     local:
-      'Übernommene Änderungen und private Verweis-IDs bleiben in diesem Browserprofil. Nur auf vertrauten Geräten verwenden. Beim Löschen der Websitedaten gehen die Tabellen verloren.',
+      'Übernommene Änderungen, Ansichtseinstellungen und private Verweis-IDs werden automatisch in diesem Browserprofil gespeichert. Nur auf vertrauten Geräten verwenden. Beim Löschen der Websitedaten gehen die Tabellen verloren.',
     remote:
-      'Tabelle und private Verweis-IDs werden im Konto gespeichert. Ansicht speichern, um dasselbe Board wieder zu öffnen.',
+      'Übernommene Änderungen und private Verweis-IDs werden automatisch im Konto gespeichert. Ansicht speichern, um dasselbe Board wieder zu öffnen.',
     confirm: 'Die Tabelle und alle Einträge werden unwiderruflich gelöscht.',
     nameTaken: 'Anderen Namen wählen.',
     full: 'Tabellenlimit erreicht.',
@@ -199,9 +201,9 @@ export const projectCopy = {
     visitor: 'Les tableaux des visiteurs sont visibles par toute personne déconnectée dans ce navigateur.',
     member: 'Seul ce compte voit ces tableaux dans l’application sur ce navigateur.',
     local:
-      'Les modifications appliquées et les identifiants des références privées restent dans ce profil du navigateur. Utilisez un appareil de confiance. Effacer les données du site supprime les tableaux.',
+      'Les modifications appliquées, les paramètres de vue et les identifiants des références privées sont enregistrés automatiquement dans ce profil du navigateur. Utilisez un appareil de confiance. Effacer les données du site supprime les tableaux.',
     remote:
-      'Le tableau et les identifiants des références privées seront enregistrés dans votre compte. Enregistrez la vue pour retrouver le même tableau kanban.',
+      'Les modifications appliquées et les identifiants des références privées sont enregistrés automatiquement dans votre compte. Enregistrez la vue pour retrouver le même tableau kanban.',
     confirm: 'Le tableau et toutes ses fiches seront supprimés définitivement.',
     nameTaken: 'Choisissez un autre nom.',
     full: 'Limite de tableaux atteinte.',
@@ -230,9 +232,9 @@ export const projectCopy = {
     visitor: 'Cualquier persona sin sesión en este navegador puede ver las tablas de visitante.',
     member: 'Solo esta cuenta ve estas tablas en la aplicación en este navegador.',
     local:
-      'Los cambios aplicados y los ID de referencias privadas quedan en este perfil del navegador. Usa un dispositivo de confianza. Borrar los datos del sitio elimina las tablas.',
+      'Los cambios aplicados, la configuración de la vista y los ID de referencias privadas se guardan automáticamente en este perfil del navegador. Usa un dispositivo de confianza. Borrar los datos del sitio elimina las tablas.',
     remote:
-      'La tabla y los ID de referencias privadas se guardarán en tu cuenta. Guarda la vista para volver a abrir el mismo tablero.',
+      'Los cambios aplicados y los ID de referencias privadas se guardan automáticamente en tu cuenta. Guarda la vista para volver a abrir el mismo tablero.',
     confirm: 'Se eliminarán la tabla y todos sus registros. No se puede deshacer.',
     nameTaken: 'Elige otro nombre.',
     full: 'Límite de tablas alcanzado.',
