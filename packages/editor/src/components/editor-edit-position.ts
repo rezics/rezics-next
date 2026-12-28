@@ -51,7 +51,7 @@ export function resolveEditPosition(document: Node, { blockId, offset }: EditorE
 
 export function revealEditPosition(editor: Editor, position: EditorEditPosition | EditorFindMatch): boolean {
   if (editor.isDestroyed || !editor.isEditable || editor.view.composing || !editor.view.dom.isConnected) return false;
-  const { doc, tr } = editor.state;
+  const { doc } = editor.state;
   const from = 'from' in position ? position.from : resolveEditPosition(doc, position);
   if (from === null) return false;
   const to = 'to' in position ? position.to : from;
@@ -74,12 +74,15 @@ export function revealEditPosition(editor: Editor, position: EditorEditPosition 
     )
       return false;
   }
+  // ProseMirror only scrolls an active DOM selection. A result can be opened
+  // from outside the editor, and focusing it may itself dispatch a transaction.
+  editor.view.focus();
+  if (editor.isDestroyed || !editor.isEditable || editor.view.composing || editor.state.doc !== doc) return false;
   editor.view.dispatch(
-    tr
+    editor.state.tr
       .setSelection(TextSelection.create(doc, from, to))
       .setMeta('addToHistory', false)
       .scrollIntoView(),
   );
-  editor.view.focus();
   return true;
 }

@@ -668,6 +668,9 @@ export function RichTextEditor({
       editable,
       enableContentCheck: true,
       editorProps: {
+        // Keep a line of context when a caret moves beyond a nested writing pane.
+        scrollThreshold: { top: 16, bottom: 16, left: 0, right: 0 },
+        scrollMargin: { top: 48, bottom: 48, left: 5, right: 5 },
         attributes: editorAttributes({
           label,
           ...(lang === undefined ? {} : { lang }),
