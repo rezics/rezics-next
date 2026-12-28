@@ -411,6 +411,21 @@ export function documentText(snapshot: DocumentSnapshot, mentionText?: (accountI
     .join('\n');
 }
 
+/** Count real task items, including children of checked parents. Text and attributes cannot create tasks. */
+export function documentChecklist(doc: DocumentNode) {
+  let total = 0;
+  let open = 0;
+  function visit(node: DocumentNode) {
+    if (node.type === 'taskItem') {
+      total++;
+      if (node.attrs?.checked !== true) open++;
+    }
+    node.content?.forEach(visit);
+  }
+  visit(doc);
+  return { total, open };
+}
+
 export function normalizeReplyText(text: string) {
   return text.normalize('NFKC').replace(/\s+/gu, ' ').trim();
 }

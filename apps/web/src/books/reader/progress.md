@@ -78,6 +78,9 @@ controls and recovery: en, zh-Hant, zh-Hans, ja, ko, de, fr and es.
 Chapter position measures the visible extent of the current article above the entire bottom row.
 A scroll or resize schedules at most one measurement per frame, scoped to the current article. Saved
 positions and account reading progress keep their separate controls.
+At an eligible chapter ending, [Mark chapter read](../../library/continue/chapter-queue.md#mark-a-chapter-in-the-reader)
+changes only this browser's Catch up record for the active text. It rechecks the save
+without restoring, replacing or clearing it.
 
 Initial checkpoint observation and successful save/clear readback use the published
 `libraryHostedReading.metadata.get` endpoint, one body-free private request per observation. The checkpoint UI never

@@ -8,6 +8,7 @@ import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Community } from './community';
+import { DraftDecision, sameSource, startDraft, useEditorPosition, type Draft, type Reset } from './draft';
 import type { ManagerState, Edit } from './catalogue';
 import { bundledNamespace, fileLimit, latest, readRelease, sameRelease, starter, type Release } from './release';
 import { Review, href, installationStatus, type StartResult } from './review';
@@ -81,7 +82,10 @@ function App({ mark }: { mark: string }) {
   const [catalogueSearch, setCatalogueSearch] = useState('');
   const [installedSearch, setInstalledSearch] = useState('');
   const [installedScope, setInstalledScope] = useState<Scope>('all');
-  const [draft, setDraft] = useState<string>();
+  const [draft, setDraft] = useState<Draft>();
+  const [pending, setPending] = useState<Reset>();
+  const { field, remember, begin } = useEditorPosition(draft, !!pending);
+  const dirty = !!draft && draft.text !== draft.initial;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [result, setResult] = useState<StartResult | 'unavailable'>();
@@ -119,6 +123,8 @@ function App({ mark }: { mark: string }) {
     refresh();
     return services.subscribe({
       navigate(path) {
+        remember();
+        setPending(undefined);
         setPath(path);
         setError('');
         setResult(undefined);
@@ -128,24 +134,44 @@ function App({ mark }: { mark: string }) {
         void command({ type: 'load' }).then(setState, () => setError('Refresh to check site access.'));
       },
     });
-  }, [services]);
+  }, [services, remember]);
   useEffect(() => {
-    if (draft !== undefined) return services.protectDraft();
-  }, [draft, services]);
+    if (dirty) return services.protectDraft();
+  }, [dirty, services]);
+
+  function reset(action: Reset) {
+    setPending(undefined);
+    setNotice('');
+    setError('');
+    if (action === 'discard') {
+      const origin = draft?.origin;
+      setDraft(undefined);
+      navigate(
+        origin && state?.book.releases.some((row) => sameSource(row, origin))
+          ? href('catalogue', origin)
+          : '#catalogue',
+      );
+    } else {
+      begin();
+      if (action === 'clear') setDraft({ initial: '', text: '' });
+      else setDraft(startDraft(action === 'starter' ? undefined : action));
+      if (page !== 'editor') navigate('#editor');
+    }
+  }
+
+  function requestReset(action: Reset) {
+    if (!dirty) return reset(action);
+    remember();
+    setPending(action);
+  }
 
   function openEditor(release?: Release) {
-    if (draft !== undefined && release) {
-      setError('Save or discard the current draft before editing another script.');
+    if (release && !(draft?.origin && sameSource(draft.origin, release))) {
+      requestReset(release);
       return;
     }
-    setDraft(
-      draft ??
-        (release?.namespace === bundledNamespace
-          ? release.source
-              .replace('@namespace rezics.com', '@namespace local')
-              .replace('@author REZICS', '@author Local')
-          : (release?.source ?? starter)),
-    );
+    if (!draft) return reset('starter');
+    setNotice('');
     navigate('#editor');
   }
 
@@ -310,22 +336,21 @@ function App({ mark }: { mark: string }) {
         ) : page === 'editor' ? (
           <div className="narrow">
             <Editor
-              draft={draft ?? starter}
-              change={setDraft}
-              busy={busy || !state}
-              save={() => void run(() => apply({ type: 'save', source: draft ?? starter }, true))}
-            />
-            <Button
-              variant="ghost"
-              className="ui-control"
-              disabled={busy}
-              onClick={() => {
-                setDraft(undefined);
-                navigate('#catalogue');
+              field={field}
+              draft={draft ?? startDraft()}
+              dirty={dirty}
+              change={(text) => {
+                const current = draft ?? startDraft();
+                // Textareas normalize line endings. Keep the exact saved source when edits are undone.
+                setDraft({
+                  ...current,
+                  text: text === current.initial.replace(/\r\n?/g, '\n') ? current.initial : text,
+                });
               }}
-            >
-              Discard draft
-            </Button>
+              reset={requestReset}
+              busy={busy || !state}
+              save={() => void run(() => apply({ type: 'save', source: draft?.text ?? starter }, true))}
+            />
           </div>
         ) : (
           state && (
@@ -478,6 +503,18 @@ function App({ mark }: { mark: string }) {
           )
         )}
       </main>
+      {pending && (
+        <DraftDecision
+          action={pending}
+          origin={draft?.origin}
+          missing={typeof pending === 'object' && !state?.book.releases.some((row) => sameSource(row, pending))}
+          cancel={() => {
+            setPending(undefined);
+            if (page !== 'editor') navigate('#editor');
+          }}
+          confirm={() => reset(pending)}
+        />
+      )}
     </>
   );
 }

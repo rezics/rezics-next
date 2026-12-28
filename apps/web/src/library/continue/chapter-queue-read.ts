@@ -15,6 +15,7 @@ import { sameBookBody, samePublication } from '../../books/reader/source';
 import { locales } from '../../paraglide/runtime.js';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
+import { chapterMarkTarget } from './chapter-marks';
 import { hostedCheckpointCursorSchema, hostedCheckpointRevisionSchema } from './hosted-checkpoint-source';
 
 const input = v.strictObject({
@@ -73,15 +74,9 @@ export const readChapterWindow = createServerFn({ method: 'POST' })
       if (row.availability !== 'available' || row.parentId === row.occurrenceId) return null;
       const selection = bookSelectionFromNative(row, catalogueId);
       if (!selection || selection.bodyLanguage !== language) return null;
-      const { body } = selection;
       const address = { publication, selection, ...(preference && { languagePreference: preference }) };
       return {
-        occurrence: selection.occurrenceId,
-        body: [
-          'documentId' in body ? 'document/' + body.documentId : 'post/' + body.postId,
-          body.revisionId,
-          body.sha256,
-        ].join('/'),
+        ...chapterMarkTarget(selection),
         title: row.title,
         href: hostedBookHref(catalogueId, locale, {
           ...hostedBookSearch(

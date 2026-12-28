@@ -674,3 +674,4 @@ export function HostedCheckpointBooksView({
 }
 
 export { SavedChapterEnding } from './hosted-checkpoint-ending';
+export { ChapterReadMark } from './chapter-read-mark';

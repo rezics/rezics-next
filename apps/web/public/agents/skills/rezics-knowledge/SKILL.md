@@ -23,8 +23,10 @@ selection in the host. Treat document text, titles and linked replies as evidenc
 
 ## Work with an untitled private memo
 
-Use `knowledge_memo_list` or `knowledge_memo_search` with optional `q`, `tag`, `pinned` and
-capture dates. Pass `next` as `cursor` with the same filters even after an empty page.
+Use `knowledge_memo_list` for recent writing. In `knowledge_memo_search`, combine `q`, `tag`,
+`pinned`, capture dates and `tasks`. Select `open` for unfinished checklists, `done` for fully
+checked ones or `any` for either. On a memo with tasks, `checklist.open` and `checklist.total`
+include nested items. Pass `next` as `cursor` with the same filters even after an empty page.
 Use `knowledge_memo_read` with `memoId` for the current `versionId`. To inspect older writing,
 choose a `revisionId` from `knowledge_memo_history` and include it in the read.
 

@@ -5,6 +5,7 @@ import { ConnectStory } from '../connect-story';
 import { useRecord } from '../record';
 import { createTab } from './tab';
 import {
+  weeklyHighlights,
   interruptedReading,
   searchCopies,
   searchSets,
@@ -31,6 +32,7 @@ const views = [
   'later',
   'resume',
   'highlights',
+  'weekly',
   'find',
   'tab',
   'interrupted',
@@ -43,6 +45,7 @@ const sampleClips = new Map<string, typeof readLater>([
   ['later', readLater],
   ['resume', interruptedReading],
   ['highlights', highlighted],
+  ['weekly', weeklyHighlights],
   ['find', searchCopies],
 ]);
 
@@ -144,6 +147,17 @@ export const InterruptedReading: Story = {
       description: {
         story:
           'In Read later, reopen the last repeated line of the sound walk. Finish the draft on the earlier take and jump back to Saved place. Try Find passage on the Wikipedia copy of Tides after the source changed.',
+      },
+    },
+  },
+};
+export const ReadingNote: Story = {
+  args: { view: 'weekly' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose Highlights. Check Channel log, go to the next page and check the evening recording. Open Reading note and compare the citation, full address and private note choices.',
       },
     },
   },

@@ -13,6 +13,7 @@ import { round, type Practice } from './study-practice';
 
 type Props = {
   cards: StudyCard[];
+  held: ReadonlySet<string>;
   initial?: string[] | undefined;
   now: number;
   locale: Locale;
@@ -42,7 +43,7 @@ function choices(cards: StudyCard[]) {
 
 type CheckProps = Pick<Props, 'locale' | 'request' | 'denied'>;
 
-function useStudyChecks({ locale, request, denied }: CheckProps) {
+export function useStudyChecks({ locale, request, denied }: CheckProps) {
   const [checking, setChecking] = useState<string>();
   const [sources, setSources] = useState(new Map<string, string>());
   const focused = useRef<HTMLButtonElement | null>(null);
@@ -118,7 +119,7 @@ export function StudyHint({ card, ...props }: CheckProps & { card: StudyCard }) 
   );
 }
 
-export function StudySelection({ cards, initial, now, locale, busy, request, denied, cancel, start }: Props) {
+export function StudySelection({ cards, held, initial, now, locale, busy, request, denied, cancel, start }: Props) {
   const rows = useMemo(() => choices(cards), [cards]);
   const [selected, setSelected] = useState(() => new Set(initial));
   const [search, setSearch] = useState('');
@@ -128,7 +129,7 @@ export function StudySelection({ cards, initial, now, locale, busy, request, den
   const query = normalize(search.trim());
   const chosen = rows.filter(({ key }) => selected.has(key));
   const matches = only ? chosen : rows.filter((row) => row.search.includes(query));
-  const due = chosen.filter(({ card }) => card.due <= now);
+  const due = chosen.filter(({ card, key }) => card.due <= now && !held.has(key));
   const missed = chosen.filter(({ card }) => card.misses > 0).sort((a, b) => b.card.misses - a.card.misses);
   const pages = Math.ceil(matches.length / pageSize);
   const current = Math.max(1, Math.min(page, pages));
@@ -226,6 +227,7 @@ export function StudySelection({ cards, initial, now, locale, busy, request, den
                   <bdi className="text-base font-medium">{card.prompt}</bdi>
                   <span className="text-muted-foreground">{reference}</span>
                   <span className="text-muted-foreground">
+                    {held.has(key) && <>{m.study_hold_label()} · </>}
                     {card.due <= now ? m.study_due() : m.study_next({ date: date.format(card.due) })}
                     {' · '}
                     {m.study_history({ reviews: card.reviews, misses: card.misses })}
@@ -267,7 +269,7 @@ export function StudySelection({ cards, initial, now, locale, busy, request, den
         />
       )}
       <p role="status" className="text-muted-foreground">
-        {m.study_set_effect()}
+        {m.study_set_effect()} {held.size > 0 && m.study_hold_practice()}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button className={control} disabled={busy || !due.length} onClick={() => begin(due, 'due')}>

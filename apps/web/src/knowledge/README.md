@@ -50,7 +50,7 @@ cursor unchanged even on an empty page. Restart when changing filters.
 
 Candidate 129 can be the first match. The [timeline](memo-window.ts) groups
 up to eight sequential [Kernel windows](../../../../services/kernel/src/content/knowledge-contract.md#organize-and-find-a-private-memo)
-per text or tag-with-pin search page. Stop on the first hit page, interruption,
+per text search or intersection of tag, pin and checklist filters. Stop on the first hit page, interruption,
 budget or end. At most 1,024 candidates and 32 MiB of folded comparisons per
 group. Larger memos can fill the byte budget earlier. The walk remains linear for sparse
 phrases. The page trail keeps group starts. Pause, retry and edits keep the
@@ -64,6 +64,13 @@ Only reveal an exact editable range on the same head. In the
 [field notes story](../stories/content/knowledge/knowledge-memo-find.stories.tsx)
 search for “kingfisher” and compare both endings after the interruption.
 [Retrieval comparison](../../../../docs/research/product-visits/memofind.md)
+
+Use **Tasks** in the active finder to change one criterion. The [reader](memo.ts)
+checks that the returned counts are possible and that each summary belongs in
+the requested status. Hide counts with hidden excerpts. A write reads the
+filtered group again. On an exhausted first group the shortcut to completed
+checklists keeps every other criterion. [Try the two North bank reports](../stories/content/knowledge/knowledge-memos.stories.tsx)
+and [the last unchecked item](../../../../docs/research/product-visits/checklist.md).
 
 The main timeline and composer share [tag choices](memo-tag-choices.tsx)
 under search admission. Only the normalized prefix and last page boundary

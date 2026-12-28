@@ -43,6 +43,10 @@ the original memo will never update the quoted words.
 [Craft Quick Entry](../../../ref/web/memo-entry.md) suits a known destination.
 To find a thought later, keep the clues you trust. In Memos, removing just
 1 December brought back the *watchlist* entry tagged *movies*.
+[Filter by task status](checklist.md) and keep the survey tag. Two memos
+say “Pack the gauge”. A checked task has an open child in one. The other
+quotes the Markdown in a code block. Only the first belongs in unfinished work.
+
 For a trip report, [export the selected entries](memoarchive.md) to leave
 home addresses behind. If a recorded interview and a correction in a comment
 matter, keep the original Memos archive. Notes JSON cannot recover either.
@@ -54,10 +58,10 @@ matter, keep the original Memos archive. Notes JSON cannot recover either.
 | [flomo and Day One calendars](datemap.md) help find the day that ends a [weekly review](journal.md). A [field report](memoform.md) can reuse just the questions. | Record Monday’s river depth on Wednesday. The observation belongs to Monday, the memo to Wednesday. Copying the answers into Thursday’s blank report would invent a reading. |
 | [Clip a passage](clipdesk.md), [find a sentence](clipfind.md) and [compare copies](clipmerge.md) before [moving a library](clipmove.md), [one set](clipset.md) or [one excerpt](webinbox.md). | May’s evening watch starts at character 69. June’s nearest match at 70 is the afternoon watch. The correct one starts at 116. Copying the private note by proximity would mislabel the new watch. |
 | [Comparing two passages](parallelreading.md) requires [independent turns](dictionary.md) and a way to [keep an observation](readingnotes.md) or [transfer a pair](pairtransfer.md). A [reading report](shelfnotes.md) gives each observation a place in the argument. | The translator combines two paragraphs. Save A4 with B4 and A5 with B4. Add the first pair again with a different question. Grouping by position loses part of the argument. |
-| [Reader and Hypothesis](clipdesk.md) distinguish a marked copy from a live page. Compare a [saved place](readlater.md), [passage file](clipmove.md) and [notebook excerpt](webinbox.md). | A line repeats at characters 375 and 446 in the same part. Draft a note at 375 and stop at 446. The part number in a passage file cannot recover either choice. |
-| [Research and Zotero](claimbook.md) separate [version inspection](paperlookup.md) from [keeping selected findings](evidencefile.md). | An estimate falls from 12% to 2% under the same passage ID. A report that omits the correction but keeps the conclusion could attribute it to the very figure it disputes. |
+| [Reader and Hypothesis](clipdesk.md) distinguish a marked copy from a live page. Compare a [saved place](readlater.md), [passage file](clipmove.md), [notebook excerpt](webinbox.md) and [reading note](highlightset.md). | A line repeats at characters 375 and 446 in the same part. Draft a note at 375 and stop at 446. The part number alone cannot distinguish them. Save both as highlights to include the two positions in a reading note. Keep the saved copies to edit the highlights. |
+| [Research and Zotero](claimbook.md) separate [version inspection](paperlookup.md) from [keeping selected findings](evidencefile.md). [Continue a comparison](researchresume.md) with a private working file. | An estimate falls from 12% to 2% under the same passage ID. A report that omits the correction but keeps the conclusion could attribute it to the very figure it disputes. The working file includes all your reasoning and links. Keep it private. If the correction disappears, you still have your reasons but lose the excerpt. |
 | [Search branches](archivepick.md) and [repeated phrases](conversationpick.md) in an import or [check three saved drafts](dialoguefind.md). [Compare prompts](coursearchive.md) before [reviewing an excerpt](excerpts.md). | Reply 44 mentions the arch at the ferry stop and the survey pier. Selecting it keeps both mentions. Adding reply 41 mixes two answers to question 40. |
-| [Anki and Readwise Mastery](relearn.md) distinguish practice from grading. Compare [selecting questions](studyscope.md), [a review log](studymemory.md) and [a deck transfer](deckmove.md). | An imported question has six grades and two misses. Both misses might be from last spring. Finding misses in the last seven days requires dates the counters cannot supply. |
+| [Anki and Readwise Mastery](relearn.md) distinguish practice from grading. [Choose questions](studyscope.md) and [hold one for a visit](studydefer.md) without changing its due date. Compare [a review log](studymemory.md) and [a deck transfer](deckmove.md). | Reloading returns the held question to the queue. An imported question has six grades and two misses. Both misses might be from last spring. Finding misses in the last seven days requires dates the counters cannot supply. |
 | [Shared manuals](../reading-and-writing/windows-teams.md) need [title lookup](findpage.md) and [editor handover](handover.md). An [owner’s departure](successor.md) may require a separate copy. | Suppose the owner’s account is already gone. A direct editor’s old link cannot recover the manual or authorize a lasting copy. |
 
 For occasional collisions in the [test-only pilot](../../knowledge/access.md#private-notebook-collaboration-pilot),
@@ -80,7 +84,7 @@ A chapter link omits the filter.
 | Compare [edition contents](toccompare.md), [selected chapter entries](editiondesk.md) and [a second publication](switchtext.md). | Entry 2 in one printing shares a record with the first 3 in the other. A student looking for the harbour letter needs to inspect the second 3. A matching record alone would hide that lead. |
 | [Zotero](citeintake.md) and [RIS](risintake.md) supply book records. Check [credits](bibliography.md), [saved projects](citehistory.md) and [combined passages](citeconflict.md) before using [numbers](../reading-and-writing/windows-citation.md), [Pandoc keys](citekeys.md) or [Chicago notes](citestyle.md). | Page 10 in two printings needs two references. Page 45 in the hardback could be a second passage or a correction to page 10. A correction calls for editing the original citation. |
 | [Resume Goodreads review](goodreadsresume.md) with the [source file](shelftransfer.md). Compare [exporting a shelf](shelfexport.md), [ISBN lookup](shelfscan.md), [LibraryThing and Koha copies](loanbook.md), [shelf checks](inventorywalk.md) and [loan reminders](loanreturn.md). | A shelf lists a work and two editions under one title. Grouping by title loses both distinctions. Even the right edition can have two copies. Finding the signed one still leaves its loan open. |
-| [WeRead, Qidian and Legado](../reading-and-writing/windows-reading.md) help separate [release updates](serials.md), [edition changes](switchtext.md) and [skipped chapters](chapterqueue.md). Compare [returning from Find](readingfind.md) with resuming a book. | Read chapter 7 before 5. The same paragraph appears in both. Jumping to a saved place in 7 cannot return you to the line you just left in 5. |
+| [WeRead, Qidian and Legado](../reading-and-writing/windows-reading.md) help separate [release updates](serials.md), [edition changes](switchtext.md) and [skipped chapters](chapterqueue.md). Compare [returning from Find](readingfind.md) with resuming a book. | [Mark 7 read](readmark.md) before 5. A correction to 7 needs its own mark in this browser. The same paragraph appears in both chapters. Jumping to a saved place in 7 cannot return you to the line you just left in 5. |
 | [Following a guide](../../library/collections.md), [adapting questions](guidecopy.md) and [reviewing a later revision](guideupdate.md) all depend on the exact reading. | Use the book twice. Moving the second reading preserves the student’s question. Deleting and recreating it with identical wording breaks the match. |
 | [Pairwise placement](../../../apps/web/src/threads/subject-boards/README.md) helps one reader decide. Find [Saved boards](findtool.md#i-remember-the-command-in-another-language) or [open a file](boardreturn.md) to compare [earlier versions](rankhistory.md). For a [challenge](rankchallenge.md), compare [answer files](rankcircle.md). | Add a new favourite at the top. Every book moves without a single reversal among the original books. Forcing each back to its old number could introduce a disagreement. |
 | [Bookclubs and chapter prompts](clubagenda.md) distinguish meetings from readings. Compare a [calendar plan](clubcalendar.md) with [one reader’s progress](clubdesk.md). | Assign chapter 2 twice on January 12. Finish one and pause the other. Moving the first date leaves its question intact. Replacing the second chapter calls for a fresh decision. |
@@ -195,12 +199,24 @@ leaving a draft. Suppose two live maps have the same address and different
 unsaved tide layers. Reopening the address loses that distinction. Use [one layout](savedtabs.md)
 to switch to the original tabs while they are live.
 
+In a Browser note, [choose West’s Index.md](referencefolder.md). Renaming
+the folder keeps the reference. Deleting the saved link and adding one with
+the old name leaves a missing reference. Keep a copy if the contents matter.
+
+In Scripts, two releases called *River walk* have different namespaces.
+[Cancel the switch](draftreset.md) to keep your place in the first draft.
+Closing the tab would lose it. Save a local release before leaving.
+
 For an [offline chapter](mobilebooks.md), two releases share a title and differ
 only in the ending. Choosing the download gives a passenger something to read.
 A student citing the new ending still has to retry the original link online.
 [Returning to a saved paragraph](offlineplace.md) needs the same reader and
 chapter. Download chapters 4 and 6. Taking the next file as the next chapter
 would skip 5.
+
+If Overlay closes and Launcher [cannot open Atlas](guiderecovery.md),
+choose a guide from the active game. If revision 8 opened at sign-in and
+Launcher now offers 10, finish signing in on the first tab to keep the original map.
 
 For the surrounding products, use the [client and service comparisons](../index/product-visits.md).
 A [publisher's save link](save-links.md) and the [reader's exchange records](market-records.md)

@@ -59,6 +59,7 @@ export type Profile =
   | 'large'
   | 'copies'
   | 'playing'
+  | 'game-links'
   | 'steam-changed'
   | 'mod-profiles'
   | 'mod-recovery';

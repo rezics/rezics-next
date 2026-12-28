@@ -68,6 +68,11 @@ Add [an uncertain date](../../../ref/web/memo-entry.md) to a phrase and a tag.
 If the list empties, remove just the date. Can you still see both conditions
 and your unfinished sentence?
 
+With the survey tag still selected, [find unfinished tasks](../product-visits/checklist.md).
+Check the parent and leave one child open. Compare **All tasks done** and
+**With any checklist**. Which entries stay? Try literal
+`- [ ]` in a code block.
+
 [Start a notebook draft](../product-visits/passmemo.md) with the pilot question
 tagged Research. Write your own sentence, then [add another passage](../product-visits/assemble.md)
 before saving. Two memos ask the same question. Which did you use last?
@@ -154,6 +159,10 @@ With writing access, [preview a report](../product-visits/evidencefile.md)
 for the two sources with one observation. Why is the conclusion unavailable?
 Select all three and check again. Import the report as a memo. Which words
 would a reader miss with just the public link?
+
+Before writing the conclusion, save a [private working file](../product-visits/researchresume.md).
+Reopen it after a source disappears. Which reasons survive? Which excerpts
+can you still check?
 
 Start a new comparison with two reports that cite the same review.
 Follow the review’s link to the October result and
@@ -303,6 +312,8 @@ three ways of returning to one passage.
   title. Miss the due question and recall it on retry. Two grades, one card,
   one miss. Practice both. What changed in **Last 7 days**? Open a [Study file](../product-visits/deckmove.md)
   in a second browser on the same account. Which dates went with it?
+  [Set aside](../product-visits/studydefer.md) the French card for this visit.
+  Its English twin is due. Which can you grade next? Reload and check both.
 - [Move one translation ahead](../product-visits/dictionary.md) while the other
   stays put. Save both positions with a [translation note](../product-visits/readingnotes.md).
   Bookmarks follow the account. [Move the observation](../product-visits/pairtransfer.md)
@@ -326,9 +337,10 @@ To [find a phrase](../product-visits/feedsearch.md) beyond the preview, search
 the same date and title. Choose **Mark read** on the one about the old
 landing. Which letter stays in Unread?
 
-Read chapter 7 before 5. The author adds an interlude before 4. Which gaps can you
-still see on a second device? [Chapter marks](../product-visits/chapterqueue.md)
-stay with the browser. An [episode checklist](../product-visits/episodeplan.md)
+Save your place in 4. [Mark chapter 7 read](../product-visits/readmark.md)
+at the end. Check gaps 5 and 6. The author adds an interlude before 4.
+Which gaps travel? [Chapter marks](../product-visits/chapterqueue.md) stay
+in this browser. An [episode checklist](../product-visits/episodeplan.md)
 belongs to a particular viewing session. A count of three can mean 1, 3 and a special.
 Neither opening a chapter nor visiting an episode records completion.
 
@@ -382,15 +394,23 @@ and choose May’s survey. June repeats “The lamp flashed twice” three times
 Which occurrence belongs to the evening watch? Copy the highlight alone.
 Which copy still has the private note?
 
+[Collect the bell and the evening recording](../product-visits/highlightset.md)
+in **Reading note**. Put the recording first. Can you identify the right
+occurrence in the Markdown without including addresses or annotations?
+
+In Launcher, [recover a failed Atlas request](../product-visits/guiderecovery.md)
+after Overlay closes. Revision 8 is gone. Which guides can you open now?
+What if the browser already opened 8 and asked you to sign in?
+
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
 | [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file) | [Move a scene](../product-visits/chaptermove.md) to [the second *Return*](../product-visits/outlinejump.md). Find the [Preview stop](../product-visits/writereturn.md) in Jump history. Compare [renaming](../product-visits/replacepass.md) and [disk edits](../product-visits/markupmove.md) against [the last save](../product-visits/localcompare.md). | Does the Preview stop follow the move? If each writer changes a different copy of an identical line, does the saved copy have two lines? |
 | [Desktop](../../products/applications/desktop.md#open-a-workspace) | Try to [quit with an unfinished memo](../product-visits/nativeexit.md) or [retry a downloaded chapter](../product-visits/carryover.md) above the editor. | Press Escape and type the next word. Which window receives it? Save, then quit again. |
-| [Browser](../../products/applications/browser.md) | From an unsaved count, [find saved tabs](../product-visits/tabsresume.md) for the west pier chart and a gannet note in different layouts. Compare [opening one layout](../product-visits/savedtabs.md). | Only the chart opens, then it redirects. Which destination does **Review remaining** offer? Where can you finish the count? |
+| [Browser](../../products/applications/browser.md) | From an unsaved count, [find saved tabs](../product-visits/tabsresume.md) for the west pier chart and a gannet note in different layouts. Compare [opening one layout](../product-visits/savedtabs.md). | Only the chart opens and redirects. What does **Review remaining** offer? Finish the count. [Attach West’s Index.md](../product-visits/referencefolder.md) when East has the same title. What if the folders match too? |
 | [Connect](../../products/applications/connect.md#move-saved-clips) | Compare [duplicates in Raindrop and wallabag](../product-visits/clipmove.md), [resuming in Reader](../product-visits/readlater.md) and [moving one set](../product-visits/clipset.md). | Highlight the first of three identical lines and stop at the second. Reorder the set. Does a fresh browser recover the order, annotation and exact place while leaving an unrelated clip behind? |
 | [Mobile](../../products/applications/mobile.md#if-a-chapter-fails-to-load) and [Reader](../../products/applications/reader.md) | Compare [choosing another download](../product-visits/mobilebooks.md), [returning from a translation](../product-visits/offlineplace.md) and [calibre’s bookmarks and navigation](https://manual.calibre-ebook.com/en/viewer.html). | Two English chapters share a name. Which reference takes you back to the copper lantern? What can you reopen if the app starts offline without a confirmed account? |
 | [Vault](../../products/applications/vault.md) | [KeePassXC's database guide](https://keepassxc.org/docs/KeePassXC_UserGuide) and [Bitwarden's export guide](https://bitwarden.com/help/export-your-data/) describe a working vault and a portable copy | Before leaving a device, can someone identify the selected profile and the scope and recovery requirements of a copy? Use dummy records. |
-| [Scripts](../../products/applications/scripts.md) | [Chrome user scripts](https://developer.chrome.com/docs/extensions/reference/api/userScripts) describes browser enablement. [Violentmonkey matching](https://violentmonkey.github.io/api/matching/) distinguishes inclusion and exclusion | Inspect an update that adds another site. Show what will change before the user decides, and keep declining separate from removal. |
+| [Scripts](../../products/applications/scripts.md) | Compare [Chrome enablement](https://developer.chrome.com/docs/extensions/reference/api/userScripts) and [Violentmonkey site rules](https://violentmonkey.github.io/api/matching/). Inspect an update that adds a site. Can you decline without removing the script? | Edit one of two scripts called *River walk*. [Cancel the switch](../product-visits/draftreset.md) to the other. Is your selection intact? |
 
 ## Check a calendar after the plan changes
 

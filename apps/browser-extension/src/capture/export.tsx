@@ -37,7 +37,15 @@ export function ClipOptions({ clip, include, change }: ClipExportSource & { chan
 type CopyKind = 'Markdown' | 'citation';
 type Result = { output: string; status?: string; error?: string; manual?: CopyKind };
 
-export function ExportPreview({ sources, webOrigin }: { sources: readonly ClipExportSource[]; webOrigin: string }) {
+export function ExportPreview({
+  sources,
+  webOrigin,
+  verify,
+}: {
+  sources: readonly ClipExportSource[];
+  webOrigin: string;
+  verify?: () => Promise<boolean>;
+}) {
   const { copy, download } = useConversations();
   const { share } = useCapture();
   const [result, report] = useState<Result>();
@@ -67,6 +75,8 @@ export function ExportPreview({ sources, webOrigin }: { sources: readonly ClipEx
     wait(true);
     report(undefined);
     try {
+      // Don't deliver after leaving review or changing the preview during a device read.
+      if (verify && (!(await verify()) || preview.current?.value !== output)) return;
       if (action === 'download') {
         download(
           single ? 'clip-' + first.captured.slice(0, 10) + '.md' : 'clips.md',

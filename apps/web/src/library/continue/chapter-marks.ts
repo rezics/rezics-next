@@ -1,4 +1,21 @@
-import type { QueueChapter } from './chapter-queue-read';
+import type { BookSelection } from '../../books/reader/source';
+
+export function chapterMarkScope(viewer: string, subjectId: string, catalogueId: string, language?: string) {
+  return [viewer, subjectId, catalogueId, language ?? ''];
+}
+
+export function chapterMarkTarget({ occurrenceId, body }: BookSelection) {
+  return {
+    occurrence: occurrenceId,
+    body: [
+      'documentId' in body ? 'document/' + body.documentId : 'post/' + body.postId,
+      body.revisionId,
+      body.sha256,
+    ].join('/'),
+  };
+}
+
+type MarkTarget = ReturnType<typeof chapterMarkTarget>;
 
 export type ChapterMark = 'read' | 'changed' | 'unmarked';
 export type ChapterMarks = Map<string, ChapterMark>;
@@ -20,14 +37,14 @@ function connect(): Promise<IDBDatabase> {
 /** A mark follows unchanged text through republication. A changed body retains its own independent history. */
 export async function chapterMarks(
   scope: string[],
-  chapters: QueueChapter[],
+  chapters: MarkTarget[],
   signal: AbortSignal,
-  change?: { chapter: QueueChapter; read: boolean },
+  change?: { chapter: MarkTarget; read: boolean; current?: () => boolean },
 ): Promise<ChapterMarks | null> {
   try {
     const db = await connect();
     try {
-      if (signal.aborted) return null;
+      if (signal.aborted || (change?.current && !change.current())) return null;
       return await new Promise<ChapterMarks | null>((resolve) => {
         const tx = db.transaction('marks', change ? 'readwrite' : 'readonly');
         const store = tx.objectStore('marks');

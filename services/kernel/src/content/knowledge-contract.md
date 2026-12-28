@@ -46,7 +46,7 @@ the previous canonical bytes when the body is omitted. No reverse Subject lookup
 
 [List and history pages](memos/reads.ts) use descending timestamp and routed ID pairs. They select 20 summaries by default,
 up to 50 plus one lookahead, using the owner or revision index. Each summary includes at most 160 Unicode
-code points of excerpt. Pages omit bodies, links, counts and Subject lookups. Bind the cursor to the account,
+code points of excerpt. Pages omit bodies, links, collection totals and Subject lookups. Bind the cursor to the account,
 client, authentication epoch, scopes, operation, state or memo, page size and partition epoch. Resume after
 the last returned tuple with full database precision. Each page reflects current state. Refresh from the
 start to see new captures. Expiration or partition changes require a restart.
@@ -67,6 +67,13 @@ lowercase the key for comparison. A pin or label change advances the same versio
 lifecycle changes. It leaves the writing revision, save time and capture time intact. Active and trash summaries
 and all detail reads carry the current organization. The history list describes writing revisions only.
 
+When saving text, the [writer](memos/commands.ts) counts canonical `taskItem` nodes in the accepted
+snapshot once. Each node counts independently, including an unchecked child of a checked parent.
+An absent check is open. Plain text markers, code and attributes never introduce tasks. The head
+stores two integers in the same write as the revision. Other changes keep them. Active, recoverable
+Trash and search summaries include `checklist: {total, open}` only when total is positive.
+These are facts about one saved body. Callers cannot write the counters or request them from history.
+
 `knowledge_memo.search` is a read-only POST under ordinary account read authority. It uses the
 shared search admission queue and the original job deadline. It carries no write budget or command key. The [agent](../../../../packages/client/src/agent/knowledge-memos.ts)
 uses the same private operation. For a page select any combination of the following fields.
@@ -77,6 +84,7 @@ uses the same private operation. For a page select any combination of the follow
 | `order` | `newest` by default or `oldest`, ordering both capture time and memo ID in the requested direction. |
 | `pinned` | True selects pinned work. False selects unpinned work. Omit for both. |
 | `tag` | One exact normalized label. |
+| `tasks` | `open` for at least one unchecked item, `done` for a nonempty checklist with none open, `any` for either. Omit for no checklist restriction. |
 | `q` | A literal substring of 1–128 code points in the current plain text. Both sides use Unicode lowercase and collapsed whitespace. Punctuation is literal. |
 | `limit`, `cursor` | Same page limits as the ordinary list. Resume with the same filters, order, account, client and page size. |
 
@@ -101,15 +109,16 @@ capture index up to 31 times, taking at most 651 keys without reading text or re
 cost. Later day pages may reflect changes since this read.
 
 The [reader](memos/search.ts) takes one repeatable-read snapshot after preparing account authority. The first
-statement seeks the account's active capture, pin or tag index within the requested date range. All three
+statement seeks the account's tag, checklist, pin or active capture index, in that priority, within the requested date range. All
 use `captured_at`, the stored `COALESCE(original_captured_at, created_at)` on the head, copied to each
 active tag on creation, retagging or restore. This puts a newly imported October memo in the October range
 even when millions of later captures precede it. Active lists and searches use the same key for ordering
-and continuation. No per-request reordering or extra pass is needed. A pin combined
-with a tag is checked inside the bounded tag window. A text query or this intersection examines up to 128 keys
+and continuation. A head with tasks occupies two additional partial indexes, one for all checklists
+and one grouped by open or done. A text query or a combination of at least two of tag, checklist and
+pin examines up to 128 keys
 and one lookahead. A direct range takes the requested limit and one lookahead. Size probes use the keyed active
 head. Admit a contiguous prefix with at most 4 MiB of normalized text for comparison. The [second statement](memos/search-page.sql)
-checks active ownership and pin state, compares text literally in PostgreSQL and joins only current summaries.
+checks active ownership, pin and checklist state, compares text literally in PostgreSQL and joins only current summaries.
 It returns at most the requested page plus one match. No canonical body, Subject or revision history is fetched.
 
 `examined` counts the keys consumed by this page. A further match resumes just before that match.

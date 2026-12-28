@@ -216,7 +216,7 @@ const catalogueBySubject = new Map(catalogues.filter((book) => book.threadId).ma
 const originalBySubject = new Map(catalogues.filter((book) => !book.threadId).map((book) => [book.subject, book]));
 const catalogueById = new Map(catalogues.map((catalogue) => [catalogue.revision.catalogueId, catalogue]));
 
-export type SerialVisit = 'appended' | 'waiting' | 'withdrawn' | 'interrupted' | 'backlog';
+export type SerialVisit = 'appended' | 'waiting' | 'withdrawn' | 'interrupted' | 'backlog' | 'correction';
 const serialSubject = catalogueStressVolumeSubject(novelCatalogueStress, 1).id;
 const serialBook = catalogueBySubject.get(serialSubject)!;
 const previousSerial = {
@@ -229,9 +229,17 @@ const previousSerial = {
 };
 const extendedSerial = { ...serialBook };
 const backlog = { ...serialBook };
-let serialVisit: { mode: SerialVisit } | undefined;
+const corrected = {
+  ...serialBook,
+  revision: {
+    ...serialBook.revision,
+    revisionId: catalogueStressId(980003),
+    sourceRevisionId: catalogueStressId(980004),
+  },
+};
+let serialVisit: { mode: SerialVisit; pendingCorrection: boolean } | undefined;
 export function prepareSerialChapters(mode: SerialVisit) {
-  const visit = { mode };
+  const visit = { mode, pendingCorrection: mode === 'correction' };
   serialVisit = visit;
   return () => {
     if (serialVisit === visit) serialVisit = undefined;
@@ -239,8 +247,10 @@ export function prepareSerialChapters(mode: SerialVisit) {
 }
 
 function storyCatalogue(subject: string) {
-  if (serialVisit && subject === serialSubject)
+  if (serialVisit && subject === serialSubject) {
+    if (serialVisit.mode === 'correction') return serialVisit.pendingCorrection ? backlog : corrected;
     return serialVisit.mode === 'waiting' ? previousSerial : serialVisit.mode === 'backlog' ? backlog : extendedSerial;
+  }
   const original = readingEditions?.originals ? originalBySubject.get(subject) : undefined;
   return original ?? catalogueBySubject.get(subject);
 }
@@ -385,8 +395,10 @@ const tramExcerpts = [
   'The map of the outer district had one more fold. Behind it Nao found a pencilled path from the last stop to the observatory.',
 ];
 
-function chapterBody(series: Catalogue['series'], number: number): Promise<ChapterBody> {
-  const key = `${series.kind}:${number}`;
+function chapterBody(catalogue: Catalogue, number: number): Promise<ChapterBody> {
+  const { series } = catalogue;
+  const revised = catalogue === corrected && number === 7;
+  const key = `${series.kind}:${number}:${revised}`;
   const existing = generatedChapters.get(key);
   if (existing) return existing;
   const create = async (): Promise<ChapterBody> => {
@@ -399,9 +411,9 @@ function chapterBody(series: Catalogue['series'], number: number): Promise<Chapt
           ? registerChapters[(number - 1) % registerChapters.length]!.join('\n\n')
           : series.chapters[0][1];
       const { exact, exactDocument } = await createIllustrativeBookBody(
-        fromMarkdown(text, 'blocks'),
+        fromMarkdown(revised ? text + '\n\nThe bell had sounded once, just before dawn.' : text, 'blocks'),
         catalogueStressId(10_000 + offset + number),
-        catalogueStressId(20_000 + offset + number),
+        catalogueStressId(revised ? 980007 : 20_000 + offset + number),
       );
       return {
         target: { threadId: catalogueStressId(5_000 + offset), ...exact },
@@ -458,7 +470,7 @@ async function occurrence(catalogue: Catalogue, placement: Placement, request: R
   const slot = { occurrenceId: placement.id, parentId: placement.parent, position: placement.ordinal };
   if (placement.kind === 'part')
     return { ...slot, kind: 'part', title: placement.title, target: null, availability: 'available' };
-  const { target } = await chapterBody(catalogue.series, placement.chapter);
+  const { target } = await chapterBody(catalogue, placement.chapter);
   return {
     ...slot,
     kind: 'chapter',
@@ -573,12 +585,20 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
       serialVisit.mode = 'appended';
       return { status: 503, code: 'unavailable' };
     }
+    // Publish a correction while the reader has seven open. Its pinned release remains readable.
+    if (
+      serialVisit.pendingCorrection &&
+      !release &&
+      match?.[4] === 'metadata' &&
+      match[3] === cataloguePlacements(backlog).chapters[6]?.id
+    )
+      serialVisit.pendingCorrection = false;
     catalogue =
-      release === previousSerial.revision.revisionId || serialVisit.mode === 'waiting'
+      release === previousSerial.revision.revisionId
         ? previousSerial
-        : serialVisit.mode === 'backlog'
+        : serialVisit.mode === 'correction' && release === backlog.revision.revisionId
           ? backlog
-          : extendedSerial;
+          : storyCatalogue(serialSubject);
   }
   if (
     !catalogue ||
@@ -671,7 +691,7 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
       chapters.slice(start, start + limit).map(async (adjacent) => {
         if (
           (catalogue === extendedSerial && serialVisit?.mode === 'withdrawn' && adjacent.chapter === 5) ||
-          (catalogue === backlog && adjacent.chapter === 8)
+          ((catalogue === backlog || catalogue === corrected) && adjacent.chapter === 8)
         )
           return {
             kind: 'chapter',
@@ -701,7 +721,7 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
     return { status: 200, ...identity, occurrenceId, items, nextCursor: null };
   }
   if (placement.kind !== 'chapter') return { status: 404, code: 'not_found' };
-  const body = await chapterBody(catalogue.series, placement.chapter);
+  const body = await chapterBody(catalogue, placement.chapter);
   if (
     (query.has('targetDocumentId') && query.get('targetDocumentId') !== body.target.postId) ||
     (query.has('targetPostId') && query.get('targetPostId') !== body.target.postId) ||

@@ -20,7 +20,8 @@ Choose **Compare passages** to pause Study and check the selected pair again. Re
   retries in ten minutes. **Recalled** starts at one day and doubles the previous whole-day
   interval up to 180 days. **Easy** starts at three days and triples it up to 365 days.
   A day is 24 hours from grading on the device clock. The buttons preview the actual delays.
-  The next card is the earliest due. When none are due, the next review date stays visible.
+  The next card is the earliest due in the queue. If only future cards remain in the queue,
+  the next review date stays visible.
   Use **Find a question** to jump to another card. Browsing early and skipping leave the
   schedule unchanged.
 - **Edit question** keeps the record. To correct the answer, choose **Change source**,
@@ -33,6 +34,34 @@ Choose **Compare passages** to pause Study and check the selected pair again. Re
 - Cards belong to the signed-in reader in this browser profile. They do not sync. Clearing
   site data loses them. Questions are local writing, so avoid shared browser profiles for
   sensitive work. Deleting the account bookmark leaves a removable question with no answer.
+
+## Set aside for this visit
+
+**Next card** steps through the queue. A grade takes you back to its earliest due
+question, including any you skipped. To keep working past an unavailable or difficult
+question, choose **Set aside for this visit** in regular review. This hides the answer
+and takes that bookmark out of the queue. Other bookmarks on the same paragraph stay
+in place. Nothing is graded and the card keeps its due date and review history.
+
+- Study still counts every due card. **Due in queue** counts due cards you can step
+  through, including those whose access you have yet to check. **Held cards** shows
+  the questions you set aside, their references and original due times. Even when
+  every card is held, you can return one or all of them or start ungraded practice.
+- **Check bookmark** looks up the source without reading the passage. **Return to
+  review** opens the chosen question with its answer hidden. **Show passage** checks
+  access again. Retry, change the source or remove the card if it remains unavailable.
+  Returning all resumes at the earliest question. Opening a held question from
+  search or the log keeps it on hold until you explicitly return it.
+- Collapse Study or come back from Reader to keep holds within this Account bookmarks
+  visit. Newly due cards join the queue normally. Midnight never releases held cards.
+  Closing Account bookmarks, reloading, refreshing a conflicting deck or changing
+  readers ends the holds. Removing a question or replacing its source or file record
+  drops its hold. Undo restores deck data without reapplying dropped holds.
+
+The [held list](study-holds.tsx) uses only in-memory bookmark keys. Filtering the
+schedule scans up to 256 cards. Each page displays six rows, each comparing the
+reference with up to 255 peers. No additional passage requests run on hold or
+return. [Why use a visit?](../../../../../docs/research/product-visits/studydefer.md)
 
 ## Review log
 
@@ -80,16 +109,16 @@ and current book title where available. You can check again during recall. Each 
 describes one bookmark. It cannot establish that the answer is still readable.
 The publication reference stays visible even when the description is missing.
 
-- **Grade due** starts with the selected questions due now, earliest first. Each grade
-  changes the original card. A miss stays scheduled for ten minutes later. Cards
-  coming due during the round wait for the next one.
-- **Practice all** includes early cards in schedule order. **Practice missed cards**
-  uses only selected cards with misses, most misses first. Neither action records
-  grades. The counts describe questions, including any with unavailable sources.
-- **Revisit later** sets a card aside without moving its due time. At the end, repeat
-  just those cards in the same mode. A missing answer offers retry or repair as in
-  scheduled review. Changing the source explicitly replaces the selection entry
-  and resets that card. Removing it also removes it from the selection.
+- **Grade due** starts with the selected questions due now outside the held list,
+  earliest first. Each grade changes the original card. A miss stays scheduled for
+  ten minutes later. Cards coming due during the round wait for the next one.
+- **Practice all** includes early and held cards in schedule order. **Practice missed cards**
+  uses selected cards with misses, including held cards, most misses first. Neither
+  action records grades. The counts include questions with unavailable sources.
+- **Revisit later** marks a card for another pass within the round. Its due time and
+  visit hold stay unchanged. At the end, repeat just those cards in the same mode.
+  A missing answer offers retry or repair as in scheduled review. Changing the source
+  replaces the selection entry and resets that card. Removal also clears the entry.
 - Collapse Study to pause or return from Reader with the same round and a hidden
   answer. **Choose cards** reopens the selection. Cancel to resume or start a new
   round with fresh counts. **Back to schedule** ends the selection. Grades already
@@ -108,7 +137,7 @@ travel with the [round](study-practice.tsx) on Reader return. No study file chan
 From the full schedule, choose **Practice missed cards** to rehearse every card you have marked **Again** at least
 once in its current history. The most misses come first, with earlier due times breaking ties.
 Check the publication when questions look alike. **Show passage** checks the original answer.
-**Done for now** advances after reveal. **Revisit later** sets the card aside even when the
+**Done for now** advances after reveal. **Revisit later** marks a card for another pass even when the
 passage is unavailable. At the end, **Revisit marked cards** starts a new round of just those
 questions. **Back to schedule** ends practice and hides the answer.
 
@@ -132,7 +161,7 @@ to include. Only an explicit reveal or repair requests an excerpt.
 In scheduled review or an empty deck, choose **Transfer cards**. Download the deck
 before clearing site data. Keep the JSON file private. Anyone who can read the file
 can see the account and bookmark IDs, questions and progress. Study never adds
-publication text, titles, answers, credentials, the current practice round or the review log.
+publication text, titles, answers, credentials, holds, the current practice round or the review log.
 Anything you type in a question travels with it.
 
 1. In the other browser, sign in to the same account. Choose **Transfer cards**
