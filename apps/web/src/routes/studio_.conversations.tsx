@@ -1,5 +1,5 @@
 import { createFileRoute, isRedirect, Link, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
-import { LogIn } from 'lucide-react';
+import { ArrowLeft, LogIn } from 'lucide-react';
 import { useLayoutEffect, useState } from 'react';
 import * as v from 'valibot';
 import { readDraft, readPublication, uuid, type Viewer } from '../conversations/actions';
@@ -171,6 +171,7 @@ function SavedDraft({ viewer, id, lookup }: { viewer: Viewer; id: string; lookup
   return (
     <>
       <Link preload={false} className={textLink + ' justify-self-start'} to="/studio/conversations" search={{}}>
+        <ArrowLeft aria-hidden className="size-4" />
         {m.conversation_workspace_drafts()}
       </Link>
       <Read

@@ -3671,6 +3671,7 @@
   "conversation_lookup_empty": "이 초안에 표시되는 메시지 중 일치하는 항목이 없습니다.",
   "conversation_lookup_scope": "이 페이지에서 초안을 최대 3개 선택하세요. 선택한 초안만 불러와 모든 분기에 표시되는 본문을 검색합니다.",
   "conversation_lookup_title": "메시지에서 찾기",
+  "conversation_lookup_updated": "초안이 변경되어 최신 버전에서 검색했습니다.",
   "conversation_manual": "직접 작성",
   "conversation_message": "메시지",
   "conversation_missing": "이 대화 또는 버전을 열 수 없습니다.",

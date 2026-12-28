@@ -3671,6 +3671,7 @@
   "conversation_lookup_empty": "この下書きの表示可能なメッセージに一致するものはありません。",
   "conversation_lookup_scope": "このページから下書きを3件まで選んでください。選択した下書きだけを読み込み、すべての分岐で表示可能な本文を検索します。",
   "conversation_lookup_title": "メッセージ内を検索",
+  "conversation_lookup_updated": "下書きが変更されたため、更新後の内容を検索しました。",
   "conversation_manual": "手動で作成",
   "conversation_message": "メッセージ",
   "conversation_missing": "この対話または版は利用できません。",

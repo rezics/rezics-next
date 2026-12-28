@@ -3671,6 +3671,7 @@
   "conversation_lookup_empty": "這份草稿中沒有相符的可見訊息。",
   "conversation_lookup_scope": "在本頁選取最多三份草稿。搜尋時只載入所選草稿，查找所有分支中的可見內文。",
   "conversation_lookup_title": "尋找訊息",
+  "conversation_lookup_updated": "草稿已變更。本次搜尋使用了更新後的版本。",
   "conversation_manual": "手動建立",
   "conversation_message": "訊息",
   "conversation_missing": "目前無法查看這場對話或此版本。",

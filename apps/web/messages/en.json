@@ -3671,6 +3671,7 @@
   "conversation_lookup_empty": "No matching visible messages in this draft.",
   "conversation_lookup_scope": "Choose up to three drafts on this page. Search loads only those drafts and checks visible text on all their branches.",
   "conversation_lookup_title": "Find in messages",
+  "conversation_lookup_updated": "This draft changed. The search used the updated version.",
   "conversation_manual": "Start from scratch",
   "conversation_message": "Message",
   "conversation_missing": "This conversation or version is no longer available.",

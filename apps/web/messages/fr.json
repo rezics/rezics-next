@@ -3671,6 +3671,7 @@
   "conversation_lookup_empty": "Aucun message visible ne correspond dans ce brouillon.",
   "conversation_lookup_scope": "Choisissez jusqu’à trois brouillons sur cette page. La recherche charge uniquement ces brouillons et examine le texte visible de toutes leurs branches.",
   "conversation_lookup_title": "Rechercher dans les messages",
+  "conversation_lookup_updated": "Ce brouillon a changé. La recherche a porté sur la version à jour.",
   "conversation_manual": "Créer manuellement",
   "conversation_message": "Message",
   "conversation_missing": "Cette conversation ou cette version n’est plus disponible.",

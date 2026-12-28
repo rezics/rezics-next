@@ -218,6 +218,14 @@ function Rows({
   const personal = !!accountId;
   const router = useRouter();
   const list = useRef<HTMLUListElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const restoreTrigger = useRef(false);
+  useEffect(() => {
+    if (restoreTrigger.current) {
+      restoreTrigger.current = false;
+      trigger.current?.focus();
+    }
+  }, [position.lookup]);
   useEffect(() => {
     if (accountId && list.current) restoreHistoryReturnFocus(router, 'own-drafts', list.current, accountId);
   }, [router, accountId, items]);
@@ -263,6 +271,7 @@ function Rows({
           type="button"
           variant="outline"
           className="justify-self-start"
+          ref={trigger}
           onClick={() => rememberLookup({ phrase: '', ids: [] })}
         >
           <Search aria-hidden />
@@ -275,7 +284,11 @@ function Rows({
           items={items}
           accountId={accountId}
           lookup={position.lookup}
-          remember={rememberLookup}
+          peers={peers}
+          remember={(lookup) => {
+            restoreTrigger.current = !lookup;
+            rememberLookup(lookup);
+          }}
         />
       ) : (
         <ul className="divide-y" ref={list}>
