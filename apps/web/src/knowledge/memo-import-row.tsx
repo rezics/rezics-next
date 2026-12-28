@@ -383,7 +383,11 @@ export function ReviewedRow({
                 {row.browser?.title}
               </p>
             )}
-            <DocumentBody document={row.preview.body} locale={locale} />
+            <DocumentBody
+              document={row.preview.body}
+              locale={locale}
+              className="[&_ul[data-type=taskList]>li]:relative [&_ul[data-type=taskList]>li]:ps-6 [&_li>input]:absolute [&_li>input]:start-0 [&_li>input]:top-[0.4em] [&_li>input:not(:checked)]:border-foreground/60"
+            />
             {copy.source && (
               <p className="mt-3">
                 <bdi>{sourceLine(row)}</bdi>
