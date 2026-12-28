@@ -2000,6 +2000,12 @@ function PrivateKnowledgeEditor({
     discardDraft,
     retire,
   );
+  const returnToMemo = memoPassage && (
+    <Button type="button" variant="link" className={controlClass} onClick={() => requestNavigation(memoPassage.back)}>
+      <ArrowLeft aria-hidden />
+      {m.notes_workspace_develop_return({}, options)}
+    </Button>
+  );
 
   if (retired || preparationState === 'retired' || readState === 'retired')
     return (
@@ -2337,17 +2343,7 @@ function PrivateKnowledgeEditor({
     return (
       <PrivatePageFrame
         returnLink={
-          memoPassage ? (
-            <Button
-              type="button"
-              variant="link"
-              className={controlClass}
-              onClick={() => requestNavigation(memoPassage.back)}
-            >
-              <ArrowLeft aria-hidden />
-              {m.notes_workspace_develop_return({}, options)}
-            </Button>
-          ) : address.subjectId === undefined ? (
+          address.subjectId === undefined ? (
             <Link
               to="/knowledge/notebooks/$notebookId"
               activeOptions={{ exact: true }}
@@ -2360,6 +2356,7 @@ function PrivateKnowledgeEditor({
             </Link>
           ) : (
             <>
+              {returnToMemo}
               <NoteSubjectReturn id={address.subjectId} locale={locale} />
               {sourceReturn}
             </>
@@ -2964,6 +2961,7 @@ function PrivateKnowledgeEditor({
       lifecycleHeadingRef={lifecycle.enabled ? lifecycleHeadingRef : undefined}
       returnLink={
         <>
+          {returnToMemo}
           {!fromPassage && returnLink}
           {sourceReturn}
           {access.collaborationRole === 'editor' && access.revise === 'available' && (
