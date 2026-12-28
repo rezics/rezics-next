@@ -5,7 +5,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import type { Editor } from '@tiptap/core';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   applyGlossaryPaste,
   glossaryPasteFits,
@@ -16,6 +16,8 @@ import {
 } from './editor-glossary-paste.ts';
 
 type PreviewResult = ReturnType<typeof previewGlossaryPaste>;
+type Addition = { editor: Editor; document: Editor['state']['doc'] };
+
 export interface GlossaryPasteLabels {
   title: string;
   sourceLocale: string;
@@ -110,12 +112,25 @@ export function EditorGlossaryPasteControl({
   const [translationLocale, setTranslationLocale] = useState('');
   const [result, setResult] = useState<PreviewResult | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<string | Addition>('');
   const preview = result && 'preview' in result ? result.preview : null;
   const identifiers = preview?.entries.flatMap((entry) => (entry.id ? [entry.id] : []));
   const error = rejectedPaste ? { error: rejectedPaste } : result && 'error' in result ? result : null;
 
-  function close(status = '') {
+  useLayoutEffect(() => {
+    if (typeof message === 'string') return;
+    // The add has already dispatched. Moving the caret keeps the same document, undo does not.
+    const retireIfStale = () => {
+      if (editor !== message.editor || !isCurrent() || editor.state.doc !== message.document) setMessage('');
+    };
+    retireIfStale();
+    editor.on('transaction', retireIfStale);
+    return () => {
+      editor.off('transaction', retireIfStale);
+    };
+  }, [editor, isCurrent, message]);
+
+  function close(status: Addition | '' = '') {
     setOpen(false);
     setInput('');
     setRejectedPaste(null);
@@ -138,7 +153,7 @@ export function EditorGlossaryPasteControl({
   function add() {
     if (disabled || !preview || !selected.size) return;
     const outcome = applyGlossaryPaste(editor, preview, selected, isCurrent);
-    if (outcome === 'applied') close(labels.added);
+    if (outcome === 'applied') close({ editor, document: editor.state.doc });
     else {
       if (outcome === 'stale') {
         setResult(null);
@@ -366,7 +381,7 @@ export function EditorGlossaryPasteControl({
       ) : null}
       {message ? (
         <p role="status" className="text-sm">
-          {message}
+          {typeof message === 'string' ? message : labels.added}
         </p>
       ) : null}
     </div>
