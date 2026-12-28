@@ -12,13 +12,7 @@ import { graphemePrefix } from '../threads/prose-prefix';
 import { ComparedText, comparePassages } from './manuscript-text-diff';
 import type { ManuscriptEditorVisit } from './manuscript-editor-visit';
 import { exportCopy } from './manuscript-export-copy';
-import {
-  applyParagraphs,
-  chapterCopy,
-  compareChapter,
-  reviewLines,
-  type ParagraphEdit,
-} from './manuscript-review-file';
+import { applyReview, chapterCopy, reviewLines, type ReviewEdit } from './manuscript-review-file';
 import { returnCopy } from './manuscript-return-copy';
 import { RevisionReference } from './version-reference';
 
@@ -28,6 +22,7 @@ type Props = {
   locale: Locale;
 };
 type Receipt = ReturnType<ManuscriptEditorVisit['stageChapter']>;
+const descriptionsPerPage = 4;
 
 export function ChapterReturn({ state, visit, locale }: Props) {
   const [origin, setOrigin] = useState<Props['state']>();
@@ -100,18 +95,29 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<string>();
   const [requested, setRequested] = useState(false);
-  const [review, setReview] = useState<{ name: string; edits: ParagraphEdit[] }>();
+  const [shared, setShared] = useState(new Set<number>());
+  const [review, setReview] = useState<{ name: string; edits: ReviewEdit[]; lines: string[] }>();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(new Set<number>());
   const request = useRef<AbortController>(null);
   const input = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLParagraphElement>(null);
+  const error = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => () => request.current?.abort(), []);
+  useLayoutEffect(() => {
+    if (issue && !busy) error.current?.focus();
+  }, [issue, busy]);
   useLayoutEffect(() => {
     if (review) heading.current?.focus();
     else compare.current?.focus();
   }, [review]);
   const edit = review?.edits[page - 1];
+  const descriptions = typeof sourceLines === 'string' ? [] : sourceLines.descriptions;
+  const labels = {
+    previous: m.search_window_previous({}, options),
+    next: m.search_window_next({}, options),
+    page: (page: number) => m.library_window_number({ page }, options),
+  };
 
   async function run(action: 'download' | 'apply' | File) {
     if (request.current || !visit.isCurrent() || visit.snapshot() !== state) return;
@@ -125,13 +131,13 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
     setRequested(false);
     try {
       if (action === 'apply' && review) {
-        const body = applyParagraphs(state.working.body, review.edits, selected);
+        const body = applyReview(state.working.body, review.edits, selected);
         if (!body) return setIssue(copy.limit);
         if (!(await visit.confirmChapter(state, signal))) return setIssue(unavailable);
         if (current()) done(visit.stageChapter(state, body));
         return;
       }
-      const source = await chapterCopy(saved, locale);
+      const source = await chapterCopy(saved, locale, shared);
       if (!current()) return;
       if (typeof source === 'string') return setIssue(copy[source]);
       if (action === 'download') {
@@ -140,14 +146,16 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
         downloadLocalBlob(source.file, source.name);
         setRequested(true);
       } else if (action !== 'apply') {
-        const edits = await compareChapter(action, source.header, saved, state.working.body);
+        const edits = await source.compare(action, state.working.body);
         if (!current()) return;
         if (typeof edits === 'string') {
+          if (edits === 'mismatch' && descriptions.length) return setIssue(copy.checkDescriptions);
           return setIssue(
             edits === 'limit' || edits === 'invalid' || edits === 'mismatch' ? copy[edits] : edits + ' ' + copy.repair,
           );
         }
-        setReview({ name: action.name, edits });
+        setPage(1);
+        setReview({ name: action.name, edits, lines: source.lines });
       }
     } catch {
       if (current()) setIssue(action === 'download' ? exportCopy[locale].failed : unavailable);
@@ -174,16 +182,11 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
                 pages={review.edits.length}
                 onPageChange={setPage}
                 disabled={busy}
-                labels={{
-                  navigation: m.changes_title({}, options),
-                  previous: m.search_window_previous({}, options),
-                  next: m.search_window_next({}, options),
-                  page: (page) => m.library_window_number({ page }, options),
-                }}
+                labels={{ ...labels, navigation: m.changes_title({}, options) }}
               />
               <Difference key={page} edit={edit} locale={locale} />
-              {typeof sourceLines !== 'string' && sourceLines.lines.length > 1 && (
-                <ReviewContext lines={sourceLines.lines} index={edit.index} label={copy.context} />
+              {review.lines.length > 1 && (
+                <ReviewContext lines={review.lines} index={edit.index} label={copy.context} />
               )}
               {edit.target ? (
                 <label className="ui-touch-target flex min-h-11 w-fit items-center gap-2 font-medium">
@@ -198,10 +201,10 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
                       setIssue(undefined);
                     }}
                   />
-                  {copy.take} [{edit.index + 1}]
+                  {edit.description ? copy.takeDescription : copy.take} [{edit.index + 1}]
                 </label>
               ) : (
-                <p role="status">{copy.local}</p>
+                <p role="status">{edit.description ? copy.localDescription : copy.local}</p>
               )}
             </>
           ) : (
@@ -217,6 +220,7 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
                 setPage(1);
                 setReview(undefined);
                 setIssue(undefined);
+                setShared(new Set());
                 setSelected(new Set());
               }}
             >
@@ -244,7 +248,7 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
               {sourceLines.mixed && (
                 <div className="grid gap-2 border-y py-3">
                   <p className="font-medium">
-                    {copy.editable} ({sourceLines.editable}) · {copy.withheld} ({sourceLines.withheld})
+                    {copy.editable} ({sourceLines.editable}) · {copy.withheld} ({sourceLines.withheld - shared.size})
                   </p>
                   <p>{copy.protected}</p>
                   {sourceLines.example && (
@@ -254,6 +258,42 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
                     </p>
                   )}
                 </div>
+              )}
+              {descriptions.length > 0 && (
+                <fieldset className="grid min-w-0 gap-1">
+                  <legend className="mb-1 font-medium">
+                    {copy.descriptions} ({shared.size}/{descriptions.length})
+                  </legend>
+                  <p className="text-muted-foreground">{copy.share}</p>
+                  <CataloguePageNavigation
+                    page={page}
+                    pages={Math.ceil(descriptions.length / descriptionsPerPage)}
+                    onPageChange={setPage}
+                    disabled={busy}
+                    labels={{ ...labels, navigation: copy.descriptions }}
+                  />
+                  <div key={page} className="max-h-[26dvh] space-y-1 overflow-auto px-1">
+                    {descriptions
+                      .slice((page - 1) * descriptionsPerPage, page * descriptionsPerPage)
+                      .map(({ index, text }) => (
+                        <label key={index} className="ui-touch-target flex min-h-11 items-start gap-2 py-2">
+                          <Checkbox
+                            disabled={busy}
+                            checked={shared.has(index)}
+                            onCheckedChange={(checked) => {
+                              const next = new Set(shared);
+                              if (checked) next.add(index);
+                              else next.delete(index);
+                              setShared(next);
+                              setRequested(false);
+                              setIssue(undefined);
+                            }}
+                          />
+                          <bdi className="min-w-0 whitespace-pre-wrap">{text}</bdi>
+                        </label>
+                      ))}
+                  </div>
+                </fieldset>
               )}
               <p className="text-muted-foreground">{copy.guide}</p>
               <div className="flex flex-wrap gap-2">
@@ -295,7 +335,11 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
         </>
       )}
       {busy && <p role="status">{m.studio_draft_point_loading({}, options)}</p>}
-      {issue && <p role="alert">{issue}</p>}
+      {issue && (
+        <p ref={error} role="alert" tabIndex={-1}>
+          {issue}
+        </p>
+      )}
     </div>
   );
 }
@@ -335,7 +379,7 @@ function ReviewContext({ lines, index, label }: { lines: string[]; index: number
   );
 }
 
-function Difference({ edit, locale }: { edit: ParagraphEdit; locale: Locale }) {
+function Difference({ edit, locale }: { edit: ReviewEdit; locale: Locale }) {
   const comparison = useMemo(() => {
     const runs = edit.parts.map((part) => {
       if (part.before !== part.after) return comparePassages(part.before, part.after, locale);
@@ -354,6 +398,7 @@ function Difference({ edit, locale }: { edit: ParagraphEdit; locale: Locale }) {
       className="grid max-h-[42dvh] gap-3 overflow-auto border-y py-3 sm:grid-cols-2 sm:gap-6"
       tabIndex={0}
     >
+      {edit.description && <p className="font-medium sm:col-span-2">{m.editor_image_alt({}, { locale })}</p>}
       {edit.parts.some((part) => part.locked) && <p className="sm:col-span-2">{returnCopy[locale].protected}</p>}
       {comparison.limited && <p className="text-muted-foreground sm:col-span-2">{returnCopy[locale].unmarked}</p>}
       {[comparison.before, comparison.after].map((runs, index) => (

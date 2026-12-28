@@ -1,4 +1,4 @@
-import { crossingDraft, phoneRevision } from './chapter-edits-fixture';
+import { crossingDraft, illustratedDraft, phoneRevision } from './chapter-edits-fixture';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import { crossingScene, scenesInProgress } from './studio-scene-fixture';
@@ -91,6 +91,7 @@ type Scenario =
   | 'returning-author'
   | 'pasted-citations'
   | 'parallel'
+  | 'descriptions'
   | 'conflict'
   | 'first-save-changed'
   | 'interrupted'
@@ -288,10 +289,10 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     });
   }
 
-  if (scenario === 'parallel') {
+  if (scenario === 'parallel' || scenario === 'descriptions') {
     await save(id(73), {
       title: chapter.title,
-      body: crossingDraft(id),
+      body: scenario === 'parallel' ? crossingDraft(id) : illustratedDraft(id),
       licence: 'LicenseRef-rezics-terms',
       subjectIds: [],
     });
@@ -322,6 +323,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     ordering ||
     returningScene ||
     scenario === 'parallel' ||
+    scenario === 'descriptions' ||
     released ||
     correction ||
     scenario === 'endings'

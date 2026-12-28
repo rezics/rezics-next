@@ -416,25 +416,37 @@ Choosing a file never uploads it or resolves its references.
 [Chapter review copies](manuscript-review-file.ts) use the author’s saved chapter in the Web
 editor. A compiled manuscript can omit a same-named chapter and project an older outline pin.
 Even one matching heading cannot identify the current draft. The chapter file carries a
-fingerprint of catalogue, document, revision and canonical digest. This detects a different
-source without disclosing raw IDs. It cannot authenticate the reviewer. Text is untrusted and
+fingerprint of catalogue, document, revision, canonical digest and the selected description
+positions and block IDs in chapter order. This detects a different source without
+disclosing raw IDs. It cannot authenticate the reviewer. Text is untrusted and
 rendered literally. Neither the file nor its name supplies an address or permission.
 
 Each UTF-8 file up to 1 MiB contains the header, title and one numbered line per saved
 top-level block. Plain chapters keep the original format. A mixed chapter adds a line of
 instructions and protects each bold, italic, underlined or struck text run with numbered
 ⟦…⟧ delimiters. A paragraph with other marks, non-text children, reserved delimiters,
-unsafe line content or ambiguous run boundaries becomes one ⟦—⟧ placeholder, as does
-any other block type. Mixed runs must fit 32 runs and 8,192 UTF-16 units per paragraph.
-A copy needs at least one editable paragraph.
+unsafe line content or ambiguous run boundaries becomes one ⟦—⟧ placeholder. Other
+blocks use the same placeholder by default. Mixed runs must fit 32 runs and 8,192 UTF-16
+units per paragraph. A copy needs at least one editable paragraph.
+
+The existing pass over at most 20,000 top-level blocks collects eligible image descriptions.
+Show the author four choices per page in chapter order. Grouping by media ID would lose
+the second description when the drawing repeats. A selected
+line carries the protected ⟦ALT⟧ marker and the exact saved alt text. Omit concealed,
+marked, missing and decorative descriptions. Accept only nonblank single lines up to
+8,192 UTF-16 units without reserved delimiters, unsafe characters or recognizable image
+references. Never substitute a title, source or file name. No media lookup runs.
+Rebuild the expected lines from the author’s local choices on comparison. Neither
+the return file nor a previous visit can select a description. Cancel clears all choices.
 
 Require the original sequence, exact protected spans and nonempty replacements in existing
 plain text runs. Check grapheme boundaries before and after. Reject a damaged return as a
 whole. The saved block IDs locate the live paragraphs. Local changes prevent adoption of
-those blocks. Patch only the selected plain runs, preserving marks, attributes, order,
-working title, metadata and unrelated content.
+those blocks. An image must also occupy its saved position with the same ID and all
+the same attributes. Patch only selected plain runs or that occurrence’s alt text.
+Preserve marks, other attributes, order, working title, metadata and unrelated content.
 
-[Review](manuscript-return-view.tsx) shows one changed paragraph per page. The comparison and
+[Review](manuscript-return-view.tsx) shows one changed line per page. The comparison and
 the optional [surrounding text](../../../../docs/research/product-visits/reviewmarks.md#which-of-two-identical-corrections)
 use the same saved source. Read the current numbered line and at most one on either side
 from the existing review projection on demand. Leave withheld lines in place. Changing
