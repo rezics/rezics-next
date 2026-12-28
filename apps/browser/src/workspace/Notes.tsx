@@ -4,9 +4,12 @@ import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowUpRight, Download, NotebookPen, Paperclip, Trash2, Upload } from 'lucide-react';
+import { ArrowUpRight, CloudUpload, Download, NotebookPen, Paperclip, Trash2, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog } from './common';
+import { CopyAccountNote } from './CopyAccountNote';
+import { useShelf } from './WorkspaceAccount';
+import { accountNote, accountReferences, commitAccount, openAccountNote } from './account-library';
 import { NewNote } from './NewNote';
 import type { Run, Workspace } from './library';
 import { matchesReference, noteReferences, referenceText, referenceWords, type Reference } from './note-references';
@@ -28,6 +31,8 @@ function preview(note: ResearchNote, needle: string, links: Map<string, Referenc
 }
 
 export function Notes({ space, run, onReview }: { space: Workspace; run: Run; onReview?: (id?: string) => void }) {
+  const { active, personal, choose } = useShelf();
+  const [copy, setCopy] = useState<ResearchNote>();
   const heading = useRef<HTMLHeadingElement>(null);
   const filter = useRef<HTMLInputElement>(null);
   const [query, search] = useState('');
@@ -42,10 +47,14 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
     onReview?.(space.id);
     return () => onReview?.();
   }, [reviewing, space.id, onReview]);
-  const notes = space.notes ?? [];
+  const notes = active?.notes ?? space.notes ?? [];
   const changed =
     typeof dialog === 'object' &&
-    !notes.some((note) => note.id === dialog.note.id && note.updated === dialog.note.updated);
+    !notes.some(
+      (note) =>
+        note.id === dialog.note.id &&
+        (active ? accountNote(note) === accountNote(dialog.note) : note.updated === dialog.note.updated),
+    );
   const warning = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (changed) warning.current?.focus();
@@ -54,14 +63,17 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
   // Keep the same tie-breaker after filtering, including on a receipt outside the results.
   const codes = useMemo(() => {
     const groups = identityPeers(
-      space.notes ?? [],
+      notes,
       (note) => note.id,
       (note) => [noteDisplay(note).title],
     );
     return new Map([...groups].map(([id, peers]) => [id, shortenIdentifier(id, peers)]));
-  }, [space.notes]);
+  }, [notes]);
   const needle = query.trim().toLowerCase();
-  const links = useMemo(() => noteReferences(space), [space]);
+  const links = useMemo(
+    () => (active ? accountReferences(notes.flatMap((note) => note.references)) : noteReferences(space)),
+    [space, active, notes],
+  );
   const words = referenceWords(needle);
   const results = notes
     .flatMap((note) => {
@@ -86,9 +98,11 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
           Research notes
         </h2>
         <div className="actions grow justify-end max-sm:gap-1">
-          <Button variant="ghost" className="ui-control max-sm:px-2" onClick={() => show('import')}>
-            <Upload /> Import
-          </Button>
+          {!active && (
+            <Button variant="ghost" className="ui-control max-sm:px-2" onClick={() => show('import')}>
+              <Upload /> Import
+            </Button>
+          )}
           {notes.length > 0 && (
             <Button variant="ghost" className="ui-control max-sm:px-2" onClick={() => show('export')}>
               <Download /> Export
@@ -97,6 +111,35 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
           <NewNote space={space} codes={codes} />
         </div>
       </div>
+      {personal && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div role="group" aria-label="Note library" className="actions gap-1">
+            <Button
+              variant={active ? 'secondary' : 'ghost'}
+              className="ui-control"
+              aria-pressed={!!active}
+              onClick={() => choose(true)}
+            >
+              Account
+            </Button>
+            <Button
+              variant={!active ? 'secondary' : 'ghost'}
+              className="ui-control"
+              aria-pressed={!active}
+              onClick={() => choose(false)}
+            >
+              This workspace
+            </Button>
+          </div>
+          <small>
+            {active
+              ? active.account.enabled
+                ? 'Saved notes sync with linked browsers'
+                : 'Sync is off on this device'
+              : 'Local notes and file imports stay here until you copy them.'}
+          </small>
+        </div>
+      )}
       {notes.length > 0 || query ? (
         <ListToolbar
           label="Research notes"
@@ -137,13 +180,21 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
           }
         />
       ) : (
-        <p className="empty">Write a note and collect saved sites, files and servers in this workspace.</p>
+        <p className="empty">
+          {active
+            ? 'Write a note or choose This workspace to review and copy an existing one.'
+            : 'Write a note and collect saved sites, files and servers in this workspace.'}
+        </p>
       )}
       {results.length > 0 ? (
         <ul className="rows mt-2">
           {results.map(({ note, title, detail, reference, code }) => (
             <ListRow key={note.id}>
-              <Button variant="ghost" className="row-main" onClick={() => run(() => openNote(space.id, note.id))}>
+              <Button
+                variant="ghost"
+                className="row-main"
+                onClick={() => run(() => (active ? openAccountNote(space.id, note.id) : openNote(space.id, note.id)))}
+              >
                 <span className="tile max-sm:hidden">
                   <NotebookPen />
                 </span>
@@ -166,6 +217,19 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
                   </small>
                 )}
               </Button>
+              {!active && personal && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ui-touch-target md:w-auto md:gap-1.5 md:px-2"
+                  title="Copy to account"
+                  aria-label={'Copy to account · ' + title + (code ? ' · ' + code : '')}
+                  onClick={() => setCopy(note)}
+                >
+                  <CloudUpload />
+                  <span className="max-md:hidden">Copy to account</span>
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -186,7 +250,9 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
         )
       )}
       <footer className="actions mt-4 justify-between border-t pt-2">
-        <small>Saved in this browser profile only</small>
+        <small>
+          {active ? 'Browser account notes are separate from Web Notes' : 'Saved in this browser profile only'}
+        </small>
         <a
           href="https://rezics.com/en/knowledge"
           target="_blank"
@@ -196,8 +262,23 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
           Web Notes <ArrowUpRight className="size-4" />
         </a>
       </footer>
+      {copy && personal && (
+        <CopyAccountNote
+          space={space}
+          note={copy}
+          personal={personal}
+          close={() => setCopy(undefined)}
+          copied={() => choose(true)}
+        />
+      )}
       {reviewing && (
-        <NoteFiles space={space} importing={dialog === 'import'} close={close} onImport={() => search('')} />
+        <NoteFiles
+          space={space}
+          personal={active}
+          importing={dialog === 'import'}
+          close={close}
+          onImport={() => search('')}
+        />
       )}
       {typeof dialog === 'object' && (
         <Dialog
@@ -206,7 +287,11 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
           label="Delete"
           danger
           disabled={changed}
-          save={() => removeNote(space.id, dialog.note)}
+          save={() =>
+            active
+              ? commitAccount(active.account, dialog.note.id, accountNote(dialog.note), null)
+              : removeNote(space.id, dialog.note)
+          }
         >
           {changed ? (
             <p ref={warning} role="alert" tabIndex={-1}>
@@ -222,7 +307,8 @@ export function Notes({ space, run, onReview }: { space: Workspace; run: Run; on
                     <code dir="ltr">{dialog.code}</code>
                   </>
                 )}{' '}
-                from <bdi>{space.name}</bdi>? Saved links and files stay in place.
+                from <bdi>{active ? 'your REZICS account and linked browsers' : space.name}</bdi>? Saved links and files
+                stay in place.
               </p>
               {dialog.reference && <bdi className="wrap-anywhere">{dialog.detail}</bdi>}
               {dialog.code && dialog.note.body ? (

@@ -1,19 +1,60 @@
 # Research notes
 
-Open **Notes** on the [new tab page](workspace.md) and choose **New note**. Enter your observations, a title or both, then choose **Create and open**. If you leave the title blank, the list and tab show the beginning of your note. You can add a title later in the same tab and choose **Save**.
+Open **Notes** on the [new tab page](workspace.md) and choose **New note**. Enter your observations, a title or both, then choose **Create and open**. If you leave the title blank, the list shows the beginning of your note. You can add a title later in the same tab and choose **Save**.
 
-Use **Notes** to return to the selected workspace’s list. Search there by title, text, linked name or destination.
+Use **Notes** to return to the selected library. Search there by title, text, linked name or destination.
 The newest edits appear first. When several notes match, open **Edited** to reverse the order or switch to **Title**.
 Title uses the name shown in the list, including the opening words of an untitled note. Sorting keeps the search
-and applies to the current list only. **Recent notes** on Home always follows edit time.
+and applies to the current list only. Home shows recent notes from that library in edit order.
+
+## Use your notes in another browser
+
+On a new tab, choose **Sign in → Use REZICS account**. Finish signing in to REZICS if asked
+and return to Workspace. Link the other browser to the same account. In **Notes** choose a library.
+
+- **Account** is the default while sync is on. Saved notes follow this account across workspaces
+  and linked browsers. Search by a title, text or source address. Open a result to edit it.
+  A note tab uses a generic title so the tab strip does not retain your writing.
+- **This workspace** keeps the original notes in this profile. File imports and saved answers
+  from Ask REZICS go here. Linking a browser leaves that collection alone.
+
+### Bring over one local note
+
+1. Under **This workspace**, find the note and choose **Copy to account** (the cloud arrow).
+2. Check the account, title and complete text. If two sources have the same name, compare the
+   addresses and select just the public pages you need. All references start unchecked.
+3. Choose **Save account copy**. You now have an independent note in **Account**. The local
+   original stays in the workspace. Later edits and deletions affect only the chosen copy.
+
+In an account note, **Add links** offers eligible pinned sites from the current workspace.
+Select up to 16, check the destinations and choose **Add → Save**. Each reference keeps the
+name and exact address you saved. Renaming or removing the local pin leaves that copy intact.
+To update it, detach the old reference, add the new one and save. Files, servers and folder
+paths stay local. To bring several sites to another browser in order, [save a site set](layouts.md#keep-a-site-set-in-your-account).
+
+Use public HTTPS pages with simple paths. Leave out passwords, private paths, internal sites and
+links with access tokens. Browser refuses recognizable private details and addresses with queries,
+fragments or credentials. Only you can tell whether a particular name or page is private.
+
+### Check changes on another device
+
+Use the account button to check progress. **Pause on this device** keeps a local copy.
+Choose **Account** to continue editing it. **Resume sync** sends saved changes and receives
+updates. If two saved copies diverge, open **Review changes** in the account menu. Compare the
+text and sites, then choose **Keep device version** or **Keep account version**. A deletion
+can also be one of the choices. Export any writing you need from this device before replacing it.
+
+**Disconnect** hides the library in this profile. Keep a tab with unfinished writing open and
+link the original account to resume. **Clear account copy** removes the synced Browser library,
+including site sets, and pauses sync here. Check the copy left on this device before resuming.
 
 ## Resume a new note
 
 Start typing in either field. **Keep draft**, **Close** or Escape returns you to the list.
 In that same tab, choose **Notes → Resume draft** to keep writing. If another tab switches
-workspaces, switch back first. Each workspace can hold one unfinished new note in this tab.
+workspaces, switch back for a local draft. This tab keeps one new draft per workspace and one per linked account.
 
-- **Create and open** or **Ctrl+S** (**Command+S** on Mac) saves the note in the named workspace.
+- **Create and open** or **Ctrl+S** (**Command+S** on Mac) saves the note in the selected library.
   If saving fails, retry with the same text. If only the tab failed to open,
   [open the saved note](#open-a-saved-note-after-a-tab-failure).
 - To start over, choose **Discard draft** and confirm. **Keep editing** or Escape cancels that decision.
@@ -28,7 +69,7 @@ saved and returns to the list with your search and order intact.
 
 If the tab opened but Browser could not assign it to the workspace, look in the tab strip.
 If the note disappeared, Browser stops offering the action. Switching workspaces closes
-the message. You can still find a saved note in its original workspace.
+the message. You can still find a saved note in its original library.
 
 When titles repeat, match the short code beside the title in the message, the list and the
 delete prompt. Before deleting, check the writing in the prompt. Scroll to see the end.
@@ -45,6 +86,8 @@ updated note before deciding again.
 Browser works offline and sends nothing to Web Notes. You move the file yourself. Web Notes normalizes Windows line endings to LF. For files over 1 MiB or 10,000 lines, split the writing into smaller files before importing on the web.
 
 ## Bring a text file into Browser
+
+If linked, select **This workspace** for imports.
 
 In the Web Notes guest editor, choose **Keep a copy → Download .txt** before leaving the page. Check the download. You can also start with a plain text file from another editor.
 
@@ -68,7 +111,7 @@ Import accepts a complete UTF-8 Browser notes backup (`rezics-browser-notes-v1`)
 
 ## Collect references
 
-Choose **Add links** in a note. Search by name, folder or displayed destination in the note’s workspace.
+Choose **Add links** in a local note. Search by name, folder or displayed destination in the note’s workspace.
 For example, enter `West / Index.md` to tell the west index from the one in East. The folders belong
 to the workspace. When the name, location and description all match, compare the short codes.
 
@@ -82,7 +125,7 @@ to the workspace. When the name, location and description all match, compare the
    Save the draft to keep the change. Detaching a reference or deleting a note leaves the original
    workspace link and its destination intact.
 
-The note stores ordered workspace link identifiers. Adding a reference never reads a file, fetches a page
+A local note stores ordered workspace link identifiers. Adding a reference never reads a file, fetches a page
 or starts a connection. Opening a reference still follows the usual file access and [server connection](remote.md) prompts.
 
 ## Recover an edit
@@ -99,7 +142,7 @@ This reads the saved note again and leaves both versions intact.
    unchecked. Compare the folders when filenames match. Use Tab to move and Space to toggle a link.
 3. Choose **Review result**. Read the complete note and check the list of references.
    **Back** or Escape returns to your choices. **Save to this note** updates the original
-   note in its own workspace. Existing links and saved tab layouts still open it.
+   note in its original library. Existing local layouts still open the same local note.
 
 **Cancel** leaves the review and returns to the draft you started with. Any wording entered
 only in the review goes away. If another tab changes the note or a reference during review,
@@ -112,6 +155,9 @@ copy your draft out before closing the tab.
 
 ## Where your notes live
 
-Notes are plain text in this browser profile. Anyone with access to the profile can read them. Keep credentials in Vault. Removing a workspace deletes its notes. Switching workspaces leaves open notes attached to their original workspace.
+Anyone using the profile can read local notes and see linked notes while the account is available.
+Keep credentials in Vault. Removing a workspace deletes its local notes. Account notes survive.
+A Browser account library holds up to 256 notes and site sets combined, 4 MiB total. Each record,
+including its sources, must fit in 1 MiB.
 
 The [Web Notes](https://rezics.com/en/knowledge) shortcut opens the website without sending note content or references. Notes are excluded from [Vault snapshots](workspace.md#what-travels). An eligible site or server can still be selected independently for a snapshot. Text and pasted commands in a note have no effect on the browser.
