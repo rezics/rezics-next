@@ -27,6 +27,8 @@ import {
 } from './address';
 import { PublicationLine, SeriesReading } from './reading';
 import { address, readNote, selection, type Entry, type Note } from './publications';
+import type { Lookup } from './find';
+import { FindForm, Matches } from './results';
 import { Replacement } from './replacement';
 
 export function SeriesWorkspace({ search }: { search: SeriesSearch }) {
@@ -72,6 +74,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
   const [mode, setMode] = useState<Mode>(initial && search.notes ? 'read' : 'edit');
   const [notice, setNotice] = useState(initial ? '' : m.research_broken());
   const [removed, setRemoved] = useState<{ entry: Entry; index: number } | null>(null);
+  const [lookup, setLookup] = useState<Lookup | null>(null);
   const sequence = useRef(0);
   const panel = useRef<HTMLElement>(null);
   const focus = useRef<number | 'heading' | null>(null);
@@ -119,16 +122,20 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
   useLayoutEffect(() => {
     if (busy || focus.current === null) return;
     const selector = focus.current === 'heading' ? 'h1' : '[data-position="' + focus.current + '"]';
+    const selectedBlock = lookup?.selected?.index === focus.current ? lookup.selected.block : null;
     focus.current = null;
     const target = panel.current?.querySelector<HTMLElement>(selector);
     const arrow =
       moved.current && target?.querySelector<HTMLButtonElement>('[data-move="' + moved.current + '"]:enabled');
     const control = moved.current ? arrow || target?.querySelector<HTMLButtonElement>('[data-move]:enabled') : null;
     moved.current = null;
-    (control ?? target?.querySelector<HTMLButtonElement>('h2 button, [data-check-publication]') ?? target)?.focus({
-      preventScroll: true,
-    });
-    target?.scrollIntoView({ block: 'center' });
+    const match = selectedBlock
+      ? target?.querySelector<HTMLButtonElement>(`[data-match="${CSS.escape(selectedBlock)}"]`)
+      : null;
+    const destination =
+      match ?? control ?? target?.querySelector<HTMLButtonElement>('h2 button, [data-check-publication]') ?? target;
+    destination?.focus({ preventScroll: true });
+    (match ?? target)?.scrollIntoView({ block: 'center' });
   });
 
   // A writer may have withdrawn a note in the editor tab while this page was in the background.
@@ -160,24 +167,44 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
     };
   }, [mounted, reading]);
 
-  async function refresh(rows: Note[], next: Mode, position?: number | 'heading') {
+  async function refresh(rows: Note[], next: Mode, position?: number | 'heading', find = lookup, only?: number) {
     const id = ++sequence.current;
-    const pending: Entry[] = rows.map(address);
+    const pending: Note[] = rows.map((row, index) => (only === undefined || only === index ? address(row) : row));
     setBusy(true);
     setNotice('');
     setNotes(pending);
     // Keep one full document in flight. The ordered list retains only short public summaries.
     const fresh: Note[] = [];
-    for (const entry of pending) {
-      const result = await readNote(entry);
+    for (const [index, entry] of pending.entries()) {
+      if (only !== undefined && only !== index) {
+        fresh.push(entry);
+        continue;
+      }
+      const result = await readNote(entry, find?.phrase, find?.pages[index]);
       if (sequence.current !== id) return;
       fresh.push(result);
     }
     const failed = fresh.findIndex((row) => row.failure);
+    if (find?.selected && position !== undefined) {
+      const { index, block } = find.selected;
+      const row = fresh[index];
+      if (row?.matches && !row.matches.hits.some((hit) => hit.block === block)) setNotice(m.knowledge_body_refreshed());
+      position = index;
+    }
     setNotes(fresh);
     setBusy(false);
     setMode(next === 'review' && failed !== -1 ? 'edit' : next);
     if (position !== undefined) focus.current = failed !== -1 && next === 'review' ? failed : position;
+  }
+
+  function searchNotes(phrase: string) {
+    const find = phrase ? { phrase, pages: [] } : null;
+    setLookup(find);
+    if (find) void refresh(notes, mode, undefined, find);
+    else {
+      setNotice('');
+      setNotes(notes.map(({ matches, ...note }) => note));
+    }
   }
 
   function add(link: string, reject: (message: string) => void = setNotice) {
@@ -251,6 +278,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
         index={reading}
         block={selected?.block}
         order={mode === 'read' ? initial : null}
+        lookup={lookup}
         count={notes.length}
         navigate={navigate}
       />
@@ -268,29 +296,42 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
         </p>
       </header>
       {mounted && mode === 'read' && hash && !selected && <p role="status">{m.knowledge_series_position_changed()}</p>}
+      {mode === 'read' && <FindForm phrase={lookup?.phrase ?? ''} busy={busy} apply={searchNotes} />}
+      {lookup && !busy && (
+        <p role="status" className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+          <bdi>{m.search_context_query({ query: lookup.phrase })}</bdi>
+          <span className="text-muted-foreground">
+            {notes.some((row) => row.failure)
+              ? m.knowledge_body_checked({ count: notes.filter((row) => row.matches).length })
+              : m.reader_find_count({ count: notes.reduce((total, row) => total + (row.matches?.count ?? 0), 0) })}
+          </span>
+        </p>
+      )}
       {notice && <p role="alert">{notice}</p>}
       {busy && <p role="status">{m.knowledge_publication_preview_loading()}</p>}
       <ol className="divide-y divide-border border-y border-border empty:hidden" aria-busy={busy}>
-        {notes.map(({ request, summary, failure, original }, index) => (
+        {notes.map(({ request, summary, failure, original, matches }, index) => (
           <li
             key={request.documentId}
             tabIndex={-1}
             data-position={index}
             className={
               'relative flex min-w-0 items-start gap-3 py-4 focus-visible:outline-2 focus-visible:outline-ring' +
-              (summary && !editing ? ' hover:bg-muted/50' : '')
+              (summary && !editing && !lookup ? ' hover:bg-muted/50' : '')
             }
           >
             <span className="w-4 shrink-0 whitespace-nowrap pt-0.5 font-medium tabular-nums text-muted-foreground">
               {index + 1}.
             </span>
             <div className="flex min-w-0 grow flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
+              <div className="min-w-0 grow">
                 {original && <p className="text-sm font-medium">{m.knowledge_series_changed()}</p>}
                 {summary ? (
                   <div className="min-w-0 space-y-1">
                     <h2 className="text-lg font-semibold leading-snug">
-                      {editing ? (
+                      {lookup ? (
+                        <bdi>{summary.title}</bdi>
+                      ) : editing ? (
                         <a
                           className={knowledgeActionLink + ' gap-1'}
                           href={sourceHref(request)}
@@ -317,10 +358,29 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
                       peers={peers}
                       {...(original ? { publications } : {})}
                     />
-                    {summary.excerpt && (
-                      <p className="text-sm leading-relaxed">
-                        <bdi>{summary.excerpt}</bdi>
-                      </p>
+                    {matches && lookup ? (
+                      <Matches
+                        result={matches}
+                        phrase={lookup.phrase}
+                        busy={busy}
+                        select={(block) => {
+                          setLookup({ ...lookup, selected: { index, block } });
+                          navigate(index, block);
+                        }}
+                        turn={(page) => {
+                          const pages = [...lookup.pages];
+                          pages[index] = page;
+                          const find = { phrase: lookup.phrase, pages };
+                          setLookup(find);
+                          void refresh(notes, mode, index, find, index);
+                        }}
+                      />
+                    ) : (
+                      summary.excerpt && (
+                        <p className="text-sm leading-relaxed">
+                          <bdi>{summary.excerpt}</bdi>
+                        </p>
+                      )
                     )}
                   </div>
                 ) : (
@@ -397,7 +457,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
                 </div>
               )}
             </div>
-            {!editing && summary && (
+            {!editing && !lookup && summary && (
               <ChevronRight aria-hidden className="me-2 size-5 shrink-0 self-center text-muted-foreground" />
             )}
           </li>
@@ -448,6 +508,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
               variant="outline"
               disabled={busy}
               onClick={() => {
+                if (lookup) searchNotes('');
                 setMode('edit');
                 focus.current = 'heading';
               }}

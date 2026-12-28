@@ -3,6 +3,7 @@ import {
   argumentBlock,
   conflictingSourcesFixture,
   correctedPaper,
+  knowledgePublicDocumentFixture,
   paper,
   researchReports,
 } from '../../../kernel/fake/knowledge-public-document';
@@ -218,3 +219,25 @@ function assignedReading(prepare: typeof reader.prepare) {
 
 export const MissingNextNote: Story = { render: () => assignedReading(withdrawn.prepare) };
 export const InterruptedOrder: Story = { render: () => assignedReading(interrupted.prepare) };
+
+// Search for "Ana Bell", then "recorder", then go to the last page for "station".
+export const FindInOrder: Story = {
+  render: () => <PageStory visitor="Signed Out" path={shared(original)} prepareFixture={stations.prepare} />,
+};
+
+// The September report is withdrawn between the initial contents, search and activation.
+const visits: string[] = [];
+const afterSearch = knowledgePublicDocumentFixture(false, {
+  reads: visits,
+  restored: false,
+  withheld: false,
+  get research() {
+    return visits.filter((id) => id === researchReports[1]!.documentId).length >= 3
+      ? ('withdrawn' as const)
+      : ('steady' as const);
+  },
+});
+
+export const WithdrawAfterSearch: Story = {
+  render: () => <PageStory visitor="Signed Out" path={shared()} prepareFixture={afterSearch.prepare} />,
+};
