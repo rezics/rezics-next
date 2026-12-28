@@ -57,6 +57,7 @@ import { UndoNotice } from './copies-undo';
 import type { CopyRemoved } from './copies-read';
 import { undoCopy } from './copies-actions';
 import {
+  copyDraftOf,
   CopyChoiceField,
   CopyOptionalFields,
   CopyValidationSummary,
@@ -64,12 +65,12 @@ import {
   type CopyDraft as Draft,
 } from './copy-fields';
 import {
-  copyConditionDraftOf,
   copyConditionDisplayText,
   copyConditionOperand,
   copyConditionWritten,
   kindAdmitsCondition,
 } from './copy-condition';
+import { copyPurchaseLabel } from './copy-purchase';
 import { openInventoryCopy } from './copy-inventory-return';
 import { restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { useInventoryLoans, InventoryLoan } from './copy-inventory-loans';
@@ -97,20 +98,6 @@ function connectedReturn(element: HTMLElement | null): HTMLElement | false {
   }
   return element;
 }
-
-const draftOf = (copy?: CopyItem): Draft => ({
-  status: copy?.status ?? '',
-  platformId: copy?.platformId ?? '',
-  externalItemId: copy?.externalItemId ?? '',
-  platformAccount: copy?.platformAccount ?? '',
-  location: copy?.location ?? '',
-  source: copy?.source ?? '',
-  acquiredOn: copy?.acquiredOn ?? '',
-  disposedOn: copy?.disposedOn ?? '',
-  note: copy?.note ?? '',
-  mediaCondition: copyConditionDraftOf(copy?.mediaCondition),
-  packagingCondition: copyConditionDraftOf(copy?.packagingCondition),
-});
 
 /** Optional for pure stories; the actual route always supplies the originating private lifetime. */
 export type CopiesOrigin = {
@@ -200,7 +187,7 @@ export function CopyForm({
   const statusChoices = copy?.statusEditing?.state === 'supported' ? (copy.statusEditing.statuses ?? []) : [];
   const statusEditable = Boolean(copy && editable && statusChoices.some((status) => status.id !== copy.status));
   const [draft, setDraft] = useState(() => ({
-    ...draftOf(copy),
+    ...copyDraftOf(copy),
     status: copy?.status ?? selected?.statuses[0]?.id ?? '',
   }));
   const [platform, setPlatform] = useState({ id: copy?.platformId, title: copy?.platformLabel });
@@ -358,7 +345,7 @@ export function CopyForm({
       setCopy(next);
       setDraft(adopted.draft);
       setKind(adopted.kind);
-      originalDraft.current = { draft: draftOf(accepted), kind: accepted.kind ?? '', editionId: null };
+      originalDraft.current = { draft: copyDraftOf(accepted), kind: accepted.kind ?? '', editionId: null };
       deleteStarted.current = null;
       setConfirming(false);
       setConflicted(false);
@@ -411,6 +398,7 @@ export function CopyForm({
           : { platformAccount: blank(draft.platformAccount.trim()) }),
         location: blank(draft.location),
         source: blank(draft.source),
+        ...(copy && draft.purchase === (copy.purchase ?? '') ? {} : { purchase: blank(draft.purchase) }),
         acquiredOn: blank(draft.acquiredOn),
         disposedOn: blank(draft.disposedOn),
         note: blank(draft.note),
@@ -496,6 +484,7 @@ export function CopyForm({
           platformAccount: result.copy.platformAccount ?? null,
           location: result.copy.location,
           source: result.copy.source,
+          purchase: result.copy.purchase ?? null,
           acquiredOn: result.copy.acquiredOn,
           disposedOn: result.copy.disposedOn,
           note: result.copy.note,
@@ -877,6 +866,7 @@ export function CopyForm({
               </fieldset>
             }
             showPlatform={!!copy?.platformId}
+            disabled={pending || !!intent.current || conflicted}
             draft={draft}
             prefix={fieldsId}
             expanded={more}
@@ -1230,6 +1220,9 @@ export function CopyRow({
               />
             ) : null}
 
+            {copy.purchase ? (
+              <p className="text-sm text-muted-foreground">{copyPurchaseLabel(copy.purchase)}</p>
+            ) : null}
             {copy.acquiredOn || copy.disposedOn ? (
               <div className="flex flex-wrap gap-x-5 gap-y-1 tabular-nums">
                 {copy.acquiredOn ? (
@@ -1711,6 +1704,7 @@ function LoadedCopiesPage({
         copy.location,
         copy.note,
         copy.source,
+        copy.purchase,
         copy.acquiredOn,
         copy.disposedOn,
         loan?.direction,

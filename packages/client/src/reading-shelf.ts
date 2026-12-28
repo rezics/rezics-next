@@ -1,6 +1,6 @@
 import { decodeKernelFailure } from './problem.ts';
 import { isPlatformClosedError } from './platform-closed.ts';
-import type { KernelClient } from './index.ts';
+import type { CopyPurchase, KernelClient } from './index.ts';
 import {
   BookShelfError,
   readBookEditions,
@@ -41,11 +41,20 @@ export type ReadingSession = {
   startedAt: string;
   completedAt: string | null;
 };
-export type BookHolding = { id: string; kind: string; kindLabel?: string; kindLabelLanguage?: string };
+export type BookHolding = {
+  id: string;
+  revision: number;
+  kind: string;
+  purchase: CopyPurchase;
+  kindLabel?: string;
+  kindLabelLanguage?: string;
+};
 export type BookCandidate = BookIdentity &
   Entry & {
     planned: boolean;
     owned: boolean | null;
+    /** One explicit purchase among owned copies. Unknown if none is confirmed and an answer is missing. */
+    purchased: boolean | null;
     read: boolean | null;
     started: boolean | null;
     holdings: BookHolding[] | null;
@@ -81,13 +90,14 @@ async function holdingsPage(client: KernelClient, subjectId: string, input: Wind
       subjectId,
       status: 'owned',
       view: 'BASIC',
+      ...(!input.cursor && { purchaseSummary: true }),
       limit: historyLimit,
       ...(input.cursor && { cursor: input.cursor }),
     },
     fetch: fetchOptions(input.signal),
   });
   if (status !== 200 || !data || data.copies.length > historyLimit) throw new BookShelfError(status);
-  const holdings = data.copies.map((copy) => {
+  const holdings = data.copies.map((copy): BookHolding => {
     if (copy.subjectId !== subjectId || copy.status !== 'owned') throw new BookShelfError(502);
     const kinds = data.filterOptions?.kinds;
     const choice =
@@ -96,14 +106,25 @@ async function holdingsPage(client: KernelClient, subjectId: string, input: Wind
         : undefined;
     return {
       id: copy.id,
+      revision: copy.revision,
       kind: copy.kind,
+      purchase: copy.purchase === 'purchased' || copy.purchase === 'other' ? copy.purchase : null,
       ...(choice && {
         kindLabel: choice.label,
         ...(choice.labelLanguage && { kindLabelLanguage: choice.labelLanguage }),
       }),
     };
   });
-  return { holdings, next: data.next };
+  // The owner probe covers all live owned copies on this exact Subject, including later pages.
+  // A page by itself proves a negative only when it spans the entire selection.
+  const purchased =
+    holdings.some((copy) => copy.purchase === 'purchased') || data.purchased === true
+      ? true
+      : holdings.every((copy) => copy.purchase === 'other') &&
+          (data.purchased === false || (!input.cursor && data.next === null && data.purchased === undefined))
+        ? false
+        : null;
+  return { holdings, next: data.next, ...(!input.cursor && { purchased }) };
 }
 
 async function sessionsPage(client: KernelClient, subjectId: string, input: Window) {
@@ -214,6 +235,7 @@ async function withRecords(
     read: completed ? true : known ? false : null,
     started: started ? true : known ? false : null,
     owned: copies?.holdings.length ? true : copies?.next === null ? false : null,
+    purchased: copies?.purchased ?? null,
     holdings: copies?.holdings ?? null,
     holdingsNext: copies?.next ?? null,
     sessions: history?.sessions ?? null,
@@ -315,6 +337,35 @@ function writeFailure(result: unknown) {
   return new BookShelfError(
     failure.kind === 'problem' && failure.problem.effect_status === 'not_applied' ? failure.status : 503,
   );
+}
+
+export type CopyPurchaseChange = {
+  copyId: string;
+  revision: number;
+  purchase: BookHolding['purchase'];
+  idempotencyKey: string;
+};
+
+/** Change only the reviewed private answer. Never propagate the returned Copy's other private fields. */
+export async function changeCopyPurchase(client: KernelClient, input: CopyPurchaseChange) {
+  const { copyId, revision, purchase, idempotencyKey } = input;
+  const response = await client.copies({ copyId }).patch(
+    { revision, purchase },
+    {
+      headers: { 'idempotency-key': JSON.stringify(idempotencyKey) },
+      fetch: fetchOptions(),
+    },
+  );
+  const saved = response.data?.copy;
+  if (
+    response.status !== 200 ||
+    !saved ||
+    saved.id !== copyId ||
+    saved.purchase !== purchase ||
+    saved.revision <= revision
+  )
+    throw writeFailure(response);
+  return { copyId, revision: saved.revision, purchase };
 }
 
 /** A plan never replaces another status. Clearing guards both the observed incarnation and revision. */

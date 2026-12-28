@@ -11,17 +11,19 @@ const reference = {
   kind: 'physical',
   location: 'Reading room · shelf B',
   source: 'Library sale',
+  purchase: 'purchased',
   note: 'Blue cloth binding, gold star on the spine.',
 };
 const travelling = {
   ...edition,
   kind: 'physical',
   location: 'Hallway · shelf 3',
+  purchase: null,
   note: 'Paperback with a red bookmark.',
 };
 export const pairedCopies = [reference, travelling] as const;
-type Holding = typeof reference;
-type Mode = 'changed' | 'pair' | 'interrupted' | 'later' | 'pending';
+type Holding = (typeof pairedCopies)[number];
+type Mode = 'purchase-conflict' | 'changed' | 'pair' | 'interrupted' | 'later' | 'pending';
 const conflict = { status: 409, code: 'conflict' };
 const missing = { status: 404, code: 'not_found' };
 const unavailable = { status: 503, code: 'unavailable' };
@@ -47,6 +49,16 @@ function scenario(mode: Mode) {
     if (!owner) return missing;
     const id = url.pathname.split('/')[3]?.replace(/:restore$/, '') ?? '';
     const copy = holdings.get(id);
+    if (
+      mode === 'purchase-conflict' &&
+      request.method === 'PATCH' &&
+      copy?.id === reference.id &&
+      copy.revision === reference.revision
+    ) {
+      copy.revision++;
+      copy.purchase = 'other';
+      updateStoryLoanCopy(copy);
+    }
     if (mode === 'changed' && copy?.id === travelling.id && copy.revision === travelling.revision) {
       copy.revision++;
       copy.note = 'Paperback with a repaired spine and a red bookmark.';

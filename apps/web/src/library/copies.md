@@ -42,7 +42,7 @@ page and show a short reference only for otherwise indistinguishable copies or l
 loan details and receipt keep exact references in the identifier disclosure. Preserve the full holding ID
 on printed or downloaded labels and accept those labels in exact lookup. Keep the saved location and note
 visible when editing. The location field and any existing
-platform are available immediately. More holds source, dates, note, condition and the picker for an unassigned
+platform are available immediately. More holds source, acquisition answer, dates, note, condition and the picker for an unassigned
 platform. Invalid submission opens the required fields and focuses the first invalid control. Disclosure and
 presentation changes retain mounted fields and exact entered values. An unavailable point read keeps the saved
 identity and retry path, with editing withheld until the holding is admitted.
@@ -76,6 +76,11 @@ grants no read or dispatch authority. Shell completion from an older editor cann
 
 Use the shared `@rezics/ui/responsive-dialog` for presentation.
 Copy owns admission, draft preservation and the effect of a dismissal.
+
+**How I got this copy (private)** defaults to **Not recorded**. The enhanced editor omits an
+unchanged answer. A deliberate clear writes null. In the [editor journey](../stories/library/copies/copy-editor-journey.stories.tsx),
+clear a purchase and review the concurrent answer. Adopting the current revision keeps the local
+clear in the draft until Save. See the [Copy contract](../../../../docs/library/copies.md#how-you-got-a-copy).
 
 ## Reopen an exact Copy
 

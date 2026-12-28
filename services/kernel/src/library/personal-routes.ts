@@ -31,7 +31,13 @@ import {
   EntryAnnotationCorrectionConflictError,
   EntryAnnotationCorrectionLimitError,
 } from './entry-annotation-correction.ts';
-import { CopyConflictError, CopyInvalidError, COPY_CONDITION_CHOICES } from './contract/index.ts';
+import {
+  CopyConflictError,
+  CopyInvalidError,
+  COPY_CONDITION_CHOICES,
+  COPY_PURCHASE_ANSWERS,
+  type CopyPurchase,
+} from './contract/index.ts';
 import { createCopyCommands } from './copies.ts';
 import { createLoanCommands, loanPeopleDisplay, type LoanPageItem } from './loan-commands.ts';
 import { loanDueBoundary, type LoanDueBoundary, LoanInvalidError } from './loan-date.ts';
@@ -298,6 +304,7 @@ function copyPlatformFields() {
     platformAccount: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
   };
 }
+const purchaseAnswer = t.Unsafe<CopyPurchase>({ enum: [...COPY_PURCHASE_ANSWERS] });
 function copyFields() {
   return memoizedValue(copyFields, () => {
     // A single enum preserves the explicit clear value through OpenAPI conversion.
@@ -309,6 +316,7 @@ function copyFields() {
       status: t.Optional(statusInput()),
       location: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
       source: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
+      purchase: t.Optional(purchaseAnswer),
       acquiredOn: t.Optional(nullable),
       disposedOn: t.Optional(nullable),
       note: t.Optional(t.Union([t.String({ maxLength: 1000 }), t.Null()])),
@@ -366,6 +374,7 @@ function copySchema() {
         revision,
         location: nullable,
         source: nullable,
+        purchase: purchaseAnswer,
         acquiredOn: nullable,
         disposedOn: nullable,
         note: nullable,
@@ -885,7 +894,7 @@ function shelfEntryView(entry: ShelfEntry) {
   };
 }
 function copyView(copy: Copy) {
-  const { id, subjectId, kind, status, revision, location, source, acquiredOn, disposedOn, note } = copy;
+  const { id, subjectId, kind, status, revision, location, source, purchase, acquiredOn, disposedOn, note } = copy;
   return {
     id,
     subjectId,
@@ -901,6 +910,7 @@ function copyView(copy: Copy) {
     revision,
     location,
     source,
+    purchase,
     acquiredOn,
     disposedOn,
     note,
@@ -2022,6 +2032,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
             platformId: t.Optional(t.String({ format: 'uuid' })),
             location: t.Optional(t.String({ maxLength: 200 })),
             locationState: t.Optional(t.Literal('unassigned')),
+            purchaseSummary: t.Optional(t.Boolean()),
           },
           closed,
         ),
@@ -2037,6 +2048,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
               ),
               next: nullable,
               filterOptions: copyInventorySchema(),
+              purchased: t.Optional(t.Union([t.Boolean(), t.Null()])),
             },
             closed,
           ),
@@ -2048,6 +2060,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
       async ({ actor, query, admission, job, request, set }) => {
         account(actor);
         set.headers['cache-control'] = 'private, no-store';
+        if (query.purchaseSummary && query.view !== 'BASIC') throw new ProblemError('invalid_request');
         const { location, locationState, ...address } = basicQuery(query);
         if (location !== undefined && locationState !== undefined) throw new ProblemError('invalid_request');
         const pageQuery = {
@@ -2063,6 +2076,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
         if (query.view !== 'FULL' || result.copies.length === 0)
           return fullView(config(), actor, query.view, {
             copies: result.copies.map(copyView),
+            ...(result.purchased !== undefined && { purchased: result.purchased }),
             next: result.next,
             filterOptions: copyInventoryView(result.filterOptions),
           });

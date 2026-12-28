@@ -817,7 +817,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
       const copies = (
         await db!.admin.query(`
         SELECT copy_id AS id, subject_id AS "subjectId", status, revision, location, source,
-               acquired_on AS "acquiredOn", disposed_on AS "disposedOn", note,
+               purchase,acquired_on AS "acquiredOn", disposed_on AS "disposedOn", note,
                account_id AS "accountId", route
           FROM library.copy ORDER BY route, copy_id`)
       ).rows.map((row) => ({
@@ -1354,6 +1354,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
                   status: 'ordered',
                   location: null,
                   source: null,
+                  purchase: null,
                   acquired_on: null,
                   disposed_on: null,
                   note: null,

@@ -33,6 +33,7 @@ const copy: Copy = {
   revision: 1,
   location: 'Study',
   source: 'Shop',
+  purchase: null,
   acquiredOn: '2026-01-01',
   disposedOn: null,
   note: 'Private',

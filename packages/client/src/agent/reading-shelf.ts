@@ -2,6 +2,7 @@ import { Type as t } from 'typebox';
 import {
   BookShelfError,
   changeBookPlan,
+  changeCopyPurchase,
   readBookCandidates,
   readBookHoldings,
   readBookSessions,
@@ -79,10 +80,30 @@ export function readingShelfTools(context: AgentContext) {
     ),
     tool(
       'library_book_holdings',
-      'Read owned copies of one exact book. Continue with holdingsNext from that book or next from this tool.',
+      'Read owned copies of one exact book with each private purchase answer and revision. Continue with holdingsNext from that book or next from this tool.',
       detail,
       ({ subjectId, ...page }) => readBookHoldings(context.kernel(), subjectId, page),
       'private',
+    ),
+    tool(
+      'library_copy_purchase',
+      'Record how the owner says they acquired one exact Copy after confirmation. Use its id and revision from library_book_holdings. Never infer a purchase from source text, payment activity or possession.',
+      t.Object(
+        { ...reviewed, copyId: id, revision, purchase: t.Union([t.Literal('purchased'), t.Literal('other')]) },
+        closed,
+      ),
+      ({ key, copyId, revision, purchase }) =>
+        changeCopyPurchase(context.kernel(), { idempotencyKey: key, copyId, revision, purchase }),
+      'draft',
+      'replace',
+    ),
+    tool(
+      'library_copy_purchase_clear',
+      'After explicit confirmation, clear only the purchase answer on the reviewed private Copy. Use its id and revision from library_book_holdings.',
+      t.Object({ ...reviewed, copyId: id, revision }, closed),
+      ({ key, copyId, revision }) =>
+        changeCopyPurchase(context.kernel(), { idempotencyKey: key, copyId, revision, purchase: null }),
+      'discard',
     ),
     tool(
       'library_read_next',

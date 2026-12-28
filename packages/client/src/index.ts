@@ -271,6 +271,7 @@ export type StaffAuditQuery = StaffAuditGet['query'];
 export { COPY_CONDITION_VALUES } from './copy-contracts.ts';
 export type {
   CopyPlatformFields,
+  CopyPurchase,
   CopyConditionChoice,
   CopyConditionEditing,
   CopyConditionPresentation,

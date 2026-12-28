@@ -40,6 +40,7 @@ import {
   type LibrarySubject,
 } from './reads';
 
+export type CopyPurchase = NativeCopy['purchase'];
 export type CopyStatusWrite = string;
 export type CopyStatusRead = string;
 
@@ -51,6 +52,7 @@ export type CopyItem = CopyPlatformFields & {
   revision: number;
   location: string | null;
   source: string | null;
+  purchase?: CopyPurchase;
   acquiredOn: string | null;
   disposedOn: string | null;
   note: string | null;
@@ -105,6 +107,7 @@ export type SavedCopy = CopyPlatformFields & {
   revision: number;
   location: string | null;
   source: string | null;
+  purchase?: CopyPurchase;
   acquiredOn: string | null;
   disposedOn: string | null;
   note: string | null;
@@ -142,6 +145,7 @@ type RawCopy = CopyPlatformFields & {
   revision: number;
   location: string | null;
   source: string | null;
+  purchase?: CopyPurchase;
   acquiredOn: string | null;
   disposedOn: string | null;
   note: string | null;
@@ -151,6 +155,7 @@ type CopyFields = CopyPlatformFields & {
   status: CopyStatusWrite;
   location: string | null;
   source: string | null;
+  purchase?: CopyPurchase;
   acquiredOn: string | null;
   disposedOn: string | null;
   note: string | null;
@@ -253,6 +258,12 @@ function fieldsOf(record: Record<string, unknown>): CopyFields | undefined {
   }
   const location = textOf(record.location, textLimit.location);
   const source = textOf(record.source, textLimit.source);
+  let purchase: CopyPurchase | undefined;
+  if (Object.hasOwn(record, 'purchase')) {
+    const value = record.purchase;
+    if (value !== 'purchased' && value !== 'other' && value !== null) return undefined;
+    purchase = value;
+  }
   const acquiredOn = dateOf(record.acquiredOn);
   const disposedOn = dateOf(record.disposedOn);
   const note = textOf(record.note, textLimit.note);
@@ -274,6 +285,7 @@ function fieldsOf(record: Record<string, unknown>): CopyFields | undefined {
     ...platform,
     location,
     source,
+    ...(purchase === undefined ? {} : { purchase }),
     acquiredOn,
     disposedOn,
     note,
@@ -328,6 +340,7 @@ function present(copy: RawCopy): CopyItem {
     ...platformFields(copy),
     location: copy.location,
     source: copy.source,
+    purchase: copy.purchase ?? null,
     acquiredOn: copy.acquiredOn,
     disposedOn: copy.disposedOn,
     note: copy.note,
@@ -353,6 +366,7 @@ function saved(copy: SavedCopy): SavedCopy {
     ...platformFields(copy),
     location: copy.location,
     source: copy.source,
+    purchase: copy.purchase ?? null,
     acquiredOn: copy.acquiredOn,
     disposedOn: copy.disposedOn,
     note: copy.note,
@@ -592,6 +606,7 @@ export async function submitCopy(
         ...platformFields(draft),
         location: draft.location,
         source: draft.source,
+        ...(draft.purchase === undefined ? {} : { purchase: draft.purchase }),
         acquiredOn: draft.acquiredOn,
         disposedOn: draft.disposedOn,
         note: draft.note,
@@ -637,6 +652,7 @@ export async function saveCopy(
             ...platformFields(draft),
             location: draft.location,
             source: draft.source,
+            ...(draft.purchase === undefined ? {} : { purchase: draft.purchase }),
             acquiredOn: draft.acquiredOn,
             disposedOn: draft.disposedOn,
             note: draft.note,

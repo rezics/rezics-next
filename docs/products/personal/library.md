@@ -53,6 +53,10 @@ same book and your reading plans stay in place.
 3. Add a location, a platform or a private account nickname if useful. Leave passwords out.
 4. Record a second copy separately. A paper copy lent to a friend can coexist with your ebook.
 
+To remember which copies you bought, open **More → How I got this copy (private)** while adding
+or editing a copy. Choose **I bought it** or **I got it another way**. Choose **Not recorded**
+to leave the question open or clear an earlier answer.
+
 For a book in hand, open **Copies → Check ISBN**. Scan or paste one number and press
 Enter. Check the binding and publication date against the book. If your signed copy is
 on loan and this is a second copy, choose **Add another copy** and save its location.

@@ -96,10 +96,13 @@ function records(request: Request) {
                 subjectId,
                 kind: 'physical',
                 status: 'owned',
+                revision: 1,
+                purchase: null,
               },
             ]
           : [],
-      next: null,
+      next: subjectId === japanese ? 'more-copies' : null,
+      purchased: subjectId === japanese,
     });
   if (resource === 'progressSessionDiscovery')
     return json(200, {
@@ -126,6 +129,8 @@ test('a work keeps the recorded edition, rereads and an untouched translation se
   expect(page.books[0]).toMatchObject({
     workId: work,
     owned: true,
+    purchased: true,
+    holdingsNext: 'more-copies',
     planned: false,
     languages: ['ja'],
     characterCount: 0,
@@ -136,6 +141,7 @@ test('a work keeps the recorded edition, rereads and an untouched translation se
   expect(page.books[2]).toMatchObject({
     workId: work,
     owned: false,
+    purchased: false,
     planned: true,
     languages: ['en'],
     characterCount: null,
@@ -143,13 +149,23 @@ test('a work keeps the recorded edition, rereads and an untouched translation se
     started: false,
   });
   expect(sent.every((request) => request.headers.get('authorization') === 'Bearer reader')).toBe(true);
+  expect(
+    sent
+      .filter((request) => request.url.includes('/copies?'))
+      .every((request) => {
+        const query = new URL(request.url).searchParams;
+        return (
+          query.get('view') === 'BASIC' && query.get('purchaseSummary') === 'true' && query.get('status') === 'owned'
+        );
+      }),
+  ).toBe(true);
 });
 
 test('denied status and partial history stay unknown, and a failed work lookup keeps the exact edition', async () => {
   const { client, sent } = recordingClient((request) => {
     const { pathname } = new URL(request.url);
     if (pathname.endsWith('/relations')) return json(503, {});
-    if (pathname.endsWith('/libraryRecords')) return json(403, {});
+    if (pathname.endsWith('/libraryRecords') || pathname.endsWith('/copies')) return json(403, {});
     if (pathname.endsWith('/progressSessionDiscovery'))
       return json(200, { viewerState: 'signed_in', progressSessions: [], next: 'older' });
     return records(request);
@@ -160,6 +176,8 @@ test('denied status and partial history stay unknown, and a failed work lookup k
     subjectId: english,
     workId: null,
     entryKnown: false,
+    owned: null,
+    purchased: null,
     read: null,
     started: null,
     sessionsNext: 'older',

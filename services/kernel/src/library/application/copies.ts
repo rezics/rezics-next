@@ -101,6 +101,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
       platformAccount: parsed.platformAccount,
       location: parsed.location,
       source: parsed.source,
+      purchase: parsed.purchase,
       acquiredOn: parsed.acquiredOn,
       disposedOn: parsed.disposedOn,
       note: parsed.note,
@@ -166,6 +167,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
       platformAccount: patch.platformAccount,
       location: patch.location,
       source: patch.source,
+      purchase: patch.purchase,
       acquiredOn: patch.acquiredOn,
       disposedOn: patch.disposedOn,
       note: patch.note,
@@ -422,6 +424,17 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
     const filterKind = options.kind === undefined ? null : copyVocabularyValue(options.kind, 'kind');
     const filterStatus = options.status === undefined ? null : copyVocabularyValue(options.status, 'status');
     const filterLocation = options.location === undefined ? undefined : copyLocationValue(options.location);
+    const purchaseSubject = options.purchaseSummary ? filterSubjectId : null;
+    if (
+      options.purchaseSummary &&
+      (!purchaseSubject ||
+        filterStatus !== 'owned' ||
+        filterKind !== null ||
+        filterLocation !== undefined ||
+        platformId !== undefined ||
+        options.cursor !== undefined)
+    )
+      throw new CopyInvalidError('purchaseSummary');
     const size = options.limit ?? COPY_DEFAULT_LIMIT;
     if (!Number.isInteger(size) || size < 1 || size > COPY_MAX_LIMIT) throw new CopyInvalidError('limit');
     const accountRoute = ports.requireRoute(owner.accountId);
@@ -508,9 +521,13 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
             );
             more = probe.length > 0;
           }
+          const purchased = purchaseSubject
+            ? await ports.ownedPurchase(client, accountRoute, owner.accountId, purchaseSubject)
+            : undefined;
           const inventoryValues = await ports.inventoryValues(client, accountRoute, owner.accountId);
           return {
             copies,
+            purchased,
             continuation:
               more && last && partition ? { epoch: partition.epoch, after: [last.createdAt, last.id] } : null,
             accountEpoch: partition?.epoch ?? null,
@@ -525,6 +542,7 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
         route: accountRoute,
         accountId: owner.accountId,
         limit: size,
+        ...(purchaseSubject && { purchaseSummary: true }),
         subjectId: filterSubjectId,
         ...(platformId ? { platformId } : {}),
         kind: filterKind,
@@ -541,12 +559,14 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
           if (
             JSON.stringify(first.copies) !== JSON.stringify(current.copies) ||
             JSON.stringify(first.continuation) !== JSON.stringify(current.continuation) ||
+            first.purchased !== current.purchased ||
             first.accountEpoch !== current.accountEpoch ||
             JSON.stringify(first.inventoryValues) !== JSON.stringify(current.inventoryValues)
           )
             throw ports.problem('semantic_not_ready');
           return {
             copies: first.copies,
+            ...(first.purchased !== undefined && { purchased: first.purchased }),
             next,
             continuation: first.continuation,
             accountEpoch: first.accountEpoch,
@@ -557,8 +577,8 @@ export function createCopyApplication<N extends CopyNativeTypes>(ports: CopyAppl
   }
 
   async function listCopies(actor: LibraryActor, options: CopyPageOptions = {}) {
-    const { copies, next } = await listCopiesWithObservation(actor, options);
-    return { copies, next };
+    const { copies, next, purchased } = await listCopiesWithObservation(actor, options);
+    return { copies, next, ...(purchased !== undefined && { purchased }) };
   }
 
   return {

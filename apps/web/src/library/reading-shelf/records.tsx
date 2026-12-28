@@ -90,12 +90,14 @@ export function BookRow({
   visit,
   detail,
   reference,
+  showSubjectId,
   children,
 }: {
   book: BookCandidate;
   visit: MouseEventHandler<HTMLAnchorElement>;
   detail?: string;
   reference?: string | undefined;
+  showSubjectId?: boolean;
   children: ReactNode;
 }) {
   const locale = getLocale();
@@ -126,6 +128,7 @@ export function BookRow({
           {book.type === 'schema:Book' ? m.library_books_work() : m.library_books_edition()} · {languageOf(book)}
           {book.characterCount !== null &&
             ' · ' + m.book_overview_characters({ count: book.characterCount.toLocaleString(locale) })}
+          {showSubjectId && <bdi className="block wrap-anywhere font-mono text-xs">{book.subjectId}</bdi>}
         </p>
         <div className="flex flex-wrap gap-x-4 text-sm">
           <a

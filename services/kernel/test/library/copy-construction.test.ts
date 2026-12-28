@@ -68,6 +68,7 @@ const copy: Copy = {
   status: 'owned',
   location: null,
   source: null,
+  purchase: null,
   acquiredOn: null,
   disposedOn: null,
   note: null,

@@ -6,11 +6,14 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
+import { copyPurchaseChoices } from './copy-purchase';
+import type { CopyItem } from './copies-read';
 import { CalendarDayField } from './calendar-day-field';
 import { copyFieldInputIsTooLong, copyTextFieldLimits, type CopyTextField } from './copy-field-input';
 import {
   COPY_CONDITION_CLEAR,
   copyConditionChoices,
+  copyConditionDraftOf,
   copyConditionDisplayText,
   type CopyConditionDraft,
 } from './copy-condition';
@@ -23,12 +26,28 @@ export type CopyDraft = {
   status: string;
   location: string;
   source: string;
+  purchase: string;
   acquiredOn: string;
   disposedOn: string;
   note: string;
   mediaCondition: string;
   packagingCondition: string;
 };
+
+export const copyDraftOf = (copy?: CopyItem): CopyDraft => ({
+  status: copy?.status ?? '',
+  platformId: copy?.platformId ?? '',
+  externalItemId: copy?.externalItemId ?? '',
+  platformAccount: copy?.platformAccount ?? '',
+  location: copy?.location ?? '',
+  source: copy?.source ?? '',
+  purchase: copy?.purchase ?? '',
+  acquiredOn: copy?.acquiredOn ?? '',
+  disposedOn: copy?.disposedOn ?? '',
+  note: copy?.note ?? '',
+  mediaCondition: copyConditionDraftOf(copy?.mediaCondition),
+  packagingCondition: copyConditionDraftOf(copy?.packagingCondition),
+});
 
 export function copyFieldLabel(field: CopyTextField): string {
   switch (field) {
@@ -181,10 +200,12 @@ export function CopyOptionalFields({
   onChange,
   platform,
   showPlatform,
+  disabled,
   condition,
 }: {
   platform?: React.ReactNode;
   showPlatform?: boolean;
+  disabled: boolean;
   draft: CopyDraft;
   prefix: string;
   expanded: boolean;
@@ -230,6 +251,14 @@ export function CopyOptionalFields({
           prefix={prefix}
           showErrors={showErrors}
           onChange={(value) => onChange('source', value)}
+        />
+        <CopyChoiceField
+          name="purchase"
+          label={m.library_copy_purchase()}
+          value={draft.purchase}
+          choices={copyPurchaseChoices()}
+          disabled={disabled}
+          onChange={(value) => onChange('purchase', value)}
         />
         <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <CopyDateInput
@@ -391,12 +420,14 @@ function CopyConditionSelect({
 
 export function CopyChoiceField({
   name,
+  disabled = false,
   label,
   value,
   choices,
   onChange,
 }: {
   name: string;
+  disabled?: boolean;
   label: string;
   value: string;
   choices: { id: string; label: string; labelLanguage?: string }[];
@@ -416,6 +447,7 @@ export function CopyChoiceField({
       </FieldLabel>
       <Select<string, false>
         items={profileChoiceOptions}
+        disabled={disabled}
         name={name}
         value={value}
         onValueChange={(next) => next !== null && onChange(next)}

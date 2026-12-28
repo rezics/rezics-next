@@ -84,6 +84,7 @@ const native = {
   revision: 8,
   location: 'Study',
   source: 'Bookshop',
+  purchase: 'other',
   acquiredOn: '2020-02-29',
   disposedOn: null,
   note: 'First copy',
@@ -464,7 +465,9 @@ test('bounded accepted-meaning view preserves old labels despite renamed current
   expect(html).toContain('Original shelf label');
   expect(html).not.toContain('Renamed today');
   expect(html).not.toContain('Changed today');
-  expect(html).not.toContain('<select');
+  expect(html).not.toContain('name="status"');
+  expect(html).toContain('name="purchase"');
+  expect(html).toContain(renderToStaticMarkup(m.library_copy_purchase_other()));
   expect(html).not.toContain('name="kind"');
   expect(html).toContain(renderToStaticMarkup(m.library_copy_status_unsupported()));
   expect(html).toContain(m.library_copy_save());
@@ -527,7 +530,7 @@ test('metadata-only PATCH uses actual declared native wire and omits the unsuppo
   );
   expect(result).toMatchObject({
     ok: true,
-    copy: { id, status: 'shelf', kind: 'print', revision: 9, note: 'Updated note' },
+    copy: { id, status: 'shelf', kind: 'print', revision: 9, note: 'Updated note', purchase: 'other' },
   });
   expect(calls).toHaveLength(1);
   const body: NonNullable<Parameters<ReturnType<KernelClient['copies']>['patch']>[0]> = await calls[0]!.json();
