@@ -231,6 +231,14 @@ function exportRecord() {
     t.Object({ section: t.Literal('fic'), ...FicItemSchema.properties }, closed),
     t.Object({ section: t.Literal('readingFeedback'), ...OwnReadingFeedbackSchema.properties }, closed),
     hostedReadingRecord,
+    t.Object(
+      {
+        section: t.Literal('readingDays'),
+        day: t.String({ pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }),
+        revision: t.String({ format: 'uuid' }),
+      },
+      closed,
+    ),
     annotationRecord,
     provenanceRecord,
     journalRecord,

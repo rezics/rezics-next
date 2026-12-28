@@ -40,6 +40,8 @@ type Term = { id: string; label: string };
 export type BookDimensions = {
   book: Term | null;
   edition: Term | null;
+  editionYear: number | null;
+  country: Term[];
   genre: Term[];
   tag: Term[];
   author: Term[];
@@ -56,6 +58,8 @@ const limit = 12;
 const unknown = (): BookDimensions => ({
   book: null,
   edition: null,
+  editionYear: null,
+  country: [],
   genre: [],
   tag: [],
   author: [],
@@ -156,7 +160,11 @@ function unavailable(error: unknown): null {
 
 /** Read outside the Library checkout. Detail owns disclosure and Link freshness. A separate
  * raw lookahead for each Global relation proves whether its twelve displayed slots suffice. */
-export async function readBookDimensions(deps: Dependencies, subjectId: string): Promise<BookDimensions> {
+export async function readBookDimensions(
+  deps: Dependencies,
+  subjectId: string,
+  expectedWork?: string,
+): Promise<BookDimensions> {
   const { pool, actor, access, routeKey, deadline } = deps;
   const route = routeOf(subjectId);
   if (route === null) return unknown();
@@ -178,7 +186,10 @@ export async function readBookDimensions(deps: Dependencies, subjectId: string):
     const edition = subject.type === 'bf:Instance';
     if (!edition && subject.type !== 'schema:Book') return unknown();
     const properties = ['schema:author', 'schema:genre', 'schema:keywords'];
-    if (edition) properties.push('schema:translator');
+    if (edition) {
+      properties.push('schema:translator');
+      if (expectedWork) properties.push('schema:exampleOfWork');
+    } else properties.push('schema:countryOfOrigin');
     const scheme = edition ? undefined : resolveBookPublicationScheme(process.env);
     const ids = new Set<string>();
     if (scheme && selected(subject, 'wdt:P7937').some((row) => target(row) === scheme.serialized)) {
@@ -271,7 +282,11 @@ export async function readBookDimensions(deps: Dependencies, subjectId: string):
             if (
               property === 'schema:author' || property === 'schema:translator'
                 ? !summary.types.some((type) => type === 'schema:Person' || type === 'schema:Organization')
-                : summary.type !== 'skos:Concept'
+                : property === 'schema:exampleOfWork'
+                  ? summary.type !== 'schema:Book'
+                  : property === 'schema:countryOfOrigin'
+                    ? summary.type !== 'schema:Country'
+                    : summary.type !== 'skos:Concept'
             )
               continue;
             matches.push({ row, summary });
@@ -298,16 +313,35 @@ export async function readBookDimensions(deps: Dependencies, subjectId: string):
             return null;
           return lifecycle.reopened ? 'reopened' : lifecycle.status;
         };
+        // Copy/work disclosure can follow identity mappings. A report grouping also
+        // requires the single original Global statement on this very edition.
+        const directWork = () => {
+          const property = 'schema:exampleOfWork';
+          if (!expectedWork || candidates.filter((row) => row.property === property).length !== 1) return null;
+          const matches = verified(property);
+          const link = matches[0];
+          if (
+            matches.length !== 1 ||
+            !link ||
+            link.summary.id !== expectedWork ||
+            link.row.qualifiers.some((q) => q.property.id !== 'rezics:spoilerLevel')
+          )
+            return null;
+          return caption(link.summary);
+        };
+        const year = publishedYear(subject);
         return {
-          book,
+          book: edition ? directWork() : book,
           edition: edition ? book : null,
+          editionYear: edition ? year : null,
+          country: edition ? [] : terms('schema:countryOfOrigin'),
           genre: terms('schema:genre'),
           tag: terms('schema:keywords'),
           author: terms('schema:author'),
           translator: edition ? terms('schema:translator') : [],
           language: languages(subject),
           originalLanguage: edition ? null : originalLanguage(subject),
-          publishedYear: publishedYear(subject),
+          publishedYear: year,
           publication: publication(),
           pages: edition ? length(subject, 'schema:numberOfPages') : null,
           words: length(subject, 'schema:wordCount'),

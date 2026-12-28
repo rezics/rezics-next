@@ -340,7 +340,7 @@ function Distribution({
           }}
         />
       )}
-      {chart === 'country' ? (
+      {chart === 'country' && keys.length === 0 ? (
         <p className="text-sm">{m.library_portrait_country_unknown()}</p>
       ) : (
         keys.length === 0 && <p className="text-sm">{m.library_portrait_chart_unknown()}</p>
@@ -349,7 +349,11 @@ function Distribution({
       {report.ownedAndFinished !== null && (
         <p className="text-sm">
           <strong>{m.library_portrait_owned_read()}</strong> ·{' '}
-          {m.library_portrait_intersection({ count: report.ownedAndFinished })}
+          {m.library_portrait_intersection({
+            count: report.ownedAndFinished,
+            purchased: report.purchasedAndFinished!,
+            unknown: report.unknownPurchaseAndFinished!,
+          })}
         </p>
       )}
       {keys.length > 0 && <p className="text-xs text-muted-foreground">{m.library_portrait_multi()}</p>}

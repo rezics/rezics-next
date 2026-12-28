@@ -80,6 +80,11 @@ async function recordExport(): Promise<number> {
       `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id) VALUES($1,$2,'schema:Book',$3)`,
       [route, subject, owner],
     );
+    await sql("INSERT INTO library.reading_day(route,account_id,day,revision) VALUES($1,$2,DATE '2024-02-29',$3)", [
+      route,
+      owner,
+      newId(route),
+    ]);
     const acceptedPin = {
       provenance: 'profile',
       releaseDigest: bundledDigest,

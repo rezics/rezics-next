@@ -15,6 +15,7 @@
     "./book-transfer": "./src/book-transfer/index.ts",
     "./agent": "./src/agent/index.ts",
     "./reading-finish": "./src/reading-finish.ts",
+    "./reading-days": "./src/reading-days.ts",
     "./reading-report": "./src/reading-report.ts",
     "./reader-sync": "./src/agent/reader-sync.ts",
     "./feed-tuning": "./src/feed-tuning.ts",

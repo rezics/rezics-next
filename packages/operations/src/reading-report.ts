@@ -18,6 +18,7 @@ export const ReadingReportQuerySchema = T.Object(
     titles: T.Optional(T.Literal('show')),
     scores: T.Optional(T.Literal('compare')),
     repeat: T.Optional(T.Literal('classify')),
+    match: T.Optional(T.Literal('owned')),
   },
   closed,
 );
@@ -34,6 +35,7 @@ const terms = T.Array(term, { maxItems: 12 });
 const codes = T.Array(T.String({ minLength: 1, maxLength: 96 }), { maxItems: 12 });
 const dimensions = T.Object(
   {
+    country: terms,
     tag: terms,
     genre: terms,
     author: terms,
@@ -42,6 +44,7 @@ const dimensions = T.Object(
     words: amount,
     book: T.Union([term, T.Null()]),
     edition: T.Union([term, T.Null()]),
+    editionYear: T.Union([year, T.Null()]),
     translator: terms,
     originalLanguage: T.Union([T.String({ maxLength: 128 }), T.Null()]),
     publishedYear: T.Union([year, T.Null()]),
@@ -84,6 +87,11 @@ const row = T.Object(
   {
     key: T.String({ minLength: 1, maxLength: 64 }),
     title: T.Union([T.String({ minLength: 1, maxLength: 128 }), T.Null()]),
+    editionCaption: T.Union([
+      T.Object({ edition: term, language: codes, publishedYear: T.Union([year, T.Null()]) }, closed),
+      T.Null(),
+    ]),
+    purchased: T.Union([T.Boolean(), T.Null()]),
     repetition: T.Union([T.Literal('first'), T.Literal('again'), T.Null()]),
     comparison: T.Union([pair, T.Null()]),
     month: T.Union([T.Null(), T.Integer({ minimum: 1, maximum: 12 })]),
@@ -130,6 +138,8 @@ export function isReadingReportPage(value: unknown, query: ReadingReportQuery): 
       (row) =>
         (row.day === null || row.month !== null) &&
         (query.titles === 'show' || row.title === null) &&
+        (row.editionCaption === null || row.title !== null) &&
+        (query.cohort === 'owned' || row.purchased === null) &&
         (query.scores === 'compare' || row.comparison === null) &&
         (query.repeat === 'classify' || row.repetition === null) &&
         (row.dimensions !== null) === (query.detail === 'catalogue' || query.detail === 'both') &&

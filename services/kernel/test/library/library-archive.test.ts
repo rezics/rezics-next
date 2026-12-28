@@ -87,6 +87,19 @@ function refuses(value: unknown, code: ArchiveValidationCode) {
   expect(() => decode(value)).toThrow(new ArchiveValidationError(code));
 }
 
+test('check-ins retain exact days for private review without accepting duplicate dates or revisions', () => {
+  const checkin = { section: 'readingDays' as const, day: '2024-02-29', revision: randomUUID() };
+  const result = decode(archive([checkin]));
+  expect(result.records).toEqual([checkin]);
+  expect(result.coverage.find(({ section }) => section === 'readingDays')?.treatment).toBe('retained-unsupported');
+  refuses(archive([{ ...checkin, day: '2023-02-29' }]), 'invalid_record');
+  refuses(archive([{ ...checkin, day: '2024-02' }]), 'invalid_record');
+  refuses(archive([{ ...checkin, revision: '1' }]), 'invalid_record');
+  refuses(archive([{ ...checkin, accountId: first }]), 'invalid_record');
+  refuses(archive([checkin, { ...checkin, revision: randomUUID() }]), 'duplicate_record');
+  refuses(archive([checkin, { ...checkin, day: '2024-03-01' }]), 'duplicate_record');
+});
+
 test('completed installed manifest preserves old meanings, explicit emptiness and unsupported evidence', () => {
   const file = archive([
     entry(first),

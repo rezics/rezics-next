@@ -1,3 +1,5 @@
+import { isReadingDay } from '@rezics/operations/reading-day';
+
 /** Private Library export bounds admitted from the native owner contract. */
 export const EXPORT_PAGE_ROWS = 16;
 export const EXPORT_ROW_BYTES = 65_536;
@@ -38,6 +40,7 @@ export const EXPORT_SECTIONS = [
   'hostedReading',
   'fic',
   'readingFeedback',
+  'readingDays',
 ] as const;
 export type ExportSection = (typeof EXPORT_SECTIONS)[number];
 export type ExportState = 'collecting' | 'ready' | 'stale' | 'cancelled' | 'expired' | 'limit';
@@ -301,6 +304,11 @@ export function isExportRecord(value: unknown): value is ExportRecord {
     isObject(value) &&
     typeof value.section === 'string' &&
     (EXPORT_SECTIONS as readonly string[]).includes(value.section) &&
+    (value.section !== 'readingDays' ||
+      (Object.keys(value).length === 3 &&
+        isReadingDay(value.day) &&
+        typeof value.revision === 'string' &&
+        SUBJECT_ID.test(value.revision))) &&
     isJson(value)
   );
 }

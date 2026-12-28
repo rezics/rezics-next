@@ -19,6 +19,7 @@ export function exportSectionLabel(section: string): string {
   if (section === 'annotations') return m.library_export_section_annotations();
   if (section === 'provenance') return m.library_export_section_provenance();
   if (section === 'hostedReading') return m.library_export_section_hosted_reading();
+  if (section === 'readingDays') return m.library_reading_days_title();
   if (section === 'journals') return m.library_export_section_journals();
   if (section === 'bangumiUploads' || section === 'bangumiEvidence') return m.library_export_section_bangumi();
   if (section === 'malImports' || section === 'malEvidence') return m.library_export_section_mal();
@@ -77,6 +78,8 @@ export function exportSectionName(section: ExportSection): string {
       return m.library_export_name_provenance();
     case 'hostedReading':
       return m.library_export_name_hosted();
+    case 'readingDays':
+      return m.library_reading_days_title();
     case 'fic':
       return 'REZICS Fic';
     case 'readingFeedback':

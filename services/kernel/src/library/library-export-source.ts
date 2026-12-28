@@ -1,4 +1,6 @@
 import { isCollectionTarget, type CollectionTarget } from '@rezics/operations/resource';
+import { isReadingDay } from '@rezics/operations/reading-day';
+import readingDayPage from './reading-day-page.sql';
 import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
 import type { FicItem } from '@rezics/operations/fic';
@@ -31,6 +33,7 @@ type ExistingExportRecord = Record<string, unknown> & {
   section: Exclude<
     LibraryExportSection,
     | 'occurrences'
+    | 'readingDays'
     | 'annotations'
     | 'provenance'
     | 'journals'
@@ -123,6 +126,7 @@ export type ExportRecord =
   | AnnotationExportRecord
   | ProvenanceExportRecord
   | JournalExportRecord
+  | { section: 'readingDays'; day: string; revision: string }
   | ProviderExportRecord
   | ({ section: 'fic' } & FicItem)
   | ({ section: 'readingFeedback' } & OwnReadingFeedback)
@@ -305,7 +309,18 @@ export async function readExportSourcePage(
   const fetchRows = FETCH_ROWS();
 
   let rows: { value: SourceRow | null }[];
-  if (section === 'fic') {
+  if (section === 'readingDays') {
+    const page = await nativeSourceQuery(client, readingDayPage, {
+      route,
+      account_id: accountId,
+      after_day: seek.after || '-infinity',
+      cap: fetchRows,
+    });
+    rows = page.map(({ day, revision }) => {
+      if (!isReadingDay(day)) throw new TypeError('Invalid reading day');
+      return { value: { key: day, day, revision } };
+    });
+  } else if (section === 'fic') {
     const page = await nativeSourceQuery(client, ficExport, {
       route,
       account_id: accountId,
@@ -532,6 +547,7 @@ export async function readExportSourcePage(
   if (scanned === rows.length && rows.length < fetchRows) {
     if (
       Object.hasOwn(queries(), section) ||
+      section === 'readingDays' ||
       section === 'journals' ||
       section === 'hostedReading' ||
       section === 'fic' ||

@@ -319,9 +319,11 @@ The sealed 15-minute cursor binds caller, scopes, options, home epoch, generatio
 Restart on stale data. The generation covers Library writes. Catalogue and rating observations are current
 per read and may change across pages.
 
-Use the smallest applicable page limit `k`. Catalogue allows 4 rows, shelf or score comparison 16, titles
-32 and other reads 64. Seek `k + 1` source rows before filtering. A stable population of `n` source rows costs
-`max(1, ceil(n / k))` pages, including pages with no eligible books. Continue to a null cursor.
+Use the smallest applicable page limit `k`. Catalogue allows 2 rows, shelf or score comparison 16, titles
+32 and other reads 64. Seek `k + 1` source rows before filtering. Stop before the fifth version selection
+or edition caption candidate and resume after the last examined tuple. For a stable population of `n`
+source rows each nonterminal step examines at least `min(4, k)` rows. Continue to a null cursor,
+including after a page with no eligible books.
 
 - [Completed](reading-report-read.sql) seeks `progress_session_reported_year_diary` by reported finish year,
   then exact start timestamp and session. Check up to eight pinned measures per candidate. Optional repeat
@@ -330,13 +332,18 @@ Use the smallest applicable page limit `k`. Catalogue allows 4 rows, shelf or sc
 - [Abandoned](reading-report-abandoned.sql) seeks `reading_report_abandoned` by session across all years.
 - [Planned](reading-report-planned.sql) seeks `entry_pkey` by Subject and resolves the accepted state role.
 - [Owned](reading-report-owned.sql) seeks `copy_live_raw_source` by Subject and copy. Verify the accepted
-  status and carry the last counted Subject across pages.
+  status and carry the last counted Subject across pages. For each distinct candidate use the Copy
+  [purchase plan](copy-operation-bounds.ts) and its two index probes on `copy_account_subject_purchase`.
+  Each checks all live owned copies for the same Subject independent of the report page.
 
 With matching indexes, charge `O((k + 1) L(N))` owner blocks plus up to `k` distinct shelf release reads.
 [Feedback](reading-report-feedback.sql) batches at most `k` owner keys, including unshared feedback.
-Optional titles batch up to `k` authorized summaries. [Catalogue](reading-report-catalogue.ts) reads at most
-two holders per row, each with Global Subject disclosure, up to five 13-key relation probes, 62 summary
-keys and closing checks. A thirteenth relation withholds that field. Configured
+Optional titles batch up to `k` authorized summaries. At most four edition candidates use a single
+[Copy/work disclosure](../semantic/docs/releases.md#copy-and-release-work-disclosure-cost) batch.
+Only a single direct current Global statement matching that authorized observation can join a Book.
+[Catalogue](reading-report-catalogue.ts) reads up to two holders per catalogue row or one holder per
+edition caption or version on lighter pages. Each uses Global Subject disclosure, up to six 13-key
+relation probes, 74 summary keys and closing checks. A thirteenth relation withholds that field. Configured
 [publication evidence](../semantic/book-lifecycle.md) can add eight public Subject reads per Work.
 [Scores](reading-report-scores.ts) pair at most 16 direct counted Work votes with ready Global figures
 and recheck both sources.
@@ -346,6 +353,26 @@ and captions, assessments and feedback codes. It omits journal reflections. No r
 public log is written. The [client](../../../../packages/client/src/reading-report.ts) accumulates groups
 and distinct finish days in memory. Ownership comparisons retain selected keys and optional title review
 retains per-occurrence contributions until the walk is discarded.
+
+## Reading days
+
+[GET /v1/libraryReadingDays](reading-day-routes.ts) reuses both [owner snapshots](reading-observation.ts)
+and checks the current reading gate and list scope. Seek up to 129 raw candidates and consume at most
+128 per response. [Check-ins](reading-day-page.sql) seek the calendar date in `reading_day_pkey`.
+[Journal dates](reading-day-journal.sql) seek the session ID in `progress_session_live_owner` before
+interpreting the pinned profile and exact dates. Each candidate yields zero to two dates.
+The 32 KiB response contains at most 256 date rows and one cursor bound to the generation, owner,
+caller, scopes, source and partition epoch. Each source costs `max(1, ceil(n / 128))` pages.
+The [SDK](../../../../packages/client/src/reading-days.ts) retains one entry per distinct date in
+the visit and sorts these dates after both sources drain. A changed generation invalidates the walk.
+
+[PUT](reading-day-commands.ts) requires `progress_session:update`. One own-account command checks
+today in the specified time zone against authoritative command time. Insert, move or delete performs
+one indexed mutation. A move and deletion require the exact current revision. A successful change
+advances the owner generation and emits an empty private event. Replays return the original receipt.
+Private export uses the check-in seek. Account [erasure](erasure-owned-reading-day.sql) deletes at most
+100 dates per step, then drains any recreated source fence. See the [guide](../../../../docs/library/reading-days.md)
+for date semantics, corrections, archive review and agent usage.
 
 ## Session page
 

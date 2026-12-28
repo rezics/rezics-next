@@ -224,6 +224,13 @@ test('default native worker removes private sessions/history, labels, archives, 
   });
   await syncTotals();
   expect(await totals()).toMatchObject({ readers: 1, noWarnings: 1 });
+  // Cross the check-in deletion limit and recreate a fence on the short final page.
+  await f.db.admin.query(
+    `INSERT INTO library.reading_day(route,account_id,day,revision)
+     SELECT $1,$2,DATE '2024-01-01' + (i::integer - 1),revision
+     FROM unnest($3::uuid[]) WITH ORDINALITY AS input(revision, i)`,
+    [...owner, Array.from({ length: 101 }, () => newId(routeOf(as.accountId)!))],
+  );
   // Cross the three-parent erasure page, including the full cascade of 96 references.
   const postIds = Array.from({ length: 32 }, () => newId(routeOf(as.accountId)!));
   for (let i = 0; i < 4; i++)
@@ -290,6 +297,7 @@ test('default native worker removes private sessions/history, labels, archives, 
     'reading_feedback',
     'fic',
     'fic_post',
+    'reading_day',
     'list_import_mal',
     'bangumi_upload',
     'bangumi_upload_row',
@@ -341,6 +349,7 @@ test('default native worker removes private sessions/history, labels, archives, 
     'reading_feedback',
     'fic',
     'fic_post',
+    'reading_day',
     'list_import_mal',
     'vndb_import',
     'vndb_label_adoption',

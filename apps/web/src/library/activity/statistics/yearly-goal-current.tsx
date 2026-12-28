@@ -25,8 +25,8 @@ const readNative: YearlyGoalReader = async (data, signal) => {
 };
 const nativeSender: YearlyGoalSender = {
   async prepare(data, signal) {
-    const { preparePrivateYearlyGoal } = await import('./yearly-goal-server');
-    return preparePrivateYearlyGoal({ data, signal, headers: { 'x-csrf-token': data.expectedCredential } });
+    const { preparePrivateReadingCommand } = await import('./reading-command');
+    return preparePrivateReadingCommand({ data, signal, headers: { 'x-csrf-token': data.expectedCredential } });
   },
   async write(data, signal) {
     const { writePrivateYearlyGoal } = await import('./yearly-goal-server');

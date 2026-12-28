@@ -383,6 +383,7 @@ test('provider, checkpoint, Fic and reading feedback evidence stays private and 
       creatorCreditId: newId(9),
     },
   ];
+  rows.push({ section: 'readingDays', day: '2024-02-29', revision: newId(8) });
   const uploaded = await upload(source, framed(rows));
   const preview = await previewAll(source, uploaded.uploadId);
   expect(preview.records.map((row: any) => ({ evidence: row.evidence, status: row.status }))).toEqual(

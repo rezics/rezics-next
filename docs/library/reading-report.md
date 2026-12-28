@@ -2,6 +2,7 @@
 
 Open **Library → Activity → Statistics → Reading Insights**. **My reading** uses your
 reported book finishes. The [other panels](reading-insights.md) cover all media.
+For your all-time streak, open [Reading days](reading-days.md) below the report.
 Open a month from History to carry that month into Insights. The History link in
 the report takes you back to the corresponding year or month.
 
@@ -15,7 +16,8 @@ the report takes you back to the corresponding year or month.
   code you supply. It compares primary language subtags, including multilingual books
   with at least one match.
 - **Another year** compares the same month or the two full years. **Planned and owned**
-  compares finishes against your current shelf. **Unfinished books** compares against
+  compares finishes against your current shelf. See how many of the matches
+  include a copy you marked as purchased and how many lack an answer. **Unfinished books** compares against
   all your abandoned sessions. Choose **Reason for stopping** to explore your feedback
   on those books.
 - Select a number’s label to visit the corresponding [yearly goal](yearly-goals.md).
@@ -25,7 +27,9 @@ the report takes you back to the corresponding year or month.
 
 For a whole year or month, choose **Preview image**. Start with no books selected.
 Select individual books or use **Select all books** and deselect any to withhold.
-Every choice covers the included rereads of that exact selection. Finishes without an
+Every choice covers the included rereads of that exact selection. Distinguish
+same-title editions using their languages, publication year, last exact finish
+and **Open edition** links. Leave indistinguishable records unchecked. Finishes without an
 available title are always withheld. Only the primary period contributes to the image.
 
 The preview recalculates amounts, dates and groups for that selection. Choose the fields
@@ -48,7 +52,7 @@ const report = await readReadingReport(client, {
   cohorts: ['planned', 'owned'], reviewBooks: true,
 }, signal);
 const [march, previousMarch, planned, owned] = report.series;
-const overlap = report.ownedAndFinished;
+const { ownedAndFinished, purchasedAndFinished, unknownPurchaseAndFinished } = report;
 const review = report.review!;
 
 // Present review.entries privately. The reader chooses the IDs for this report.
@@ -62,6 +66,8 @@ function preview(approvedIds: ReadonlySet<string>) {
 }
 ```
 
+Use each review entry’s optional `editionCaption` and `lastFinish` for private
+identification. An entry ID is only an equality key within this observation.
 Show the SVG and its alternative text to the reader before saving. Keep approval local
 to this exact report. Never persist an account’s rows, book choices or cursors in a
 shared cache. A new visit or changed authority starts a fresh report.
@@ -89,10 +95,10 @@ Transport failure, denial and an empty population have different meanings.
 | Streak | Longest run of consecutive distinct reported finish days in the selection. Two finishes on one date count as one day. No exact dates means unknown. This cannot establish daily reading activity. |
 | Pages and time | Sum captured scalar amounts with the accepted unit meaning. Totals, page percentages, publication lengths and clocks cannot supply missing amounts. Zero is known. Missing amounts are counted alongside a subtotal, with null when none are known. |
 | First or repeat | Compare completed book sessions for the same stored Subject across years. An earlier finish must be certain. A first read needs no other possible earlier or overlapping finish. Ties and ambiguous partial dates remain unknown. |
-| Shelves | Planned uses the pinned entry state role. Owned counts one selected Subject with a live owned copy, regardless of copy count or purchase history. Overlap counts distinct exact selected Subjects after filtering. |
-| Catalogue | Current readable Global statements. Genre, tags and credits use direct identities. A selected version can supply edition data only with direct edition evidence. A reader selection alone cannot establish a catalogue relationship. Translation requires a translator credit. Missing credits leave translation unknown. Publication decade uses the stored Subject’s Gregorian year. |
+| Shelves | Planned uses the pinned entry state role. Owned counts one selected Subject with a live owned copy, regardless of copy count or purchase history. Overlap counts distinct exact selections after filtering. Among these, purchase means at least one live owned copy marked purchased. If none is marked purchased and any lacks an answer, purchase is unknown. Otherwise the owner recorded other acquisition methods. This is self-reported. All three counts are null without the owned comparison. |
+| Catalogue | Current readable Global statements. Genre, tags and credits use direct identities. Direct editions share the **Book** group only through a single readable direct Global `schema:exampleOfWork` relation to the same Book. Each edition keeps its own identity, language, publication year, translator and length. A version on a work session must pass that same relation check. Otherwise the work retains its finish and no version title, feedback or holding match is inferred. Translation requires a translator credit. Missing credits leave translation unknown. Publication decade uses the resolved work’s Gregorian year, falling back to the directly recorded edition for unlinked editions. |
 | Publication | A configured `KERNEL_BOOK_PUBLICATION_SCHEME` and [publication evidence](../../services/kernel/src/semantic/book-lifecycle.md) distinguish serial format and status. A serial without status stays serialized. Missing evidence leaves status unknown. |
-| Country | The released book profiles have no country-of-origin evidence. This chart shows unknown. Language, setting, market and the reader’s locale cannot establish origin. |
+| Country | Use the Book’s direct Global `schema:countryOfOrigin` statements with readable Country targets. More than one origin can count. Missing evidence remains unknown. Language, setting, market and the reader’s locale cannot establish origin. |
 | Feedback | Current personal answers for the exact selected Subject, including unshared feedback. An explicit empty warning list means none observed. Omission remains unknown. Reasons describe present feedback on abandoned titles, independent of the abandonment date. |
 | Ratings | My score is the private journal assessment for that finish. Rating difference uses the current counted standard Work vote and published Global mean on the same 0–10 scale, revision 1, with at least five ratings. The mean can include the reader. Missing votes, redirected targets, edition rollups and suppressed figures stay unknown. |
 
@@ -103,7 +109,10 @@ private, no-store step as `client.libraryReadingReport.get({ query })`. The
 [shared contract](../../packages/operations/src/reading-report.ts) accepts a Gregorian
 `year` (1–9999), a `cohort` (`read`, `planned`, `owned`, `abandoned`) and `detail`
 (`activity`, `catalogue`, `feedback`, `both`). Optional fields are `titles: 'show'`,
-`scores: 'compare'`, `repeat: 'classify'` and an opaque `cursor`. Catalogue detail can
+`scores: 'compare'`, `repeat: 'classify'`, `match: 'owned'` and an opaque `cursor`.
+Request `match` on the read series before matching it to holdings. This checks
+version relationships even for activity-only requests. Without these checks,
+a work paired with a version cannot share a holding key. Catalogue detail can
 include visible book and edition captions independently of the title review option.
 The report omits journal reflections. The caller cannot supply an account ID.
 
