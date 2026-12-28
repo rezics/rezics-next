@@ -9,7 +9,7 @@ import { realmPresentation } from '../community/presentation.ts';
 import { readRealmMemberCount } from '../community/member-count-read.ts';
 import type { CommunityPresentation } from './community-presentation-model.ts';
 import type { ReadContext } from './model.ts';
-import realmRows from './community-presentation-realms.sql';
+import { readRealmPresentationHeads } from './realm-presentation-heads.ts';
 import memberships from './community-presentation-membership.sql';
 import bans from './ban-current-many-batch.sql';
 
@@ -66,7 +66,7 @@ export function prepareCommunityPresentationRound(
         const client = connection as AccessClient;
         const time = await mintReadTime(client, deps.clock);
         const at = authoritativeTimeValue(time);
-        const realms = await realmRows.run(client, { keys: keys(ids) });
+        const realms = await readRealmPresentationHeads(client, { keys: keys(ids) });
         const partitionIds = [...new Set(ids.map((id) => partitionOf(routeOf(id)!)))];
         const partitions = await readPartitions(client, partitionIds);
         if (partitions.length !== partitionIds.length || partitions.some((p) => p.writeState === 'moved'))
