@@ -1,5 +1,6 @@
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
 import { RefreshCw } from 'lucide-react';
@@ -76,6 +77,8 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   const page = data?.page;
   const result = page === 'expired' ? undefined : page;
   const unavailable = scoped.filter((id) => !handles.has(id) || result?.unavailable.includes(id));
+  const authorName = (id: string) => handles.get(id) ?? shortenIdentifier(id, ids);
+  const noSources = !!search && unavailable.length === scoped.length;
   const expired =
     page === 'expired' ||
     (!!result?.next && (result.next === position.cursor || position.trail.prior.includes(result.next)));
@@ -101,7 +104,10 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     if (!moving.current) return;
     moving.current = false;
     if (document.activeElement !== document.body && !list.contains(document.activeElement)) return;
-    (list.querySelector<HTMLElement>('ol a, [role=alert] button, [role=status][tabindex]') ?? list).focus({
+    (
+      list.querySelector<HTMLElement>('ol a, [role=alert] button, [role=status] button, [role=status][tabindex]') ??
+      list
+    ).focus({
       preventScroll: true,
     });
     list.scrollIntoView({ block: 'start' });
@@ -147,7 +153,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       </div>
       <IssueFind
         ids={ids}
-        handles={handles}
+        authorName={authorName}
         applied={applied}
         submit={(query) =>
           move({
@@ -184,15 +190,19 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           <>
             {unavailable.length > 0 && (
               <p role="status" className="mb-2 text-sm wrap-anywhere">
-                {m.feeds_partial()} {unavailable.map((id) => handles.get(id) ?? id).join(' · ')}
-                {filter === 'starred' && (
-                  <Button variant="link" className="ui-control" onClick={() => void query.refetch()}>
+                {m.feeds_partial()} {unavailable.map(authorName).join(' · ')}
+                {(filter === 'starred' || noSources) && (
+                  <Button
+                    variant="link"
+                    className="ui-control"
+                    onClick={filter === 'starred' ? () => void query.refetch() : restart}
+                  >
                     {m.library_follow_retry()}
                   </Button>
                 )}
               </p>
             )}
-            {!result.rows.length && (
+            {!result.rows.length && (!noSources || result.next) && (
               <p role="status" className="py-3" tabIndex={-1}>
                 {result.next
                   ? m.feeds_queue_continue()
