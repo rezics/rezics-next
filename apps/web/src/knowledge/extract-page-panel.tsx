@@ -5,6 +5,10 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { FilePlus2, ArrowUpRight } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { outlineBody, outlineRows, type Outline } from './blank-outline';
+import { outlineCopy } from './blank-outline-copy';
+import { OutlineFields } from './blank-outline-fields';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -38,6 +42,10 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState<Review>();
+  const blank = outlineCopy[locale as Locale] ?? outlineCopy.en;
+  const [outline, setOutline] = useState<Outline>();
+  const [discard, setDiscard] = useState(false);
+  const [stale, setStale] = useState(false);
   const [title, setTitle] = useState('');
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
@@ -56,18 +64,30 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
     if (!busy && (failure || receipt || retry)) status.current?.focus();
   }, [failure, receipt, retry, busy]);
 
+  const written = !!outline && !receipt && !retry && (!!title || outline.rows.some((row) => row.answer));
+  useAuthoringDeparture(written, false, head.revisionId, close);
+  const stepStart = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (outline || discard) stepStart.current?.focus();
+  }, [outline?.step, discard]);
+
+  function reset() {
+    setOutline(undefined);
+    setDiscard(false);
+    setStale(false);
+    setReview(undefined);
+    setReceipt(undefined);
+    setFailure('');
+    setTitle('');
+  }
+
   function close() {
     if (running.current) return;
     setOpen(false);
-    if (!retry) {
-      setReview(undefined);
-      setReceipt(undefined);
-      setFailure('');
-      setTitle('');
-    }
+    if (!retry) reset();
   }
 
-  async function run(action: 'review' | 'create' | 'link') {
+  async function run(action: 'review' | 'draft' | 'create' | 'link') {
     if (running.current || (!retry && blocked) || !current()) return;
     const passage = action === 'review' ? capture() : null;
     const attempt = ++sequence.current;
@@ -93,7 +113,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         source.head.sha256 !== head.sha256 ||
         placement.placementId !== head.placement?.placementId
       ) {
-        if (!retry && !receipt) setReview(undefined);
+        if (!retry && !receipt) setStale(true);
         setFailure(copy.changed);
         return;
       }
@@ -124,13 +144,11 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
           setFailure(copy.linkFailed);
         else {
           setOpen(false);
-          setReceipt(undefined);
-          setReview(undefined);
-          setTitle('');
+          reset();
         }
         return;
       }
-      if (receipt || !title.trim()) return;
+      if (receipt || stale) return;
       if (
         !retry &&
         (review.placement.structureRevisionId !== placement.structureRevisionId ||
@@ -138,9 +156,15 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
           review.placement.notebookSubjectId !== placement.notebookSubjectId)
       ) {
         setFailure(m.knowledge_private_structure_changed({}, options));
-        setReview(undefined);
+        setStale(true);
         return;
       }
+      if (action === 'draft') {
+        if (outline?.step === 'choose' && outline.rows.some((row) => row.selected))
+          setOutline({ ...outline, step: 'edit' });
+        return;
+      }
+      if (!title.trim() || (outline && !outline.preview)) return;
       const command: Command =
         retry ??
         Object.freeze({
@@ -153,7 +177,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
           language: head.language,
           licence: head.licence,
           title: title.trim(),
-          body: review.excerpt.body,
+          body: outline?.preview ?? review.excerpt.body,
           references: Object.freeze([]),
           idempotencyKey: crypto.randomUUID(),
           binding: source.binding,
@@ -183,7 +207,7 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
         setRetry(command);
         return;
       } else {
-        setReview(undefined);
+        if (result.state === 'conflict') setStale(true);
         setFailure(
           result.state === 'conflict'
             ? result.reason === 'notebook_shared'
@@ -205,6 +229,9 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
   const linkAllowed = (head.references?.length ?? 0) < referenceLimit;
   const trigger = retry ? m.knowledge_private_retry_exact({}, options) : copy.open;
   const { excerpt, placement } = review ?? {};
+  const choosing = outline?.step === 'choose';
+  const editing = outline?.step === 'edit';
+  const canCreate = !outline || !!outline.preview;
   return (
     <>
       <Button
@@ -223,11 +250,13 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
       <ResponsiveDialog
         open={open}
         onOpenChange={(next) => {
-          if (!next) close();
+          if (next || busy) return;
+          if (written) setDiscard(!discard);
+          else close();
         }}
         finalFocus={() => opener.current ?? false}
-        title={receipt ? copy.created : copy.open}
-        description={review ? copy.unchanged : copy.hint}
+        title={receipt ? copy.created : outline ? blank.open : copy.open}
+        description={choosing ? blank.choose : editing ? blank.hint : review ? copy.unchanged : copy.hint}
         closeLabel={m.editor_workbench_close({}, options)}
         className="sm:max-w-xl"
       >
@@ -260,31 +289,77 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
               </>
             )}
           </div>
-          {excerpt && placement && !receipt && (
-            <>
-              <div className="space-y-1">
-                <Label htmlFor={titleId}>{m.knowledge_private_document_title({}, options)}</Label>
-                <Input
-                  id={titleId}
-                  autoComplete="off"
-                  value={title}
-                  maxLength={256}
-                  disabled={busy || !!retry}
-                  onChange={(event) => setTitle(event.currentTarget.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.preventDefault();
-                  }}
-                />
+          <div tabIndex={-1} ref={stepStart} className="space-y-2 focus:outline-none empty:hidden">
+            {discard && (
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" className={knowledgeControl} onClick={() => setDiscard(false)}>
+                  {m.authored_keep_draft({}, options)}
+                </Button>
+                <Button type="button" className={knowledgeControl} variant="outline" onClick={close}>
+                  {m.authored_discard({}, options)}
+                </Button>
               </div>
-              <section className="space-y-2">
-                <h3 className="font-medium">
-                  {excerpt.selection ? copy.selection : copy.section} · #{excerpt.first + 1}
-                  {excerpt.last !== excerpt.first && '–' + (excerpt.last + 1)}
-                </h3>
-                <div className="max-h-[30dvh] overflow-auto border-s-2 border-border ps-4 text-base" tabIndex={0}>
-                  <DocumentBody document={excerpt.body} locale={locale} />
+            )}
+            {outline && !discard && (
+              <p className="font-medium">
+                {choosing
+                  ? copy.section
+                  : editing
+                    ? m.authored_edit_draft({}, options)
+                    : m.authored_preview_draft({}, options)}
+              </p>
+            )}
+          </div>
+          {excerpt && placement && !receipt && !discard && (
+            <>
+              {!retry && !outline && !excerpt.selection && (
+                <Button
+                  type="button"
+                  className={knowledgeControl}
+                  variant="outline"
+                  disabled={busy || stale}
+                  onClick={() => {
+                    const rows = outlineRows(excerpt);
+                    if (!rows) return setFailure(blank.unavailable);
+                    setFailure('');
+                    setTitle('');
+                    setOutline({ rows, step: 'choose' });
+                  }}
+                >
+                  {blank.open}
+                </Button>
+              )}
+              {!choosing && (
+                <div className="space-y-1">
+                  <Label htmlFor={titleId}>{m.knowledge_private_document_title({}, options)}</Label>
+                  <Input
+                    id={titleId}
+                    autoComplete="off"
+                    value={title}
+                    maxLength={256}
+                    disabled={busy || !!retry || !!outline?.preview}
+                    onChange={(event) => setTitle(event.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.preventDefault();
+                    }}
+                  />
                 </div>
-              </section>
+              )}
+              {outline && !outline.preview ? (
+                <OutlineFields outline={outline} copy={blank} disabled={busy} change={setOutline} />
+              ) : (
+                <section className="space-y-2">
+                  {!outline && (
+                    <h3 className="font-medium">
+                      {excerpt.selection ? copy.selection : copy.section} · #{excerpt.first + 1}
+                      {excerpt.last !== excerpt.first && '–' + (excerpt.last + 1)}
+                    </h3>
+                  )}
+                  <div className="max-h-[30dvh] overflow-auto border-s-2 border-border ps-4 text-base" tabIndex={0}>
+                    <DocumentBody document={outline?.preview ?? excerpt.body} locale={locale} />
+                  </div>
+                </section>
+              )}
               <KnowledgeDestinationReview
                 locale={locale}
                 destination={{
@@ -305,14 +380,62 @@ export function ExtractPage({ head, locale, blocked, capture, read, create, reti
                 </p>
                 <p>{m.knowledge_memo_insert_access({}, options)}</p>
               </div>
-              <Button
-                type="button"
-                className={knowledgeControl}
-                disabled={busy || !title.trim()}
-                onClick={() => void run('create')}
-              >
-                {retry ? m.knowledge_private_retry_exact({}, options) : copy.create}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {outline && !retry && !(choosing && written) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={knowledgeControl}
+                    disabled={busy}
+                    onClick={() => {
+                      if (choosing) {
+                        setOutline(undefined);
+                        setTitle(excerpt.title.length <= 256 ? excerpt.title : '');
+                      } else setOutline({ rows: outline.rows, step: editing ? 'choose' : 'edit' });
+                    }}
+                  >
+                    {choosing
+                      ? m.notes_transfer_back({}, options)
+                      : editing
+                        ? m.knowledge_out_edit({}, options)
+                        : m.authored_edit_draft({}, options)}
+                  </Button>
+                )}
+                {choosing && (
+                  <Button
+                    type="button"
+                    className={knowledgeControl}
+                    disabled={busy || stale || !outline.rows.some((row) => row.selected)}
+                    onClick={() => void run('draft')}
+                  >
+                    {written ? m.authored_edit_draft({}, options) : blank.edit}
+                  </Button>
+                )}
+                {editing && (
+                  <Button
+                    type="button"
+                    className={knowledgeControl}
+                    disabled={busy || !title.trim()}
+                    onClick={() => {
+                      const preview = outlineBody(outline.rows);
+                      if (!preview) return setFailure(copy.rejected);
+                      setOutline({ ...outline, step: 'preview', preview });
+                    }}
+                  >
+                    {m.authored_preview_draft({}, options)}
+                  </Button>
+                )}
+                {canCreate && (
+                  <Button
+                    type="button"
+                    className={knowledgeControl}
+                    disabled={busy || stale || !title.trim()}
+                    onClick={() => void run('create')}
+                  >
+                    {retry ? m.knowledge_private_retry_exact({}, options) : copy.create}
+                  </Button>
+                )}
+              </div>
             </>
           )}
           {receipt && (

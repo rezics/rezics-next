@@ -1,5 +1,5 @@
 import { useParams } from '@tanstack/react-router';
-import { extractionVisit } from './extract-page-visit';
+import { extractionVisit, weeklyBriefing } from './extract-page-visit';
 import { normalizeDocument, withDocumentIds } from '@rezics/document';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { targetSize } from './knowledge-target';
@@ -127,7 +127,7 @@ function riverJournal(withHidden = false): KnowledgePrivateHead {
 }
 
 function scenarioOperations(scenario: string): KnowledgePrivateOperations {
-  if (scenario.startsWith('extract')) return extractionVisit(scenarioOperations('sections'), riverJournal(true), scenario,
+  if (scenario.startsWith('extract')) return extractionVisit(scenarioOperations('sections'), scenario.startsWith('extract-briefing') ? weeklyBriefing(head) : riverJournal(true), scenario,
     {viewer,csrfToken:session.csrfToken,credential});
   let currentHead = scenario === 'sections' ? riverJournal() : head;
   let failNextRead = scenario === 'create';
@@ -468,3 +468,5 @@ export const AccessRetirement: Story = {
     await expect(canvas.queryByRole('textbox')).toBeNull();
   },
 };
+export const ExtractBriefing: Story = {args:{scenario:'extract-briefing'}};
+export const ExtractBriefingChanged: Story = {args:{scenario:'extract-briefing-changed'}};
