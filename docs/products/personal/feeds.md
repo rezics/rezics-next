@@ -18,8 +18,14 @@ writer’s original posts here. Use **Find account** to add another. You can sub
 Choose **Catch up** from the author menu or return to **Author updates**. You’ll see up
 to two writers at a time. Open the next post after your saved place, or the first post
 if you haven’t chosen a place yet. Use Back to return. Choose **Save my place** beside
-the title to advance just that writer. On a phone, tap the bookmark. The linked saved
-title opens the earlier post. Use the page numbers to see more authors.
+the title, or tap the bookmark on a phone. Check the handle and compare the two
+openings before confirming. For matching titles, use the short references to tell them
+apart. **Cancel** keeps your current place. Use the page numbers to see more authors.
+
+Open the linked saved title to read that post again. Picked the wrong one? Choose
+**Undo** beside that writer, check the earlier post and confirm. You can step back up
+to four changes while you stay in Author updates. If a change is unconfirmed, choose
+**Refresh** and check the saved place before trying again.
 
 If **Keep looking for the next post** appears, choose it to check the next few pages.
 You can read another writer in the meantime. If the saved post is unavailable,
