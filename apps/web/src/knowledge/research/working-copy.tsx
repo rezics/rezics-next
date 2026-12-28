@@ -3,12 +3,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { FileClock, FolderOpen } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { CopyDelivery } from '../memo-visitor-delivery';
-import { knowledgeControl } from '../workspace';
+import { KnowledgeDetails, knowledgeControl } from '../workspace';
+import { pendingSource, sourceHref } from './evidence';
 import { additionLabels } from './addition-labels';
 import { checkWorkingSource, confirmAddition, type Addition } from './working-addition';
 import { WorkingChoices } from './working-choices';
@@ -73,7 +75,7 @@ export function WorkingCopy(props: Props) {
   );
 }
 
-type Preview = { name: string; comparison: WorkingComparison; checked: boolean };
+type Preview = { name: string; comparison: WorkingComparison; checked: boolean; retry?: boolean };
 
 function FileReview({ claim, conclusion, sources, undoable, replace, add, close }: Props & { close: () => void }) {
   const locale = getLocale();
@@ -130,23 +132,35 @@ function FileReview({ claim, conclusion, sources, undoable, replace, add, close 
     setBusy(true);
     const rows = await Promise.all(preview.comparison.sources.map(checkWorkingSource));
     if (!current()) return;
-    setPreview({ ...preview, checked: true, comparison: { ...preview.comparison, sources: rows } });
+    setPreview({ name: preview.name, checked: true, comparison: { ...preview.comparison, sources: rows } });
     setBusy(false);
   }
 
   const ready = preview && (preview.checked || !preview.comparison.sources.length);
   const rows = preview?.comparison.sources ?? [];
   const choices = rows.filter((_, i) => selected.includes(i));
+  const peers = [...sources, ...rows].flatMap(({ request }) => (request.revisionId ? [request.revisionId] : []));
+  const ending = preview?.comparison.conclusion;
   async function append() {
-    if (!current() || busy || !ready || !choices.length) return;
+    if (!preview || !current() || busy || !ready || !choices.length) return;
     setBusy(true);
     const result = await confirmAddition(sources, choices, keepWriting);
-    if (current()) add(result);
+    if (!current()) return;
+    if (result !== 'recheck') return add(result);
+    setSelected([]);
+    setKeepWriting(false);
+    setPreview({
+      name: preview.name,
+      comparison: { ...preview.comparison, sources: rows.map(pendingSource) },
+      checked: false,
+      retry: true,
+    });
+    setBusy(false);
   }
   function toggle(index: number, checked: boolean) {
     const next = checked ? [...selected, index] : selected.filter((i) => i !== index);
     setSelected(next);
-    if (!next.length) setKeepWriting(false);
+    setKeepWriting(false);
   }
   return (
     <div className="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]">
@@ -182,7 +196,7 @@ function FileReview({ claim, conclusion, sources, undoable, replace, add, close 
           <h3 ref={summary} tabIndex={-1} className="font-medium">
             <bdi>{preview.name}</bdi> · {m.research_sources()} {rows.length}
           </h3>
-          {!ready && <p>{copy.checkHint}</p>}
+          {preview.retry ? <p role="alert">{addition.failed}</p> : !ready && <p>{copy.checkHint}</p>}
           {preview.comparison.claim && (
             <p className="text-base font-medium" dir="auto">
               {preview.comparison.claim}
@@ -190,24 +204,48 @@ function FileReview({ claim, conclusion, sources, undoable, replace, add, close 
           )}
           <WorkingChoices
             rows={rows}
+            peers={peers}
             local={ready && conflict && rows.length ? sources : undefined}
             selected={selected}
             toggle={toggle}
             busy={busy}
           />
-          {preview.comparison.conclusion && (
-            <div>
-              <p className="font-medium">{m.research_conclusion()}</p>
-              <p dir="auto" className="whitespace-pre-wrap">
-                {preview.comparison.conclusion}
-              </p>
-            </div>
-          )}
+          {ending &&
+            (choices.length ? (
+              <KnowledgeDetails label={addition.conclusion}>
+                <p dir="auto" className="whitespace-pre-wrap">
+                  {ending}
+                </p>
+              </KnowledgeDetails>
+            ) : (
+              <div>
+                <p className="font-medium">{addition.conclusion}</p>
+                <p dir="auto" className="whitespace-pre-wrap">
+                  {ending}
+                </p>
+              </div>
+            ))}
           {ready && rows.some((row) => row.failure) && <p role="alert">{m.research_incomplete()}</p>}
           {choices.length > 0 && (
             <div className="space-y-2 border-t border-border pt-3">
-              <p className="font-medium">{addition.confirm}</p>
-              {claim && <p dir="auto">{claim}</p>}
+              <h4 className="font-semibold">{addition.confirm}</h4>
+              {claim && (
+                <p dir="auto" className="text-base">
+                  {claim}
+                </p>
+              )}
+              <ol className="space-y-1">
+                {choices.map(({ document, request }, i) => (
+                  <li key={sourceHref(request)}>
+                    [{sources.length + i + 1}] <bdi>{document!.title}</bdi> ·{' '}
+                    <bdi dir="ltr" className="font-mono text-xs">
+                      {shortenIdentifier(request.revisionId!, peers)}
+                    </bdi>
+                    {' · '}
+                    <bdi>{request.citation?.blockId ?? m.knowledge_reference_whole()}</bdi>
+                  </li>
+                ))}
+              </ol>
               {choices.some((row) => row.previousFinding || row.comment) && (
                 <label className="ui-control flex cursor-pointer items-start gap-3 py-1">
                   <Checkbox className="mt-0.5" checked={keepWriting} disabled={busy} onCheckedChange={setKeepWriting} />
