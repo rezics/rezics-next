@@ -21,6 +21,8 @@ test('the immutable rule covers only generated production assets', () => {
       asset('assets/maplibre-gl-worker-BfbughZS.js'),
       asset('assets/archive.worker-DgYuM__7.js'),
       asset('assets/epub.worker-HgYv-01_.js'),
+      asset('assets/manuscript-epub.worker-iV4pM5Ji.js'),
+      asset('assets/manuscript-intake.worker-1By_2m-j.js'),
       asset('assets/styles-0Abcd_1-.css'),
       asset('assets/noto-sans-v9BfGOqr.woff2'),
       asset('assets/photo-BKuVAwL-.webp'),
@@ -44,6 +46,8 @@ test('a fixed filename or a copied public file cannot inherit a year of freshnes
     'maplibre-gl-worker.js',
     'archive.worker.js',
     'epub.worker.js',
+    'manuscript-epub.worker.js',
+    'manuscript-intake.worker.js',
     'unregistered.worker-DgYuM__7.js',
   ])
     expect(() => checkImmutableAssets([asset('assets/' + name)], false)).toThrow('Unversioned');
