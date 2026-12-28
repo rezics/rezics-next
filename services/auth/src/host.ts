@@ -51,10 +51,10 @@ import {
 import { AUTH_MAINTENANCE_CRON, AUTH_SYSTEM_SCHEMA, registerAuthMaintenance } from './maintenance.ts';
 import {
   AuthRestoreAdmissionError,
+  reconcileRestoredAuthPage,
   type AuthRestoredGeneration,
   type AuthRestorePendingCode,
 } from './restore-admission.ts';
-import { reconcileRestoredAuthPage } from './restore-live.ts';
 import { createKindConsentParticipant } from './kind-consent.ts';
 import { createInternalConsentHandler, type InternalConsentAccessConfiguration } from './internal-consent.ts';
 import { operatorTransferPageTransport, type OperatorTransferPageAccess } from './operator-transfer-page.ts';
