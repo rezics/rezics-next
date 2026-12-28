@@ -114,6 +114,10 @@ In **Outline and statistics**, set a word target for this saved document on this
 the position and target separately for each document and account. These preferences cannot restore
 unsaved text. If storage is unavailable, open the Book from **Works**.
 
+To [count a passage](../../../../docs/editor.md#count-a-passage), select the text and open
+**Outline and statistics**. **Document** covers the open chapter body, including headings
+inside it. The separate chapter title and other chapters stay outside the count.
+
 A return to a placed chapter checks the Book, document, outline revision and occurrence. If the outline
 changed, you can open the draft separately. To replace a placement, select it again in the current
 table of contents. Adding the draft separately creates another occurrence.

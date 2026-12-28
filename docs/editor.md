@@ -177,6 +177,19 @@ Each finding jumps to the current heading by its stable block ID, including insi
 shows up to 256 findings in document order and reports the total when it exceeds that display bound. These
 advisories are available independently of saving and publication review.
 
+### Count a passage
+
+Select text in a chapter or notebook page and open **Outline and statistics**. On a small screen,
+look under **More tools**. Compare **Selection** with **Document** for the current editor.
+Adjust either end of the selection to update the comparison. To leave out an opening heading,
+start at the first paragraph below it. A caret or an object selection shows dashes.
+
+**With spaces** counts every Unicode code point in the text, including headings and punctuation.
+**Without spaces** skips whitespace, including tabs and full-width spaces. For example, `雨　音！`
+counts as four with spaces and three without. Some emoji and accented letters contain several
+code points. Embedded objects, paragraph boundaries and hard break markers add nothing.
+Word estimates, reading time and word targets still refer to the document.
+
 ### Arrange sections in a personal note
 
 In the Web notebook editor, open **Outline and statistics → Arrange sections**.
