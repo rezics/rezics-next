@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
-import { ArrowDown, ArrowUp, ListOrdered } from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { ChapterBook } from '../../../books/reader/chapter-discovery';
 import { SaveReadingPlan, planCopy } from '../../../library/reading-plan';
 import { m } from '../../../paraglide/messages.js';
@@ -38,7 +38,6 @@ export function EditionReadingPlan({ selection, update, pair, ...props }: Props)
       }}
     >
       <NativeDisclosureSummary className="ui-touch-target w-fit gap-2 py-2 font-medium">
-        <ListOrdered aria-hidden />
         {copy.plan}
       </NativeDisclosureSummary>
       {plan.open && (
