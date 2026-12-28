@@ -321,6 +321,9 @@ Reopen the [playtest report](../product-visits/storyreport.md) and replay both w
 In [Choice coverage](../product-visits/storycoverage.md), **Try choice** for the stairs. Which earlier choice kept them open?
 **Return to original** and reopen coverage. Which routes remain?
 
+In a reader’s copy, [find a past choice](../product-visits/pathfind.md) in **My visits**.
+Which watch did you call the ferry on? Keep your current place while checking.
+
 Now [check two files called `playtest.json`](../product-visits/storybatch.md).
 The quay ending matches. **Replay** the first report. At step two,
 use **Go to source** and restore Rail junction. Apply, reopen the reports
@@ -350,6 +353,8 @@ To [return to a client](client-return.md), start with the work you left open.
 On Monday import a [personal loan](../product-visits/loanreturn.md) and a [club reading](../product-visits/clubcalendar.md) due Wednesday.
 Return the copy and move the reading to Friday.
 Which event does each record identify? Check the second calendar yourself.
+On Desktop, [save the reading plan](../product-visits/calendarout.md).
+Two loans are due on Tuesday. How can you remove the right reminder after an early return?
 
 In Lists, two groups read chapter 2 on February 22, 2028. Under [**Edit → Shift dates**](../product-visits/shiftmeet.md),
 move just the first group and five later readings forward seven days.
@@ -398,6 +403,8 @@ Choose **Return to result**, then **Read branch** to check the pier.
 What if the interview never mentions the arch? In copy two,
 [choose **Compare** on the second mention](../product-visits/pairfind.md) in reply 44.
 Go Back and find *survey pier* in the night crew draft alone.
+In **Review TXT**, [choose the exchanges](../product-visits/transcriptpick.md) for a handout.
+Do both prompts travel with their answers?
 Compare the prompts. Did the map and the crew describe the same trip?
 Keep the finder open. Closing it clears the choice.
 

@@ -19,6 +19,9 @@ If all you remember is *bell*, try **Reference → Find in drafts**.
 the rhyme? Choose **Write** to continue the sentence. On a phone,
 **Reference** returns to the match.
 
+The boat and bus chapters have the same title. Check the timetable, then
+[return to the second *bank*](../product-visits/referagain.md) without moving the writing cursor.
+
 Search *Mara*. Two chapters called *The crossing* describe a bus and a boat.
 Check each excerpt and document reference. Use **Results** to inspect the other.
 A French chapter open at *la carte des marées* can lead to an English draft
@@ -106,6 +109,7 @@ A proof follows saved revisions. It misses the new heading and sentence until
 you save. Rebuild the excerpt from a [saved selection](../product-visits/outlineproof.md) after moving a chapter. Changed
 chapters start unchecked. Inspect the [EPUB proof](../product-visits/proofbook.md). Custom order omits part headings
 and leaves the Book alone. [Review returned edits](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter) against the saved chapter.
+How can you [accept one correction](../product-visits/reviewmarks.md) and keep *Silver Gull* italic?
 
 Before a serial correction, [compare both outlines](../product-visits/releaseaudit.md) to the end. Three chapters say *The quay*.
 Which signal changed? Which chapter moved? Check French separately.
