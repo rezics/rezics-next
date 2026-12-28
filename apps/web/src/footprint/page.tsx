@@ -277,6 +277,12 @@ function RecordForm({
           <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm font-medium">
             {m.footprint_change_subjects()}
           </NativeDisclosureSummary>
+          {initial.targetId && selection.targetId?.id === initial.targetId.id && (
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              {m.footprint_target()} · {initial.targetId.title}
+              <ResourceIdentifier value={initial.targetId.id} label={m.footprint_target()} />
+            </p>
+          )}
           <RolePickers value={selection} change={setSelection} disabled={busy} />
         </details>
       )}
@@ -287,6 +293,13 @@ function RecordForm({
               selection[role] && (
                 <span key={role}>
                   {roleLabel(role)} · {selection[role].title}
+                  {role === 'targetId' && initial.targetId && selection[role].id !== initial.targetId.id && (
+                    <span className="inline-flex items-center gap-1 px-1">
+                      <ResourceIdentifier value={initial.targetId.id} peers={[selection[role].id]} />
+                      →
+                      <ResourceIdentifier value={selection[role].id} peers={[initial.targetId.id]} />
+                    </span>
+                  )}
                 </span>
               ),
           )}
@@ -755,6 +768,15 @@ export function FootprintPage({
       if (!request.signal.aborted) setPending(false);
     }
   }
+  async function turnPage(cursor?: string) {
+    await navigate({ ...address, cursor, add: undefined });
+    // The new route replaces the pager. Resume at its results, after the applied filters.
+    if (document.activeElement === document.body || document.activeElement?.id === 'main-content') {
+      const heading = document.getElementById('footprint-timeline');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'start' });
+    }
+  }
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -847,7 +869,7 @@ export function FootprintPage({
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-6">
         {filtered && (
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 text-sm">
             <AppliedFilters address={address} titles={titles} disabled={browsingDisabled} navigate={navigate} />
@@ -958,18 +980,20 @@ export function FootprintPage({
         )}
       </div>
       <section className="space-y-2 border-t pt-4" aria-labelledby="footprint-timeline">
-        <h2
-          ref={timeline}
-          tabIndex={-1}
-          id="footprint-timeline"
-          aria-describedby={correction && !failure && !corrected ? messageId : undefined}
-          className="scroll-mt-24 text-xl font-semibold"
-        >
-          {m.footprint_timeline()}
-        </h2>
-        {address.targetId && (address.cursor || data.page.next) && (
-          <p className="text-sm text-muted-foreground">{m.footprint_review_window({ count: entries.length })}</p>
-        )}
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2
+            ref={timeline}
+            tabIndex={-1}
+            id="footprint-timeline"
+            aria-describedby={correction && !failure && !corrected ? messageId : undefined}
+            className="scroll-mt-24 text-xl font-semibold"
+          >
+            {m.footprint_timeline()}
+          </h2>
+          {address.targetId && (address.cursor || data.page.next) && (
+            <p className="text-sm text-muted-foreground">{m.footprint_review_window({ count: entries.length })}</p>
+          )}
+        </div>
         {correction && !failure && (
           <div role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
             <span id={messageId}>{corrected ? m.rwfootlocate_saved() : m.rwfootlocate_missing()}</span>
@@ -1103,7 +1127,7 @@ export function FootprintPage({
               type="button"
               variant="outline"
               disabled={browsingDisabled}
-              onClick={() => void navigate({ ...address, cursor: undefined, add: undefined })}
+              onClick={() => void turnPage()}
             >
               {m.footprint_first()}
             </Button>
@@ -1114,7 +1138,7 @@ export function FootprintPage({
               type="button"
               variant="outline"
               disabled={browsingDisabled}
-              onClick={() => void navigate({ ...address, cursor: data.page.next ?? undefined, add: undefined })}
+              onClick={() => void turnPage(data.page.next ?? undefined)}
             >
               {m.footprint_next()}
             </Button>

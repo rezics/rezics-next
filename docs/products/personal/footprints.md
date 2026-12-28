@@ -31,6 +31,22 @@ The editor uses local time. Open **Change subjects** to correct a device or othe
 If you picked the Launcher run instead of your own report, choose **Cancel** to return
 to that entry. You can still delete a duplicate when its subject is unavailable.
 
+## Review a month of play
+
+In **Tracked entries**, choose **Time played** beside the release you used. A game
+and its ports have separate histories. Choose a month and select **Review month**.
+If you played in October and entered it in November, look in October. **All time**
+brings back entries without a date too.
+
+Choose the platform on a record to see only plays that name it. For a platform
+missing from this page, use **Filters**. Check how many records have a duration.
+The total includes matches on later pages. You may see a different total when you
+remove the platform filter, even if you always used the same device.
+
+To correct 15 minutes and 20 seconds to 25 minutes and 20 seconds, change only
+**Minutes**. If a save needs a retry, choose **Retry**. The timeline may restart on
+the first page. Use **Next page** to revisit earlier plays.
+
 ## Compare sources
 
 Keep a platform's reported total alongside your timeline. A later observation can correct
