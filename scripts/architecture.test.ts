@@ -504,7 +504,11 @@ describe('architecture boundaries', () => {
       operations: {
         kind: 'core',
         owner: 'performance',
-        publicEntries: ['@rezics/operations', '@rezics/operations/protocol'],
+        publicEntries: expect.arrayContaining([
+          '@rezics/operations',
+          '@rezics/operations/protocol',
+          '@rezics/operations/problem',
+        ]),
         allowedDependencies: [],
       },
     }))

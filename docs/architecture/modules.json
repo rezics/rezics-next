@@ -625,6 +625,7 @@
       "allowedDependencies": [
         "access-policy",
         "auth-contract",
+        "auth-request-proofs",
         "auth-service",
         "editor-preferences",
         "kernel-access-contract",
@@ -685,10 +686,7 @@
       "kind": "contract",
       "owner": "economy",
       "paths": ["services/kernel/src/economy/contract.ts", "services/kernel/src/economy/promotion-contract.ts"],
-      "publicEntries": [
-        "services/kernel/src/economy/contract.ts",
-        "services/kernel/src/economy/promotion-contract.ts"
-      ],
+      "publicEntries": ["services/kernel/src/economy/contract.ts", "services/kernel/src/economy/promotion-contract.ts"],
       "allowedDependencies": [],
       "capabilities": ["economy-contract"]
     },
@@ -1977,6 +1975,7 @@
       ],
       "allowedDependencies": [
         "auth-contract",
+        "auth-request-proofs",
         "auth-retention-contract",
         "auth-retention-core",
         "auth-retention-application"
@@ -2010,11 +2009,7 @@
       "publicEntries": ["@rezics/geo"],
       "allowedDependencies": ["geo-contract"],
       "capabilities": ["geo-projection"],
-      "postgresPaths": [
-        "services/geo/src/postgres.ts",
-        "services/geo/src/projection.ts",
-        "services/geo/src/windows.ts"
-      ]
+      "postgresPaths": ["services/geo/src/postgres.ts", "services/geo/src/projection.ts", "services/geo/src/windows.ts"]
     },
     {
       "id": "updates-service",
@@ -2033,11 +2028,7 @@
       "publicEntries": [],
       "allowedDependencies": ["vault-protocol"],
       "capabilities": ["vault-sync"],
-      "postgresPaths": [
-        "services/vault/src/identity.ts",
-        "services/vault/src/store.ts",
-        "services/vault/src/server.ts"
-      ]
+      "postgresPaths": ["services/vault/src/identity.ts", "services/vault/src/store.ts", "services/vault/src/server.ts"]
     },
     {
       "id": "importer",
@@ -2229,7 +2220,8 @@
         "web-semantic",
         "progress",
         "web-search-contract",
-        "web-saved-query-presentation"
+        "web-saved-query-presentation",
+        "geo-contract"
       ],
       "capabilities": ["library-pages"]
     },
@@ -2440,7 +2432,10 @@
         "public-reaction-recovery",
         "web-search-contract",
         "web-public-collection-discovery-contract",
-        "web-saved-query-presentation"
+        "web-saved-query-presentation",
+        "distribution",
+        "distribution-solver",
+        "geo-contract"
       ],
       "capabilities": ["search-pages"]
     },
@@ -2859,7 +2854,10 @@
         "web-app",
         "web-content",
         "web-library",
-        "web-search"
+        "web-search",
+        "distribution",
+        "distribution-artifacts",
+        "distribution-solver"
       ],
       "capabilities": ["semantic-pages"]
     },
@@ -3175,7 +3173,11 @@
         "web-library",
         "web-performance",
         "web-search",
-        "web-semantic"
+        "web-semantic",
+        "conversation-export",
+        "geo-contract",
+        "launcher-contract",
+        "reader"
       ],
       "capabilities": ["web-interface"]
     },
@@ -3483,7 +3485,17 @@
       "paths": ["packages/auth-contract/src/**"],
       "publicEntries": ["@rezics/auth-contract", "packages/auth-contract/src/website-origins.ts"],
       "allowedDependencies": [],
-      "capabilities": ["auth-contract"]
+      "capabilities": ["auth-contract"],
+      "excludes": ["packages/auth-contract/src/dpop.ts"]
+    },
+    {
+      "id": "auth-request-proofs",
+      "kind": "adapter",
+      "owner": "accounts",
+      "paths": ["packages/auth-contract/src/dpop.ts"],
+      "publicEntries": ["@rezics/auth-contract/dpop"],
+      "allowedDependencies": [],
+      "capabilities": []
     },
     {
       "id": "access-policy",
@@ -3527,7 +3539,11 @@
       "kind": "core",
       "owner": "content",
       "paths": ["packages/openings/src/**"],
-      "excludes": ["packages/openings/src/planner.ts", "packages/openings/src/planner/**", "packages/openings/src/calendar.ts"],
+      "excludes": [
+        "packages/openings/src/planner.ts",
+        "packages/openings/src/planner/**",
+        "packages/openings/src/calendar.ts"
+      ],
       "publicEntries": ["@rezics/openings", "packages/openings/src/index.ts"],
       "allowedDependencies": [],
       "capabilities": ["opening-terms"]
@@ -3536,7 +3552,11 @@
       "id": "openings-planner",
       "kind": "core",
       "owner": "content",
-      "paths": ["packages/openings/src/planner.ts", "packages/openings/src/planner/**", "packages/openings/src/calendar.ts"],
+      "paths": [
+        "packages/openings/src/planner.ts",
+        "packages/openings/src/planner/**",
+        "packages/openings/src/calendar.ts"
+      ],
       "publicEntries": ["@rezics/openings/planner", "@rezics/openings/calendar"],
       "allowedDependencies": ["openings"],
       "capabilities": ["opening-allocation"]
@@ -3552,7 +3572,7 @@
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts"
       ],
-      "publicEntries": ["@rezics/operations", "@rezics/operations/protocol"],
+      "publicEntries": ["@rezics/operations", "@rezics/operations/problem", "@rezics/operations/protocol"],
       "allowedDependencies": [],
       "capabilities": ["operation-descriptors"]
     },
@@ -3593,6 +3613,7 @@
       "excludes": ["packages/composition/src/analysis.ts"],
       "publicEntries": [
         "@rezics/composition",
+        "@rezics/composition/chapter-discovery",
         "@rezics/composition/display",
         "@rezics/composition/profiles/*.json",
         "@rezics/composition/schema/*.json",
@@ -3663,6 +3684,8 @@
         "@rezics/definitions/schema/catalogue.json",
         "@rezics/definitions/schema/catalogue-node.json",
         "@rezics/definitions/schema/kind.json",
+        "@rezics/definitions/presentation/anime/zone.json",
+        "@rezics/definitions/presentation/book/zone.json",
         "@rezics/definitions/presentation/game/zone.json",
         "@rezics/definitions/presentation/manga/zone.json",
         "@rezics/definitions/presentation/recipe/zone.json",
@@ -3676,7 +3699,10 @@
         "packages/definitions/src/release-digest.ts",
         "packages/definitions/src/language.ts",
         "packages/definitions/src/browser.ts",
-        "packages/definitions/src/bundled-browser.ts"
+        "packages/definitions/src/bundled-browser.ts",
+        "@rezics/definitions/about-post",
+        "@rezics/definitions/rating-target",
+        "@rezics/definitions/vndb-work-tag-snapshot"
       ],
       "allowedDependencies": ["document"],
       "capabilities": ["definitions"]
@@ -3774,9 +3800,12 @@
         "@rezics/document/conversation",
         "@rezics/document/conversation-context",
         "@rezics/document/conversation-import",
+        "@rezics/document/epub-publication",
         "@rezics/document/markdown-outline",
         "@rezics/document/realm-rules",
-        "@rezics/document/schema/*.json"
+        "@rezics/document/schema/*.json",
+        "@rezics/document/template-library",
+        "@rezics/document/templates"
       ],
       "allowedDependencies": ["benchmark-reports", "benchmark-tasks", "document-schema"],
       "capabilities": ["document-rendering"]
@@ -3852,8 +3881,12 @@
       "paths": ["packages/client/src/**"],
       "publicEntries": [
         "@rezics/client",
+        "@rezics/client/account-key",
         "@rezics/client/automation",
+        "@rezics/client/chapter-discovery",
+        "@rezics/client/feed-tuning",
         "@rezics/client/offline-queue",
+        "@rezics/client/problem",
         "@rezics/client/question-management-schemas"
       ],
       "allowedDependencies": [
