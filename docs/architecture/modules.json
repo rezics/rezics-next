@@ -1602,7 +1602,12 @@
         "services/kernel/src/semantic/subject-visibility-point.ts",
         "services/kernel/src/semantic/zone-catalogue-points.ts",
         "services/kernel/src/semantic/book-topics.ts",
-        "services/kernel/src/semantic/related-works.ts"
+        "services/kernel/src/semantic/related-works.ts",
+        "services/kernel/src/semantic/identity-search-document.ts",
+        "services/kernel/src/semantic/identity-search-projection-build.ts",
+        "services/kernel/src/semantic/identity-search-term-reader.ts",
+        "services/kernel/src/semantic/public-filter-terminal-population.ts",
+        "services/kernel/src/semantic/account-erasure-source-contract.ts"
       ],
       "allowedDependencies": [
         "bounds",
