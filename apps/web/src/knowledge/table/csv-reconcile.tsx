@@ -146,7 +146,7 @@ export function CsvReconcile({
       {memo && <p>{memo.compare}</p>}
       {!review && (
         <>
-          <p>{labels.hint}</p>
+          <p>{memo && !room ? memo.full : labels.hint}</p>
           {!!skipped.length && (
             <p className="text-muted-foreground">
               {words.skipped} · {skipped.join(' / ')}
@@ -338,7 +338,11 @@ function ComparisonRow({
           <div className="font-semibold text-destructive">
             {block !== 'ambiguous' && (
               <p>
-                {block === 'repeated' && memo ? memo.duplicateKey : labels[block]}
+                {block === 'needsTitle' && !canAdd
+                  ? csvCopy[getLocale()].room + ' · 0'
+                  : block === 'repeated' && memo
+                    ? memo.duplicateKey
+                    : labels[block]}
                 {item.repeated.length > 0 && (
                   <>
                     {' '}
