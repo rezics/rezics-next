@@ -45,6 +45,16 @@ export function InsertSavedMemo(props: Props) {
   const added = !!addedId && props.draft?.doc.content?.at(-1)?.attrs?.id === addedId;
   const [position, remember] = useState<MemoPosition>();
   const opener = useRef<HTMLButtonElement>(null);
+  // The editor can temporarily disable the opener while it applies the append.
+  const returnAfterAppend = useRef(false);
+  useLayoutEffect(() => {
+    if (!returnAfterAppend.current || open || props.disabled) return;
+    const frame = requestAnimationFrame(() => {
+      returnAfterAppend.current = false;
+      if (document.activeElement === document.body) opener.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, props.disabled]);
   const title = props.draft
     ? m.knowledge_memo_append_open()
     : props.passage
@@ -89,6 +99,7 @@ export function InsertSavedMemo(props: Props) {
             position={position}
             remember={remember}
             appended={(passage) => {
+              returnAfterAppend.current = true;
               setOpen(false);
               const id = passage.doc.content?.at(-1)?.attrs?.id;
               if (typeof id === 'string') setAddedId(id);

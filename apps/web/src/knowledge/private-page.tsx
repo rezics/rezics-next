@@ -865,6 +865,7 @@ function PrivateKnowledgeEditor({
   const [preview, setPreview] = useState(false);
   const workspace = useRef<HTMLDivElement>(null);
   const saveIssue = useRef<HTMLElement>(null);
+  const saveStatus = useRef<HTMLParagraphElement>(null);
   const previewArticle = useRef<HTMLElement>(null);
   const writingField = useRef<HTMLElement | null>(null);
   const backToDocument = useRef<HTMLButtonElement>(null);
@@ -1969,7 +1970,17 @@ function PrivateKnowledgeEditor({
     } finally {
       commandInFlight.current = false;
       if (active.current) setPending(false);
+      if (intent.unsharedDestination) focusRevisionResult();
     }
+  }
+
+  // The review closes into a disabled Save button. Keep Tab in this document
+  // unless the writer has already moved elsewhere.
+  function focusRevisionResult() {
+    requestAnimationFrame(() => {
+      if (active.current && document.activeElement === document.body)
+        (saveIssue.current ?? saveStatus.current)?.focus();
+    });
   }
 
   function acceptReviewedHead() {
@@ -3137,6 +3148,7 @@ function PrivateKnowledgeEditor({
     };
   }
   function changedDestination() {
+    focusRevisionResult();
     setSaveReview(null);
     setRevisionState('conflict');
     setRequiresHeadReview(true);
@@ -3290,6 +3302,8 @@ function PrivateKnowledgeEditor({
               )}
               {status && (
                 <p
+                  ref={saveStatus}
+                  tabIndex={-1}
                   role="status"
                   className={`min-w-0 flex-auto text-sm ${dirty ? 'font-medium' : 'text-muted-foreground'}`}
                 >
