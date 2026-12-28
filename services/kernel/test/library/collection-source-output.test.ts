@@ -22,8 +22,8 @@ import {
   nativePublicOutputFootprint,
   nativePublicOutputWorkDimensions,
   NATIVE_PUBLIC_OUTPUT_JOURNEYS,
-  PUBLIC_OUTPUT_PARTITION_SIZE_SQL,
-} from '../../src/library/native-public-output-work.ts';
+} from '../../src/library/native-public-output-cost.ts';
+import { PUBLIC_OUTPUT_PARTITION_SIZE_SQL } from '../../src/library/native-public-output-work.ts';
 import type { NativePublicOutputIdentity } from '../../src/library/contract/native-public-output.ts';
 import holdSQL from '../../src/library/native-public-output-hold.sql';
 import pageSQL from '../../src/library/collection-source-output-page.sql';
