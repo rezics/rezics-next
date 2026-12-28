@@ -20,7 +20,7 @@ import { ReplyCorrection } from './reply-correction';
 import { PostInspection } from './post-inspection';
 import { ArrowLeft, History } from 'lucide-react';
 import type { RenderReadingTools } from './reading-body';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { realmHomePath, realmRulesAnchor } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -47,6 +47,7 @@ export function ExactRevisionView({
   origin,
   board,
   comparison = false,
+  replyComparison,
   onRetry,
   readingIdentity,
   isReadingCurrent,
@@ -58,6 +59,7 @@ export function ExactRevisionView({
   origin?: AnswerOrigin | undefined;
   board?: BoardCitation | undefined;
   comparison?: boolean;
+  replyComparison?: ReactNode;
   onRetry?: () => void;
   readingIdentity?: unknown;
   isReadingCurrent?: () => boolean;
@@ -187,6 +189,7 @@ export function ExactRevisionView({
           <BoardArrival {...identity} threadId={page.thread.id} historical intent={intent}>
             <RevisionArticle
               inlineOutline={comparison}
+              replyComparison={citation?.endsWith('#translation') ? null : replyComparison}
               onCitation={setCitation}
               page={page}
               identity={identity}
@@ -304,6 +307,7 @@ export function RevisionArticle({
   language,
   translate = false,
   onCitation,
+  replyComparison,
   renderTools,
   inlineOutline = false,
 }: {
@@ -314,6 +318,7 @@ export function RevisionArticle({
   language?: string;
   translate?: boolean;
   onCitation?: (href: string) => void;
+  replyComparison?: ReactNode;
   renderTools?: RenderReadingTools;
   inlineOutline?: boolean;
 }) {
@@ -335,6 +340,7 @@ export function RevisionArticle({
           </p>
         </div>
       )}
+      {replyComparison}
       <PostLanguages
         onCitation={onCitation}
         post={page.revision}

@@ -4,6 +4,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { EditionCreateEntry } from '../content-editions/edition-create-entry';
+import { AnswerChangeView } from './answer-change-view';
 import { answerOrigin } from './answer-origin';
 import { ExactRevisionView } from './exact-revision-view';
 import type { BoardCitation } from './subject-boards/board-source';
@@ -280,14 +281,17 @@ export function ExactRevisionCaller({
   const admissionMatches = targetMatches && sessionAdmissionCurrent(visit, source);
   const generationCurrent = targetMatches && observationCurrent;
   if (!generationCurrent && !retiredVisits.has(visit)) retireVisit(visit);
+  const [lostVisit, setLostVisit] = useState<ExactRevisionVisit>();
   const page =
-    loading || retiredVisits.has(visit) || !admissionMatches
-      ? !loading && targetMatches && generationCurrent
-        ? visit.page.state === 'ready'
-          ? unavailableForProvenance()
-          : visit.page
-        : { state: 'loading' as const }
-      : visit.page;
+    lostVisit === visit && generationCurrent && !loading
+      ? unavailableForProvenance()
+      : loading || retiredVisits.has(visit) || !admissionMatches
+        ? !loading && targetMatches && generationCurrent
+          ? visit.page.state === 'ready'
+            ? unavailableForProvenance()
+            : visit.page
+          : { state: 'loading' as const }
+        : visit.page;
 
   const [generation, setGeneration] = useState(0);
   useLayoutEffect(() => {
@@ -337,6 +341,30 @@ export function ExactRevisionCaller({
         identity={identity}
         page={page}
         board={board}
+        replyComparison={
+          ready && page.state === 'ready' && page.discussionReply ? (
+            <AnswerChangeView
+              key={visit.admission.id}
+              recorded={page.revision}
+              current={isReadingCurrent}
+              lost={() => {
+                retireVisit(visit);
+                setLostVisit(visit);
+              }}
+              read={async (signal) => {
+                const { readExactRevision } = await import('./exact-revision-read');
+                if (signal.aborted || !isReadingCurrent()) return { state: 'loading' };
+                const fresh = await readExactRevisionVisit(queryClient, identity, locale, credentialMode, (binding) =>
+                  readExactRevision({
+                    data: { ...identity, locale, credentialMode, binding, compareReply: true },
+                    signal,
+                  }),
+                );
+                return fresh.page;
+              }}
+            />
+          ) : null
+        }
         origin={!historyReturnToken && !board && !loading ? answerOrigin(router, source, identity, locale) : undefined}
         {...(historyReturnToken ? { historyReturn: historyReturn ?? null } : {})}
         onRetry={retry}
