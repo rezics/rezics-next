@@ -298,7 +298,7 @@ export function PreparationReview({
                 {check.local
                   ? m.collection_transfer_append()
                   : owner
-                    ? m.notes_visitor_account()
+                    ? shelfLabels().save
                     : m.collection_session_save()}
               </Button>
             ) : (

@@ -46,10 +46,10 @@ or **Save order** and name it. Open **Catch up → Saved orders** to return.
 Review changed chapters before starting. Keep up to eight orders of eight
 chapters each.
 
-To switch devices, choose **Sync with account** in Catch up for chapter marks.
-Use the separate control inside **Saved orders** for names and chapter references.
-Confirm on each device to include existing copies and sync later changes and
-deletions. Neither choice moves your saved passage. If two devices change one
+Chapter marks and saved orders sync by default for this account. Check status
+in Catch up for marks and inside **Saved orders** for names and chapter
+references. You can pause either one here. Changes and deletions sync
+independently of your saved passage. If two devices change one
 order differently, [review the versions](../../../apps/web/src/library/continue/chapter-queue.md#use-another-device).
 Clearing browser data removes local copies and unsynced changes.
 

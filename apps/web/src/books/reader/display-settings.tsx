@@ -28,7 +28,7 @@ export type DisplayLayout = {
 
 // Only a live online chapter can provide an account layout. The offline reader keeps the same local controls.
 export const ReaderDisplayContext = createContext<{
-  layout: DisplayLayout | null;
+  layout: (Omit<DisplayLayout, 'display'> & { display: Partial<BookDisplay> }) | null;
   controls: (device: DisplayLayout) => ReactNode;
 } | null>(null);
 
@@ -67,6 +67,8 @@ export function useBookDisplay() {
   const device = { display, change, storageAvailable };
   return {
     ...(account?.layout ?? device),
+    // A browser choice is a display fallback, never a new account preference.
+    display: account?.layout ? { ...device.display, ...account.layout.display } : device.display,
     shared: !!account?.layout,
     sync: account?.controls(device),
   };

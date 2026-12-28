@@ -22,14 +22,7 @@ export function SavedReadings({ collectionId }: { collectionId?: string }) {
   return (
     <>
       {!collectionId && adapter && (
-        <div className="group/club">
-          {!owner && (
-            <p className="hidden text-sm text-muted-foreground group-has-[[aria-expanded=true]]/club:block">
-              {shelfLabels().consent}
-            </p>
-          )}
-          <AccountSync key={adapter.owner} adapter={adapter} onApplied={refreshShelf} />
-        </div>
+        <AccountSync key={adapter.owner} adapter={adapter} onApplied={refreshShelf} explain={shelfLabels().consent} />
       )}
       {owner && <Shelf key={owner} owner={owner} collectionId={collectionId} />}
       <Shelf key={owner ? 'device-' + owner : 'device'} owner={null} collectionId={collectionId} copyTo={owner} />
@@ -80,7 +73,9 @@ function Shelf({
       </LibraryDisclosureSummary>
       {open && (
         <>
-          <p className="mb-2 text-muted-foreground">{owner ? shelfLabels().scope : m.collection_session_scope()}</p>
+          <p className="mb-2 text-muted-foreground">
+            {owner ? (collectionId ? shelfLabels().scope : shelfLabels().consent) : m.collection_session_scope()}
+          </p>
           <ol className="divide-y border-y">
             {rows.map((row) => (
               <li key={sessionKey(row)} className="py-2 wrap-anywhere">

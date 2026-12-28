@@ -83,12 +83,11 @@ If another tab changed the orders, refresh before editing.
 
 ## Use another device
 
-**Reading orders** and **Chapter marks** have independent controls.
-In Catch up, choose **Sync with account** for marks. For named orders,
-open **Saved orders** and use its own control. Confirm **Enable sync**
-on each trusted device. This includes existing copies for that account.
-Unsaved reading orders never travel. The reader ending can also turn on
-chapter marks. A feed or **Reading now** can pick up enabled changes.
+**Reading orders** and **Chapter marks** sync independently by default,
+including existing copies for this account. In Catch up, check status,
+pause or resume marks. For named orders, open **Saved orders** and use
+its own control. Unsaved reading orders never travel. A chapter ending
+also offers mark controls. A feed or **Reading now** can pick up changes.
 
 Work from the browser copy during a sync interruption. A saved order can
 be renamed or removed here. Reconnection resumes sync. Creating or replacing
@@ -150,7 +149,7 @@ recovers the stored state before another decision. Leaving retires pending work.
 ## Which history survives?
 
 [Browser marks](chapter-marks.ts) belong to the account in this browser profile.
-They stay here unless the reader enables [sync](#use-another-device).
+Use [Chapter marks](#use-another-device) to manage sync on this device.
 Reopening checks the local record. Store only a boolean
 keyed by reader, Subject, catalogue, resolved language, occurrence, source kind
 and ID, revision and digest. Republishing unchanged text at that occurrence keeps
