@@ -26,6 +26,7 @@ import {
   type HostedBook,
   type HostedBookNative,
   type HostedCreate,
+  type HostedDocumentTarget,
   type HostedPlacement,
   type HostedPostTarget,
   type HostedPublish,
@@ -45,6 +46,17 @@ export type HostedBookPublicationInput = Readonly<{
   idempotencyKey: string;
 }>;
 type Change = Parameters<BookOrganizerPort['change']>[0];
+/** A reviewed set of new manuscript placements takes the same complete-outline
+ * save and recovery path as the organizer's single insert. */
+export type ChapterInsertion = Omit<Change, 'change'> & {
+  change: {
+    kind: 'insert-chapters';
+    parentOccurrenceId: string | null;
+    beforeOccurrenceId: string | null;
+    chapters: readonly { title: string; document: HostedDocumentTarget }[];
+  };
+};
+export const chapterInsertionLimit = 20;
 type Attempt = {
   signature: string;
   key: string;
@@ -309,7 +321,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
       : invalid();
   }
 
-  change = (input: Change, signal: AbortSignal): Promise<StudioResult<BookStructure>> =>
+  change = (input: Change | ChapterInsertion, signal: AbortSignal): Promise<StudioResult<BookStructure>> =>
     this.exclusive(signal, async () => {
       const signature = JSON.stringify(['revise', input]);
       const replay = this.replay(signature, input.idempotencyKey);
@@ -327,9 +339,9 @@ export class HostedBookAdapter implements BookOrganizerPort {
         const rows = bookTocRows(structure);
         let placements = [...structure.placements];
         const change = structuredClone(input.change);
-        const selected =
-          change.kind === 'insert' ? null : placements.find((entry) => entry.occurrenceId === change.occurrenceId);
-        if (change.kind !== 'insert' && !selected) return invalid();
+        const inserting = change.kind === 'insert' || change.kind === 'insert-chapters';
+        const selected = inserting ? null : placements.find((entry) => entry.occurrenceId === change.occurrenceId);
+        if (!inserting && !selected) return invalid();
         if (change.kind === 'bind-language' || change.kind === 'remove-language') {
           if (selected?.target.kind !== 'chapter' || !this.native.bindLanguage) return invalid();
           let association: Pick<HostedBindLanguage, 'title' | 'target' | 'makeDefault'>;
@@ -378,16 +390,50 @@ export class HostedBookAdapter implements BookOrganizerPort {
               entry === selected ? { ...entry, target: { kind: 'chapter', document: change.document } } : entry,
             );
           } else {
-            const entry: BookPlacement =
-              change.kind === 'insert'
-                ? {
-                    occurrenceId: await hostedOccurrenceId(input.catalogueId, input.idempotencyKey),
-                    parentOccurrenceId: change.parentOccurrenceId,
-                    title: change.title,
-                    target: change.target,
-                  }
-                : { ...selected!, parentOccurrenceId: change.parentOccurrenceId };
-            if (change.kind === 'move') placements = placements.filter((candidate) => candidate !== selected);
+            const entries: BookPlacement[] = [];
+            if (change.kind === 'insert-chapters') {
+              const { chapters } = change;
+              if (
+                !this.viewer ||
+                !chapters.length ||
+                chapters.length > chapterInsertionLimit ||
+                placements.length + chapters.length > structure.limits.maxPlacements
+              )
+                return invalid();
+              const placed = new Set(
+                book.placements.flatMap((p) =>
+                  p.kind === 'chapter' && 'documentId' in p.target ? [p.target.documentId] : [],
+                ),
+              );
+              for (const { title, document } of chapters) {
+                if (
+                  !('documentId' in document) ||
+                  !hostedChapterFor(input.catalogueId, document) ||
+                  placed.has(document.documentId)
+                )
+                  return invalid();
+                placed.add(document.documentId);
+                entries.push({
+                  occurrenceId: await hostedOccurrenceId(
+                    input.catalogueId,
+                    input.idempotencyKey + '.' + entries.length,
+                  ),
+                  parentOccurrenceId: change.parentOccurrenceId,
+                  title,
+                  target: { kind: 'chapter', document },
+                });
+              }
+            } else if (change.kind === 'insert') {
+              entries.push({
+                occurrenceId: await hostedOccurrenceId(input.catalogueId, input.idempotencyKey),
+                parentOccurrenceId: change.parentOccurrenceId,
+                title: change.title,
+                target: change.target,
+              });
+            } else {
+              entries.push({ ...selected!, parentOccurrenceId: change.parentOccurrenceId });
+              placements = placements.filter((candidate) => candidate !== selected);
+            }
             const siblings = placements.filter(
               (candidate) => candidate.parentOccurrenceId === change.parentOccurrenceId,
             );
@@ -401,7 +447,7 @@ export class HostedBookAdapter implements BookOrganizerPort {
               : siblings.length
                 ? placements.indexOf(siblings[siblings.length - 1]!) + 1
                 : placements.length;
-            placements.splice(index, 0, entry);
+            placements.splice(index, 0, ...entries);
           }
           const next = bookTocRows({ ...structure, placements });
           const originals = new Map(book.placements.map((item) => [item.occurrenceId, item]));
