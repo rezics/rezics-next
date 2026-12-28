@@ -22006,6 +22006,7 @@
   "work_parts_order_review_intro": "Ce sont les changements exacts. Chacun est envoyé séparément et peut avoir son propre résultat.",
   "work_parts_order_review_title": "Positions à proposer",
   "work_parts_order_select": "Inclure dans l’examen des positions",
+  "work_parts_order_shared_position": "Vérifiez si cette position doit être partagée avec {parts} sur cette page.",
   "work_parts_order_slot_new": "Cela ajoute une nouvelle position. La position d’origine n’est pas modifiée.",
   "work_parts_order_slot_same": "Cela met à jour uniquement la position. Les citations, le rang et les autres détails restent identiques.",
   "work_parts_order_stale": "Ces changements ont été mis à jour après l’ouverture de cet examen. Examinez à nouveau les changements inclus avant de les envoyer.",

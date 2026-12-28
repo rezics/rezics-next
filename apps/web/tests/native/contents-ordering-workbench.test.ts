@@ -165,12 +165,21 @@ test('Work Parts stages a bounded page, reviews changed positions and submits in
     const board = host.querySelector('[data-ordering-board]')!;
     const inputs = [...board.querySelectorAll<HTMLInputElement>('input:not([type="hidden"]):not([type="checkbox"])')];
     expect(inputs.map((input) => input.value)).toEqual(['2', 'S2.5']);
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(inputs[0], '10');
-      inputs[0]!.dispatchEvent(new window.Event('input', { bubbles: true }));
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(inputs[1], 'OVA');
-      inputs[1]!.dispatchEvent(new window.Event('input', { bubbles: true }));
-    });
+    const move = (input: HTMLInputElement, position: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, position);
+        input.dispatchEvent(new window.Event('input', { bubbles: true }));
+      });
+    await move(inputs[1]!, '2');
+    const hint = m.work_parts_order_shared_position({ parts: 'Volume Two' });
+    const description = inputs[1]!.getAttribute('aria-describedby');
+    expect(window.document.getElementById(description!)?.textContent).toContain(hint);
+    expect(host.querySelector('[data-ordering-review]')!.textContent).toContain(hint);
+    await move(inputs[0]!, 'S2.5');
+    expect(board.textContent).not.toContain(hint);
+    expect(board.textContent).not.toContain(m.work_parts_order_shared_position({ parts: 'Volume Special' }));
+    await move(inputs[0]!, '10');
+    await move(inputs[1]!, 'OVA');
     await act(async () => board.querySelector<HTMLElement>('[data-slot="checkbox"]')!.click());
     expect(host.querySelector('[data-ordering-review]')!.textContent).toContain('Volume Special');
     expect(host.querySelector('[data-ordering-review]')!.textContent).not.toContain('Volume Two');

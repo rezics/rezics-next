@@ -22006,6 +22006,7 @@
   "work_parts_order_review_intro": "これらが変更の正確な内容です。それぞれ別に送信され、別々の結果になる場合があります。",
   "work_parts_order_review_title": "提案する位置",
   "work_parts_order_select": "位置の確認に含める",
+  "work_parts_order_shared_position": "このページの「{parts}」と同じ位置でよいか確認してください。",
   "work_parts_order_slot_new": "これは新しい位置を追加します。元の位置は変更されません。",
   "work_parts_order_slot_same": "更新されるのは位置だけです。引用、順位、その他の詳細はそのままです。",
   "work_parts_order_stale": "この確認を開いた後に、これらの変更が更新されました。送信する前に、含めた変更をもう一度確認してください。",
