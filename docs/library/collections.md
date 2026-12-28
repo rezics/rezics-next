@@ -225,6 +225,23 @@ URL. Its identity survives a date edit. The file contains no prompt, discussion,
 attendees or alarm. A saved copy does not synchronise or send an RSVP.
 [When a club needs a meeting service](../research/product-visits/clubagenda.md)
 
+#### Shift several deadlines
+
+In **Edit → Shift dates**, choose up to twelve scheduled occurrences on the
+current editor page. A selection on that page supplies initial checks for
+eligible entries. If more than twelve readings are available, **Clear selection**
+inside the dialog resets those checks without changing the editor selection.
+Use the position and chapter to [leave a repeat in place](../research/product-visits/shiftmeet.md).
+Choose a whole number of calendar days earlier or later. Preview the old and
+new dates and any items sharing a resulting day. Other pages are outside the
+overlap check. Malformed headers and unavailable targets are skipped.
+
+**Apply to draft** changes only the date in each selected note. **Save collection**
+writes the ordinary individual edits. If the save stops after two changes, those
+two may already be public. Review outstanding edits against the current collection
+after a conflict. Readers can compare a saved plan. No one receives an invitation
+or an update to an imported calendar.
+
 #### Preparing for one reading
 
 Keep a [participant’s question](../research/product-visits/clubdesk.md) with
