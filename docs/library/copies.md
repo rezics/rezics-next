@@ -78,6 +78,34 @@ Return to **Copies** to refresh the original inventory. Counting and pausing
 leave Copies and loans unchanged. [Two bookcases](../research/product-visits/inventorywalk.md) ·
 [Large shelf and interruption](../research/product-visits/shelfcontinuity.md)
 
+### Resume from a shelf file
+
+Choose **Review and pause**. The number beside **Save observations to a file**
+counts the marks eligible for download. Choose **Download observations** and
+verify the file before leaving.
+Keep the JSON private. The exact location and marks are readable. The file
+includes **Seen here** and **Not seen** for identifiable copies in the linked
+count with no open loan at their last successful check. Skips, move selections,
+notes, loans and page positions stay out. A download leaves the check open.
+
+In **Check shelf → Resume from a file**, open the file with the same account.
+Review the location, including spaces, before choosing **Recheck from page one**.
+Cancel to discard the preview. Each page reads the current shelf and open loans.
+**Earlier observation** appears beside an unchanged, visible Copy with no open
+loan. Check the book and mark it again to count it. Choose a different mark if the shelf has changed.
+**Stop using file** removes the suggestions and keeps this visit’s decisions.
+**End check** clears those decisions too. You can end a resumed check while a
+page is loading.
+An unconfirmed suggestion never enters a new download.
+
+The [file reader](../../apps/web/src/library/shelf-walk/observation-file.ts)
+accepts one strict UTF-8 JSON document up to 256 KiB with 1–2,000 distinct
+observations. Local fingerprints bind the account and location, then the Copy
+ID, revision and visible Subject. They help compare records. They cannot
+authenticate the file or protect it from someone who can read it. Only the
+reviewed location goes into the ordinary shelf query. No file data supplies
+a cursor or a Copy lookup. [A shelf after lunch](../research/product-visits/shelffile.md)
+
 ## Move checked copies
 
 1. Pause the shelf check. Choose **Select for move** beside each **Seen here**
