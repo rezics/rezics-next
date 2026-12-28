@@ -1,3 +1,4 @@
+import { planSheetChange, undoSheetChange } from './studio-sheet-change';
 import { canRecheck, readerSettings } from './studio-compare-model';
 import { subjectChronology } from './studio-chronology';
 import { publicationChanges } from './publication-model';
@@ -19,9 +20,7 @@ import {
   newSheet,
   parentChoices,
   prepareDraft,
-  removeSheet,
   renameBranch,
-  replaceSource,
   startDraft,
   studioDestination,
   updateBinding,
@@ -185,14 +184,14 @@ test('reordering preserves identities, the first root and an eight-level limit i
 
 test('removing a sheet drops only its events and incoming portals and retains unrelated progress and visibility', () => {
   const { definition } = journey();
-  const next = removeSheet(definition, definition.sheets[1]!);
+  const next = planSheetChange(definition, definition.sheets[1]!).after;
   expect(next.sheets[1]?.parent).toBe('port');
   expect(next.events).toEqual([definition.events[0]!]);
   expect(next.sheets[0]?.bindings).toEqual([{ marker: 'door', target: 'station', from: 0, branch: 'snow' }]);
   expect(isAtlasDefinition(next)).toBe(true);
   expect(definition.sheets[0]?.bindings[0]?.to).toBe('hall');
   const reordered = { ...definition, sheets: moveSheet(definition.sheets, 2, -1) };
-  expect(removeSheet(reordered, reordered.sheets[0]!).sheets[0]?.key).toBe('hall');
+  expect(planSheetChange(reordered, reordered.sheets[0]!).after.sheets[0]?.key).toBe('hall');
 });
 
 function progressTarget(sheet: AtlasSheet, marker: string) {
@@ -207,8 +206,10 @@ test('replacing an exact map rekeys inbound references without binding old marke
   const { definition } = journey();
   const original = definition.sheets[1]!;
   const oldTarget = progressTarget(original, 'exit');
-  expect(replaceSource(definition, original, source, 'unused')).toBe(definition);
-  const replaced = replaceSource(definition, original, other, 'station2');
+  expect(planSheetChange(definition, original, source, 'unused').after).toBe(definition);
+  const plan = planSheetChange(definition, original, other, 'station2');
+  const replaced = plan.after;
+  expect(undoSheetChange(plan, replaced)).toBe(definition);
   expect(replaced.sheets[1]).toEqual({ ...original, key: 'station2', source: other, bindings: [] });
   expect(replaced.sheets[0]?.bindings[0]?.to).toBe('station2');
   expect(replaced.sheets[2]?.parent).toBe('station2');

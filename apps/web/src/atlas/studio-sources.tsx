@@ -10,13 +10,13 @@ import { parseAtlasPost, type AtlasPostLink } from './address';
 import { sheetChoices } from './source-model';
 import { useAtlasPost } from './sources';
 import { actionSize, AtlasKeyField, fieldStyle } from './studio-fields';
+import { SheetChangeDialog, type ReviewSheet } from './studio-sheet-review';
 import { sameSource, sheetLimit } from './studio-model';
 
-type Picker = {
-  sheets: AtlasSheet[];
-  replace?: AtlasSource;
-  choose: (source: AtlasSource, marker?: string) => void;
-};
+type Picker = { sheets: AtlasSheet[] } & (
+  | { replace: ReviewSheet }
+  | { replace?: never; choose: (source: AtlasSource, marker?: string) => void }
+);
 
 function MapsInPost({
   post,
@@ -28,7 +28,7 @@ function MapsInPost({
   choose: (source: AtlasSource, multiple: boolean, marker?: string) => void;
 }) {
   const result = useAtlasPost({ postId: post.postId, revisionId: post.revisionId });
-  if (!result.data || result.status === 'unavailable') {
+  if (!result.data || result.status === 'unavailable' || (replace && result.status !== 'ready')) {
     return result.status === 'loading' || result.status === 'idle' ? (
       <p role="status">{m.candidate_loading()}</p>
     ) : (
@@ -68,24 +68,35 @@ function MapsInPost({
                 {used ? ' · ' + m.atlas_studio_sheets() + ' × ' + used : null}
               </small>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              className="ui-control-sm"
-              variant="secondary"
-              disabled={replace ? sameSource(replace, source) : sheets.length >= sheetLimit}
-              aria-label={
-                (replace ? m.atlas_studio_replace() : m.atlas_studio_add_sheet()) +
-                ' · ' +
-                (index + 1) +
-                '. ' +
-                map.title +
-                (markerLabel ? ' · ' + markerLabel : '')
-              }
-              onClick={() => choose(source, maps.length > 1, marker?.key)}
-            >
-              {replace ? m.atlas_studio_replace() : m.atlas_studio_add_sheet()}
-            </Button>
+            {replace ? (
+              <SheetChangeDialog
+                review={replace}
+                replacement={{
+                  source,
+                  label: [index + 1 + '. ' + map.title, markerLabel].filter(Boolean).join(' · '),
+                  marker: marker?.key,
+                }}
+              />
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                className="ui-control-sm"
+                variant="secondary"
+                disabled={sheets.length >= sheetLimit}
+                aria-label={
+                  m.atlas_studio_add_sheet() +
+                  ' · ' +
+                  (index + 1) +
+                  '. ' +
+                  map.title +
+                  (markerLabel ? ' · ' + markerLabel : '')
+                }
+                onClick={() => choose(source, maps.length > 1, marker?.key)}
+              >
+                {m.atlas_studio_add_sheet()}
+              </Button>
+            )}
           </li>
         );
       })}
@@ -167,8 +178,9 @@ function ExactPostLinks({ close, ...props }: Picker & { close: () => void }) {
           key={post.postId + '/' + post.revisionId}
           post={post}
           choose={(source, multiple, marker) => {
+            if (props.replace) return;
             props.choose(source, marker);
-            if (props.replace || (!multiple && posts.length === 1) || props.sheets.length + 1 >= sheetLimit) close();
+            if ((!multiple && posts.length === 1) || props.sheets.length + 1 >= sheetLimit) close();
             else if (!multiple && index < posts.length - 1) select(index + 1);
           }}
         />
@@ -206,7 +218,7 @@ export function PickSheets(props: Picker) {
         {props.replace ? <ArrowLeftRight aria-hidden /> : <Plus aria-hidden />}
         {label}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto overscroll-contain">
         <DialogTitle className="pe-8">{label}</DialogTitle>
         {open ? <ExactPostLinks {...props} close={() => show(false)} /> : null}
       </DialogContent>
