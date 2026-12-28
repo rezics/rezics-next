@@ -14,7 +14,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { downloadLocalBlob } from '../../shell/local-download';
+import { downloadReviewedText, type TransferNotice } from './report-view-download';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { observationLimit } from '../continue/comparison-notes';
 import { ComparisonReference } from '../continue/comparison-reference';
@@ -37,7 +37,8 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
   const [preview, setPreview] = useState<ReportPreview>();
   const [manual, setManual] = useState(false);
   const output = useRef<HTMLTextAreaElement>(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<TransferNotice>('');
+  const suggestCopy = typeof notice !== 'string';
   const [busy, setBusy] = useState(false);
   const operation = useRef<AbortController | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -124,11 +125,12 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       }
       if (action === 'select') return setManual(true);
       if (action !== 'download') return;
-      downloadLocalBlob(new Blob([preview.text], { type: 'text/plain;charset=utf-8' }), 'rezics-reading-report.txt');
-      setNotice(m.library_export_downloaded());
+      setNotice(downloadReviewedText(preview.text, 'rezics-reading-report.txt', locale, m.library_report_select()));
     } catch {
-      if (!controller.signal.aborted)
-        setNotice(action === 'download' ? m.library_export_save_failed() : m.library_passage_error());
+      if (!controller.signal.aborted) {
+        setPreview(undefined);
+        setNotice(m.library_passage_error());
+      }
     } finally {
       if (operation.current === controller) {
         operation.current = null;
@@ -315,7 +317,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
           )}
           <div className="sticky -bottom-4 space-y-2 border-t bg-popover pt-2 pb-4 sm:-bottom-6 sm:pb-6">
             <p role="status" className="empty:hidden">
-              {busy ? m.library_passage_loading() : notice}
+              {busy ? m.library_passage_loading() : suggestCopy ? notice.manual : notice}
             </p>
             <div className="flex flex-wrap justify-between gap-2">
               <Button
@@ -333,7 +335,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
               </Button>
               {preview && (
                 <Button
-                  variant="outline"
+                  variant={suggestCopy ? 'default' : 'outline'}
                   className="ui-control ms-auto"
                   disabled={busy}
                   onClick={() => void review('select')}
@@ -344,6 +346,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
               <Button
                 className="ui-control"
                 disabled={busy}
+                variant={suggestCopy ? 'outline' : 'default'}
                 onClick={() => void review(preview ? 'download' : 'preview')}
               >
                 {preview ? (
