@@ -1,17 +1,17 @@
-/** Select the tools that install Main and Platform from the two frozen workspace manifests. */
-export function kernelInstallerSelection(
+/** Select DBOS and dbmate independently for Kernel and Auth from their frozen workspace manifests. */
+export function serviceInstallerSelection(
   repositoryManifest: string,
-  kernelManifest: string,
+  serviceManifest: string,
 ): { dbos: string; dbmate: string; patch: string | undefined } {
-  const kernel = JSON.parse(kernelManifest) as {
+  const service = JSON.parse(serviceManifest) as {
     dependencies?: Record<string, unknown>;
     devDependencies?: Record<string, unknown>;
   };
-  const dbos = kernel.dependencies?.['@dbos-inc/dbos-sdk'];
-  const dbmate = kernel.devDependencies?.dbmate;
+  const dbos = service.dependencies?.['@dbos-inc/dbos-sdk'];
+  const dbmate = service.devDependencies?.dbmate;
   const pinned = /^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/;
   if (typeof dbos !== 'string' || !pinned.test(dbos) || typeof dbmate !== 'string' || !pinned.test(dbmate))
-    throw new Error('Expected pinned Kernel DBOS and dbmate versions');
+    throw new Error('Expected pinned DBOS and dbmate versions');
 
   const root = JSON.parse(repositoryManifest) as { patchedDependencies?: Record<string, unknown> };
   const patch = root.patchedDependencies?.[`@dbos-inc/dbos-sdk@${dbos}`];
@@ -24,6 +24,6 @@ export function kernelInstallerSelection(
       patch.includes('\0') ||
       patch.split('/').some((part) => !part || part === '.' || part === '..'))
   )
-    throw new Error('Invalid Kernel DBOS patch path');
+    throw new Error('Invalid DBOS patch path');
   return { dbos, dbmate, patch };
 }

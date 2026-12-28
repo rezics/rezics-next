@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrate, POSTGRES_IMAGE, schemaDumps } from './database.ts';
-import { kernelInstallerSelection } from './installation-inputs.ts';
+import { serviceInstallerSelection } from './installation-inputs.ts';
 import { migrationFingerprint, validateKernelMigrationVersions } from './migration-versions.ts';
 import { cleanup, cleanupStale, docker, run } from './check.ts';
 import { cgroupArgs } from './search.ts';
@@ -78,7 +78,7 @@ function checkoutKey(root = repository): string {
 /** A cache hit skips migrate(), including the SDK schema omitted from application dumps. */
 export function derivedDatabaseFingerprint(kernelDirectory: string, image: string): string {
   const root = resolve(kernelDirectory, '../..');
-  const tools = kernelInstallerSelection(
+  const tools = serviceInstallerSelection(
     readFileSync(resolve(root, 'package.json'), 'utf8'),
     readFileSync(resolve(kernelDirectory, 'package.json'), 'utf8'),
   );
