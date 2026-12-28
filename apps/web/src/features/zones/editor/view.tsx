@@ -43,7 +43,9 @@ import { SiteAvatar } from '../manage/site-avatar';
 import { GuideReferences } from './guide-review';
 import { canCheckGuide, guestDestination, reviewGuide, retargetLink } from './guide-links';
 import { GuideAccess } from './guide-access';
-import { guideTarget, simplePageFields } from './simple-page';
+import { guideConflict } from './guide-conflict';
+import { DraftText, GuideConflictReview } from './guide-conflict-review';
+import { guideTarget, isSimpleSite, simplePageFields } from './simple-page';
 import { SimplePageFields } from './simple-page-fields';
 import { ZoneNameFields } from './name-fields';
 import { PagePathFields } from './page-path-fields';
@@ -446,7 +448,7 @@ export function ZoneConfigurationEditor({
         ? 'zone-validation'
         : state.failure
           ? 'zone-mutation-failure'
-          : state.notice === 'published' || state.notice === 'saved'
+          : state.notice === 'published' || state.notice === 'saved' || state.notice === 'reviewed'
             ? 'zone-live-note'
             : undefined;
     if (id) editor.current?.querySelector<HTMLElement>(`#${id}`)?.focus();
@@ -574,6 +576,8 @@ export function ZoneConfigurationEditor({
     !publishFailure.errors?.length
       ? publishFailure
       : undefined;
+  const comparison = guideConflict(state);
+  const pagesReview = comparison === 'manual' ? undefined : comparison;
   const mutationFailure = state.failure && (
     <EditorFailure
       id="zone-mutation-failure"
@@ -917,7 +921,9 @@ export function ZoneConfigurationEditor({
             ) : !loaded.permissions.configure ? (
               <p role="note">{m.zone_editor_denied()}</p>
             ) : null}
-            {!publishFailure && mutationFailure}
+            {!publishFailure &&
+              !(pagesReview && state.failure?.status === 412 && !state.failure.errors?.length) &&
+              mutationFailure}
             {state.violations.length ? (
               <Alert id="zone-validation" tabIndex={-1} aria-describedby="zone-validation-guidance">
                 <AlertTitle>{m.zone_editor_validation()}</AlertTitle>
@@ -1456,17 +1462,26 @@ export function ZoneConfigurationEditor({
               {publishFailure && !(checkedFailure && state.conflict) && mutationFailure}
               {state.conflict ? (
                 <section
-                  className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
+                  className={cn(
+                    'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3 rounded-lg border p-4',
+                    pagesReview ? 'border-border' : 'border-destructive/40 bg-destructive/5',
+                  )}
                   id="zone-conflict"
                   tabIndex={-1}
-                  aria-label={head ? m.zone_editor_conflict() : m.zone_recovery_read()}
+                  aria-label={
+                    pagesReview
+                      ? m.zone_editor_review_title()
+                      : head
+                        ? m.zone_editor_conflict()
+                        : m.zone_recovery_read()
+                  }
                 >
                   {state.conflict.resource.kind === 'failure' ? (
                     <EditorFailure failure={state.conflict.resource} locale={locale} />
                   ) : (
                     <>
                       <p role="alert" className="font-semibold">
-                        {m.zone_editor_conflict()}
+                        {pagesReview ? m.zone_editor_review_title() : m.zone_editor_conflict()}
                       </p>
                       <p>
                         <strong className="block">
@@ -1474,51 +1489,85 @@ export function ZoneConfigurationEditor({
                         </strong>
                         <span className="text-sm">{audience(state.conflict.resource.value.zone.visibility)}</span>
                       </p>
-                      {dirty &&
-                        pageChangeSummary({
-                          saved: state.conflict.resource.value.configuration,
-                          draft: draft.configuration,
-                        })}
+                      {comparison === 'manual' && (
+                        <>
+                          <p className="text-sm">{m.zone_editor_review_manual()}</p>
+                          {isSimpleSite(draft) && <DraftText pages={draft.configuration.pages} />}
+                        </>
+                      )}
+                      {pagesReview && (
+                        <GuideConflictReview
+                          key={head?.revision}
+                          review={pagesReview}
+                          disabled={loading}
+                          onApply={(choices) => {
+                            if (current() && state.conflict) session.resolve({ head: state.conflict, choices });
+                          }}
+                        />
+                      )}
                     </>
                   )}
                   {checkedFailure && <TechnicalDetails failure={checkedFailure} locale={locale} />}
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      className={actionButtonClass}
-                      variant="outline"
-                      disabled={state.busy || state.conflict.resource.kind !== 'ready'}
-                      onClick={() => {
-                        if (current()) {
-                          reloadingPage.current = { id: page?.id, preview: false };
-                          session.resolve('reload');
-                        }
-                      }}
-                    >
-                      {m.zone_editor_reload()}
-                    </Button>
-                    <Button
-                      className={actionButtonClass}
-                      variant="outline"
-                      disabled={
-                        !dirty ||
-                        state.busy ||
-                        state.conflict.resource.kind !== 'ready' ||
-                        !!state.conflict.resource.value.zone.deletedAt ||
-                        !state.conflict.permissions.configure
-                      }
-                      onClick={() => {
-                        if (current()) {
-                          session.resolve('reapply');
-                          editor.current?.querySelector<HTMLElement>('#zone-head-actions-heading')?.focus();
-                        }
-                      }}
-                    >
-                      {m.zone_editor_reapply()}
-                    </Button>
-                    <Button className={actionButtonClass} variant="link" disabled={state.busy} onClick={readCurrent}>
-                      {m.zone_editor_retry()}
-                    </Button>
-                  </div>
+                  {pagesReview && state.failure?.status === 412 && !checkedFailure && !state.failure.errors?.length && (
+                    <TechnicalDetails failure={state.failure} locale={locale} />
+                  )}
+                  {(() => {
+                    const alternatives = (
+                      <>
+                        {dirty &&
+                          state.conflict.resource.kind === 'ready' &&
+                          pageChangeSummary({
+                            saved: state.conflict.resource.value.configuration,
+                            draft: draft.configuration,
+                          })}
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            className={actionButtonClass}
+                            variant="outline"
+                            disabled={state.busy || state.conflict.resource.kind !== 'ready'}
+                            onClick={() => {
+                              if (current()) {
+                                reloadingPage.current = { id: page?.id, preview: false };
+                                session.resolve('reload');
+                              }
+                            }}
+                          >
+                            {m.zone_editor_reload()}
+                          </Button>
+                          <Button
+                            className={actionButtonClass}
+                            variant="outline"
+                            disabled={
+                              !dirty ||
+                              state.busy ||
+                              state.conflict.resource.kind !== 'ready' ||
+                              !!state.conflict.resource.value.zone.deletedAt ||
+                              !state.conflict.permissions.configure
+                            }
+                            onClick={() => {
+                              if (current()) {
+                                session.resolve('reapply');
+                                editor.current?.querySelector<HTMLElement>('#zone-head-actions-heading')?.focus();
+                              }
+                            }}
+                          >
+                            {m.zone_editor_reapply()}
+                          </Button>
+                        </div>
+                      </>
+                    );
+                    return pagesReview ? (
+                      <NativeDisclosure label={m.zone_editor_review_other()} className="[&>div]:space-y-3">
+                        <p>{m.zone_editor_conflict()}</p>
+                        {alternatives}
+                      </NativeDisclosure>
+                    ) : (
+                      alternatives
+                    );
+                  })()}
+                  <Button className={actionButtonClass} variant="link" disabled={state.busy} onClick={readCurrent}>
+                    {m.zone_editor_retry()}
+                  </Button>
                 </section>
               ) : (
                 <div className={cn('grid min-w-0 gap-5', !simple && 'lg:grid-cols-2')}>
@@ -1537,11 +1586,13 @@ export function ZoneConfigurationEditor({
                       <strong>{m.zone_editor_current_visibility({ visibility: visibilityName })}</strong>
                       {state.notice && state.notice !== 'restored' && (
                         <p>
-                          {state.notice === 'refreshed'
-                            ? m.zone_editor_refreshed()
-                            : state.notice === 'saved'
-                              ? m.zone_editor_saved()
-                              : m.zone_editor_published()}
+                          {state.notice === 'reviewed'
+                            ? m.zone_editor_review_done()
+                            : state.notice === 'refreshed'
+                              ? m.zone_editor_refreshed()
+                              : state.notice === 'saved'
+                                ? m.zone_editor_saved()
+                                : m.zone_editor_published()}
                         </p>
                       )}
                       {state.notice === 'published' && dirty && <p>{m.zone_editor_draft_kept()}</p>}

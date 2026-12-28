@@ -19,6 +19,8 @@ export type RoutedZoneFixture = {
   advanceBeforeGuest?: string;
   advanceBeforePreview?: boolean;
   concurrentPage?: ConfiguredPage;
+  /** Other visits commit these page lists immediately before successive saves. */
+  concurrentVersions?: ConfiguredPage[][];
   ownerPageCursor?: string;
   /** Start from an already saved configuration. */
   created?: SavedConfiguration;
@@ -114,6 +116,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
   }
 
   let saved = fixture.created ? structuredClone(fixture.created) : undefined;
+  const versions = structuredClone(fixture.concurrentVersions ?? []);
   let changed = !!saved || !!fixture.privateSite;
   const current = async (request: Request) => (saved ??= await (starting ??= start(request)));
   const receipts = new Map<string, { signature: string; zone: ZonePublic }>();
@@ -243,10 +246,15 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         return receipt.signature === signature
           ? Response.json({ zone: { ...receipt.zone, ...owned } })
           : problem(422, 'idempotency_conflict');
-      if (method === 'PUT' && fixture.concurrentPage && !changed) {
-        const pages = [...state.configuration.pages, structuredClone(fixture.concurrentPage)].sort((a, b) =>
-          a.route < b.route ? -1 : a.route > b.route ? 1 : 0,
-        );
+      const pages =
+        method === 'PUT' &&
+        (versions.shift() ??
+          (fixture.concurrentPage && !changed
+            ? [...state.configuration.pages, structuredClone(fixture.concurrentPage)].sort((a, b) =>
+                a.route < b.route ? -1 : a.route > b.route ? 1 : 0,
+              )
+            : undefined));
+      if (pages) {
         state.configuration = { ...state.configuration, pages };
         state.zone = {
           ...state.zone,
