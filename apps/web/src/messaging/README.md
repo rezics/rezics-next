@@ -82,9 +82,32 @@ messages, sender labels, pending attempts and drafts. Typing leaves the reader i
 move forward and backward through matches and wrap at the ends. Return to the latest message moves to the newest
 available body. The existing foreground visibility rule still governs read markers.
 
+The [sender choice](../../../../docs/research/product-visits/speakerfind.md) uses the reader and current
+active members with a visible label and a loaded message body. Keep the displayed name and handle together.
+Omit indistinguishable labels, including those that collide with the reader or generic choices. Anyone still
+searches all disclosed bodies. An unknown sender has no individual filter. No directory or profile lookup runs.
+
 Only Load older messages extends the search into earlier pages. A selection follows its message ID and text
-offset through prepends and clears when that occurrence disappears. Closing the finder or replacing the reader,
-membership or session discards the query. The routed Find in Loaded History story covers this interaction.
+offset through prepends and clears when that occurrence disappears. If the last load removes the focused
+button, return focus to the finder. Closing the finder or replacing the reader, membership or session discards
+the phrase and sender. See Find by Speaker, Speaker No Longer Visible and Find in Loaded History in the
+[routed examples](../stories/account/messaging/messaging.stories.tsx).
+
+#### Search loaded history
+
+The [typed operations](history-search.ts) consume the same admitted, oldest-first history as the reader.
+Call `historySpeakers` with those messages, current members, viewer ID, self label and reserved labels.
+Pass the fresh choices and one reviewed choice (or `null` for anyone) to `findLoadedHistory` with the
+messages, literal text and current occurrence. Start with a null occurrence. Next and previous supply a
+message ID and UTF-16 offsets. Recompute the position against the same selection after a prepend.
+If the identity or label no longer matches, discard the old choice and occurrence. Pass `'lost'` until
+a new choice is made. Never fall back to another namesake or broaden silently.
+
+Neither operation performs I/O. A miss among the first 50 messages says nothing about message 51.
+Each explicit load reads up to 50 earlier messages within the membership boundary. After a failed load
+the previous window remains searchable. Retry with its cursor. Stop when the reader reports no older page.
+Building choices scans loaded senders once and holds at most the current member set (32). Counting scans
+the selected bodies and keeps neighboring occurrences without retaining a result per hit.
 
 ### Request decisions
 
