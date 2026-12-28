@@ -155,31 +155,29 @@ number of affected records before removing its answers across the file.
 
 ## Bring in a spreadsheet
 
-1. Choose **Import rows → Choose CSV file**. For a Notion full-page database, extract its CSV from
-   the Markdown & CSV export first. Choose only that file. Page bodies, relations
-   and attachments stay outside the table. To update Library history, use the
+1. In **Import rows**, choose a CSV, TSV or TXT file with headers.
+   **Separator** defaults to **Comma**. Choose **Tab** or **Semicolon**
+   before opening, after an error or if columns run together in **Map columns**.
+   **Read again** clears import edits and mappings. **Cancel** keeps them.
+   From Notion, extract the database CSV. Page bodies, relations and
+   attachments stay out. For Library history, use the
    [Goodreads importer](../library/import-goodreads.md) or
    [Letterboxd diary transfer](../library/consumption-diary.md#transfer-a-letterboxd-diary-row).
-2. Check the numbered headers and examples. To add rows, keep **Append as
-   new records** and give one column to Title. For a revised file,
-   [compare changes](#compare-a-revised-spreadsheet) instead.
-   Matching names suggest destinations only when unambiguous. Choose other
-   fixed fields, existing properties or a new text or count property.
-   To fill a single choice, define it in the table before importing.
-   Skip columns you do not want. A URL or formula is ordinary text.
-   Nothing in a CSV creates a notebook reference.
-3. Choose **Preview**. Check the skipped columns. A full date in Year needs
-   correction. For example, keep 03/04/1954 as text or enter 1954. Only Finding
-   accepts line breaks. Status takes a file code or a current display label.
-   Empty status starts at **To read**. Counts take one to nine digits and
-   choices match exactly. Fix a row, skip it or return to **Map columns**.
-   Edits follow the numbered source column through remapping. **Undo** beside
-   a changed cell restores the original file value. Discarding the
-   import leaves the original table and view intact.
-4. **Add records** puts the included rows first in file order with fresh numbers.
-   Repeated imports create separate records. The table shows all records again.
-   Undo restores the previous data and view while retiring issued numbers.
-   Keep a JSON backup. See the
+2. Check the numbered headers and samples. Keep **Append as new records**
+   and map one Title or [compare changes](#compare-a-revised-spreadsheet).
+   Only unambiguous names suggest fields. Map codes like `007` and `7` to
+   Source or a text property. Use existing fields, add text or count
+   properties or skip columns. Define choices before import.
+   URLs and formulas stay text. No notebook references are created.
+3. In **Preview**, check skipped columns. Keep 03/04/1954 as text or enter
+   1954 in Year. Only Finding accepts line breaks. Status takes a file code
+   or display label and defaults to **To read**. Counts take one to nine
+   digits. Choices must match exactly. Fix or skip rows. Edits follow the
+   numbered column through remapping. **Undo** beside a cell restores its
+   file value. Discarding keeps the original table and view.
+4. **Add records** shows all rows, new ones first in file order. Each import
+   issues fresh numbers, even for repeats. Undo retires those numbers and
+   restores the previous data and view. Keep a JSON backup. See the
    [spreadsheet comparison](../research/product-visits/tablemove.md).
 
 ## Compare a revised spreadsheet
@@ -560,17 +558,16 @@ No memo ID enters the comparison. Matching uses up to ten selected rows and all
 200 stored rows with the same exact keys, four-row preview, destination
 limits and backup check as CSV. Import reads no account and writes no file.
 
-The [CSV reader](../../apps/web/src/knowledge/table/csv.ts) checks 3 MiB before
-decoding strict UTF-8. Use comma delimiters, one header record with at least one
-name, and 1–200 data records of equal width. It skips empty physical lines,
-accepts doubled quotes inside quoted fields and normalizes line breaks to LF.
+The [reader](../../apps/web/src/knowledge/table/csv.ts) checks 3 MiB before
+strict UTF-8 decoding. Only the chosen separator splits unquoted fields.
+Supply at least one named header and 1–200 records of equal width. It skips
+empty lines outside quotes, accepts doubled quotes and converts breaks to LF.
 It rejects NUL, a 33rd column, headers over 160 units and cells over 4,096.
-The scan is linear in input bytes and retains at most 6,432 fields including
-headers. A changed preview checks up to 200 × 9 mapped cells, even when the
-first error is record five on the next page. Each draft cell
-also has a 4,096 unit ceiling. Adding requires enough row and ID space for
-the whole selection. The candidate must pass the JSON backup reader before
-one local change. [Key comparison](../../apps/web/src/knowledge/table/csv-match.ts)
+Each linear pass retains up to 6,432 fields including headers. Preview checks
+up to 200 × 9 mapped cells across all pages. Draft cells retain the 4,096
+unit limit. Adding requires room for all rows and IDs. The JSON backup reader
+validates the result before one local change.
+[Key comparison](../../apps/web/src/knowledge/table/csv-match.ts)
 indexes up to 200 incoming and 200 stored keys, including conflicts outside
 the preview page. A single field already fails on the second day at one station.
 Two levels of lookup preserve each cell exactly. Each record contributes
