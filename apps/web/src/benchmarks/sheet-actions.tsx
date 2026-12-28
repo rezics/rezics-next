@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useSubjectLabels } from '../subject/public-labels';
 import { evidenceStamp, pairKey, sheetLimit, titleLimit, type DecisionStore, type Sheet } from './decision-store';
+import { SheetFile } from './sheet-file';
 import { reportIdentity } from './report-score';
 import { requirementFacts, type Evidence } from './requirement';
 import { help, row, Select, Text } from './shared';
@@ -33,11 +34,13 @@ async function copyRequirements(saved: Sheet, pair: Sheet['pair'], evidence: Evi
 }
 
 export function SheetActions({
+  accountId,
   store,
   dirty,
   compare,
   checks,
 }: {
+  accountId: string | null;
   store: DecisionStore;
   dirty: boolean;
   compare: () => void;
@@ -134,6 +137,7 @@ export function SheetActions({
             {m.benchmark_diff_compare()}
           </Button>
         )}
+        <SheetFile accountId={accountId} store={store} dirty={dirty} />
         {(['rename', 'fork', 'remove'] as const).map((name) => (
           <Button
             key={name}
