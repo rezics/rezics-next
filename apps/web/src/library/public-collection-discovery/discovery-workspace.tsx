@@ -1,4 +1,3 @@
-import { CatalogueName } from '../library-identity-fields';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
@@ -15,6 +14,7 @@ export function PublicCollectionDiscoveryWorkspace({
   locale,
   selection,
   curator,
+  subject,
   headingRef,
   start,
   results,
@@ -26,6 +26,7 @@ export function PublicCollectionDiscoveryWorkspace({
   locale: string;
   selection: PublicCollectionDirectorySelection;
   curator: ReactNode;
+  subject: ReactNode;
   start?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement> | undefined;
   results: ReactNode;
@@ -41,10 +42,7 @@ export function PublicCollectionDiscoveryWorkspace({
     [
       [m.collection_discovery_kind_label({}, options), kind ?? selection.presentationKind],
       [m.collection_discovery_curator_label({}, options), curator],
-      [
-        m.collection_discovery_subject_label({}, options),
-        selection.subject && <CatalogueName id={selection.subject} />,
-      ],
+      [m.collection_discovery_subject_label({}, options), subject],
     ] as const
   ).filter(([, value]) => value);
   return (

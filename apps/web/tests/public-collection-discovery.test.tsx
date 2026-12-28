@@ -15,7 +15,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { libraryNavigation } from '../src/library/navigation';
-import { PublicCollectionDiscoveryPage } from '../src/library/public-collection-discovery/page';
+import { PublicCollectionDiscoveryPage } from '../src/routes/collections/-discovery-page';
 import { publicCollectionDiscoveryRequest } from '../src/search/public-collection-directory/request';
 import type {
   PublicCollectionDiscoveryState,
