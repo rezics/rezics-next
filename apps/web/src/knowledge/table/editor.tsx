@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Trash2 } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -84,73 +84,9 @@ export function RecordEditor({
           </span>
         )}
       </h2>
-      <label>
-        {copy.title}
-        <Input
-          ref={title}
-          className="ui-control"
-          dir="auto"
-          value={row.title}
-          required
-          maxLength={lengths.title}
-          onChange={(event) => setRow({ ...row, title: event.target.value })}
-        />
-      </label>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-[1_1_15rem]">
-          {copy.source}
-          <Input
-            className="ui-control"
-            dir="auto"
-            value={row.source}
-            maxLength={lengths.source}
-            onChange={(event) => setRow({ ...row, source: event.target.value })}
-          />
-        </label>
+      <RecordFields title={title} {...{ row, setRow, year, setYear, properties, copy }}>
         <RowNote row={row} rows={rows} copy={copy} change={(reference) => setRow({ ...row, reference })} />
-      </div>
-      <div className="grid grid-cols-[minmax(5rem,1fr)_minmax(0,2fr)] items-end gap-3">
-        <label>
-          {copy.year}
-          <Input
-            className="ui-control"
-            placeholder="1–9999"
-            inputMode="numeric"
-            pattern="[1-9][0-9]{0,3}"
-            maxLength={4}
-            value={year}
-            onChange={(event) => setYear(event.target.value)}
-          />
-        </label>
-        <ChoiceField
-          wrap
-          label={copy.status}
-          items={stages.map((value) => ({ value, label: copy[value] }))}
-          value={row.status}
-          onValueChange={(status) => setRow({ ...row, status })}
-        />
-      </div>
-      <label>
-        {copy.finding}
-        <Textarea
-          dir="auto"
-          rows={5}
-          className="min-h-28 max-h-60 text-base"
-          maxLength={lengths.finding}
-          value={row.finding}
-          onChange={(event) => setRow({ ...row, finding: event.target.value })}
-        />
-      </label>
-      {!!properties.length && (
-        <div className="grid gap-3 @lg:grid-cols-2 items-end">
-          <AnswerFields
-            properties={properties}
-            values={row.answers}
-            copy={copy}
-            change={(answers) => setRow({ ...row, answers })}
-          />
-        </div>
-      )}
+      </RecordFields>
       {deleting ? (
         <div className="space-y-2">
           <p role="alert">
@@ -200,5 +136,98 @@ export function RecordEditor({
         </div>
       )}
     </form>
+  );
+}
+
+export function RecordFields({
+  row,
+  setRow,
+  year,
+  setYear,
+  properties,
+  copy,
+  title,
+  children,
+}: {
+  row: Study;
+  setRow: (row: Study) => void;
+  year: string;
+  setYear: (year: string) => void;
+  properties: Property[];
+  copy: TableCopy;
+  title?: Ref<HTMLInputElement>;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <label>
+        {copy.title}
+        <Input
+          ref={title}
+          className="ui-control"
+          dir="auto"
+          value={row.title}
+          required
+          pattern={String.raw`.*\S.*`}
+          maxLength={lengths.title}
+          onChange={(event) => setRow({ ...row, title: event.target.value })}
+        />
+      </label>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-0 flex-[1_1_15rem]">
+          {copy.source}
+          <Input
+            className="ui-control"
+            dir="auto"
+            value={row.source}
+            maxLength={lengths.source}
+            onChange={(event) => setRow({ ...row, source: event.target.value })}
+          />
+        </label>
+        {children}
+      </div>
+      <div className="grid grid-cols-[minmax(5rem,1fr)_minmax(0,2fr)] items-end gap-3">
+        <label>
+          {copy.year}
+          <Input
+            className="ui-control"
+            placeholder="1–9999"
+            inputMode="numeric"
+            pattern="[1-9][0-9]{0,3}"
+            maxLength={4}
+            value={year}
+            onChange={(event) => setYear(event.target.value)}
+          />
+        </label>
+        <ChoiceField
+          wrap
+          label={copy.status}
+          items={stages.map((value) => ({ value, label: copy[value] }))}
+          value={row.status}
+          onValueChange={(status) => setRow({ ...row, status })}
+        />
+      </div>
+      <label>
+        {copy.finding}
+        <Textarea
+          dir="auto"
+          rows={5}
+          className="min-h-28 max-h-60 text-base"
+          maxLength={lengths.finding}
+          value={row.finding}
+          onChange={(event) => setRow({ ...row, finding: event.target.value })}
+        />
+      </label>
+      {!!properties.length && (
+        <div className="grid gap-3 @lg:grid-cols-2 items-end">
+          <AnswerFields
+            properties={properties}
+            values={row.answers}
+            copy={copy}
+            change={(answers) => setRow({ ...row, answers })}
+          />
+        </div>
+      )}
+    </>
   );
 }

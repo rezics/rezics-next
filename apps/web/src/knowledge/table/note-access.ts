@@ -30,7 +30,7 @@ export function useNoteAccess() {
   const [retired, setRetired] = useState<typeof value>();
   const viewer = value.subject;
   const headers = store.headers(viewer);
-  const key = JSON.stringify([value.observation?.id, value.dispatch, retired === value]);
+  const key = JSON.stringify([revision, value.observation?.id, value.dispatch, retired === value]);
   if (!isKnowledgeId(viewer) || !headers || !value.allowed[0] || retired === value) return { key, access: null };
   const expected = { viewer, csrfToken: headers['x-csrf-token'] };
   const current = () =>

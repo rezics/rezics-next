@@ -20,7 +20,7 @@ export function NotePicker({
 }: {
   browse: KnowledgeNavigationReader;
   current: () => boolean;
-  choose: (reference: RowReference, suffix: string) => void;
+  choose: (reference: RowReference, suffix: string, notebook: string) => void;
 }) {
   const locale = getLocale();
   const mounted = useRef(false);
@@ -35,7 +35,12 @@ export function NotePicker({
   );
   const snapshot = useSyncExternalStore(directory.subscribe, directory.getSnapshot, directory.getSnapshot);
   const actions = directory.actions(snapshot);
-  const [book, setBook] = useState<{ title: string; notebookId: string; outline: KnowledgeOutlineReading }>();
+  const [book, setBook] = useState<{
+    title: string;
+    label: string;
+    notebookId: string;
+    outline: KnowledgeOutlineReading;
+  }>();
   useLayoutEffect(() => {
     mounted.current = true;
     let active = true;
@@ -52,7 +57,7 @@ export function NotePicker({
     return (
       <>
         <p className="font-medium">
-          <bdi>{book.title}</bdi>
+          <bdi>{book.label}</bdi>
         </p>
         <KnowledgeOutlineRows
           reading={book.outline}
@@ -60,7 +65,7 @@ export function NotePicker({
           binding=""
           canCreateChild={false}
           inspectNote={(_, documentId, suffix) => {
-            choose({ notebookId: book.notebookId, target: { kind: 'document', documentId } }, suffix);
+            choose({ notebookId: book.notebookId, target: { kind: 'document', documentId } }, suffix, book.title);
           }}
         />
         <Button type="button" variant="outline" className={knowledgeControl} onClick={() => setBook(undefined)}>
@@ -84,7 +89,7 @@ export function NotePicker({
           false,
           current,
         );
-        setBook({ notebookId, title: detail ? title + ' · ' + detail : title, outline });
+        setBook({ notebookId, title, label: detail ? title + ' · ' + detail : title, outline });
         void outline.open();
       }}
     />

@@ -399,6 +399,8 @@ function TableVisit({
           table={table}
           copy={copy}
           cancel={closePanel}
+          destination={initial && save.writable ? location : 'temporary'}
+          addNotes={(next, message) => commit(next, { ...defaultView, board: view.board, group: view.group }, message)}
           reconcile={(next, message) => commit(next, defaultView, message)}
           append={(next, count) => commit(next, defaultView, `${csvCopy[getLocale()].action} · ${count}`)}
         />
