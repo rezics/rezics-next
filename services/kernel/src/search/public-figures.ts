@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
-import { readPublicFigureViews, type PublicFigureView } from '../rating/public-figure-http.ts';
+import type { PublicFigureView } from '../rating/index.ts';
+import { readPublicFigureViews } from '../rating/public-figure-views.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import type { SearchHit } from './hits.ts';
 
