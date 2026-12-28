@@ -9,7 +9,7 @@ import {
   type SpoilerThreshold,
 } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
-import { ORDINARY_COLLECTION_PAGE_LIMIT } from '../library/contract/index.ts';
+import { ORDINARY_COLLECTION_PAGE_LIMIT } from '../library/contract/collection-page-limits.ts';
 import type { PublicFigureView } from '../rating/index.ts';
 import type { RealmRankFigureProof } from '../rating/realm-rank.ts';
 import { routeOf } from '../route/route.ts';

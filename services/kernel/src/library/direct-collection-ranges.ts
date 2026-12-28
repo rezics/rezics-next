@@ -6,12 +6,12 @@ import { COLLECTION_CHANGE_SUFFIX_POINTS } from '../semantic/collection-changes.
 import { accessRoot } from './access-port.ts';
 import type { CollectionSourceLedger } from './collection-native-work.ts';
 import type { NativeCollectionMetadata } from './collection-source-native.ts';
-import {
-  ORDINARY_COLLECTION_PAGE_LIMIT,
-  type CollectionTitleIndex,
-  type OrderedCollectionReader,
-  type VisitorCollectionSource,
-  type WorkAllowance,
+import { ORDINARY_COLLECTION_PAGE_LIMIT } from './contract/collection-page-limits.ts';
+import type {
+  CollectionTitleIndex,
+  OrderedCollectionReader,
+  VisitorCollectionSource,
+  WorkAllowance,
 } from './contract/index.ts';
 import type { GuestCollection } from './direct-collection-guest.ts';
 import { collectionPoints } from './direct-collection-groups.ts';

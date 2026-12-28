@@ -11,8 +11,11 @@ import type { Access, Actor } from '../request/access.ts';
 import type { RawOrdinalCollectionPrefix, ReadRawOrdinalCollectionPrefix } from './collection-source-order.ts';
 import type { ScopeWorkContext } from './adapters/preparation-work.ts';
 import { isDeepStrictEqual } from 'node:util';
-import { CANONICAL_SOURCE_RAW_KEY_LIMIT, COLLECTION_SOURCE_WORK_GROUP_LIMIT } from './canonical-source-limits.ts';
-export { COLLECTION_SOURCE_DRIVER_COUNT } from './canonical-source-limits.ts';
+import {
+  CANONICAL_SOURCE_RAW_KEY_LIMIT,
+  COLLECTION_SOURCE_WORK_GROUP_LIMIT,
+} from './contract/collection-page-limits.ts';
+export { COLLECTION_SOURCE_DRIVER_COUNT } from './contract/collection-page-limits.ts';
 import {
   readCollectionSourceWorkState,
   readCollectionSourceWorkGroup,

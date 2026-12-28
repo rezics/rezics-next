@@ -1,13 +1,7 @@
-/** Stable Collection Source vocabulary. Pure types and numeric limits; no adapter or foreign imports. */
+/** Stable Collection Source vocabulary. Types and identity brands have no runtime dependencies. */
 
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from './work-dimensions.ts';
 import type { LibraryActor } from './actors.ts';
-
-export const CANONICAL_SOURCE_RAW_KEY_LIMIT = 100;
-export const COLLECTION_SOURCE_WORK_GROUP_LIMIT = 100;
-export const COLLECTION_SOURCE_DRIVER_COUNT = 6;
-export const ORDINARY_COLLECTION_PAGE_LIMIT = 100;
-export const ORDINARY_COLLECTION_PREFIX_ROUNDS = 3;
 
 /** Exact structural reference assignable from Semantic's IdentityBasis; no second brand or identity authority. */
 export type NativeIdentityBasis = Readonly<{ digest: string }>;

@@ -17,9 +17,9 @@ import { libraryIdentityLabelReferenceEncoding } from './identity-native-planner
 import nativeIdentitySeal from './identity-scope-effects-seal.sql';
 import ownerFactsSql from './collection-source-native-facts.sql';
 import labelOriginalsSql from './owner-index-native-label-originals.sql';
-import { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './canonical-source-limits.ts';
+import { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './contract/collection-page-limits.ts';
 import { OPERATIONAL_WORK_COST } from '../history/core/operational-work-budget.ts';
-export { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './canonical-source-limits.ts';
+export { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './contract/collection-page-limits.ts';
 
 export function CANONICAL_SOURCE_AXES() {
   return memoizedValue(CANONICAL_SOURCE_AXES, () => BOUND_AXES);
