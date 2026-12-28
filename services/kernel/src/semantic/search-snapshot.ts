@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
-import type { IndexedSubject } from '../search/source.ts';
+import type { IndexedSubject } from '../search/index.ts';
 import { withReadTransaction } from './read.ts';
 
 export type SubjectRow = {

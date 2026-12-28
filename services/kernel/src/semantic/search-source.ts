@@ -30,7 +30,7 @@ import {
 import { statementAgentIds, withoutErasedStatementAgents } from './search-statement-attribution.ts';
 import { withoutFencedEntries } from './fences.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
-import type { IndexedStatement, IndexedSubject, SubjectSnapshot, SubjectSource } from '../search/source.ts';
+import type { IndexedStatement, IndexedSubject, SubjectSnapshot, SubjectSource } from '../search/index.ts';
 import count from './search-source-count.sql';
 import readCurrentStatements from './search-source-current-statements.sql';
 import readFacts from './search-source-facts.sql';
