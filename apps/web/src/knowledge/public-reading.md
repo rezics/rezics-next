@@ -110,8 +110,9 @@ The comparison follows public order, then visits blocks found only in the previe
 An excerpt emphasizes the span from the first to the last change, which may include unchanged
 words. Use **Show more** for the full visible text of a long block.
 
-Matching visible text leaves formatting, spoilers, footnotes, images, link destinations and
-reference disclosures unchecked. **Close comparison** returns to the full preview.
+Matching visible text leaves formatting, spoilers, footnotes, images and ordinary link
+addresses unchecked. Review managed references separately below the text.
+**Close comparison** returns to the full preview.
 Inspect it before **Publish this exact version**, or cancel to edit. See the
 [flight correction](../../../../docs/research/product-visits/publishdiff.md) for a worked decision.
 
@@ -123,6 +124,29 @@ Hiding the page drops the pair. Returning requires fresh reads. An interrupted c
 access or a different selection clears the review. Use **Check for updates** before starting
 again. Session retirement ends the visit. Only the separate publish command can change the
 selection and the server rechecks its preconditions.
+
+### Review changed references
+
+The **References** section compares the two admitted lists even when the visible words
+match. Each page shows one affected reference. Read the bracketed numbers as the positions
+in each version. The review pairs references by their IDs within the source note. Replacing
+an ID produces a removal and an addition, even if the labels and targets look identical.
+
+Check the role, the block the reference is attached to and the disclosed target. A change to
+the cited revision, digest or passage matters even with identical link text. **Source details**
+shows the identifiers for that side. **Target unavailable** counts pairs with at least one
+withheld destination. A role or attachment can still change on such a pair. Even if both
+sides withhold the target, its identity stays unknown. The other side cannot supply a
+missing label or destination.
+
+Use **Back to preview** with the candidate number to focus that exact entry in the full preview.
+For an attached paragraph or heading, **Back to passage** takes you to its marker. A removed
+reference has no candidate entry. Use **Close comparison** or continue to another reference.
+Review the saved version again before confirming or cancel to edit.
+
+The [reference review](publication-references.tsx) uses only the already checked projections,
+at most 64 references per version. It makes no target requests. A stable live reference can
+lead to different content later. See [the peak flow correction](../../../../docs/research/product-visits/refchange.md).
 
 ## Find a reference across branches
 
