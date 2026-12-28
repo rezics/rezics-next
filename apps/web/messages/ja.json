@@ -20746,6 +20746,7 @@
   "thread_recovery_unknown": "このリクエストの結果は不明です。手元で執筆を続けられます。再試行では元のリクエストだけを送信します。結果が判明するまで、別の操作は送信できません。",
   "thread_recovery_working": "手元で執筆を続ける",
   "thread_related_questions": "「{subject}」についての質問を探す",
+  "thread_related_search_denied": "検索の権限が変更されました。ここで執筆を続けられます。",
   "thread_related_sections": "「{realm}」のすべてのセクションで、返信のある質問も対象になります。",
   "thread_related_browse_questions": "質問一覧を見る",
   "thread_related_browse": "この場所のすべての議論を検索",

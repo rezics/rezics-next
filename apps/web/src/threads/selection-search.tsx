@@ -195,7 +195,7 @@ function SearchWindow({
   if (denied)
     return (
       <>
-        <p role="alert">{m.discussion_reply_search_denied()}</p>
+        <p role="alert">{onResume ? m.thread_related_search_denied() : m.discussion_reply_search_denied()}</p>
         {resume}
       </>
     );

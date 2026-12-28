@@ -20746,6 +20746,7 @@
   "thread_recovery_unknown": "Das Ergebnis dieser Anfrage ist unbekannt. Du kannst lokal weiterschreiben. Ein erneuter Versuch sendet nur die ursprüngliche Anfrage; eine weitere Aktion bleibt gesperrt, bis das Ergebnis feststeht.",
   "thread_recovery_working": "Lokal weiterschreiben",
   "thread_related_questions": "Fragen zu „{subject}“ finden",
+  "thread_related_search_denied": "Der Zugriff auf die Suche hat sich geändert. Du kannst hier weiterschreiben.",
   "thread_related_sections": "Alle Bereiche von „{realm}“, auch Fragen mit Antworten.",
   "thread_related_browse_questions": "Fragen durchsuchen",
   "thread_related_browse": "Alle Diskussionen hier durchsuchen",
