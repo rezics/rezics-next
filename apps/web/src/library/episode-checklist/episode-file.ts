@@ -1,6 +1,8 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { parseCatalogueJson } from '@rezics/definitions/catalogue';
 import { CANONICAL_ID, type ChecklistRow } from './contract';
 
+export const episodeFileLimit = 500;
 const format = 'rezics-episode-marks';
 const maxBytes = 1024 * 1024;
 
@@ -43,7 +45,7 @@ function device(input: Record<string, unknown>, parent: string): EpisodeFile | '
     input.version !== 1 ||
     !Array.isArray(input.episodes) ||
     !input.episodes.length ||
-    input.episodes.length > 500
+    input.episodes.length > episodeFileLimit
   )
     return null;
   if (input.parent !== parent) return 'parent';
@@ -60,6 +62,16 @@ function device(input: Record<string, unknown>, parent: string): EpisodeFile | '
     )
       return null;
     entries.set(id, { id, marked, label: caption([ordinal, title, language]) });
+  }
+  // A different page of the same file can carry an identical title and number.
+  const peers = identityPeers(
+    [...entries.values()],
+    (item) => item.id,
+    (item) => [item.label],
+  );
+  for (const [id, group] of peers) {
+    const item = entries.get(id)!;
+    item.label = caption([item.label, shortenIdentifier(id, group)]);
   }
   return { source: 'device', entries };
 }

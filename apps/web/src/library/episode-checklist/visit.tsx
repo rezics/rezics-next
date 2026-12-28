@@ -25,6 +25,7 @@ import {
   type EpisodeSender,
 } from './commands';
 import { checklistSessionHref } from './navigation';
+import { EpisodeFileExport } from './file-export';
 import type { EpisodeFile } from './episode-file';
 import { EpisodeChecklistEditor, EpisodeChecklistReadout, EpisodeChecklistReview } from './editor';
 import { type EpisodeName, episodeNames, markedPage } from './episode-return';
@@ -111,6 +112,7 @@ export function EpisodeChecklistVisit({
   const [position, setPosition] = useState(firstPage);
   const [failed, setFailed] = useState<PageFailure | null>(null);
   const moving = useRef<Element | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [file, setFile] = useState<EpisodeFile | null>(null);
   const [clearing, setClearing] = useState(false);
   const [activity, setActivity] = useState<VisitActivity | null>(null);
@@ -206,6 +208,7 @@ export function EpisodeChecklistVisit({
       return replaced;
     });
     setFile(null);
+    setExporting(false);
     setClearing(false);
     commands.current = undefined;
     admittedFacts.current.clear();
@@ -232,10 +235,10 @@ export function EpisodeChecklistVisit({
   }, [visit.kind, binding?.sessionId, binding?.viewer, load, token, updateVisit]);
   const returnToFiles = useRef(false);
   useLayoutEffect(() => {
-    if (file || !returnToFiles.current) return;
+    if (exporting || file || !returnToFiles.current) return;
     returnToFiles.current = false;
     focusStatus(root.current, current, '[data-episode-files]');
-  }, [file]);
+  }, [file, exporting]);
   useLayoutEffect(() => {
     if (visit.kind === 'denied' || visit.kind === 'retired') setFile(null);
   }, [visit.kind]);
@@ -554,6 +557,31 @@ export function EpisodeChecklistVisit({
       </div>
     );
   }
+  if (exporting && load && visit.binding && visit.catalogue && visit.kind === 'ready') {
+    return (
+      <div ref={root}>
+        <EpisodeFileExport
+          load={load}
+          binding={visit.binding}
+          number={position.number}
+          start={
+            position.cursor
+              ? { cursor: position.cursor, ...(visit.catalogue.session ? { session: visit.catalogue.session } : {}) }
+              : {}
+          }
+          current={() => current() && visitRef.current === visit}
+          close={() => {
+            returnToFiles.current = true;
+            setExporting(false);
+          }}
+          blocked={(kind) => {
+            setExporting(false);
+            updateVisit({ ...preparingVisit(visit.binding), kind });
+          }}
+        />
+      </div>
+    );
+  }
   const pages =
     visit.catalogue &&
     load &&
@@ -641,6 +669,15 @@ export function EpisodeChecklistVisit({
           transfer={{
             file,
             facts: admittedFacts.current,
+            prepare:
+              load && visit.catalogue?.next && !failed
+                ? () => {
+                    if (!current() || activityRef.current || visitRef.current !== visit || checklistDirty(visit))
+                      return;
+                    if (saved) updateVisit({ ...visit, outcome: null });
+                    setExporting(true);
+                  }
+                : undefined,
             change: (next) => {
               if (!current() || activityRef.current || visitRef.current !== visit || checklistDirty(visit)) return;
               if (next && saved) updateVisit({ ...visit, outcome: null });

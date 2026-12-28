@@ -455,13 +455,20 @@ export const animeSubjects = [
   ...animeProfiles.concepts,
   ...concepts,
 ];
-for (const item of animeSubjects)
+// Extra direct members for the file review only. The last 4 shares a title with a page-one episode.
+export const animeFileExtras = ['First Light on the Steps', 'The Observatory Reopens', episodeTitles[3]!].map(
+  (title, index) =>
+    subject(animeId(230 + index), 'schema:Episode', title, [
+      animeStatement('schema:isPartOf', animeSeasons[0]!.id, position(index === 2 ? '4' : String(23 + index))),
+    ]),
+);
+for (const item of [...animeSubjects, ...animeFileExtras])
   item.relationCounts = Object.fromEntries(
     Object.entries(item.statements)
       .filter(([property]) => animeRelease.properties[property]!.datatype === 'wikibase-item')
       .map(([property, rows]) => [property, rows.length]),
   );
-export const animeSubjectMap = new Map(animeSubjects.map((item) => [item.id, item]));
+export const animeSubjectMap = new Map([...animeSubjects, ...animeFileExtras].map((item) => [item.id, item]));
 export const isAnimeShowcase = (id: string | undefined): id is string => id !== undefined && animeSubjectMap.has(id);
 
 export function animeSummary(id: string, locale = 'en'): LabelledSummary {
