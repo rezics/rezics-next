@@ -37,7 +37,8 @@ import {
   readDiscoveryScope,
   resolveDiscoveryOwnerAdapters,
 } from './discovery-owner-registry.ts';
-import { discoveryAliasMatches, discoveryCapabilityMatches } from './generations.ts';
+import { discoveryAliasMatches } from './generations.ts';
+import { discoveryCapabilityMatches } from './discovery-capability.ts';
 import { nativeDiscoveryRegistry, type DiscoveryTarget } from './account-discovery.ts';
 import { discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
 import type { GenerationPublicationJob, SearchGenerationPublication } from './generation-publication.ts';

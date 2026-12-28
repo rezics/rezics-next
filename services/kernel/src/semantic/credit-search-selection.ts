@@ -24,12 +24,9 @@ import {
   type WorkCut,
   type WorkHeader,
 } from './credit-search-cut.ts';
-import {
-  inSearchSnapshot,
-  readBookIndexCohortHeaders,
-  readPartition,
-  readSearchCanonicalGeneration,
-} from './search-source.ts';
+import { readPartition } from '../partition/partition.ts';
+import { inSearchSnapshot, readSearchCanonicalGeneration, type SubjectRow } from './search-snapshot.ts';
+import { readRelationHeadersOnSnapshot } from './search-relations.ts';
 import readPosition from './search-source-position.sql';
 import readSubjects from './search-source-subjects.sql';
 import rebuildSelection from './search-selected-rebuild.sql';
@@ -210,6 +207,45 @@ export async function confirmEmptyBookCredit(
   if (current.has_base_release) return true;
   // An immutable composed plan needs its existing native custody checks.
   return (await emptyCreditObservations(pool, partition, [id])).get(id) === native.observation;
+}
+
+export async function readBookIndexCohortHeaders(client: PoolClient, ids: readonly string[]) {
+  if (!ids.length || ids.length > BOOK_INDEX_COHORT_WIDTH) return;
+  const keys = ids.map((id) => {
+    const route = routeOf(id);
+    if (route === null) throw new TypeError('An index cohort requires a routed Book id');
+    return { id, route, home: partitionOf(route) };
+  });
+  if (new Set(keys.map(({ home }) => home)).size !== keys.length)
+    throw new TypeError('An index cohort requires distinct homes');
+  // The ordinary relation reader already observes the exact routed headers
+  // and owner epochs together. Index admission additionally requires active homes.
+  const observed = await readRelationHeadersOnSnapshot(
+    client,
+    keys,
+    keys.map(({ home }) => home),
+    'book-opening',
+  );
+  if (!observed) throw new Error('Missing Book index home observation');
+  const homes = new Map(
+    observed.owners
+      .filter(({ writeState }) => writeState === 'active')
+      .map((home) => [home.partitionNo, { ...home, position: BigInt(home.position) }]),
+  );
+  const admitted = keys.filter(({ home }) => homes.has(home));
+  if (admitted.length === 0) return;
+  const cuts = (observed.subjects as SubjectRow[])
+    .filter(
+      (row) =>
+        homes.has(partitionOf(row.route)) &&
+        row.type === 'schema:Book' &&
+        row.visibility === 'visible' &&
+        !row.redirect &&
+        row.selection_ready &&
+        row.current_revision !== null,
+    )
+    .map((work) => ({ work, epoch: homes.get(partitionOf(work.route))!.epoch, ready: true }));
+  return { keys: admitted, homes, cuts };
 }
 
 /** Recheck all admitted Books on one current native snapshot. */

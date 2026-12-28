@@ -4,7 +4,7 @@ import { useQueryClient, useSuspenseQuery, type QueryClient } from '@tanstack/re
 import { useLocation } from '@tanstack/react-router';
 import { Suspense } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { Toaster } from '@rezics/ui/shadcn/toast';
+import { Toaster } from '@rezics/ui/toaster';
 import { createStoryFetch } from '../../../../.storybook/cloudflare-workers';
 import { createRecordedKernelFetch } from '../../../kernel/fake';
 import { collectionStoryMembers } from '../../../kernel/fake/collection-stories';

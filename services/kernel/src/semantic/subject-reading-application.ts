@@ -89,7 +89,7 @@ import {
   readSummaryRepresentativeSlots,
   summaryKeys,
   type BookSummaryPublicationInputs,
-} from './book-summary-publication-inputs.ts';
+} from './book-summary-publication-basis.ts';
 import { currentReadSnapshot, withBookDetailObservation, withReadTransaction } from './read.ts';
 import { withBookSummaryListOpening } from './book-summary-list-opening.ts';
 import {
@@ -114,7 +114,7 @@ import {
   readsPrivateStatements,
   refreshStatementReaderAuthorization,
   statementAudience,
-} from './statement-disclosure.ts';
+} from './statement-reader.ts';
 import {
   currentRelationFacts,
   currentRelationKey,

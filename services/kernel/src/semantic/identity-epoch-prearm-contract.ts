@@ -21,6 +21,6 @@ export async function readIdentityPrearmTicket(
   pool: Pool,
   locator: IdentityPrearmTicketLocator,
 ): Promise<IdentityPrearmTicketData | null> {
-  const { readNativeIdentityPrearmTicket } = await import('./identity-epoch-prearm.ts');
+  const { readNativeIdentityPrearmTicket } = await import('./identity-epoch-prearm-directory.ts');
   return readNativeIdentityPrearmTicket(pool, locator);
 }

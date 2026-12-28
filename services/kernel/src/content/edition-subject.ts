@@ -5,7 +5,7 @@ import { chooseLabel } from '../semantic/language.ts';
 import { loadRelated } from '../semantic/related-subject-read.ts';
 import type { EditionSubjectIdentity } from './edition-model.ts';
 import type { ReadContext } from './model.ts';
-import { ContentNotFoundError } from './reads.ts';
+import { ContentNotFoundError } from './read-errors.ts';
 import type { Pool } from 'pg';
 import type { AuthoritativeTime } from '../command/command.ts';
 import type { Access, AccessContext, AccessCheck } from '../request/access.ts';

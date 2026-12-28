@@ -1,5 +1,6 @@
 import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
 import { planCopy } from '../library/reading-plan';
+import { ficEntryCopy } from '../library/fic/entry-copy';
 import { workingLabels } from '../knowledge/research/working-labels';
 import { pageFileCopy, pageFilename } from '../knowledge/first-page-file-copy';
 import { tableFileActions } from '../knowledge/table/file-actions';
@@ -174,6 +175,15 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
       next: productName('lists', locale) + ' · ' + planCopy[locale].importPlan,
       format: 'JSON',
       terms: 'rezics-reading-plan.json',
+    },
+    {
+      id: 'fic',
+      name: 'REZICS Fic',
+      path: productPaths.lists,
+      search: { view: 'fic', task: 'transfer' },
+      next: ficEntryCopy[locale].shelf + ' · ' + ficEntryCopy[locale].transfer,
+      format: 'JSON',
+      terms: 'Connect rezics-fic.json ' + ficEntryCopy[locale].terms,
     },
     {
       id: 'ending-guide',

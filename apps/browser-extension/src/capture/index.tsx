@@ -4,9 +4,13 @@ import { AccountEditor, AccountShelf, type OpenCopy } from './account-library';
 import { AccountDestination } from './account-transfer';
 import type { CaptureMode } from '@rezics/web-clipper';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowRight, BookOpen, Highlighter, PanelsTopLeft, Quote } from 'lucide-react';
+import { ArrowRight, BookOpen, Highlighter, Link2, PanelsTopLeft, Quote } from 'lucide-react';
 import type { Intent } from '../connect';
 import { useCapture } from './services';
+import type { FicTab } from './browser';
+import { readingLocale } from './reading-locale';
+import { FicTransfer } from './fic-transfer';
+import { ficLabels } from './fic-labels';
 import { Editor } from './editor';
 import { draft, type SavedClip } from './saved';
 import { Saved } from './list';
@@ -18,6 +22,7 @@ import './styles.css';
 type View = 'new' | 'saved' | 'subjects';
 type Props = {
   account?: Companion;
+  active?: boolean;
   webOrigin: string;
   libraryOnly?: boolean;
   initialAction?: CaptureMode | 'saved' | 'subjects';
@@ -31,10 +36,23 @@ const choices = [
   { mode: 'article', icon: BookOpen, label: 'Article', hint: 'Keep the text for offline reading.' },
   { mode: 'citation', icon: Quote, label: 'Citation only', hint: 'Keep the source details without the text.' },
   { mode: 'template', icon: PanelsTopLeft, label: 'Site template', hint: 'Choose which parts of a site to capture.' },
+  { mode: 'fic', icon: Link2, label: ficLabels.title, hint: ficLabels.hint },
+  { mode: 'template', icon: PanelsTopLeft, label: 'Site template', hint: 'Choose which parts of a site to capture.' },
 ] as const;
 
-export function Capture({ account, webOrigin, libraryOnly, initialAction, initialClip, request, onHandled }: Props) {
-  const { readPage } = useCapture();
+export function Capture({
+  active = true,
+  account,
+  webOrigin,
+  libraryOnly,
+  initialAction,
+  initialClip,
+  request,
+  onHandled,
+}: Props) {
+  const { readPage, readFicTab } = useCapture();
+  const [fic, reviewFic] = useState<Promise<FicTab>>();
+  const linkButton = useRef<HTMLButtonElement>(null);
   const [view, show] = useState<View>(
     libraryOnly ? 'saved' : initialAction === 'saved' || initialAction === 'subjects' ? initialAction : 'new',
   );
@@ -49,11 +67,12 @@ export function Capture({ account, webOrigin, libraryOnly, initialAction, initia
   const personal = !!owner && (shelf === undefined || shelf === owner);
   const own = selected?.copy.owner === owner ? selected : undefined;
   useLayoutEffect(() => {
+    if (!active || activeOwner.current !== owner) reviewFic(undefined);
     if (activeOwner.current !== owner) setShelf(undefined);
     activeOwner.current = owner;
     if (selected && !own) select(undefined);
     if (owner !== defaultOwner && defaultOwner) preferAccount(undefined);
-  }, [owner, selected, own, defaultOwner]);
+  }, [active, owner, selected, own, defaultOwner]);
   function openAccount(next: OpenCopy) {
     if (next.copy.owner !== activeOwner.current) return;
     open(undefined);
@@ -84,6 +103,7 @@ export function Capture({ account, webOrigin, libraryOnly, initialAction, initia
   // A context-menu request chooses the next action. It cannot replace an open draft or read the page.
   useEffect(() => {
     if (!request || current || own || busy) return;
+    reviewFic(undefined);
     show(request.action === 'saved' ? 'saved' : 'new');
     setReturnId(undefined);
     target(request.action === 'saved' ? undefined : request.tabId);
@@ -136,6 +156,7 @@ export function Capture({ account, webOrigin, libraryOnly, initialAction, initia
                     disabled={busy}
                     aria-pressed={view === id}
                     onClick={() => {
+                      reviewFic(undefined);
                       show(id);
                       setReturnId(undefined);
                       target(undefined);
@@ -177,7 +198,18 @@ export function Capture({ account, webOrigin, libraryOnly, initialAction, initia
                     )}
                   </div>
                 )}
-                {!template && (
+                {active && fic && (
+                  <FicTransfer
+                    initial={fic}
+                    webOrigin={webOrigin}
+                    close={() => {
+                      reviewFic(undefined);
+                      target(undefined);
+                      requestAnimationFrame(() => linkButton.current?.focus());
+                    }}
+                  />
+                )}
+                {!template && !fic && (
                   <>
                     <div>
                       <h1>Preview a clip</h1>
@@ -192,11 +224,19 @@ export function Capture({ account, webOrigin, libraryOnly, initialAction, initia
                         <div key={mode}>
                           <div className="listing">
                             <Button
+                              ref={mode === 'fic' ? linkButton : undefined}
+                              lang={mode === 'fic' ? readingLocale : undefined}
                               className="entry clip-action"
                               variant="ghost"
                               disabled={busy}
                               data-preferred={preferred === mode}
                               onClick={() => {
+                                if (mode === 'fic') {
+                                  prefer(undefined);
+                                  fail('');
+                                  reviewFic(readFicTab(tabId));
+                                  return;
+                                }
                                 prefer(mode);
                                 if (mode === 'template') {
                                   configure(true);
@@ -224,7 +264,7 @@ export function Capture({ account, webOrigin, libraryOnly, initialAction, initia
                     {busy && <p role="status">Reading page…</p>}
                   </>
                 )}
-                <small>Connect reads the active page only when you request it.</small>
+                {!fic && <small>Connect reads the active page only when you request it.</small>}
               </section>
 
               <section className="stack" hidden={view !== 'subjects'}>

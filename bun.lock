@@ -96,6 +96,7 @@
         "@rezics/account-sync": "workspace:*",
         "@rezics/conversation-export": "workspace:*",
         "@rezics/document": "workspace:*",
+        "@rezics/operations": "workspace:*",
         "@rezics/ui": "workspace:*",
         "@rezics/web-clipper": "workspace:*",
         "fflate": "0.8.4",
@@ -687,6 +688,9 @@
     },
     "packages/operations": {
       "name": "@rezics/operations",
+      "dependencies": {
+        "typebox": "1.4.13",
+      },
     },
     "packages/progress": {
       "name": "@rezics/progress",

@@ -1,4 +1,5 @@
 import { DiscussionActivitySchema, ReplyStatus } from './discussion-activity-schema.ts';
+import { FicAttachmentSchema } from '@rezics/operations/fic-post';
 import { InitialClassification } from './discussion-classification.ts';
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -29,7 +30,7 @@ import { AuthorConversationActivitySchema } from './author-item-context-schema.t
 import { AuthorContributionSelectionSchema } from './author-contribution-actions-schema.ts';
 import type { BoardView } from './model.ts';
 import type { FeedReviewContext } from './model.ts';
-import { FeedReviewContextSchema } from './feed-context-schema.ts';
+import { FeedAuthorSchema, FeedParentContextSchema, FeedReviewContextSchema } from './feed-context-schema.ts';
 import { ContributionAttributionSchema } from '../access/contribution-attribution.ts';
 import type { ItemView, PostEntry, ThreadView } from './reads.ts';
 import { RELATED_REPORT_CASE_LIMIT, type ReporterReportView, type ReportReadView, type ReportView } from './reports.ts';
@@ -39,8 +40,6 @@ import type { DocumentMediaPage } from './media-presentation.ts';
 import type { OwnDraftEntry } from './own-drafts.ts';
 import { RealmPresentationImageSchema } from './realm-presentation-image.ts';
 export { RealmPresentationImageSchema };
-import { FeedAuthorSchema } from './feed-contract.ts';
-import { FeedParentContextSchema } from './feed-context-schema.ts';
 import type { SubjectThreadCard, SubjectThreadCardEntry } from './subject-threads-cards.ts';
 import type { SubjectThreadEntry } from './subject-entry.ts';
 
@@ -664,6 +663,7 @@ export function ThreadInputSchema() {
   return memoizedValue(ThreadInputSchema, () =>
     t.Object(
       {
+        fic: t.Optional(FicAttachmentSchema),
         placeId: ContentIdSchema,
         publishingAs,
         kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
@@ -689,6 +689,7 @@ export function PostInputSchema() {
   return memoizedValue(PostInputSchema, () =>
     t.Object(
       {
+        fic: t.Optional(FicAttachmentSchema),
         publishingAs,
         visibility: t.Optional(t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')])),
         body: document(),
@@ -706,6 +707,7 @@ export function RevisionInputSchema() {
   return memoizedValue(RevisionInputSchema, () =>
     t.Object(
       {
+        fic: t.Optional(FicAttachmentSchema),
         title: t.Optional(t.String({ minLength: 1, maxLength: 1024 })),
         classification: t.Optional(InitialClassification),
         translation: t.Optional(

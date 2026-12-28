@@ -90,6 +90,7 @@ export const OWNED_PHASES = [
   'passage_bookmark_set',
   'passage_notebook_import',
   'collection_reading_choice',
+  'fic',
 ] as const;
 function childQueries(): {
   units: typeof units;
@@ -630,6 +631,15 @@ export async function purgeOwnedGraphPage(
           kind === 'collection_reading_choice'
         )
           hasMore = removed >= 100;
+        if (kind === 'fic') {
+          // Appended phases also own native sources. After the last Fic deletion,
+          // drain any account fence recreated since the fact-source-head phase.
+          if (removed) hasMore = true;
+          else {
+            removed = (await nativeFences.run(tx, args)).length;
+            hasMore = removed >= 98;
+          }
+        }
       }
       const value = { kind, removed, parent: null, retain: false, blocked: false, ...(hasMore ? { hasMore } : {}) };
       return {

@@ -18,7 +18,7 @@ import { requestLocale } from '../kernel/client';
 import { operationIsAdmitted } from '../kernel/exposure';
 import { assertPublicCacheReadAllowed } from '../security/page-cache';
 import { libraryFullQuery, readLibraryResult, StaleCursorError } from './reads';
-import { readSubjectLabelAssignments, type SubjectLabel } from './subject-labels.ts';
+import { readSubjectLabelAssignments, type SubjectLabel } from './subject-label-results';
 import {
   collectionCursor,
   collectionReadFailure,

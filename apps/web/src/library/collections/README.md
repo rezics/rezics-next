@@ -7,6 +7,12 @@ ordering, originating page and selected member together. Use the
 [comparison contract](collection-comparison/README.md) for paired inspection and
 [Collection editing](editor/README.md) for changing membership.
 
+## REZICS Fic
+
+Open [Fic](../fic/README.md) in Lists at `/collections?view=fic`. The shelf stores the reader's
+version and progress. A reader can also place an exact protected Post in a manual private
+Collection, with a separate audience check. Opening the Post still requires current access.
+
 ## Chapter plans
 
 The [reader walkthrough](../../../../../docs/products/personal/collections.md#pick-up-a-story-in-your-edition)

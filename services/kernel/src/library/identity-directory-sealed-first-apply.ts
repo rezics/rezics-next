@@ -10,7 +10,7 @@ import {
 } from '../semantic/identity-adapters/index.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
-import { readForeignLibraryRoleClosure } from '../semantic/identity-scoped-observations.ts';
+import { readForeignLibraryRoleClosure } from '../semantic/identity-scope-closure.ts';
 import roleReceipt from '../semantic/identity-scope-foreign-role-receipt.sql';
 import {
   identitySourceConsumerLibraryWork,

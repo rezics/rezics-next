@@ -1,11 +1,9 @@
 import type { Pool } from 'pg';
 import type { Access, Actor } from '../request/access.ts';
 import { readExactPublishedRules } from './reads.ts';
-import type { CommunityPresentation } from './community-presentation-model.ts';
+import { rulesKey, type RulesReference } from './community-presentation-model.ts';
 
-export type RulesReference = Readonly<{ postId: string; revisionId: string }>;
-export type PresentedRules = Extract<CommunityPresentation['rules'], { state: 'available' }>['value'];
-export const rulesKey = (ref: RulesReference, realmId: string) => `${realmId}/${ref.postId}/${ref.revisionId}`;
+export { rulesKey, type RulesReference, type PresentedRules } from './community-presentation-model.ts';
 
 /** No injected success proof: the existing Content native read formula owns every source check. */
 export async function prepareRealmRulesSelection(

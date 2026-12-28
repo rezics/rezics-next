@@ -14,7 +14,7 @@ import { CANONICAL_SOURCE_WORKFLOW } from '../../src/library/canonical-source-st
 import { readOwnerIndexWorkFrontier } from '../../src/library/owner-index.ts';
 import { nextOwnerPin } from '../../src/library/owner-index-metadata.ts';
 import { OWNER_INDEX_WORKFLOW } from '../../src/library/owner-index-work.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { libraryScopeSourceKey } from '../../src/semantic/identity-scoped-observations.ts';
 import { deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { testTokens } from '../support/test-kernel.ts';
@@ -153,6 +153,14 @@ test('default native worker removes private sessions/history, labels, archives, 
   expect((await retire()).status).toBe(200);
   expect((await f.request(as, 'GET', `/v1/progressSessions/${session.id}`)).status).toBe(404);
   const owner = [routeOf(as.accountId), as.accountId];
+  // Cross the three-parent erasure page, including the full cascade of 96 references.
+  const postIds = Array.from({ length: 32 }, () => newId(routeOf(as.accountId)!));
+  for (let i = 0; i < 4; i++)
+    await f.json(as, 'POST', '/v1/libraryFic', 201, {
+      label: 'My route ' + i,
+      note: 'Erase this reading',
+      postIds,
+    });
   const mal = await f.json(as, 'POST', '/v1/libraryImports/mal:preview', 200, {
     xml: '<myanimelist><anime><series_animedb_id>1</series_animedb_id><series_title>Private retained tags</series_title><my_tags>erase this evidence</my_tags></anime></myanimelist>',
   });
@@ -208,6 +216,8 @@ test('default native worker removes private sessions/history, labels, archives, 
     mappings: [{ source: 'erase consent', target: { name: 'Erased consent only' } }],
   });
   for (const table of [
+    'fic',
+    'fic_post',
     'list_import_mal',
     'bangumi_upload',
     'bangumi_upload_row',
@@ -244,6 +254,7 @@ test('default native worker removes private sessions/history, labels, archives, 
     ).rows,
   ).toEqual([{ journal_assessment_units: 17 }]);
   await deletePersona(f.options, as);
+  expect((await f.request(as, 'GET', '/v1/libraryFic')).status).toBe(401);
   expect((await retire()).status).toBe(401); // Terminal authority precedes the original receipt.
   expect((await f.request(as, 'POST', `/v1/progressSessions/${session.id}:reopen`, { revision: 3 })).status).toBe(401);
   expect((await f.request(as, 'GET', `/v1/progressSessions/${session.id}`)).status).toBe(401);
@@ -253,6 +264,8 @@ test('default native worker removes private sessions/history, labels, archives, 
   const results = await terminal(as.accountId);
   expect(results.reduce((sum, result) => sum + result.owned.removed, 0)).toBeGreaterThan(10);
   for (const table of [
+    'fic',
+    'fic_post',
     'list_import_mal',
     'vndb_import',
     'vndb_label_adoption',

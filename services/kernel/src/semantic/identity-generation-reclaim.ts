@@ -261,17 +261,4 @@ export async function hasIdentityGenerationToReclaim(pool: Pool, job: IdentityJo
   );
 }
 
-export const identityGenerationCapacitySql = `SELECT slot FROM semantic.identity_epoch_mapping_generation
-    WHERE partition_no=$1 AND job_id IS DISTINCT FROM $2::uuid ORDER BY slot LIMIT 1`;
-
-export async function assertIdentityGenerationCapacity(
-  tx: CommandTransaction,
-  home: number,
-  jobId: string | null = null,
-): Promise<void> {
-  if ((await tx.query(identityGenerationCapacitySql, [home, jobId])).rowCount)
-    throw new IdentityEpochStoreError(
-      'identity_epoch_unavailable',
-      'Prior native generation awaits minimizer and empty-range custody',
-    );
-}
+export { identityGenerationCapacitySql, assertIdentityGenerationCapacity } from './identity-epoch-guards.ts';

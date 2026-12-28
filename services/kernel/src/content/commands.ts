@@ -7,6 +7,8 @@ import {
 } from './command-errors.ts';
 import { prepareRealmDiscoverySource, type RealmDiscoveryBinding } from '../community/discovery-source.ts';
 import { appendDiscoveryStart } from './discovery.ts';
+import { ficTitle, type FicAttachment } from '@rezics/operations/fic-post';
+import { admitFicPost, ficSourceAvailable } from './fic-post.ts';
 import readDiscoveryBoard from './discovery-board.sql';
 import { createHash, createHmac } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -104,6 +106,7 @@ export type { ReviewVoteCitation } from './model.ts';
 
 export { DocumentTooLargeError, InvalidDocumentError } from './document.ts';
 export type ContentCommandDependencies = Readonly<{
+  tokens?: import('../tokens/seal.ts').KeyRing;
   pool: Pool;
   access: Access;
   routeKey: Uint8Array;
@@ -706,6 +709,7 @@ async function appendRevision(
   mediaIds: readonly string[],
   transactionId: string,
   time: AuthoritativeTime,
+  fic: FicAttachment | undefined,
   voteCitation: StoredReviewCitations = null,
   reviewTagIds: string[] = [],
   platformReviewTagIds: string[] = [],
@@ -729,6 +733,7 @@ async function appendRevision(
     platform_review_tag_ids: platformReviewTagIds,
     translations,
     translation_body: translation ? Buffer.from(JSON.stringify(translation)) : null,
+    fic: fic ?? null,
     transaction_id: transactionId,
     at: authoritativeTimeValue(time),
   });
@@ -1033,6 +1038,11 @@ export async function createThread(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
+    if (
+      publication?.fic &&
+      !(await ficSourceAvailable(dependencies, { actor, deadline: context.deadline }, publication.fic))
+    )
+      throw new InvalidDocumentError();
     if (body.poll !== undefined) {
       if (threadKind !== 'discussion' || body.visibility === 'draft') throw new InvalidDocumentError();
       poll = normalizeCommunityPoll(body.poll);
@@ -1065,6 +1075,21 @@ export async function createThread(
       // Validate the entire opening before inserting either member of the
       // deferred thread/post cycle. Keep validation after authorized replay.
       const validated = document(body.body, body.licence, body.subjectIds);
+      if (publication?.fic) {
+        if (
+          !realmId ||
+          isReview ||
+          publishingAs ||
+          body.title !== ficTitle ||
+          body.visibility !== 'published' ||
+          body.mediaIds.length ||
+          poll ||
+          selection ||
+          question
+        )
+          throw new InvalidDocumentError();
+        await admitFicPost(tx, authoritativeTimeValue(command.time), publication.fic, validated, realmId);
+      }
       if (publishingAs) requireUnattachedDocument(validated.snapshot);
       if (rules) {
         const realmRoute = route(rules.realmId);
@@ -1129,6 +1154,7 @@ export async function createThread(
         mediaIds,
         command.transactionId,
         command.time,
+        publication?.fic,
         citation,
         publication?.reviewTagIds,
         automaticTags,
@@ -1276,6 +1302,8 @@ export async function createPost(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
+    if (body.fic && !(await ficSourceAvailable(dependencies, { actor, deadline: context.deadline }, body.fic)))
+      throw new InvalidDocumentError();
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
       slow.assertAllowed(command.time);
       if (container.current.posts.some((row) => erasedRow(row))) throw new ContentNotFoundError();
@@ -1299,6 +1327,24 @@ export async function createPost(
         publishingAs || body.subjectIds === undefined ? firstPost.subject_ids : body.subjectIds,
       );
       if (publishingAs) requireUnattachedDocument(validated.snapshot);
+      if (body.fic) {
+        const parent = container.current.posts[0];
+        if (
+          !parent?.has_fic ||
+          !body.parentId ||
+          parent.post_id !== body.parentId ||
+          root.kind !== 'discussion' ||
+          publishingAs ||
+          visibility !== 'published' ||
+          mediaIds.length
+        )
+          throw new InvalidDocumentError();
+        await admitFicPost(tx, authoritativeTimeValue(command.time), body.fic, validated, container.placeId, {
+          threadId: body.threadId,
+          postId: body.parentId,
+          revisionId: parent.head_revision_id,
+        });
+      }
       await insertPost.run(tx, {
         route: r,
         thread_id: value.threadId,
@@ -1311,7 +1357,16 @@ export async function createPost(
         transaction_id: command.transactionId,
         at: authoritativeTimeValue(command.time),
       });
-      await appendRevision(tx, value, validated, root.board_id, mediaIds, command.transactionId, command.time);
+      await appendRevision(
+        tx,
+        value,
+        validated,
+        root.board_id,
+        mediaIds,
+        command.transactionId,
+        command.time,
+        body.fic,
+      );
       inserted.set(tx, command.transactionId);
       await initializeResourceGrants(tx, entries[0]!);
       if (mediaIds.length)
@@ -1507,6 +1562,8 @@ async function writePostRevision(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
+    if (revision.fic && !(await ficSourceAvailable(dependencies, { actor, deadline: context.deadline }, revision.fic)))
+      throw new InvalidDocumentError();
     await requireReviewTags({ ...dependencies, actor, deadline: context.deadline }, revision.reviewTagIds);
     const citations = proposedReviewCitations(revision);
     await requireReviewQuestions(dependencies, author, citations, context.deadline);
@@ -1608,6 +1665,28 @@ async function writePostRevision(
         revisedSubjectIdsInput,
       );
       const priorLanguages = previous.translations as PostLanguages | null;
+      if (previous.has_fic || revision.fic) {
+        if (
+          !previous.has_fic ||
+          !revision.fic ||
+          !expectedRevisionId ||
+          revision.translation ||
+          mediaIds.length ||
+          revision.title !== undefined ||
+          revision.classification ||
+          visibility !== 'published'
+        )
+          throw new InvalidDocumentError();
+        await admitFicPost(
+          tx,
+          authoritativeTimeValue(command.time),
+          revision.fic,
+          validated,
+          container.placeId,
+          undefined,
+          { threadId: body.threadId, postId: body.itemId, revisionId: expectedRevisionId },
+        );
+      }
       let translations = reviseOriginal(priorLanguages, value.revisionId, validated.snapshot);
       let translation: PostTranslation | undefined;
       if (revision.translation !== undefined) {
@@ -1667,6 +1746,7 @@ async function writePostRevision(
         mediaIds,
         command.transactionId,
         command.time,
+        revision.fic,
         currentCitation,
         revision.reviewTagIds ?? storedSubjectIds(previous.review_tag_ids),
         translation ? storedSubjectIds(previous.platform_review_tag_ids) : automaticTags,

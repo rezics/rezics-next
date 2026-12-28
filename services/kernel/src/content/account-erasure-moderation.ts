@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import readOperation from './account-erasure-operation.sql';
 import projectAppeal from './project-appeal.sql';
-import { partyPartition, partyRoute } from './party-locator.ts';
+import { partyPartition, partyRoute } from './party-partition.ts';
 import { noteAccountErasureFound, recordAccountErasureStatementExpiry } from './account-erasure-progress.ts';
 import statementPage from './account-erasure-statements-page.sql';
 import statementAfterPage from './account-erasure-statements-after-page.sql';

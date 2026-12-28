@@ -77,12 +77,9 @@ import {
 } from './public-runtime.ts';
 import { createDiscoveryKindDirectory, type DiscoveryKindDirectoryRead } from './discovery-kind-directory.ts';
 import { createPublicPreparationStore } from './public-preparation-store.ts';
-import {
-  discoveryAliasMatches,
-  discoveryConsumer,
-  DiscoveryProducerCoverageError,
-  assertDiscoveryCapabilityBinding,
-} from './generations.ts';
+import { discoveryAliasMatches, discoveryConsumer } from './generations.ts';
+import { DiscoveryProducerCoverageError } from './discovery-errors.ts';
+import { assertDiscoveryCapabilityBinding } from './discovery-capability.ts';
 import { discoveryIndexName } from './indices.ts';
 import { readDiscoveryRecoveryFreshness } from './recovery-freshness.ts';
 import { recoveryCut } from './recovery-cut.ts';
