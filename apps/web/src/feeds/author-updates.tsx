@@ -20,6 +20,7 @@ import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { firstPosition, targetPosition, type Position } from './reading';
 import { operations, Retry, useUpdateRead } from './update-read';
+import { ChooseWriters } from './choose-writers';
 import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';
 import { ArchiveStar } from './issue-star';
 import { ReadingQueue, type QueueStart, type QueueVisit } from './reading-queue';
@@ -29,7 +30,8 @@ import type { Issue } from './next-issue';
 type Subscription = NonNullable<SidebarSettings['authorUpdates']>[number];
 type Order = 'newest' | 'oldest';
 type Visit = { key: string; owner: string; accountId: string; order: Order; position: Position };
-const returns = new WeakMap<AnyRouter, Visit | InboxVisit | QueueVisit>();
+type Group = { subscriptions: string; ids: string[] };
+const returns = new WeakMap<AnyRouter, Visit | InboxVisit | (QueueVisit & { group: Group })>();
 
 // A Channel can open an exact preview without putting this account selection in a shared URL.
 const previews = new WeakMap<AnyRouter, { visit: string; accountId: string; session: object }>();
@@ -103,6 +105,7 @@ export function AuthorUpdates() {
     return last?.owner === owner && last.key === router.history.location.state.__TSR_key ? last : undefined;
   });
   const [queueStart, setQueueStart] = useState<QueueStart>({ filter: 'unread' });
+  const [group, setGroup] = useState<Group | undefined>(() => (resume && 'queue' in resume ? resume.group : undefined));
   const inboxVisit = resume && 'inbox' in resume ? resume : undefined;
   const [position, move] = useState<InboxPosition>(() => inboxVisit?.inbox ?? { offset: 0, scans: {} });
   const [selected, select] = useState(() => {
@@ -129,6 +132,8 @@ export function AuthorUpdates() {
   }, [busy, subscriptions.length, position]);
 
   const ids = subscriptions.map((row) => row.accountId);
+  const signature = JSON.stringify(ids);
+  const chosen = group?.subscriptions === signature ? group.ids : ids;
   const queue = selected === 'queue' && subscriptions.length > 0 && !handle;
   if (selected && selected !== 'queue' && !ids.includes(selected)) ids.push(selected);
   const directory = useUpdateRead(ids, ids.length > 0, async (options) => {
@@ -162,6 +167,7 @@ export function AuthorUpdates() {
     if (handle) void preview.refetch();
   });
   function switchTo(id: string) {
+    setGroup(undefined);
     if (resume && 'queue' in resume) returns.delete(router);
     setQueueStart({ filter: 'unread' });
     setInput('');
@@ -170,17 +176,34 @@ export function AuthorUpdates() {
     setFinding(false);
     select(id === 'inbox' ? undefined : id);
   }
-  async function subscribe(next: Subscription | null) {
-    const target = next?.accountId ?? accountId;
-    const existing = subscriptions.some((item) => item.accountId === target);
-    if (!!next === existing || !target || !save || busy || !origin.current(0)) return false;
-    const authorUpdates = next ? [...subscriptions, next] : subscriptions.filter((item) => item.accountId !== target);
+  async function saveAuthors(authorUpdates: Subscription[]) {
+    if (!save || busy || !origin.current(0)) return false;
     const updated = { ...settings, authorUpdates };
     if (!isSidebarSettings(updated)) {
       toast.add({ title: m.feeds_topic_space() });
       return false;
     }
-    if (!(await save(updated)) || !origin.current(0)) return false;
+    return (await save(updated)) && origin.current(0);
+  }
+  async function startGroup(picked: string[]) {
+    if (busy || !origin.current(0)) return false;
+    const existing = subscriptions.map((row) => row.accountId);
+    const additions = picked.filter((id) => !existing.includes(id)).map((accountId) => ({ accountId }));
+    const next = [...subscriptions, ...additions];
+    if (additions.length && !(await saveAuthors(next))) return false;
+    const all = next.map((row) => row.accountId);
+    switchTo('queue');
+    setGroup({ subscriptions: JSON.stringify(all), ids: all.filter((id) => picked.includes(id)) });
+    move({ offset: 0, scans: {} });
+    restore.current = true;
+    return true;
+  }
+  async function subscribe(next: Subscription | null) {
+    const target = next?.accountId ?? accountId;
+    const existing = subscriptions.some((item) => item.accountId === target);
+    if (!!next === existing || !target || !save || busy || !origin.current(0)) return false;
+    const authorUpdates = next ? [...subscriptions, next] : subscriptions.filter((item) => item.accountId !== target);
+    if (!(await saveAuthors(authorUpdates))) return false;
     setHandle('');
     move({ offset: 0, scans: {} });
     setInput('');
@@ -214,6 +237,21 @@ export function AuthorUpdates() {
               if (!id) return;
               switchTo(id);
             }}
+          />
+        )}
+        {save && (
+          <ChooseWriters
+            key={JSON.stringify([owner, signature])}
+            busy={busy}
+            subscribed={subscriptions.map((row) => row.accountId)}
+            authors={
+              directory.isError || directory.isFetching
+                ? []
+                : subscriptions.flatMap(
+                    ({ accountId }) => directory.data?.find((writer) => writer.id === accountId) ?? [],
+                  )
+            }
+            start={startGroup}
           />
         )}
         {(saved || inbox) && (
@@ -291,12 +329,17 @@ export function AuthorUpdates() {
           <p role="status">{m.candidate_loading()}</p>
         ) : queue ? (
           <ReadingQueue
-            key={JSON.stringify([owner, ids, directory.data.map((author) => author.id)])}
+            key={JSON.stringify([owner, ids, chosen, directory.data.map((author) => author.id)])}
             owner={owner}
-            ids={ids}
+            ids={chosen}
+            allAuthors={chosen.length < ids.length ? () => switchTo('queue') : undefined}
             authors={directory.data}
-            resume={resume && 'queue' in resume && returns.get(router) === resume ? resume : undefined}
-            remember={(visit) => returns.set(router, visit)}
+            resume={
+              resume && 'queue' in resume && resume.group.subscriptions === signature && returns.get(router) === resume
+                ? resume
+                : undefined
+            }
+            remember={(visit) => returns.set(router, { ...visit, group: { subscriptions: signature, ids: chosen } })}
             initial={queueStart}
             refresh={(start) => {
               returns.delete(router);

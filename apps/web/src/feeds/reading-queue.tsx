@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
-import { RefreshCw } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, RefreshCw, X } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
@@ -12,22 +12,27 @@ import { IssueFind, matchTitle, type IssueQuery } from './issue-find';
 import { placeLimit, type PassagePlace } from './issue-passage';
 import { MarksUnavailable } from './issue-marks';
 import { QueueRows } from './queue-rows';
-import { issueQueue, type QueueFilter } from './issue-queue';
+import { issueQueue, issueRef, reopenIssue, type IssueRef, type QueueFilter, type QueueRow } from './issue-queue';
 import { firstPosition, targetPosition, type Position } from './reading';
 import { Retry, useUpdateRead } from './update-read';
 
 const scanLimit = 3;
+const pickLimit = 8;
+type Sequence = { sources: string; items: IssueRef[]; index: number; playing: boolean; origin?: string };
 type Scan = { step: number; handle: string } | 'stopped';
 type Place = { position: Position; filter: QueueFilter };
 type Search = { query: IssueQuery; from: Place; sources: string };
-export type QueueStart = { filter: QueueFilter; search?: Search };
-type Queue = QueueStart & { position: Position };
+type Selection = { filter: QueueFilter; search?: Search };
+export type QueueStart = Selection & { sequence?: Sequence };
+type Queue = Selection & { position: Position };
 export type QueueVisit = {
   key: string;
   owner: string;
   accountId: 'queue';
   sources: string;
   queue: Queue;
+  sequence: Sequence;
+  opened: IssueRef | undefined;
   places: PassagePlace[];
 };
 type Props = {
@@ -37,17 +42,26 @@ type Props = {
   resume: QueueVisit | undefined;
   remember: (visit: QueueVisit) => void;
   initial: QueueStart;
+  allAuthors: (() => void) | undefined;
   refresh: (start: QueueStart) => void;
 };
 
-export function ReadingQueue({ ids, authors, owner, resume, remember, initial, refresh }: Props) {
+export function ReadingQueue({ ids, authors, owner, resume, remember, initial, refresh, allAuthors }: Props) {
   const router = useRouter();
   // An unavailable writer remains a subscription. Recover the same query and recheck admission on Back.
   const sources = JSON.stringify(ids);
+  const returned = resume?.sources === sources ? resume : undefined;
+  const [sequence, updateSequence] = useState<Sequence>(
+    () =>
+      returned?.sequence ??
+      (initial.sequence?.sources === sources ? initial.sequence : { sources, items: [], index: 0, playing: false }),
+  );
+  const [opened, setOpened] = useState(returned?.opened);
+  const active = sequence.playing ? sequence.items[sequence.index] : undefined;
   const [queue, show] = useState<Queue>(() => {
     if (resume?.sources === sources) return resume.queue;
     return initial.search?.sources === sources
-      ? { ...initial, position: firstPosition() }
+      ? { filter: initial.filter, search: initial.search, position: firstPosition() }
       : { filter: initial.filter, position: firstPosition() };
   });
   const places = useRef<PassagePlace[]>(resume?.sources === sources ? resume.places : []);
@@ -57,9 +71,33 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   const { position, filter, search } = queue;
   const applied = search?.query;
   const scoped = applied?.author ? ids.filter((id) => id === applied.author) : ids;
-  const restart = () => refresh(search ? { filter, search } : { filter });
+  const restart = () => refresh({ filter, ...(search && { search }), sequence });
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef(false);
+  const jump = useRef<string | undefined>(undefined);
+  function play(index: number, items = sequence.items) {
+    moving.current = true;
+    const playing = index >= 0 && items.length > 0;
+    jump.current = playing ? undefined : (opened?.key ?? sequence.origin);
+    updateSequence({
+      ...sequence,
+      items,
+      playing,
+      index: Math.max(0, Math.min(index < 0 ? sequence.index : index, items.length - 1)),
+    });
+  }
+  const picks = {
+    items: sequence.items,
+    full: sequence.items.length >= pickLimit,
+    toggle: (item: QueueRow) => {
+      const picked = sequence.items.findIndex((ref) => ref.key === item.key);
+      if (picked < 0 && sequence.items.length >= pickLimit) return;
+      const items =
+        picked < 0 ? [...sequence.items, issueRef(item)] : sequence.items.filter((ref) => ref.key !== item.key);
+      const index = picked >= 0 && picked < sequence.index ? sequence.index - 1 : sequence.index;
+      updateSequence({ ...sequence, items, index: Math.max(0, Math.min(index, items.length - 1)), origin: item.key });
+    },
+  };
   const [scan, setScan] = useState<Scan>();
   const stopped = scan === 'stopped';
   const running = stopped ? undefined : scan;
@@ -67,13 +105,24 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   // Leave the in-flight query on Stop so its signal is aborted. Keep the
   // interrupted position as the target for an explicit single-page retry.
   const query = useUpdateRead(
-    ['queue', sources, position.cursor, filter, applied, stopped],
+    ['queue', sources, position.cursor, filter, applied, stopped, active, opened],
     !stopped,
     async (options) => {
       const { loadAuthorUpdates, updateAuthors } = await import('./actions');
       options.signal.throwIfAborted();
       const directory = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
       const available = new Set(directory.map((author) => author.id));
+      function reopen(ref: IssueRef) {
+        return reopenIssue(ref, async (accountId, selection) => {
+          options.signal.throwIfAborted();
+          if (!available.has(accountId) || !ids.includes(accountId)) return null;
+          return loadAuthorUpdates({
+            ...options,
+            data: { ...options.data, accountId, selection, search: { titleOnly: true } },
+          });
+        });
+      }
+      if (active) return { directory, current: await reopen(active) };
       // Native cursors keep a slot per subscription even if its author disappears.
       // Starred uses a single sequence across the currently available writers.
       const writers = filter === 'starred' ? scoped.filter((id) => available.has(id)) : scoped;
@@ -102,7 +151,13 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           return { ...result, items: result.items.map((item) => ({ ...item, matches: title(item.title) })) };
         },
       );
-      return { page, directory };
+      // The opener may have left Unread, Changed or a phrase match. Never insert it in the filtered page.
+      const outside =
+        opened &&
+        scoped.includes(opened.accountId) &&
+        (page === 'expired' || !page.rows.some((row) => row.key === opened.key));
+      const previous = outside ? await reopen(opened) : undefined;
+      return { page, directory, previous, outside };
     },
   );
   const data = query.isError || query.isFetching || query.isPaused ? undefined : query.data;
@@ -123,6 +178,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
 
   function move(next: Queue) {
     setScan(undefined);
+    setOpened(undefined);
     moving.current = true;
     show(next);
   }
@@ -133,12 +189,21 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     else void query.refetch();
   }
 
-  function open(event: MouseEvent<HTMLAnchorElement>, href: string) {
+  function open(event: MouseEvent<HTMLAnchorElement>, item: QueueRow) {
     const key = router.history.location.state.__TSR_key;
     if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, owner)) return;
-    remember({ key, owner, accountId: 'queue', sources, queue, places: places.current });
+    remember({
+      key,
+      owner,
+      accountId: 'queue',
+      sources,
+      queue,
+      sequence,
+      opened: issueRef(item),
+      places: places.current,
+    });
     event.preventDefault();
-    void router.navigate({ href });
+    void router.navigate({ href: item.href });
   }
 
   // Reuse the normal page read and its admission checks at each step.
@@ -172,6 +237,14 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     if (!moving.current) return;
     moving.current = false;
     if (document.activeElement !== document.body && !list.contains(document.activeElement)) return;
+    const anchor = jump.current;
+    jump.current = undefined;
+    const target = anchor && list.querySelector<HTMLElement>('[data-history-return-key="' + anchor + '"]');
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center' });
+      return;
+    }
     (
       list.querySelector<HTMLElement>('ol a, [role=alert] button, [role=status] button, [role=status][tabindex]') ??
       list
@@ -181,6 +254,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     list.scrollIntoView({ block: 'start' });
   }, [
     queue,
+    active,
     owner,
     running,
     stopped,
@@ -192,8 +266,83 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     router,
   ]);
 
+  if (active)
+    return (
+      <div className="min-w-0 scroll-mt-20" ref={root} tabIndex={-1} data-history-return-heading>
+        <Button variant="ghost" className="ui-control" onClick={() => play(-1)}>
+          <ArrowLeft aria-hidden className="rtl:rotate-180" /> {m.feeds_queue_return()}
+        </Button>
+        <div className="flex items-center justify-between gap-2 py-3">
+          <h2 className="text-lg font-semibold" aria-live="polite">
+            {m.feeds_lettersdesk_title()} · {sequence.index + 1} / {sequence.items.length}
+          </h2>
+          <Button
+            variant="outline"
+            className="ui-control"
+            onClick={() =>
+              play(
+                sequence.index,
+                sequence.items.filter((ref) => ref.key !== active.key),
+              )
+            }
+          >
+            <X aria-hidden /> {m.library_remove()}
+          </Button>
+        </div>
+        {query.isPaused ? (
+          <p role="status">{m.feeds_issuefind_offline()}</p>
+        ) : busy ? (
+          <p role="status">{m.candidate_loading()}</p>
+        ) : data?.current ? (
+          <QueueRows
+            key={JSON.stringify([active.key, query.dataUpdatedAt])}
+            search={undefined}
+            rememberPlace={rememberPlace}
+            retryPage={retryPage}
+            filter="all"
+            preview
+            rows={[data.current]}
+            handles={handles}
+            open={open}
+          />
+        ) : (
+          <Retry
+            retry={retryPage}
+            message={query.error instanceof MarksUnavailable ? m.feeds_queue_blocked() : m.feeds_unavailable()}
+          />
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+          <Button
+            variant="outline"
+            className="ui-control"
+            disabled={sequence.index === 0}
+            onClick={() => play(sequence.index - 1)}
+          >
+            <ChevronLeft className="rtl:rotate-180" aria-hidden /> {m.search_window_previous()}
+          </Button>
+          {sequence.index + 1 < sequence.items.length ? (
+            <Button className="ui-control" onClick={() => play(sequence.index + 1)}>
+              {m.search_window_next()} <ChevronRight className="rtl:rotate-180" aria-hidden />
+            </Button>
+          ) : (
+            <Button className="ui-control" onClick={() => play(-1)}>
+              {m.feeds_queue_return()}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+
   return (
     <div className="min-w-0 scroll-mt-20" ref={root} tabIndex={-1} data-history-return-heading>
+      {allAuthors && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+          <span className="min-w-0 flex-1 basis-32 wrap-anywhere">{ids.map(authorName).join(' · ')}</span>
+          <Button variant="link" className="ui-control" onClick={allAuthors}>
+            {m.feeds_issuefind_all()}
+          </Button>
+        </div>
+      )}
       <ToggleGroup
         aria-label={m.feeds_queue_title()}
         variant="outline"
@@ -263,6 +412,28 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           <RefreshCw aria-hidden />
         </Button>
       </div>
+      {data?.outside && !running && (
+        <section className="mb-4">
+          <h2 className="mb-1 text-sm font-semibold">{m.feeds_lettersdesk_outside()}</h2>
+          {data.previous ? (
+            <QueueRows
+              key={JSON.stringify([data.previous.key, query.dataUpdatedAt])}
+              search={undefined}
+              rememberPlace={rememberPlace}
+              retryPage={retryPage}
+              picks={picks}
+              filter="all"
+              preview
+              rows={[data.previous]}
+              alongside={expired ? undefined : result?.rows}
+              handles={handles}
+              open={open}
+            />
+          ) : (
+            <Retry retry={retryPage} />
+          )}
+        </section>
+      )}
       {running ? (
         <div className="flex flex-wrap items-center gap-3 py-2">
           <span role="status">
@@ -330,6 +501,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
                   data-history-return-heading
                   onClick={() => {
                     moving.current = true;
+                    setOpened(undefined);
                     setScan({ step: 1, handle: writer });
                     show({ ...queue, position: targetPosition(position, next, 'next') });
                   }}
@@ -365,6 +537,9 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
                 retryPage={retryPage}
                 filter={filter}
                 rows={result.rows}
+                alongside={data?.previous ? [data.previous] : undefined}
+                picks={picks}
+                opened={opened?.key}
                 handles={handles}
                 open={open}
               />
@@ -381,6 +556,16 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
             />
           </>
         )
+      )}
+      {!!sequence.items.length && (
+        <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t bg-background py-2">
+          <Button className="ui-control" disabled={!!scan} onClick={() => play(sequence.index)}>
+            <ListOrdered aria-hidden /> {m.feeds_lettersdesk_title()} ({sequence.items.length}/{pickLimit})
+          </Button>
+          <span role="status" className="min-w-0 flex-1 basis-40 text-sm text-muted-foreground">
+            {m.feeds_lettersdesk_session()}
+          </span>
+        </div>
       )}
     </div>
   );

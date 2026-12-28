@@ -1,7 +1,7 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Check, ListChecks, Star, Undo2 } from 'lucide-react';
+import { Check, ListChecks, ListPlus, ListCheck, Star, Undo2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -10,7 +10,7 @@ import { IssueContext, usePassageStep } from './issue-context';
 import type { IssueQuery } from './issue-find';
 import { compareVersion, setIssuesRead, versionMark } from './issue-marks';
 import type { PassagePlace } from './issue-passage';
-import type { QueueFilter, QueueRow } from './issue-queue';
+import type { IssueRef, QueueFilter, QueueRow } from './issue-queue';
 import { IssueStar } from './issue-star';
 import { setIssueStar } from './issue-stars';
 import { operations, Retry } from './update-read';
@@ -22,10 +22,26 @@ type Props = {
   retryPage: () => void;
   rows: QueueRow[];
   handles: Map<string, string>;
-  open: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
+  picks?: { items: IssueRef[]; full: boolean; toggle: (item: QueueRow) => void };
+  opened?: string | undefined;
+  preview?: boolean;
+  alongside?: QueueRow[] | undefined;
+  open: (event: MouseEvent<HTMLAnchorElement>, item: QueueRow) => void;
 };
 
-export function QueueRows({ rows, handles, open, filter, search, rememberPlace, retryPage }: Props) {
+export function QueueRows({
+  rows,
+  handles,
+  open,
+  filter,
+  search,
+  rememberPlace,
+  retryPage,
+  picks,
+  opened,
+  preview,
+  alongside,
+}: Props) {
   const origin = useReaderCurrentOrigin('queue-page', operations);
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
   const [items, setItems] = useState(rows);
@@ -42,7 +58,7 @@ export function QueueRows({ rows, handles, open, filter, search, rememberPlace, 
   }, [step.failed]);
   const pending = saving || !!step.active;
   const peers = identityPeers(
-    items,
+    alongside ? [...items, ...alongside] : items,
     (item) => item.threadId,
     (item) => [item.title, handles.get(item.accountId), date.format(new Date(item.at))],
   );
@@ -120,17 +136,29 @@ export function QueueRows({ rows, handles, open, filter, search, rememberPlace, 
             onClick={() => {
               setFailed(undefined);
               focus.current = selected ? 'cancel' : 'start';
-              select(selected ? undefined : unread.filter((item) => !item.starred).map((item) => item.key));
+              select(
+                selected
+                  ? undefined
+                  : unread
+                      .filter((item) => !item.starred && !picks?.items.some((ref) => ref.key === item.key))
+                      .map((item) => item.key),
+              );
             }}
           >
             {!selected && <ListChecks aria-hidden />}
             {selected ? m.action_cancel() : m.feeds_queue_select()}
           </Button>
-          {selected && <span className="text-sm text-muted-foreground">{m.feeds_queue_except()}</span>}
+          {selected && (
+            <span className="text-sm text-muted-foreground">
+              {picks?.items.length ? m.feeds_lettersdesk_except() : m.feeds_queue_except()}
+            </span>
+          )}
         </div>
       )}
       <ol className="divide-y border-y" ref={list}>
         {items.map((item) => {
+          const picked = (picks?.items.findIndex((ref) => ref.key === item.key) ?? -1) + 1;
+          const pickLabel = picked ? m.feeds_lettersdesk_remove() : m.feeds_lettersdesk_add();
           const read = item.mark !== undefined;
           const version = compareVersion(item);
           const changed = version === 'changed';
@@ -147,6 +175,12 @@ export function QueueRows({ rows, handles, open, filter, search, rememberPlace, 
               <span className="text-sm font-normal text-muted-foreground">
                 <bdi>{handles.get(item.accountId)}</bdi> ·{' '}
                 <time dateTime={item.at}>{date.format(new Date(item.at))}</time>
+                {(preview || filter === 'all' || filter === 'starred') && (
+                  <span className={read ? undefined : 'font-semibold text-foreground'}>
+                    {' '}
+                    · {read ? m.feeds_queue_read() : m.feeds_queue_unread()}
+                  </span>
+                )}
                 {reference && (
                   <>
                     {' '}
@@ -158,6 +192,9 @@ export function QueueRows({ rows, handles, open, filter, search, rememberPlace, 
           );
           return (
             <li key={item.key} className="min-w-0 py-2 wrap-anywhere">
+              {opened === item.key && (
+                <p className="mb-1 text-sm font-medium text-primary">{m.feeds_lettersdesk_opened()}</p>
+              )}
               {selected ? (
                 <label className="flex min-h-11 items-center gap-3">
                   <Checkbox
@@ -168,47 +205,65 @@ export function QueueRows({ rows, handles, open, filter, search, rememberPlace, 
                     }
                   />
                   <span className="grid min-w-0 flex-1 gap-1">{title}</span>
+                  {picked > 0 && <ListCheck className="size-4" aria-label={m.feeds_lettersdesk_title()} />}
                   {item.starred && <Star className="size-4" fill="currentColor" aria-label={m.feeds_queue_starred()} />}
                   {read && <span className="text-sm">{m.feeds_queue_read()}</span>}
                 </label>
               ) : (
-                <div className="flex min-w-0 items-center gap-1">
-                  <h2 className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
+                  <h2 className="min-w-0 flex-1 basis-48">
                     <a
                       className="group grid min-h-11 w-fit scroll-m-20 gap-1"
                       href={item.href}
                       data-history-return-key={item.key}
-                      onClick={(event) => open(event, item.href)}
+                      onClick={(event) => open(event, item)}
                     >
                       {title}
                     </a>
                   </h2>
-                  <IssueStar
-                    title={label}
-                    pending={pending}
-                    starred={item.starred}
-                    change={() => void apply([item.key], { item, starred: !item.starred })}
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="ui-control max-w-[35%] whitespace-normal"
-                    disabled={pending}
-                    focusableWhenDisabled
-                    aria-label={action + ' · ' + label}
-                    title={action}
-                    onClick={() => void apply([item.key], { read: !read })}
-                  >
-                    {read ? (
-                      <Undo2 className="hidden sm:block" aria-hidden />
-                    ) : (
-                      <Check className="hidden sm:block" aria-hidden />
+                  <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+                    {picks && (
+                      <Button
+                        className="ui-touch-target"
+                        size="sm"
+                        variant={picked ? 'secondary' : 'ghost'}
+                        disabled={pending || (!picked && picks.full)}
+                        title={pickLabel}
+                        aria-label={pickLabel + ' · ' + label}
+                        aria-pressed={!!picked}
+                        onClick={() => picks.toggle(item)}
+                      >
+                        {picked ? <ListCheck aria-hidden /> : <ListPlus aria-hidden />}
+                        {m.feeds_lettersdesk_title()} {picked || ''}
+                      </Button>
                     )}
-                    {action}
-                  </Button>
+                    <IssueStar
+                      title={label}
+                      pending={pending}
+                      starred={item.starred}
+                      change={() => void apply([item.key], { item, starred: !item.starred })}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ui-control max-w-full whitespace-normal"
+                      disabled={pending}
+                      focusableWhenDisabled
+                      aria-label={action + ' · ' + label}
+                      title={action}
+                      onClick={() => void apply([item.key], { read: !read })}
+                    >
+                      {read ? (
+                        <Undo2 className="hidden sm:block" aria-hidden />
+                      ) : (
+                        <Check className="hidden sm:block" aria-hidden />
+                      )}
+                      {action}
+                    </Button>
+                  </div>
                 </div>
               )}
-              {(search?.phrase || filter === 'changed') && (
+              {(preview || search?.phrase || filter === 'changed') && (
                 <IssueContext
                   item={item}
                   label={label}

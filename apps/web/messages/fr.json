@@ -21953,5 +21953,18 @@
   "rating_visibility": "Visibilité de la note",
   "rating_keep_visibility": "Conserver la visibilité actuelle (privée pour les nouvelles notes)",
   "rating_public_loading": "Chargement des notes publiques…",
-  "rating_public_unavailable": "Les notes publiques sont indisponibles."
+  "rating_public_unavailable": "Les notes publiques sont indisponibles.",
+  "feeds_lettersdesk_choose": "Choisir des auteurs",
+  "feeds_lettersdesk_hint": "Choisissez les auteurs de cette file. Les nouveaux abonnements resteront dans les actualités des auteurs. Aucun changement pour vos suivis ni vos e-mails.",
+  "feeds_lettersdesk_subscribed": "Vos abonnements",
+  "feeds_lettersdesk_empty": "Aucun autre auteur suivi sur cette page.",
+  "feeds_lettersdesk_subscribe": "S’abonner à {count} et lire",
+  "feeds_lettersdesk_begin": "Ouvrir la file ({count})",
+  "feeds_lettersdesk_title": "À suivre",
+  "feeds_lettersdesk_add": "Ajouter à « À suivre »",
+  "feeds_lettersdesk_remove": "Retirer de « À suivre »",
+  "feeds_lettersdesk_session": "Dans l’ordre de sélection pour cette file. Changer d’auteurs ou recharger la page vide la liste.",
+  "feeds_lettersdesk_except": "Les favoris et les billets « À suivre » sont décochés par défaut. Seuls les billets cochés seront marqués comme lus.",
+  "feeds_lettersdesk_outside": "Dernière ouverture · Hors de ces résultats",
+  "feeds_lettersdesk_opened": "Dernière ouverture"
 }

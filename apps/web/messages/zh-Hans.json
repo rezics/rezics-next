@@ -21953,5 +21953,18 @@
   "rating_visibility": "评分可见范围",
   "rating_keep_visibility": "保留当前可见范围（新评分默认为私密）",
   "rating_public_loading": "正在加载公开评分…",
-  "rating_public_unavailable": "无法查看公开评分。"
+  "rating_public_unavailable": "无法查看公开评分。",
+  "feeds_lettersdesk_choose": "选择作者",
+  "feeds_lettersdesk_hint": "选择这次想读的作者。新订阅会保留在作者动态中，不影响关注或邮件设置。",
+  "feeds_lettersdesk_subscribed": "我的订阅",
+  "feeds_lettersdesk_empty": "本页没有其他已关注的作者。",
+  "feeds_lettersdesk_subscribe": "订阅 {count} 位并阅读",
+  "feeds_lettersdesk_begin": "打开队列（{count}）",
+  "feeds_lettersdesk_title": "接着读",
+  "feeds_lettersdesk_add": "加入接着读",
+  "feeds_lettersdesk_remove": "从接着读移除",
+  "feeds_lettersdesk_session": "仅限本次队列，按选择顺序排列。切换作者或重新加载页面会清空列表。",
+  "feeds_lettersdesk_except": "星标和接着读中的帖子默认不勾选。只有勾选的帖子会标为已读。",
+  "feeds_lettersdesk_outside": "上次打开 · 不在当前结果中",
+  "feeds_lettersdesk_opened": "上次打开"
 }

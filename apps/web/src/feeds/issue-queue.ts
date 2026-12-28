@@ -11,6 +11,10 @@ type Read = (
 ) => ReturnType<typeof loadAuthorUpdates>;
 type Row = Issue & { accountId: string; key: string };
 export type QueueRow = Row & { mark: ReadMark; starred: boolean };
+export type IssueRef = Pick<QueueRow, 'accountId' | 'threadId' | 'key'>;
+export function issueRef({ accountId, threadId, key }: QueueRow): IssueRef {
+  return { accountId, threadId, key };
+}
 export type QueueFilter = 'all' | 'unread' | 'read' | 'changed' | 'starred';
 type Point = { cursor: string | null; after?: string; recent: string[] };
 type Start = Point | 'unavailable' | null;
@@ -134,44 +138,60 @@ export function issueQueue(
 async function starredIssues(reader: string, authors: string[], cursor: string | undefined, read: Read) {
   return withMarks(async (db) => {
     const { items, next } = await savedReferences(db, reader, authors, cursor);
-    const unavailable = new Set<string>();
-    const found = new Map<string, Row>();
-    const sources = [...new Set(items.map((item) => item.accountId))];
-    async function resolve(accountId: string) {
-      try {
-        const latest = await read(accountId, { order: 'newest', cursor: null });
-        if (!latest || latest === 'expired') {
-          unavailable.add(accountId);
-          return;
-        }
-        for (const ref of items) {
-          if (ref.accountId !== accountId) continue;
-          try {
-            let issue = latest.items.find((item) => item.threadId === ref.threadId);
-            if (!issue) {
-              const exact = await read(accountId, { threadId: ref.threadId });
-              if (exact && exact !== 'expired') issue = exact.items[0];
-            }
-            if (issue && issue.threadId === ref.threadId) found.set(ref.key, { ...issue, accountId, key: ref.key });
-            else unavailable.add(accountId);
-          } catch {
-            unavailable.add(accountId);
-          }
-        }
-      } catch {
-        unavailable.add(accountId);
-      }
-    }
-    for (let i = 0; i < sources.length; i += 2) await Promise.all(sources.slice(i, i + 2).map(resolve));
-    const rows = items.flatMap((ref) => found.get(ref.key) ?? []).filter((row) => row.matches);
+    const { rows, unavailable } = await resolveReferences(items, read);
     const marks = await readMarks(
       db,
       rows.map((row) => row.key),
     );
     return {
       rows: rows.map((row, i) => ({ ...row, mark: marks[i], starred: true })),
-      unavailable: [...unavailable],
+      unavailable,
       next,
     };
   });
+}
+
+export async function reopenIssue(ref: IssueRef, read: Read): Promise<QueueRow | undefined> {
+  const { rows } = await resolveReferences([ref], read);
+  const row = rows[0];
+  if (!row) return;
+  return withMarks(async (db) => {
+    const [mark] = await readMarks(db, [row.key]);
+    const [starred] = await readStars(db, [row.key]);
+    return { ...row, mark, starred: starred! };
+  });
+}
+
+async function resolveReferences(items: IssueRef[], read: Read) {
+  const unavailable = new Set<string>();
+  const found = new Map<string, Row>();
+  const sources = [...new Set(items.map((item) => item.accountId))];
+  async function resolve(accountId: string) {
+    try {
+      const latest = await read(accountId, { order: 'newest', cursor: null });
+      if (!latest || latest === 'expired') {
+        unavailable.add(accountId);
+        return;
+      }
+      for (const ref of items) {
+        if (ref.accountId !== accountId) continue;
+        try {
+          let issue = latest.items.find((item) => item.threadId === ref.threadId);
+          if (!issue) {
+            const exact = await read(accountId, { threadId: ref.threadId });
+            if (exact && exact !== 'expired') issue = exact.items[0];
+          }
+          if (issue && issue.threadId === ref.threadId) found.set(ref.key, { ...issue, accountId, key: ref.key });
+          else unavailable.add(accountId);
+        } catch {
+          unavailable.add(accountId);
+        }
+      }
+    } catch {
+      unavailable.add(accountId);
+    }
+  }
+  for (let i = 0; i < sources.length; i += 2) await Promise.all(sources.slice(i, i + 2).map(resolve));
+  const rows = items.flatMap((ref) => found.get(ref.key) ?? []).filter((row) => row.matches);
+  return { rows, unavailable: [...unavailable] };
 }

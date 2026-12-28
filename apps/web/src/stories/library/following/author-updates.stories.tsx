@@ -183,6 +183,7 @@ function prepare(
   queue = false,
   long = false,
   search: boolean | 'headlines' | 'passages' | 'correction' | 'morning' | 'moved' | 'gazette' = false,
+  desk = false,
 ) {
   const harbour = search ? logs.map((row, i) => (i === 1 ? { ...row, title: rows[3]!.title } : row)) : logs;
   const gazette = search === 'gazette';
@@ -299,16 +300,14 @@ function prepare(
           next: null,
           follows:
             query.get('accountKind') === 'actor'
-              ? [
-                  {
-                    state: 'following',
-                    targetType: 'subject',
-                    targetId: id(5),
-                    target: communityAuthor,
-                    reason: 'explicit',
-                    updatedAt: rows[0]!.createdAt,
-                  },
-                ]
+              ? (desk ? [writers[4]!, writers[0]!, writers[2]!] : [communityAuthor]).map((target, index) => ({
+                  state: 'following',
+                  targetType: 'subject',
+                  targetId: index ? id(1200 + index) : id(5),
+                  target,
+                  reason: 'explicit',
+                  updatedAt: rows[0]!.createdAt,
+                }))
               : [],
         });
       }
@@ -475,6 +474,17 @@ export const RiverGazette: StoryObj<typeof meta> = {
       accountId={owner}
       path="/feeds"
       prepareFixture={() => prepare(false, false, true, false, 'gazette')}
+    />
+  ),
+};
+
+export const LettersDesk: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path="/feeds/updates"
+      prepareFixture={() => prepare(true, false, true, true, false, true)}
     />
   ),
 };
