@@ -13,7 +13,7 @@ import type { OrganizationDraft } from './memo-organization';
 import type { MemoOperations } from './memo-workspace';
 import {
   importBody,
-  sourceLine,
+  copyTexts,
   importFailure,
   previewMemoImport,
   type ImportIssue,
@@ -23,10 +23,11 @@ import {
 import { memoPortableLimit } from './memo-portable-format';
 
 type Result = 'review' | 'saved' | 'rejected' | 'unavailable' | 'limit' | 'uncertain';
-export type ImportOptions = { source: boolean; organization: boolean; dates: boolean; links: boolean };
+export type ImportOptions = { source: boolean; organization: boolean; dates: boolean; links: boolean; titles: boolean };
 type Edit = { draft: OrganizationDraft; organization: MemoOrganization | null };
 type Copy = {
   links?: boolean;
+  titles?: boolean;
   source: boolean;
   organization?: MemoOrganization | null;
   originalCapturedAt?: string;
@@ -64,7 +65,7 @@ const empty = (): State => ({
   recorded: new Map(),
   edits: new Map(),
   results: new Map(),
-  options: { source: false, organization: false, dates: false, links: false },
+  options: { source: false, organization: false, dates: false, links: false, titles: true },
 });
 type Access = Pick<MemoOperations, 'current' | 'can' | 'read' | 'prepare' | 'write'>;
 type Retry = { row: ImportRow; intent: MemoIntent };
@@ -113,7 +114,7 @@ export class MemoImportVisit {
     if (!files.length || this.value.review || this.job || !this.active()) return;
     const job = new AbortController();
     this.job = job;
-    const sourceFile = files.length === 1 && /\.(zip|html)$/i.test(files[0]!.name) ? files[0] : undefined;
+    const sourceFile = files.length === 1 ? files[0] : undefined;
     this.publish({ working: 'reading', progress: undefined });
     try {
       const review = await previewMemoImport(files, job.signal, (read, total) => {
@@ -121,7 +122,10 @@ export class MemoImportVisit {
       });
       if (this.owns(job)) {
         this.value = empty();
-        this.publish({ review, ...(sourceFile && { sourceFile }) });
+        this.publish({
+          review,
+          ...(sourceFile && (review.browser || review.flomo || /\.zip$/i.test(sourceFile.name)) && { sourceFile }),
+        });
       }
     } catch (error) {
       if (this.owns(job)) this.publish({ issue: importFailure(error), working: undefined });
@@ -242,7 +246,7 @@ export class MemoImportVisit {
           detail.memoId === expected.memoId &&
           detail.versionId === expected.versionId &&
           detail.revisionId === expected.revisionId &&
-          (!prior || text === original || text === original + '\n' + sourceLine(row))
+          (!prior || copyTexts(row, original).includes(text))
             ? 'same'
             : 'changed';
       }
@@ -368,6 +372,7 @@ export class MemoImportVisit {
     const completed = saved.get(row.number);
     if (completed) return completed.copy;
     const copy: Copy = { source: options.source };
+    if (row.browser?.title) copy.titles = options.titles;
     if (row.links) copy.links = options.links;
     if (options.dates && row.created) copy.originalCapturedAt = new Date(row.created).toISOString();
     if (options.organization && row.organization) {
@@ -432,10 +437,10 @@ export class MemoImportVisit {
       this.publish({ current: row.number });
       let intent = previous?.intent;
       if (!intent) {
-        const { source, organization, originalCapturedAt, links } = this.copy(row);
+        const { source, organization, originalCapturedAt, links, titles } = this.copy(row);
         let body;
         try {
-          body = importBody(row, source, links);
+          body = importBody(row, source, links, titles);
         } catch {
           this.finish(row, 'limit');
           continue;
