@@ -118,6 +118,7 @@ function StartPost({ realmId, ...visit }: Visit & { realmId?: string | undefined
 
 type CardProps = {
   postId: string;
+  versionId: string;
   viewer: string;
   canon?: FicPoint | undefined;
   isCurrent: () => boolean;
@@ -177,6 +178,7 @@ export function CurrentCard({ entry, ...props }: CardProps & { entry: Entry }) {
     'group ui-control block max-w-full py-1 text-start text-sm whitespace-normal underline-offset-4 wrap-anywhere';
   return props.onOpen ? (
     <button
+      data-fic-return={post.postId + '/' + props.versionId}
       className={style}
       type="button"
       onClick={() => {

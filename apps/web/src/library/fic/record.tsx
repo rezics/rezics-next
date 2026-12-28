@@ -206,6 +206,7 @@ function Links({ item, viewer }: { item: FicItem; viewer: string }) {
         {ids.slice(0, count).map((postId) => (
           <li className="space-y-1 py-2" key={postId}>
             <FicCardStatus
+              versionId={item.id}
               viewer={viewer}
               postId={postId}
               canon={item.canon}

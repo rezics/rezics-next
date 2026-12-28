@@ -146,6 +146,7 @@ export function SavedRecommendations({ viewer, active }: { viewer: string; activ
                 <li key={item.id + postId} className="min-w-0 py-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                     <button
+                      data-fic-return={item.id + '/' + postId}
                       type="button"
                       className="ui-control min-w-0 text-start text-base font-medium hover:underline"
                       onClick={() => open(item)}
@@ -160,6 +161,7 @@ export function SavedRecommendations({ viewer, active }: { viewer: string; activ
                   </div>
                   {card ? (
                     <CurrentCard
+                      versionId={item.id}
                       viewer={viewer}
                       entry={card}
                       canon={item.canon}

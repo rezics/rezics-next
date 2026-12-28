@@ -1,5 +1,5 @@
 import type { Locale } from '../../../paraglide/runtime.js';
-import { ficAddress } from '../address';
+import { ficAddress, ficQuery } from '../address';
 
 export type FicOrigin = { subject: string } | { character: string };
 
@@ -18,11 +18,6 @@ export const discoveryNames: Record<Locale, { find: string; year: string }> = {
 export function ficEntry(locale: Locale): string;
 export function ficEntry(locale: Locale, origin: FicOrigin): string | undefined;
 export function ficEntry(locale: Locale, origin?: FicOrigin) {
-  const params = new URLSearchParams({ view: 'fic' });
-  if (origin) {
-    if (!ficAddress({ view: 'fic', ...origin })) return;
-    if ('subject' in origin) params.set('subject', origin.subject);
-    else params.set('character', origin.character);
-  }
-  return '/' + locale + '/collections?' + params;
+  if (origin && !ficAddress({ view: 'fic', ...origin })) return;
+  return '/' + locale + '/collections?' + ficQuery(origin ?? {});
 }

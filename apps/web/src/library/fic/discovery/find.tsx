@@ -22,6 +22,7 @@ import { Status } from './status';
 
 type Props = {
   locale: Locale;
+  visible?: boolean;
   shelf: FicShelf;
   origin?: FicOrigin | undefined;
   onOpen: (item: FicItem) => void;
@@ -93,6 +94,7 @@ function Hits({
             <li key={item.id} className="min-w-0 py-2">
               <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <button
+                  data-fic-return={item.id}
                   type="button"
                   className="ui-touch-target inline-flex min-w-0 items-center text-start text-base font-semibold text-destination hover:underline"
                   onClick={() => open(item)}
@@ -151,7 +153,7 @@ export function FicDiscovery(props: Props) {
   return <SearchShelf key={JSON.stringify(props.origin)} {...props} />;
 }
 
-function SearchShelf({ locale, origin, shelf, onAdd, onOpen }: Props) {
+function SearchShelf({ locale, origin, shelf, onAdd, onOpen, visible }: Props) {
   const t = discoveryLabels(locale);
   const [text, setText] = useState('');
   const [filter, setFilter] = useState(() => initialFilter(origin));
@@ -175,7 +177,7 @@ function SearchShelf({ locale, origin, shelf, onAdd, onOpen }: Props) {
     }),
     [cursor, filter],
   );
-  const scan = useScan(shelf, request);
+  const scan = useScan(shelf, request, visible);
   const results = scan.pass?.status === 'done' ? scan.pass : undefined;
   const rows = results?.value ?? [];
   const peers = identityPeers(

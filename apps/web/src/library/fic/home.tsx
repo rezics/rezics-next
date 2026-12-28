@@ -70,6 +70,7 @@ function Current({ item }: { item: FicItem }) {
       <div className="space-y-1">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
           <button
+            data-fic-return={item.id}
             type="button"
             className="ui-control min-w-0 text-start text-xl font-semibold tracking-tight wrap-anywhere hover:underline sm:text-2xl"
             onClick={() => open(item)}
@@ -111,7 +112,7 @@ export function TodayPage({ add, ask, all }: { all: () => void } & Start) {
   const locale = getLocale();
   const text = ficCopy[locale];
   const copy = readCopy[locale];
-  const scan = useScan(shelf, todayRequest);
+  const scan = useScan(shelf, todayRequest, active);
   const pass = scan.pass;
   if (pass?.status === 'done' && !pass.scanned) return <Empty add={add} ask={ask} />;
   const group = pass?.value;
@@ -189,6 +190,7 @@ function Rows({ items, cards, primary }: { items: FicItem[]; cards?: Map<string,
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                     <button
+                      data-fic-return={item.id}
                       type="button"
                       className="min-w-0 text-start text-base font-medium wrap-anywhere after:absolute after:inset-0 hover:underline"
                       onClick={() => open(item)}
@@ -212,6 +214,7 @@ function Rows({ items, cards, primary }: { items: FicItem[]; cards?: Map<string,
               postIds?.map((postId) => (
                 <div key={postId} className="min-w-0 pt-1">
                   <FicCardStatus
+                    versionId={item.id}
                     viewer={viewer}
                     postId={postId}
                     canon={item.canon}
@@ -251,7 +254,7 @@ export function ShelfPage({ add, transfer, saved }: { add: () => void; transfer:
     }),
     [cursor, filter, visit],
   );
-  const scan = useScan(shelf, filter === 'groups' ? undefined : request);
+  const scan = useScan(shelf, filter === 'groups' ? undefined : request, active);
   const page = scan.pass;
   return (
     <>

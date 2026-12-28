@@ -1,5 +1,6 @@
 import type { DocumentSnapshot } from '@rezics/document';
 import { getLocale, type Locale } from '../../../paraglide/runtime.js';
+import { ficQuery } from '../address';
 
 const open = {
   en: 'Open in Fic',
@@ -13,10 +14,7 @@ const open = {
 } satisfies Record<Locale, string>;
 
 export function ficHref(locale: Locale, postId?: string, realmId?: string) {
-  const search = new URLSearchParams({ view: 'fic' });
-  if (postId) search.set('post', postId);
-  else if (realmId) search.set('realm', realmId);
-  return '/' + locale + '/collections?' + search;
+  return '/' + locale + '/collections?' + ficQuery(postId ? { post: postId } : realmId ? { realm: realmId } : {});
 }
 
 /** A presentation hint only. Neither the marker nor the link carries read authority. */

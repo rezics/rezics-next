@@ -20,7 +20,7 @@ type Pass<T> = {
 };
 
 // No whole-shelf cache. A cursor advances only after the page and its contribution are accepted together.
-export function useScan<T>(shelf: FicShelf, request: Request<T> | undefined) {
+export function useScan<T>(shelf: FicShelf, request: Request<T> | undefined, visible = true) {
   const [progress, setProgress] = useState<Pass<T>>();
   const active = useRef(0);
   useEffect(() => {
@@ -28,11 +28,17 @@ export function useScan<T>(shelf: FicShelf, request: Request<T> | undefined) {
       setProgress(undefined);
       return;
     }
-    void run({ shelf, request, value: request.initial, scanned: 0, cursor: request.first, status: 'running' });
+    // An open version can retire and replace the shelf. Never scan the hidden page in the background.
+    if (!visible) return;
+    if (progress?.request === request && progress.shelf === shelf) {
+      if (progress.status === 'running') void run(progress);
+    } else {
+      void run({ shelf, request, value: request.initial, scanned: 0, cursor: request.first, status: 'running' });
+    }
     return () => {
       active.current++;
     };
-  }, [shelf, request]);
+  }, [shelf, request, visible]);
 
   async function run(start: Pass<T>) {
     const token = ++active.current;

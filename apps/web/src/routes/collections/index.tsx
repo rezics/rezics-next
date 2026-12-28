@@ -47,7 +47,8 @@ function validateCollectionSearch(search: Record<string, unknown>): CollectionRo
 }
 
 export const Route = createFileRoute('/collections/')({
-  staticData: { publicCache: true },
+  // Keep the Lists frame while the current reader changes a selector. Fic retires the previous Post itself.
+  staticData: { publicCache: true, readingWindowSearch: /^(post|realm|character|subject|task)$/ },
   validateSearch: validateCollectionSearch,
   loaderDeps: ({ search }) => search,
   loader: ({ deps, context }) => {
@@ -65,7 +66,7 @@ export const Route = createFileRoute('/collections/')({
         : productHead('lists', pageHeadContext(match.pathname), { description: m.collection_discovery_intro() }),
   component: () => {
     const search = Route.useSearch();
-    if (search.view === 'fic') return <FicPage start={search} />;
+    if (search.view === 'fic') return <FicPage />;
     return search.view === 'plan' ? <ReadingPlanPage /> : <Directory />;
   },
 });

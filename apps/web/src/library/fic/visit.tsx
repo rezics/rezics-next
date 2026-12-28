@@ -17,6 +17,7 @@ export const FicVisit = createContext<{
   savedShelf: () => void;
   active: boolean;
   version?: string | undefined;
+  rememberVersion: (id: string) => void;
   refresh: () => void;
 } | null>(null);
 

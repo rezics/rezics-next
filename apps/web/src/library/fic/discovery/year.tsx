@@ -23,7 +23,7 @@ import { addYearPage, shareCounts, startYear, yearText, type Recap, type ShareCo
 import { useScan } from './scan';
 import { Status } from './status';
 
-type Props = { locale: Locale; shelf: FicShelf; onOpen: (item: FicItem) => void };
+type Props = { locale: Locale; shelf: FicShelf; onOpen: (item: FicItem) => void; visible?: boolean };
 
 function Counts({ t, year, shelf }: { t: Labels; year: Recap; shelf: FicShelf }) {
   const [selected, setSelected] = useState<ShareCount[]>(['finishes']);
@@ -199,11 +199,11 @@ function Report({ t, year, shelf, onOpen }: { t: Labels; year: Recap; shelf: Fic
 function requestFor(year: string) {
   return { initial: startYear(year), reduce: addYearPage };
 }
-export function FicYear({ locale, shelf, onOpen }: Props) {
+export function FicYear({ locale, shelf, onOpen, visible }: Props) {
   const t = discoveryLabels(locale);
   const [year, setYear] = useState(() => todayLocal().slice(0, 4));
   const [request, setRequest] = useState<ReturnType<typeof requestFor>>();
-  const scan = useScan(shelf, request);
+  const scan = useScan(shelf, request, visible);
   const selected = scan.pass?.status === 'done' ? scan.pass.value : undefined;
   return (
     <section className="@container/year min-w-0 space-y-4 text-sm wrap-anywhere">

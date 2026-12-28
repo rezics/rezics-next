@@ -1,5 +1,6 @@
 import type { FicDraft, FicItem } from '@rezics/operations/fic';
 import { Button } from '@rezics/ui/shadcn/button';
+import { useLocation } from '@tanstack/react-router';
 import { ArrowLeft, LockKeyhole, Monitor } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useOperationAdmission } from '../../kernel/exposure';
@@ -8,7 +9,7 @@ import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
 import { useCollectionCurrentAdmission } from '../collections/reader/collection-current-admission';
 import { accountShelf } from './account';
-import type { FicStart } from './address';
+import { ficAddress, type FicStart } from './address';
 import { FicCommunity } from './community';
 import { ficCopy } from './copy';
 import { deviceShelf } from './device';
@@ -24,7 +25,9 @@ import type { FicShelf } from './shelf';
 import { FicAuthorControls } from './source-notice';
 import { control, FicVisit } from './visit';
 
-export function FicPage({ start }: { start: FicStart }) {
+export function FicPage() {
+  // The shell can retain its last resolved match. Retire the old disclosure as soon as the address changes.
+  const start = ficAddress(useLocation({ select: (location) => location.search as Record<string, unknown> }));
   const session = useSession();
   const viewer = session.state === 'signed-in' ? session.subject : null;
   const admission = useCollectionCurrentAdmission('fic-' + JSON.stringify(start));
@@ -36,6 +39,7 @@ export function FicPage({ start }: { start: FicStart }) {
     [viewer, admission.episode, version],
   );
   const ready = (session.state === 'signed-out' || !!viewer) && shelf.isCurrent();
+  if (!start) return null;
   const failed =
     session.state === 'unavailable' ||
     (session.state === 'signed-in' &&
@@ -45,7 +49,7 @@ export function FicPage({ start }: { start: FicStart }) {
       {!ready && <PageHeading>REZICS Fic</PageHeading>}
       {ready ? (
         <Visit
-          key={JSON.stringify([viewer, admission.owner])}
+          key={JSON.stringify([viewer, locale])}
           start={start}
           shelf={shelf}
           viewer={viewer ?? null}
@@ -81,11 +85,12 @@ function Visit({
   const text = ficCopy[locale];
   const menu = ficEntryCopy[locale];
   const copy = readCopy[locale];
+  const { entry, section, select, panel, present, base, panelTop, close, savedShelf, saved, version, rememberVersion } =
+    useFicPanels(start);
   const origin = useMemo(
-    () => (start.subject ? { subject: start.subject } : start.character ? { character: start.character } : undefined),
-    [start.subject, start.character],
+    () => (entry.subject ? { subject: entry.subject } : entry.character ? { character: entry.character } : undefined),
+    [entry.subject, entry.character],
   );
-  const { section, select, panel, present, base, panelTop, close, savedShelf, saved } = useFicPanels(start);
   const open = (item: FicItem) => present({ kind: 'item', id: item.id });
   const add = (seed: Partial<FicDraft> = {}) => present({ kind: 'new', seed });
   const openPost = (id: string, version: string) => present({ kind: 'post', id, version });
@@ -99,7 +104,8 @@ function Visit({
         refresh,
         savedShelf,
         active: !panel,
-        version: panel?.kind === 'post' ? panel.version : undefined,
+        version,
+        rememberVersion,
       }}
     >
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -127,10 +133,12 @@ function Visit({
         ))}
       </nav>
       <div ref={base} tabIndex={-1} hidden={!!panel} className="min-w-0 scroll-mt-20 space-y-5 focus:outline-none">
-        {section === 'find' && <FicDiscovery locale={locale} shelf={shelf} origin={origin} onOpen={open} onAdd={add} />}
-        {section === 'year' && <FicYear locale={locale} shelf={shelf} onOpen={open} />}
+        {section === 'find' && (
+          <FicDiscovery locale={locale} shelf={shelf} origin={origin} visible={!panel} onOpen={open} onAdd={add} />
+        )}
+        {section === 'year' && <FicYear locale={locale} shelf={shelf} visible={!panel} onOpen={open} />}
         {section === 'friends' && !panel && (
-          <FicCommunity viewer={viewer} realmId={start.realm} isCurrent={shelf.isCurrent} />
+          <FicCommunity viewer={viewer} realmId={entry.realm} isCurrent={shelf.isCurrent} />
         )}
         {section === 'today' && (
           <TodayPage add={() => add()} ask={() => select('friends')} all={() => select('shelf')} />

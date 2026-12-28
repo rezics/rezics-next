@@ -37,7 +37,7 @@ function versionLabel(item: FicItem) {
 }
 
 function Reference({ postId, children, waiting, cover }: Props) {
-  const { open, refresh, version } = useFic();
+  const { open, refresh, version, rememberVersion } = useFic();
   const locale = getLocale();
   const text = ficCopy[locale];
   const copy = readCopy[locale];
@@ -64,6 +64,13 @@ function Reference({ postId, children, waiting, cover }: Props) {
     }
   }, [item]);
   const close = () => show(undefined);
+  const chooseVersion = (id: string) => {
+    cover();
+    focusAfter.current = id;
+    rememberVersion(id);
+    choose(id);
+    close();
+  };
   const reset = () => {
     close();
     refresh();
@@ -85,6 +92,7 @@ function Reference({ postId, children, waiting, cover }: Props) {
           <div className="flex min-w-0 flex-wrap items-center gap-x-2">
             <button
               ref={target}
+              data-fic-return={item.id}
               type="button"
               className="ui-control inline-flex min-w-0 items-center text-start font-semibold text-destination hover:underline"
               onClick={() => open(item)}
@@ -98,17 +106,7 @@ function Reference({ postId, children, waiting, cover }: Props) {
       )}
       {!!alternatives?.length || links.cursor || links.page?.next ? (
         <NativeDisclosure key={item?.id ?? 'choose'} label={copy.all} open={!item}>
-          {!!alternatives?.length && (
-            <VersionRows
-              items={alternatives}
-              select={(row) => {
-                cover();
-                focusAfter.current = row.id;
-                choose(row.id);
-                close();
-              }}
-            />
-          )}
+          {!!alternatives?.length && <VersionRows items={alternatives} select={(row) => chooseVersion(row.id)} />}
           <WindowActions page={links} />
         </NativeDisclosure>
       ) : links.error || (!links.page && !selected) ? (
@@ -121,11 +119,8 @@ function Reference({ postId, children, waiting, cover }: Props) {
           close={close}
           reset={reset}
           saved={(id) => {
-            cover();
-            focusAfter.current = id;
-            choose(id);
+            chooseVersion(id);
             links.first();
-            close();
           }}
         />
       ) : mode === 'progress' && item ? (
