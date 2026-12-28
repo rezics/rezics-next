@@ -3,7 +3,7 @@ import { inboxContent } from '../inbox/adapters/presentation';
 import { InboxShellProvider, createInboxShellPort } from '../inbox';
 import { setInboxResponsePolicy } from '../inbox/inbox-read';
 import { InboxNoticeDetailPage } from '../inbox/inbox-notice-detail-page';
-import { detailNoticeId, inboxPageSearch } from '../inbox/inbox-decode';
+import { detailNoticeId, inboxPageSearch } from '../inbox/route-search';
 import { m } from '../paraglide/messages.js';
 
 const inboxShell = createInboxShellPort();
