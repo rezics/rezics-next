@@ -8,6 +8,7 @@ import { knowledgeOtherRevisionId } from './knowledge-document-fixtures';
 
 export type ParallelScenario =
   | 'ParallelEdits'
+  | 'ParallelInterval'
   | 'ParallelRace'
   | 'ParallelLoss'
   | 'ParallelRetry'
@@ -43,7 +44,9 @@ export function parallelFixture(
     first = { ...plain, body, references: linked.references };
   }
   const changed = structuredClone(first.body);
-  changed.doc.content![1]!.content = [{ type: 'text', text: 'Radio the north supervisor.' }];
+  if (scenario === 'ParallelInterval')
+    changed.doc.content!.splice(1, 0, fromPlainText('Wait for the north ramp signal.', 'blocks').doc.content![0]!);
+  else changed.doc.content![1]!.content = [{ type: 'text', text: 'Radio the north supervisor.' }];
   changed.doc.content!.unshift(fromPlainText('Check the tide before opening.', 'blocks').doc.content![0]!);
   if (scenario === 'ParallelTail')
     changed.doc.content!.at(-1)!.content = [{ type: 'text', text: 'Leave the gate open.' }];
