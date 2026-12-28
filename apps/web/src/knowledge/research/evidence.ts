@@ -21,6 +21,8 @@ export type Source = {
   document?: KnowledgePublicDocument;
   failure?: 'missing' | 'interrupted';
   finding?: Finding;
+  // A file carries no disclosure to compare with today's reading.
+  previousFinding?: Finding;
   comment: string;
 };
 
@@ -104,8 +106,13 @@ export function duplicate(sources: Source[], request: KnowledgeReadRequest) {
   return sources.some(({ request: other }) => samePassage(other, request));
 }
 
-export async function checkSource({ request, comment, finding }: Source): Promise<Source> {
-  const source = { request, comment, ...(finding ? { finding } : {}) };
+export function pendingSource({ request, comment, finding, previousFinding }: Source): Source {
+  return { request, comment, ...(finding ? { finding } : {}), ...(previousFinding ? { previousFinding } : {}) };
+}
+
+export async function checkSource(row: Source): Promise<Source> {
+  const source = pendingSource(row);
+  const { request } = source;
   try {
     const read = await readKnowledgeDocument({ data: request });
     if (read.state === 'ready')
