@@ -10,7 +10,13 @@ import {
   requireDestinations,
   type PlanStop,
 } from './collection-destinations.ts';
-import { readingOwner, setReadingChoice, startPlan, type ReadingUpdate } from './collection-reading.ts';
+import {
+  prepareContinuation,
+  readingOwner,
+  setReadingChoice,
+  startPlan,
+  type ReadingUpdate,
+} from './collection-reading.ts';
 import { isCollectionTarget, type CollectionTarget, type ReadingDestination } from '@rezics/operations/resource';
 import { readableMemberTargets, sameMemberTarget } from './member-target.ts';
 import { isDeepStrictEqual } from 'node:util';
@@ -1410,7 +1416,10 @@ export function createCollectionCommands(config: {
     const owner = accountActor(actor);
     const revision = revisionOf(expectedRevision);
     if (collectionRoute(memberId) !== collectionRoute(collectionId)) throw notFound();
+    const target = change.continueAtMemberId;
+    if (target !== undefined && collectionRoute(target) !== collectionRoute(collectionId)) throw notFound();
     if (
+      (target !== undefined && (change.choice !== 'done' || target === memberId)) ||
       !Number.isSafeInteger(change.readingRevision) ||
       change.readingRevision < 0 ||
       !['current', 'done', 'skip', 'clear'].includes(change.choice)
@@ -1431,6 +1440,10 @@ export function createCollectionCommands(config: {
           revision,
           change,
         ),
+      undefined,
+      target === undefined
+        ? undefined
+        : () => prepareContinuation(config, owner, collectionId, memberId, target, deadlineFor(WORK_STEP_DEADLINE_MS)),
     );
   }
 

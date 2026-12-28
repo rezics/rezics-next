@@ -163,6 +163,16 @@ Only reading state advances. No list revision, hosted bookmark, completion histo
 another reader's progress changes. Public reads, delegated reads and new copies omit these
 private decisions. Transfer clears the source step's private mark.
 
+To [finish and choose a return point](../research/product-visits/nextplan.md), send
+`choice: "done"` on the current member with `continueAtMemberId` naming one different
+unmarked member of the same list. Use the original occurrence IDs, even when both steps
+open the same placement. The owner checks both subjects and exact destinations during
+preparation. The revision guard requires both live members, the same pointer, no mark on
+the destination, and both observed revisions. One transaction marks the source done,
+sets the marker and advances only the reading revision once. Reuse the request key for
+an uncertain result with identical input. After a conflict, reload and choose again.
+Without the extra field, completing the current step still clears the pointer.
+
 ### Reading club schedules
 
 The [schedule editor](../../apps/web/src/library/collections/editor/reading-schedule-editor.tsx)

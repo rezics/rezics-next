@@ -65,10 +65,22 @@ export const markStep = createServerFn({ method: 'POST', strict: false })
         .collections({ collectionId: data.collectionId })
         .members({ memberId: data.memberId })
         .patch(
-          { readingRevision: data.readingRevision, choice: data.choice },
+          {
+            readingRevision: data.readingRevision,
+            choice: data.choice,
+            ...(data.continueAtMemberId ? { continueAtMemberId: data.continueAtMemberId } : {}),
+          },
           { headers: { ...headers, 'if-match': '"' + data.revision + '"' } },
         );
-      return fromKernel(result, result.data?.member?.id === data.memberId && result.data.reading ? data.memberId : '');
+      const reading = result.data?.reading;
+      return fromKernel(
+        result,
+        result.data?.member?.id === data.memberId &&
+          reading &&
+          (!data.continueAtMemberId || reading.currentMemberId === data.continueAtMemberId)
+          ? data.memberId
+          : '',
+      );
     }),
   );
 

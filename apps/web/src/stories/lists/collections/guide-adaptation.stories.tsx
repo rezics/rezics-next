@@ -53,26 +53,35 @@ export const LaterReading = guide('later');
 export const RevisionDuringConfirmation = guide('revised');
 export const InterruptedReturn = guide('lost');
 
-function preparePlanFixture() {
+function preparePlanFixture(scenario?: Parameters<typeof prepareSavedPlan>[0]) {
   const release = prepareStoryServerRequests();
-  const clear = prepareSavedPlan();
+  const clear = prepareSavedPlan(scenario);
   return () => {
     clear();
     release();
   };
 }
 
-export const MyChapterPlan: Story = {
-  render: () => (
-    <PageStory
-      path={planPath}
-      visitor="Signed In"
-      credentialMode="session"
-      accountId={student}
-      prepareFixture={preparePlanFixture}
-    />
-  ),
-};
+function savedPlan(scenario?: Parameters<typeof prepareSavedPlan>[0]): Story {
+  const prepareFixture = () => preparePlanFixture(scenario);
+  return {
+    render: () => (
+      <PageStory
+        path={planPath}
+        visitor="Signed In"
+        credentialMode="session"
+        accountId={student}
+        prepareFixture={prepareFixture}
+      />
+    ),
+  };
+}
+export const MyChapterPlan = savedPlan();
+export const RepeatedChapter = savedPlan('repeat');
+export const RemovedDuringFinish = savedPlan('removed');
+export const InterruptedFinish = savedPlan('interrupted');
+
+const prepareOpenPlan = () => preparePlanFixture();
 export const OpenChapterPlan: Story = {
   render: () => (
     <PageStory
@@ -80,7 +89,7 @@ export const OpenChapterPlan: Story = {
       visitor="Signed In"
       credentialMode="session"
       accountId={student}
-      prepareFixture={preparePlanFixture}
+      prepareFixture={prepareOpenPlan}
     />
   ),
 };

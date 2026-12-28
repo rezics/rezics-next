@@ -68,14 +68,21 @@ export const createPlanInput = v.strictObject({
 const revision = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 export const readingChoice = v.picklist(['current', 'skip', 'done', 'clear']);
 export type Choice = v.InferOutput<typeof readingChoice>;
-export const markInput = v.strictObject({
-  ...identity,
-  collectionId: id,
-  memberId: id,
-  revision,
-  readingRevision: revision,
-  choice: readingChoice,
-});
+export const markInput = v.pipe(
+  v.strictObject({
+    ...identity,
+    collectionId: id,
+    memberId: id,
+    revision,
+    readingRevision: revision,
+    choice: readingChoice,
+    continueAtMemberId: v.exactOptional(id),
+  }),
+  v.check(
+    ({ choice, memberId, continueAtMemberId }) =>
+      continueAtMemberId === undefined || (choice === 'done' && memberId !== continueAtMemberId),
+  ),
+);
 export const previewInput = v.strictObject({ viewer: identity.viewer, plan: itinerary });
 export const replaceInput = v.strictObject({
   ...identity,

@@ -2079,7 +2079,11 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
           t.Union([
             t.Object({ note: nullableString, destination: t.Optional(t.Union([destinationSchema, t.Null()])) }, closed),
             t.Object(
-              { readingRevision, choice: t.Union([readingChoice, t.Literal('current'), t.Literal('clear')]) },
+              {
+                readingRevision,
+                choice: t.Union([readingChoice, t.Literal('current'), t.Literal('clear')]),
+                continueAtMemberId: t.Optional(t.String({ format: 'uuid' })),
+              },
               closed,
             ),
           ]),

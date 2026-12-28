@@ -116,6 +116,33 @@ test('a private plan, two appearances of a Chapter, and a shared guide keep inde
       plan.map((_, i) => (i === 0 ? 'done' : i === 1 ? 'skip' : undefined)),
     );
 
+    // Two identical placements are still separate occurrences. A rejected target
+    // must leave the current pointer and both revision preconditions intact.
+    const finish = (from: MemberView, to: MemberView, headers = match(saved.revision)) =>
+      f.request(
+        'alice',
+        'PATCH',
+        address(from),
+        { choice: 'done', readingRevision: 3, continueAtMemberId: to.id },
+        headers,
+      );
+    body(await finish(last, last), 400);
+    body(await finish(last, start), 409);
+    body(await finish(last, reprise), 409);
+    body(await finish(stops[2]!, stops[3]!), 409);
+    const handoff = match(saved.revision);
+    const finished = body(await finish(last, stops[3]!, handoff));
+    expect(finished).toMatchObject({
+      member: { id: last.id, readingChoice: 'done' },
+      reading: { revision: 4, currentMemberId: stops[3]!.id },
+    });
+    expect(body(await finish(last, stops[3]!, handoff))).toEqual(finished);
+    body(await finish(last, stops[2]!, handoff), 422);
+    expect(await detail()).toMatchObject({
+      revision: saved.revision,
+      reading: { revision: 4, currentMemberId: stops[3]!.id },
+    });
+
     const published = body(
       await f.request(
         'alice',
