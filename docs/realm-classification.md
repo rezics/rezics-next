@@ -77,7 +77,7 @@ Use the Subject chooser if the reader filtered a section to questions without se
 an original. A public directory can omit restrictions. Only the current posting form
 can supply writable defaults.
 
-The [empty result](../apps/web/src/community/realm-community/managed-empty.tsx) needs no
+The [empty result](../apps/web/src/community/realm-community/managed-start.tsx) needs no
 additional read. Carry the admitted selection to the existing composer, which checks
 the destination again. A finished continuation says nothing about earlier pages.
 Incomplete coverage calls for another read. See the [Discourse comparison](research/product-visits/realmquestion.md).

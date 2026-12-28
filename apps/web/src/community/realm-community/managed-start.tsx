@@ -27,8 +27,13 @@ type Props = {
   replies: ReturnType<typeof useDiscussionReplyRecovery>;
 };
 
-export function ManagedEmpty(props: Props) {
+export function ManagedStart(props: Props) {
   const { page, query, replies } = props;
+  // Asking about the selected original is independent of how many other questions exist.
+  if (page.discussions.length) {
+    return query.subjectId && page.coverage === 'current' ? <ContextualStart {...props} /> : null;
+  }
+
   const more = page.nextCursor;
   if (!more && page.coverage !== 'current') return null;
   // A continuation can be empty on either side of a page of readable matches.
@@ -86,7 +91,7 @@ function ContextualStart({ realm, discussion, page, query, labels, locale, origi
     event.stopPropagation();
   }
   const className = 'ui-control h-auto max-w-full py-1.5 text-start whitespace-normal wrap-anywhere';
-  const variant = query.query && query.replyStatus !== 'no-replies' ? 'outline' : 'default';
+  const variant = page.discussions.length || (query.query && query.replyStatus !== 'no-replies') ? 'outline' : 'default';
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pb-4">
       {discussion.start === 'sign-in' ? (
