@@ -29,7 +29,8 @@ export function taskPage(row: MemoSummary, detail: MemoDetail, start: number, in
   const updated = versionId !== row.versionId || revisionId !== row.revisionId;
   const { open, total } = documentChecklist(body.doc);
   const count = includeDone ? total : open;
-  const offset = Math.min(start, Math.floor(Math.max(0, count - 1) / taskPageSize) * taskPageSize);
+  // After a check the next unseen task can be partway through a page.
+  const offset = start < count ? start : Math.floor(Math.max(0, count - 1) / taskPageSize) * taskPageSize;
   const items: TaskInstruction[] = [];
   const doc = schemaForProfile(body.profile).nodeFromJSON(body.doc);
   let number = 0;
