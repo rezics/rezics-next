@@ -201,8 +201,20 @@ Use **Find in drafts** to search the text of saved chapters across pages. The
 [search](manuscript-contract.md#find-a-passage-in-saved-chapters) follows the list by recent
 update, including unplaced chapters and translations. Enter a phrase and choose **Search**.
 Compare the highlighted excerpts and document references. Select a passage to edit those words
-in the current draft. The back arrow returns to your result. After a save, repeat the search
-because the order may have changed. **Chapter drafts** or Escape closes the search.
+in the current draft. The back arrow returns to your result. A single lookup ends after
+a save because the order can change.
+
+To check a recurring name, choose **Review in order** in the first result group.
+The editor selects the first match. **Show passage** selects it again. Choose **Keep and next**
+to leave this wording in place, or type over the selection, **Save draft**, then
+**Continue review**. A saved name that still matches can appear again. Rewriting earlier
+text can restart that chapter. The count includes only words you explicitly kept.
+
+Use the back arrow to see what remains and **Continue review** to resume at the first
+unchecked passage. **Continue search** scans further when that group runs out. A new
+query, another search or leaving Find in drafts ends the pass. Other saves can move a
+draft ahead of the cursor. Search again for a final check. **Chapter drafts** or Escape
+closes the search.
 
 The chapter title wraps as you type. When it scrolls out of view, choose its name in the toolbar to return to the title.
 **Preview** reads the current text before or after saving. Choose **Write** or press Escape to return

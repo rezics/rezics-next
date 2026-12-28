@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, ListChecks } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -8,6 +8,8 @@ import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { m } from '../paraglide/messages.js';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
 import { draftPage, findDraftText, type DraftResults, type DraftReturn } from './manuscript-find';
+import { startReview } from './manuscript-find-pass';
+import { passCopy } from './manuscript-find-pass-copy';
 import { findCopy } from './manuscript-find-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 
@@ -33,9 +35,10 @@ export function ManuscriptFind({
   const { locale } = binding;
   const options = { locale };
   const copy = findCopy[locale];
+  const pass = passCopy[locale];
   const [text, setText] = useState(resume.query);
-  const [reordered, setReordered] = useState(Boolean(resume.query && !resume.selection));
-  const [page, setPage] = useState(resume.selection?.results);
+  const [reordered, setReordered] = useState(Boolean(resume.query && !resume.selection && !resume.pending));
+  const [page, setPage] = useState(resume.pending ?? resume.selection?.results);
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -68,6 +71,7 @@ export function ManuscriptFind({
     if (!request.signal.aborted && current()) setBusy(false);
   }
   const hits = page?.hits ?? [];
+  const reviewing = page?.review;
   const peers = identityPeers(
     hits,
     (hit) => hit.item.documentId,
@@ -94,7 +98,7 @@ export function ManuscriptFind({
           onClick={close}
         />
       </div>
-      {(!reference || !page) && <p className="studio-help">{reference?.help ?? copy.help}</p>}
+      {!reviewing && (!reference || !page) && <p className="studio-help">{reference?.help ?? copy.help}</p>}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -137,7 +141,7 @@ export function ManuscriptFind({
               </Button>
             ) : (
               <Button key="search" type="submit" disabled={!query}>
-                {m.search_submit({}, options)}
+                {reviewing ? m.book_chapter_search_restart({}, options) : m.search_submit({}, options)}
               </Button>
             )
           }
@@ -155,56 +159,95 @@ export function ManuscriptFind({
                     · {m.search_results({}, options)} · {page.hits.length.toLocaleString(locale)}
                   </>
                 )}
+                {reviewing && (
+                  <>
+                    {' '}
+                    · {pass.kept} {reviewing.kept.toLocaleString(locale)}
+                  </>
+                )}
                 {busy
                   ? ' …'
                   : page.issue
                     ? ' · ' + copy.interrupted
-                    : !page.next
-                      ? ' · ' +
-                        (!page.hits.length && !page.previous.length ? m.search_no_results({}, options) : copy.done)
-                      : null}
+                    : reviewing
+                      ? !page.next && !page.hits.length
+                        ? ' · ' + pass.end
+                        : null
+                      : !page.next
+                        ? ' · ' +
+                          (!page.hits.length && !page.previous.length ? m.search_no_results({}, options) : copy.done)
+                        : null}
               </>
             )}
       </p>
       {page && !changed && (
         <>
+          {!reference && !busy && hits.length > 0 && !page.previous.length && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                ref={reviewing ? selected : undefined}
+                className="ui-control"
+                onClick={() => {
+                  if (!current()) return;
+                  const results = reviewing ? page : startReview(page);
+                  open({ hit: results.hits[0]!, results });
+                }}
+              >
+                <ListChecks />
+                {reviewing ? pass.resume : pass.start}
+              </Button>
+              <p className="studio-help min-w-0 flex-1 basis-64">{pass.help}</p>
+            </div>
+          )}
           <ol className={reference ? 'min-h-0 overflow-y-auto overscroll-contain empty:hidden' : 'min-w-0'}>
             {hits.map((hit, index) => {
               const { item, passage } = hit;
-              const focused = hit === resume.selection?.hit;
+              const focused = reviewing ? index === 0 : hit === resume.selection?.hit;
               const first = item.documentId !== hits[index - 1]?.item.documentId;
               const identifiers = peers.get(item.documentId);
-              const identity = reference || identifiers ? shortenIdentifier(item.documentId, identifiers) : null;
+              const identity =
+                reviewing || reference || identifiers ? shortenIdentifier(item.documentId, identifiers) : null;
+              const excerpt = (
+                <bdi className="min-w-0 text-base font-normal wrap-anywhere">
+                  {passage.before}
+                  <mark className="rounded-xs bg-primary/15 font-semibold text-foreground">{passage.text}</mark>
+                  {passage.after}
+                </bdi>
+              );
               return (
                 <li className={first ? 'border-t pt-3' : undefined} key={item.documentId + '-' + passage.from}>
                   {first && (
-                    <div aria-hidden className="flex flex-wrap items-baseline gap-x-2 px-2 text-sm wrap-anywhere">
+                    <div
+                      aria-hidden={!reviewing}
+                      className="flex flex-wrap items-baseline gap-x-2 px-2 text-sm wrap-anywhere"
+                    >
                       <bdi className="font-semibold">{item.title}</bdi>
                       {identity && <bdi className="font-mono text-xs text-muted-foreground">{identity}</bdi>}
                     </div>
                   )}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    ref={focused ? selected : undefined}
-                    className="h-auto min-h-11 w-full justify-between gap-2 px-2 py-2 text-start whitespace-normal aria-current:bg-muted"
-                    aria-current={focused || undefined}
-                    onClick={() => {
-                      if (!current()) return;
-                      cancel();
-                      open({ hit, results: page });
-                    }}
-                  >
-                    <span className="sr-only">
-                      {item.title} · {identity}
-                    </span>
-                    <bdi className="min-w-0 text-base font-normal wrap-anywhere">
-                      {passage.before}
-                      <mark className="rounded-xs bg-primary/15 font-semibold text-foreground">{passage.text}</mark>
-                      {passage.after}
-                    </bdi>
-                    <ChevronRight aria-hidden className="shrink-0 rtl:rotate-180" />
-                  </Button>
+                  {reviewing && index > 0 ? (
+                    <div className="px-2 py-2">{excerpt}</div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      ref={focused && !reviewing ? selected : undefined}
+                      className="h-auto min-h-11 w-full justify-between gap-2 px-2 py-2 text-start whitespace-normal aria-current:bg-muted"
+                      aria-current={focused || undefined}
+                      onClick={() => {
+                        if (!current()) return;
+                        cancel();
+                        open({ hit, results: page });
+                      }}
+                    >
+                      <span className="sr-only">
+                        {item.title} · {identity}
+                      </span>
+                      {excerpt}
+                      <ChevronRight aria-hidden className="shrink-0 rtl:rotate-180" />
+                    </Button>
+                  )}
                 </li>
               );
             })}
@@ -218,10 +261,11 @@ export function ManuscriptFind({
                   onClick={() => void run(draftPage(page.query, page.previous.slice(0, -1), page.previous.at(-1)))}
                 />
               )}
-              {page.next && (
+              {page.next && (!reviewing || !hits.length) && (
                 <Button
                   type="button"
                   variant="outline"
+                  ref={reviewing && !hits.length ? selected : undefined}
                   onClick={() => {
                     if (!page.next) return;
                     if (page.issue || !page.hits.length) void run({ ...page, issue: undefined });

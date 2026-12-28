@@ -49,6 +49,7 @@ import { hostedOwnerBookHref, hostedOwnerBookSearch } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptView } from './manuscript-contract';
 import type { DraftHit } from './manuscript-find';
+import { useDraftReview, type ReviewRoute } from './manuscript-find-review';
 import { findCopy } from './manuscript-find-copy';
 import { useManuscriptProgress } from './manuscript-progress';
 import { writingDeskCopy } from './writing-desk-copy';
@@ -95,6 +96,7 @@ type Props = {
   onNavigationChange?: ((structure: BookStructure | null) => void) | undefined;
   selection: ManuscriptSelection;
   hit?: DraftHit | undefined;
+  revisionPass?: ReviewRoute | undefined;
   current: () => boolean;
   onBack: (refresh: boolean, revisionId?: string, documentId?: string) => void;
   offerChapterReview: boolean;
@@ -200,6 +202,7 @@ function Editor({
   visit,
   binding,
   hit,
+  revisionPass,
   selection,
   structure,
   owner,
@@ -245,18 +248,19 @@ function Editor({
     else if (metadata.current) metadata.current.open = true;
   }, [creation?.pending, saved]);
   const { restoreRef } = progress.editPosition;
-  const revealedPassage = useRef(false);
+  const pass = useDraftReview(revisionPass, locale, visit, state, restoreRef);
+  const revealedPassage = useRef<DraftHit | undefined>(undefined);
   const restorePosition = useMemo(() => {
     if (!hit) return restoreRef;
     // The editor attaches its imperative handle once before the editable view exists,
     // then again with the mounted view. Only the current, untouched head can take focus.
     return (restore: typeof restoreRef.current) => {
       restoreRef.current = restore;
-      if (!restore || revealedPassage.current || !saved) return;
+      if (!restore || revealedPassage.current === hit || !saved) return;
       const frame = requestAnimationFrame(() => {
         const state = visit.snapshot();
         if (
-          revealedPassage.current ||
+          revealedPassage.current === hit ||
           !visit.isCurrent() ||
           state.saved !== saved ||
           state.dirty ||
@@ -264,10 +268,10 @@ function Editor({
         )
           return;
         if (!sameHostedTarget(saved, hit.item)) {
-          revealedPassage.current = true;
+          revealedPassage.current = hit;
           setMissed(true);
         } else if (restore(hit.passage)) {
-          revealedPassage.current = true;
+          revealedPassage.current = hit;
           setMissed(false);
         } else setMissed(true);
       });
@@ -435,6 +439,12 @@ function Editor({
   const leave = () => {
     if (!visit.isCurrent()) return;
     const target = visit.savedTarget();
+    if (pass && revisionPass && target?.revisionId === saved?.revisionId) {
+      const pending = pass.resume();
+      visit.dispose();
+      revisionPass.move(pending, false);
+      return;
+    }
     visit.dispose();
     onBack(
       stale || visit.outlineAdvanced || (placement ? Boolean(state.placed) : state.acknowledged),
@@ -963,6 +973,7 @@ function Editor({
                     </Button>
                   }
                 >
+                  {!previewing && !placementDirty && pass?.controls}
                   {!previewing && <ScrolledTitle canvas={writing} title={working.title} />}
                   {canReference && (
                     <ToolbarButton
