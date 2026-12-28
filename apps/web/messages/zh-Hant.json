@@ -11027,6 +11027,8 @@
   "library_pair_transfer_file": "預覽配對檔案（JSON）",
   "library_pair_transfer_invalid": "請選擇不超過 1 MiB 的完整閱讀配對 JSON 檔案。",
   "library_pair_transfer_scope": "僅變更此瀏覽器中選取的配對。書籤位置維持不變。開啟配對時會重新檢查存取權限。",
+  "library_pair_transfer_new": "選取新配對",
+  "library_pair_transfer_all": "選取所有配對",
   "library_pair_transfer_add": "新增此配對",
   "library_pair_transfer_clear": "刪除本機筆記並保留兩個位置",
   "library_pair_transfer_download": "下載配對 · {count}",

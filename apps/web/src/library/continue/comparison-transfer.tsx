@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRightLeftIcon, DownloadIcon } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -21,6 +21,7 @@ type Props = {
   change: (pair: PairRecord['pair']) => void;
 };
 
+const References = memo(PairReferences);
 const control = 'h-auto min-h-10 max-w-full py-1 whitespace-normal';
 
 export function ComparisonTransfer(props: Props) {
@@ -106,12 +107,16 @@ function Exchange({ reader, rows, disabled, check, denied, refresh, change }: Pr
   const replace = chosen.filter(({ local }) => local).length;
   const add = chosen.length - replace;
   const excess = rows.length + add - noteLimit;
-  const peers = (saved ?? choices.map(({ incoming }) => incoming)).flatMap(({ pair }) => pair);
+  const peers = useMemo(
+    () => (saved ?? choices.map(({ incoming }) => incoming)).flatMap(({ pair }) => pair),
+    [saved, choices],
+  );
 
   function reset() {
     setSelected(new Set());
     setPreview(undefined);
     setNotice('');
+    summary.current?.focus();
   }
 
   async function run(action: File | 'download' | 'import') {
@@ -139,6 +144,9 @@ function Exchange({ reader, rows, disabled, check, denied, refresh, change }: Pr
         if (result.state === 'unavailable') return setNotice(m.library_comparison_storage());
         // A concurrent edit or addition invalidates this review. Read again before offering another choice.
       }
+      const pairs = typeof action === 'string' ? undefined : await readComparisonFile(action, reader);
+      if (signal.aborted) return;
+      if (typeof action !== 'string' && !pairs) return setNotice(m.study_transfer_account());
       const current = await comparisonNotes(reader, signal);
       if (signal.aborted) return;
       if (current.state !== 'ready') return setNotice(m.library_comparison_storage());
@@ -150,10 +158,7 @@ function Exchange({ reader, rows, disabled, check, denied, refresh, change }: Pr
           downloadLocalBlob(comparisonFile(reader, notes), 'rezics-reading-pairs.json');
           return setNotice(m.library_export_check_downloads());
         }
-      } else if (action !== 'import') {
-        const pairs = await readComparisonFile(action, reader);
-        if (signal.aborted) return;
-        if (!pairs) return setNotice(m.study_transfer_account());
+      } else if (typeof action !== 'string' && pairs) {
         const diff = comparePairs(current.rows, pairs);
         setSelected(new Set(diff.rows.filter(({ local }) => !local).map(({ key }) => key)));
         return setPreview({ ...diff, name: action.name });
@@ -170,8 +175,8 @@ function Exchange({ reader, rows, disabled, check, denied, refresh, change }: Pr
 
   if (
     typeof File === 'undefined' ||
-    !File.prototype.arrayBuffer ||
-    !URL.createObjectURL ||
+    typeof File.prototype.arrayBuffer !== 'function' ||
+    typeof URL.createObjectURL !== 'function' ||
     !('download' in document.createElement('a'))
   )
     return <p className="text-sm">{m.library_pair_transfer_browser()}</p>;
@@ -186,7 +191,7 @@ function Exchange({ reader, rows, disabled, check, denied, refresh, change }: Pr
           <div key={pairId(pair)} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
             <div className="grid min-w-0 flex-1 basis-56 gap-1">
               <bdi>{text || m.library_annotation_no_note()}</bdi>
-              <PairReferences pair={pair} peers={peers} />
+              <References pair={pair} peers={peers} />
             </div>
             <Button className={control} variant="outline" size="sm" onClick={() => change(pair)}>
               {m.library_passage_parallel_title()}
@@ -250,6 +255,24 @@ function Exchange({ reader, rows, disabled, check, denied, refresh, change }: Pr
           </div>
         )}
       </div>
+      {choices.length > 3 && (selected.size > 0 || !preview || preview.added > 0) && (
+        <Button
+          variant="outline"
+          size="sm"
+          className={control}
+          disabled={busy}
+          onClick={() => {
+            setSelected(new Set(selected.size ? [] : choices.filter(({ local }) => !local).map(({ key }) => key)));
+            setNotice('');
+          }}
+        >
+          {selected.size
+            ? m.library_selection_clear()
+            : preview
+              ? m.library_pair_transfer_new()
+              : m.library_pair_transfer_all()}
+        </Button>
+      )}
       <div className="divide-y">
         {choices.map(({ key, incoming, local }) => (
           <label key={key} className="flex cursor-pointer items-start gap-3 py-3">
@@ -289,7 +312,7 @@ function Exchange({ reader, rows, disabled, check, denied, refresh, change }: Pr
               ) : (
                 <bdi className="whitespace-pre-wrap">{incoming.text || m.library_annotation_no_note()}</bdi>
               )}
-              <PairReferences pair={incoming.pair} peers={peers} />
+              <References pair={incoming.pair} peers={peers} />
             </span>
           </label>
         ))}

@@ -11027,6 +11027,8 @@
   "library_pair_transfer_file": "Vista previa de un archivo de pares (JSON)",
   "library_pair_transfer_invalid": "Elige un archivo JSON de pares de lectura válido de hasta 1 MiB.",
   "library_pair_transfer_scope": "Solo cambian los pares seleccionados en este navegador. Los marcadores se conservan. Se comprueba el acceso al abrir cada par.",
+  "library_pair_transfer_new": "Seleccionar pares nuevos",
+  "library_pair_transfer_all": "Seleccionar todos los pares",
   "library_pair_transfer_add": "Añadir este par",
   "library_pair_transfer_clear": "Eliminar la nota local y conservar ambas posiciones",
   "library_pair_transfer_download": "Descargar pares · {count}",
