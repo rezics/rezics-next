@@ -39,8 +39,8 @@ export function SaveSelection({ picks, close }: { picks: PickedHighlight[]; clos
     >
       <h1>Save selection</h1>
       <p>
-        Keep {picks.length} {picks.length === 1 ? 'highlight' : 'highlights'} in this order. Anyone using this browser
-        profile can reopen them in Highlights.
+        Save {picks.length} {picks.length === 1 ? 'highlight' : 'highlights'} in this order under a new name. Anyone
+        using this browser profile can reopen them in Highlights.
       </p>
       <label className="field">
         Selection name
@@ -91,7 +91,7 @@ export function SavedSelections({
   back: () => void;
 }) {
   const { listSelections, reopenSelection, forgetSelection } = useCapture();
-  const [history, page] = useState<string[]>([]);
+  const [history, setHistory] = useState<string[]>([]);
   const [result, show] = useState<Awaited<ReturnType<typeof listSelections>>>();
   const [confirm, ask] = useState<Action>();
   const [busy, wait] = useState(false);
@@ -101,11 +101,15 @@ export function SavedSelections({
   const heading = useRef<HTMLHeadingElement>(null);
   const problem = useRef<HTMLParagraphElement>(null);
 
-  useEffect(() => {
-    let active = true;
+  function page(next: string[]) {
     fail('');
     show(undefined);
     ask(undefined);
+    setHistory(next);
+  }
+
+  useEffect(() => {
+    let active = true;
     heading.current?.focus();
     window.scrollTo(0, 0);
     void listSelections(history.at(-1)).then(
@@ -205,13 +209,15 @@ export function SavedSelections({
                 aria-label={'Reopen ' + row.name}
                 onClick={(e) => choose(e.currentTarget, row, false)}
               >
-                <span dir="auto">
+                <span className="min-w-0" dir="auto">
                   {row.name}
                   <small>
-                    {row.refs.length} {row.refs.length === 1 ? 'highlight' : 'highlights'}
+                    {Array.isArray(row.refs)
+                      ? row.refs.length + (row.refs.length === 1 ? ' highlight' : ' highlights')
+                      : 'Unavailable'}
                   </small>
                 </span>
-                <span>Reopen</span>
+                <span className="shrink-0">Reopen</span>
               </Button>
               <Button
                 className="ui-touch-target"

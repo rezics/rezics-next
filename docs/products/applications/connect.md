@@ -125,8 +125,8 @@ private notes and choose **Download backup**.
 **Keep this file private.** Anyone with the JSON can read full addresses,
 surrounding words, saved text, annotations, highlights, tags and linked
 Subjects. A private backup includes exact **Read later** places. Set
-places, highlight drafts, conversations and site templates stay in the
-original profile.
+places, saved highlight selections, highlight drafts, conversations and
+site templates stay in the original profile.
 To pass along just a selection and its part number, use **Read on
 another device** in its reader instead. Open that file in **Read later**.
 
@@ -202,10 +202,20 @@ list and check the date and notes before choosing another copy.
    private note** separately for each excerpt. Check the words themselves
    for sensitive details. On a narrow screen use **Preview** to jump to
    the output.
-4. **Copy Markdown** for Notes or **Save .md** before closing this view.
-   Returning to **Highlights** keeps your order and resets what you
-   chose to share. **Clear** releases the selection. Closing the panel
-   or reloading loses it.
+4. To return another day, choose **Save selection**, give the order a
+   new name and choose **Save on device**. Wait for confirmation.
+   Anyone using this browser profile can see the name and reopen it.
+   To take a copy of the words, use **Copy Markdown** or **Save .md**.
+5. In **Highlights → Saved selections**, choose **Reopen** beside the
+   name. Confirm replacement if you have other passages checked. Check
+   the order and choose what to share again. **Forget selection** removes
+   just the saved name and order. The original highlights stay in place.
+
+Returning to **Highlights** resets sharing choices. **Clear** or closing
+the panel drops the current picks. Saved selections remain in this browser
+and stay out of backups. They refer to the exact saved copies. Any edit to
+one of those copies, even a change to another note, can prevent reopening.
+Choose the current highlights again and save under a new name.
 
 If a copy changed or disappeared, choose **Show affected highlight**.
 Remove it from the note and return to **Highlights** to choose a
