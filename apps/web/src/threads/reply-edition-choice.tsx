@@ -4,6 +4,7 @@ import { ExternalLink } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { editionCorrectionSummary } from '../subject/reader';
 import { exactRevisionHref, replySelector } from './exact-revision-href';
 import { checkReplyEvidence, type ReplyEdition, type ReplyEvidence } from './reply-evidence';
 
@@ -15,12 +16,14 @@ export function ReplyEditionChoice({
   reader,
   current,
   onCheck,
+  onKeep,
 }: {
   id: string;
   path: string;
   reply: ReplyEvidence;
   reader: string | null;
   current: () => boolean;
+  onKeep?: ((revision: number) => void) | undefined;
   onCheck: (subjects: string[] | null) => void;
 }) {
   const [edition, setEdition] = useState<ReplyEdition | null>();
@@ -86,7 +89,9 @@ export function ReplyEditionChoice({
       ) : (
         <>
           <div role="status" className="flex flex-wrap items-baseline gap-x-3">
-            <bdi className="font-medium">{edition.facts || m.reply_evidence_edition_unknown()}</bdi>
+            <bdi className="font-medium">
+              {editionCorrectionSummary(edition.fields) || m.reply_evidence_edition_unknown()}
+            </bdi>
             <span className="text-muted-foreground">
               {m.board_directory_global()} · {m.changes_revision({ revision: edition.revision })}
             </span>
@@ -98,6 +103,16 @@ export function ReplyEditionChoice({
             >
               {m.reply_evidence_edition_edit()}
             </a>
+            {onKeep && (
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control"
+                onClick={() => current() && onKeep(edition.revision)}
+              >
+                {m.reply_pair_keep()}
+              </Button>
+            )}
             <a
               href={path + '/sources'}
               target="_blank"

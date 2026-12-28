@@ -1255,6 +1255,7 @@ export function ThreadReading({
                             key={JSON.stringify([answer.postId, answer.revisionId, sessionRevision])}
                             originSubject={originSubject}
                             reply={answer}
+                            excerpt={answer.excerpt}
                             current={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
                           />
                         )}
