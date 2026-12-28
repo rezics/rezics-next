@@ -122,6 +122,7 @@ function PrivateEntryReview({
   const viewer = session.state === 'signed-in' ? session.subject : null;
   const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
   const [applicationsOpen, setApplicationsOpen] = useState(false);
+  const applicationsTrigger = useRef<HTMLButtonElement>(null);
   const enabled = admitted && viewer !== null && csrfToken !== null;
   const mounted = useRef(true);
   const retired = useRef(false);
@@ -782,17 +783,27 @@ function PrivateEntryReview({
       subject={subject}
       applications={
         writeAllowed && csrfToken ? (
-          applicationsOpen ? (
-            <SubjectApplicationsEditor
-              target={{ scope: 'personal', subjectId: subject.id }}
-              csrf={() => (currentResult() && writeAllowed ? csrfToken : null)}
-              onClose={() => setApplicationsOpen(false)}
-            />
-          ) : (
-            <Button className="ui-control" type="button" variant="outline" onClick={() => setApplicationsOpen(true)}>
+          <>
+            <Button
+              ref={applicationsTrigger}
+              className="ui-control"
+              type="button"
+              variant="outline"
+              aria-haspopup="dialog"
+              onClick={() => setApplicationsOpen(true)}
+            >
               {m.collection_applications()}
             </Button>
-          )
+            {applicationsOpen && (
+              <SubjectApplicationsEditor
+                finalFocus={() => applicationsTrigger.current ?? false}
+                context={subject.label}
+                target={{ scope: 'personal', subjectId: subject.id }}
+                csrf={() => (currentResult() && writeAllowed ? csrfToken : null)}
+                onClose={() => setApplicationsOpen(false)}
+              />
+            )}
+          </>
         ) : null
       }
       entry={entry}

@@ -130,16 +130,16 @@ intact. The receipt supplies its identity even when the first owner window omits
 
 ## Received destination inspection
 
-Decision: Inspect opens one exact curated row from the current admitted chooser page in a compact detail region;
-Choose this Collection hands its supplied id/title to the existing selection review. Inspection uses only supplied
+Inspect opens a dialog for one curated row on the current admitted chooser page.
+Choose this Collection passes its supplied ID and title to the existing selection review. Inspection uses only supplied
 title, description, curator projection, visibility and reported member count. Missing curator or visibility stays unavailable
 or unknown. The count describes reported members of that Collection, not capacity or this Subject's membership.
 Visibility describes the Collection; adding creates an independent occurrence and publishes no private notes or ratings.
 
 Reading remains available independently of member-create admission and CSRF. Opening, switching and closing details
 perform no command or read. Selecting directly from the list dismisses the previous inspection so its
-audience cannot be mistaken for the destination under review. Close returns to the same page's exact Inspect trigger; replacement returns focus to
-the chooser heading. Page replacement, pending reads, read failures and private-origin retirement clear inspection
+audience cannot be mistaken for the destination under review. Close and Escape return to the same page's
+exact Inspect trigger. Page replacement returns focus to the chooser heading. Page replacement, pending reads, read failures and private-origin retirement clear inspection
 and retire its callbacks. The independently captured add target survives normal paging and refresh unchanged.
 Inspection retains no off-page details and uses the existing page generation and private currentness checks.
 

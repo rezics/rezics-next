@@ -5,6 +5,7 @@ import { ResultEmptyState } from '../search/result-empty-state';
 import type { CoverRatio } from '@rezics/ui/cover';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { PersonalToolReturn } from './personal-tool-return';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -669,12 +670,13 @@ export function CopyForm({
     <>
       <form
         ref={formRef}
+        inert={loanLocked}
         method="post"
         action={`/${locale()}/library/copies`}
         aria-label={title}
         data-idempotency-key={copy?.idempotencyKey ?? addKey}
         onSubmit={submit}
-        className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere] [&:has(+[data-loan-review=open])]:hidden"
+        className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere]"
         aria-busy={pending}
         onKeyDown={(event) => {
           if (confirming && event.key === 'Escape') {
@@ -1873,9 +1875,15 @@ function LoadedCopiesPage({
         ) : null}
         {originating && currentPage('copy.get') ? (
           <Exposure operation="copy.get">
-            <NativeDisclosure label={m.library_copy_find_id()}>
-              <CopyIdIntake current={() => currentPage('copy.get')} />
-            </NativeDisclosure>
+            <Dialog>
+              <DialogTrigger render={<Button type="button" className={controlWrap} variant="outline" />}>
+                {m.library_copy_find_id()}
+              </DialogTrigger>
+              <DialogContent className="max-h-[85dvh] min-w-0 overflow-y-auto wrap-anywhere">
+                <DialogTitle className="pe-8">{m.library_copy_find_id()}</DialogTitle>
+                <CopyIdIntake current={() => currentPage('copy.get')} />
+              </DialogContent>
+            </Dialog>
           </Exposure>
         ) : null}
       </div>

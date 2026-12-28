@@ -17,6 +17,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { browserObservation } from '../../reader/lifetime/index';
@@ -373,7 +374,7 @@ export function HostedCheckpointBooksView({
   const navigation = useRef<HTMLElement>(null);
   const focusIntent = useRef<FocusIntent | null>(null);
   const [requested, setRequested] = useState(false);
-  const disclosure = useRef<HTMLButtonElement>(null);
+  const updatesTitle = useRef<HTMLHeadingElement>(null);
   const [expanded, setExpanded] = useState<AvailableChapter | null>(null);
   const panelId = useId();
   useLayoutEffect(() => {
@@ -534,9 +535,22 @@ export function HostedCheckpointBooksView({
         aria-busy={snapshot.busy}
         className="@container/checkpoints min-w-0 border-b py-1 text-sm focus-visible:outline-2 focus-visible:outline-ring"
       >
-        <div className="flex min-w-0 items-center gap-x-3">
+        <div className="min-w-0">
+          {reading && (reading.open || items.length > 0 || continuation) && (
+            <Button
+              variant="ghost"
+              className="ui-control-sm w-full justify-start gap-1 whitespace-normal px-0"
+              aria-expanded={reading.open}
+              aria-controls={panelId}
+              onClick={reading.toggle}
+              disabled={snapshot.busy}
+            >
+              {copy.title}
+              <ChevronDownIcon aria-hidden className={reading.open ? 'rotate-180' : ''} />
+            </Button>
+          )}
           {!reading?.open && item ? (
-            <ul ref={listRef} className="min-w-0 flex-1">
+            <ul ref={listRef} className="min-w-0">
               <li>
                 <a
                   data-history-return-key={item.subjectId}
@@ -576,20 +590,7 @@ export function HostedCheckpointBooksView({
             </ul>
           ) : null}
           {!reading?.open && !item && items.length > 0 && (
-            <p className="flex-1 py-2 text-muted-foreground">{m.book_reader_checkpoint_withheld({}, options)}</p>
-          )}
-          {reading && (reading.open || items.length > 0 || continuation) && (
-            <Button
-              variant="ghost"
-              className="ui-control-sm max-w-[40%] gap-1 whitespace-normal px-1.5"
-              aria-expanded={reading.open}
-              aria-controls={panelId}
-              onClick={reading.toggle}
-              disabled={snapshot.busy}
-            >
-              {copy.title}
-              <ChevronDownIcon aria-hidden className={reading.open ? 'rotate-180' : ''} />
-            </Button>
+            <p className="py-2 text-muted-foreground">{m.book_reader_checkpoint_withheld({}, options)}</p>
           )}
         </div>
         <div id={panelId} hidden={!reading?.open}>
@@ -705,7 +706,6 @@ export function HostedCheckpointBooksView({
               item.availability === 'available' ? (item.bodyLanguage ?? item.resolvedLanguage) : undefined;
             const clue = item.availability === 'available' ? subjectClue(item) : null;
             const open = item === expanded;
-            const panel = panelId + '-' + index;
             return (
               <li
                 key={
@@ -795,16 +795,16 @@ export function HostedCheckpointBooksView({
                       </a>
                     )}
                     {checkChapter && actions ? (
-                      <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          ref={open ? disclosure : undefined}
-                          aria-expanded={open}
-                          aria-controls={panel}
-                          className="ui-control-sm max-w-32 gap-1 whitespace-normal px-1.5 text-muted-foreground"
-                          onClick={() => setExpanded(open ? null : item)}
+                      <Dialog open={open} onOpenChange={(next) => setExpanded(next ? item : null)}>
+                        <DialogTrigger
+                          render={
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="ui-control-sm max-w-32 gap-1 whitespace-normal px-1.5 text-muted-foreground"
+                            />
+                          }
                         >
                           <span className={preview ? '@max-[22rem]/checkpoints:sr-only' : undefined}>
                             {m.library_hosted_updates({}, options)}
@@ -815,30 +815,41 @@ export function HostedCheckpointBooksView({
                             {clue && <> · {clue}</>}
                           </span>
                           <ChevronDownIcon aria-hidden className={open ? 'rotate-180' : ''} />
-                        </Button>
-                        <div
-                          id={panel}
-                          aria-live="polite"
-                          aria-atomic="true"
-                          className="col-span-full mb-2 grid min-w-0 justify-items-start gap-y-1 border-s-2 border-destination ps-3 py-1 text-sm wrap-anywhere empty:hidden"
-                        >
-                          {open ? (
-                            <HostedCheckpointComparison
-                              item={item}
-                              check={checkChapter}
-                              reference={
-                                peers.has(item.subjectId)
-                                  ? shortenIdentifier(item.subjectId, peers.get(item.subjectId))
-                                  : undefined
-                              }
-                              focusTrigger={() => disclosure.current?.focus()}
-                              openChapter={openChapter}
-                              locale={locale}
-                              refresh={actionProps('refresh').onClick}
-                            />
-                          ) : null}
-                        </div>
-                      </>
+                        </DialogTrigger>
+                        {open && (
+                          <DialogContent
+                            initialFocus={updatesTitle}
+                            className="max-h-[85dvh] min-w-0 gap-3 overflow-y-auto wrap-anywhere"
+                          >
+                            <DialogTitle ref={updatesTitle} tabIndex={-1} className="pe-8">
+                              {m.library_hosted_updates({}, options)}
+                            </DialogTitle>
+                            <DialogDescription>
+                              <bdi>{item.work?.value ?? item.title}</bdi>
+                              {clue && <> · {clue}</>}
+                            </DialogDescription>
+                            <div
+                              aria-live="polite"
+                              aria-atomic="true"
+                              className="grid min-w-0 justify-items-start gap-y-1 text-sm"
+                            >
+                              <HostedCheckpointComparison
+                                item={item}
+                                check={checkChapter}
+                                reference={
+                                  peers.has(item.subjectId)
+                                    ? shortenIdentifier(item.subjectId, peers.get(item.subjectId))
+                                    : undefined
+                                }
+                                focusTrigger={() => updatesTitle.current?.focus()}
+                                openChapter={openChapter}
+                                locale={locale}
+                                refresh={actionProps('refresh').onClick}
+                              />
+                            </div>
+                          </DialogContent>
+                        )}
+                      </Dialog>
                     ) : null}
                   </>
                 ) : (

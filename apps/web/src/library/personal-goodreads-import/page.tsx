@@ -644,16 +644,14 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
                   {m.library_anilist_continue_confirm()}
                 </Button>
               </div>
-              <div className="flex flex-wrap items-start justify-between gap-x-4">
-                <div className="min-w-0 flex-1 basis-52">
-                  <TransferProgress
-                    decisions={decisions}
-                    remaining={progress.remaining}
-                    added={progress.added}
-                    busy={busy}
-                    onLocate={locate}
-                  />
-                </div>
+              <div className="min-w-0 space-y-1">
+                <TransferProgress
+                  decisions={decisions}
+                  remaining={progress.remaining}
+                  added={progress.added}
+                  busy={busy}
+                  onLocate={locate}
+                />
                 {stage === 'review' && shelves}
                 {decisions.size > 0 && (
                   <SaveProgress

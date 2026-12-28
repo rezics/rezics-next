@@ -348,7 +348,7 @@ export function LoansPage({
             const identityId = `${listId}-identity-${index}`;
             const factsId = `${listId}-facts-${index}`;
             return (
-              <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-3 sm:py-4">
+              <li key={item.loan.id} className="group/loan min-w-0 space-y-1 py-3 sm:py-4">
                 <div className="grid min-w-0 items-start gap-1 @min-[44rem]/loans:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_9rem] @min-[44rem]/loans:gap-5">
                   {invalidCopies.has(item.copy.id) ? (
                     <LoanReferences loan={item.loan} id={identityId} />
@@ -371,20 +371,6 @@ export function LoansPage({
                     />
                   </div>
                   <div className="flex min-w-0 flex-wrap gap-2 @min-[44rem]/loans:col-start-3 @min-[44rem]/loans:justify-end">
-                    <Button
-                      size="sm"
-                      ref={returnId === item.loan.id ? trackReturnTrigger : undefined}
-                      type="button"
-                      variant={expanded ? 'secondary' : 'outline'}
-                      className="ui-control-sm"
-                      aria-expanded={expanded}
-                      aria-describedby={receipt ? `${identityId} ${factsId}` : identityId}
-                      aria-controls={selected?.item === item ? listId : undefined}
-                      disabled={!current || (locked && selected?.item !== item)}
-                      onClick={(event) => (expanded ? close() : select(item, event.currentTarget))}
-                    >
-                      {reviewLabel}
-                    </Button>
                     {copyLinksAllowed && item.copy.state === 'available' && item.copy.id === item.loan.copyId ? (
                       <Exposure operation="copy.get">
                         <Link
@@ -403,6 +389,20 @@ export function LoansPage({
                     ) : null}
                   </div>
                 </div>
+                <Button
+                  size="sm"
+                  ref={returnId === item.loan.id ? trackReturnTrigger : undefined}
+                  type="button"
+                  variant={expanded ? 'secondary' : 'outline'}
+                  className="ui-control-sm"
+                  aria-expanded={expanded}
+                  aria-describedby={receipt ? `${identityId} ${factsId}` : identityId}
+                  aria-controls={selected?.item === item ? listId : undefined}
+                  disabled={!current || (locked && selected?.item !== item)}
+                  onClick={(event) => (expanded ? close() : select(item, event.currentTarget))}
+                >
+                  {reviewLabel}
+                </Button>
                 {selected?.item === item ? (
                   <SelectedLoan
                     panelId={listId}

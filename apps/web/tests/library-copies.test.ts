@@ -98,8 +98,9 @@ test(
       expect(await first.locator('[data-slot=cover]').count()).toBe(1);
       expect(await main.getByRole('textbox', { name: 'Copy ID' }).count()).toBe(0);
       await main.getByText(m.library_copy_find_id({}, { locale: 'en' }), { exact: true }).click();
-      expect(await main.getByRole('textbox', { name: 'Copy ID' }).count()).toBe(1);
-      expect(await page.locator('main input, main select').count()).toBe(1);
+      await page.getByRole('dialog').getByRole('textbox', { name: 'Copy ID' }).waitFor();
+      expect(await page.locator('main input, main select').count()).toBe(0);
+      await page.keyboard.press('Escape');
       const waiting = article(page, 'Waiting');
       expect(await waiting.innerText()).toContain('Unavailable');
       await waiting.getByRole('button', { name: 'More actions' }).click();
@@ -233,14 +234,19 @@ test(
     let phone: Page | undefined;
     try {
       expect(
-        await article(inventory, sibling.note!).getByRole('link', { name: 'Open exact copy' }).getAttribute('href'),
+        await article(inventory, sibling.note!)
+          .getByRole('link', { name: m.library_copy_open_exact({}, { locale: 'en' }) })
+          .getAttribute('href'),
       ).toBe(path);
       // The updated note can only come from a fresh read after the inventory loaded.
       sibling.note = 'Updated note on the selected copy';
       calls.length = 0;
       await inventory.getByText(m.library_copy_find_id({}, { locale: 'en' }), { exact: true }).click();
       await inventory.getByRole('textbox', { name: 'Copy ID' }).fill(sibling.id);
-      await inventory.getByRole('button', { name: 'Open exact copy' }).click();
+      await inventory
+        .getByRole('dialog')
+        .getByRole('button', { name: m.library_copy_open_exact({}, { locale: 'en' }) })
+        .click();
       await inventory.waitForURL(`**${path}`);
       await inventory.getByRole('heading', { name: 'Copy details', exact: true, level: 1 }).waitFor();
       await article(inventory, sibling.note).getByText(sibling.id, { exact: true }).waitFor();

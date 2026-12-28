@@ -196,27 +196,25 @@ export function NamedRealmLists({
   const notice = view?.notice;
   return (
     <section className="min-w-0 space-y-2 border-y py-2" aria-busy={working} aria-labelledby={prefix}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button
-          type="button"
-          id={prefix}
-          variant="outline"
-          className={control}
-          disabled={disabled}
-          aria-expanded={!!view}
-          aria-controls={prefix + '-body'}
-          onClick={() => (view ? setView(null) : void send())}
-        >
-          <LockKeyhole aria-hidden="true" />
-          {m.following_lists_title()}
-        </Button>
+      <Button
+        type="button"
+        id={prefix}
+        variant="outline"
+        className={control}
+        disabled={disabled}
+        aria-expanded={!!view}
+        aria-controls={prefix + '-body'}
+        onClick={() => (view ? setView(null) : void send())}
+      >
+        <LockKeyhole aria-hidden="true" />
+        {m.following_lists_title()}
+      </Button>
+      <div id={prefix + '-body'} hidden={!view} className="min-w-0 space-y-2">
         {view && (!staged || notice === 'uncertain') && (
           <Button type="button" variant="ghost" className={control} disabled={disabled} onClick={() => void send()}>
             {m.managed_refresh()}
           </Button>
         )}
-      </div>
-      <div id={prefix + '-body'} hidden={!view} className="min-w-0 space-y-2">
         <p role="status" className="empty:hidden">
           {working ? (
             m.candidate_loading()

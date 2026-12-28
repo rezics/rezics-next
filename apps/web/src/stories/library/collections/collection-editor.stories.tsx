@@ -224,6 +224,21 @@ export const Members: Story = {
     const metadata = canvasElement.querySelector('[data-collection-authoring-details]')!;
     await expect(metadata.compareDocumentPosition(members) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(canvasElement.querySelector('[data-collection-details]')).not.toHaveAttribute('open');
+    const details = metadata.querySelector<HTMLElement>('[data-collection-details] > summary')!;
+    const advanced = metadata.querySelector<HTMLElement>('[data-collection-advanced-settings] > summary')!;
+    const preview = canvas.getByRole('button', { name: m.collection_lists_preview() });
+    const layout = () =>
+      [details, preview].map((control) => [
+        control.offsetLeft,
+        control.offsetTop,
+        control.offsetWidth,
+        control.offsetHeight,
+      ]);
+    const collapsed = layout();
+    await userEvent.click(advanced);
+    await expect(advanced.closest('details')).toHaveAttribute('open');
+    await expect(layout()).toEqual(collapsed);
+    await userEvent.click(advanced);
     await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_select_page() }));
     for (const checkbox of canvas.getAllByRole('checkbox')) await expect(checkbox).toBeChecked();
     await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_clear_selection() }));
@@ -293,7 +308,7 @@ export const RepeatedItemReturn: Story = {
     await userEvent.clear(note);
     await userEvent.type(note, text);
     await userEvent.click(rowAction(row, m.rw_collections_move()));
-    const position = within(row).getByRole('spinbutton');
+    const position = await within(canvasElement.ownerDocument.body).findByRole('spinbutton');
     await userEvent.clear(position);
     await userEvent.type(position, '5{Enter}');
     const moves = main.querySelectorAll('[data-operation-kind="move"]');
@@ -374,7 +389,7 @@ export const OwnerEdit: Story = {
     await expect(title).toHaveValue('Books I come back to — 冬の読書会');
     const move = rowAction(first, m.rw_collections_move());
     await userEvent.click(move);
-    const position = within(first).getByRole('spinbutton');
+    const position = await within(canvasElement.ownerDocument.body).findByRole('spinbutton');
     await expect(position).toHaveFocus();
     await userEvent.clear(position);
     await userEvent.type(position, '4{Enter}');

@@ -1,3 +1,4 @@
+import { DocumentMenu } from './document-menu';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
 import {
@@ -22,7 +23,14 @@ import { ListRow, ListRowControl } from '@rezics/ui/list-row';
 import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon, PlusIcon, LoaderCircleIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  EllipsisIcon,
+  LockKeyholeIcon,
+  PlusIcon,
+  LoaderCircleIcon,
+} from 'lucide-react';
 import type { manageLabel } from './labels-actions';
 import type { LabelInput, LabelsPage, LabelFeedback, LabelResult } from './labels-read';
 import { shelfHref } from './shelf/shelf-params';
@@ -310,7 +318,12 @@ export function LabelsPageView({
     isCurrent: () =>
       (createDirty && admitted({ operation: 'create', idempotencyKey: page.createKey })) ||
       (renameDirty && admitted({ operation: 'rename', idempotencyKey: action!.label.renameKey })),
-    focus: () => (renameDirty ? renameField.current : createField.current),
+    focus: () =>
+      renameDirty
+        ? renameField.current
+        : createField.current?.form?.hidden
+          ? createTrigger.current
+          : createField.current,
   });
   const unresolvedCommand = [...attempts.current.values()].some((attempt) => attempt.unresolved);
   function movementControl(direction: LabelsWindowDirection, label: string, href: string | (() => string)) {
@@ -862,7 +875,7 @@ export function LabelsPageView({
     page.operations.includes('library_label.create') &&
     (!hydrated || !originating || originating.isCurrent('library_label.create'));
   const retryCreate = !busy && originalName('create') !== undefined;
-  const showCreate = canCreate && (!hydrated || emptyDirectory || creating || !!createName || !!fieldIssue('create'));
+  const showCreate = canCreate && (!hydrated || emptyDirectory || creating || retryCreate);
   const directoryTools = (
     <form
       method="get"
@@ -872,7 +885,7 @@ export function LabelsPageView({
       onSubmit={(event) => {
         if (!alive()) event.preventDefault();
       }}
-      hidden={inHeader || (showCreate && hydrated)}
+      hidden={inHeader}
       className="flex min-w-0 flex-wrap items-end gap-2 [&[hidden]]:hidden"
     >
       {inHeader ? (
@@ -901,6 +914,13 @@ export function LabelsPageView({
       )}
     </form>
   );
+  function cancelCreate() {
+    setCreateName('');
+    setCreating(false);
+    setNameError(null);
+    if (feedback?.operation === 'create' && !feedback.ok) setDismissed(feedback);
+    createFocus.current = 'trigger';
+  }
   const createForm = canCreate ? (
     <form
       key={page.createKey}
@@ -912,6 +932,7 @@ export function LabelsPageView({
       aria-label={m.library_label_create()}
       hidden={!showCreate}
       aria-busy={busy}
+      id="label-create-form"
       data-label-create
     >
       {hidden('create', page.createKey)}
@@ -942,19 +963,7 @@ export function LabelsPageView({
             {retryCreate ? m.subject_view_retry() : m.library_label_create()}
           </Button>
           {hydrated && !emptyDirectory && !retryCreate && (
-            <Button
-              type="button"
-              variant="outline"
-              className={actionClass}
-              disabled={busy}
-              onClick={() => {
-                setCreateName('');
-                setCreating(false);
-                setNameError(null);
-                if (feedback?.operation === 'create' && !feedback.ok) setDismissed(feedback);
-                createFocus.current = 'trigger';
-              }}
-            >
+            <Button type="button" variant="outline" className={actionClass} disabled={busy} onClick={cancelCreate}>
               {m.action_cancel()}
             </Button>
           )}
@@ -1034,7 +1043,7 @@ export function LabelsPageView({
                 },
               });
             return (
-              <ListRow key={label.id} className="min-w-0 flex-wrap px-1 py-3 sm:px-2 sm:py-4">
+              <ListRow key={label.id} className="flex min-w-0 flex-wrap items-center gap-2 px-1 py-3 sm:px-2 sm:py-4">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div className="min-w-0 flex-1 self-center [overflow-wrap:anywhere]">
                     <LabelShelfLink label={label} locale={locale} onOpen={(event) => onOpenShelf?.(label.id, event)} />
@@ -1064,50 +1073,53 @@ export function LabelsPageView({
                     </ListRowControl>
                   ) : null}
                 </div>
-                {!hydrated ? (
-                  <div className="flex min-w-0 flex-wrap gap-2">
-                    {(['rename', 'delete'] as const).map((operation) => (
+                {!hydrated &&
+                  (['rename', 'delete'] as const).map((operation) => {
+                    const title = operation === 'rename' ? m.library_label_rename() : m.library_label_delete();
+                    const failed = fieldError(operation, label.id);
+                    const content = (
+                      <div className="space-y-3 py-3">
+                        {operation === 'delete' ? (
+                          <p className="wrap-anywhere">{m.library_label_delete_confirmation({ name: label.name })}</p>
+                        ) : (
+                          <p className="wrap-anywhere">{label.name}</p>
+                        )}
+                        {actionForm(
+                          { operation, label, name: failed ? (feedback?.name ?? label.name) : label.name },
+                          true,
+                        )}
+                      </div>
+                    );
+                    return (
                       <LabelExposure
                         current={hydrated ? originating?.isCurrent : undefined}
                         key={operation}
                         page={page}
                         operation={operation}
                       >
-                        <ListRowControl className="min-w-0 max-w-full has-[details[open]]:basis-full">
-                          <details
-                            name="library-label-action"
-                            className="min-w-0 max-w-full open:basis-full"
-                            open={fieldError(operation, label.id) || undefined}
-                          >
-                            <LibraryDisclosureSummary
-                              className={buttonVariants({
-                                variant: 'outline',
-                                className: `${actionClass} cursor-pointer`,
-                              })}
+                        <ListRowControl className={failed ? 'min-w-0 basis-full' : 'min-w-0'}>
+                          {failed ? (
+                            <details open>
+                              <LibraryDisclosureSummary>{title}</LibraryDisclosureSummary>
+                              {content}
+                            </details>
+                          ) : (
+                            <DocumentMenu
+                              title={title}
+                              label={
+                                <>
+                                  {title}
+                                  <span className="sr-only"> · {label.name}</span>
+                                </>
+                              }
                             >
-                              {operation === 'rename' ? m.library_label_rename() : m.library_label_delete()}
-                            </LibraryDisclosureSummary>
-                            <div className="space-y-3 py-3">
-                              {operation === 'delete' ? (
-                                <p className="break-words [overflow-wrap:anywhere]">
-                                  {m.library_label_delete_confirmation({ name: label.name })}
-                                </p>
-                              ) : null}
-                              {actionForm(
-                                {
-                                  operation,
-                                  label,
-                                  name: fieldError(operation, label.id) ? (feedback?.name ?? label.name) : label.name,
-                                },
-                                true,
-                              )}
-                            </div>
-                          </details>
+                              {content}
+                            </DocumentMenu>
+                          )}
                         </ListRowControl>
                       </LabelExposure>
-                    ))}
-                  </div>
-                ) : null}
+                    );
+                  })}
               </ListRow>
             );
           })}
@@ -1213,19 +1225,26 @@ export function LabelsPageView({
       privacy={privacy}
       createAction={
         canCreate &&
-        !showCreate && (
+        hydrated &&
+        !emptyDirectory && (
           <Button
             type="button"
             ref={createTrigger}
-            className={actionClass}
-            disabled={busy}
+            aria-controls="label-create-form"
+            aria-label={m.library_label_create()}
+            aria-expanded={showCreate}
+            variant="ghost"
+            className={`${actionClass} w-full justify-start gap-2 px-0`}
+            disabled={busy || retryCreate}
             onClick={() => {
-              createFocus.current = 'field';
-              setCreating(true);
+              if (!showCreate) createFocus.current = 'field';
+              setCreating(!showCreate);
             }}
           >
             <PlusIcon aria-hidden="true" />
             {m.library_label_create()}
+            {!showCreate && createName && <span className="truncate text-muted-foreground">{createName}</span>}
+            <ChevronDownIcon aria-hidden className={showCreate ? 'rotate-180' : undefined} />
           </Button>
         )
       }

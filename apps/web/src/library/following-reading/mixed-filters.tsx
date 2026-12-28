@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
+import { Menu } from '@rezics/ui/menu';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChevronDown, ListFilter } from 'lucide-react';
@@ -106,61 +106,64 @@ export function MixedFilterPanel({
   const active = !!value.include || value.rules.size > 0;
   if (!sources.length && !active) return null;
   return (
-    <Collapsible>
-      <div className="flex flex-wrap items-center gap-x-2">
-        <CollapsibleTrigger
-          ref={trigger}
-          className="ui-control group inline-flex items-center gap-2 py-1 font-medium hover:underline"
-        >
-          <ListFilter aria-hidden="true" className="size-4" />
-          {m.following_mix_filter()}
-          <ChevronDown aria-hidden="true" className="size-4 group-aria-expanded:rotate-180" />
-        </CollapsibleTrigger>
-        {orderControl && <div className="ms-auto min-w-0">{orderControl}</div>}
-        {active && (
-          <Button
-            type="button"
-            variant="link"
-            className={control}
-            onClick={() => {
-              trigger.current?.focus();
-              change(clearMixedFilters());
-            }}
-          >
-            {m.following_mix_clear()}
+    <div className="flex flex-wrap items-center gap-x-2">
+      <Menu
+        title={m.following_mix_filter()}
+        closeOnNavigation
+        trigger={
+          <Button ref={trigger} variant="ghost" type="button" className="ui-control gap-2">
+            <ListFilter aria-hidden="true" />
+            {m.following_mix_filter()}
+            <ChevronDown aria-hidden="true" />
           </Button>
-        )}
-      </div>
-      <CollapsibleContent className="min-w-0 space-y-3 pb-2">
-        <p id={id + '-help'} className="max-w-prose text-sm text-muted-foreground">
-          {m.following_mix_help()}
-        </p>
-        <Field className="gap-1">
-          <FieldLabel htmlFor={id}>{m.following_mix_find()}</FieldLabel>
-          <Input
-            {...inputOptions}
-            id={id}
-            aria-describedby={id + '-help'}
-            value={value.include}
-            onChange={(event) => change({ ...value, include: event.currentTarget.value })}
-          />
-        </Field>
-        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-          {sources.map((source) => (
-            <SourceFilter
-              key={source.id}
-              source={source}
-              rule={value.rules.get(source.id) ?? emptyRule}
-              change={(rule) => {
-                const rules = new Map(value.rules);
-                if (rule.exclude || rule.hidePins) rules.set(source.id, rule);
-                else rules.delete(source.id);
-                change({ ...value, rules });
-              }}
-            />
-          ))}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+        }
+        content={
+          <div className="min-w-0 space-y-3 text-sm wrap-anywhere">
+            <p id={id + '-help'} className="max-w-prose text-sm text-muted-foreground">
+              {m.following_mix_help()}
+            </p>
+            <Field className="gap-1">
+              <FieldLabel htmlFor={id}>{m.following_mix_find()}</FieldLabel>
+              <Input
+                {...inputOptions}
+                id={id}
+                aria-describedby={id + '-help'}
+                value={value.include}
+                onChange={(event) => change({ ...value, include: event.currentTarget.value })}
+              />
+            </Field>
+            <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+              {sources.map((source) => (
+                <SourceFilter
+                  key={source.id}
+                  source={source}
+                  rule={value.rules.get(source.id) ?? emptyRule}
+                  change={(rule) => {
+                    const rules = new Map(value.rules);
+                    if (rule.exclude || rule.hidePins) rules.set(source.id, rule);
+                    else rules.delete(source.id);
+                    change({ ...value, rules });
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        }
+      />
+      {orderControl && <div className="ms-auto min-w-0">{orderControl}</div>}
+      {active && (
+        <Button
+          type="button"
+          variant="link"
+          className={control}
+          onClick={() => {
+            trigger.current?.focus();
+            change(clearMixedFilters());
+          }}
+        >
+          {m.following_mix_clear()}
+        </Button>
+      )}
+    </div>
   );
 }

@@ -18,6 +18,7 @@ export function CollectionAuthoringWorkspace({
   shared,
   memberCanvas,
   metadata,
+  preview,
   review,
   saveActions,
   selectionSize,
@@ -30,6 +31,7 @@ export function CollectionAuthoringWorkspace({
   shared: boolean;
   memberCanvas: ReactNode;
   metadata?: ReactNode;
+  preview?: ReactNode;
   review?: ReactNode;
   saveActions?: ReactNode;
   selectionSize: number;
@@ -69,9 +71,12 @@ export function CollectionAuthoringWorkspace({
         {hosted ? (
           <p className="text-sm font-medium text-muted-foreground md:hidden">{m.collection_workbench_heading()}</p>
         ) : null}
-        <PageHeading ref={heading} tabIndex={-1} className="text-xl leading-tight sm:text-2xl">
-          {title}
-        </PageHeading>
+        <div className="flex min-w-0 items-center justify-between gap-x-3">
+          <PageHeading ref={heading} tabIndex={-1} className="min-w-0 flex-1 text-xl leading-tight sm:text-2xl">
+            {title}
+          </PageHeading>
+          {preview}
+        </div>
       </header>
       <ShellContextNavigation workspace label={m.collection_workbench_heading()}>
         <div className="min-w-0 space-y-1">
@@ -136,7 +141,7 @@ export function CollectionAuthoringWorkspace({
         </div>
       </ShellContextNavigation>
       {metadata ? (
-        <div className="min-w-0 border-y border-border py-1" data-collection-metadata-slot>
+        <div className="min-w-0 border-y border-border" data-collection-metadata-slot>
           {metadata}
         </div>
       ) : null}
