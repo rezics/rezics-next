@@ -7,6 +7,7 @@ import { createEntryPersonalCommands } from '../../src/library/entry-personal.ts
 import { createPersonalLabelCommands } from '../../src/library/label-commands.ts';
 import { createLabelAssignmentCommands } from '../../src/library/label-assignment-commands.ts';
 import { createSessionCommands } from '../../src/library/sessions.ts';
+import { exportSections } from '../../src/library/library-export-format.ts';
 import { createVoteCommands, STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { purgeOwnedGraphPage } from '../../src/library/erasure-owned-graph.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -333,7 +334,7 @@ beforeAll(async () => {
   expect(artifact.manifest.recordBytes).toBe(
     records.reduce((bytes, row) => bytes + Buffer.byteLength(JSON.stringify(row), 'utf8'), 0),
   );
-  expect(Object.keys(artifact.manifest.sectionTotals as Record<string, unknown>)).toHaveLength(23);
+  expect(Object.keys(artifact.manifest.sectionTotals as Record<string, unknown>)).toHaveLength(exportSections.length);
 }, 120_000);
 
 afterAll(async () => {
@@ -374,6 +375,7 @@ test('canonical provider, checkpoint and Fic evidence is retained privately with
       updatedAt: '2026-01-01T00:00:00.000Z',
     },
   ];
+  rows.push({ section: 'readingDays', day: '2024-02-29', revision: newId(8) });
   const uploaded = await upload(source, framed(rows));
   const preview = await previewAll(source, uploaded.uploadId);
   expect(preview.records.map((row: any) => ({ evidence: row.evidence, status: row.status }))).toEqual(

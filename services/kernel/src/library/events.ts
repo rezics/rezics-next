@@ -4,6 +4,7 @@ import { COLLECTION_TARGET_FAMILIES } from '@rezics/operations/resource';
 import { Type } from 'typebox';
 
 export const PASSAGE_BOOKMARK_CHANGED_EVENT = 'com.rezics.library.passage-bookmarks.changed.v1';
+export const READING_DAY_CHANGED_EVENT = 'com.rezics.library.reading-day.changed.v1';
 
 export const COLLECTION_PUBLICATION_REQUESTED = 'com.rezics.library.collection.publication-requested.v1';
 
@@ -58,6 +59,7 @@ export const LIBRARY_EVENTS = {
     { additionalProperties: false },
   ),
   [PASSAGE_BOOKMARK_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
+  [READING_DAY_CHANGED_EVENT]: Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.fic.changed.v1': Type.Object({}, { additionalProperties: false }),
   'com.rezics.library.collection.reading.changed.v1': Type.Object(
     { collectionId: id },

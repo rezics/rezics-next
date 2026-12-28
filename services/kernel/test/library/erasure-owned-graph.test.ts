@@ -153,6 +153,13 @@ test('default native worker removes private sessions/history, labels, archives, 
   expect((await retire()).status).toBe(200);
   expect((await f.request(as, 'GET', `/v1/progressSessions/${session.id}`)).status).toBe(404);
   const owner = [routeOf(as.accountId), as.accountId];
+  // Cross the check-in deletion limit and recreate a fence on the short final page.
+  await f.db.admin.query(
+    `INSERT INTO library.reading_day(route,account_id,day,revision)
+     SELECT $1,$2,DATE '2024-01-01' + (i::integer - 1),revision
+     FROM unnest($3::uuid[]) WITH ORDINALITY AS input(revision, i)`,
+    [...owner, Array.from({ length: 101 }, () => newId(routeOf(as.accountId)!))],
+  );
   // Cross the three-parent erasure page, including the full cascade of 96 references.
   const postIds = Array.from({ length: 32 }, () => newId(routeOf(as.accountId)!));
   for (let i = 0; i < 4; i++)
@@ -218,6 +225,7 @@ test('default native worker removes private sessions/history, labels, archives, 
   for (const table of [
     'fic',
     'fic_post',
+    'reading_day',
     'list_import_mal',
     'bangumi_upload',
     'bangumi_upload_row',
@@ -266,6 +274,7 @@ test('default native worker removes private sessions/history, labels, archives, 
   for (const table of [
     'fic',
     'fic_post',
+    'reading_day',
     'list_import_mal',
     'vndb_import',
     'vndb_label_adoption',

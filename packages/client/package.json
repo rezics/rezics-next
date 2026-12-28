@@ -11,6 +11,7 @@
     "./account-key": "./src/account-key.ts",
     "./automation": "./src/automation.ts",
     "./agent": "./src/agent/index.ts",
+    "./reading-days": "./src/reading-days.ts",
     "./reading-report": "./src/reading-report.ts",
     "./feed-tuning": "./src/feed-tuning.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",

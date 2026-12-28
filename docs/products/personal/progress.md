@@ -80,6 +80,11 @@ choose **Genre**, then **Planned and owned**. Select a genre and switch to **Aut
 to explore that part of your reading. The chart counts each reread. A finish
 streak counts consecutive dates on which you finished books.
 
+For your current and longest reading streaks, open [**Reading days**](../../library/reading-days.md)
+below the chart. Add a private check-in for today or an earlier reading date.
+The journal already counts exact book starts and finishes. Each day counts once.
+To fix a check-in, select its date in **Check-in history** and move or remove it.
+
 Open **Yearly goals** or select a metric in the report to set a separate target
 for books, pages or listening time. A percentage alone leaves both pages and
 time unknown. [See how progress is counted](../../library/yearly-goals.md).

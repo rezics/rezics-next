@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { KernelClock } from '../clock.ts';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import type { Release } from '@rezics/definitions';
 import {
   isReadingReportPage,
@@ -10,26 +10,24 @@ import {
   type ReadingReportQuery,
 } from '@rezics/operations/reading-report';
 import { isReadingFeedback } from '@rezics/operations/reading-signals';
-import { readPartition } from '../partition/partition.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, Actor } from '../request/access.ts';
-import { accessCheck } from '../request/access-check.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { routeOf } from '../route/route.ts';
+import { readCopyWorkDisclosure } from '../semantic/index.ts';
+import { copyOwnedPurchaseStatementPlan } from './copy-operation-bounds.ts';
 import { readSubjectSummaryObservation } from '../semantic/summaries.ts';
 import { readBookScorePairs } from './reading-report-scores.ts';
 import abandoned from './reading-report-abandoned.sql';
 import { readRelease } from '../semantic/definitions.ts';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { admitGroup, readAccountCommandState, within } from './access-port.ts';
-import generation from './reading-report-generation.sql';
+import { readingObservation } from './reading-observation.ts';
+import { within } from './access-port.ts';
 import { hasCopyStatus, resolveLibraryProfilePin } from './profile.ts';
-import { withReadingDashboardReadConnection } from './reading-dashboard-read-connection.ts';
-import { readBookDimensions } from './reading-report-catalogue.ts';
-import { reportedYearRevision } from './reported-year-summary.ts';
+import { readBookDimensions, type BookDimensions } from './reading-report-catalogue.ts';
 import { readBookProfilePin } from './viewer-book-completion.ts';
 import read from './reading-report-read.sql';
 import planned from './reading-report-planned.sql';
@@ -81,7 +79,10 @@ export async function readReadingReportPage(
   const scores = query.scores === 'compare';
   const titles = query.titles === 'show';
   const classify = query.repeat === 'classify';
-  const cap = catalogue ? 4 : shelf || scores ? 16 : titles ? 32 : 64;
+  // Pure activity and goal totals need no Subject reads, even for a versioned session.
+  const match = query.match === 'owned';
+  const verifyVersions = catalogue || titles || withFeedback || match;
+  const cap = catalogue ? 2 : shelf || scores ? 16 : titles ? 32 : 64;
   const binding = {
     operation: 'library_reading_insights.report',
     parameters: {
@@ -96,61 +97,19 @@ export async function readReadingReportPage(
       titles,
       scores,
       classify,
+      match,
     },
   };
   const alive = () => {
     if (signal.aborted || Date.now() >= deadline) throw new ProblemError('deadline_exceeded');
   };
   return withRequestDeadline(deadline, async () => {
-    const snapshot = async <T>(work: (client: PoolClient, epoch: number, revision: string) => Promise<T>) => {
-      alive();
-      if (!actor.scopes.includes('progress_session:list') || (shelf && !actor.scopes.includes(shelf)))
-        throw new ProblemError('forbidden');
-      const gate = { pool: deps.pool, clock: deps.clock, access: () => deps.access, actor, deadline };
-      await admitGroup({ ...gate, group: 'reading_progress', clientAction: 'progress_session:list' });
-      if (scores) {
-        if (!actor.scopes.includes('rating:vote')) throw new ProblemError('forbidden');
-        await admitGroup({ ...gate, group: 'personal_library', clientAction: 'rating:vote' });
-      }
-      if (shelf) await admitGroup({ ...gate, group: 'personal_library', clientAction: shelf });
-      const check = shelf
-        ? await accessCheck(deps.access, actor, shelf, { route, id: account_id }, { pool: deps.pool, deadline })
-        : null;
-      return withReadingDashboardReadConnection(deps.pool, { deadline, signal }, async (client) => {
-        await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
-        await client.query('SELECT account_id FROM access.account WHERE route=$1 AND account_id=$2 FOR SHARE', [
-          route,
-          account_id,
-        ]);
-        const owner = await readAccountCommandState(client, route, account_id);
-        if (
-          !owner ||
-          owner.kind !== 'actor' ||
-          owner.state !== 'active' ||
-          owner.fenced ||
-          !Number.isSafeInteger(actor.authnEpoch) ||
-          actor.authnEpoch < 1 ||
-          owner.minimumAuthnEpoch > BigInt(actor.authnEpoch) ||
-          (check && !(await check(client)))
-        )
-          throw new ProblemError('forbidden');
-        const partition = await readPartition(client, partitionOf(route));
-        if (!partition || partition.writeState !== 'active' || partition.movedTo !== null)
-          throw new ProblemError('partition_unavailable');
-        if (cohort === 'read') await reportedYearRevision(client, route, account_id);
-        const head = await generation.run(client, { route, account_id });
-        const revision = head
-          ? createHash('sha256')
-              .update(JSON.stringify([account_id, partition.epoch, head.generation]))
-              .digest('hex')
-          : 'empty';
-        const result = await work(client, partition.epoch, revision);
-        await client.query('COMMIT');
-        alive();
-        return result;
-      });
-    };
-    const source = await snapshot(async (client, epoch, revision) => {
+    const snapshot = readingObservation(deps, actor, route, deadline, signal, {
+      scores,
+      shelf,
+      reported: cohort === 'read',
+    });
+    const source = await snapshot(async (client, epoch, revision, empty) => {
       let stamp = 'infinity',
         id = first,
         subject = first,
@@ -182,20 +141,67 @@ export async function readReadingReportPage(
             : cohort === 'planned'
               ? await client.query<Source>(planned.sql, nativeQueryValues(planned, { ...input, subject }))
               : await client.query<Source>(owned.sql, nativeQueryValues(owned, { ...input, subject, id }));
-      if (result.rows.length && revision === 'empty') throw new ProblemError('dependency_unavailable');
-      const items = result.rows.slice(0, cap);
+      if (result.rows.length && empty) throw new ProblemError('dependency_unavailable');
+      // Bound edition detail even on otherwise cheap activity windows. Continuation
+      // always starts after the last examined tuple, never after the fetched lookahead.
+      const items: Source[] = [];
+      let editions = 0;
+      for (const item of result.rows.slice(0, cap)) {
+        if (
+          ((verifyVersions && item.version && item.version !== item.subject) ||
+            (titles && readBookProfilePin(item.pin)?.acceptingType === 'bf:Instance')) &&
+          ++editions > 4
+        )
+          break;
+        items.push(item);
+      }
+      const purchases = new Map<string, boolean | null>();
+      if (cohort === 'owned') {
+        for (const item of items) {
+          if (item.status !== 'owned' || lastOwned === item.subject || purchases.has(item.subject)) continue;
+          const answer = await copyOwnedPurchaseStatementPlan({ route, account_id, subject_id: item.subject }).run(
+            client,
+          );
+          if (typeof answer?.purchased !== 'boolean' || typeof answer.unanswered !== 'boolean')
+            throw new ProblemError('dependency_unavailable');
+          purchases.set(item.subject, answer.purchased ? true : answer.unanswered ? null : false);
+        }
+      }
       const signals = new Map<string, unknown>();
       if (withFeedback && items.length) {
         const ids = [...new Set(items.map((item) => item.version ?? item.subject))];
         const values = await feedback.run(client, { route, account_id, ids });
         for (const value of values) signals.set(value.id, value.feedback);
       }
-      return { epoch, revision, items, signals, more: result.rows.length > cap, lastOwned };
+      return { epoch, revision, items, signals, purchases, more: result.rows.length > items.length, lastOwned };
     });
     const rows: ReadingObservation[] = [];
     const inputs = { ...deps, actor, deadline };
     const books = source.items.filter((item) => readBookProfilePin(item.pin) !== null);
     const keys = [...new Set(books.map((item) => item.version ?? item.subject))];
+    const candidates = [
+      ...new Set(
+        books.flatMap((item) => {
+          if (verifyVersions && item.version && item.version !== item.subject) return [item.version];
+          return catalogue && readBookProfilePin(item.pin)?.acceptingType === 'bf:Instance' ? [item.subject] : [];
+        }),
+      ),
+    ];
+    const disclosure = candidates.length
+      ? await within(deadline, () => readCopyWorkDisclosure(inputs, { identities: candidates }))
+      : null;
+    const details = new Map<string, BookDimensions>();
+    const dimensionsFor = async (id: string) => {
+      const stored = details.get(id);
+      if (stored) return stored;
+      const membership = disclosure?.results.get(id);
+      if (membership?.state === 'unavailable') throw new ProblemError('semantic_not_ready');
+      const expected =
+        membership?.state === 'available' && membership.works.length === 1 ? membership.works[0]?.id : undefined;
+      const data = await within(deadline, () => readBookDimensions(inputs, id, expected));
+      details.set(id, data);
+      return data;
+    };
     const labels =
       titles && keys.length
         ? await within(deadline, () =>
@@ -246,37 +252,61 @@ export async function readReadingReportPage(
         }
       }
       const selected = item.version ?? item.subject;
-      const dimensionsFor = (id: string) =>
-        within(deadline, () => readBookDimensions({ ...deps, actor, deadline }, id));
-      let dimensions = null;
+      const versioned = selected !== item.subject;
+      const direct = pin.acceptingType === 'bf:Instance';
+      const membership = disclosure?.results.get(selected);
+      if (versioned && membership?.state === 'unavailable') throw new ProblemError('semantic_not_ready');
+      const plausible =
+        versioned &&
+        !direct &&
+        membership?.state === 'available' &&
+        membership.works.length === 1 &&
+        membership.works[0]?.id === item.subject;
+      const edition =
+        plausible || (!versioned && direct && (catalogue || titles)) ? await dimensionsFor(selected) : null;
+      const linked = !!(plausible && edition?.edition?.id === selected && edition.book?.id === item.subject);
+      const exact = !versioned || linked;
+      let dimensions: BookDimensions | null = null;
       if (catalogue) {
-        dimensions = await dimensionsFor(item.subject);
-        if (selected !== item.subject) {
-          const edition = await dimensionsFor(selected);
-          // A retained version is a reader selection, without proof of an edition relationship.
-          dimensions = {
-            ...dimensions,
-            pages: edition.edition ? edition.pages : null,
-            language: edition.edition ? edition.language : [],
-            edition: edition.edition,
-            translator: edition.edition ? edition.translator : [],
-          };
+        const base = await dimensionsFor(item.subject);
+        dimensions = base;
+        if (edition?.edition && (linked || (!versioned && direct))) {
+          const work = linked ? base : edition.book ? await dimensionsFor(edition.book.id) : null;
+          if (work?.book && work.book.id === edition.book?.id) {
+            dimensions = {
+              ...work,
+              edition: edition.edition,
+              editionYear: edition.publishedYear,
+              pages: edition.pages,
+              language: edition.language,
+              translator: edition.translator,
+              words: edition.words ?? work.words,
+            };
+          }
         }
       }
       const summary = labels?.summaries.get(selected);
       const title =
+        exact &&
         summary?.id === selected &&
         summary.type === (item.version && item.version !== item.subject ? 'bf:Instance' : pin.acceptingType) &&
         summary.label?.value.trim()
           ? [...summary.label.value.trim()].slice(0, 128).join('')
           : null;
-      // This exact selected Subject equality key is scoped to a single owner's source generation.
+      const editionCaption =
+        title && edition?.edition
+          ? { edition: edition.edition, language: edition.language, publishedYear: edition.publishedYear }
+          : null;
+      // An unrelated version cannot match a holding or join an edition's feedback.
+      // Keep the finish under its stored Subject and exclude it from image review.
       const key = createHash('sha256')
-        .update(JSON.stringify([source.revision, selected]))
+        .update(JSON.stringify(exact ? [source.revision, selected] : [source.revision, item.subject, selected]))
         .digest('hex');
       rows.push({
         key,
         title,
+        editionCaption,
+        purchased: source.purchases.get(selected) ?? null,
         repetition: item.repetition ?? null,
         comparison: pin.acceptingType === 'schema:Book' ? (pairs?.get(item.subject) ?? null) : null,
         month: item.month ?? null,
@@ -287,9 +317,11 @@ export async function readReadingReportPage(
         percent: item.percent ?? null,
         score: item.score ?? null,
         dimensions,
-        feedback: withFeedback ? projectFeedback(source.signals.get(selected)) : null,
+        feedback: withFeedback ? projectFeedback(exact ? source.signals.get(selected) : undefined) : null,
       });
     }
+    if (disclosure && !(await within(deadline, () => disclosure.current())))
+      throw new ProblemError('semantic_not_ready');
     if (labels && !(await within(deadline, () => labels.current()))) throw new ProblemError('semantic_not_ready');
     return snapshot(async (_client, epoch, revision) => {
       if (epoch !== source.epoch || revision !== source.revision) throw new ProblemError('conflict');

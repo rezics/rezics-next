@@ -18,10 +18,10 @@ export const exampleBookPortraitReader: ReadingReportReader = async ({
     const n = start + i;
     const genre = (n + (selected ? 0 : 1)) % 3;
     const label = [
-      'A distant shore',
+      'A forest at dusk',
       'The eastbound train',
-      'Solar storms',
-      'Hidden rivers',
+      'A distant shore',
+      'A distant shore',
       'Cloud castles',
       'The invitation',
       'Stone and clay',
@@ -29,7 +29,14 @@ export const exampleBookPortraitReader: ReadingReportReader = async ({
       'All this way',
       'Northern skies',
     ][n % 10]!;
+    const work = n === 3 ? 2 : n;
+    const edition = n % 4 ? term(label, 120 + n) : null;
+    const language = n === 5 ? [] : [n % 4 === 0 ? 'fr' : n % 4 === 2 ? 'ja' : 'en'];
+    const editionYear = edition ? 2000 + n : null;
     return {
+      purchased: cohort === 'owned' ? (n % 3 === 0 ? null : n % 3 === 1) : null,
+      editionCaption:
+        edition && titles === 'show' && n !== 9 ? { edition, language, publishedYear: editionYear } : null,
       key: 'subject-' + n,
       title: titles === 'show' && n !== 9 ? label : null,
       repetition: selected && repeat && n !== 9 ? (n % 3 ? 'first' : 'again') : null,
@@ -46,7 +53,7 @@ export const exampleBookPortraitReader: ReadingReportReader = async ({
             }
           : null,
       month: selected ? (n < 2 ? 1 : n === 9 ? null : 3) : null,
-      day: selected && n < 2 ? 15 + n : null,
+      day: selected && n < 4 ? 15 + n : null,
       pages: selected && n < 8 ? String(120 + 24 * n) : null,
       seconds: selected && n === 8 ? '36810' : null,
       percent: selected && n === 9 ? '100' : null,
@@ -55,16 +62,18 @@ export const exampleBookPortraitReader: ReadingReportReader = async ({
       dimensions:
         detail === 'catalogue' || detail === 'both'
           ? {
-              book: term(label, 100 + n),
-              edition: n % 4 ? term(label + ' · ' + (2000 + n), 120 + n) : null,
+              book: term(label, 100 + work),
+              edition,
+              editionYear,
+              country: work === 4 ? [] : [term(work % 2 ? 'Japan' : 'Canada', 145 + (work % 2))],
               translator: n % 4 === 2 ? [term('Maya Chang', 130)] : [],
-              originalLanguage: n % 2 ? 'en' : 'fr',
-              publishedYear: 1964 + 8 * n,
-              publication: n % 2 ? 'ongoing' : n % 3 ? 'completed' : null,
+              originalLanguage: work % 2 ? 'en' : 'fr',
+              publishedYear: 1964 + 8 * work,
+              publication: work % 2 ? 'ongoing' : work % 3 ? 'completed' : null,
               genre: n === 4 ? [] : [term(['Speculative fiction', 'Memoir', 'Mystery'][genre]!, genre)],
               tag: [term('Journeys', 5), ...(n % 2 ? [term('Found family', 6)] : [])],
               author: [term(['Nadia Yang', 'Jo Park', 'Devin Hill', 'Amelia Moon'][n % 4]!, 8 + (n % 4))],
-              language: n === 3 ? [] : [n % 4 === 0 ? 'fr' : n % 4 === 2 ? 'ja' : 'en'],
+              language,
               pages: String(145 + 65 * n),
               words: String(46000 + n * 12950),
             }

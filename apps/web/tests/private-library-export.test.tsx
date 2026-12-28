@@ -27,6 +27,7 @@ import {
   type ExportStatus,
   type ExportSectionTotals,
   encodedRecordBytes,
+  isExportRecord,
   isExportStatus,
 } from '../src/library/private-export/contract';
 import type { ReactNode } from 'react';
@@ -798,6 +799,10 @@ test('canonical export includes private Fic sessions and rejects superseded cove
     document_block_id: 'chapter-text',
     document_offset: 12,
   });
+  const checkins = producer.pages.flatMap((page) => page.records).filter((record) => record.section === 'readingDays');
+  expect(checkins).toEqual([{ section: 'readingDays', day: '2024-02-29', revision: expect.any(String) }]);
+  expect(isExportRecord({ ...checkins[0], day: '2023-02-29' })).toBe(false);
+  expect(isExportRecord({ ...checkins[0], accountId: producer.status.exportId })).toBe(false);
   const installed: LibraryExportStatus = producer.status;
   expect(isExportStatus(installed)).toBe(true);
   for (const status of [

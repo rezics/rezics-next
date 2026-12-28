@@ -257,6 +257,14 @@ test('local and Episode unit facts retain equal IDs and independent counters und
 
 test('native owner export streams independent persisted facts, preserves dates, and retries original identity', async () => {
   expect((await request('POST', '/v1/libraryExports', 'anonymous')).status).toBe(401);
+  const days = Array.from({ length: LIBRARY_EXPORT_LIMITS.pageRows + 1 }, (_, i) =>
+    new Date(Date.UTC(2024, 1, 29 - LIBRARY_EXPORT_LIMITS.pageRows + i)).toISOString().slice(0, 10),
+  );
+  const dayRevisions = days.map(() => newId(route));
+  await sql`INSERT INTO library.reading_day(route,account_id,day,revision)
+    SELECT ${route},${owner},day,revision FROM unnest(${days}::date[],${dayRevisions}::uuid[]) AS input(day,revision)`;
+  await sql`INSERT INTO library.reading_day(route,account_id,day,revision)
+    VALUES(${route},${other},${days[0]},${newId(route)})`;
   const ficDraft = {
     label: 'The other ending',
     warnings: [],
@@ -287,6 +295,10 @@ test('native owner export streams independent persisted facts, preserves dates, 
   }
   const sections = Object.groupBy(records, (r) => r.section);
   expect(pages).toBeGreaterThan(2);
+  expect(sections.readingDays).toEqual(
+    days.map((day, index) => ({ section: 'readingDays', day, revision: dayRevisions[index] })),
+  );
+  expect(final.manifest.sectionTotals.readingDays.rows).toBe(days.length);
   expect(final).toMatchObject({ state: 'ready', next: null, manifest: { version: 1, fullExport: false } });
   expect(final.manifest.rows).toBe(records.length);
   expect(final.manifest.recordBytes).toBe(

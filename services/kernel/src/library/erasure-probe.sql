@@ -13,6 +13,7 @@ probe AS (
     EXISTS (SELECT 1 FROM library.collection_reading_choice WHERE route=input.route AND account_id=input.account_id) AS collection_reading_choice,
     EXISTS (SELECT 1 FROM library.fic WHERE route=input.route AND account_id=input.account_id) AS fic,
     EXISTS (SELECT 1 FROM library.hosted_reading WHERE route=input.route AND account_id=input.account_id) AS hosted_reading,
+    EXISTS (SELECT 1 FROM library.reading_day WHERE route=input.route AND account_id=input.account_id) AS reading_day,
     EXISTS (SELECT 1 FROM library.passage_bookmark_set WHERE route=input.route AND account_id=input.account_id) AS passage_bookmark_set,
     EXISTS (SELECT 1 FROM library.passage_notebook_import WHERE route=input.route AND account_id=input.account_id)
       AS passage_notebook_import,
@@ -78,6 +79,7 @@ CROSS JOIN LATERAL (VALUES
   (diary_navigation, 'diary_navigation'::text),
   (fic, 'fic'::text),
   (hosted_reading, 'hosted_reading'::text),
+  (reading_day, 'reading_day'::text),
   (collection_reading_choice, 'collection_reading_choice'::text),
   (passage_bookmark_set, 'passage_bookmark_set'::text),
   (passage_notebook_import, 'passage_notebook_import'::text),

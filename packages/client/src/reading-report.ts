@@ -71,8 +71,9 @@ export type ReadingSeries = {
   finishDays: number;
   groups: ReadingCount[];
 };
+type ReviewedBook = { label: string; editionCaption: ReadingObservation['editionCaption']; lastFinish: string | null };
 export type ReadingReview = {
-  entries: readonly { id: string; label: string }[];
+  entries: readonly (ReviewedBook & { id: string })[];
   unnamed: string;
   selected: (included: ReadonlySet<string>) => ReadingSeries;
 };
@@ -80,6 +81,8 @@ export type ReadingReport = {
   range?: { from: string; through: string };
   review?: ReadingReview;
   ownedAndFinished: string | null;
+  purchasedAndFinished: string | null;
+  unknownPurchaseAndFinished: string | null;
   year: number;
   month: number | null;
   chart: ReadingChart;
@@ -125,7 +128,12 @@ function groups(row: ReadingObservation, chart: ReadingChart, language: string |
     case 'book':
     case 'edition': {
       const term = row.dimensions?.[chart];
-      return term ? [{ key: term.id, label: term.label }] : [];
+      if (!term) return [];
+      const label =
+        chart === 'edition'
+          ? [term.label, ...(row.dimensions?.language ?? []), row.dimensions?.editionYear].filter(Boolean).join(' · ')
+          : term.label;
+      return [{ key: term.id, label }];
     }
     case 'translation':
       return simple(row.dimensions?.translator.length ? ['translated'] : []);
@@ -136,8 +144,6 @@ function groups(row: ReadingObservation, chart: ReadingChart, language: string |
       if (!values?.length || !language) return [];
       return simple([values.some((code) => code.split('-')[0] === language.split('-')[0]) ? 'match' : 'other']);
     }
-    case 'country':
-      return [];
     case 'publication':
       return simple(row.dimensions?.publication ? [row.dimensions.publication] : []);
     case 'era':
@@ -149,6 +155,7 @@ function groups(row: ReadingObservation, chart: ReadingChart, language: string |
       const delta = row.comparison.ownUnits / 2 - row.comparison.globalMean;
       return simple([delta === 0 ? 'same' : delta > 0 ? 'higher' : 'lower']);
     }
+    case 'country':
     case 'genre':
     case 'tag':
     case 'author':
@@ -312,6 +319,7 @@ export function createReadingReport(options: ReadingReportOptions) {
   const catalogue = fields.some((field) =>
     [
       'book',
+      'country',
       'edition',
       'translator',
       'translation',
@@ -342,15 +350,22 @@ export function createReadingReport(options: ReadingReportOptions) {
     ...(fields.includes('difference') ? { scores: 'compare' } : {}),
     ...(fields.includes('repeat') ? { repeat: 'classify' } : {}),
   };
-  const selected: ReadingReportQuery = { ...base, ...(reviewBooks ? { titles: 'show' } : {}) };
+  const selected: ReadingReportQuery = {
+    ...base,
+    ...(reviewBooks ? { titles: 'show' } : {}),
+    ...(cohorts.includes('owned') ? { match: 'owned' } : {}),
+  };
   const queries: ReadingReportQuery[] = [{ ...selected }];
   if (compareYear !== undefined) queries.push({ ...base, year: compareYear });
   for (const cohort of cohorts) queries.push({ ...base, cohort });
   const results: ReadingSeries[] = [];
   const finished = cohorts.includes('owned') ? new Set<string>() : null;
-  const named = new Map<string, { label: string; values: Contribution[] }>();
+  type ReviewSource = ReviewedBook & { values: Contribution[] };
+  const named = new Map<string, ReviewSource>();
   let unnamed = 0n,
-    intersection = 0n;
+    intersection = 0n,
+    purchased = 0n,
+    unanswered = 0n;
   let revision: string | undefined,
     examined = 0n,
     active = false;
@@ -397,19 +412,29 @@ export function createReadingReport(options: ReadingReportOptions) {
             unnamed++;
             continue;
           }
-          const book: { label: string; values: Contribution[] } = named.get(row.key) ?? {
+          const book: ReviewSource = named.get(row.key) ?? {
             label: row.title,
+            editionCaption: row.editionCaption,
+            lastFinish: null,
             values: [],
           };
+          if (date !== null) {
+            const finish = new Date(date * 86400000).toISOString().slice(0, 10);
+            if (!book.lastFinish || book.lastFinish < finish) book.lastFinish = finish;
+          }
           book.values.push(contribution);
           named.set(row.key, book);
         }
-      } else if (page.cohort === 'owned' && finished?.has(row.key)) intersection++;
+      } else if (page.cohort === 'owned' && finished?.has(row.key)) {
+        intersection++;
+        if (row.purchased === true) purchased++;
+        if (row.purchased === null) unanswered++;
+      }
     }
   }
   function review(): ReadingReview {
     const entries = [...named]
-      .map(([id, book]) => ({ id, label: book.label }))
+      .map(([id, { label, lastFinish, editionCaption }]) => ({ id, label, lastFinish, editionCaption }))
       .sort((a, b) => a.label.localeCompare(b.label));
     return {
       entries,
@@ -466,6 +491,8 @@ export function createReadingReport(options: ReadingReportOptions) {
           revision,
           ...(range ? { range } : {}),
           ownedAndFinished: finished ? String(intersection) : null,
+          purchasedAndFinished: finished ? String(purchased) : null,
+          unknownPurchaseAndFinished: finished ? String(unanswered) : null,
           ...(reviewBooks ? { review: review() } : {}),
           series: [results[0]!, ...results.slice(1)],
         };

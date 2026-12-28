@@ -4,6 +4,8 @@ import { getLocale } from '../../../../paraglide/runtime.js';
 import { ActivityNavigation, StatisticsHeading } from '../../navigation';
 import { insightsDiaryHref, insightsHref, insightsSearch } from './address';
 import { useInsightsReading, type InsightsReader, type InsightsState } from './current';
+import { ReadingDays } from './reading-days';
+import type { ReadingDaysApi } from './day-api';
 import { BookPortrait, type BookPortraitReader } from './book-portrait';
 import { InsightsWorkspace } from './insights-workspace';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -27,6 +29,7 @@ export function ReadingInsightsView({
   initialMonth,
   viewer,
   reportReader,
+  dayApi,
   state,
   onRefresh,
   canRefresh = true,
@@ -37,6 +40,7 @@ export function ReadingInsightsView({
   year: number | undefined;
   initialMonth?: number | undefined;
   viewer?: string | null | undefined;
+  dayApi?: ReadingDaysApi | undefined;
   reportReader?: BookPortraitReader | undefined;
   state: InsightsState;
   onRefresh: () => void;
@@ -150,14 +154,17 @@ export function ReadingInsightsView({
       status={status}
       portrait={
         value && !refreshing && (viewer || reportReader) ? (
-          <BookPortrait
-            key={initialMonth}
-            year={value.year}
-            initialMonth={initialMonth}
-            viewer={viewer}
-            reader={reportReader}
-            current={current}
-          />
+          <>
+            <BookPortrait
+              key={initialMonth}
+              year={value.year}
+              initialMonth={initialMonth}
+              viewer={viewer}
+              reader={reportReader}
+              current={current}
+            />
+            {dayApi && <ReadingDays api={dayApi} />}
+          </>
         ) : null
       }
       allTime={
@@ -259,6 +266,7 @@ function CurrentInsightsPage({
       year={year}
       initialMonth={initialMonth}
       viewer={reading.viewer}
+      dayApi={reading.dayApi}
       state={reading.result}
       canRefresh={reading.canRefresh}
       refreshing={reading.refreshing}

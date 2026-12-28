@@ -153,6 +153,8 @@ export const operationGroups = {
   'fic.create': 'reading_progress',
   'fic.update': 'reading_progress',
   'fic.delete': 'reading_progress',
+  'library_reading_day.list': 'reading_progress',
+  'library_reading_day.update': 'reading_progress',
   'progress_session.list': 'reading_progress',
   'progress_session.create': 'reading_progress',
   'progress_session.read': 'reading_progress',

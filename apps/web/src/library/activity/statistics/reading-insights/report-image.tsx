@@ -1,13 +1,14 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { DownloadIcon, ImageIcon } from 'lucide-react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { DownloadIcon, ExternalLinkIcon, ImageIcon } from 'lucide-react';
 import {
   readingReportImage,
   readingReportImageSize,
   type ReadingReportImageData,
   type ReadingReportImageFields,
   type ReadingReportImageLabels,
+  type ReadingReview,
 } from '@rezics/client/reading-report';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -15,11 +16,13 @@ import { CataloguePageNavigation } from '../../../../search/catalogue-page-navig
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { clickDownloadLink, rasterizePoster } from '../../../../shell/local-download';
+import { languageName } from '../../../../subject/language';
+import { subjectHref } from '../../../../subject/subject-href';
 
 type Report = ReadingReportImageData & { current: () => boolean };
 
 type BookReview = {
-  entries: readonly { id: string; label: string }[];
+  entries: ReadingReview['entries'];
   excluded: ReadonlySet<string>;
   onChange: (ids: ReadonlySet<string>) => void;
 };
@@ -82,6 +85,7 @@ function ImageEditor({ report, review }: { report: Report; review: BookReview | 
         {review && (
           <BookChoices
             entries={review.entries}
+            current={report.current}
             excluded={confirmed ? review.excluded : undefined}
             selected={selected}
             change={(excluded) => {
@@ -105,13 +109,46 @@ function ImageEditor({ report, review }: { report: Report; review: BookReview | 
 
 const pageSize = 4;
 
+/** Compare visible details across pages. A review key cannot serve as a public edition reference. */
+function describeBooks(entries: BookReview['entries'], locale: string) {
+  const namesakes = identityPeers(
+    entries,
+    (item) => item.id,
+    (item) => [item.label],
+  );
+  const languages = new Map<string, string>();
+  const rows = entries.map(({ id, label, editionCaption, lastFinish }, index) => {
+    const edition = editionCaption?.edition;
+    const details: string[] = [];
+    if (editionCaption) {
+      if (edition?.label && edition.label !== label) details.push(edition.label);
+      for (const code of editionCaption.language) {
+        const name = languages.get(code) ?? languageName(code, locale) ?? code;
+        languages.set(code, name);
+        details.push(name);
+      }
+      if (editionCaption.publishedYear !== null) details.push(String(editionCaption.publishedYear));
+    }
+    if (lastFinish && namesakes.has(id)) details.push(m.library_book_image_last_finish({ date: lastFinish }));
+    return { id, label, edition, details, number: index + 1 };
+  });
+  const ties = identityPeers(
+    rows.filter((row) => namesakes.has(row.id)),
+    (row) => row.id,
+    (row) => [row.label, Boolean(row.edition), row.details.join(' · ')],
+  );
+  return { rows, ties };
+}
+
 function BookChoices({
   entries,
+  current,
   excluded,
   selected,
   change,
 }: {
   entries: BookReview['entries'];
+  current: Report['current'];
   excluded: BookReview['excluded'] | undefined;
   selected: number;
   change: BookReview['onChange'];
@@ -119,22 +156,20 @@ function BookChoices({
   const [position, go] = useState(1);
   const pages = Math.ceil(entries.length / pageSize);
   const page = Math.min(position, pages);
-  // Disambiguate a namesake even when it falls on a different page.
-  const peers = useMemo(
-    () =>
-      identityPeers(
-        entries,
-        (item) => item.id,
-        (item) => [item.label],
-      ),
-    [entries],
-  );
+  const list = useId();
+  const locale = getLocale();
+  const { rows, ties } = useMemo(() => describeBooks(entries, locale), [entries, locale]);
+  const visible = rows.slice((page - 1) * pageSize, page * pageSize);
   const excludeAll = () => new Set(entries.map((entry) => entry.id));
+  const guardEdition = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!current()) event.preventDefault();
+  };
   if (!entries.length) return null;
   return (
     <fieldset className="min-w-0 border-b pb-2 text-sm">
       <legend className="font-semibold">{m.library_book_image_pick()}</legend>
       <p className="mt-1 text-muted-foreground">{m.library_book_image_book_help()}</p>
+      {ties.size > 0 && <p className="mt-1 font-medium">{m.library_book_image_same_details()}</p>}
       <div className="flex flex-wrap gap-x-3">
         <Button type="button" variant="link" className="ui-control px-0" onClick={() => change(new Set())}>
           {m.library_book_image_all()}
@@ -147,9 +182,9 @@ function BookChoices({
         {m.library_book_image_selected({ count: selected, total: entries.length })}
       </p>
       <ul className="divide-y">
-        {entries.slice((page - 1) * pageSize, page * pageSize).map(({ id, label }) => (
-          <li key={id}>
-            <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 py-1">
+        {visible.map(({ id, label, edition, details, number }) => (
+          <li key={id} className="flex min-w-0 items-center gap-2">
+            <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5">
               <Checkbox
                 checked={excluded !== undefined && !excluded.has(id)}
                 onCheckedChange={(checked) => {
@@ -159,15 +194,36 @@ function BookChoices({
                   change(next);
                 }}
               />
-              <span className="min-w-0 wrap-anywhere">
+              <span id={`${list}-book-${number}`} className="min-w-0 wrap-anywhere">
                 <bdi>{label}</bdi>
-                {peers.has(id) && (
-                  <bdi className="ms-2 font-mono text-xs text-muted-foreground">
-                    {shortenIdentifier(id, peers.get(id))}
-                  </bdi>
+                {ties.has(id) && <span className="ms-2 text-muted-foreground">{m.gapnewcomer_entry({ number })}</span>}
+                {details.length > 0 && (
+                  <span className="block text-muted-foreground">
+                    {details.map((detail, index) => (
+                      <span key={index}>
+                        {index > 0 && ' · '}
+                        <bdi>{detail}</bdi>
+                      </span>
+                    ))}
+                  </span>
                 )}
               </span>
             </label>
+            {edition && (
+              <a
+                className="ui-control inline-flex max-w-[36%] items-center gap-1 text-destination underline underline-offset-4"
+                href={subjectHref(edition, locale).href}
+                aria-describedby={`${list}-book-${number}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={guardEdition}
+                onAuxClick={guardEdition}
+              >
+                <span className="min-w-0 wrap-anywhere">{m.library_entry_reading_open_edition()}</span>
+                <ExternalLinkIcon aria-hidden className="size-3.5 shrink-0" />
+                <span className="sr-only">{m.books_catalogue_new_tab()}</span>
+              </a>
+            )}
           </li>
         ))}
       </ul>

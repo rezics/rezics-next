@@ -2,6 +2,7 @@ import { isFicItem } from '@rezics/operations/fic';
 import { isCollectionTarget } from '@rezics/operations/resource';
 import { memoizedValue } from '../memoized.ts';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
+import { isReadingDay } from '@rezics/operations/reading-day';
 import {
   exportSections,
   LIBRARY_EXPORT_FORMAT,
@@ -536,6 +537,7 @@ const identityFields: Record<LibraryExportSection, readonly string[]> = {
   anilistEvidence: ['upload_id', 'ordinal'],
   hostedReading: ['subject_id'],
   fic: ['id'],
+  readingDays: ['day'],
 };
 function recordKey(row: ObjectValue, section: LibraryExportSection) {
   if (section === 'occurrences') {
@@ -551,6 +553,8 @@ function recordKey(row: ObjectValue, section: LibraryExportSection) {
     const value = row[key];
     if (key === 'ordinal' || key === 'change_no') {
       if (!Number.isSafeInteger(value) || (value as number) < (key === 'ordinal' ? 0 : 1)) fail('invalid_record');
+    } else if (key === 'day') {
+      if (!isReadingDay(value)) fail('invalid_record');
     } else if (key === 'unit_id') {
       if (typeof value !== 'string') fail('invalid_record');
     } else if (!uuid(value)) fail('invalid_record');
@@ -585,6 +589,7 @@ export function decodeLibraryArchive(bytes: Uint8Array): LibraryArchive {
     exportSections.map((s) => [s, { rows: 0, recordBytes: 0 }]),
   );
   const seen = new Set<string>(),
+    dayRevisions = new Set<string>(),
     labelIds = new Set<string>(),
     names = new Set<string>();
   let recordBytes = 0,
@@ -601,6 +606,11 @@ export function decodeLibraryArchive(bytes: Uint8Array): LibraryArchive {
     if (recordBytes > LIBRARY_ARCHIVE_LIMITS().recordBytes) fail('bounds');
     if ((archiveMergeSections as readonly string[]).includes(section)) supportedRecord(row, section as MergeSection);
     if (section === 'hostedReading') hostedReadingRecord(row);
+    if (section === 'readingDays') {
+      if (!exactKeys(row, ['section', 'day', 'revision']) || !uuid(row.revision)) fail('invalid_record');
+      if (dayRevisions.has(row.revision)) fail('duplicate_record');
+      dayRevisions.add(row.revision);
+    }
     if (section === 'fic') {
       const { section: _section, ...item } = row;
       if (!isFicItem(item)) fail('invalid_record');

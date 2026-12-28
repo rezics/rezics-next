@@ -13,6 +13,8 @@ function row(key: string, fields: Partial<ReadingObservation> = {}): ReadingObse
   return {
     key,
     title: null,
+    editionCaption: null,
+    purchased: null,
     repetition: null,
     comparison: null,
     month: null,
@@ -62,7 +64,11 @@ test('a range spans New Year, counts rereads, and intersects only matching ident
         { year: 2027 },
       ),
     ),
-    Response.json(page([row('same'), row('outside'), row('later')], { cohort: 'owned' })),
+    Response.json(
+      page([row('same', { purchased: true }), row('other'), row('outside', { purchased: true }), row('later')], {
+        cohort: 'owned',
+      }),
+    ),
   ]);
   const report = await readReadingReport(client, {
     year: 2026,
@@ -79,8 +85,8 @@ test('a range spans New Year, counts rereads, and intersects only matching ident
     seconds: '0',
     missingSeconds: '2',
   });
-  expect(report.series[1]).toMatchObject({ cohort: 'owned', books: '3', pages: null, seconds: null });
-  expect(report.ownedAndFinished).toBe('1');
+  expect(report.series[1]).toMatchObject({ cohort: 'owned', books: '4', pages: null, seconds: null });
+  expect(report).toMatchObject({ ownedAndFinished: '2', purchasedAndFinished: '1', unknownPurchaseAndFinished: '1' });
 });
 
 test('retry resumes the failed cursor and an empty source window cannot end the report', async () => {

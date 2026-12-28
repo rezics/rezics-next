@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import type { ReadingDayPage } from '@rezics/operations/reading-day';
 import type { ReadingReportPage } from '@rezics/operations/reading-report';
 import { createProfileEntryFixture, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 import { sessionScopes } from './support/session-profile-fixture.ts';
@@ -111,22 +112,39 @@ test('report order follows recorded sessions while rereads require a provably ea
   const corrected = await page(read);
   expect(corrected.revision).not.toBe(report.revision);
   expect(corrected.rows.find((row) => row.month === 1)?.repetition).toBeNull();
+
+  await write('PATCH', '/v1/progressSessions/' + day + '/journal', {
+    revision: 1,
+    startDate: { year: 2024, month: 5, day: 13 },
+    finishDate: { year: 2024, month: 5, day: 17 },
+  });
+  const dates = await native.send(owner.bearer, 'GET', '/v1/libraryReadingDays?source=journal');
+  expect(dates.status).toBe(200);
+  const days: ReadingDayPage = await dates.json();
+  expect(days).toMatchObject({ examined: 6, next: null });
+  expect(days.rows).toEqual([
+    { day: '2024-05-13', kind: 'started', revision: null },
+    { day: '2024-05-17', kind: 'finished', revision: null },
+  ]);
 }, 120_000);
 
 test('owned copies collapse across continuations and the cursor never grants access', async () => {
   const [first, second] = [...books].sort();
-  const copy = (subjectId: string) =>
-    write('POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned' }, 201);
-  for (let i = 0; i < 17; i++) await copy(first!);
+  const copy = (subjectId: string, purchase: 'purchased' | 'other' | null = null) =>
+    write('POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned', purchase }, 201);
+  for (let i = 0; i < 16; i++) await copy(first!);
+  await copy(first!, 'purchased');
   await copy(second!);
   const start = await page(owned);
   expect(start.examined).toBe(16);
   expect(start.rows).toHaveLength(1);
+  expect(start.rows[0]!.purchased).toBe(true);
   expect(start.next).toBeString();
   const continuation = owned + '&cursor=' + encodeURIComponent(start.next!);
   const end = await page(continuation);
   expect(end).toMatchObject({ revision: start.revision, examined: 2, next: null });
   expect(end.rows).toHaveLength(1);
+  expect(end.rows[0]!.purchased).toBeNull();
   expect(end.rows[0]!.key).not.toBe(start.rows[0]!.key);
   expect((await native.send(other.bearer, 'GET', continuation)).status).toBe(400);
   expect((await native.send(owner.bearer, 'GET', continuation.replace('year=2024', 'year=2025'))).status).toBe(400);

@@ -5128,7 +5128,7 @@ CREATE TABLE library.library_archive_merge_item (
     CONSTRAINT library_archive_merge_item_result_check CHECK (((result IS NULL) OR (octet_length((result)::text) <= 8192))),
     CONSTRAINT library_archive_merge_item_review_check CHECK (((review IS NULL) OR (octet_length((review)::text) <= 16384))),
     CONSTRAINT library_archive_merge_item_review_revision_check CHECK ((review_revision >= 0)),
-    CONSTRAINT library_archive_merge_item_section_check CHECK ((section = ANY (ARRAY['entries'::text, 'labels'::text, 'assignments'::text, 'sessions'::text, 'holdings'::text, 'collections'::text, 'collectionPins'::text, 'bangumiUploads'::text, 'bangumiEvidence'::text, 'malImports'::text, 'units'::text, 'history'::text, 'occurrences'::text, 'malEvidence'::text, 'annotations'::text, 'journals'::text, 'provenance'::text, 'vndbUploads'::text, 'vndbEvidence'::text, 'anilistUploads'::text, 'anilistEvidence'::text, 'hostedReading'::text]))),
+    CONSTRAINT library_archive_merge_item_section_check CHECK ((section = ANY (ARRAY['entries'::text, 'labels'::text, 'assignments'::text, 'sessions'::text, 'holdings'::text, 'collections'::text, 'collectionPins'::text, 'bangumiUploads'::text, 'bangumiEvidence'::text, 'malImports'::text, 'units'::text, 'history'::text, 'occurrences'::text, 'malEvidence'::text, 'annotations'::text, 'journals'::text, 'provenance'::text, 'vndbUploads'::text, 'vndbEvidence'::text, 'anilistUploads'::text, 'anilistEvidence'::text, 'hostedReading'::text, 'fic'::text, 'readingDays'::text]))),
     CONSTRAINT library_archive_merge_item_status_check CHECK ((status = ANY (ARRAY['unresolved'::text, 'unsupported'::text, 'create'::text, 'already_equal'::text, 'current_conflict'::text, 'mapped'::text, 'preserved'::text, 'applying'::text, 'acknowledged'::text]))),
     CONSTRAINT library_archive_merge_item_pkey PRIMARY KEY (route, account_id, upload_id, ordinal)
 );
@@ -6681,6 +6681,17 @@ CREATE TABLE library.vndb_label_adoption_item (
     CONSTRAINT vndb_label_adoption_item_pkey PRIMARY KEY (route, account_id, upload_id, item_no)
 );
 
+CREATE TABLE library.reading_day (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    day date NOT NULL,
+    revision uuid NOT NULL,
+    CONSTRAINT reading_day_route_check CHECK (route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)),
+    CONSTRAINT reading_day_date_check CHECK (day BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
+    CONSTRAINT reading_day_pkey PRIMARY KEY (route, account_id, day),
+    CONSTRAINT reading_day_revision_key UNIQUE (route, revision)
+);
+
 CREATE TABLE library.yearly_completion_goal (
     route integer NOT NULL,
     account_id uuid NOT NULL,
@@ -7601,6 +7612,9 @@ CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.
     FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
 
 CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.published_log
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.reading_day
     FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
 
 CREATE TRIGGER owner_index_activity_insert BEFORE INSERT ON library.owner_member_index

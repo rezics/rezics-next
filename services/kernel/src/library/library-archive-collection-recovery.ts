@@ -50,6 +50,7 @@ const sectionReasons: Record<string, string> = {
   labels: 'Labels are not restored by Collection recovery.',
   assignments: 'Label assignments are not restored by Collection recovery.',
   sessions: 'Progress sessions are retained as unsupported archive evidence.',
+  readingDays: 'Reading days stay private. Review each date before adding a check-in in Reading Insights.',
   units: 'Progress units are retained as unsupported archive evidence.',
   history: 'Progress history is retained as unsupported archive evidence.',
   holdings: 'Holdings are retained as unsupported archive evidence.',
