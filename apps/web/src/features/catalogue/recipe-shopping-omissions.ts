@@ -1,0 +1,73 @@
+import { combineShopping, dishKey, type Dish, type ShoppingLine } from './recipe-shopping';
+
+function sameMeasure(a: ShoppingLine['measure'], b: ShoppingLine['measure']) {
+  if (a.kind === 'fixed' && b.kind === 'fixed') {
+    return (
+      a.original === b.original && a.units.length === b.units.length && a.units.every((unit, i) => unit === b.units[i])
+    );
+  }
+  return (
+    a.kind === 'measured' &&
+    b.kind === 'measured' &&
+    a.personal === b.personal &&
+    a.source.unit === b.source.unit &&
+    a.source.amount === b.source.amount &&
+    a.source.lowerBound === b.source.lowerBound &&
+    a.source.upperBound === b.source.upperBound
+  );
+}
+
+// The v2 file only describes retained uses. A matching slot alone does not establish
+// that those uses still describe the same recipe, quantities or family choices.
+export function omittedIngredients(current: Dish, saved: Dish) {
+  if (
+    dishKey(current) !== dishKey(saved) ||
+    current.version !== saved.version ||
+    current.revision !== saved.revision ||
+    current.title !== saved.title ||
+    current.partial !== saved.partial ||
+    current.base !== saved.base
+  )
+    return 'changed';
+
+  const seen = new Set<string>();
+  for (const row of current.lines) {
+    if (seen.has(row.statement)) return 'changed';
+    seen.add(row.statement);
+  }
+  for (const row of saved.lines) {
+    const source = current.lines[row.position - 1];
+    if (
+      !source ||
+      source.statement !== row.statement ||
+      source.name !== row.name ||
+      source.details !== row.details ||
+      !sameMeasure(source.measure, row.measure)
+    )
+      return 'changed';
+    seen.delete(row.statement);
+  }
+  if (current.servings !== saved.servings) return 'servings';
+  return current.lines.filter((row) => row.name && seen.has(row.statement));
+}
+
+export function includeOmitted(dishes: Dish[], current: Dish, selected: Set<string>) {
+  const saved = dishes.find((item) => dishKey(item) === dishKey(current));
+  if (!saved || !selected.size) return 'changed';
+  const available = omittedIngredients(current, saved);
+  if (typeof available === 'string') return available;
+  const additions = available.filter((row) => selected.has(row.statement));
+  if (additions.length !== selected.size) return 'changed';
+  const retained = new Map(saved.lines.map((row) => [row.statement, row]));
+  // Use the current source order, including the original gaps. Existing purchases and
+  // total membership come exclusively from the list, never from the cooking checks.
+  const lines = current.lines.flatMap((row) => {
+    const existing = retained.get(row.statement);
+    if (existing) return [existing];
+    return selected.has(row.statement) ? [{ ...row, bought: false, group: 0 }] : [];
+  });
+  return combineShopping(
+    [],
+    dishes.map((item) => (item === saved ? { ...item, lines } : item)),
+  );
+}
