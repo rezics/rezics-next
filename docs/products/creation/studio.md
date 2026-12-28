@@ -89,6 +89,15 @@ If it’s unavailable, retry or choose **Change chapter**. Close the panel to pu
 The reference shows text, including spoilers. It can differ from the outline and the
 published book.
 
+## Start another chapter with a scene
+
+Before typing in **New chapter**, choose **From chapter**. In **Reference**, select **Copy scene**
+beside the saved chapter. Search for a heading or choose **Blocks** to find a line. Check the opening
+words and block numbers if two scenes share a title. Adjust the first and last block to leave
+out any flagged content. Review the title and formatted passage, then choose **Apply to draft**.
+You can **Undo** before editing. **Save draft** keeps the new chapter separate from the
+original. Add it to the outline when you’re ready.
+
 ## Find a passage
 
 Remember a line, but not the chapter? In **Overview**, choose **Chapter drafts** beside the

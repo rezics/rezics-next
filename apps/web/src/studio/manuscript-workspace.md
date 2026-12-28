@@ -9,6 +9,34 @@ creation receipt refers to an opening that has since changed or become public, S
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
+## Start a chapter from a scene
+
+In an untouched **New chapter**, choose **From chapter** beside **From file**. In the **Reference**
+list choose **Copy scene** beside a saved draft in this Book. You can also start while reading
+its latest save. The ordinary text reference includes spoilers. Choose directly from the list
+to avoid revealing them.
+
+1. Search the headings in that save. Check the block numbers and opening words when titles repeat.
+   A section includes its heading, writing and subheadings up to the next peer or higher heading.
+   Nested headings in a list or quote stay inside their block.
+2. Choose **Blocks** to search the writing instead. In either view choose a row, then adjust
+   **First block** and **Last block** to include both endpoints. A list, quote or table travels
+   whole. Narrow the range if Studio identifies a block containing hidden text, links, media,
+   references or unsupported elements. Studio never removes just the offending words.
+   A copy can contain up to 20,000 nodes, 64 levels of nesting and 2 MiB of document data.
+3. Review the formatted passage and title. A heading suggests a title and stays in the body.
+   **Apply to draft** rechecks Book ownership, the current save and the untouched editor.
+   If the chapter changed, reload the list and choose from the new save. **Undo** immediately
+   restores the blank chapter.
+4. Edit and **Save draft** to keep a separate, unplaced chapter. The source and its outline
+   entry stay as they were. Subsequent changes to either copy are independent.
+
+The picker reads only the selected revision through the same owner and Book as Reference.
+Confirmation compares its document, revision and digest with the live head. Copying gives each
+identifiable node a fresh ID and leaves the new chapter’s licence and references alone. The
+[scene copy comparison](../../../../docs/research/product-visits/chapterstart.md) explains the
+choice of a reviewed copy over splitting the original.
+
 ## Start from a file
 
 In **New book** or **New chapter**, choose **From file** before writing in the body.
