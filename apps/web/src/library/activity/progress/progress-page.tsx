@@ -1,3 +1,4 @@
+import { CompareViewing, ViewingDateComparison, ViewingDates, useViewingDates } from './film-dates';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { plannedFilms, ViewingFilters, ViewingVersions } from './film-viewings';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
@@ -718,6 +719,12 @@ export function CurrentViewerProgressIndexPage({
       return now.csrfToken ? { 'x-csrf-token': now.csrfToken } : null;
     },
   };
+  const dates = useViewingDates(
+    pageCanAdmitWindow ? result?.page : undefined,
+    admittedCursor ?? null,
+    visit.visit,
+    () => authority.isCurrent() && currentResult()?.page === result?.page,
+  );
   if (addressIssue || (matches(result) && result?.page.addressIssue))
     return (
       <>
@@ -806,43 +813,45 @@ export function CurrentViewerProgressIndexPage({
     );
   return (
     <div hidden={hydrated && !allowed}>
-      <ProgressIndexPage
-        key={`${scope}:${source.generation}`}
-        page={result!.page}
-        cursor={admittedCursor}
-        loading={query.isFetching}
-        retry={
-          retryWindowTarget ??
-          (() => {
-            if (!currentReadAllowed()) return;
-            readCursorOverride.current = admittedCursor;
-            void query.refetch();
-          })
-        }
-        authority={authority}
-        returnSelection={returnSelection}
-        focusOnBrowserReturn={!explicitReturnSelection && !!browserReturnSelection}
-        rememberBrowserReturn={rememberBrowserReturn}
-        sourceReturnTo={sourceReturnTo}
-        windowActions={windowActions}
-        windowCoordinates={returnCoordinates}
-        reviewRow={async (id) => {
-          const readAddress = { ...requested };
-          if (admittedCursor === null) delete readAddress.cursor;
-          else if (admittedCursor !== undefined) readAddress.cursor = admittedCursor;
-          const response = await readCurrentViewerProgressIndex({ data: readAddress });
-          if (response.requested.cursor !== (readAddress.cursor ?? null))
-            throw new Error('Progress review cursor mismatch');
-          const fresh = { ...response, requested: { ...response.requested, cursor } };
-          if (
-            !matches(fresh) ||
-            fresh.page.addressIssue ||
-            (fresh.page.viewerState && fresh.page.viewerState !== 'signed_in')
-          )
-            throw new Error('Progress review origin mismatch');
-          return fresh.page.sessions.find((row) => row.id === id) ?? null;
-        }}
-      />
+      <ViewingDates.Provider value={dates}>
+        <ProgressIndexPage
+          key={`${scope}:${source.generation}`}
+          page={result!.page}
+          cursor={admittedCursor}
+          loading={query.isFetching}
+          retry={
+            retryWindowTarget ??
+            (() => {
+              if (!currentReadAllowed()) return;
+              readCursorOverride.current = admittedCursor;
+              void query.refetch();
+            })
+          }
+          authority={authority}
+          returnSelection={returnSelection}
+          focusOnBrowserReturn={!explicitReturnSelection && !!browserReturnSelection}
+          rememberBrowserReturn={rememberBrowserReturn}
+          sourceReturnTo={sourceReturnTo}
+          windowActions={windowActions}
+          windowCoordinates={returnCoordinates}
+          reviewRow={async (id) => {
+            const readAddress = { ...requested };
+            if (admittedCursor === null) delete readAddress.cursor;
+            else if (admittedCursor !== undefined) readAddress.cursor = admittedCursor;
+            const response = await readCurrentViewerProgressIndex({ data: readAddress });
+            if (response.requested.cursor !== (readAddress.cursor ?? null))
+              throw new Error('Progress review cursor mismatch');
+            const fresh = { ...response, requested: { ...response.requested, cursor } };
+            if (
+              !matches(fresh) ||
+              fresh.page.addressIssue ||
+              (fresh.page.viewerState && fresh.page.viewerState !== 'signed_in')
+            )
+              throw new Error('Progress review origin mismatch');
+            return fresh.page.sessions.find((row) => row.id === id) ?? null;
+          }}
+        />
+      </ViewingDates.Provider>
     </div>
   );
 }
@@ -1523,6 +1532,7 @@ function ProgressIndexPageContent({
       }
       sessionContent={
         <>
+          <ViewingDateComparison />
           {departed && receipt ? (
             <div role="status" className="space-y-1 text-sm">
               <div className="flex flex-wrap items-center gap-2">
@@ -2304,6 +2314,9 @@ function SessionRow({
               }
             />
           </div>
+          {viewing && readable && session.state === 'completed' ? (
+            <CompareViewing row={session} label={[record.text, started].join(' · ')} />
+          ) : null}
           {meaning && !unmeasured ? <p className="text-sm text-muted-foreground">{meaning}</p> : null}
           {confirming ? (
             <Exposure operation={confirming === 'abandon' ? 'progress_session.abandon' : 'progress_session.complete'}>
