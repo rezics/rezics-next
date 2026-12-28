@@ -95,9 +95,9 @@ import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { readPartition } from '../partition/partition.ts';
-import readSubjectVisibility from '../semantic/read-visibility.sql';
+import { readSubjectVisibilityPoint } from '../semantic/subject-visibility-point.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import readSubjectRedirect from '../semantic/read-redirect.sql';
+import { readSubjectRedirectHead } from '../semantic/subject-redirect.ts';
 import readContainingThread from './read-containing-post-thread.sql';
 import readLiveReview from './live-review-read.sql';
 import { applyBoardCandidate } from './board-projection.ts';
@@ -3260,12 +3260,12 @@ export function subjectReactionRoutes(routes: ReturnType<typeof createApp>, depe
               try {
                 await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
                 const partition = await readPartition(client, partitionOf(route));
-                const subject = await readSubjectVisibility.run(client, { route, subject_id: id });
+                const subject = await readSubjectVisibilityPoint(client, { route, subject_id: id });
                 if (!partition || !subject || subject.visibility !== 'visible' || !(await check(client))) {
                   await client.query('COMMIT');
                   return null;
                 }
-                const redirect = await readSubjectRedirect.run(client, { route, subject_id: id });
+                const redirect = await readSubjectRedirectHead(client, { route, subject_id: id });
                 await client.query('COMMIT');
                 return { partition, redirect: redirect?.target ?? null };
               } catch (error) {

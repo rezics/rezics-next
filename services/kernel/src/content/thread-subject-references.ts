@@ -3,8 +3,8 @@ import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
-import readRedirect from '../semantic/read-redirect.sql';
-import readVisibility from '../semantic/read-visibility.sql';
+import { readSubjectRedirectHead } from '../semantic/subject-redirect.ts';
+import { readSubjectVisibilityPoint } from '../semantic/subject-visibility-point.ts';
 import { accessCheck, commandAccessContext } from './access-port.ts';
 
 /** Prepare exact subject disclosure outside the command checkout and verify the original point in the command. */
@@ -34,8 +34,8 @@ export async function prepareThreadSubjectReferences(
   return async (client: AccessClient, time: AuthoritativeTime) => {
     for (const entry of subjects) {
       if (!entry) return false;
-      const current = await readVisibility.run(client, entry.params);
-      if (current?.visibility !== 'visible' || (await readRedirect.run(client, entry.params))) return false;
+      const current = await readSubjectVisibilityPoint(client, entry.params);
+      if (current?.visibility !== 'visible' || (await readSubjectRedirectHead(client, entry.params))) return false;
       if (!(await entry.read(client, time))) return false;
     }
     return true;
