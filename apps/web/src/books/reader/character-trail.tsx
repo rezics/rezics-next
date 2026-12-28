@@ -12,7 +12,7 @@ import { csrfHeaders } from '../../session/browser-state';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { placementOrdinals } from './catalogue-chapters';
 import { searchOccurrence, type ChapterBook, type ChapterFilters, type ChapterResult } from './chapter-discovery';
-import { printedChapterPosition } from './chapter-number';
+import { enteredChapterPosition, printedChapterPosition } from './chapter-number';
 import type { ChapterSearchEntry } from './chapter-search';
 import { pill, useWindows } from './chapter-windows';
 import { characterTrailCopy } from './character-trail-copy';
@@ -49,7 +49,8 @@ export function StoppingPoint({
       className="grid min-w-0 gap-3 text-sm wrap-anywhere"
       onSubmit={(event) => {
         event.preventDefault();
-        const normalized = printedChapterPosition(text.trim());
+        const normalized = enteredChapterPosition(text, 96, (chapter) => m.atlas_reader_chapter({ chapter }, o));
+        if (normalized) setText(normalized);
         setInvalid(!normalized);
         setPosition(normalized ?? '');
       }}
@@ -62,7 +63,6 @@ export function StoppingPoint({
             autoFocus
             inputMode="decimal"
             autoComplete="off"
-            maxLength={96}
             value={text}
             aria-invalid={invalid || undefined}
             className="ui-touch-target max-w-40 bg-background"
