@@ -34,7 +34,7 @@ import {
 } from './records';
 import { ViewControls } from './controls';
 import { PropertyEditor, ViewEditor } from './properties';
-import { SelectionBar, StatusReview, pick, type Selection } from './batch';
+import { SelectionBar, BatchReview, pick, type Selection } from './batch';
 import { answerLabel, propertyLabel } from './labels';
 import { TotalsPanel } from './totals-panel';
 import { StudyViews } from './views';
@@ -245,7 +245,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           close={closePanel}
         />
       ) : panel?.kind === 'batch' ? (
-        <StatusReview
+        <BatchReview
           table={table}
           matches={matches}
           view={view}
@@ -253,12 +253,12 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           pageSize={pageSize}
           copy={copy}
           close={closePanel}
-          apply={({ next, included, status, count, pages }) => {
+          apply={({ next, included, label, count, pages }) => {
             setChange({
               before: table,
               previous: view,
               resume: { page, selected: included },
-              message: `${m.library_filtered_status_applied()} · ${copy[status]} × ${count}`,
+              message: `${m.library_filtered_status_applied()} · ${label} × ${count}`,
             });
             setTable(next);
             setSelected(included);

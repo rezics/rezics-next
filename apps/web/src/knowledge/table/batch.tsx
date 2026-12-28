@@ -9,7 +9,11 @@ import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
 import { exportCopy } from './csv-export-copy';
 import { describeView } from './controls';
-import { matchingRows, stages, type ResearchTable, type Stage, type Study, type View } from './records';
+import { useTableDeparture } from './editor';
+import { propertyLabel } from './labels';
+import { FillInput, fillLabel, planFill } from './property-fill';
+import { fillCopy } from './property-fill-copy';
+import { matchingRows, stages, type ResearchTable, type PropertyKey, type Study, type View } from './records';
 
 const includeHidden = {
   en: 'Also change selected records outside these filters',
@@ -102,7 +106,7 @@ export function SelectionBar({
 
 const reviewSize = 6;
 
-export function StatusReview({
+export function BatchReview({
   table,
   view,
   matches,
@@ -116,10 +120,18 @@ export function StatusReview({
   view: View;
   pageSize: number;
   close: () => void;
-  apply: (edit: { next: ResearchTable; included: Selection; status: Stage; count: number; pages: number }) => void;
+  apply: (edit: { next: ResearchTable; included: Selection; label: string; count: number; pages: number }) => void;
 }) {
   const [included, setIncluded] = useState(selected);
-  const [status, setStatus] = useState<Stage | ''>('');
+  const [field, setField] = useState<'status' | PropertyKey>('status');
+  const [raw, setRaw] = useState('');
+  const [replace, setReplace] = useState(false);
+  const [origin] = useState({ table, selected, view });
+  const words = fillCopy[getLocale()];
+  const properties = table.properties ?? [];
+  const property = properties.find((p) => p.key === field);
+  const status = field === 'status' ? stages.find((stage) => stage === raw) : undefined;
+  useTableDeparture(!!raw, copy);
   const [confirmed, setConfirmed] = useState(false);
   const [page, setPage] = useState(1);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -129,21 +141,36 @@ export function StatusReview({
   const records = table.rows.filter((row) => selected.has(row.id));
   const start = (page - 1) * reviewSize;
   const visible = records.slice(start, start + reviewSize);
-  const changes = new Set(
-    records.filter((row) => status && included.has(row.id) && row.status !== status).map((row) => row.id),
-  );
-  const next = {
-    ...table,
-    rows: table.rows.map((row) => (status && changes.has(row.id) ? { ...row, status } : row)),
-  };
+  // This panel is exclusive. A replacement file or a different selection must start a new review.
+  const stale =
+    table !== origin.table ||
+    selected !== origin.selected ||
+    view !== origin.view ||
+    records.length !== selected.size ||
+    (field !== 'status' && !property);
+  const plan = property && planFill(property, raw, records, included, replace);
+  const changes = plan?.changes ?? new Map<number, Study>();
+  if (status) {
+    for (const row of records) {
+      if (included.has(row.id) && row.status !== status) changes.set(row.id, { ...row, status });
+    }
+  }
+  const next = { ...table, rows: table.rows.map((row) => changes.get(row.id) ?? row) };
+  const label = property ? propertyLabel(property.name, copy) : status ? copy[status] : '';
   const after = changes.size ? matchingRows(next, view) : matches;
   const summary = [view.text, describeView(view, table.properties ?? [], copy).summary].filter(Boolean).join(' · ');
   const locations = (rows: Study[]) => new Map(rows.map((row, i) => [row.id, Math.floor(i / pageSize) + 1]));
   const current = locations(matches);
   const future = locations(after);
-  const hidden = [...changes].filter((id) => !current.has(id)).length;
-  const allowed = changes.size > 0 && (!hidden || confirmed);
+  const hidden = [...changes.keys()].filter((id) => !current.has(id)).length;
+  const allowed = !stale && changes.size > 0 && (!hidden || confirmed);
   const position = (page?: number) => (page ? m.library_window_number({ page }) : copy.hidden);
+
+  function edit(value: string) {
+    setRaw(value);
+    setReplace(false);
+    setConfirmed(false);
+  }
 
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -160,23 +187,47 @@ export function StatusReview({
           {m.editor_cancel()}
         </Button>
       </div>
-      <div className="grid items-center gap-3 @2xl:grid-cols-2">
-        <ChoiceField<Stage | ''>
-          wrap
-          label={m.library_copy_new_status()}
-          value={status}
-          items={[
-            { value: '', label: m.library_selection_choose(), disabled: true },
-            ...stages.map((value) => ({ value, label: copy[value] })),
-          ]}
-          onValueChange={(value) => {
-            setStatus(value);
-            setConfirmed(false);
-          }}
-        />
+      {stale && <p role="alert">{exportCopy[getLocale()].stale}</p>}
+      <div className="grid items-start gap-3 @2xl:grid-cols-2">
+        <div className={properties.length ? 'grid min-w-0 gap-3 @sm:grid-cols-2' : ''}>
+          {properties.length > 0 && (
+            <ChoiceField<'status' | PropertyKey>
+              wrap
+              label={m.candidate_field()}
+              value={field}
+              items={[
+                { value: 'status', label: copy.status },
+                ...properties.map((p) => ({ value: p.key, label: propertyLabel(p.name, copy) })),
+              ]}
+              onValueChange={(key) => {
+                if (key === field) return;
+                setField(key);
+                edit('');
+                setPage(1);
+              }}
+            />
+          )}
+          {property ? (
+            <FillInput key={property.key} field={property} raw={raw} change={edit} />
+          ) : (
+            <ChoiceField
+              wrap
+              label={m.library_copy_new_status()}
+              value={status ?? ''}
+              items={[
+                { value: '', label: m.library_selection_choose(), disabled: true },
+                ...stages.map((value) => ({ value, label: copy[value] })),
+              ]}
+              onValueChange={edit}
+            />
+          )}
+        </div>
         <div role="status" className="space-y-1 tabular-nums">
           <p className="font-medium">
-            {m.board_layout_selected({ count: included.size })} · {m.notes_workspace_results()} {matches.length}
+            {m.board_layout_selected({ count: included.size })}
+            {included.size < records.length && ` · ${m.notes_import_skipped()} ${records.length - included.size}`}
+            {' · '}
+            {m.notes_workspace_results()} {matches.length}
             {changes.size > 0 && after.length !== matches.length && ` → ${after.length}`}
           </p>
           {summary && (
@@ -184,11 +235,30 @@ export function StatusReview({
               <bdi>{summary}</bdi>
             </p>
           )}
+          {plan && (
+            <p>
+              {words.fill} · {plan.blanks}
+              {` · ${replace ? words.replace : words.kept} · ${plan.existing}`}
+              {plan.same > 0 && ` · ${words.same} · ${plan.same}`}
+            </p>
+          )}
           {status && (
             <p>{m.library_bulk_status_estimate({ changes: changes.size, already: included.size - changes.size })}</p>
           )}
         </div>
       </div>
+      {plan && plan.value !== undefined && plan.existing > 0 && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 ps-3.5 font-medium">
+          <Checkbox
+            checked={replace}
+            onCheckedChange={(value) => {
+              setReplace(value);
+              setConfirmed(false);
+            }}
+          />
+          {words.replace} · {plan.existing}
+        </label>
+      )}
       <p ref={list} tabIndex={-1} className="scroll-mt-20 tabular-nums text-muted-foreground">
         {copy.order} · {start + 1}–{start + visible.length} / {records.length}
       </p>
@@ -203,6 +273,7 @@ export function StatusReview({
                 selected={included}
                 change={(next) => {
                   setIncluded(next);
+                  setReplace(false);
                   setConfirmed(false);
                 }}
               />
@@ -217,13 +288,20 @@ export function StatusReview({
                     {row.year}
                   </p>
                 </div>
-                <span>
-                  {copy[row.status]}
-                  {status && changes.has(row.id) && (
-                    <>
-                      {' '}
-                      → <strong>{copy[status]}</strong>
-                    </>
+                <span className="min-w-0">
+                  <bdi>{property ? fillLabel(property, row.answers?.[property.key]) : copy[row.status]}</bdi>
+                  {!included.has(row.id) ? (
+                    <span className="text-muted-foreground"> · {m.notes_import_skipped()}</span>
+                  ) : (
+                    changes.has(row.id) && (
+                      <>
+                        {' '}
+                        →{' '}
+                        <strong>
+                          <bdi>{property ? fillLabel(property, plan?.value) : label}</bdi>
+                        </strong>
+                      </>
+                    )
                   )}
                 </span>
                 <span className="text-muted-foreground">
@@ -263,15 +341,19 @@ export function StatusReview({
         </label>
       )}
       <Button
-        className={knowledgeControl}
+        className={`${knowledgeControl} max-w-full whitespace-normal`}
         disabled={!allowed}
         onClick={() => {
-          if (allowed && status)
-            apply({ next, included, status, count: changes.size, pages: Math.ceil(after.length / pageSize) });
+          if (allowed) apply({ next, included, label, count: changes.size, pages: Math.ceil(after.length / pageSize) });
         }}
       >
         {m.editor_apply()}
-        {status && ` · ${copy[status]} × ${changes.size}`}
+        {label && (
+          <span className="min-w-0">
+            {' '}
+            · <bdi>{label}</bdi> × {changes.size}
+          </span>
+        )}
       </Button>
     </section>
   );
