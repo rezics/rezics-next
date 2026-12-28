@@ -3,7 +3,7 @@ import { candidateContext, candidateHasPayload, type CandidateSlot } from '../..
 import { relationHasTargetSlot } from '@rezics/definitions/contract';
 import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import { originalLanguage } from '../../subject/language';
-import { defaultReader, type Reader } from '../../subject/reader';
+import { defaultReader, editionCorrectionFacts, type Reader } from '../../subject/reader';
 import { subjectHref } from '../../subject/subject-href';
 import { bestRank, pageText, spoilerLevel } from '../pages/shared';
 import { fetchGuideRelease, type GuideRelease } from './definition-guide';
@@ -34,6 +34,7 @@ export type ValuePage = {
   propertyLabel: Label;
   href: string;
   publicFactHref?: string;
+  edition?: string;
   realm?: string;
   realmTitle?: string;
   context: string;
@@ -192,15 +193,18 @@ export async function readValueExplanation(
     page.documents = Reflect.get(current.data, 'documents');
     const session = new Headers(current.headers).get('rezics-session-token') ?? input.session;
     const boundHeaders = { ...headers, ...(session ? { 'rezics-session-token': session } : {}) };
-    async function lookUpPublicFactHref(selected: Statement) {
+    // Keep the printing and share link on the same independently confirmed public statement.
+    async function lookUpPublicFact(selected: Statement) {
       if (subject.context !== candidateContext) return;
-      if (!options.authorization && (!input.session || input.expectedReader === null))
-        return publicFactHref(subject, selected, input);
-      // Global readings for an authenticated viewer can include statements withheld from other readers.
-      const anonymous = await options.readAnonymousSubject?.(input.id);
-      return anonymous && publicFactHref(anonymous.subject, selected, input);
+      const anonymous =
+        !options.authorization && (!input.session || input.expectedReader === null)
+          ? current.data
+          : await options.readAnonymousSubject?.(input.id);
+      if (!anonymous) return;
+      const href = publicFactHref(anonymous.subject, selected, input);
+      if (href) return { href, edition: editionCorrectionFacts(anonymous, input.locale) };
     }
-    const [definitions, detail, shareHref] = await Promise.all([
+    const [definitions, detail, fact] = await Promise.all([
       (options.definitions
         ? options.definitions(selected.rezics.release)
         : fetchGuideRelease(client, selected.rezics.release, boundHeaders)
@@ -212,7 +216,7 @@ export async function readValueExplanation(
         ...(options.authorization ? { authorization: options.authorization } : {}),
         ...(session ? { session } : {}),
       }).catch((): DetailRead => ({ kind: 'unavailable' })),
-      lookUpPublicFactHref(selected).catch(() => undefined),
+      lookUpPublicFact(selected).catch(() => undefined),
     ]);
     if (detail.kind !== 'ready' && detail.scope === 'subject')
       return {
@@ -222,7 +226,10 @@ export async function readValueExplanation(
             : 'unavailable',
       };
     let continuationSession = detail.kind === 'ready' ? (detail.session ?? session) : session;
-    if (shareHref) page.publicFactHref = shareHref;
+    if (fact) {
+      page.publicFactHref = fact.href;
+      if (fact.edition) page.edition = fact.edition;
+    }
     page.typeLabel = pageText(definitions?.types[subject.type]?.labels, input.locale);
     page.propertyLabel = pageText(
       related[input.property]?.labels ?? definitions?.properties[input.property]?.labels,
