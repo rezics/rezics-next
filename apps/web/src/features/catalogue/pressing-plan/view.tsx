@@ -9,7 +9,7 @@ import { m } from '../../../paraglide/messages.js';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import type { RelationProposal, RelationRead, RelationTransport } from '../../../subject/relation-candidates';
 import { readCreatedCatalogueSubject } from '../create-subject-actions';
-import { targetChoices, TargetDistinction, type ScopedTargetSearch } from '../credit-fields';
+import { targetChoices, type ScopedTargetSearch } from '../credit-fields';
 import { useEditorLifetime } from '../editor-lifetime';
 import { RelationEditorNavigation } from '../relation-editor-navigation';
 import { orderingUncertain, sendOrdering } from '../work-parts-ordering';
@@ -144,7 +144,9 @@ export function PressingPlan({
   const identity = (item: EntityPickerSubject, label: string, full: boolean) => (
     <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2">
       <bdi>{item.title}</bdi>
-      <span className="text-sm font-normal text-muted-foreground">{item.typeLabel}</span>
+      <span className="text-sm font-normal text-muted-foreground">
+        {[item.typeLabel, item.year].filter((value) => value !== '' && value != null).join(' · ')}
+      </span>
       <ResourceIdentifier
         value={item.id}
         locale={locale}
@@ -192,7 +194,7 @@ export function PressingPlan({
                 ref={position}
                 id={fieldId + '-position'}
                 inputMode="numeric"
-                maxLength={4}
+                maxLength={5}
                 value={draft.position}
                 aria-invalid={conflictKind === 'position'}
                 onChange={(event) => edit({ ...editing, draft: { ...draft, position: event.target.value } })}
@@ -208,7 +210,6 @@ export function PressingPlan({
                 value={draft.target ? [draft.target] : []}
                 onValueChange={([target]) => edit({ ...editing, draft: { ...draft, target } })}
               />
-              <TargetDistinction target={draft.target} locale={locale} />
             </Field>
           </div>
           {conflictKind === 'position' && (
