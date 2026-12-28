@@ -225,7 +225,10 @@ function Editor({
   const [kept, setKept] = useState(false);
   const [chapterDecision, setChapterDecision] = useState<ChapterDecision>();
   useLayoutEffect(() => {
-    if (chapterDecision && chapterDecision.staged !== state) setChapterDecision(undefined);
+    if (chapterDecision && chapterDecision.staged !== state) {
+      setChapterDecision(undefined);
+      setKept(false);
+    }
   }, [chapterDecision, state]);
   const keptNotice = useRef<HTMLParagraphElement>(null);
   const desk = writingDeskCopy[locale];
