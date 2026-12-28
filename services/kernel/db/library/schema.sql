@@ -2210,6 +2210,21 @@ $$;
 
 
 --
+-- Name: reading_finish_edge(integer, integer, integer, boolean); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.reading_finish_edge(y integer, m integer, d integer, upper_edge boolean) RETURNS integer
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  SELECT CASE
+    WHEN NOT library.reported_finish_valid(y,m,d) THEN CASE WHEN upper_edge THEN 100000000 ELSE 0 END
+    WHEN upper_edge THEN y*10000 + COALESCE(m,12)*100 + COALESCE(d,31)
+    ELSE y*10000 + COALESCE(m,1)*100 + COALESCE(d,1)
+  END
+$$;
+
+
+--
 -- Name: reading_insights_apply(integer, uuid, integer, text, uuid, integer); Type: FUNCTION; Schema: library; Owner: -
 --
 
@@ -2940,6 +2955,27 @@ BEGIN
     INSERT INTO library.owner_member_index(route,account_id,subject_id) VALUES(r,a,s) ON CONFLICT DO NOTHING;
   END IF;
 END;
+$$;
+
+
+--
+-- Name: replace_reading_counts(jsonb, jsonb, jsonb); Type: FUNCTION; Schema: library; Owner: -
+--
+
+CREATE FUNCTION library.replace_reading_counts(totals jsonb, removed jsonb, added jsonb) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+  SELECT coalesce(jsonb_object_agg(metric, amount), '{}'::jsonb)
+  FROM (
+    SELECT metric, sum(delta) AS amount
+    FROM (
+      SELECT key AS metric, value::bigint AS delta FROM jsonb_each_text(totals)
+      UNION ALL SELECT key, -value::bigint FROM jsonb_each_text(removed)
+      UNION ALL SELECT key, value::bigint FROM jsonb_each_text(added)
+    ) AS entries
+    GROUP BY metric
+    HAVING sum(delta) <> 0
+  ) AS counts;
 $$;
 
 
@@ -6300,7 +6336,7 @@ CREATE TABLE library.library_archive_merge_item (
     CONSTRAINT library_archive_merge_item_result_check CHECK (((result IS NULL) OR (octet_length((result)::text) <= 8192))),
     CONSTRAINT library_archive_merge_item_review_check CHECK (((review IS NULL) OR (octet_length((review)::text) <= 16384))),
     CONSTRAINT library_archive_merge_item_review_revision_check CHECK ((review_revision >= 0)),
-    CONSTRAINT library_archive_merge_item_section_check CHECK ((section = ANY (ARRAY['entries'::text, 'labels'::text, 'assignments'::text, 'sessions'::text, 'holdings'::text, 'collections'::text, 'collectionPins'::text, 'bangumiUploads'::text, 'bangumiEvidence'::text, 'malImports'::text, 'units'::text, 'history'::text, 'occurrences'::text, 'malEvidence'::text, 'annotations'::text, 'journals'::text, 'provenance'::text, 'vndbUploads'::text, 'vndbEvidence'::text, 'anilistUploads'::text, 'anilistEvidence'::text, 'hostedReading'::text]))),
+    CONSTRAINT library_archive_merge_item_section_check CHECK ((section = ANY (ARRAY['entries'::text, 'labels'::text, 'assignments'::text, 'sessions'::text, 'holdings'::text, 'collections'::text, 'collectionPins'::text, 'bangumiUploads'::text, 'bangumiEvidence'::text, 'malImports'::text, 'units'::text, 'history'::text, 'occurrences'::text, 'malEvidence'::text, 'annotations'::text, 'journals'::text, 'provenance'::text, 'vndbUploads'::text, 'vndbEvidence'::text, 'anilistUploads'::text, 'anilistEvidence'::text, 'hostedReading'::text, 'fic'::text, 'readingFeedback'::text, 'readingDays'::text]))),
     CONSTRAINT library_archive_merge_item_status_check CHECK ((status = ANY (ARRAY['unresolved'::text, 'unsupported'::text, 'create'::text, 'already_equal'::text, 'current_conflict'::text, 'mapped'::text, 'preserved'::text, 'applying'::text, 'acknowledged'::text])))
 );
 
@@ -7186,6 +7222,57 @@ CREATE TABLE library.published_log (
 
 
 --
+-- Name: reading_day; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.reading_day (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    day date NOT NULL,
+    revision uuid NOT NULL,
+    CONSTRAINT reading_day_date_check CHECK (((day >= '0001-01-01'::date) AND (day <= '9999-12-31'::date))),
+    CONSTRAINT reading_day_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11))))
+);
+
+
+--
+-- Name: reading_declaration; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.reading_declaration (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    revision uuid NOT NULL,
+    source_partition integer NOT NULL,
+    source_epoch integer NOT NULL,
+    source_position bigint NOT NULL,
+    CONSTRAINT reading_declaration_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT reading_declaration_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT reading_declaration_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
+    CONSTRAINT reading_declaration_source_position_check CHECK ((source_position > 0))
+);
+
+
+--
+-- Name: reading_feedback; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.reading_feedback (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    revision uuid NOT NULL,
+    feedback jsonb NOT NULL,
+    shared boolean NOT NULL,
+    creator_credit_id uuid,
+    CONSTRAINT reading_feedback_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT reading_feedback_check1 CHECK ((route = ((get_byte(uuid_send(revision), 10) * 256) + get_byte(uuid_send(revision), 11)))),
+    CONSTRAINT reading_feedback_check2 CHECK (((creator_credit_id IS NULL) OR (shared AND (feedback ? 'warnings'::text)))),
+    CONSTRAINT reading_feedback_feedback_check CHECK (((jsonb_typeof(feedback) = 'object'::text) AND (feedback <> '{}'::jsonb) AND (octet_length((feedback)::text) <= 4096)))
+);
+
+
+--
 -- Name: reading_insights_assessment_installation; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -7460,6 +7547,72 @@ CREATE TABLE library.reading_insights_year (
     CONSTRAINT reading_insights_year_completed_check CHECK ((completed > 0)),
     CONSTRAINT reading_insights_year_known_profiles_check CHECK ((known_profiles >= 0)),
     CONSTRAINT reading_insights_year_year_check CHECK (((year >= 1) AND (year <= 9999)))
+);
+
+
+--
+-- Name: reading_match; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.reading_match (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    seeking boolean NOT NULL,
+    listing_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    revision bigint NOT NULL,
+    CONSTRAINT reading_match_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT reading_match_revision_check CHECK ((revision > 0)),
+    CONSTRAINT reading_match_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
+-- Name: reading_total_mirror; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.reading_total_mirror (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    source_partition integer NOT NULL,
+    source_epoch integer NOT NULL,
+    revision bigint NOT NULL,
+    totals jsonb NOT NULL,
+    CONSTRAINT reading_total_mirror_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT reading_total_mirror_revision_check CHECK ((revision > 0)),
+    CONSTRAINT reading_total_mirror_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT reading_total_mirror_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
+    CONSTRAINT reading_total_mirror_totals_check CHECK ((jsonb_typeof(totals) = 'object'::text))
+);
+
+
+--
+-- Name: reading_total_shard; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.reading_total_shard (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    shard integer NOT NULL,
+    totals jsonb NOT NULL,
+    CONSTRAINT reading_total_shard_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT reading_total_shard_shard_check CHECK (((shard >= 0) AND (shard <= 15))),
+    CONSTRAINT reading_total_shard_totals_check CHECK (((jsonb_typeof(totals) = 'object'::text) AND (NOT (totals @? '$.*?(@ <= 0 || @ > 9007199254740991)'::jsonpath))))
+);
+
+
+--
+-- Name: reading_total_source; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.reading_total_source (
+    partition_no integer NOT NULL,
+    subject_id uuid NOT NULL,
+    revision bigint NOT NULL,
+    totals jsonb NOT NULL,
+    CONSTRAINT reading_total_source_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT reading_total_source_revision_check CHECK ((revision > 0)),
+    CONSTRAINT reading_total_source_totals_check CHECK (((jsonb_typeof(totals) = 'object'::text) AND (NOT (totals @? '$.*?(@ <= 0 || @ > 9007199254740991)'::jsonpath))))
 );
 
 
@@ -8307,11 +8460,18 @@ CREATE TABLE library.yearly_completion_goal (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     year integer NOT NULL,
+    metric text NOT NULL,
     target integer,
     revision bigint NOT NULL,
     changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT yearly_completion_goal_metric_check CHECK ((metric = ANY (ARRAY['completed_consumption_occurrences'::text, 'books'::text, 'pages'::text, 'seconds'::text]))),
     CONSTRAINT yearly_completion_goal_revision_check CHECK ((revision > 0)),
-    CONSTRAINT yearly_completion_goal_target_check CHECK (((target >= 1) AND (target <= 1000))),
+    CONSTRAINT yearly_completion_goal_target_check CHECK (((target >= 1) AND (target <=
+CASE metric
+    WHEN 'pages'::text THEN 1000000
+    WHEN 'seconds'::text THEN 36000000
+    ELSE 1000
+END))),
     CONSTRAINT yearly_completion_goal_year_check CHECK (((year >= 1) AND (year <= 9999)))
 );
 
@@ -9860,6 +10020,46 @@ ALTER TABLE ONLY library.published_log
 
 
 --
+-- Name: reading_day reading_day_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.reading_day
+    ADD CONSTRAINT reading_day_pkey PRIMARY KEY (route, account_id, day);
+
+
+--
+-- Name: reading_day reading_day_revision_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.reading_day
+    ADD CONSTRAINT reading_day_revision_key UNIQUE (route, revision);
+
+
+--
+-- Name: reading_declaration reading_declaration_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.reading_declaration
+    ADD CONSTRAINT reading_declaration_pkey PRIMARY KEY (route, subject_id);
+
+
+--
+-- Name: reading_feedback reading_feedback_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.reading_feedback
+    ADD CONSTRAINT reading_feedback_pkey PRIMARY KEY (route, account_id, subject_id);
+
+
+--
+-- Name: reading_feedback reading_feedback_route_revision_key; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.reading_feedback
+    ADD CONSTRAINT reading_feedback_route_revision_key UNIQUE (route, revision);
+
+
+--
 -- Name: reading_insights_assessment_installation reading_insights_assessment_installation_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -9985,6 +10185,38 @@ ALTER TABLE ONLY library.reading_insights_subject
 
 ALTER TABLE ONLY library.reading_insights_year
     ADD CONSTRAINT reading_insights_year_pkey PRIMARY KEY (route, account_id, year);
+
+
+--
+-- Name: reading_match reading_match_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.reading_match
+    ADD CONSTRAINT reading_match_pkey PRIMARY KEY (route, account_id, subject_id);
+
+
+--
+-- Name: reading_total_mirror reading_total_mirror_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.reading_total_mirror
+    ADD CONSTRAINT reading_total_mirror_pkey PRIMARY KEY (route, subject_id, source_partition);
+
+
+--
+-- Name: reading_total_shard reading_total_shard_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.reading_total_shard
+    ADD CONSTRAINT reading_total_shard_pkey PRIMARY KEY (route, subject_id, shard);
+
+
+--
+-- Name: reading_total_source reading_total_source_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.reading_total_source
+    ADD CONSTRAINT reading_total_source_pkey PRIMARY KEY (partition_no, subject_id);
 
 
 --
@@ -10336,7 +10568,7 @@ ALTER TABLE ONLY library.vndb_label_adoption
 --
 
 ALTER TABLE ONLY library.yearly_completion_goal
-    ADD CONSTRAINT yearly_completion_goal_pkey PRIMARY KEY (route, account_id, year);
+    ADD CONSTRAINT yearly_completion_goal_pkey PRIMARY KEY (route, account_id, year, metric);
 
 
 --
@@ -12055,6 +12287,13 @@ CREATE INDEX progress_session_live_source ON library.progress_session USING btre
 
 
 --
+-- Name: progress_session_live_version; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX progress_session_live_version ON library.progress_session USING btree (route, account_id, version_subject_id, session_id) WHERE ((state <> 'retired'::text) AND (version_subject_id IS NOT NULL));
+
+
+--
 -- Name: progress_session_owner_seek; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -12115,6 +12354,41 @@ CREATE INDEX reading_insights_current_progress_group_top ON library.reading_insi
 --
 
 CREATE INDEX reading_insights_profile_top ON library.reading_insights_profile USING btree (route, account_id, year, completed DESC, profile_key) INCLUDE (subjects) WHERE (profile_key <> ''::text);
+
+
+--
+-- Name: reading_match_book; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE UNIQUE INDEX reading_match_book ON library.reading_match USING btree (subject_id, listing_id) WHERE seeking;
+
+
+--
+-- Name: reading_match_owner; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX reading_match_owner ON library.reading_match USING btree (route, account_id, subject_id) WHERE seeking;
+
+
+--
+-- Name: reading_report_abandoned; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX reading_report_abandoned ON library.progress_session USING btree (route, account_id, session_id) WHERE (state = 'abandoned'::text);
+
+
+--
+-- Name: reading_report_certain; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX reading_report_certain ON library.progress_session USING btree (route, account_id, subject_id, library.reading_finish_edge(journal_finish_year, (journal_finish_month)::integer, (journal_finish_day)::integer, true), session_id) WHERE ((state = 'completed'::text) AND ((((library_profile_pin ->> 'acceptingType'::text) = 'schema:Book'::text) AND ((library_profile_pin ->> 'profileId'::text) = 'book.reading'::text)) OR (((library_profile_pin ->> 'acceptingType'::text) = 'bf:Instance'::text) AND ((library_profile_pin ->> 'profileId'::text) = 'book.edition'::text))));
+
+
+--
+-- Name: reading_report_possible; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX reading_report_possible ON library.progress_session USING btree (route, account_id, subject_id, library.reading_finish_edge(journal_finish_year, (journal_finish_month)::integer, (journal_finish_day)::integer, false), session_id) WHERE ((state = 'completed'::text) AND ((((library_profile_pin ->> 'acceptingType'::text) = 'schema:Book'::text) AND ((library_profile_pin ->> 'profileId'::text) = 'book.reading'::text)) OR (((library_profile_pin ->> 'acceptingType'::text) = 'bf:Instance'::text) AND ((library_profile_pin ->> 'profileId'::text) = 'book.edition'::text))));
 
 
 --
@@ -13074,6 +13348,20 @@ CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.
 --
 
 CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.published_log FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+
+--
+-- Name: reading_day native_source_writer; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.reading_day FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+
+--
+-- Name: reading_feedback native_source_writer; Type: TRIGGER; Schema: library; Owner: -
+--
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.reading_feedback FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
 
 
 --
