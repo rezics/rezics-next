@@ -5,10 +5,10 @@ import { m } from '../../paraglide/messages.js';
 import { parseSearch } from '../../router-search';
 import '../../styles.css';
 import { hostedBookVisitSchema } from './address';
-import { offlineBookHref } from './offline-source';
 import { DownloadedBookChapters } from './downloaded-chapters';
 import { bridgeForNativeHost, isDesktopDownload } from './download-host';
-import { loadOfflineBookVisit, offlineChapterHref, OfflineBookVisitView } from './native-offline';
+import { loadOfflineBookVisit, offlineChapterHref } from './offline-visit';
+import { OfflineBookVisitView } from './native-offline';
 
 const root = createRoot(document.getElementById('reader')!);
 const reloadDocument = () => {
@@ -55,9 +55,7 @@ function renderVisit(locale: Locale, visit?: Awaited<ReturnType<typeof loadOffli
     <>
       <DownloadedBookChapters
         locale={locale}
-        currentHref={
-          visit?.state === 'offline-ready' ? offlineBookHref(visit.book.address, visit.book.locale) : undefined
-        }
+        currentHref={visit?.state === 'offline-ready' ? visit.book.download.href : undefined}
       />
       <OfflineBookVisitView visit={visit ?? { state: 'offline-unavailable' }} locale={locale} reload={reload} />
     </>,

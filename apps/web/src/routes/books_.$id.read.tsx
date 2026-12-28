@@ -1,14 +1,11 @@
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { HostedBookVisitView, hostedBookNavigationForRouter, hostedBookSessionSubject } from '../books/reader/route';
-import { solePublication } from '../books/reader/discovery';
-import { withBookCatalogueReturn } from '../books/reader/catalogue-navigation';
-import { bookWorkReturn, hostedBookHref, parseHostedBookSearch } from '../books/reader/address';
-import { readHostedBookVisit } from '../books/reader/native-visit';
+import { parseHostedBookSearch } from '../books/reader/address';
+import { loadBookReaderVisit } from '../books/reader/route-visit';
 import type { BookChapterPage } from '../books/reader/source';
 import { HostedReaderProgress } from '../books/reader/progress';
-import { offlineBookHref } from '../books/reader/offline-source';
 import { DownloadedBookChapters } from '../books/reader/downloaded-chapters';
-import { loadOfflineBookVisit, OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
+import { OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext, useLayoutEffect } from 'react';
 import { savedChapterExit } from '../library/continue/hosted-checkpoint-return';
@@ -28,31 +25,8 @@ export const Route = createFileRoute('/books_/$id/read')({
   pendingMs: 0,
   pendingMinMs: 0,
   loaderDeps: ({ search }) => search,
-  loader: async ({ params, deps, abortController }) => {
-    const data = { catalogueId: params.id, locale: getLocale(), search: deps };
-    const { signal } = abortController;
-    if (deps.view === 'opening') return readHostedBookVisit({ data, signal });
-    const visit = (await loadOfflineBookVisit(data, signal)) ?? (await readHostedBookVisit({ data, signal }));
-    if (visit.state === 'catalogues') {
-      const book = solePublication(visit.page, deps.cursor);
-      if (book) {
-        const subjectId = visit.page.subjectId;
-        // Discussion still needs discovery evidence. Exit goes straight to the work.
-        const href = hostedBookHref(book.catalogueId, data.locale, {
-          subject: subjectId,
-          release: book.revisionId,
-          workReturn: bookWorkReturn(deps.workReturn, data.locale) ?? `/${data.locale}/subjects/${subjectId}`,
-        });
-        throw redirect({
-          href: withBookCatalogueReturn(href, { subjectId, cursor: null }),
-          replace: true,
-          statusCode: 302,
-          headers: { 'Cache-Control': 'private, no-store' },
-        });
-      }
-    }
-    return visit;
-  },
+  loader: ({ params, deps, abortController }) =>
+    loadBookReaderVisit({ catalogueId: params.id, locale: getLocale(), search: deps }, abortController.signal),
   head: ({ match }) =>
     pageHead({ title: m.book_reader_title(), robots: 'noindex, follow' }, pageHeadContext(match.pathname)),
   pendingComponent: BookReaderPending,
@@ -90,8 +64,7 @@ function BookReaderRoute() {
   const reload = useCallback(() => void router.invalidate(), [router]);
   const navigate = (href: string) => void router.navigate({ href });
   useOfflineBookConnectivity({ catalogueId: id, locale, search }, reload);
-  const currentHref =
-    visit.state === 'offline-ready' ? offlineBookHref(visit.book.address, visit.book.locale) : undefined;
+  const currentHref = visit.state === 'offline-ready' ? visit.book.download.href : undefined;
   const downloads =
     visit.state === 'opening' ? null : (
       <DownloadedBookChapters key={currentHref} locale={locale} navigate={navigate} currentHref={currentHref} />
