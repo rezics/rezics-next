@@ -45,7 +45,7 @@ words as a new memo could create a second copy. Retry the same save.
 
 | Decision | Smallest change that can reverse it |
 | --- | --- |
-| [Open Library](booktrail.md) separates the work from its printings. [Goodreads, Douban and Hardcover](editionfind.md) show why the reader needs more than a title. | Two editions credit Richard Howard on the same date. The class needs the 96-page printing. A link to the 100-page edition starts the wrong reading. Check the ISBN. |
+| [Open Library](booktrail.md) separates works from printings. [Check credits and dates](editionfind.md) and [keep choices across pages](editionreturn.md). | Two editions credit Richard Howard on the same date. The class needs the 96-page printing. The 100-page edition could open immediately and still be wrong. Check the ISBN. |
 | Compare [edition contents](toccompare.md), [selected chapter entries](editiondesk.md) and [a second publication](switchtext.md). | Entry 2 in one printing shares a record with the first 3 in the other. A student looking for the harbour letter needs to inspect the second 3. A matching record alone would hide that lead. |
 | [Zotero](citeintake.md) and [RIS](risintake.md) supply book records. Check [credits](bibliography.md), [saved projects](citehistory.md), [pasted numbers](../reading-and-writing/windows-citation.md), [Pandoc keys](citekeys.md) and [Chicago notes](citestyle.md). | A coauthor deletes the first full note. The next citation now needs full details. A chapter by a guest also needs its own byline. |
 | [Resume Goodreads review](goodreadsresume.md) with the [source file](shelftransfer.md). Compare [exporting a shelf](shelfexport.md), [ISBN lookup](shelfscan.md), [LibraryThing and Koha copies](loanbook.md), [shelf checks](inventorywalk.md) and [loan reminders](loanreturn.md). | A shelf lists a work and two editions under one title. Grouping by title loses both distinctions. Even the right edition can have two copies. Finding the signed one still leaves its loan open. |
@@ -64,16 +64,21 @@ selection of the writer’s work.
 
 ## Publish, curate and return
 
+Before preparing a proof, [choose one passage](studiofirst.md) from the local
+manuscript. Scrivener can split a file by its outline. The correct *Night watch*
+still includes an editing note beneath the last line of dialogue. Trim the range
+before saving. Keep the master for chapters that depend on one another’s links.
+
 | Decision | Smallest change that can reverse it |
 | --- | --- |
 | [Check a chapter](studioindex.md), [select drafts](draftdesk.md) in [proof order](outlineproof.md) for [paper](pageproof.md) or [EPUB](proofbook.md), then compare [returned edits](returnproof.md) with the [saved manuscript](../reading-and-writing/windows-manuscripts.md). [Check the release](releaseaudit.md) separately. | Chapters 42 and 60 use the same document. Only 42 needs the signal changed to west. A correction by document alone risks changing both. A new chapter order requires a full release. |
-| [Route inspection](routeaudit.md) finds possible dead ends. [Twine, Inky and Inform](storyreport.md) distinguish starting at a scene from replaying the choices that reached it. | Change only the line after the second whistle. Every choice and the ending still match. A prose review can catch what replay misses. |
+| [Route inspection](routeaudit.md) finds possible dead ends. Compare [replaying a report](storyreport.md) with [trying an unplayed choice](storycoverage.md). | Lend the lamp and the stairs close. Replaying only the last fork misses the choice that kept them open. Change just the line after the second whistle and even a matching replay misses the edit. |
 | [World Anvil and Kanka](worlddesk.md) inform a reader’s visit. Compare [two accounts](timeline.md) and [two reader views](worldcompare.md). | At chapter five the station reveals the spare key. The city note already gave it away. A list of visibility changes alone misses the early clue. |
 | [Craft, Obsidian Publish and Quartz](../reading-and-writing/windows-publishing.md) distinguish a maintained site from an [ordered selection](anthology.md). Compare [one passage](sitenav.md), [a class reading order](seriesreader.md) and [a correction](republish.md). | A hydrologist needs the lower gauge. The next reading would disclose which disputed translation the class is studying. Send only the published note. The class needs the wider link. |
 | [GitBook and Notion Sites](guidebook.md) help readers find a heading. Check [incoming links](guideimpact.md), [the guest’s route](zoneanchors.md) and [link wording](guidewords.md). | A link still says *Bus shelter* after a move to Market square. Copying the heading helps here. It would erase the reason to visit a second link called *Where to catch the last bus*. |
 | [Ghost and author updates](issueflow.md) give readers a place in a series. [Individual marks](issuequeue.md) allow exceptions. | Skip the second issue to read the third. Advancing a single saved place would hide the earlier gap. |
 | [Linktree, ORCID and Mastodon](showcase.md) distinguish links from activity. Compare a [profile draft](showdraft.md), a [recommended notebook](seriesprofile.md) and [Book credits](profilevisit.md). | The account recommends a series. The catalogue credits a translator only on the French edition. A directory of books crediting an author cannot supply that translator’s bibliography. |
-| [Notion and Baserow views](tableviews.md) organize [imported rows](tablemove.md). [Changing status](boardbatch.md) can affect [totals](tabletotals.md) and [filtered exports](tableout.md). CSV omits [notebook links](rowlinks.md) and [record numbers](../reading-and-writing/windows-tables.md). | The ferry’s first twelve logs sum to 462. Three more change the total. Even a correct sum counts boardings. One person might have made the trip twice. |
+| [Notion and Baserow views](tableviews.md) organize [imported rows](tablemove.md). [Status changes](boardbatch.md) affect [filtered totals](tabletotals.md). [CSV](tableout.md) omits [notebook links](rowlinks.md) and [record numbers](../reading-and-writing/windows-tables.md). | The ferry’s first twelve logs sum to 462. Three more change the total. Appending a [corrected spreadsheet](tablereconcile.md) counts crossings twice. Match on a stable code. A duplicate hidden by a filter still makes that code ambiguous. |
 | [Discourse placement and classification](../communities/forum-replacement.md) affect what a reader can find and [what a new question can inherit](realmquestion.md). | A thread can lie beyond page one of both a section and a topic. Check their intersection and any **Next page** first. A field named *Japanese paperback* alone cannot establish the opening’s Subject. |
 | Compare [feed readers](../../feeds.md) and [author inboxes](issueflow.md). [Miniflux read marks](issuequeue.md), [stars](authorqueue.md) and [phrase search](feedsearch.md) help recover different letters. | Search only Unread and miss the letter you starred before marking it read. Search only previews and miss the old landing deep in the report on crossing 200. |
 
@@ -81,35 +86,40 @@ selection of the writer’s work.
 
 | Decision | Smallest change that can reverse it |
 | --- | --- |
-| [Episode checklists](episodeplan.md) find gaps. [Anime and manga continuation](adaptation.md) needs evidence for the chosen edition. | Mark 1, 3 and a special. Three completions still leave episode 2 unmarked. If 3 combines distant scenes, a plan alone cannot identify the next chapter. |
+| [Episode checklists](episodeplan.md) find gaps. [Bangumi and AniList](episodetransfer.md) show what a second list can establish. Check the [manga continuation](adaptation.md) separately. | A count of three fits 1, 3 and a special. Two entries numbered 4 share a title. Even a watched special needs a human match. If 3 combines distant scenes, a mark cannot identify the next chapter. |
 | [Letterboxd planning](watchlist.md) and [diary transfers](screenmove.md) distinguish a film from one screening. [Revisiting drafts](filmreview.md) tests which decisions can travel. | Two cuts of *Brazil* were watched on the same date. A third row repeats the first link. Grouping by film and date loses a screening. Saving every row invents one. |
-| [Scene and recording credits](scenetrace.md) let a listener follow an exact take in either direction. | Use the same take twice in one episode. A result grouped only by episode loses the second placement. |
+| [Scene credits](scenetrace.md) can identify a recording. A [cue sheet](cuesheet.md) keeps each use separate. | The broadcast and festival cuts both credit *Low Water* at 04:12. Only the festival cut identifies the live take. Matching by time would invent a performance. Matching by recording would merge two festival scenes. |
 | [MusicBrainz and Discogs](../index/recordings-and-copies.md) separate [recording positions](pressings.md) from physical copies. [Track lists](trackorder.md) can reveal repeats. | Both previews show twenty tracks. Continue the reissue to find the same recording at positions 2 and 21. Check the insert for the disc number. |
 | [Game editions](playlog.md) keep progress by release. [Planning a session](backlog.md) needs the player’s time and access today. | Both Windows releases fit half an hour. Leave the device with the original at home. Only the reissue is available, though neither play log changed. |
 | [AlternativeTo and F-Droid](alternatives.md) help shortlist releases. [Comparing builds](releasechoice.md) tests the actual file choice. | The build lists arm64 but requires Android 8. The team has Android 7 devices. A CPU match alone would recommend the wrong file. |
 | [Hugging Face and evaluation reports](benchmarks.md) preserve the method behind each score. A [decision sheet](modelbrief.md) keeps requirements separate. | Only B meets a 7% error ceiling. Add an 80% accuracy floor that only A meets. Neither qualifies. Remove B’s accuracy result and its eligibility is unknown. |
 | [VNDB and language packages](editioncheck.md) help compare add-ons that name the same required release. | List two translations for one edition. The same language and parent release do not establish identical regional support. |
-| [arXiv and Crossref](paperlookup.md) help check a version before following its [citation trail](paperpath.md). | For arXiv 1706.03762, the title and DOI stay the same. Version 1 reports 41.0 BLEU and version 7 reports 41.8. The latest text would misstate the first result. |
+| [arXiv and Crossref](paperlookup.md) help check a version. Follow [shared references](paperpath.md) and [inspect the citing passage](papertrail.md). | For arXiv 1706.03762, version 1 reports 41.0 BLEU and version 7 reports 41.8 under the same DOI. Suppose a review cites both. A paper citing only that review could use either result. |
 | [Paprika and Mealie](kitchen.md) separate scaling from source edits. Compare [shopping for several dishes](shopping.md), [combining amounts](pantry.md) and [cooking one step](cookmode.md). | A recipe reserves 20 g of its 200 g of carrots for garnish. Showing 200 g as the amount to use at each step doubles the quantity. Look for a method that assigns portions explicitly. |
 
 In a manuscript, compare [a one-step move](chaptermove.md) with [choosing a distant
 scene](outlinejump.md). Place *A lantern* after the *Return* where the bridge fell.
 Another *Return* has the same heading level under a different parent. Choosing
-it would move the letter into another part.
+it would move the letter into another part. A [Preview stop](writereturn.md)
+that follows the scene from line 69 to 135 can bring the writer back.
+Remembering only the old scroll position would show a different scene.
 
 [Rename a character](replacepass.md) in narration and keep the quotation.
 Now let two writers change different occurrences of the same line. [Comparing
 the drafts](markupmove.md) can turn the pair into three lines. [Checking both
 against the last save](localcompare.md) helps separate the edits.
 
-A [saved browser layout](savedtabs.md) can reopen two map tabs at the same
-address. Give them different unsaved tide layers. Opening both addresses again
-loses the distinction. Switching to the original tabs keeps the comparison
-available while those tabs are live.
+[Find saved tabs](tabsresume.md) across layouts to open a chart without
+leaving a draft. Suppose two live maps have the same address and different
+unsaved tide layers. Reopening the address loses that distinction. Use [one layout](savedtabs.md)
+to switch to the original tabs while they are live.
 
 For an [offline chapter](mobilebooks.md), two releases share a title and differ
 only in the ending. Choosing the download gives a passenger something to read.
 A student citing the new ending still has to retry the original link online.
+[Returning to a saved paragraph](offlineplace.md) needs the same reader and
+chapter. Download chapters 4 and 6. Taking the next file as the next chapter
+would skip 5.
 
 For the surrounding products, use the [client and service comparisons](../index/product-visits.md).
 A [publisher's save link](save-links.md) and the [reader's exchange records](market-records.md)
