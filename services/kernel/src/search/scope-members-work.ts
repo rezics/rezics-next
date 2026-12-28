@@ -21,7 +21,7 @@ import {
   readNativeOwnerFilterCandidateFacts,
   readNativeOwnerFilterBindingFence,
 } from './native-bindings.ts';
-import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
+import type { IdentityScopeObservation } from '../semantic/index.ts';
 import type { CurrentOwnerFilterPlan } from './current-filter-plan.ts';
 import {
   readCollectionPublicationScopeWorkDefinition,

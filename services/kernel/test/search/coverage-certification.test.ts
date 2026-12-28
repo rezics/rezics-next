@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { withReadTransaction } from '../../src/semantic/read.ts';
-import { readIdentityBasis, readIdentityHome } from '../../src/semantic/identity-basis.ts';
+import { readIdentityBasis, readIdentityHome } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import { createCoverageStore } from '../../src/search/coverage-store.ts';
 import {
   createSubjectProjectionCoordinator,

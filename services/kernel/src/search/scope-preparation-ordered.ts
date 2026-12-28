@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { PublicFilterSourceFactory } from '../semantic/index.ts';
+import type { IdentityScopeObservation, PublicFilterSourceFactory } from '../semantic/index.ts';
 import { createPublicFilterSourceBinding, publicFilterSource } from './native-bindings.ts';
 import type { PublicFilterSourceDefinition } from '../semantic/public-filter-source-binding.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -8,7 +8,6 @@ import type { SearchHit } from './query.ts';
 import { createScopeOrderedNative } from './scope-ordered-native.ts';
 import { scopeOrderedNameKey, validateScopeOrderedHit, type ScopeOrderedPreparation } from './scope-ordered.ts';
 import type { ScopePreparationRecord, ScopeCaptureFrontier } from './scope-preparation-store.ts';
-import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
 import { ScopeWork, zeroScopeWork } from './scope-work.ts';
 import stateSql from './scope-ordered-state.sql';
 import saveSql from './scope-ordered-save.sql';

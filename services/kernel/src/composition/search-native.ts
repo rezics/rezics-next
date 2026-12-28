@@ -74,11 +74,11 @@ import {
 import { publicFilterSourceOrigin } from '../semantic/public-filter-source.ts';
 import {
   captureHeldSubjectRange,
+  planColdSubjectEnrollment,
   prepareHeldSubjectRange,
   reconcileHeldSubjectPage,
   reserveHeldSubjectPreparation,
-} from '../semantic/public-filter-held-subject.ts';
-import { planColdSubjectEnrollment } from '../semantic/public-filter-coverage-baseline.ts';
+} from '../semantic/search-subject-enrollment.ts';
 import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
 import { relationSource } from '../semantic/search-relations.ts';
 import {
@@ -88,7 +88,7 @@ import {
 } from '../semantic/search-source.ts';
 import { readScopeLeafEvidence } from '../semantic/scope-leaf-evidence.ts';
 import { readBookPageSummaries, readSubjectSummaries } from '../semantic/summaries.ts';
-import { openPublishedBookCards, prepareBookCardMembership } from '../semantic/book-card-publication.ts';
+import { openPublishedBookCards, prepareBookCardMembership } from '../semantic/search-book-cards.ts';
 import { bindSearchNativeCapabilities, type SearchNativePorts } from '../search/composition.ts';
 import type { Access } from '../request/access.ts';
 import type { SearchNativeAccessInput } from '../search/work.ts';

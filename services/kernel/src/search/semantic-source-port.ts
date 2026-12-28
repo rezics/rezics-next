@@ -1,3 +1,4 @@
+import type { SearchBookCardOperations, SearchSubjectEnrollmentOperations } from '../semantic/search-source.ts';
 import type { PublicFilterConsumerContext } from './public-filter-consumer-contract.ts';
 
 type SemanticSourceApi = Pick<
@@ -39,9 +40,13 @@ type SemanticPublicFilterOriginApi = Pick<
   typeof import('../semantic/public-filter-source.ts'),
   'publicFilterSourceOrigin'
 >;
-type SemanticColdEnrollmentApi = Pick<
-  typeof import('../semantic/public-filter-coverage-baseline.ts'),
-  'planColdSubjectEnrollment'
+type SemanticSubjectEnrollmentApi = Pick<
+  SearchSubjectEnrollmentOperations,
+  | 'captureHeldSubjectRange'
+  | 'planColdSubjectEnrollment'
+  | 'prepareHeldSubjectRange'
+  | 'reconcileHeldSubjectPage'
+  | 'reserveHeldSubjectPreparation'
 >;
 type SemanticReadApi = Pick<typeof import('../semantic/read.ts'), 'currentReadSnapshot' | 'withReadTransaction'>;
 type SemanticIdentityStoreApi = Pick<
@@ -63,10 +68,7 @@ type SemanticSummaryApi = Pick<
   'readBookPageSummaries' | 'readSubjectSummaries'
 >;
 
-type SemanticBookCardApi = Pick<
-  typeof import('../semantic/book-card-publication.ts'),
-  'openPublishedBookCards' | 'prepareBookCardMembership'
->;
+type SemanticBookCardApi = Pick<SearchBookCardOperations, 'openPublishedBookCards' | 'prepareBookCardMembership'>;
 
 /** Search declares the Semantic capabilities required by its native publication, discovery and scope consumers. */
 export type SearchSemanticSourcePort = Readonly<
@@ -76,14 +78,7 @@ export type SearchSemanticSourcePort = Readonly<
     SemanticDefinitionReadApi &
     SemanticDefinitionDigestApi &
     SemanticPublicFilterBindingApi &
-    SemanticColdEnrollmentApi &
-    Pick<
-      typeof import('../semantic/public-filter-held-subject.ts'),
-      | 'captureHeldSubjectRange'
-      | 'prepareHeldSubjectRange'
-      | 'reconcileHeldSubjectPage'
-      | 'reserveHeldSubjectPreparation'
-    > &
+    SemanticSubjectEnrollmentApi &
     SemanticPublicFilterOriginApi &
     SemanticReadApi &
     SemanticIdentityStoreApi &

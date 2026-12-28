@@ -33,7 +33,7 @@ import {
   type SearchScopeOrdinalPrefix,
 } from './service-scope-order.ts';
 import { MEMBERS_PREPARATION_SOURCE_PATHS } from './scope-members-source-declaration.ts';
-import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
+import type { IdentityScopeObservation } from '../semantic/index.ts';
 import {
   createScopePreparationStore,
   withScopePreparationConnection,
