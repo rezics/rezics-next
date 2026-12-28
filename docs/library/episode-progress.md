@@ -272,8 +272,8 @@ and can reveal personal viewing choices.
   from. Choose a watched entry by source ID, type, sort and titles. Then
   tick the corresponding unmarked episode here. Open its catalogue link
   if the number or title is ambiguous. Skip uncertain pairs. Only the
-  viewer can make the association. Each source can be used once while
-  this file is open. Other states never remove marks. See the
+  viewer can make the association. A watched entry and its target can
+  each belong to one pair. Other states never remove marks. See the
   [source comparison](../research/product-visits/episodetransfer.md).
 
 **Review episode changes** lists the selected targets and file labels.
@@ -284,9 +284,34 @@ If the session changes, refresh it and compare the file again. A
 different account, session, locale or unexpected revision discards the
 comparison. Exact retries and readback use the rules above. A file
 contains proposals for the open session, never a record of viewing dates
-or evidence that a rewatch has finished. The file and pairings stay local, outside browser storage. The command
+or evidence that a rewatch has finished. The comparison stays in memory
+until closed. Download progress explicitly to keep pairs. The command
 contains the native revision and selected REZICS IDs grouped by action.
 No labels or provider IDs go to the server.
+
+### Resume Bangumi pairing
+
+After confirming a batch, expand **Paired** to check the watched entry,
+the exact REZICS episode ID and its mark on this page. **Still to pair**
+lists the remaining watched entries. Choose **Save pairing progress**
+after each batch you want to keep. Keep both files private. Progress
+contains episode IDs that can reveal what you watch. It excludes drafts,
+labels, dates, account names and credentials.
+
+Return to the same account and viewing session. Under **Compare episode
+marks**, open the unchanged original Bangumi file first. Before choosing
+any matches, select **Resume from progress** and choose the latest progress
+JSON. Even whitespace changes make a different file.
+An older progress file only knows about its own pairs. There is no automatic
+save, merge or recovery of missing pairings.
+
+The checklist reads the current catalogue page again. Both ends of every
+restored pair stay reserved. A mark counts as checked only on the page that
+shows that exact current member marked. **On hold** includes unmarked,
+absent and undisclosed targets. Check other pages using Next or Previous.
+A cleared mark stays clear. To correct it, return to the ordinary checklist
+and review the episode manually. A private file cannot establish which
+episode was watched. Resuming never proposes or sends a change.
 
 ### File limits
 
@@ -305,10 +330,28 @@ A Bangumi page has `offset`, `limit`, `total` and up to 100 entries in
 type 2 supplies a watched entry. Each display string in either input is
 limited to 1,024 UTF-16 code units. The local comparison retains a map
 bounded by the file limits plus the current inspection and choices. It
-makes no extra service requests. Each additional catalogue page and
-confirmed change has the same bounds as a manual edit.
+makes no extra service requests when opening either source. Each additional
+catalogue page and confirmed change has the same bounds as a manual edit.
+
+The [private progress file](../../apps/web/src/library/episode-checklist/bangumi-progress.ts)
+is strict JSON up to 32 KiB. Its format is `rezics-bangumi-progress-v1`.
+The `owner` fingerprint binds viewer, parent and session. The `source`
+fingerprint binds the exact original bytes. Both use SHA-256 for comparison.
+The file is editable and unencrypted. The `pairs` array contains 1–100
+unique watched `entry` ID strings and unique canonical `target` UUIDs.
+Unknown fields, duplicate keys, repeated identities or mismatched files stop
+the entire resume. Keep the source comparison available to retry. Losing
+access withdraws it. See the [pause and resume study](../research/product-visits/bangumicopy.md).
 
 ## Cost
+
+Reconstructing even one pair after closing the comparison would require
+the viewer to identify both episodes again. Opening Bangumi fingerprints
+at most 1 MiB once. Resuming validates the progress file and indexes
+both sides of up to 100 pairs locally.
+A valid resume adds one ordinary page read with up to 20 inspected IDs,
+regardless of saved pair count. Only current labels are joined. Never
+fetch an ID from progress or scan other pages in the background.
 
 For a file of P pages, preparation takes P ordinary page reads, two to
 start and one per extension while a continuation exists. Saving repeats
