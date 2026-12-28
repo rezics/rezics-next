@@ -2,7 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { XIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { WatchAction, WatchGuidance, WatchRequest } from '../thread-watch-guidance';
+import { WatchAction } from '../watch-action';
+import { WatchGuidance, WatchRequest } from '../thread-watch-guidance';
 import type { BoardOpeningReactionOrigin } from '../board-opening';
 import { watchOptionNames, type BoardWatchNative, type BoardWatchTarget } from './contract';
 import { BoardWatchVisit, type BoardWatchView, type BoardWatchVisitBinding } from './visit';

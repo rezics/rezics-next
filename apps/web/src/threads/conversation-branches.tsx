@@ -26,7 +26,7 @@ import { createPortal } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { replaceReadingFragment, type LocatorHistory } from '../shell/reading-history';
-import { acceptedAnswerLabel } from './accepted-answer-card';
+import { acceptedAnswerLabels } from './accepted-answer-labels';
 import { ConversationFind, type ConversationFindPage } from './conversation-find';
 import { ReplySearch } from './reply-search';
 import { ConversationPostVisible, ConversationRowControls } from './conversation-visibility';
@@ -628,7 +628,7 @@ export function ConversationBranches({
         {current && row.readable && row.id === acceptedPostId ? (
           <span data-slot="accepted-reply" className="inline-flex items-center gap-1 font-semibold text-primary">
             <CircleCheckIcon aria-hidden="true" className="size-4" />
-            {acceptedAnswerLabel(getLocale())}
+            {acceptedAnswerLabels(getLocale()).heading}
           </span>
         ) : null}
         {row.ancestors.length || nextRoot ? (

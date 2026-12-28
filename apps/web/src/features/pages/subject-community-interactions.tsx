@@ -3,7 +3,7 @@ import { type ReactNode, useContext, useMemo, useSyncExternalStore } from 'react
 import { m } from '../../paraglide/messages.js';
 import { normalizeSessionObservation } from '../../session/browser-state';
 import { browserObservation, type BrowserObservationSnapshot } from '../../session';
-import { WatchAction } from '../../threads/thread-watch-guidance';
+import { WatchAction } from '../../threads/watch-action';
 import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import { ThreadWatch, type ThreadWatchProps } from '../../threads/thread-watch';

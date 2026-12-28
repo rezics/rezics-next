@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { WatchAction, WatchGuidance, WatchRequest } from './thread-watch-guidance';
+import { WatchAction } from './watch-action';
+import { WatchGuidance, WatchRequest } from './thread-watch-guidance';
 import { useThreadWatchCurrent, type ThreadWatchProps, type ThreadWatchView } from './thread-watch-current';
 
 export type { ThreadWatchProps } from './thread-watch-current';
