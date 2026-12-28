@@ -291,8 +291,10 @@ export function DraftEditor({
   disabled,
   review,
   initialFocus,
+  landing,
   imported,
 }: {
+  landing: ArchiveFocus | undefined;
   imported: ArchiveFocus | undefined;
   initialFocus: string | undefined;
   review: ((ids: string[]) => void) | undefined;
@@ -413,7 +415,7 @@ export function DraftEditor({
           key={branch ?? ''}
           conversation={conversation}
           heading={false}
-          archiveMatch={branch ? undefined : imported}
+          archiveMatch={branch ? (branch === landing?.id ? landing : undefined) : (landing ?? imported)}
           author={{
             branch,
             focus: resume,
