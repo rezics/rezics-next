@@ -740,7 +740,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { accountId: string; };
               query: { limit?: string | number; cursor?: string; state?: 'active' | 'trashed'; };
               response: {
-                200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; };
+                200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; checklist?: { total: number; open: number; }; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -795,7 +795,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 error: never;
               };
               "put": { // knowledge_memo.revise
-                body: { pinned?: boolean; tags?: string[]; expectedVersionId: string; body?: import('@rezics/document').DocumentSnapshot; link?: { add: string; } | { remove: number; }; };
+                body: { pinned?: boolean; tags?: string[]; expectedVersionId: string; body?: import('@rezics/document').DocumentSnapshot; link?: { add: string; } | { remove: number; }; relation?: { add: string; expectedTargetVersionId: string; } | { remove: string; }; };
                 headers: { "idempotency-key": string; };
                 params: { accountId: string; memoId: string; };
                 query: unknown;
@@ -885,12 +885,12 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             "$search": {
               "post": { // knowledge_memo.search
-                body: { tagLookup?: { prefix: string; after?: string; }; dayBounds?: string[]; q?: string; tag?: string; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
+                body: { relations?: { memoId: string; direction: 'incoming' | 'outgoing'; }; tagLookup?: { prefix: string; after?: string; }; dayBounds?: string[]; q?: string; tag?: string; tasks?: 'any' | 'done' | 'open'; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
                 headers: unknown;
                 params: { accountId: string; };
                 query: unknown;
                 response: {
-                  200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; examined: number; tagPage?: { labels: string[]; more: boolean; }; dayCounts?: number[]; };
+                  200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; checklist?: { total: number; open: number; }; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; examined: number; relations?: { versionId: string; items: { relationId: string; memo: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; checklist?: { total: number; open: number; }; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; } | null; }[]; }; tagPage?: { labels: string[]; more: boolean; }; dayCounts?: number[]; };
                   400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                   401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                   403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
