@@ -30,6 +30,7 @@ export type MemoDestination = Exclude<MemoSection, 'results'> | MemoCriteria;
 export function MemoNavigation({
   operations,
   section,
+  taskDraft,
   choose,
   locked,
   destinations,
@@ -38,6 +39,7 @@ export function MemoNavigation({
 }: {
   operations: MemoOperations;
   section: MemoSection;
+  taskDraft: boolean;
   choose: (destination: MemoDestination) => void;
   locked: boolean;
   destinations: ReactNode;
@@ -68,6 +70,9 @@ export function MemoNavigation({
                 >
                   <Icon aria-hidden className="size-4 shrink-0" />
                   {labels[place]}
+                  {place === 'tasks' && taskDraft && (
+                    <span className="ms-auto text-xs text-muted-foreground">{m.knowledge_workspace_unsaved()}</span>
+                  )}
                 </button>
               </SidebarMenuItem>
             ),

@@ -49,7 +49,7 @@ export function usePausedMemo(navigate: (proceed: () => void) => void) {
       local.current = false;
     }
   }
-  return { paused, setPaused, requestNavigation, requestDiscard };
+  return { paused, setPaused, requestNavigation, requestDiscard, local };
 }
 
 export function PausedDraft({

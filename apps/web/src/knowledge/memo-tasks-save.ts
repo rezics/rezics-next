@@ -6,7 +6,9 @@ import { changeCheck, newChecklist, readTaskSource, type Check } from './memo-ta
 export type TaskWriter = {
   operations: MemoOperations;
   protectedIds: (string | undefined)[];
-  onGuard: (risk: 'draft' | 'pending' | null) => void;
+  entry: string;
+  changeEntry: (value: string) => void;
+  onPending: (busy: boolean) => void;
   onSaved: (receipt: MemoReceipt, created: boolean) => void;
 };
 
@@ -17,7 +19,7 @@ type Notice =
   | { state: 'uncertain'; memoId: string | undefined; attempt: Attempt; intent: MemoIntent };
 
 export function useTaskSave(props: TaskWriter, created: () => void) {
-  const [entry, setEntry] = useState('');
+  const { entry, changeEntry } = props;
   const [notice, setNotice] = useState<Notice>();
   const busy = notice?.state === 'saving' || notice?.state === 'uncertain';
   const locked = useRef(false);
@@ -32,10 +34,9 @@ export function useTaskSave(props: TaskWriter, created: () => void) {
       active.current = false;
     };
   }, []);
-  const risk = busy ? 'pending' : entry.trim() ? 'draft' : null;
   useLayoutEffect(() => {
-    callbacks.current.onGuard(risk);
-  }, [risk]);
+    callbacks.current.onPending(busy);
+  }, [busy]);
 
   async function submit(attempt: Attempt, retry?: MemoIntent) {
     const { toggle, lines } = attempt;
@@ -95,7 +96,7 @@ export function useTaskSave(props: TaskWriter, created: () => void) {
     // A replay's receipt may predate another edit. Read the current group again before allowing a new check.
     if (toggle) toggle.settle(retry ? undefined : result.receipt);
     else {
-      setEntry('');
+      changeEntry('');
       created();
     }
     callbacks.current.onSaved(result.receipt, !toggle);
@@ -113,7 +114,7 @@ export function useTaskSave(props: TaskWriter, created: () => void) {
     invalid,
     change(value: string) {
       if (busy || locked.current) return;
-      setEntry(value);
+      changeEntry(value);
       setNotice(undefined);
     },
     clear() {

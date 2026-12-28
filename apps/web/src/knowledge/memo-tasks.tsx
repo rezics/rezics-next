@@ -24,7 +24,7 @@ export function MemoTasks(props: Props) {
   return <Inbox {...props} />;
 }
 
-function Inbox({ revision, onSaved, onGuard, ...reader }: Props) {
+function Inbox({ revision, onSaved, onPending, entry, changeEntry, ...reader }: Props) {
   const { operations, locale, protectedIds } = reader;
   const [request, setRequest] = useState(() => firstMemos({ tasks: 'open' }));
   const heading = useRef<HTMLHeadingElement>(null);
@@ -33,7 +33,7 @@ function Inbox({ revision, onSaved, onGuard, ...reader }: Props) {
   const copy = taskCopy();
   const { filters, trail, cursor } = request;
   const includeDone = filters.tasks === 'any';
-  const save = useTaskSave({ operations, protectedIds, onGuard, onSaved }, () => {
+  const save = useTaskSave({ operations, protectedIds, entry, changeEntry, onPending, onSaved }, () => {
     setRequest(firstMemos({ tasks: 'open' }));
     requestAnimationFrame(() => input.current?.focus());
   });

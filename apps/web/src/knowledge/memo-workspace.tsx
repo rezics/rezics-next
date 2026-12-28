@@ -257,7 +257,10 @@ export function MemoWorkspace({
   const [confirm, setConfirm] = useState(false);
   const [list, setList] = useState<MemoState>(place.list);
   const [tasks, setTasks] = useState(!!place.tasks && operations.can('read') && operations.can('search'));
-  const [taskRisk, setTaskRisk] = useState<'pending' | 'draft' | null>(null);
+  // Switching sections can unmount the list while the writer looks up a detail.
+  const [taskEntry, setTaskEntry] = useState('');
+  const [taskPending, setTaskPending] = useState(false);
+  const taskDraft = !!taskEntry.trim();
   const [browse, setBrowse] = useState(place.active);
   const selectSection = useShellContextNavigationSelection(operations);
   const [refresh, setRefresh] = useState(0);
@@ -327,11 +330,11 @@ export function MemoWorkspace({
     ({ pathname, search }) => JSON.stringify([pathname, search]),
   );
 
-  const { paused, setPaused, requestNavigation, requestDiscard } = usePausedMemo(navigate);
+  const { paused, setPaused, requestNavigation, requestDiscard, local } = usePausedMemo(navigate);
   useAuthoringDeparture(
-    () => !!taskRisk,
-    taskRisk === 'pending',
-    String(taskRisk),
+    () => taskPending || (taskDraft && !local.current),
+    taskPending,
+    JSON.stringify([taskDraft, taskPending]),
     undefined,
     undefined,
     undefined,
@@ -341,6 +344,7 @@ export function MemoWorkspace({
       pending: m.knowledge_note_leave_pending(),
     },
     ({ pathname, search }) => JSON.stringify([pathname, search]),
+    () => {}, // Local memo selection keeps the checklist draft in this workspace.
   );
   const [missed, setMissed] = useState(false);
   const reveal = useMemo(
@@ -393,7 +397,7 @@ export function MemoWorkspace({
 
   // A Subject search borrows the timeline without replacing its return coordinate or the editor.
   function findTopic(next?: MemoTopicVisit) {
-    if (!operations.current() || taskRisk) return;
+    if (!operations.current() || taskPending) return;
     function unavailable() {
       if (!next) return;
       const { memoId, versionId, slot, proof } = next.query;
@@ -418,7 +422,7 @@ export function MemoWorkspace({
   }
 
   function switchSection(next: MemoDestination) {
-    if (!operations.current() || taskRisk) return;
+    if (!operations.current() || taskPending) return;
     place.tasks = next === 'tasks';
     setTasks(place.tasks);
     setTopic(undefined);
@@ -768,7 +772,7 @@ export function MemoWorkspace({
   const openCopy = dirty && writable && !changing;
   const pausedCopy = paused && operations.can(paused.head ? 'revise' : 'create') ? paused : undefined;
   const readOnly =
-    taskRisk === 'pending' ||
+    taskPending ||
     !writable ||
     lifecycle ||
     (unresolved && !operations.can('read')) ||
@@ -801,13 +805,14 @@ export function MemoWorkspace({
         <MemoNavigation
           operations={operations}
           section={selectedView ? 'results' : mode}
+          taskDraft={taskDraft}
           destinations={notebooks}
           choose={switchSection}
-          locked={!!taskRisk}
+          locked={taskPending}
           revision={tagRevision}
           views={
             savedViews && (
-              <MemoViewLinks list={savedViews} filters={criteria} choose={switchSection} locked={!!taskRisk} />
+              <MemoViewLinks list={savedViews} filters={criteria} choose={switchSection} locked={taskPending} />
             )
           }
         />
@@ -852,7 +857,7 @@ export function MemoWorkspace({
               <MemoTagBatch
                 locale={locale}
                 operations={operations}
-                disabled={blocked || !!taskRisk}
+                disabled={blocked || taskPending}
                 openId={head?.memoId}
                 initial={() => place.active}
                 refresh={() => setRefresh((n) => n + 1)}
@@ -867,7 +872,7 @@ export function MemoWorkspace({
                 operations={operations}
                 accountId={accountId}
                 locale={locale}
-                disabled={dirty || blocked || !!taskRisk}
+                disabled={dirty || blocked || taskPending}
                 onImported={() => {
                   if (operations.current()) includeNewCaptures();
                 }}
@@ -1285,7 +1290,7 @@ export function MemoWorkspace({
             <div className="space-y-1 border-t border-border pt-1" key={head.versionId}>
               <MemoLinks
                 find={
-                  listAvailable && !taskRisk && operations.can('read') && operations.can('search')
+                  listAvailable && !taskPending && operations.can('read') && operations.can('search')
                     ? findTopic
                     : undefined
                 }
@@ -1412,7 +1417,9 @@ export function MemoWorkspace({
                 protectedIds={[dirty ? head?.memoId : undefined, paused?.head?.memoId]}
                 blocked={switchBlocked || dirty}
                 open={open}
-                onGuard={setTaskRisk}
+                entry={taskEntry}
+                changeEntry={setTaskEntry}
+                onPending={setTaskPending}
                 onSaved={(receipt, created) => {
                   if (created && !place.active.beforeJournal) place.active = firstMemos(place.active.filters);
                   if (

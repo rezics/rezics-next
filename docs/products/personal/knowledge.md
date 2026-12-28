@@ -253,6 +253,9 @@ becoming a checkbox.
 
 Open **My tasks** from Notes or Products, or go to `/knowledge?view=tasks`.
 Type one task per line and choose **Add** to save them together as a memo.
+If you need to check another note first, switch to **Recent memos** in
+the sidebar. **My tasks** keeps your unfinished lines for this visit.
+Choose **Add** before leaving Notes, reloading or signing out.
 Check a box to change the original. **Undo** reverses that check.
 Choose the words to open that line in the memo, then **Back to list** to
 return. To find a completed checklist, switch from **Open** to **All**.
