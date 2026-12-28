@@ -100,13 +100,29 @@ const related = [
   report(6, 'Long chapter titles wrap mid-word', 'The translation preview breaks long titles in the middle of a word.'),
   report(7, 'Punctuation missing at the end of a chapter', 'The translation loses the last full stop.'),
 ];
-const reports = [latestReport, originalReport, ...related];
+const revisedOpening = id(899);
+const similar = [
+  report(
+    8,
+    originalReport.thread.title,
+    'I get all six paragraphs in the preview. The sixth disappears only when I export a PDF.',
+  ),
+  report(
+    9,
+    originalReport.thread.title,
+    'I pasted six paragraphs into the translator. Only five appeared in the preview, before exporting.',
+  ),
+];
+const releaseReports = [latestReport, originalReport, ...related];
+const reports = [...releaseReports, ...similar];
 const lookup = (threadId?: string | null) => reports.find(({ thread }) => thread.id === threadId);
 const accepted = originalReport.replies[0]!;
 type Report = typeof originalReport;
 type Link = { from: Report; to: Report; linkId: string; related: boolean };
-type Scenario = 'manager' | 'guest' | 'related' | 'lost';
+type Scenario = 'manager' | 'guest' | 'related' | 'lost' | 'compare' | 'changed' | 'withdrawn';
 type Visit = {
+  scenario: Scenario;
+  inspections: number;
   links: Link[];
   assignments: Map<Report, { revision: number; choices: string[] }>;
   locks: Map<Report, Pick<ReplyLock, 'version' | 'reason'>>;
@@ -120,6 +136,8 @@ type Visit = {
 let active: Visit | undefined;
 export function prepareReleaseReports(scenario: Scenario) {
   const visit: Visit = {
+    scenario,
+    inspections: 0,
     links: related.map((to, index) => ({ from: originalReport, to, linkId: id(700 + index), related: true })),
     assignments: new Map(
       reports.map((item) => [item, { revision: 1, choices: [related.includes(item) ? fixed : openReport] }]),
@@ -171,18 +189,23 @@ function classifications(visit: Visit, query: URLSearchParams, shared: boolean) 
   if (threadId) {
     const item = lookup(threadId);
     if (!item) return missing;
-    const { id, boardId, title, firstPost } = item.thread;
+    const { boardId, title, firstPost } = item.thread;
+    const recheck = item === similar[1] && ++visit.inspections > 1;
+    if (recheck && visit.scenario === 'withdrawn') return missing;
+    // The directory observes the edit before the reading page.
+    const changed = recheck && visit.scenario === 'changed';
     page.thread = {
-      id,
+      id: item.thread.id,
       boardId,
       title,
       ...visit.assignments.get(item)!,
-      openingRevisionId: firstPost.revisionId,
+      openingRevisionId: changed ? revisedOpening : firstPost.revisionId,
       filingAs: shared ? null : 'manager',
       approvable: [],
     };
   } else if (!query.has('fieldsOnly')) {
-    for (const item of reports) {
+    const compare = ['compare', 'changed', 'withdrawn'].includes(visit.scenario);
+    for (const item of compare ? similar : releaseReports) {
       const { id, title, boardId, authorId, publishedAt, firstPost } = item.thread;
       const { choices } = visit.assignments.get(item)!;
       const question = item.thread.question === true;
@@ -222,8 +245,9 @@ function classifications(visit: Visit, query: URLSearchParams, shared: boolean) 
     const start = after ? page.discussions.findIndex((row) => row.id === after) + 1 : 0;
     if (after && !start) return invalidCursor;
     const rows = page.discussions;
-    page.discussions = rows.slice(start, start + 4);
-    if (start + 4 < rows.length) page.nextCursor = rows[start + 3]!.id;
+    const end = start + (compare ? 1 : 4);
+    page.discussions = rows.slice(start, end);
+    if (end < rows.length) page.nextCursor = rows[end - 1]!.id;
   }
   if (!shared) return { status: 200, ...page };
   const { id, name, source, options } = statusField;

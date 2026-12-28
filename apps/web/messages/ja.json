@@ -21093,6 +21093,8 @@
   "tlink_list": "関連付けたスレッド",
   "tlink_main": "重複元のスレッド",
   "tlink_mark": "このスレッドを重複としてマーク",
+  "tlink_more": "続きを読む",
+  "tlink_no_text": "最初の投稿に表示できるテキストがありません。",
   "tlink_no_fields": "この Realm 内のスレッドのリンクを貼り付けてください。",
   "tlink_none": "このページにほかのスレッドはありません。",
   "tlink_original": "元のスレッド",

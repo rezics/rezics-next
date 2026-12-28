@@ -21093,6 +21093,8 @@
   "tlink_list": "Discussions liées",
   "tlink_main": "Doublon de",
   "tlink_mark": "Marquer cette discussion comme doublon",
+  "tlink_more": "Lire la suite",
+  "tlink_no_text": "Aucun texte visible dans le premier message.",
   "tlink_no_fields": "Collez le lien d’une discussion de ce Realm.",
   "tlink_none": "Aucune autre discussion sur cette page.",
   "tlink_original": "Discussion d’origine",

@@ -21093,6 +21093,8 @@
   "tlink_list": "Linked discussions",
   "tlink_main": "Duplicate of",
   "tlink_mark": "Mark this discussion as a duplicate",
+  "tlink_more": "Read more",
+  "tlink_no_text": "No visible opening text.",
   "tlink_no_fields": "Paste a discussion link from this Realm.",
   "tlink_none": "No other discussions on this page.",
   "tlink_original": "Original discussion",

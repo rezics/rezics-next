@@ -1,4 +1,5 @@
 import type { DiscussionLinksPage } from '@rezics/client';
+import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ChevronDown, Link2 } from 'lucide-react';
@@ -19,6 +20,7 @@ type Context = {
   threadId: string;
   title: string | null;
   openingRevisionId: string;
+  opening: DocumentSnapshot;
   publicRealm: boolean;
   origin?: string | undefined;
   isCurrent: () => boolean;
@@ -30,7 +32,16 @@ function reviewKey(link: Link) {
 
 const start = { cursor: undefined as string | undefined, trail: startTrail(undefined) };
 
-export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publicRealm, origin, isCurrent }: Context) {
+export function ThreadLinks({
+  realmId,
+  threadId,
+  title,
+  opening,
+  openingRevisionId,
+  publicRealm,
+  origin,
+  isCurrent,
+}: Context) {
   const [position, move] = useState(start);
   const [expanded, expand] = useState(false);
   const [message, report] = useState<string>();
@@ -115,6 +126,7 @@ export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publi
           realmId,
           threadId,
           title,
+          opening,
           openingRevisionId,
           locale,
           current: resultCurrent,
