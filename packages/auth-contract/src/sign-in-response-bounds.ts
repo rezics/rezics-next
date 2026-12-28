@@ -1,4 +1,4 @@
-import { securityResponseLimits as limits, securityResponseByteBudgets } from './security-response-bounds';
+import { securityResponseLimits as limits, securityResponseByteBudgets } from './security-response-bounds.ts';
 
 /** The Website's complete scope list and issuer metadata travel together on the login route.
  * URL normalization can expand the continuation independently of the input and response budgets. */

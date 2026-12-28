@@ -32,7 +32,23 @@ test('Worker configuration consumes registration output and refuses missing or m
   try {
     await writeFile(file, JSON.stringify({ WEBSITE_SCOPES: scopes }));
     const env = { NODE_ENV: 'production', WEBSITE_CLIENT_ID: 'rezics-website', WEBSITE_CONFIGURATION_FILE: file };
-    expect(websiteWorkerScopes(env)).toBe(scopes);
+    // Cloudflare loads Worker configuration through Node ESM, before Vite resolves application imports.
+    const registration = Bun.spawnSync({
+      cmd: [
+        'node',
+        '--input-type=module',
+        '-e',
+        `import { websiteWorkerScopes } from './scripts/website-configuration.ts';
+         process.stdout.write(websiteWorkerScopes(process.env));`,
+      ],
+      cwd: resolve(import.meta.dir, '..'),
+      env: { PATH: process.env.PATH, ...env },
+      stdout: 'pipe',
+      stderr: 'pipe',
+      timeout: 5_000,
+    });
+    expect(registration.exitCode, 'Node must load the Website Worker configuration').toBe(0);
+    expect(registration.stdout.toString()).toBe(scopes);
     expect(websiteWorkerScopes({ ...env, WEBSITE_SCOPES: scopes })).toBe(scopes);
     expect(() => websiteWorkerScopes({ ...env, WEBSITE_SCOPES: 'openid offline_access' })).toThrow('differs');
     expect(() => websiteWorkerScopes({ ...env, WEBSITE_CONFIGURATION_FILE: undefined })).toThrow('required');

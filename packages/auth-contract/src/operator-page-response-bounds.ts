@@ -1,4 +1,4 @@
-import { securityJsonStringBytes, securityResponseLimits } from './security-response-bounds';
+import { securityJsonStringBytes, securityResponseLimits } from './security-response-bounds.ts';
 
 /** Shared native fields for the separate operator opening and transfer pages.
  * Selected IDs are lowercase routed UUIDs. Relation versions come from

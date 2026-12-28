@@ -10,15 +10,15 @@ export type {
   EmailChangeProofPort,
   EmailChangeAccessPorts,
 } from './email-change-barrier.ts';
-export * from './membership-response-bounds';
-export * from './passkey-enrollment-response-bounds';
-export * from './operator-page-response-bounds';
-export * from './rename-response-bounds';
-export * from './organization-deletion-response-bounds';
-export * from './consent-response-bounds';
-export * from './recovery-response-bounds';
-export * from './security-action-response-bounds';
-export * from './credential-effect-response-bounds';
+export * from './membership-response-bounds.ts';
+export * from './passkey-enrollment-response-bounds.ts';
+export * from './operator-page-response-bounds.ts';
+export * from './rename-response-bounds.ts';
+export * from './organization-deletion-response-bounds.ts';
+export * from './consent-response-bounds.ts';
+export * from './recovery-response-bounds.ts';
+export * from './security-action-response-bounds.ts';
+export * from './credential-effect-response-bounds.ts';
 export type * from './auth-erasure-live.ts';
 export * from './kind-consent.ts';
 export type * from './auth-receiving-closure.ts';
@@ -27,7 +27,7 @@ import type { AuthErasureObligationPorts } from './auth-erasure-obligations.ts';
 import type { ReadNativeCreationContext } from './native-creation-context.ts';
 export type * from './native-creation-context.ts';
 export type * from './auth-erasure-obligations.ts';
-export * from './management';
+export * from './management.ts';
 export * from './platform-admin.ts';
 
 /** The confidential first-party Website registration. */
