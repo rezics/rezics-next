@@ -1,4 +1,4 @@
-import type { DocumentSnapshot } from '@rezics/document';
+import { normalizeReplyText, visibleTextExcerpt, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -55,6 +55,12 @@ export function ReferencePassages({
   const id = useId();
   const list = useRef<HTMLOListElement>(null);
   const needle = query.trim().toLocaleLowerCase(locale);
+  const phrase = normalizeReplyText(query).toLowerCase();
+  function label(text: string) {
+    if (!phrase) return passageLabel(text);
+    if (text.length <= 144) return text;
+    return visibleTextExcerpt(text, phrase) ?? passageLabel(text);
+  }
   const rows = needle
     ? passages.items.filter(({ text }) => text.toLocaleLowerCase(locale).includes(needle))
     : passages.items;
@@ -109,10 +115,12 @@ export function ReferencePassages({
               className={`${knowledgeControl} h-auto w-full justify-start whitespace-normal px-1 py-2`}
               onClick={(event) => choose(id, text, event)}
             >
-              <span className="self-start tabular-nums text-muted-foreground">{number}.</span>
+              <span className="shrink-0 self-start whitespace-nowrap tabular-nums text-muted-foreground">
+                {number}.
+              </span>
               <span className="min-w-0 text-start [overflow-wrap:anywhere]">
                 {anchor === id && <strong className="block">{m.knowledge_backlinks_match({}, options)}</strong>}
-                <bdi>{passageLabel(text)}</bdi>
+                <bdi>{label(text)}</bdi>
                 {preceding && (!index || rows[start + index - 1]?.number !== number - 1) && (
                   <span className="block text-xs leading-relaxed text-muted-foreground">
                     <bdi>{m.knowledge_reference_after({ text: preceding }, options)}</bdi>

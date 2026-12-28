@@ -7,7 +7,7 @@ import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import { advanceTrail, startTrail, type PageTrail } from '../search/visited-pages';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
-import { validBodyQuery, type BodyRead, type BodyRow } from './body-read';
+import { validBodyQuery, type BodyPosition, type BodyRead, type BodyRow } from './body-read';
 import type { KnowledgeNavigationOperations } from './navigation-page';
 import type { LocalReferenceSource } from './reference-local';
 import type { TitleRead } from './title-read';
@@ -21,13 +21,13 @@ export type ReferencePosition = {
   submitted: boolean;
   cursor: string | null;
   trail: PageTrail;
+  resume?: BodyPosition['resume'];
   structure?: string;
   titles?: string;
 };
 type Result = {
   position: ReferencePosition;
   examined: number;
-  windows: number;
   page: BodyRead | TitleRead | { state: 'pending' | 'paused' };
 };
 
@@ -45,18 +45,19 @@ export function firstReferencePage(mode: ReferencePosition['mode'], query: strin
 export function ReferenceFinder({
   source,
   locale,
-  position,
-  move,
+  initial,
+  remember,
   close,
   inspect,
 }: {
   source: LocalReferenceSource;
   locale: string;
-  position: ReferencePosition;
-  move: (position: ReferencePosition) => void;
+  initial: ReferencePosition;
+  remember: (position: ReferencePosition) => void;
   close: () => void;
   inspect: (event: MouseEvent<HTMLButtonElement>, row: ReferenceHit, suffix: string) => void;
 }) {
+  const [position, move] = useState(initial);
   const { mode, query } = position;
   const body = mode === 'body';
   const options = { locale: locale as never };
@@ -70,17 +71,21 @@ export function ReferenceFinder({
   current.current = source;
 
   // A group crosses at most eight empty scan windows. Resume the interrupted window, not the tree.
-  async function run(start: ReferencePosition, examined = 0, windows = 0) {
+  async function run(start: ReferencePosition) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     const active = () => !controller.signal.aborted && current.current.current();
     let at = start;
     const seen = new Set(at.trail.prior);
+    seen.add(at.cursor ?? undefined);
+    let examined = at.resume?.examined ?? 0;
+    let windows = at.resume?.windows ?? 0;
     while (active()) {
-      const { cursor, query } = at;
+      const { query } = at;
+      const cursor = at.resume?.cursor ?? at.cursor;
       seen.add(cursor ?? undefined);
-      set({ position: at, examined, windows, page: { state: 'pending' } });
+      set({ position: at, examined, page: { state: 'pending' } });
       const page = await readWithin<BodyRead | TitleRead>(
         async (signal) => {
           const { findBodies, findTitles } = current.current;
@@ -93,22 +98,22 @@ export function ReferenceFinder({
       ).catch(() => ({ state: 'unavailable' as const }));
       if (!active()) return;
       if (page.state === 'signed-out' || page.state === 'retired') return current.current.retire(page.state);
-      if (page.state !== 'ready') return set({ position: at, examined, windows, page });
+      if (page.state !== 'ready') return set({ position: at, examined, page });
       const structure = 'revision' in page ? page.revision.structureRevisionId : page.structureRevisionId;
       if (
         (at.structure && at.structure !== structure) ||
         ('revision' in page && at.titles && page.revision.titleRevisionId !== at.titles) ||
         (page.next && seen.has(page.next))
       ) {
-        return set({ position: at, examined, windows, page: { state: 'changed' } });
+        return set({ position: at, examined, page: { state: 'changed' } });
       }
       at = { ...at, structure, ...('revision' in page && { titles: page.revision.titleRevisionId }) };
       if ('examined' in page) examined += page.examined;
       windows++;
       if ('revision' in page || page.rows.length || !page.next || windows === 8) {
-        return set({ position: at, examined, windows, page });
+        return set({ position: at, examined, page });
       }
-      at = { ...at, cursor: page.next };
+      at = { ...at, resume: { cursor: page.next, examined, windows } };
     }
   }
 
@@ -122,9 +127,23 @@ export function ReferenceFinder({
     return () => request.current?.abort();
   }, [position]);
 
+  // Keep the group address for pagination and the last window for a fresh read after a detour.
+  useLayoutEffect(() => {
+    remember(result?.position ?? position);
+  }, [result, position, remember]);
+
   const page = result?.page;
   const pending = page?.state === 'pending';
   const first = firstReferencePage(mode, query);
+  function status() {
+    if (pending) return m.notes_find_searching({}, options);
+    if (page?.state === 'paused') return m.notes_find_incomplete({}, options);
+    if (page?.state !== 'ready') return;
+    if (page.rows.length) return page.next ? m.notes_find_incomplete({}, options) : m.knowledge_find_end({}, options);
+    if (!body) return m.knowledge_find_none({}, options);
+    return position.cursor || page.next ? m.knowledge_body_empty({}, options) : m.knowledge_body_none({}, options);
+  }
+
   function submit() {
     if (!pending && first.submitted) {
       move(first);
@@ -177,21 +196,9 @@ export function ReferenceFinder({
         {result && page && (
           <>
             <p role="status" className="text-sm text-muted-foreground">
-              {body && <>{m.knowledge_body_checked({ count: result.examined }, options)} · </>}
-              {pending
-                ? m.notes_find_searching({}, options)
-                : page.state === 'paused'
-                  ? m.notes_find_incomplete({}, options)
-                  : page.state === 'ready' &&
-                    (page.rows.length
-                      ? page.next
-                        ? m.notes_find_incomplete({}, options)
-                        : m.knowledge_find_end({}, options)
-                      : !body
-                        ? m.knowledge_find_none({}, options)
-                        : position.cursor || page.next
-                          ? m.knowledge_body_empty({}, options)
-                          : m.knowledge_body_none({}, options))}
+              {[body && m.knowledge_body_checked({ count: result.examined }, options), status()]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
             {pending && body && (
               <Button
@@ -222,7 +229,7 @@ export function ReferenceFinder({
                   className={knowledgeControl}
                   onClick={() => {
                     if (page.state === 'changed') move(first);
-                    else void run(result.position, result.examined, result.windows);
+                    else void run(result.position);
                     results.current?.focus();
                   }}
                 >
@@ -247,10 +254,7 @@ export function ReferenceFinder({
                           variant="ghost"
                           disabled={row.documentId === source.documentId}
                           className={`${knowledgeControl} h-auto w-full flex-col items-start gap-1 whitespace-normal px-2 py-3 text-start`}
-                          onClick={(event) => {
-                            move(result.position);
-                            inspect(event, row, suffix);
-                          }}
+                          onClick={(event) => inspect(event, row, suffix)}
                         >
                           <bdi className="font-semibold">{row.title + suffix}</bdi>
                           {'ancestors' in row ? (
@@ -279,6 +283,7 @@ export function ReferenceFinder({
                     move({
                       ...result.position,
                       cursor: cursor ?? null,
+                      resume: undefined,
                       trail: advanceTrail(position.trail, position.cursor ?? undefined, cursor, direction),
                     });
                     results.current?.focus();
