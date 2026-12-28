@@ -6835,15 +6835,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         previous = encodeNative(state);
       }
       const subjectPublication = publication !== undefined && !('representation' in retained.definition.capture);
+      const preparedSubject =
+        work.bootstrap.snapshot === 'prepared' && q.snapshot.kind === 'prepared' && q.snapshot.build === work.bootstrap.id;
+      const suggestion =
+        work.bootstrap.snapshot === 'pit' &&
+        !work.independentPit &&
+        q.snapshot.kind === 'pit' &&
+        'purpose' in retained.definition.capture &&
+        retained.definition.capture.purpose === 'suggest';
       const adoptedSubject =
+        (preparedSubject || suggestion) &&
         !publication &&
         !config.discoveryTarget &&
         work.adopted &&
         work.facetPopulation === undefined &&
-        work.bootstrap.snapshot === 'prepared' &&
         work.bootstrap.coveragePublication === undefined &&
-        q.snapshot.kind === 'prepared' &&
-        q.snapshot.build === work.bootstrap.id &&
         retained.execution.id === work.execution &&
         retained.execution.facetPopulation === undefined &&
         retained.definition.meaning.digest === q.consumer.meaningDigest &&
@@ -6852,12 +6858,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         isDeepStrictEqual(retained.covered, work.bootstrap.covered) &&
         isDeepStrictEqual(retained.queried, q) &&
         isDeepStrictEqual(q.consumer, work.bootstrap.consumer);
-      const typeFacet = adoptedSubject && isPreparedTypeFacet(retained.definition, q);
-      const statementHit =
+      const typeFacet = preparedSubject && adoptedSubject && isPreparedTypeFacet(retained.definition, q);
+      const nativeRepair =
         adoptedSubject &&
         joinedNative &&
         retained.definition.readDefinition === q.consumer.readDefinition &&
-        hasStatementHitFilter(retained.definition.capture, retained.definition.dependencyKeys);
+        (suggestion || hasStatementHitFilter(retained.definition.capture, retained.definition.dependencyKeys));
       const statementFacet =
         !publication &&
         q.snapshot.kind === 'prepared' &&
@@ -6908,10 +6914,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         );
       };
       // Beyond adoption, progress follows a saved repair page or a verified settlement advance.
-      const progress = (statementAdvanced = false) => ({
+      const progress = (repairAdvanced = false) => ({
         status: 'progress' as const,
         job,
-        ...((work.facetPopulation !== undefined || statementAdvanced) && { preparedAdvanced: true as const }),
+        ...((work.facetPopulation !== undefined || repairAdvanced) && { preparedAdvanced: true as const }),
         cost: m.cost,
       });
       let advanced = 0;
@@ -7158,7 +7164,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         };
         encoded = await saveRepair(work, encoded, state, previous, m, emptyPage);
         if (!subjectPublication && !complete && config.discoveryPreparation !== 'repair')
-          return typeFacet ? { ...progress(), typeFacetPage: true as const } : progress(statementHit);
+          return typeFacet ? { ...progress(), typeFacetPage: true as const } : progress(nativeRepair);
         previous = encodeNative(state);
         advanced++;
       }
@@ -7225,7 +7231,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         );
         if (guarded.status !== 'settled') return guarded.advanced ? progress() : m.unavailable('source_pending');
       } else if (advanced > 0) {
-        return progress(statementHit);
+        return progress(nativeRepair);
       }
       // Reserve the final population read and original lease release before funding the receiver.
       const allowance = spent();
@@ -7253,7 +7259,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       );
       if (settled.status !== 'joined')
         return settled.advanced
-          ? progress(statementHit && settled.cost.frontierWrites > 0)
+          ? progress(nativeRepair && settled.cost.frontierWrites > 0)
           : m.unavailable('source_pending');
       if (joinedNative && (!receiver || !('settlement' in settled) || settled.settlement !== receiver))
         return m.unavailable('observation_lost');
