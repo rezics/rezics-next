@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import * as v from 'valibot';
 import { stepLocator } from '../../subject/step-locator';
 import type { Method } from '../pages/recipe-publication/guide';
@@ -101,37 +101,76 @@ export function sameProgress(dish: SavedDish, current: SavedDish) {
 }
 
 const limit = 512 * 1024;
+type Issue = 'read' | 'changed' | 'write';
+
+function readDishes(key: string) {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (raw === null) return [];
+    if (raw.length <= limit) return v.parse(collection, JSON.parse(raw));
+  } catch {
+    // An interrupted or malformed read is never an empty list.
+  }
+}
+
 export function useSavedDishes(owner: string | null) {
   const key = owner && 'rezics:recipe-dishes:' + owner;
   const [items, setItems] = useState<SavedDish[]>([]);
-  const [failed, setFailed] = useState(false);
-  useLayoutEffect(() => {
-    if (!key) return;
-    try {
-      const raw = sessionStorage.getItem(key);
-      if (raw && raw.length <= limit) setItems(v.parse(collection, JSON.parse(raw)));
-      else if (raw) setFailed(true);
-    } catch {
-      setFailed(true);
-    }
-  }, [key]);
-  function replace(recipe: string, dish?: SavedDish) {
+  const [issue, setIssue] = useState<Issue>();
+  const blocked = issue === 'read' || issue === 'changed';
+  const reload = useCallback(() => {
     if (!key) return false;
-    const next = items.filter((item) => item.recipe !== recipe);
+    const latest = readDishes(key);
+    setItems(latest ?? []);
+    setIssue(latest ? undefined : 'read');
+    return !!latest;
+  }, [key]);
+  useLayoutEffect(() => {
+    reload();
+  }, [reload]);
+
+  // Both sides passed through the same strict schema, including the ordered ingredient rows.
+  function reviewed(recipe: string) {
+    if (!key || blocked) return;
+    const latest = readDishes(key);
+    if (!latest) {
+      setIssue('read');
+      return;
+    }
+    const target = (item: SavedDish) => item.recipe === recipe;
+    if (JSON.stringify(latest.find(target)) !== JSON.stringify(items.find(target))) {
+      setIssue('changed');
+      return;
+    }
+    return latest;
+  }
+
+  function replace(recipe: string, dish?: SavedDish) {
+    if (!key || (dish && dish.recipe !== recipe)) return false;
+    const latest = reviewed(recipe);
+    if (!latest) return false;
+    const next = latest.filter((item) => item.recipe !== recipe);
+    if (dish && next.length >= dishLimit) {
+      setItems(latest);
+      setIssue(undefined);
+      return false;
+    }
     if (dish) next.unshift(dish);
     try {
-      const data = JSON.stringify(v.parse(collection, next));
-      if (data.length > limit) throw new Error('Cooking progress exceeds the tab limit');
-      if (next.length) sessionStorage.setItem(key, data);
-      else sessionStorage.removeItem(key);
+      if (dish || next.length !== latest.length) {
+        const data = JSON.stringify(v.parse(collection, next));
+        if (data.length > limit) throw new Error('Cooking progress exceeds the tab limit');
+        if (next.length) sessionStorage.setItem(key, data);
+        else sessionStorage.removeItem(key);
+      }
       setItems(next);
-      setFailed(false);
+      setIssue(undefined);
       return true;
     } catch {
-      setFailed(true);
+      setIssue('write');
       return false;
     }
   }
-  return { items, replace, failed, enabled: !!key };
+  return { items, replace, reviewed, reload, issue, blocked, enabled: !!key };
 }
 export type SavedDishes = ReturnType<typeof useSavedDishes>;

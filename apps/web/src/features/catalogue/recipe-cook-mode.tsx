@@ -14,7 +14,7 @@ import {
   type SavedDish,
   type SavedDishes,
 } from './recipe-guide';
-import { dishSummary } from './recipe-saved-dishes';
+import { dishSummary, SavedDishIssue } from './recipe-saved-dishes';
 
 type Props = {
   method: Method;
@@ -61,7 +61,7 @@ export function RecipeCookMode({
     retry: false,
   });
   const steps = query.data ?? [];
-  const mark = saved.items.find((dish) => dish.recipe === method.recipe);
+  const mark = saved.blocked ? undefined : saved.items.find((dish) => dish.recipe === method.recipe);
   const stale =
     mark &&
     (!matchesReading(mark, method, cooking.input) ||
@@ -71,8 +71,8 @@ export function RecipeCookMode({
   useLayoutEffect(() => {
     if (!open || !resuming || !query.isSuccess) return;
     setResuming(false);
-    if (resume) restore(resume);
-  }, [open, resuming, query.isSuccess, resume, restore]);
+    if (resume && saved.reviewed(method.recipe)) restore(resume);
+  }, [open, resuming, query.isSuccess, resume, restore, saved, method.recipe]);
   const index = position
     ? Math.max(
         0,
@@ -149,7 +149,7 @@ export function RecipeCookMode({
                   >
                     {m.recipe_guide_all({}, o)}
                   </Button>
-                  {saved.enabled && !full && (
+                  {saved.enabled && !saved.blocked && !full && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -200,9 +200,7 @@ export function RecipeCookMode({
                       </p>
                     </div>
                     <p className="text-sm text-muted-foreground">{m.recipe_guide_hint({}, o)}</p>
-                    {saved.failed ? (
-                      <p role="status">{m.recipe_guide_failed({}, o)}</p>
-                    ) : stale ? (
+                    {saved.blocked ? null : stale ? (
                       <div role="status">
                         <p>{m.recipe_guide_changed({}, o)}</p>
                         <Button
@@ -232,35 +230,41 @@ export function RecipeCookMode({
             </div>
           )}
         </div>
-        {step && !indexOpen && (
-          <div className="grid grid-cols-2 gap-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-14 text-base"
-              disabled={!index}
-              onClick={() => choose(index - 1)}
-            >
-              <ArrowLeft aria-hidden />
-              {m.recipe_guide_previous({}, o)}
-            </Button>
-            {index + 1 < steps.length ? (
-              <Button type="button" className="h-14 text-base" onClick={() => choose(index + 1)}>
-                {m.recipe_guide_next({}, o)}
-                <ArrowRight aria-hidden />
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                className="h-14 text-base"
-                onClick={() => {
-                  if (mark) saved.replace(method.recipe);
-                  move(undefined);
-                  setOpen(false);
-                }}
-              >
-                {m.recipe_guide_finish({}, o)}
-              </Button>
+        {step && (!indexOpen || saved.issue) && (
+          <div className="grid gap-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <SavedDishIssue saved={saved} locale={locale} returnFocus={() => toggle.current?.focus()} />
+            {!indexOpen && (
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-14 text-base"
+                  disabled={!index}
+                  onClick={() => choose(index - 1)}
+                >
+                  <ArrowLeft aria-hidden />
+                  {m.recipe_guide_previous({}, o)}
+                </Button>
+                {index + 1 < steps.length ? (
+                  <Button type="button" className="h-14 text-base" onClick={() => choose(index + 1)}>
+                    {m.recipe_guide_next({}, o)}
+                    <ArrowRight aria-hidden />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    className="h-14 text-base"
+                    disabled={saved.blocked}
+                    onClick={() => {
+                      if (saved.enabled && !saved.replace(method.recipe)) return;
+                      move(undefined);
+                      setOpen(false);
+                    }}
+                  >
+                    {m.recipe_guide_finish({}, o)}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         )}

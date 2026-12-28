@@ -3,7 +3,7 @@ import { pickText } from '@rezics/composition';
 import { searchSessionOwner } from '../../search/search-session-owner';
 import { useSession } from '../../session/query';
 import { useSavedDishes } from './recipe-guide';
-import { SavedDishList } from './recipe-saved-dishes';
+import { SavedDishIssue, SavedDishList } from './recipe-saved-dishes';
 import { RecipeCookMode } from './recipe-cook-mode';
 import { recipeMethod, type ReadMethod } from '../pages/recipe-publication/guide';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -322,12 +322,10 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
               )}
             </RecipeCookMode>
           )}
-          {!comparing && <SavedDishList saved={saved} recipe={recipe.subject.id} title={title} locale={locale} />}
-          {saved.failed && (
-            <p role="status" className="text-sm">
-              {m.recipe_guide_failed({}, o)}
-            </p>
+          {!comparing && !saved.blocked && (
+            <SavedDishList saved={saved} recipe={recipe.subject.id} title={title} locale={locale} />
           )}
+          <SavedDishIssue saved={saved} locale={locale} returnFocus={() => switcher.current?.focus()} />
           <p id={help} className={comparing && base && !invalid ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {invalid ? (
               <span role="alert" className="text-destructive">

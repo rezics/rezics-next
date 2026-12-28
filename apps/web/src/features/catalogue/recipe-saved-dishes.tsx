@@ -20,6 +20,42 @@ export function dishSummary(dish: SavedDish, locale: string) {
     .join(' · ');
 }
 
+export function SavedDishIssue({
+  saved,
+  locale,
+  returnFocus,
+}: {
+  saved: SavedDishes;
+  locale: string;
+  returnFocus: () => void;
+}) {
+  const o = { locale: locale as never };
+  if (!saved.issue) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <p role="alert" className="min-w-0 flex-auto wrap-anywhere sm:flex-1">
+        {saved.issue === 'changed'
+          ? m.recipe_guide_conflict({}, o)
+          : saved.issue === 'read'
+            ? m.recipe_guide_unreadable({}, o)
+            : m.recipe_guide_failed({}, o)}
+      </p>
+      {saved.blocked && (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto min-h-11 max-w-full whitespace-normal"
+          onClick={(event) => {
+            if (saved.reload() && event.detail === 0) returnFocus();
+          }}
+        >
+          {m.recipe_guide_reload({}, o)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function SavedDishList({
   saved,
   recipe,
