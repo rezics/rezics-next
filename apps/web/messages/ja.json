@@ -14965,6 +14965,7 @@
   "rank_sign_in": "ログインして議論に参加",
   "rank_snapshot_action": "保存したコピーと比較",
   "rank_snapshot_another": "別のコピーを選ぶ",
+  "rank_snapshot_changed": "このコピーは変更されました。もう一度選んで最新の保存内容を確認してください。",
   "rank_snapshot_fixed": "比較中のコピーには、その後保存した変更は反映されません。",
   "rank_snapshot_help": "保存した順序を確認します。比較しても現在の編集内容と保存したボードは変わりません。",
   "rank_snapshot_picker": "タイトルを選ぶと開きます。比較なら今のボードを開いたままコピーを確認できます。",

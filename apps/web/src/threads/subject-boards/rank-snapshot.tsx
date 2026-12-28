@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ChallengeComparison, position } from './challenge-comparison';
-import { challengeFormat, sharesOccurrence, standings } from './challenge-model';
+import { challengeFormat, copyNumbers, occurrence, standings } from './challenge-model';
 import { boardNames } from './model';
 import { SavedBoardChoices, type SnapshotChoice } from './rank-files';
 import { readSavedBoard } from './rank-storage';
@@ -58,7 +58,12 @@ export function SnapshotComparison({ initial, ...comparison }: Props) {
       {confirmed ? (
         <ChallengeComparison {...comparison} other={saved} earlier saved filename={label} />
       ) : (
-        <SnapshotReview choice={choice} current={comparison.board} accept={() => confirm(true)} />
+        <SnapshotReview
+          choice={choice}
+          current={comparison.board}
+          name={comparison.name}
+          accept={() => confirm(true)}
+        />
       )}
     </>
   );
@@ -67,19 +72,27 @@ export function SnapshotComparison({ initial, ...comparison }: Props) {
 function SnapshotReview({
   choice: { row },
   current,
+  name,
   accept,
 }: {
   choice: SnapshotChoice;
   current: SubjectBoard;
+  name: Props['name'];
   accept: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [failure, fail] = useState('');
   const button = useRef<HTMLButtonElement>(null);
+  const alert = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (failure) alert.current?.focus();
+  }, [failure]);
   const saved = row.board;
+  const entries = new Map(current.items.map((item) => [occurrence(item), item]));
+  const copies = copyNumbers(current);
   const issue = !challengeFormat(saved)
     ? m.rank_challenge_format()
-    : !sharesOccurrence(current, saved)
+    : !saved.items.some((item) => entries.has(occurrence(item)))
       ? m.rank_snapshot_unrelated()
       : '';
   async function compare() {
@@ -91,7 +104,7 @@ function SnapshotReview({
     const fresh = await readSavedBoard(row.id, active).catch(() => null);
     if (!active()) return;
     if (!fresh || fresh.id !== row.id || fresh.version !== row.version) {
-      fail(fresh ? m.rank_conflict() : m.rank_snapshot_unavailable());
+      fail(fresh ? m.rank_snapshot_changed() : m.rank_snapshot_unavailable());
       setBusy(false);
       return;
     }
@@ -112,20 +125,30 @@ function SnapshotReview({
             tabIndex={0}
             className="max-h-[38dvh] divide-y overflow-auto overscroll-contain border-y focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {standings(saved).map((entry) => (
-              <li key={entry.item.key} className="flex min-h-10 items-center justify-between gap-3 px-1 py-2">
-                <span className="min-w-0">
-                  <bdi>{entry.item.label}</bdi>
-                  {entry.item.subjectId ? (
-                    <bdi className="block text-xs text-muted-foreground">{entry.item.subjectId}</bdi>
-                  ) : null}
-                </span>
-                <span className="max-w-[42%] shrink-0 text-end tabular-nums">{position(saved, entry)}</span>
-              </li>
-            ))}
+            {standings(saved).map((entry) => {
+              const local = entries.get(occurrence(entry.item));
+              return (
+                <li key={entry.item.key} className="flex min-h-10 items-center justify-between gap-3 px-1 py-2">
+                  <span className="min-w-0">
+                    <bdi>{local ? name(local) : entry.item.label}</bdi>
+                    {local?.note && copies.has(local.key) ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {m.board_rerank_yours()} · <bdi>{local.note}</bdi>
+                      </span>
+                    ) : null}
+                    {!local && entry.item.subjectId ? (
+                      <bdi className="block text-xs text-muted-foreground">{entry.item.subjectId}</bdi>
+                    ) : null}
+                  </span>
+                  <span className="max-w-[42%] shrink-0 text-end tabular-nums">{position(saved, entry)}</span>
+                </li>
+              );
+            })}
           </ol>
           {failure ? (
-            <p role="alert">{failure}</p>
+            <p ref={alert} role="alert" tabIndex={-1}>
+              {failure}
+            </p>
           ) : (
             <Button
               ref={button}

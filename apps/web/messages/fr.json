@@ -14965,6 +14965,7 @@
   "rank_sign_in": "Se connecter pour discuter",
   "rank_snapshot_action": "Comparer une copie enregistrée",
   "rank_snapshot_another": "Choisir une autre copie",
+  "rank_snapshot_changed": "Cette copie a changé. Sélectionnez-la à nouveau pour vérifier la dernière version enregistrée.",
   "rank_snapshot_fixed": "Cette comparaison utilise une copie figée. Les enregistrements ultérieurs ne la modifieront pas.",
   "rank_snapshot_help": "Vérifiez l’ordre enregistré. La comparaison conserve vos modifications et laisse le tableau enregistré intact.",
   "rank_snapshot_picker": "Choisissez un titre pour l’ouvrir ou comparez une copie sans quitter votre tableau.",

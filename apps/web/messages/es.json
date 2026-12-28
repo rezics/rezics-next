@@ -14965,6 +14965,7 @@
   "rank_sign_in": "Iniciar sesión para debatir",
   "rank_snapshot_action": "Comparar copia guardada",
   "rank_snapshot_another": "Elegir otra",
+  "rank_snapshot_changed": "Esta copia ha cambiado. Vuelve a elegirla para revisar la última versión guardada.",
   "rank_snapshot_fixed": "Esta comparación usa una copia fija. Los cambios que guardes después no la modificarán.",
   "rank_snapshot_help": "Revisa el orden guardado. La comparación conserva tus cambios y no modifica el tablero guardado.",
   "rank_snapshot_picker": "Elige un título para abrirlo o compara una copia sin salir del tablero.",
