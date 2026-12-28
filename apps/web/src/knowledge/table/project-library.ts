@@ -19,7 +19,7 @@ export interface TableLibrary {
   rename(entry: Entry, name: string, signal: AbortSignal): Promise<Entry>;
   remove(entry: Entry, signal: AbortSignal): Promise<void>;
 }
-export type Failure = 'changed' | 'full' | 'nameTaken' | 'unavailable' | 'uncertain' | 'denied';
+export type Failure = 'changed' | 'removed' | 'full' | 'nameTaken' | 'unavailable' | 'uncertain' | 'denied';
 export class LibraryError extends Error {
   constructor(readonly kind: Failure) {
     super(kind);
