@@ -142,7 +142,7 @@ type Scenario =
 const missingStarter = key(88);
 type Visit = {
   scenario: Scenario;
-  editionEntry?: 'denied' | 'retired-section';
+  editionEntry?: 'denied' | 'retired-section' | 'across-sections' | 'search-denied';
   retired?: boolean;
   changed: Map<string, string[]>;
   receipt?: string;
@@ -153,6 +153,10 @@ export function prepareManagedDiscussions(scenario: Scenario, editionEntry?: Vis
   const visit: Visit = { scenario, changed: new Map(), ...(editionEntry ? { editionEntry } : {}) };
   if (scenario === 'bugs' || scenario === 'edition')
     visit.bugs = prepareBugReports(scenario === 'edition' ? japaneseEdition.id : linkedModel.id);
+  if (visit.bugs && (editionEntry === 'across-sections' || editionEntry === 'search-denied')) {
+    const footnotes = visit.bugs.discussions.at(-1)!;
+    visit.changed.set(footnotes.id, [comparingEditions]);
+  }
   active = visit;
   return () => {
     visit.bugs?.release();
@@ -369,7 +373,7 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: `/v1/realms/${interfaceRealmId}/publicDiscussionSearch`,
     story: ({ request }) => {
-      if (isProtectedClub()) return { status: 404 };
+      if (isProtectedClub() || active?.editionEntry === 'search-denied') return { status: 404 };
       return fakeAdmitted.includes('realm_discussion_directory') ? search(request) : { status: 403 };
     },
   },

@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { XIcon } from 'lucide-react';
+import { ExternalLinkIcon, XIcon } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useRef, useState, type ComponentProps, type SyntheticEvent } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
@@ -23,10 +23,11 @@ type Props = {
   subjectReturn?: ComponentProps<typeof ReplySearchResults>['subjectReturn'];
   initialText?: string | undefined;
   onResume?: (() => void) | undefined;
-  scope?: 'selection' | 'place';
+  scope?: 'selection' | 'place' | { subject: string; realm: string };
 };
 
 function searchTitle({ intent, scope }: Props) {
+  if (typeof scope === 'object') return m.thread_related_questions({ subject: scope.subject });
   if (intent === 'openings') return m.rcm_search();
   if (intent === 'replies') return m.thread_search_replies();
   return scope === 'place' ? m.selection_search_place() : m.selection_search_answers();
@@ -66,6 +67,7 @@ function SearchWindow({
   isCurrent,
   read,
   intent,
+  scope,
   initialText,
   label,
   close,
@@ -175,9 +177,49 @@ function SearchWindow({
     setPage({ position, result: { state: 'ready', matches, next, coverage } });
   }
 
-  if (denied) return <p role="alert">{m.discussion_reply_search_denied()}</p>;
+  const resume = onResume && (
+    <Button
+      type="button"
+      variant="secondary"
+      className="ui-control"
+      onClick={() => {
+        if (!owner.current()) return retire();
+        cancel();
+        close();
+        onResume();
+      }}
+    >
+      {m.thread_related_continue()}
+    </Button>
+  );
+  if (denied)
+    return (
+      <>
+        <p role="alert">{m.discussion_reply_search_denied()}</p>
+        {resume}
+      </>
+    );
   return (
     <>
+      {typeof scope === 'object' && placeReturn && (
+        <div className="flex flex-wrap items-center gap-x-3">
+          <p className="min-w-0 wrap-anywhere">{m.thread_related_sections({ realm: scope.realm })}</p>
+          <a
+            href={placeReturn}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ui-control inline-flex items-center gap-1 underline underline-offset-4"
+            onClick={guard}
+            onAuxClick={guard}
+            onContextMenu={guard}
+            onDragStart={guard}
+          >
+            {m.thread_related_browse_questions()}
+            <ExternalLinkIcon aria-hidden className="size-3.5" />
+            <span className="sr-only">{m.catalogue_context_new_tab()}</span>
+          </a>
+        </div>
+      )}
       <form
         role="search"
         aria-label={label}
@@ -242,21 +284,7 @@ function SearchWindow({
         invalid={invalid}
         summaryRef={summary}
       />
-      {onResume && (
-        <Button
-          type="button"
-          variant="secondary"
-          className="ui-control"
-          onClick={() => {
-            if (!owner.current()) return retire();
-            cancel();
-            close();
-            onResume();
-          }}
-        >
-          {m.thread_related_continue()}
-        </Button>
-      )}
+      {resume}
     </>
   );
 }

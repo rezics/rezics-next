@@ -40,7 +40,7 @@ import { realmReference } from '../community/realm-place';
 import { ReviewDestination } from '../subject/write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination, SubjectPublicationPageResult } from './new-thread-read';
-import { RelatedDiscussions } from './new-thread-related';
+import { PublicRealmQuestions, RelatedDiscussions } from './new-thread-related';
 import type { PublicationScope } from './publication-scope';
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
@@ -680,14 +680,26 @@ function NewThreadEditor({
                     renderTitleSuggestions={
                       !review && editable && admitted
                         ? (title, focusTitle) => (
-                            <RelatedDiscussions
-                              placeId={placeId}
-                              returnTo={origin.returnTo}
-                              visibility={board.visibility}
-                              title={title}
-                              subjectIds={discussionTargets}
-                              focusTitle={focusTitle}
-                            />
+                            <>
+                              {question && subjectRealm && primarySubject && board.visibility === 'public' && (
+                                <PublicRealmQuestions
+                                  realmId={placeId}
+                                  realm={place}
+                                  subjectId={primarySubject}
+                                  subject={subjectTitle}
+                                  focusTitle={focusTitle}
+                                />
+                              )}
+                              <RelatedDiscussions
+                                placeId={placeId}
+                                returnTo={origin.returnTo}
+                                visibility={board.visibility}
+                                title={title}
+                                suggestTitle={!question}
+                                subjectIds={discussionTargets}
+                                focusTitle={focusTitle}
+                              />
+                            </>
                           )
                         : undefined
                     }

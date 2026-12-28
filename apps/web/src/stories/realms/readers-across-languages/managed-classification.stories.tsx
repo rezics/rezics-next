@@ -19,6 +19,7 @@ import {
 } from '../../../kernel/fake/realm-home-interface';
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { notificationPreferenceTarget } from '../../../settings/notification-target';
 import { managedHref, type ManagedFilters } from '../../../community/realm-community/managed-address';
 import { threadHref } from '../../../threads/thread-href';
@@ -32,7 +33,7 @@ function render(
   scenario: Parameters<typeof prepareManagedDiscussions>[0] = 'current',
   accountId: string | null = realmSettingsOwnerId,
   views: Parameters<typeof prepareDiscussionViews>[1] = 'current',
-  change?: 'denied' | 'retired-section' | 'read-only',
+  change?: Parameters<typeof prepareManagedDiscussions>[1] | 'read-only',
 ) {
   const path = query === 'thread' ? threadHref(first) : managedHref('/realms/' + interfaceRealmId, query);
   const prepareFixture = () => {
@@ -55,9 +56,9 @@ function render(
       visitor={accountId ? 'Signed In' : 'Signed Out'}
       credentialMode={accountId ? 'session' : 'anonymous'}
       {...(accountId ? { accountId } : {})}
-      path={path}
+      path={change === 'across-sections' ? questionTabPath() ?? path : path}
       prepareFixture={prepareFixture}
-      previewNewTabs={scenario === 'bugs'}
+      previewNewTabs={change === 'across-sections' ? questionTab : scenario === 'bugs'}
     />
   );
 }
@@ -174,6 +175,35 @@ const editionQuestions = {
 } satisfies ManagedFilters;
 export const EditionQuestions: Story = {
   render: render(editionQuestions, 'edition', participationAccountId, 'empty'),
+};
+// Open the real reader in a second preview so inspecting a result keeps the editor mounted.
+function questionTabPath(path = new URLSearchParams(window.location.search).get('inspect')) {
+  const prefix = '/' + getLocale();
+  if (
+    path?.startsWith(prefix + '/threads/') ||
+    path?.startsWith(prefix + '/posts/') ||
+    path === managedHref(prefix + '/realms/' + interfaceRealmId, { subjectId: japaneseEdition.id, questionsOnly: 'yes' })
+  )
+    return path;
+}
+
+function questionTab(destination: URL) {
+  const path = questionTabPath(destination.pathname + destination.search + destination.hash);
+  if (!path) return;
+  const preview = new URL(window.location.href);
+  preview.searchParams.set('inspect', path);
+  return preview;
+}
+
+const publicQuestions = { admitted: [...meta.parameters.admitted, 'realm_discussion_directory'] };
+export const AcrossSections: Story = {
+  parameters: publicQuestions,
+  render: render(editionQuestions, 'edition', participationAccountId, 'empty', 'across-sections'),
+  play: pageReady,
+};
+export const QuestionSearchDenied: Story = {
+  parameters: publicQuestions,
+  render: render(editionQuestions, 'edition', participationAccountId, 'empty', 'search-denied'),
 };
 const glossary = { ...editionQuestions, query: 'glossary' };
 export const GuestEditionQuestions: Story = {
