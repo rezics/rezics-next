@@ -7,7 +7,11 @@ import {
   requireRestoredAuthAdmission,
   type AuthRestoredGeneration,
 } from '../src/restore-admission.ts';
-import { installNativeRoleCoverage, reconcileNativeRoleCoveragePage } from '../src/erasure-coverage.ts';
+import {
+  installNativeRoleCoverage,
+  installNativeRoleProducer,
+  reconcileNativeRoleCoveragePage,
+} from '../src/erasure-coverage.ts';
 import { testDatabase } from '../scripts/database.ts';
 import { failNativeQueries, nativeFixture, nativeFixtureResources, ownNativePool } from './support/erasure-native.ts';
 
@@ -186,6 +190,7 @@ test('a local restore cursor rolls back with its first receipt and preserves the
         )
       ).rows[0]!;
     const before = await immutable();
+    installNativeRoleProducer(restored);
     await installNativeRoleCoverage(restored);
     for (let i = 0; i < 100; i++) if (!(await reconcileNativeRoleCoveragePage(restored))) break;
     let changed = false;
