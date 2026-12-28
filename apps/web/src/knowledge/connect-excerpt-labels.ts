@@ -42,7 +42,7 @@ const messages: Record<Locale, Labels> = {
     position: (a, b) => `Eingefügter Text · Zeichen ${a}–${b}`,
   },
   es: {
-    open: 'Elegir fragmentos',
+    open: 'Extraer del texto',
     full: 'Texto completo',
     source: 'Texto pegado',
     hint: 'Selecciona palabras o busca una frase. Pulsa Intro para ajustar la selección con Mayús y las flechas.',
@@ -94,7 +94,7 @@ const messages: Record<Locale, Labels> = {
     position: (a, b) => `붙여넣은 텍스트 · ${a}~${b}번째 문자`,
   },
   'zh-Hans': {
-    open: '选择摘录',
+    open: '从正文摘录',
     full: '全文',
     source: '粘贴的文本',
     hint: '选中文字或搜索短语。按回车键后，可用 Shift 和方向键调整选区。',
@@ -107,7 +107,7 @@ const messages: Record<Locale, Labels> = {
     position: (a, b) => `粘贴的文本 · 第 ${a}–${b} 个字符`,
   },
   'zh-Hant': {
-    open: '選擇摘錄',
+    open: '從內文摘錄',
     full: '全文',
     source: '貼上的文字',
     hint: '選取文字或搜尋詞句。按 Enter 後，可用 Shift 和方向鍵調整選取範圍。',
