@@ -317,22 +317,43 @@ export const FirstSaveChanged: Story = {
   },
 };
 
-function earlierScene(scenario: 'scene-return' | 'scene-denied' | 'scene-stale') {
+function placedScene(
+  scenario:
+    | 'scene-order'
+    | 'scene-order-choice'
+    | 'scene-order-stale'
+    | 'scene-return'
+    | 'scene-denied'
+    | 'scene-stale',
+) {
   const prepareFixture = prepareManuscript(scenario);
   return () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={prepareFixture} />;
 }
 
+export const SceneOrder: Story = {
+  name: 'Move the dusk crossing with its tickets',
+  render: placedScene('scene-order'),
+};
+export const SceneOrderChoice: Story = {
+  name: 'A reader choice depends on scene order',
+  render: placedScene('scene-order-choice'),
+};
+export const SceneOrderStale: Story = {
+  name: 'Another writer saves before the reordered chapter',
+  render: placedScene('scene-order-stale'),
+};
+
 export const EarlierScene: Story = {
   name: 'Bring the second crossing back before the new ending',
-  render: earlierScene('scene-return'),
+  render: placedScene('scene-return'),
 };
 export const EarlierSceneDenied: Story = {
   name: 'Chapter access ends during scene review',
-  render: earlierScene('scene-denied'),
+  render: placedScene('scene-denied'),
 };
 export const EarlierSceneStale: Story = {
   name: 'Another save during scene review',
-  render: earlierScene('scene-stale'),
+  render: placedScene('scene-stale'),
 };
 
 const startScene = prepareManuscript('scene');

@@ -1,7 +1,7 @@
 import { crossingDraft, phoneRevision } from './chapter-edits-fixture';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
-import { crossingScene } from './studio-scene-fixture';
+import { crossingScene, scenesInProgress } from './studio-scene-fixture';
 import { revisedDesk } from './narrata-author-fixture';
 import { auditChapters, signalDesk, trialChapters } from './narrata-trial-fixture';
 import { manuscriptPreparations } from './studio-manuscript-preparation';
@@ -79,6 +79,9 @@ export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevi
 type Scenario =
   | 'scene'
   | 'scene-change'
+  | 'scene-order'
+  | 'scene-order-choice'
+  | 'scene-order-stale'
   | 'scene-return'
   | 'scene-denied'
   | 'scene-stale'
@@ -153,7 +156,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72 + offset);
   let phoneSaves = 0;
-  let concurrentEdit = scenario === 'conflict';
+  let concurrentEdit = scenario === 'conflict' || scenario === 'scene-order-stale';
   let advanceFirstSave = scenario === 'first-save-changed';
   let interruptedPreview = scenario === 'conflict';
   let changed = scenario === 'changed-outline';
@@ -228,6 +231,16 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
   }
 
+  const ordering = scenario === 'scene-order' || scenario === 'scene-order-choice' || scenario === 'scene-order-stale';
+  if (ordering) {
+    await save(id(73), {
+      title: chapter.title,
+      body: scenesInProgress(scenario === 'scene-order-choice'),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [id(32)],
+    });
+  }
+
   const returningScene = scenario === 'scene-return' || scenario === 'scene-denied' || scenario === 'scene-stale';
   let earlierReads = 0;
   if (returningScene) {
@@ -294,7 +307,15 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       subjectIds: [],
     });
   }
-  if (manyPlaced || returningScene || scenario === 'parallel' || released || correction || scenario === 'endings') {
+  if (
+    manyPlaced ||
+    ordering ||
+    returningScene ||
+    scenario === 'parallel' ||
+    released ||
+    correction ||
+    scenario === 'endings'
+  ) {
     items.push({
       kind: 'chapter',
       availability: 'available',

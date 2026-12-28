@@ -541,12 +541,19 @@ function Editor({
     !review &&
     !error &&
     (phase === 'editing' || sending || phase === 'confirming');
-  const canStartScene =
+  const ownedChapter =
     canReference &&
     owner?.item.threadId === null &&
     owner.item.catalogueId === selection.catalogueId &&
-    sameHostedViewer(owner.viewer, binding.viewer) &&
-    visit.canStartScene(state);
+    sameHostedViewer(owner.viewer, binding.viewer);
+  const canStartScene = ownedChapter && visit.canStartScene(state);
+  const arrangeSections =
+    ownedChapter &&
+    !busy &&
+    !uploading &&
+    snapshot === 'ready' &&
+    (saved ? activeDocument && !published : !selection.documentId && visit.isCurrent()) &&
+    progress.sections;
   useLayoutEffect(() => {
     if (!canReference) setReference(false);
   }, [canReference]);
@@ -1205,6 +1212,7 @@ function Editor({
               <PreferredRichTextEditor
                 {...extensions}
                 {...progress.editorProps}
+                {...(arrangeSections ? { outlineSections: arrangeSections } : {})}
                 editPositionRef={restorePosition}
                 className={hasBody ? 'studio-rich-text studio-written' : 'studio-rich-text'}
                 toolbar="auto"
