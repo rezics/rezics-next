@@ -39,7 +39,7 @@ export async function withMarks<T>(use: (db: IDBDatabase) => Promise<T>) {
 export type ReadMark = string | true | undefined;
 type Opening = { key: string; revisionId: string };
 
-export function versionMark({ key, revisionId }: Opening) {
+export function versionMark({ key, revisionId }: Opening): string | true {
   return isPublicationScopeId(revisionId) ? positionKey(JSON.stringify([key, revisionId])) : true;
 }
 

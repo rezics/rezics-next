@@ -140,45 +140,33 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
 
   return (
     <div className="min-w-0 scroll-mt-20" ref={root} tabIndex={-1} data-history-return-heading>
-      <div className="flex flex-wrap items-center gap-2">
-        <ToggleGroup
-          aria-label={m.feeds_queue_title()}
-          variant="outline"
-          spacing={0}
-          className={choiceGroupClass}
-          value={[filter]}
-          onValueChange={([value]) => {
-            if (value === 'all' || value === 'read' || value === 'changed' || value === 'unread' || value === 'starred')
-              move({ ...queue, filter: value, position: firstPosition() });
-          }}
-        >
-          <ToggleGroupItem value="all" className={choiceItemClass}>
-            {m.feeds_queue_all()}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="unread" className={choiceItemClass}>
-            {m.feeds_queue_unread()}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="read" className={choiceItemClass}>
-            {m.feeds_queue_read()}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="changed" className={choiceItemClass}>
-            {m.feeds_changedissue_filter()}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="starred" className={choiceItemClass}>
-            {m.feeds_queue_starred()}
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <Button
-          className="ui-touch-target ms-auto"
-          variant="ghost"
-          size="icon"
-          aria-label={m.library_progress_index_refresh()}
-          disabled={busy}
-          onClick={restart}
-        >
-          <RefreshCw aria-hidden />
-        </Button>
-      </div>
+      <ToggleGroup
+        aria-label={m.feeds_queue_title()}
+        variant="outline"
+        spacing={0}
+        className={choiceGroupClass}
+        value={[filter]}
+        onValueChange={([value]) => {
+          if (value === 'all' || value === 'read' || value === 'changed' || value === 'unread' || value === 'starred')
+            move({ ...queue, filter: value, position: firstPosition() });
+        }}
+      >
+        <ToggleGroupItem value="all" className={choiceItemClass}>
+          {m.feeds_queue_all()}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="unread" className={choiceItemClass}>
+          {m.feeds_queue_unread()}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="read" className={choiceItemClass}>
+          {m.feeds_queue_read()}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="changed" className={choiceItemClass}>
+          {m.feeds_changedissue_filter()}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="starred" className={choiceItemClass}>
+          {m.feeds_queue_starred()}
+        </ToggleGroupItem>
+      </ToggleGroup>
       <IssueFind
         ids={ids}
         authorName={authorName}
@@ -202,13 +190,25 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           if (search) move(search.from);
         }}
       />
-      <p className="my-2 text-sm text-muted-foreground">
-        {filter === 'changed'
-          ? m.feeds_changedissue_scope()
-          : filter === 'starred'
-            ? m.feeds_queue_star_device()
-            : m.feeds_queue_device()}
-      </p>
+      <div className="my-2 flex items-center gap-2">
+        <p className="text-sm text-muted-foreground">
+          {filter === 'changed'
+            ? m.feeds_changedissue_scope()
+            : filter === 'starred'
+              ? m.feeds_queue_star_device()
+              : m.feeds_queue_device()}
+        </p>
+        <Button
+          className="ui-touch-target ms-auto"
+          variant="ghost"
+          size="icon"
+          aria-label={m.library_progress_index_refresh()}
+          disabled={busy}
+          onClick={restart}
+        >
+          <RefreshCw aria-hidden />
+        </Button>
+      </div>
       {query.isPaused ? (
         <p role="status">{m.feeds_issuefind_offline()}</p>
       ) : query.isFetching ? (

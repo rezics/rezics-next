@@ -31,13 +31,21 @@ your saved places. Open a title, go Back and choose **Mark read**. The row stays
 there so you can undo it. Next time, find it under **Read**. Choose **Mark unread**
 to put it back. Neither action moves your saved place.
 
+Choose **Changed** to review posts edited since you marked them read in this
+browser. Choose a writer in **Search options** and press **Search** to check
+just that writer. You can leave the search box empty. Continue to the next
+page if offered. Open a title to read the current post, then go Back and
+choose **Mark this version read**. It stays in **Read** and leaves **Changed**
+next time. Earlier versions aren’t saved. For a post with no version to
+compare, use the same button in **Read** to start checking from now on.
+
 Star a post in the queue or a subscribed writer’s list to keep it for later.
 Choose **Starred** in the queue to find the most recently saved first, including
 posts you’ve already read. Choose the star again to remove it. A missing source
 can leave gaps. Try again or refresh to recheck your subscriptions.
 
 To find a passage, choose **All** if you’re unsure whether you’ve read it. Or start
-in **Read**, **Unread** or **Starred**. Enter a phrase in **Title or post text** and
+in **Read**, **Unread**, **Changed** or **Starred**. Enter a phrase in **Title or post text** and
 choose **Search**. The queue checks titles and visible text in your subscribed
 authors’ original posts. Try a short phrase with the same punctuation. You can
 change filters without typing it again.

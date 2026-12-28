@@ -92,11 +92,22 @@ read. **Read** finds marked posts again for **Mark unread**. Opening a post, mov
 saved place and changing a subscription never mark anything. [Why keep both views?](research/product-visits/issuequeue.md)
 
 [Device marks](../apps/web/src/feeds/issue-marks.ts) use one IndexedDB key per read
-opening, a fingerprint of reader, subscribed account and thread IDs. Only a committed
-write changes the button. Unread removes that key. Marks stay in this browser across
-reloads and resubscription to the same account. Clearing site data loses them.
+opening, a fingerprint of reader, subscribed account and thread IDs. On explicit
+**Mark read** or page confirmation, store a fingerprint of that key and the admitted
+opening revision ID. A boolean `true` means read without a comparable version.
+Never backfill on a visit. **Mark unread** deletes the key. Compare each observed
+mark in the write transaction. Abort the whole selection on a conflict and offer
+to reload the page. Only a committed write changes the button. Marks survive
+reloads and resubscription in this browser until site data is cleared.
 A storage failure offers recovery without reporting an empty queue. No stored text,
 time, credential or authority travels with a mark.
+
+**Changed** is the subset of **Read** with a different comparable opening revision.
+Apply the same access, oldest-first scan and search limits. Show current visible text
+only. An edit need not change that excerpt. **Mark this version read** replaces the
+fingerprint or establishes a missing baseline in **Read**. It leaves stars and saved
+places alone. A missing or withdrawn opening supplies no comparison or action.
+[Why keep corrections separate?](research/product-visits/changedissue.md)
 
 The third subscription can contain the oldest post. Recheck the directory on each move and
 [merge](../apps/web/src/feeds/issue-queue.ts) the next matching openings across up to
@@ -149,7 +160,8 @@ save order. The other lists keep oldest first. Changing filters reruns the appli
 phrase. A draft never selects rows. [Why search here?](research/product-visits/feedsearch.md)
 
 [Search options](../apps/web/src/feeds/issue-find.tsx) can narrow either search to
-one subscription by account ID. Recheck the full directory for the picker, then
+one subscription by account ID. A writer alone also works without a phrase.
+Recheck the full directory for the picker, then
 scope the native scan or local star lookup **before** paging. For one author,
 a move reads at most three pages of five posts or checks five saved references
 against one recent page and at most five exact reads. [Why scope first?](research/product-visits/issuefind.md)
