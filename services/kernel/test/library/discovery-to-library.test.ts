@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
-import { discoveryKey } from '../support/released-discovery.ts';
+import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
 import { createReleasedLibraryPopulation } from './support/released-library-population.ts';
 
 function status(response: HttpResponse, expected: number, step: string) {
@@ -19,12 +19,17 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     // Two identically named Books force the client to carry the returned subject identity, not a title guess.
     const marker = `cataloguelibrary${crypto.randomUUID().replaceAll('-', '').replace(/[0-9]/g, 'a')}`;
     const title = `${marker} — controlled discovery test case`;
+    const otherAuthor = await world.base.createSubject('schema:Person', 'Nora Park');
+    const author = await world.base.createSubject('schema:Person', 'Cora Lin');
     const twins = [
       await world.base.createSubject('schema:Book', marker),
       await world.base.createSubject('schema:Book', marker),
-    ];
-    await world.base.catchUp(twins);
-    const ids = twins.map(({ id }) => id).sort();
+    ].sort((a, b) => a.id.localeCompare(b.id));
+    const namesake = twins[0]!;
+    const book = twins[1]!;
+    await world.base.adopt(namesake, discoveryStatement('schema:author', otherAuthor.id));
+    const credit = await world.base.adopt(book, discoveryStatement('schema:author', author.id));
+    await world.base.catchUp([otherAuthor, author, namesake, book]);
     const query = {
       text: marker,
       filter: { type: { in: ['schema:Book'] } },
@@ -36,17 +41,38 @@ test('a Book chosen from a search continuation keeps its exact identity through 
       world.request('anonymous', 'POST', '/v1/subjects:search', { ...query, ...(cursor ? { cursor } : {}) });
 
     const first = status(await search(), 200, 'Read the first public result');
-    expect(first.subjects).toMatchObject([{ id: ids[0] }]);
+    expect(first.subjects).toMatchObject([
+      { id: namesake.id, base: { url: { id: namesake.id }, title: { value: title, language: 'en' } } },
+    ]);
     expect(first.next).toBeString();
     const second = status(await search(first.next as string), 200, 'Read the selected result using the opaque cursor');
     expect(second.subjects).toMatchObject([
-      { id: ids[1], base: { id: ids[1], url: { id: ids[1] }, title: { value: title, language: 'en' } } },
+      { id: book.id, base: { id: book.id, url: { id: book.id }, title: { value: title, language: 'en' } } },
     ]);
     const [selected] = second.subjects as { base: { url: { id: string } } }[];
     if (!selected) throw new Error('Expected the selected Book on the second page');
+
+    // Leave room for both results so an ignored author filter cannot pass by truncation.
+    const byAuthor = status(
+      await world.request('anonymous', 'POST', '/v1/subjects:search', {
+        ...query,
+        filter: { and: [query.filter, { statement: { property: 'schema:author', in: [author.id] } }] },
+        limit: 2,
+      }),
+      200,
+      'Find the same Book by title and author',
+    );
+    expect(byAuthor.subjects).toHaveLength(1);
+    expect(byAuthor.subjects).toMatchObject([{ id: selected.base.url.id, base: { url: { id: book.id } } }]);
+
     const subjectRoute = `/v1/subjects/${selected.base.url.id}`;
     const detail = status(await world.request('alice', 'GET', subjectRoute), 200, 'Open exactly the selected Book');
-    expect(detail.subject).toMatchObject({ id: ids[1], type: 'schema:Book', labels: { en: title } });
+    expect(detail.subject).toMatchObject({
+      id: book.id,
+      type: 'schema:Book',
+      labels: { en: title },
+      statements: { 'schema:author': [{ id: credit.candidate, value: { type: 'value', content: author.id } }] },
+    });
 
     const { id } = detail.subject as { id: string };
     const path = `/v1/libraryEntries/${id}`;
@@ -75,7 +101,7 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     );
     expect(ownList.libraryEntries).toMatchObject([expected]);
     status(await world.request('bob', 'GET', path), 404, 'Another signed-in account cannot see the save');
-    status(await world.request('alice', 'GET', `/v1/libraryEntries/${ids[0]}`), 404, 'The namesake is not saved');
+    status(await world.request('alice', 'GET', `/v1/libraryEntries/${namesake.id}`), 404, 'The namesake is not saved');
 
     // Carry the actual returned incarnation and revision so removal is bound to this save.
     const { revision, incarnationId } = own.libraryEntry as { revision: number; incarnationId: string };
