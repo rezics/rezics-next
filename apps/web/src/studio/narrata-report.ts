@@ -62,7 +62,12 @@ export async function readReport(
   if (file.size > saveLimits.trialBytes) return 'limit';
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-    const report = v.parse(schema, JSON.parse(text), { abortEarly: true });
+    const parsed = v.safeParse(schema, JSON.parse(text), { abortEarly: true });
+    if (!parsed.success) {
+      const issue = parsed.issues[0];
+      return issue.type === 'max_length' && issue.path?.at(-1)?.key === 'steps' ? 'limit' : 'invalid';
+    }
+    const report = parsed.output;
     if (!connected(report.route)) return 'invalid';
     if (report.book !== binding.outline.catalogueId || report.language !== binding.local.language) return 'foreign';
     return report;
