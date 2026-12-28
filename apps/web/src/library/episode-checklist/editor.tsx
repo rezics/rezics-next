@@ -103,7 +103,12 @@ export function EpisodeChecklistEditor({
         />
       )}
       {transfer && catalogue && visit.binding && !dirty && !transfer.file && (
-        <EpisodeFiles rows={visit.rows} parent={visit.binding.subjectId} change={transfer.change} />
+        <EpisodeFiles
+          rows={visit.rows}
+          parent={visit.binding.subjectId}
+          change={transfer.change}
+          prepare={transfer.prepare}
+        />
       )}
       {transfer?.file ? (
         <CompareEpisodes
