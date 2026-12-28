@@ -7,7 +7,7 @@ import type { CoverSummary } from '@rezics/ui/cover';
 import recorded from '../src/kernel/recorded/subject-page.json';
 import missing from '../src/kernel/recorded/missing-subject-page.json';
 import type { Stmt } from '../src/features/pages/shared';
-import type { Related } from '../src/subject/types';
+import type { Related } from '../src/subject/read-contract';
 import { subjectHref } from '../src/subject/subject-href';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

@@ -24,7 +24,7 @@ import { originalLanguage } from '../../subject/language';
 import { defaultReader } from '../../subject/reader';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { relationHasTargetSlot } from '@rezics/definitions/contract';
-import type { Related } from '../../subject/types';
+import type { Related } from '../../subject/read-contract';
 
 export { synopsisVisit };
 

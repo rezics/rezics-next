@@ -29,7 +29,7 @@ import { Exposure, type GatedOperation } from '../kernel/exposure';
 import { rowRatio, SubjectCover } from './subject-row';
 import { displayLibraryTitle } from './title';
 import { PageHeading } from '../shell/page-heading';
-import { csrfHeaders } from '../threads/composer';
+import { csrfHeaders } from '../session/browser-state';
 import { createCopy, deleteCopy, updateCopy, readCopySubject, readCopyDetail } from './copies-actions';
 import { copyStatusChange, type CopiesPageData, type CopyItem } from './copies-read';
 import type { LibrarySubject } from './reads';

@@ -8,7 +8,7 @@ import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession, useCandidateWork } from '../../subject/candidate-lifetime';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { EditorFailure } from './statement-editor-view';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';

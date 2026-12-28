@@ -1,7 +1,7 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { m } from '../src/paraglide/messages.js';
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
@@ -52,7 +52,7 @@ mock.module('../src/features/pages/graph-browser/actions', () => ({
     return { client: nativeClient, authorization: undefined };
   },
 }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({}) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({}));
 mock.module('../src/shell/feature-slots', () => ({ useFeatureSlots: () => ({}) }));
 
 const { musicLocationExample } = await import('../src/stories/subjects/music/music-location-examples');

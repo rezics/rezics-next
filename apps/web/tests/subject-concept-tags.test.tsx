@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import type { Release } from '@rezics/definitions';
-import type { Related, Subject } from '../src/subject/types';
+import type { Related, Subject } from '../src/subject/read-contract';
 import type { Stmt } from '../src/features/pages/shared';
 import { subjectHref } from '../src/subject/subject-href';
 import type { ClassificationWindowReader } from '../src/features/pages/subject-classification-window';

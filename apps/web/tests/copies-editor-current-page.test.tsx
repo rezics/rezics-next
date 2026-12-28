@@ -64,7 +64,9 @@ const readOpenCopyLoan = mock(async ({ data }: { data: { copyId: string } }): Pr
 }));
 const actualLoansActions = { ...(await import('../src/library/loans-actions')) };
 mock.module('../src/library/loans-actions', () => ({ ...actualLoansActions, readOpenCopyLoan }));
-mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'current-session' }) }));
+spyOn(await import('../src/session/browser-state'), 'csrfHeaders').mockImplementation(() => ({
+  'x-csrf-token': 'current-session',
+}));
 mock.module('../src/kernel/exposure', () => ({ Exposure: ({ children }: { children: ReactNode }) => children }));
 const router = await import('@tanstack/react-router');
 const actualRouter = { ...router };

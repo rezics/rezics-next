@@ -3,7 +3,7 @@ import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, type ReactNode } from 'react';
 import type { FactCommand, FactsCurrent } from '../src/features/catalogue/subject-facts';
-import type { CandidateTransport } from '../src/subject/candidate-review';
+import type { CandidateTransport } from '../src/subject/candidates';
 import { storyArcProfileFixture, storyArcProfileId } from '../src/kernel/fake/catalogue-story-arc-profile';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

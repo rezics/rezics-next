@@ -24,8 +24,7 @@ import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-
 import { SpoilerBlur } from '../../pages/values';
 import { spoilerLevel } from '../../pages/shared';
 import { subjectHref } from '../../../subject/subject-href';
-import { candidateContext } from '../../../subject/candidates';
-import type { CandidateTransport } from '../../../subject/candidate-review';
+import { candidateContext, type CandidateTransport } from '../../../subject/candidates';
 import {
   relationDraft,
   validRelationSlot,

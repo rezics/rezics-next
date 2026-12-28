@@ -13,9 +13,9 @@ import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from 
 import { Button } from '@rezics/ui/shadcn/button';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
-import type { CandidateSlot } from '../../subject/candidates';
+import type { CandidateSlot, CandidateTransport } from '../../subject/candidates';
 import { candidateSlotForStatement } from '../../subject/relation-candidates';
-import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
+import { CandidateReview } from '../../subject/candidate-review';
 import { controlId, type StatementFeedback } from './statement-validation-presentation';
 import { gameFields, gameGroups, gameTarget, type GameRead } from './game-profile';
 import { InitialStatement, InitialFieldName } from './initial-statement';

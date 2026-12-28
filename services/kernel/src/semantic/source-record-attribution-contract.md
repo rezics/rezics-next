@@ -21,7 +21,7 @@ Current exports used by this contract are:
   `core.receipt` bookkeeping. Access uses `access/permission.ts`, not an application SQL approximation.
 - Imports' `createSourceRegistration`, `Importer`, `RecordBindings` and `createImportTransport`. Registration currently
   binds a native kind to a configured alias/converter; it does **not** yet supply this general metadata.
-- Web's `Subject = Read['subject']` in `apps/web/src/subject/types.ts`, `loadSubject` and `SubjectSources`.
+- Web's `Subject = Read['subject']` in `apps/web/src/subject/read-contract.ts`, `loadSubject` and `SubjectSources`.
   Composition's `readSubject` read declaration is in `packages/composition/src/registry.ts`.
 
 The following are **MISSING**, to be implemented by the producer: `SourceRecord`, `SourceRecordMetadataCommand`,

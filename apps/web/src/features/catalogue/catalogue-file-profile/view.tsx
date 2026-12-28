@@ -25,7 +25,7 @@ import {
   catalogueFileSourceId,
   catalogueFileSourceReturnHref,
 } from '../catalogue-file-reader/navigation';
-import type { CandidateTransport } from '../../../subject/candidate-review';
+import type { CandidateTransport } from '../../../subject/candidates';
 import {
   relationDraft,
   validRelationSlot,

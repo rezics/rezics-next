@@ -6,7 +6,7 @@ import { WorkPublicationProvider, SubjectWorkPublication } from '../src/features
 import type { SubjectPageData } from '../src/features/pages/page-model';
 import { animeRelease, animeSeasons, animeStatement } from '../src/kernel/fixtures/anime-showcase';
 import { defaultReader } from '../src/subject/reader';
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 
 const publication = 'schema:datePublished';
 

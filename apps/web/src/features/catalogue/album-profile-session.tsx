@@ -4,7 +4,7 @@ import { candidateSession } from '../../subject/candidate-lifetime';
 import { useMemo } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
 import { createCatalogueAlbum, loadAlbumProfile } from './album-profile-actions';
 import { AlbumProfile, type AlbumEditors } from './album-profile-view';

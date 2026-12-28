@@ -14,7 +14,7 @@ import {
   type PresentationProfile,
 } from '@rezics/composition';
 import platformProfileJson from '@rezics/composition/profiles/platform.json' with { type: 'json' };
-import type { Related, Subject, Summary } from '../subject/types';
+import type { Related, Subject, Summary } from '../subject/read-contract';
 import { demoAgentAccounts, demoAgentSubjects } from './agent-fixtures';
 import { fakeAdmitted } from './fake-admissions';
 import { answerFakeRoute, discoveredRecordings, mergeFakeFixtures } from './fake-modules.ts';

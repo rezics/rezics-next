@@ -6,7 +6,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { subjectHref } from '../../../subject/load-subject';
-import type { Related, Subject } from '../../../subject/types';
+import type { Related, Subject } from '../../../subject/read-contract';
 import type { RelationDefinition } from '../../../subject/relations';
 import type { Reader } from '../../../subject/reader';
 import { m } from '../../../paraglide/messages.js';

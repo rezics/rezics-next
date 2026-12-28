@@ -4,7 +4,7 @@ import { cn } from '@rezics/ui/utils';
 import { subjectReaderQuery } from '../../pages/subject-queries';
 import { candidateSession, useCandidateReading } from '../../pages/candidate-reading-application';
 import { useSession } from '../../../session/query';
-import { csrfHeaders } from '../../../threads/composer';
+import { csrfHeaders } from '../../../session/browser-state';
 import { m } from '../../../paraglide/messages.js';
 import { SourceConceptView } from '../../pages/source-concept-view';
 import { readSubjectConcept } from './actions';

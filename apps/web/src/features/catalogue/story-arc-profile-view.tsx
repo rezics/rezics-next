@@ -17,7 +17,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { subjectHref } from '../../subject/subject-href';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import type { RelationTransport } from '../../subject/relation-candidates';
 import { pageText } from '../pages/data';
 import { ViewHeadingActions } from '../pages/view-heading';

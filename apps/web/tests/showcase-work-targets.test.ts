@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import type { RelationDefinition } from '../src/subject/relations';
-import type { Related, Subject } from '../src/subject/types';
+import type { Related, Subject } from '../src/subject/read-contract';
 
 // The projection needs no Workers bindings; match the existing Bun component-control environment.
 mock.module('cloudflare:workers', () => ({ env: {} }));

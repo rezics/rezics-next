@@ -136,7 +136,7 @@ import {
 import { selectedSummary, synopsisChoices } from './subject-summary-reading/model';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { RelationDefinition } from '../../subject/relations';
-import type { Related, Subject, Summary } from '../../subject/types';
+import type { Related, Subject, Summary } from '../../subject/read-contract';
 import { accountHref, canonicalRedirect, subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
 import {

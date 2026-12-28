@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { m } from '../../paraglide/messages.js';
 import { ViewHeading } from '../pages/view-heading';
 import { subjectHref } from '../../subject/subject-href';
-import type { CandidateTransport } from '../../subject/candidate-review';
+import type { CandidateTransport } from '../../subject/candidates';
 import { createTypes, type CreateTransport, type CreatedReader, type InitialSubject } from './create-subject';
 import { CreateSubjectForm, type CreateFormTransport } from './create-subject-form';
 import { PublicationEditorEntry } from './publication-editor-entry';

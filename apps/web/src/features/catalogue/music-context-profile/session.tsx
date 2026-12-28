@@ -1,6 +1,6 @@
 import { candidateSession, useCatalogueLifetime } from '../../../subject/candidate-lifetime';
 import { useSession } from '../../../session/query';
-import { csrfHeaders } from '../../../threads/composer';
+import { csrfHeaders } from '../../../session/browser-state';
 import { m } from '../../../paraglide/messages.js';
 import { useMemo } from 'react';
 import { MusicContextProfile } from '../../pages/music-context-profile';

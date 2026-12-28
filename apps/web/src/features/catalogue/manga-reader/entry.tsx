@@ -1,6 +1,6 @@
 import type { PageContinuation } from '@rezics/composition';
 import type { RelationDefinition } from '../../../subject/relations';
-import type { Related, Subject } from '../../../subject/types';
+import type { Related, Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
 import { defaultReader } from '../../../subject/reader';
 import type { PageLink } from '../../pages/shared';

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { browserObservation } from '../reader/lifetime/index';
 import { getLocale } from '../paraglide/runtime.js';
-import { csrfHeaders } from '../threads/composer';
+import { csrfHeaders } from '../session/browser-state';
 import { bulkOperationRead, usePrivateReportOrigin } from './activity/statistics/private-report-current-origin';
 import { readBulkOperation } from './bulk-operation-recovery-server';
 import { prepareBulkOperationUndo } from './bulk-operation-undo-server';

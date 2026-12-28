@@ -6,7 +6,7 @@ import { planReads, platformRegistry, type CompositionDocument } from '@rezics/c
 import definitions from '../../../packages/definitions/release/rezics.json';
 import { qualifiedRelationsPage } from '../src/kernel/fake/qualified-relations';
 import type { GuideRelease } from '../src/features/catalogue/definition-guide';
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 import type { OverviewValue } from '../src/features/pages/overview';
 import { directedWorkRelations, workDestinations } from '../src/features/pages/showcase-work/model';
 import { createConnectionWindow } from '../src/features/pages/subject-connections-window';

@@ -4,7 +4,7 @@ import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import { useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { CharacterProfile } from './character-profile-view';
 import { candidateContext } from '../pages/visit-host-port';
 import { characterFacts, type CharacterAddress } from './character-profile';

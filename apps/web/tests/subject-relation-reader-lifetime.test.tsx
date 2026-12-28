@@ -1060,7 +1060,7 @@ test('work region return focuses its actual inspection control once and retires 
     aliases: {},
     descriptions: {},
     resolution: {},
-  } as unknown as import('../src/subject/types').Subject;
+  } as unknown as import('../src/subject/read-contract').Subject;
   const statement = {
     id: id(971),
     rank: 'normal',

@@ -1,4 +1,4 @@
-import type { Subject } from '../src/subject/types';
+import type { Subject } from '../src/subject/read-contract';
 
 export function work(): Subject {
   return {

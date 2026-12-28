@@ -4,7 +4,7 @@ import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import { useMemo, type ReactNode } from 'react';
 import { useSession } from '../../session/query';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { m } from '../../paraglide/messages.js';
 import { readEditorialCreation, readEditorialWorkspace, changeEditorialWorkspace } from './editorial-context-actions';
 import { readEditorialSettingsChoices } from './context-settings-actions';
