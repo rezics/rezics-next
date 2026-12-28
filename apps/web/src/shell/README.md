@@ -142,6 +142,11 @@ new document through the router and keeps the public page, query and fragment in
 rereads native data with translated controls. Supplied names and source text keep their original language.
 One note explains a necessary fallback to the language home.
 
+On the current work overview, carry a [shared Collection entry](../../../../docs/library/collections.md#share-a-public-occurrence)
+into the selected language only when the route accepted that exact return. Keep the Collection and occurrence IDs
+and the display layout. The destination validates the return again. Opening it requires a fresh public read.
+A different language cannot revive a rejected occurrence. Other return addresses keep their original spelling.
+
 TanStack passes the current location twice to a document blocker. Guards that exempt same-page changes must
 check [the active locale departure](../router-departure.ts) inside the blocker before applying that exemption.
 Keep the editor's own draft, session and confirmation rules. After Stay, return focus to the surviving account
