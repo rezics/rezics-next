@@ -64,6 +64,16 @@ export function coverageCopy(locale: Locale) {
       'Aucun choix à essayer dans cet échantillon. D’autres parcours restent possibles.',
       'No quedan opciones por probar en esta muestra. Puede haber otras rutas.',
     ),
+    noRoutes: t(
+      'No routes in this group within the sample.',
+      '样本中没有此类路线。',
+      '樣本中沒有此類路線。',
+      '今回の範囲ではこの種類の経路は見つかりませんでした。',
+      '표본에 이 유형의 경로가 없습니다.',
+      'Keine Wege dieser Art in der Stichprobe.',
+      'Aucun parcours de ce type dans cet échantillon.',
+      'No hay rutas de este tipo en la muestra.',
+    ),
     try: t(
       'Try choice',
       '尝试此选项',

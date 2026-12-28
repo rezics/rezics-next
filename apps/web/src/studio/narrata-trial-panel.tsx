@@ -349,7 +349,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         restore();
       }}
     >
-      <div ref={panel} tabIndex={-1} data-private-writing className="grid min-w-0 gap-3 py-1 outline-none">
+      <div ref={panel} tabIndex={-1} data-private-writing className="grid min-w-0 scroll-mt-28 gap-3 py-1 outline-none">
         {failure && (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
             {failure.message}
