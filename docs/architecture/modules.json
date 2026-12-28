@@ -2616,7 +2616,10 @@
         "apps/web/src/library/fic/community/moderation.tsx",
         "apps/web/src/library/reading-text-preview.tsx",
         "apps/web/src/library/save-link-identity.tsx",
-        "apps/web/src/library/save-link.ts"
+        "apps/web/src/library/save-link.ts",
+        "apps/web/src/library/read-query.ts",
+        "apps/web/src/library/read-result.ts",
+        "apps/web/src/library/subject-summary.ts"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
