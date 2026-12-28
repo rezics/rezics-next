@@ -84,7 +84,7 @@ returns you to the item and releases both files.
 | --- | --- |
 | Model | Orbit the object, inspect the wireframe or step through an animation. |
 | Image | Check a texture for visible seams or play a sprite grid. |
-| Audio | Loop a section to hear the transition. |
+| Audio | Loop a section to hear the transition or [give yourself time to repeat it](#repeat-a-phrase). |
 | Particles | Move the emitter and step through the effect. |
 
 For a texture, choose **3 × 3 tiles** and **Inspect joins**. Four corners meet at 1:1.
@@ -124,6 +124,20 @@ predicts rendering cost on your device.
 The tools work in your browser without fetching publisher files or uploading yours.
 Measurements describe the open file or sample. Even identical counts cannot establish
 that a file belongs to a published version. Previewing leaves the catalogue unchanged.
+
+## Repeat a phrase
+
+Open **Browse by type → Asset tools → Audio player** or `/catalogue/tools?tool=audio`.
+Try the chime or open a local recording of up to five minutes and 32 MiB.
+Select a passage on the waveform. Set **Start (s)** to 0 and **End (s)** to 2.
+
+Choose **Loop**, check **Leave 2 s after each play** and choose **Play**.
+Repeat the phrase during **Your turn**. Changing speed changes both the pitch and the
+length of the pause. Leave speed at 1× to hear the original pitch. Clear the checkbox
+to hear continuous repeats. **Pause** in the gap cancels the next play.
+
+[Playback](../../../apps/web/src/features/asset-tools/audio/README.md#leave-time-to-answer)
+uses your selection. It records no response. Keep the times separately for your next visit.
 
 ## Keep track of what you use
 
