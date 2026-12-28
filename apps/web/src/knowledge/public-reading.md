@@ -94,6 +94,25 @@ It stays out of the address. Focus returns to the same row unless the reader alr
 **Back to passage** returns to the numbered marker in the argument. See
 [Conflicting sources and recovery](../stories/content/knowledge/knowledge-public-document-route.stories.tsx).
 
+## Find a reference across branches
+
+In **References → Add reference**, choose a note from this notebook. **Filter loaded titles** stays
+within the open outline. Use the same words with **Find page** for a title prefix across branches,
+or **Find text** for a phrase in a saved paragraph. These [notebook searches](../../../../docs/knowledge/outline.md)
+require an owner's outline and private reads. Text search additionally requires notebook search access.
+When it is unavailable, browse the outline or enter a locator manually.
+
+The [reference picker](reference-finder.tsx) keeps the search and page position in the current
+reference entry. Pause or retry an interrupted text read. A page without matches can still have a
+next page. Compare branch names for title results and the matching lines for text results.
+Opening a result checks its document and title. Text matches must still have the same saved revision
+and excerpt. **Return to results** reads that page again. If the notebook changed, restart the search.
+Closing the picker leaves the draft and existing target alone.
+
+An exact text match carries the phrase into **Choose a passage**. Select a block explicitly.
+The search excerpt never becomes a label or block ID. For a worked example see
+[the three shift reports](../../../../docs/research/product-visits/findcitation.md).
+
 ## Cite a passage in this notebook
 
 From **References → Add reference**, leave **Exact revision** selected and choose a note in this
