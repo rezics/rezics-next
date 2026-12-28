@@ -7813,6 +7813,8 @@
   "knowledge_successor_send": "交接這本手冊",
   "knowledge_successor_stale": "權限或原件可能已變動。請重新開啟手冊檢查。",
   "knowledge_successor_wait": "已要求下載。請私下將檔案交給這位編輯，請對方在這裡選擇「接收手冊」，儲存更新後交還回條。",
+  "knowledge_table_repeated_rows": "值重複的紀錄",
+  "knowledge_table_repeated_scope": "各組分開統計。非空白文字完全相同時，第一筆也計入重複紀錄。區分大小寫和空格。",
   "knowledge_transfer_cancel": "取消複製",
   "knowledge_transfer_change_notebook": "更換筆記本",
   "knowledge_transfer_choose_notebook": "選擇目的筆記本",

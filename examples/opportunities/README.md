@@ -2,9 +2,9 @@
 
 A club host needs to decide where two editions should stop. A student needs to reconstruct
 which answer influenced a paragraph. Try each task with a few entries before building an
-integration. These are empty [Research tables](../../docs/knowledge/research-table.md) with
-four editable properties and saved views. No account, public catalogue entry or particular
-source site is needed to open a file.
+integration. These [Research tables](../../docs/knowledge/research-table.md) have
+four editable properties and saved views. Only Bingo preloads rows, one per square.
+No account, public catalogue entry or particular source site is needed to open a file.
 
 ## Open a starter
 
@@ -12,13 +12,14 @@ Download the raw JSON for one example. In **Products → Imports**, search for t
 including `.research-table.json`. Or go straight to `/knowledge?view=table`.
 Choose **Open table file**, check the name, fields and initial view, then confirm.
 Opening a file replaces the current work in the editor. Take a private backup first.
-Choose **Add record**. The built-in status describes reading a source. Use the named
+Choose **Add record** or open a square on the bingo card. The built-in status describes reading a source. Use the named
 property for your own decision. The example files are in English in every locale.
 
 | Starter | One row | What to check when you return |
 | --- | --- | --- |
 | [Fic log](fic-log.research-table.json) | Compare this standalone sheet with [Fic](../../docs/products/personal/fic.md). Give one reading of one version your own title. Use Source or page for a clean work link if appropriate. Note who recommended it in your own words. Set **Reading** and the last chapter you actually finished. | In **Waiting for updates**, move one reading from Caught up to Finished. Use Year only for a known finish. For a reread, add a new row. **Finishes by year** lists readings, including rereads. The two tools use separate files. |
 | [Club](club.research-table.json) | Enter one meeting and edition. Put the neutral book title in Title, a locator in Source or page and your private question in Finding. Use `YYYY-MM-DD` for lexical day order. | Compare two rows for the same date. **Before sharing** finds a missing day, edition or stopping point. Put only the agreed details into a [schedule](../../docs/products/personal/collections.md#plan-a-reading-club). |
+| [Bingo](bingo.research-table.json) | Start with A1–E5. Add a short prompt, a book and edition in Source or page and consistent work and author codes. Use Finding for exceptions. Give a second candidate the same square title and set Pick to Spare. | Choose **On the card**. Under [Totals](../../docs/knowledge/research-table.md#find-repeated-text), check **Rows with repeats** separately for Title, Work code and Author code. Check blanks too. A repeated author can be allowed. Verify the rules before replacing a pick. |
 | [AI use](ai-use.research-table.json) | Give one reviewed answer a task title. Give the [local excerpt](../../docs/products/personal/conversations.md#take-a-text-excerpt) a unique filename. Record it with the answer number from that file in Source or page. Each excerpt starts at #1. Record what changed and how you checked it in Finding. | **Review missing details** catches blank fields. **By use** separates considered and discarded answers from revisions. Follow the actual assignment rules. A log cannot prove authorship. |
 | [Beta notes](beta-notes.research-table.json) | Use the scene as Title and one paragraph as locator. Record one response in Finding. Use reader codes, an exact version and a decision. | **Compare readers** groups repeated titles. **After editing** finds Recheck rows. Return to the draft before closing a concern. Keep feedback private. |
 | [Terms](terms.research-table.json) | Enter the original name in Title, its first occurrence in Source or page and the reason for the chosen translation in Finding. | Compare repeated names by language. **Before handoff** flags incomplete entries. Check **Exceptions** before replacing a name in another volume. |

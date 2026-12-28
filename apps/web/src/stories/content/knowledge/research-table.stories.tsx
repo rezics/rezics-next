@@ -373,7 +373,7 @@ export const UnreadLogs: Story = {
     docs: {
       description: {
         story:
-          'Compare three sources with the same title. Select #13, then switch to Board and select #14 on page two. Review a change to Cited. Keep the file with the private reference, undo and check both logs again. Leave #1 untouched.',
+          'In Totals, summarize Title and open Rows with repeats. Compare #1, #13 and #14 from two pages. Return and select #13, then switch to Board and select #14 on page two. Review a change to Cited. Keep the file with the private reference, undo and check both logs again. Leave #1 untouched.',
       },
     },
   },

@@ -7813,6 +7813,8 @@
   "knowledge_successor_send": "Handbuch übergeben",
   "knowledge_successor_stale": "Zugriff oder Quelle könnten sich geändert haben. Öffne das Handbuch erneut und prüfe es.",
   "knowledge_successor_wait": "Download angefordert. Sende die Datei vertraulich an diese Person. Bitte sie, hier „Handbuch übernehmen“ zu wählen und nach der ersten Änderung die Bestätigung zurückzusenden.",
+  "knowledge_table_repeated_rows": "Zeilen mit Wiederholungen",
+  "knowledge_table_repeated_scope": "Jede Gruppe zählt alle Zeilen mit demselben nicht leeren Text, auch die erste. Leerzeichen und Großschreibung zählen mit.",
   "knowledge_transfer_cancel": "Kopieren abbrechen",
   "knowledge_transfer_change_notebook": "Notizbuch wechseln",
   "knowledge_transfer_choose_notebook": "Zielnotizbuch auswählen",

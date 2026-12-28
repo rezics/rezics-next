@@ -335,3 +335,22 @@ drop the idea. Otherwise compare manual changes with
 Compare a [manually selected theme](https://www.reddit.com/r/kindle/comments/nq4xj1)
 before storing any reading history for this. A reader preferring a narrow phone layout
 already has a device setting.
+
+## Complete a reading challenge
+
+### Check a reading bingo card
+
+**Combine.** [A reader built a card tracker](https://www.reddit.com/r/Fantasy/comments/1u4s821)
+with spare books and repeat-author warnings. The [2026 challenge](https://www.reddit.com/r/Fantasy/comments/1s9n3e6/official_rfantasy_2026_book_bingo_challenge/)
+allows exceptions for some pairs. A [StoryGraph host](https://app.thestorygraph.com/reading_challenges/20581b14-1e2a-44ba-9103-fc907ce38ad0)
+leaves reuse across prompts to the reader. Ask which rule the club uses.
+
+Open the [25-square table](../../../examples/opportunities/bingo.research-table.json).
+Put one candidate on the card and keep a spare for the same square. Use consistent
+codes for work and author. In **On the card**, [check repeated text](../../knowledge/research-table.md#find-repeated-text)
+for square title, work and author separately. Inspect every blank and exception.
+Codes are local judgements. Use the host's process to submit a card.
+
+At the next swap, catch one accidental repeat and preserve one permitted pair.
+If players need the illustrated card, multiple authors per pick or automatic
+eligibility checks, compare the specialist tracker before building anything more.

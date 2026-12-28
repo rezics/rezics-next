@@ -133,3 +133,22 @@ On the next shift give the editor two reports, a corrected credit and an unrelat
 page revision. Check that only the credit leads to a separate cited proposal.
 A report records an observation. Stop if dates cannot be verified or the archive
 needs an automatic stream of every change.
+
+### Find two objects assigned the same number
+
+**Direct.** [Museum staff](https://www.reddit.com/r/MuseumPros/comments/1bk3qah)
+describe parallel registers that reused numbers on different objects. A respondent
+combined them in a spreadsheet. [Museum Development South West](https://southwestmuseums.org.uk/resources/marking-and-labelling-museum-objects/)
+flags duplicate numbering as a concern.
+
+For one complete small register, [import a permitted spreadsheet](../../knowledge/research-table.md#bring-in-a-spreadsheet)
+as new rows. Keep accession codes as text. Clear filters, then
+[check repeated codes](../../knowledge/research-table.md#find-repeated-text) across all
+departments. Compare two photos or shelf references. Keep `007` distinct from `7`.
+Give a registrar the numbered cases and review one correction on return. Leave
+identity and renumbering to the institution.
+
+The reported museum has hundreds of affected objects. A 200-row table cannot find
+every clash across its files. Use [OpenRefine](https://openrefine.org/docs/manual/facets)
+or the collection system for that register. A filter that hides a department also
+changes which numbers recur.

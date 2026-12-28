@@ -67,6 +67,7 @@ actual payment is observed.
 | Collector or language tutor | [Check a second physical copy](research/opportunities/reading.md#distinguish-a-duplicate-from-a-second-copy) by identifier or [pair passages across translations](research/opportunities/reading.md#read-two-translations-in-parallel) when page numbers differ. |
 | Reviewer | In Library, [explain missing yearly totals](research/opportunities/reading.md#explain-missing-books-in-a-yearly-recap) and [keep scores out of group averages](research/opportunities/reading.md#keep-a-private-score-separate-from-a-review). For advance copies, [track deadlines from a permitted spreadsheet](research/opportunities/reading.md#track-advance-review-commitments). |
 | Reader of annotated fiction | In a hosted chapter, [return to the second footnote marker](research/opportunities/reading.md#return-to-the-right-footnote-marker). Check the limits of [different layouts per book](research/opportunities/reading.md#alternate-two-reading-layouts-on-one-device) before changing settings. |
+| Reading challenge host | In a Research table, [find repeated authors on a bingo card](research/opportunities/reading.md#check-a-reading-bingo-card) and review exceptions before replacing books. |
 
 ## Writers and editors
 
@@ -127,6 +128,7 @@ actual payment is observed.
 | Directory maintainer or student society | [Keep both names of a renamed plugin](research/opportunities/operations.md#keep-both-names-for-a-renamed-plugin) in an eligible namespace or [hand a sign-in client to the next committee](research/opportunities/operations.md#hand-over-a-student-societys-sign-in-client) through its organization. |
 | Integration operator | [Inspect one operation after an upgrade](research/opportunities/operations.md#ask-an-agent-for-one-operation-after-an-upgrade) or [review changed declarations in a script](research/opportunities/operations.md#review-what-a-club-script-now-requests) before recommending it. |
 | Archive volunteers | [Resolve missing band identifiers](research/opportunities/operations.md#resolve-missing-band-links-in-a-discography) or [send a dated source change to an editor](research/opportunities/operations.md#flag-a-source-change-for-the-next-editor) without treating it as a verified correction. |
+| Museum registrar | For a small register, [find two objects marked with the same number](research/opportunities/operations.md#find-two-objects-assigned-the-same-number) across departments. Keep both records. |
 
 ## Media and games
 

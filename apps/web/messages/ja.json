@@ -7813,6 +7813,8 @@
   "knowledge_successor_send": "このマニュアルを引き継ぐ",
   "knowledge_successor_stale": "権限または原本が変わった可能性があります。マニュアルを開き直して確認してください。",
   "knowledge_successor_wait": "ダウンロードを要求しました。この編集者だけにファイルを渡し、ここで「マニュアルを受け取る」を選び、更新を保存してから受領書を返すよう依頼してください。",
+  "knowledge_table_repeated_rows": "値が重複する行",
+  "knowledge_table_repeated_scope": "空欄を除き、各グループで同じ文字列を含む行を最初の行も含めて数えます。大文字と小文字、空白を区別します。",
   "knowledge_transfer_cancel": "コピーをキャンセル",
   "knowledge_transfer_change_notebook": "ノートブックを変更",
   "knowledge_transfer_choose_notebook": "コピー先のノートブックを選択",

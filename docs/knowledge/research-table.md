@@ -320,9 +320,8 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    records with the file size. The figures cover every page of the current
    search and filters. Checking records leaves these totals alone.
 2. Under **Summarize**, choose a count such as Witnesses, a single choice
-   such as Evidence, or just Records. **Group by** compares those figures
-   by Status or another choice. With no project questions, start directly
-   with records by status. When an option shares a label with an empty
+   such as Evidence, [a text field](#find-repeated-text) or just Records.
+   **Group by** compares those figures by Status or another choice. When an option shares a label with an empty
    value, its number identifies the literal option.
 3. Compare the overall figure with each group. **Blank** counts unanswered
    records. A recorded zero contributes to **Known**. A dash means no
@@ -340,6 +339,21 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    to preserve edits and saved views. Reopen it and choose **Totals** to
    calculate again. The summary settings last only while the panel is open.
    See [the passenger survey](../research/product-visits/tabletotals.md).
+
+## Find repeated text
+
+1. Choose **Totals**. Under **Summarize**, select **Title**, **Source or page** or
+   a text property such as Author code. The first row checks the entire filtered
+   result. Each group checks only its own records. Two matching codes in different
+   groups can appear in the overall count and neither group count.
+2. Open **Rows with repeats** to inspect every occurrence, including the first.
+   Two codes used twice each give four rows. Exact matches sit together in order
+   of first appearance. Continue to the next page for more records. Whitespace alone
+   counts as blank. Case, spacing and leading zeros matter in nonblank entries.
+3. Open a record and check its source. Changing one code can clear a pair.
+   **Undo** restores both to the comparison. A match can be intentional, as in
+   [two books by one author](../research/opportunities/reading.md#check-a-reading-bingo-card).
+   Nothing merges automatically.
 
 ## Change several statuses
 
