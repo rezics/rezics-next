@@ -7,14 +7,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import {
-  copyArchivePage,
-  archiveProgressPage,
-  archiveProgressUnitPage,
-  archiveProgressReview,
-  archiveProgressApplication,
-  archiveProgressResult,
-} from './copy-archive-http.ts';
+import { copyArchiveSchemas } from './copy-archive-http.ts';
 import { COPY_ARCHIVE_LIMITS } from './copy-archive-format.ts';
 import {
   createCopyArchive,
@@ -96,6 +89,14 @@ export function copyArchiveRoutes(
   app: ReturnType<typeof createApp>,
   deps: Omit<CopyArchiveDependencies, 'access'> & { access: () => Access },
 ) {
+  const {
+    copyArchivePage,
+    archiveProgressPage,
+    archiveProgressUnitPage,
+    archiveProgressReview,
+    archiveProgressApplication,
+    archiveProgressResult,
+  } = copyArchiveSchemas();
   const service = () => createCopyArchive({ ...deps, access: deps.access() });
   type Page = Awaited<ReturnType<ReturnType<typeof createCopyArchive>['page']>>;
   type ProgressPage = Awaited<ReturnType<ReturnType<typeof createCopyArchive>['progressPage']>>;

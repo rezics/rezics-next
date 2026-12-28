@@ -396,8 +396,11 @@
       "id": "kernel-economy-contract",
       "kind": "contract",
       "owner": "economy",
-      "paths": ["services/kernel/src/economy/contract.ts"],
-      "publicEntries": ["services/kernel/src/economy/contract.ts"],
+      "paths": ["services/kernel/src/economy/contract.ts", "services/kernel/src/economy/promotion-contract.ts"],
+      "publicEntries": [
+        "services/kernel/src/economy/contract.ts",
+        "services/kernel/src/economy/promotion-contract.ts"
+      ],
       "allowedDependencies": [],
       "capabilities": ["economy-contract"]
     },
@@ -408,16 +411,22 @@
       "paths": [
         "services/kernel/src/economy/exchange/**",
         "services/kernel/src/economy/market/**",
+        "services/kernel/src/economy/prediction/contract.ts",
+        "services/kernel/src/economy/prediction/resolution.ts",
+        "services/kernel/src/economy/promotions.ts",
         "services/kernel/src/economy/settlement/**"
       ],
       "publicEntries": [
         "services/kernel/src/economy/exchange/order-book.ts",
         "services/kernel/src/economy/market/trade.ts",
+        "services/kernel/src/economy/prediction/contract.ts",
+        "services/kernel/src/economy/prediction/resolution.ts",
+        "services/kernel/src/economy/promotions.ts",
         "services/kernel/src/economy/settlement/funding.ts",
         "services/kernel/src/economy/settlement/posting.ts"
       ],
       "allowedDependencies": ["kernel-economy-contract"],
-      "capabilities": ["economy-matching"]
+      "capabilities": ["economy-matching", "economy-prediction-resolution", "economy-promotion-pricing"]
     },
     {
       "id": "kernel-economy-adapter",
@@ -425,11 +434,19 @@
       "owner": "economy",
       "paths": [
         "services/kernel/src/economy/ledger.ts",
+        "services/kernel/src/economy/auction/contract.ts",
+        "services/kernel/src/economy/auction/records.ts",
+        "services/kernel/src/economy/auction/store.ts",
+        "services/kernel/src/economy/prediction/store.ts",
+        "services/kernel/src/economy/reward-programme/issue.ts",
         "services/kernel/src/economy/storage/**",
         "services/kernel/db/economy/**"
       ],
       "publicEntries": [
         "services/kernel/src/economy/ledger.ts",
+        "services/kernel/src/economy/auction/store.ts",
+        "services/kernel/src/economy/prediction/store.ts",
+        "services/kernel/src/economy/reward-programme/issue.ts",
         "services/kernel/src/economy/storage/commerce-evidence.ts",
         "services/kernel/src/economy/storage/funding-store.ts",
         "services/kernel/src/economy/storage/funding-ledger.ts",
@@ -442,8 +459,15 @@
         "services/kernel/src/economy/storage/spot-store.ts"
       ],
       "allowedDependencies": ["kernel-economy-contract", "kernel-economy-core", "kernel-platform"],
-      "capabilities": ["economy-ledger"],
-      "postgresPaths": ["services/kernel/src/economy/ledger.ts", "services/kernel/src/economy/storage/**"]
+      "capabilities": ["economy-ledger", "economy-auctions", "economy-predictions", "economy-reward-issuance"],
+      "postgresPaths": [
+        "services/kernel/src/economy/ledger.ts",
+        "services/kernel/src/economy/auction/records.ts",
+        "services/kernel/src/economy/auction/store.ts",
+        "services/kernel/src/economy/prediction/store.ts",
+        "services/kernel/src/economy/reward-programme/issue.ts",
+        "services/kernel/src/economy/storage/**"
+      ]
     },
     {
       "id": "kernel-commerce",
@@ -459,6 +483,8 @@
       "allowedDependencies": [
         "kernel-access",
         "kernel-content",
+        "kernel-economy-contract",
+        "kernel-economy-core",
         "kernel-history-application",
         "kernel-history-contract",
         "kernel-memoized",
@@ -927,6 +953,7 @@
         "kernel-commerce",
         "kernel-community",
         "kernel-content",
+        "kernel-geo",
         "kernel-history-application",
         "kernel-history-contract",
         "kernel-library",
@@ -1091,6 +1118,7 @@
         "composition",
         "filter",
         "kernel-access",
+        "kernel-geo",
         "kernel-history-application",
         "kernel-history-contract",
         "kernel-library",
@@ -1102,6 +1130,182 @@
       ],
       "capabilities": ["zones"],
       "postgresPaths": ["services/kernel/src/zones/**"]
+    },
+    {
+      "id": "kernel-achievement",
+      "kind": "adapter",
+      "owner": "achievement",
+      "paths": ["services/kernel/src/achievement/**", "services/kernel/db/achievement/**"],
+      "publicEntries": [
+        "services/kernel/src/achievement/award.ts",
+        "services/kernel/src/achievement/catalogue-observation-work.ts",
+        "services/kernel/src/achievement/contract.ts",
+        "services/kernel/src/achievement/eligibility.ts",
+        "services/kernel/src/achievement/erasure-work.ts",
+        "services/kernel/src/achievement/post-observation-native.ts",
+        "services/kernel/src/achievement/post-observation-work.ts",
+        "services/kernel/src/achievement/read.ts",
+        "services/kernel/src/achievement/routes.ts",
+        "services/kernel/src/achievement/transaction.ts"
+      ],
+      "allowedDependencies": [
+        "kernel-access",
+        "kernel-content",
+        "kernel-content-core",
+        "kernel-platform",
+        "kernel-route-contract",
+        "kernel-semantic"
+      ],
+      "capabilities": ["achievement-awards"],
+      "postgresPaths": [
+        "services/kernel/src/achievement/award.ts",
+        "services/kernel/src/achievement/correction.ts",
+        "services/kernel/src/achievement/definitions.ts",
+        "services/kernel/src/achievement/erasure.ts",
+        "services/kernel/src/achievement/evidence-window.ts",
+        "services/kernel/src/achievement/read.ts",
+        "services/kernel/src/achievement/transaction.ts"
+      ]
+    },
+    {
+      "id": "kernel-incentive",
+      "kind": "adapter",
+      "owner": "incentive",
+      "paths": ["services/kernel/src/incentive/**", "services/kernel/db/incentive/**"],
+      "publicEntries": [
+        "services/kernel/src/incentive/check-in-erasure.ts",
+        "services/kernel/src/incentive/check-in-routes.ts",
+        "services/kernel/src/incentive/contribution-erasure-work.ts",
+        "services/kernel/src/incentive/first-post.ts",
+        "services/kernel/src/incentive/first-post-correction.ts",
+        "services/kernel/src/incentive/first-post-correction-native.ts",
+        "services/kernel/src/incentive/owner-ports.ts",
+        "services/kernel/src/incentive/receipt-view.ts",
+        "services/kernel/src/incentive/routes.ts",
+        "services/kernel/src/incentive/trial-config.ts",
+        "services/kernel/src/incentive/work.ts"
+      ],
+      "allowedDependencies": [
+        "kernel-access",
+        "kernel-access-contract",
+        "kernel-commerce",
+        "kernel-community",
+        "kernel-economy-adapter",
+        "kernel-economy-contract",
+        "kernel-platform",
+        "kernel-progression",
+        "kernel-semantic",
+        "kernel-semantic-contract"
+      ],
+      "capabilities": ["first-post-incentive", "check-in-attendance"],
+      "postgresPaths": [
+        "services/kernel/src/incentive/check-in-attendance.ts",
+        "services/kernel/src/incentive/check-in-correction.ts",
+        "services/kernel/src/incentive/check-in-erasure.ts",
+        "services/kernel/src/incentive/contribution-erasure-work.ts",
+        "services/kernel/src/incentive/first-post.ts"
+      ]
+    },
+    {
+      "id": "kernel-progression",
+      "kind": "adapter",
+      "owner": "progression",
+      "paths": ["services/kernel/src/progression/**", "services/kernel/db/progression/**"],
+      "publicEntries": [
+        "services/kernel/src/progression/check-in-correction.ts",
+        "services/kernel/src/progression/check-in-erasure.ts",
+        "services/kernel/src/progression/check-in-history.ts",
+        "services/kernel/src/progression/check-in-xp.ts",
+        "services/kernel/src/progression/contribution-erasure.ts",
+        "services/kernel/src/progression/track.ts"
+      ],
+      "allowedDependencies": ["kernel-platform"],
+      "capabilities": ["contribution-xp", "check-in-xp"],
+      "postgresPaths": [
+        "services/kernel/src/progression/check-in-correction.ts",
+        "services/kernel/src/progression/check-in-erasure.ts",
+        "services/kernel/src/progression/check-in-history.ts",
+        "services/kernel/src/progression/check-in-xp.ts",
+        "services/kernel/src/progression/contribution-erasure.ts",
+        "services/kernel/src/progression/track.ts"
+      ]
+    },
+    {
+      "id": "kernel-templates",
+      "kind": "adapter",
+      "owner": "content",
+      "paths": ["services/kernel/src/templates/**", "services/kernel/db/templates/**"],
+      "publicEntries": [
+        "services/kernel/src/templates/availability.ts",
+        "services/kernel/src/templates/events.ts",
+        "services/kernel/src/templates/routes.ts"
+      ],
+      "allowedDependencies": ["document", "kernel-access", "kernel-community", "kernel-platform"],
+      "capabilities": ["creation-templates"],
+      "postgresPaths": ["services/kernel/src/templates/commands.ts", "services/kernel/src/templates/reads.ts"]
+    },
+    {
+      "id": "kernel-geo",
+      "kind": "adapter",
+      "owner": "geo",
+      "paths": [
+        "services/kernel/src/geo/http-schema.ts",
+        "services/kernel/src/geo/reader.ts",
+        "services/kernel/src/geo/routes.ts"
+      ],
+      "publicEntries": [
+        "services/kernel/src/geo/http-schema.ts",
+        "services/kernel/src/geo/reader.ts",
+        "services/kernel/src/geo/routes.ts"
+      ],
+      "allowedDependencies": ["kernel-platform"],
+      "capabilities": ["geo-query"]
+    },
+    {
+      "id": "kernel-geo-gazetteer",
+      "kind": "adapter",
+      "owner": "geo",
+      "paths": ["services/kernel/src/geo/gazetteer/**", "services/kernel/db/geo/**"],
+      "publicEntries": [
+        "services/kernel/src/geo/gazetteer/events.ts",
+        "services/kernel/src/geo/gazetteer/http.ts",
+        "services/kernel/src/geo/gazetteer/index.ts"
+      ],
+      "allowedDependencies": [
+        "definitions",
+        "kernel-access",
+        "kernel-platform",
+        "kernel-route-contract",
+        "kernel-semantic"
+      ],
+      "capabilities": ["geo-gazetteer"],
+      "postgresPaths": [
+        "services/kernel/src/geo/gazetteer/native-evidence.ts",
+        "services/kernel/src/geo/gazetteer/projection.ts",
+        "services/kernel/src/geo/gazetteer/reads.ts",
+        "services/kernel/src/geo/gazetteer/store.ts",
+        "services/kernel/src/geo/gazetteer/writes.ts"
+      ]
+    },
+    {
+      "id": "kernel-geo-spatial",
+      "kind": "adapter",
+      "owner": "geo",
+      "paths": ["services/kernel/src/geo/spatial-*.ts", "services/kernel/db/geo_spatial/**"],
+      "publicEntries": [
+        "services/kernel/src/geo/spatial-application.ts",
+        "services/kernel/src/geo/spatial-routes.ts",
+        "services/kernel/src/geo/spatial-sources.ts"
+      ],
+      "allowedDependencies": [
+        "kernel-access",
+        "kernel-community",
+        "kernel-content",
+        "kernel-memoized",
+        "kernel-platform"
+      ],
+      "capabilities": ["spatial-annotations"],
+      "postgresPaths": ["services/kernel/src/geo/spatial-store.ts"]
     },
     {
       "id": "kernel-footprint",
@@ -1164,6 +1368,8 @@
         "services/kernel/src/work/**",
         "services/kernel/src/http/**",
         "services/kernel/src/economy/routes.ts",
+        "services/kernel/src/economy/auction-routes.ts",
+        "services/kernel/src/economy/prediction-routes.ts",
         "services/kernel/src/economy/inventory-routes.ts",
         "services/kernel/src/economy/spot-routes.ts",
         "services/kernel/src/economy/market-routes.ts",
@@ -1182,6 +1388,7 @@
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts",
+        "services/kernel/src/telemetry.ts",
         "services/kernel/src/memoized.ts",
         "services/kernel/db/migrations/**",
         "services/kernel/db/application_data/**",
@@ -1199,6 +1406,7 @@
       ],
       "publicEntries": [
         "services/kernel/src/economy/spot-routes.ts",
+        "services/kernel/src/economy/auction-routes.ts",
         "services/kernel/src/economy/market-routes.ts",
         "services/kernel/src/economy/market-repair-routes.ts",
         "services/kernel/src/economy/test-funding-routes.ts",
@@ -1215,6 +1423,7 @@
         "services/kernel/src/events/catalogue.ts",
         "services/kernel/src/events/consumer-lag.ts",
         "services/kernel/src/clock.ts",
+        "services/kernel/src/telemetry.ts",
         "services/kernel/src/request/access.ts",
         "services/kernel/src/resource/reader.ts",
         "services/kernel/src/resource/schemas.ts",
@@ -1280,6 +1489,7 @@
         "definitions-compiler-adapter",
         "kernel-access",
         "kernel-access-contract",
+        "kernel-achievement",
         "kernel-atlas",
         "kernel-openings",
         "kernel-commerce",
@@ -1288,8 +1498,12 @@
         "kernel-community",
         "kernel-content",
         "kernel-footprint",
+        "kernel-geo",
+        "kernel-geo-gazetteer",
+        "kernel-geo-spatial",
         "kernel-history-application",
         "kernel-history-contract",
+        "kernel-incentive",
         "kernel-library",
         "kernel-messaging",
         "kernel-library-contract",
@@ -1299,6 +1513,7 @@
         "kernel-search",
         "kernel-semantic",
         "kernel-strict-json",
+        "kernel-templates",
         "kernel-work-application",
         "kernel-work-contract",
         "kernel-work-core",
@@ -1332,7 +1547,12 @@
       "owner": "platform",
       "paths": [
         "services/kernel/src/server.ts",
+        "services/kernel/src/server-host.ts",
         "services/kernel/src/worker.ts",
+        "services/kernel/src/work-auth-worker.ts",
+        "services/kernel/src/worker-relations.ts",
+        "services/kernel/src/relation-thread.ts",
+        "services/kernel/src/relation-runtime.ts",
         "services/kernel/src/vault-access.ts",
         "services/kernel/src/composition/**"
       ],
@@ -1346,6 +1566,7 @@
         "kernel-access-application",
         "kernel-access-contract",
         "kernel-access-core",
+        "kernel-achievement",
         "kernel-commerce",
         "kernel-economy-adapter",
         "kernel-economy-contract",
@@ -1359,9 +1580,12 @@
         "kernel-community-contract",
         "kernel-community-core",
         "kernel-footprint",
+        "kernel-geo",
+        "kernel-geo-gazetteer",
         "kernel-history-adapters",
         "kernel-history-application",
         "kernel-history-contract",
+        "kernel-incentive",
         "kernel-library",
         "kernel-messaging",
         "kernel-openings",
@@ -1371,6 +1595,7 @@
         "kernel-semantic",
         "kernel-semantic-application",
         "kernel-semantic-contract",
+        "kernel-templates",
         "kernel-work-application",
         "kernel-work-contract",
         "kernel-work-core",

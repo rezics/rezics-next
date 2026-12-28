@@ -18,8 +18,8 @@ import { AniListInputError } from './list-import-anilist-parser.ts';
 import { ANILIST_LABEL_LIMITS } from './list-import-anilist-label-evidence.ts';
 import { ENTRY_IMPORT_METADATA_LIMITS } from './list-import-entry-metadata.ts';
 import { IMPORT_CONSUMPTION_LIMITS } from './import-consumption.ts';
-import { aniListReviewInput, aniListResponses } from './list-import-anilist-http.ts';
-import { metadataReview, metadataView, metadataOutcome } from './list-import-metadata-http.ts';
+import { aniListImportSchemas } from './list-import-anilist-http.ts';
+import { importMetadataSchemas } from './list-import-metadata-http.ts';
 import { createAniListImport } from './list-import-anilist.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -73,6 +73,8 @@ export function aniListImportRoutes(
     routeKey: Uint8Array;
   },
 ) {
+  const { metadataReview, metadataView, metadataOutcome } = importMetadataSchemas();
+  const { aniListReviewInput, aniListResponses } = aniListImportSchemas();
   const imports = () => createAniListImport({ ...deps, access: deps.access() });
   const path = '/v1/libraryImports/anilist/:importId';
   return app
