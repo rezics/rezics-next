@@ -171,7 +171,7 @@ export function DownloadedBookChapters({
                         <bdi>{chapter.language}</bdi>
                         {chapter.version && (
                           <bdi className={chapter.related && groupVersion ? 'sr-only' : undefined}>
-                            {chapter.version}
+                            {m.book_reader_offline_version({ id: chapter.version }, options)}
                           </bdi>
                         )}
                         {chapter.pins.map((pin) => (
