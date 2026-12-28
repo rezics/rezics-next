@@ -20,6 +20,19 @@ The optional choice stores only a key from the workspace table and an optional l
 site profile. It takes priority over reading recovery and leaves that checkpoint available.
 An invalid choice opens Home once. Reactivating the app never reapplies the startup preference.
 
+## Leave a Web window
+
+The [Web editor](../web/src/threads/authoring-departure.tsx) decides when a draft or pending
+operation needs a departure decision. An in-page change uses Web’s own prompt. When Web
+prevents an actual document unload, [Desktop](src/web-departure.ts) offers **Stay** by
+default. Only **Leave** overrides the veto. Cancelling a workspace switch also retires
+that destination so a later shortcut can open it separately.
+
+The main window hosts Web in a child view. Wait for that view to close before releasing
+its shell. Independent Web windows own their own unload. On Quit, start with the focused
+window and stop at the first cancellation. Desktop stores no draft or private address
+for recovery. [Why closure order matters](../../docs/research/product-visits/nativeexit.md)
+
 ## Launch arguments
 
 Pass the selected `desktop[].args` to the installed executable on any platform, for example
