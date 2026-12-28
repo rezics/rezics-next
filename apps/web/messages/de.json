@@ -11411,6 +11411,7 @@
   "library_passage_file_import": "Notizen importieren · {count}",
   "library_passage_file_check_help": "Prüfe bis zu {limit} Notizen auf einmal. Beim Ersetzen geht der lokale Wortlaut verloren.",
   "library_passage_file_stale": "Notizen wurden in einem anderen Tab geändert. Prüfe die aktuellen Fassungen und wähle erneut.",
+  "library_passage_file_mismatch": "Datei und Browser verweisen bei diesem Lesezeichen auf unterschiedliche Stellen oder Ausgaben. Du kannst den Text unten kopieren. Die lokale Notiz bleibt erhalten.",
   "library_passage_file_skipped": "Einige Positionen konnten nicht bestätigt werden. Es wurde nichts importiert. Prüfe die restliche Auswahl.",
   "library_passage_file_add": "Notiz hinzufügen",
   "library_passage_file_limit": "Wähle {excess} neue Notizen ab, um das Limit von {limit} einzuhalten.",

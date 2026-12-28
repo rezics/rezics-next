@@ -11411,6 +11411,7 @@
   "library_passage_file_import": "Importar notas · {count}",
   "library_passage_file_check_help": "Comprueba hasta {limit} notas a la vez. Si reemplazas una nota, perderás su texto local.",
   "library_passage_file_stale": "Las notas cambiaron en otra pestaña. Revisa las versiones actuales y vuelve a elegir.",
+  "library_passage_file_mismatch": "El archivo y este navegador tienen posiciones o ediciones distintas para este marcador. Puedes copiar el texto de abajo. La nota local se conserva.",
   "library_passage_file_skipped": "No se pudieron verificar algunas posiciones. No se importó nada. Revisa la selección restante.",
   "library_passage_file_add": "Añadir nota",
   "library_passage_file_limit": "Desmarca {excess} notas nuevas para no superar el límite de {limit}.",

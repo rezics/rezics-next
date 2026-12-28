@@ -11411,6 +11411,7 @@
   "library_passage_file_import": "导入笔记 · {count}",
   "library_passage_file_check_help": "一次最多核对 {limit} 条笔记。替换后，本地的原文将丢失。",
   "library_passage_file_stale": "其他标签页已更改笔记。请检查当前版本并重新选择。",
+  "library_passage_file_mismatch": "文件和此浏览器中该书签的位置或版本不同。可以复制下方的文字。本地笔记会保留。",
   "library_passage_file_skipped": "部分位置无法核实，尚未导入任何笔记。请检查剩余选项。",
   "library_passage_file_add": "添加笔记",
   "library_passage_file_limit": "请取消勾选 {excess} 条新笔记，以免超过 {limit} 条的上限。",

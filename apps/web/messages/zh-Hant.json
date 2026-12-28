@@ -11411,6 +11411,7 @@
   "library_passage_file_import": "匯入筆記 · {count}",
   "library_passage_file_check_help": "一次最多核對 {limit} 則筆記。取代後，本機的原文將遺失。",
   "library_passage_file_stale": "其他分頁已變更筆記。請檢查目前版本並重新選擇。",
+  "library_passage_file_mismatch": "檔案與此瀏覽器中這個書籤的位置或版本不同。可以複製下方文字。本機筆記會保留。",
   "library_passage_file_skipped": "部分位置無法核實，尚未匯入任何筆記。請檢查剩餘選項。",
   "library_passage_file_add": "新增筆記",
   "library_passage_file_limit": "請取消勾選 {excess} 則新筆記，以免超過 {limit} 則的上限。",
