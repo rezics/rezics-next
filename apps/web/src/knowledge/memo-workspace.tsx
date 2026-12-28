@@ -23,6 +23,7 @@ import { MemoPortability } from './memo-portability';
 import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
 import { day, journalDay } from './memo-days';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
+import { useMemoWriting } from './memo-passage';
 import { DocumentBody } from '../document-body';
 import { MemoTagBatch } from './memo-tag-batch';
 import { MemoTemplates, TemplatePicker } from './memo-templates';
@@ -460,6 +461,12 @@ export function MemoWorkspace({
     setRecovered(false);
     setProgress({ state: review.receipt ? 'saved' : 'idle' });
   }
+
+  const writeInNotebook = useMemoWriting(locale, operations.current, (memoId) => {
+    if (!operations.can('read') || dirty || paused || pending.current || locked.current) return;
+    setChoosing(false);
+    void read({ memoId });
+  });
 
   async function submit(change: MemoChange, retry?: MemoIntent) {
     if (locked.current || !operations.current() || (!retry && blocked && change.kind !== 'restore')) return;
@@ -1071,16 +1078,21 @@ export function MemoWorkspace({
               )}
               {canDevelop && (
                 <div className="space-y-1 border-t border-border pt-2">
-                  <Link
-                    to="/knowledge/new"
-                    search={{ destination: 'notebook' }}
-                    preload={false}
-                    className={knowledgeActionLink + ' gap-2 text-sm'}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={knowledgeControl}
+                    disabled={dirty || !!paused}
+                    onClick={() => {
+                      if (!pending.current && !locked.current && body.current === base.current) writeInNotebook(head);
+                    }}
                   >
                     <NotebookPen aria-hidden className="size-4" />
                     {m.notes_workspace_develop()}
-                  </Link>
-                  <p className="text-sm text-muted-foreground">{m.notes_workspace_develop_help()}</p>
+                  </Button>
+                  <p className="text-sm text-muted-foreground">
+                    {dirty || paused ? m.notes_workspace_develop_unsaved() : m.notes_workspace_develop_help()}
+                  </p>
                 </div>
               )}
             </div>
