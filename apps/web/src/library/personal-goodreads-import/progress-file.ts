@@ -42,7 +42,11 @@ function key(row: Fields) {
 
 // Only index an already admitted CSV. Mirror the native parser's spreadsheet ISBN wrapper.
 // This index locates evidence. Only a fresh native page can supply a candidate or state.
-function indexSource(csv: string, total: number) {
+function indexSource(
+  csv: string,
+  total: number,
+  onDate?: (ordinal: number, date: string | null, count: string | null) => void,
+) {
   const records = libraryCsvRecords(csv.replace(/^\uFEFF/u, ''), 64);
   const headers = records.next().value?.map((heading) => heading.trim().toLowerCase());
   if (!headers) throw new Error('Missing headings');
@@ -66,10 +70,50 @@ function indexSource(csv: string, total: number) {
     };
     const id = key(row);
     positions.set(id, positions.has(id) ? null : rows.length);
+    onDate?.(rows.length, read('date read'), read('read count'));
     rows.push(row);
   }
   if (rows.length !== total) throw new Error('Source changed');
   return { rows, positions };
+}
+
+// Keep source-only dates outside the portable rows, even for a resumed decision.
+// Refuse both sides of repeated evidence, including ISBN-10 and its 978 counterpart.
+export function dateSource(csv: string, total: number) {
+  const days = new Map<number, string | null>();
+  const { rows } = indexSource(csv, total, (ordinal, date, count) => {
+    if (date)
+      days.set(
+        ordinal,
+        (!count || count === '1') && /^\d{4}([/-])\d{2}\1\d{2}$/u.test(date) ? date.replaceAll('/', '-') : null,
+      );
+  });
+  const first = new Map<string, number>();
+  const normalized = (value: string) => value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
+  if (days.size)
+    rows.forEach((row, ordinal) => {
+      const identities = new Set([JSON.stringify([normalized(row.title), normalized(row.author ?? '')])]);
+      for (const field of [row.isbn, row.isbn13]) {
+        if (!field) continue;
+        const digits = field.replace(/[\s-]/gu, '').toUpperCase();
+        identities.add(digits.length === 10 ? '978' + digits.slice(0, 9) : digits.slice(0, 12));
+      }
+      for (const id of identities) {
+        const other = first.get(id);
+        if (other === undefined) first.set(id, ordinal);
+        else {
+          if (days.has(other)) days.set(other, null);
+          if (days.has(ordinal)) days.set(ordinal, null);
+        }
+      }
+    });
+  return {
+    csv,
+    total,
+    days,
+    matches: (row: GoodreadsRow) =>
+      row.duplicateOf === null && rows[row.ordinal] !== undefined && key(rows[row.ordinal]!) === key(row),
+  };
 }
 
 export async function compareProgress(file: File, reader: string, csv: string, total: number) {

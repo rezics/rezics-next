@@ -154,6 +154,7 @@ export function GoodreadsReviewRow({
   full,
   onLocate,
   feedback,
+  dateReview,
   onEdit,
   onChoose,
   onDisposition,
@@ -165,6 +166,7 @@ export function GoodreadsReviewRow({
   full: boolean;
   onLocate: (ordinal: number) => void;
   feedback: ReactNode;
+  dateReview?: ReactNode;
   onEdit: (draft: Draft) => void;
   onChoose: (choice: GoodreadsChoice) => void;
   onDisposition: (value: GoodreadsDisposition | null) => void;
@@ -305,6 +307,7 @@ export function GoodreadsReviewRow({
                 {existingLabel ? m.library_goodreads_existing({ state: existingLabel }) : m.library_goodreads_changed()}
               </p>
             )}
+            {dateReview}
             {disposition.kind !== 'applied' ? (
               <Button type="button" variant="outline" disabled={busy} onClick={() => onDisposition(null)}>
                 {m.library_goodreads_undo_choice()}
