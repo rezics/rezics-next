@@ -13,7 +13,7 @@ import {
 } from './reads.ts';
 import { readReporterNoticeOutcome } from './reports.ts';
 import { discloseChange, type ChangeSource } from './discussion-notice-source.ts';
-import type { NoticeKind } from './notices.ts';
+import type { GeoNoticeDisclosure, NoticeKind } from './notices.ts';
 import { isGeoNoticeContext, type GeoNoticeContext } from './geo-notice-contract.ts';
 
 export type NoticeCandidate = Readonly<{
@@ -65,16 +65,6 @@ export type NoticeProjection = Readonly<{
   decisionId: string | null;
   reportId: string | null;
 }>;
-
-export type GeoNoticeDisclosure = (
-  actor: Actor,
-  sourceId: string,
-  deadline: number,
-  context: GeoNoticeContext,
-) => Promise<Readonly<{
-  transition: 'entered' | 'left' | 'published';
-  target: Readonly<{ kind: 'subject' | 'thread'; id: string }>;
-}> | null>;
 
 export type NoticeDisclosureDependencies = Readonly<{
   pool: Pool;
