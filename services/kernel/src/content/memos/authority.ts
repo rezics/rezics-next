@@ -1,44 +1,13 @@
-import type { AccessCheck, AccessClient, AccountActor, Actor } from '../../request/access.ts';
-import { nativeQueryValues } from '../../database/native-source-query.ts';
-import closed from './closed.sql';
+import type { AccessCheck, AccessClient, AccountActor } from '../../request/access.ts';
 import { routeOf } from '../../route/route.ts';
 import { readReleasedIdentityMappingsInSnapshot } from '../../semantic/identity-adapters/identity-epoch-read.ts';
 import { relatedReadVisibility, subjectReadEligibility } from '../../semantic/eligibility.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
-import { accessCheck, readAccount } from '../access-port.ts';
+import { accessCheck } from '../access-port.ts';
 import { KnowledgeNotFoundError, type KnowledgeDependencies } from '../knowledge-model.ts';
 
 export const MEMO_SUBJECT_LIMIT = 16;
 export const MEMO_EXCERPT_LIMIT = 160;
-
-export function memoOwner(actor: Actor, owner: string) {
-  const route = routeOf(owner);
-  if (
-    route === null ||
-    actor.kind !== 'account' ||
-    actor.accountId !== owner ||
-    (actor.requestedBy !== null && actor.requestedBy !== owner)
-  )
-    throw new KnowledgeNotFoundError();
-  return { route, owner, actor };
-}
-
-export async function currentPersonalAccount(
-  client: AccessClient,
-  { route, owner, actor }: ReturnType<typeof memoOwner>,
-) {
-  const account = await readAccount(client, route, owner);
-  return (
-    account?.kind === 'actor' &&
-    account.operatorAccountId === null &&
-    account.state === 'active' &&
-    !account.fenced &&
-    Number.isSafeInteger(actor.authnEpoch) &&
-    actor.authnEpoch > 0 &&
-    account.minimumAuthnEpoch <= BigInt(actor.authnEpoch) &&
-    (await client.query(closed.sql, nativeQueryValues(closed, { route, owner }))).rows.length === 0
-  );
-}
 
 /** Prepare outside the owner checkout. Recheck each original and terminal in the snapshot
  * disclosing the memo. An invisible target removes only its own link, keeping slot identity. */

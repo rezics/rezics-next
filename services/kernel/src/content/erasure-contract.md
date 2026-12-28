@@ -149,7 +149,7 @@ per head. A terminal page can therefore retire up to 32 MiB of folded text and 9
 the revision budget. The [account erasure case](../../test/content/account-erasure.test.ts) checks for
 residual membership while a held sibling blocks completion.
 
-Each user command [enrolls the owner](knowledge-memo-history.ts) for one receipt and one change event.
+Each user command [enrolls the owner](knowledge-personal-history.ts) for one receipt and one change event.
 Receipts carry memo, revision and version IDs and a keyed request digest. The event subject is the memo ID
 and its data is empty. Neither copy contains text, excerpts, tags, pin state, Subject links or peer IDs. No workflow consumes the result.
 At the account barrier [History](../history/adapters/watch-consumers.ts) checks the exact owner association
