@@ -127,6 +127,7 @@
   "auth_admin_unknown": "Die Änderung wurde möglicherweise übernommen. Bestätige deine Identität erneut und prüfe das Konto und seine Aktivitäten vor einem weiteren Versuch.",
   "auth_admin_until": "Verwaltung bestätigt bis {time}",
   "auth_admin_verify": "Nutze den Passkey eines Plattformverwalters. Die Bestätigung gilt fünf Minuten.",
+  "auth_automated_change": "Angaben ändern",
   "auth_automated_confirm_check": "Ich bestätige genau diesen Betreiber und Benutzernamen. Geht die Antwort verloren, darf nur dieselbe Erstellung erneut angefragt werden.",
   "auth_automated_confirm_heading": "Betreiber und Benutzername bestätigen",
   "auth_automated_created": "Erstelltes Konto",

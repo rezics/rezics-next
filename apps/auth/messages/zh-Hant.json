@@ -127,6 +127,7 @@
   "auth_admin_unknown": "變更可能已生效。請重新驗證身分，核對帳戶和操作記錄後再試一次。",
   "auth_admin_until": "管理員驗證有效至 {time}",
   "auth_admin_verify": "請使用平台管理員的通行密鑰登入。驗證有效期限為五分鐘。",
+  "auth_automated_change": "修改資料",
   "auth_automated_confirm_check": "我已核對使用者名稱和營運者。若未收到結果，我只會重試同一筆請求。",
   "auth_automated_confirm_heading": "核對新帳號與營運者",
   "auth_automated_created": "已建立的自動化帳號",

@@ -127,6 +127,7 @@
   "auth_admin_unknown": "La modification a peut-être été appliquée. Confirmez de nouveau votre identité et vérifiez le compte et son activité avant de réessayer.",
   "auth_admin_until": "Administration vérifiée jusqu’à {time}",
   "auth_admin_verify": "Utilisez la clé d’accès d’un administrateur. La vérification est valable cinq minutes.",
+  "auth_automated_change": "Modifier les informations",
   "auth_automated_confirm_check": "Je confirme cet opérateur et cet identifiant exacts. Si la réponse est perdue, seule cette même création doit être retentée.",
   "auth_automated_confirm_heading": "Confirmer l’opérateur et l’identifiant",
   "auth_automated_created": "Compte créé",

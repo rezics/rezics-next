@@ -127,6 +127,7 @@
   "auth_admin_unknown": "更改可能已生效。请重新验证身份，核对账户和操作记录后再重试。",
   "auth_admin_until": "管理员验证有效至 {time}",
   "auth_admin_verify": "请使用平台管理员的通行密钥登录。验证有效期为五分钟。",
+  "auth_automated_change": "修改信息",
   "auth_automated_confirm_check": "我已核对用户名和运营者。如果没有收到结果，我只会重试同一请求。",
   "auth_automated_confirm_heading": "核对新账号和运营者",
   "auth_automated_created": "已创建的自动化账号",

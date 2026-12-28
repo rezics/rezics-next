@@ -127,6 +127,7 @@
   "auth_admin_unknown": "The change may have gone through. Verify again and check the account and its activity before trying again.",
   "auth_admin_until": "Governor verified until {time}",
   "auth_admin_verify": "Use a platform governor’s passkey. Verification lasts five minutes.",
+  "auth_automated_change": "Change details",
   "auth_automated_confirm_check": "I confirm this exact operator and handle. Retry only this same creation if its response is lost.",
   "auth_automated_confirm_heading": "Confirm operator and handle",
   "auth_automated_created": "Created account",

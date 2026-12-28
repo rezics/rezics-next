@@ -127,6 +127,7 @@
   "auth_admin_unknown": "Es posible que el cambio se haya aplicado. Verifica de nuevo tu identidad y revisa la cuenta y su actividad antes de volver a intentarlo.",
   "auth_admin_until": "Acceso de administrador verificado hasta las {time}",
   "auth_admin_verify": "Usa la llave de acceso de un administrador. La verificación dura cinco minutos.",
+  "auth_automated_change": "Cambiar datos",
   "auth_automated_confirm_check": "Confirmo exactamente este operador y este nombre de usuario. Si se pierde la respuesta, solo se debe reintentar esta misma creación.",
   "auth_automated_confirm_heading": "Confirmar operador y nombre de usuario",
   "auth_automated_created": "Cuenta creada",
