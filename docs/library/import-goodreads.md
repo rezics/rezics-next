@@ -7,7 +7,8 @@ The private Library portability visit starts with a Goodreads-format CSV selecte
 confirms the Title, Author, ISBN, ISBN13 and Exclusive Shelf headings. The CSV is UTF-8 and may contain quoted
 fields, multiline text, a BOM and the spreadsheet quoting found in ISBN cells. Title is required. Author,
 identifiers and the source shelf provide row context. The native importer discards all other fields.
-Web can use Date Read and Read Count separately for a [private journal correction](#reading-date).
+Web can use Bookshelves for [private labels](#custom-shelves) and Date Read and Read Count
+for a separate [private journal correction](#reading-date).
 The import has no provider credentials or synchronization.
 
 Preview through `POST /v1/libraryImports/goodreads:preview` is read-only. It exposes up to eight source rows
@@ -73,6 +74,39 @@ missing Edition leaves the ordinary review open. Downloading again covers this C
 and uniquely located prior suggestions, with current choices taking precedence. Keep the old
 file for unmatched evidence. From an applied result, **Check current status** rereads that row
 and displays current Library evidence separately from the original receipt.
+
+## Custom shelves
+
+Use **Label a custom shelf** in review or results after **Keep existing status** or
+**Apply to private Library**. [Compare Goodreads, StoryGraph and Openreads](../research/product-visits/shelfnames.md).
+Choose one CSV shelf and search for an existing [private label](labels.md). Check up to eight
+editions across pages. Review the edition, source author, reading status and current assignment
+before adding the label. The shelf counts cover eligible decisions in this visit. Drafts,
+suggestions, skipped rows and unconfirmed choices supply no memberships for this action.
+
+Web reads the original Bookshelves cell from the admitted file. Split on commas after CSV
+decoding, trim outside spaces, keep internal spaces and case, and count identical names
+once per row. Exclude read, currently-reading, to-read and the row’s Exclusive Shelf
+ignoring case. Ignore a malformed list as a unit, including empty names, control or format
+characters, more than 64 names, a name over 256 UTF-16 units or a cell over 4,096 units.
+Bookshelves with positions is a separate column and supplies no memberships. Neither
+shelves nor label choices travel in the progress file. A new CSV requires a new decision.
+
+The action requires current Goodreads preview, label list, assignment list and assignment
+permissions. No label is created. Review rereads each represented CSV page once, up to eight,
+and checks the exact label ID, name and revision via a literal prefix read. At most four
+assignment reads run together, each for one edition with a complete window of up to 32.
+Only complete current matches with unchanged Library status and available capacity
+can be added. Choose a given edition only once in a batch.
+
+Each confirmed add repeats its checks and sends one existing assignment command. Recheck the
+returned relationship ID and revision. The preview, definition read and assignment are
+separate operations. A concurrent rename can affect the label’s name but never redirects
+the command to a different ID. An interruption stops the batch. Retry checks the original
+edition alone and reuses its request key if a write is still needed. A received assignment
+only needs a fresh read. Back and review again to send any remaining editions. Closing
+drops the local review and retry. Completed assignments remain in Library. The shelf action
+does not change reading status, dates, other labels or saved matches.
 
 ## Reading date
 
