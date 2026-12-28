@@ -1,3 +1,4 @@
+import { portableProse } from './manuscript-prose';
 import { identifiableNodeNames, normalizeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -20,14 +21,9 @@ import { writingActionClass } from '../threads/portable-writing-preview';
 import { hostedImportLimits } from './hosted-import-archive';
 import type { ManuscriptEditorVisit } from './manuscript-editor-visit';
 
-const prose = new Set([
-  'doc', 'paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem',
-  'codeBlock', 'horizontalRule', 'hardBreak', 'ruby', 'text', 'table', 'tableRow', 'tableCell', 'tableHeader',
-]);
-
 /** Block identities and reference targets belong to the source, even for a copy from this document. */
 function freshBlock(node: DocumentNode): DocumentNode {
-  if (!prose.has(node.type) || node.marks?.some((mark) => mark.type === 'link')) throw new TypeError('reference');
+  if (!portableProse(node)) throw new TypeError('reference');
   return {
     ...node,
     ...(identifiableNodeNames.has(node.type) ? { attrs: { ...node.attrs, id: crypto.randomUUID() } } : {}),
@@ -41,7 +37,9 @@ function readBody(source: string): DocumentSnapshot | null {
     const { body, nodes, repairs, text } = admitWriting(source, 'json');
     if (nodes > hostedImportLimits.documentNodes || Object.values(repairs).some(Boolean) || !text.trim()) return null;
     const copy = normalizeDocument({ ...body, doc: freshBlock(body.doc) });
-    return new TextEncoder().encode(JSON.stringify(copy)).byteLength <= portableWritingLimits.snapshotBytes ? copy : null;
+    return new TextEncoder().encode(JSON.stringify(copy)).byteLength <= portableWritingLimits.snapshotBytes
+      ? copy
+      : null;
   } catch {
     return null;
   }
@@ -90,27 +88,28 @@ export function ManuscriptPaste({
           <DialogTitle>{label}</DialogTitle>
           <DialogDescription>{m.arc_author_paste_help({ title: state.saved.title }, options)}</DialogDescription>
         </DialogHeader>
-        {open && (preview ? (
-          <div
-            role="region"
-            aria-label={m.thread_portable_preview({}, options)}
-            tabIndex={-1}
-            ref={review}
-            className="max-h-[50dvh] min-w-0 overflow-auto rounded-lg bg-muted/40 p-3"
-          >
-            <DocumentBody document={preview} locale={locale} />
-          </div>
-        ) : (
-          <Textarea
-            ref={input}
-            autoComplete="off"
-            spellCheck={false}
-            aria-label={m.thread_portable_format_json({}, options)}
-            aria-invalid={preview === null}
-            className="max-h-60 min-h-32 min-w-0 font-mono"
-            onChange={() => setPreview(undefined)}
-          />
-        ))}
+        {open &&
+          (preview ? (
+            <div
+              role="region"
+              aria-label={m.thread_portable_preview({}, options)}
+              tabIndex={-1}
+              ref={review}
+              className="max-h-[50dvh] min-w-0 overflow-auto rounded-lg bg-muted/40 p-3"
+            >
+              <DocumentBody document={preview} locale={locale} />
+            </div>
+          ) : (
+            <Textarea
+              ref={input}
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={m.thread_portable_format_json({}, options)}
+              aria-invalid={preview === null}
+              className="max-h-60 min-h-32 min-w-0 font-mono"
+              onChange={() => setPreview(undefined)}
+            />
+          ))}
         {preview === null ? <p role="alert">{m.arc_author_paste_invalid({}, options)}</p> : null}
         <DialogFooter>
           <DialogClose render={<Button type="button" variant="outline" className={writingActionClass} />}>

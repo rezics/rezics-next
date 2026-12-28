@@ -220,6 +220,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   }
 
   if (manyPlaced) {
+    // Reopening the same saved revision on another device must reproduce its canonical digest.
+    let block = 3000;
     await save(id(73), {
       title: chapter.title,
       body: fromPlainText(
@@ -232,6 +234,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
           'She nodded. Across the water, one by one, the windows of the waiting room came alight.',
         ].join('\n'),
         'blocks',
+        scenario === 'placed' ? () => id(++block) : undefined,
       ),
       licence: 'LicenseRef-rezics-terms',
       subjectIds: [],
