@@ -4,7 +4,7 @@ import { useRouter } from '@tanstack/react-router';
 import { ArrowRight, ListFilter, LockKeyhole, X } from 'lucide-react';
 import { useRef } from 'react';
 import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
-import { planCopy } from '../library/collections/plan/copy';
+import { planCopy } from '../library/reading-plan';
 import { tableFileActions } from '../knowledge/table/file-actions';
 import { listImportFormats } from '../library/personal-list-import/formats';
 import { m } from '../paraglide/messages.js';

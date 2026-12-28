@@ -27,7 +27,7 @@ import {
   ListOrdered,
 } from 'lucide-react';
 import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
-import { planCopy } from '../library/collections/plan/copy';
+import { planCopy } from '../library/reading-plan';
 import { storyTerms } from './story-terms';
 import { tableFileActions } from '../knowledge/table/file-actions';
 import { m } from '../paraglide/messages.js';
