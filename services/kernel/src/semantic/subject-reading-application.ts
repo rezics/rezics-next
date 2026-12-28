@@ -114,7 +114,7 @@ import {
   readsPrivateStatements,
   refreshStatementReaderAuthorization,
   statementAudience,
-} from './statement-disclosure.ts';
+} from './statement-reader.ts';
 import {
   currentRelationFacts,
   currentRelationKey,

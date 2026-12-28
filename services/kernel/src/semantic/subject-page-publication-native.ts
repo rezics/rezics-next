@@ -7,7 +7,7 @@ import { routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { isRelationProperty, type FactRow } from './item.ts';
 import { globalSlotViews, slotView } from './slots.ts';
-import { withPublicStatementReader } from './statement-disclosure.ts';
+import { withPublicStatementReader } from './statement-reader.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { candidateSources, sourceTuple, fenceKey } from './fences.ts';
 import { readSubjectPageLabels } from './subject-page-publication-labels.ts';

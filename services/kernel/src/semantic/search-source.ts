@@ -44,7 +44,7 @@ import { nativeSourceQuery, preparedStatementClient } from '../database/native-s
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 import { subjectReadEligibility } from './eligibility.ts';
-import { withPublicStatementReader } from './statement-disclosure.ts';
+import { withPublicStatementReader } from './statement-reader.ts';
 import { withIdentitySourceSupportJob } from './identity-source-support-scope.ts';
 import { readIdentitySupportMappingsInSnapshot } from './identity-adapters/identity-epoch-read.ts';
 import { verifyCompletedPublicFilterProjectionInSnapshot } from './public-filter-projection.ts';

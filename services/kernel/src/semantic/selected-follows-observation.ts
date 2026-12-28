@@ -17,7 +17,7 @@ import compactCount from './selected-follows-compact-count.sql';
 import readRegisteredContexts from './selected-follows-registered-contexts.sql';
 import readSlotKeys from './selected-follows-slot-keys.sql';
 import { effectiveSlotFacts } from './slots.ts';
-import { withPublicStatementReader } from './statement-disclosure.ts';
+import { withPublicStatementReader } from './statement-reader.ts';
 
 const FOLLOWS = 'wdt:P155';
 const MAX_SLOTS = 16;

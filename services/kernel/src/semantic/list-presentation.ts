@@ -66,7 +66,7 @@ import { isRelationProperty, type FactRow } from './item.ts';
 import { BOOK_TOPIC_SAMPLE_SIZE, disclosedBookLink } from './book-topics.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
 import { effectiveGlobalSlotFactsBatch, readListPagePacket, type ListPageHeads } from './slots.ts';
-import { withPublicStatementReader } from './statement-disclosure.ts';
+import { withPublicStatementReader } from './statement-reader.ts';
 import { readLabels } from './subject.ts';
 import { currentReadSnapshot } from './read.ts';
 import { currentBookSummaryListOpening } from './book-summary-list-opening.ts';
