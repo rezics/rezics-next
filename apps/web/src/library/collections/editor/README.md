@@ -176,14 +176,23 @@ clearance. See [the shell clearance contract](../../../shell/README.md#phone-nav
 
 ## Collection publication
 
-The publication page offers the mounted whole-query command alongside explicit selection. Whole-query
-publication retains the original revision, visibility and request key in owner/Collection-scoped tab storage before
-dispatch. An accepted episode is recovered through its owner-private status endpoint; returning to the page never
-starts another command automatically. Only native `complete` status supplies the completed generation. The 25-second
-visible response deadline does not cancel the native operation. The page uses the installed `$publish.post` and
-`collectionPublications({ id }).get` bindings and consumes their responses into plain server-function values.
-Private facts and query populations are never stored in recovery. A terminal response clears the retained request.
-Mode selection has distinct action labels, and completion/return links retain the current locale.
+**Publish the whole Collection** covers all eligible matches, including later pages. **Choose items**
+reviews the current page. Before sending, switching modes or changing the revision or audience clears
+confirmation. After dispatch, both views show the same attempt to publish the whole Collection,
+including its original revision and audience. Switching views or reloading the source sends no publication request.
+
+The attempt stays in memory for this owner and page address. Before dispatch, Web also tries to
+retain the revision, visibility, Collection ID and request key in owner/Collection-scoped tab storage. Private
+facts, matches and credentials stay out of storage. If recovery is unavailable, keep the page open. Leaving
+the route, including navigation to another results page, can lose a memory-only attempt. A storage warning
+says nothing about whether a request reached the server.
+
+After a lost reply, **Retry the same publication** reuses the exact request. An accepted ID changes the
+action to **Read publication status** through the owner-private endpoint. Returning never starts a command
+automatically. Only native `complete` supplies the completed generation. A terminal result clears the saved
+request when storage permits. The 25-second response deadline does not cancel native work. Web uses
+`$publish.post` and `collectionPublications({ id }).get` and returns plain server-function values.
+Return links keep the current locale. See the [interrupted publication study](../../../../../../docs/research/product-visits/publishhold.md).
 
 ### Selected publication
 
