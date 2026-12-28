@@ -148,7 +148,19 @@ the beginning of the selected list. **All** includes both read states. **Starred
 save order. The other lists keep oldest first. Changing filters reruns the applied
 phrase. A draft never selects rows. [Why search here?](research/product-visits/feedsearch.md)
 
-The [Web read](../apps/web/src/feeds/social.ts) accepts up to 96 UTF-16 units in the
+[Search options](../apps/web/src/feeds/issue-find.tsx) can narrow either search to
+one subscription by account ID. Recheck the full directory for the picker, then
+scope the native scan or local star lookup **before** paging. For one author,
+a move reads at most three pages of five posts or checks five saved references
+against one recent page and at most five exact reads. [Why scope first?](research/product-visits/issuefind.md)
+
+**Title words in any order** keeps the query in the browser. Require each
+whitespace-separated fragment anywhere in the admitted display title after NFC
+normalization and lowercasing. Keep misses for cursor and identity checks.
+When a writer repeats a title on the same displayed date, distinguish the rows
+and actions on that page with short thread references. Use full IDs for marks.
+
+The default [Web read](../apps/web/src/feeds/social.ts) accepts up to 96 UTF-16 units in the
 existing private POST. No phrase reaches the author service. Match a literal substring
 in the original title or [visible opening prose](../apps/web/src/features/pages/document-excerpt.ts)
 after the ordinary account, discussion and first post checks. Use NFC, collapsed
@@ -169,8 +181,9 @@ Keep the submitted phrase, selection and one prior queue position in the same
 in-memory return as the result page. Each position has its own bounded trail.
 Back rechecks the selected page. A missing author leaves a gap. A changed
 subscription list invalidates the position. **Back to queue** leaves search and
-reopens the original position. Refresh restarts the selected list. Never persist
-the phrase, matches or excerpts with the marks.
+reopens the original position. Queue refresh restarts results while keeping that
+return position. Reconnect to recheck a paused read. Never persist the query,
+matches or excerpts with the marks.
 
 ### Cost of catching up
 
