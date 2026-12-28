@@ -716,3 +716,83 @@ All fourteen replies are in. Only the seventh master has changed. After a new re
 revise just the booklet credit. Reopen the table and identify which confirmation is now stale.
 Read the actual reply before sending anything. Stop on a missed correction or if two
 filled cells and [EXACT](https://support.google.com/docs/answer/3094073) in the usual sheet work as well.
+
+## Carry a decision into a new release or visit
+
+### Recheck one of two identical terms after a translation update
+
+**Direct.** [零协会's volunteers](https://www.zeroasso.top/docs/community/workflow-translation/)
+reconsider names between announcement and release. Their [ParaTranz guide](https://www.zeroasso.top/docs/translate/Par/)
+shows a Korean term matching the wrong name. A [player](https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany/issues/508)
+asked about retaining an earlier game's translation alongside a later one.
+
+For an existing private list of disputed names, put a stable string ID in Source,
+original text in Title, translation in a text property and your reason in Finding.
+[Compare a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by Source alone. Skip Finding. Reorder two identical originals with different meanings.
+Change one translation, then change its original in the next release. Can you retrieve
+the right reason both times? Keep team decisions in ParaTranz. Stop without stable IDs,
+over 200 entries or if [a spreadsheet](https://note.com/allgames_kari/n/n1fc620810daf)
+catches both as quickly.
+
+### Find the artist behind an unmarked print
+
+**Direct.** An [Anime Expo visitor](https://www.reddit.com/r/animeexpo/comments/1unpc9q/)
+wanted to follow an artist after a one-day visit. An [Anime NYC buyer](https://www.reddit.com/r/AnimeNYC/comments/1f29orw/comment/ln6xzzu/)
+made a guess from two prints and [found a booth photo](https://www.reddit.com/r/AnimeNYC/comments/1f29orw/comment/ln6ysc3/)
+to check it.
+
+At the table in [signed-out Notes](../../products/personal/knowledge.md#try-notes-before-signing-in),
+write a visual detail, the public handle and how you checked it. Choose **Keep in this browser**.
+Wait for **Saved in this browser**. Next week shuffle the cards. Search **This browser** on the same
+trusted profile for two station prints. Who drew the red umbrella? Leave the green one unconfirmed.
+Repeat at the next fair. Stop on a false credit or if
+[captioning permitted photos](https://support.apple.com/en-us/guide/iphone/iph0edb9c18f/ios) is as quick.
+
+### Check whether one actor can voice two recurring roles
+
+**Combine.** [Dubbing director Yova Turnes](https://www.doblajevideojuegos.es/blog/entrevista-a-yova-turnes-director-de-doblajevideojuegos-en-la-revista-fase-extra/)
+describes keeping one actor's roles apart in a scene. [André Rinaldi](https://www.wdnbr.com/2023/06/as-dificuldades-da-direcao-para-dublagem.html)
+reads ahead in manga while waiting for episodes.
+
+Before later scripts arrive, open an indexed source edition with chapter appearances.
+In [Contents → Character trail](../../products/personal/collections.md#follow-one-or-two-characters),
+pick two roles and **Find shared chapters**. Check **Evidence** for both.
+Read the scenes in an authorized copy. A cast list alone cannot resolve this.
+
+Next round compare a pair who exchange lines and another who share a chapter but never meet.
+Check the actual script for changes. Stop if missing appearances hide a meeting or
+[ScreenWeaver's free grid](https://www.screenweaver.ai/es/tools/french-scene-breakdown)
+and ordinary search answer as quickly.
+
+### Find the shot still missing at a place already visited
+
+**Direct.** [A fan returning to Uji](https://tabi-log.blog.jp/archives/32243853.html)
+for retakes identified one shrine in episodes 1 and 9. [Another visitor](https://note.com/cinema__jack/n/n3e9ab01bae75)
+chose stops by favourite episode. With permission, draw a [Post map](../../products/community/boards.md#map-a-scene)
+with separate pins for the fireworks and the walk to the bridge. Link each to its episode.
+With [Search access](../../../apps/web/src/search/header.md#choosing-a-subject), select both readable
+episodes under **Subjects (optional)** on the public opening. Pins alone cannot index the post there.
+
+Signed in, mark only the fireworks **Visited**. Next week in the same browser use
+[Linked subjects](../../products/community/realms.md#find-a-discussion-by-subject)
+to return through episode 9. In the same revision and playthrough
+[hide visited pins](../../../apps/web/src/threads/subject-boards/maps.md#reading).
+Check the remaining shot. Keep [the existing guide](https://kbas.ifdef.jp/burari_eupho2.html)
+if it is as quick. Stop if camera alignment matters.
+
+### Catch last week's link behind the correct podcast title
+
+**Combine.** [A Japanese host](https://listen.style/p/e8dv4kcw/lsgh4gd9) recalls
+address and link errors. [A producer](https://www.reddit.com/r/podcasting/comments/1wu6rv3/podcasters_who_publish_regularly_what_actually/)
+copies links to four or five earlier episodes into a cohost's document.
+Try two language editions. Prepare only approved links in
+[visitor Notes](../../products/personal/knowledge.md#keep-a-file-instead).
+Choose **Keep a copy → REZICS document JSON**. Check each label and address.
+Choose **Include link destinations**.
+
+A signed-in cohost with memo creation access can [inspect that file](../../../apps/web/src/knowledge/memo-import.md)
+before saving. Check the same option again. Ordinary saved memo exports lose those destinations.
+Next week, point the correct English label to last week's recording.
+Keep [Copy as Markdown](https://support.google.com/docs/answer/12014036?hl=en)
+if the extra handoff saves no corrections. Check the actual host separately.

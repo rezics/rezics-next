@@ -28,6 +28,19 @@ neutral entry per sender and a private note. Where forwarding is permitted,
 can group saved messages by their original chat. Use only the invented exercise.
 If this works as well, a reader can benefit without both groups moving.
 
+For a second question, try [one reader's practice of recording first impressions](https://note.com/reikan_shirokuma/n/n4ad331d40432).
+After chapter three, save a neutral code and a guess in your own words in
+[Journal](../../products/personal/knowledge.md#revisit-a-day). After the ending,
+a friend in the other group asks what you thought then. On the original day,
+use **Copy to new memo** on the saved entry if available. Add today's correction
+and save it separately. Compare the two dates. Draft just the early answer
+without sending it. The whole memo is copied, so check for later clues.
+If [Keep Memo](https://help.line.me/line/?contentId=20017696&lang=ja) and
+[search in LINE](https://guide.line.me/ja/communication/talk-search.html)
+recover it as reliably, or readers skip the first note, stop there.
+This check needs no chat import. We have no evidence of repeated demand
+across groups for it.
+
 For small groups already using compatible Apple devices, [Spoilerless](https://apps.apple.com/jp/app/spoilerless-%E8%AA%AD%E6%9B%B8%E4%BC%9A/id6847465031)
 lists one hosted group of up to eight people free, unlimited participation
 and Pro at ¥600 once in Japan. It supports manual titles and chapter-based

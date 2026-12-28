@@ -689,3 +689,23 @@ Try two invented sets of thirteen. Both totals show 40,000 but one group has a b
 Next week fill in 10,000 on the last row. Can the host spot the difference before
 anyone agrees? Ask about feedback separately. Keep the existing sheet if it catches
 both problems as quickly. Stop if someone feels obliged to participate.
+
+## Before sending offers to contributors
+
+### Resolve two offers without losing a willing substitute
+
+**Combine.** [Fox Tales](https://sunaosazine.carrd.co/#archived) allowed one regular
+zine role but let page artists volunteer as merchandise substitutes.
+[Other calls](https://stardustbrocadezine.carrd.co/#three) permit two roles.
+Check the actual call first.
+
+After judging, use fourteen invented application codes in Source. Add Person as text
+and Role and Offer as choices. Filter to Main. In **Totals** check
+[repeated person codes](../../knowledge/research-table.md#find-repeated-text)
+across all roles. Resolve A's writing and illustration offers. Keep B's page
+assignment and merchandise backup.
+
+When someone withdraws, ask B again. [Match a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by application code to change just the two merchandise rows. Matching by person blocks B.
+Stop if B loses the page, identities leak or the original roster with
+[COUNTIFS](https://support.google.com/docs/answer/3256550) works as well.

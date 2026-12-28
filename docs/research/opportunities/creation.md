@@ -329,3 +329,20 @@ Try a 61-character caption even when the whole piece looks short. Add
 a sidebar and check the body again. The editor calls for cutting slightly
 more than the sidebar's length. Confirm page fit in layout. Stay with
 the magazine's template if the author already writes there.
+
+## Keep edited copies on several sites
+
+### Choose which draft to copy after a serial correction
+
+**Combine.** [Taiwanese novelist 筱靖](https://slowlydream.com/writing-publishing-promotion-workflow/)
+copies a clean Google Docs manuscript to KadoKado and uses the vocus version for CxC.
+The author tracks the outlets in Notion.
+
+In an editable private notebook save the master and the vocus text separately.
+For KadoKado and vocus [cite the clean revision](../../knowledge/research-table.md#check-the-source-of-a-finding).
+For CxC cite the vocus revision. Correct a typo in the master. Pause and
+[check all three references](../../knowledge/research-table.md#review-sources-across-records).
+The note for CxC can still be current while the intermediate copy contains the error.
+Correct vocus, keep its own footer and check again. Verify each destination manually.
+Try a second instalment. Keep Notion and [named Docs versions](https://support.google.com/docs/answer/190843)
+if equally quick. Stop on a wrong copy.
