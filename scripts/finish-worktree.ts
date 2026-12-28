@@ -92,9 +92,13 @@ function git(cwd: string, ...args: string[]): string {
 function reportMigrationChanges(root: string, tip: string, changes: [string, string][]) {
   const selector = 'services/platform/db/shared.txt';
   const stores = new Set<string>();
+  const dumps = new Set<string>();
   const edited: string[] = [];
   let shared: Set<string> | undefined;
   for (const [status, file] of changes) {
+    // Main owns its expected dumps even when Platform shares the migration.
+    if (file === 'services/auth/db/schema.sql') dumps.add('Auth');
+    if (/^services\/kernel\/db\/(?:(?!migrations\/)[a-z][a-z0-9_]*\/)?schema\.sql$/.test(file)) dumps.add('Main');
     if (file === selector) stores.add('Platform');
     const match = /^services\/(kernel|platform|auth)\/db\/((?:[^/]+\/)*migrations\/(\d+)_[^/]+\.sql)$/.exec(file);
     if (!match) continue;
@@ -105,14 +109,21 @@ function reportMigrationChanges(root: string, tip: string, changes: [string, str
       if (shared.has(match[2]!)) stores.add('Platform');
     } else stores.add(match[1] === 'auth' ? 'Auth' : 'Platform');
   }
-  if (!stores.size) return;
-  const detail = edited.length
-    ? ` ${edited.length} edited in place (${edited.slice(0, 6).join(', ')}${edited.length > 6 ? ', …' : ''}).`
-    : '';
-  console.warn(
-    `Review ${[...stores].sort().join(', ')} migration inputs at ${tip}.${detail} ` +
-      'Compare bun services/kernel/scripts/migration-versions.ts against the installation record before reusing data.',
-  );
+  const advice: string[] = [];
+  if (stores.size) {
+    const detail = edited.length
+      ? ` ${edited.length} edited in place (${edited.slice(0, 6).join(', ')}${edited.length > 6 ? ', …' : ''}).`
+      : '';
+    advice.push(
+      `Review ${[...stores].sort().join(', ')} migration inputs at ${tip}.${detail} ` +
+        'Compare bun services/kernel/scripts/migration-versions.ts against the installation record before reusing data.',
+    );
+  }
+  if (dumps.size) {
+    const revision = stores.size ? '' : ` at ${tip}`;
+    advice.push(`Recheck ${[...dumps].sort().join(' and ')} schema.sql changes${revision} against captured dumps.`);
+  }
+  if (advice.length) console.warn(advice.join(' '));
 }
 
 /** Inspect only changed guides and their aggregate scopes at the published revision. */

@@ -13,9 +13,9 @@ For generic prepared commands run the offline preflight.
 bun services/kernel/scripts/migration-versions.ts
 ```
 
-Record each store's SQL input digest with the installation revision. Shared SQL affects Main and Platform.
-After a publication notice, compare the affected inputs before reusing data. A matching version can hide
-an edited baseline. Digests alone cannot verify a running schema.
+Record SQL digests by store and installation revision. Shared SQL affects Main and Platform.
+Compare inputs before reuse. Versions can hide baseline edits. Digests cannot verify a live schema.
+Check changed `schema.sql` expectations against captured dumps.
 
 For route action or security changes follow
 [`community-bootstrap.test.ts`](../../../services/kernel/test/composition/community-bootstrap.test.ts).

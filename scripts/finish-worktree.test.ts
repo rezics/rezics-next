@@ -131,12 +131,20 @@ test('a moved story identifies the still-cited path at publication without chang
   f.commit(f.work, inventory, `| ${old}#Guest |\n| ${edited}#Guest |\n| ${edited}#Member |`);
   const shared = 'access/migrations/20261025100000_shared.sql';
   const sql = 'services/kernel/db/' + shared;
+  const mainDump = 'services/kernel/db/access/schema.sql';
+  const authDump = 'services/auth/db/schema.sql';
   mkdirSync(join(f.work, 'services/kernel/db/access/migrations'), { recursive: true });
   mkdirSync(join(f.work, 'services/platform/db'), { recursive: true });
   f.commit(f.work, 'services/platform/db/shared.txt', shared);
+  writeFileSync(join(f.work, mainDump), '-- access schema');
+  git(f.work, 'add', mainDump);
   f.commit(f.work, sql, '-- migrate:up\nselect 1;');
   git(f.work, 'push', 'origin', 'HEAD:dev');
   f.commit(f.work, edited, shelf(2));
+  git(f.work, 'rm', mainDump);
+  mkdirSync(join(f.work, 'services/auth/db'), { recursive: true });
+  writeFileSync(join(f.work, authDump), '-- auth schema');
+  git(f.work, 'add', authDump);
   f.commit(f.work, sql, '-- migrate:up\nselect 2;');
   git(f.work, 'mv', old, 'apps/web/src/current.stories.tsx');
   git(f.work, 'rm', retired);
@@ -162,6 +170,9 @@ test('a moved story identifies the still-cited path at publication without chang
   expect(result.message).not.toContain(inventory + ':2');
   expect(result.message).toContain(
     `Review Main, Platform migration inputs at ${tip}. 1 edited in place (20261025100000).`,
+  );
+  expect(result.message).toContain(
+    'before reusing data. Recheck Auth and Main schema.sql changes against captured dumps.',
   );
   expect(result.message).toContain('removed ' + retired + ' — still listed in web.publicEntries');
   expect(result.message).toContain(old);
