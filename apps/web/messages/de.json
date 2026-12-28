@@ -3698,6 +3698,7 @@
   "conversation_lookup_empty": "Keine passenden sichtbaren Nachrichten in diesem Entwurf.",
   "conversation_lookup_scope": "Wähle bis zu drei Entwürfe auf dieser Seite. Die Suche lädt nur diese Entwürfe und prüft den sichtbaren Text in allen Zweigen.",
   "conversation_lookup_title": "In Nachrichten suchen",
+  "conversation_lookup_updated": "Dieser Entwurf hat sich geändert. Die Suche hat die aktualisierte Fassung berücksichtigt.",
   "conversation_manual": "Selbst erstellen",
   "conversation_message": "Nachricht",
   "conversation_missing": "Dieses Gespräch oder diese Version ist nicht mehr verfügbar.",

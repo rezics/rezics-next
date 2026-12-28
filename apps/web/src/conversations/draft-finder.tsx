@@ -1,6 +1,5 @@
 import { archiveOccurrences, findArchiveTurns } from '@rezics/conversation-export';
 import type { ConversationDraft, ConversationSummary } from '@rezics/document/conversation';
-import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -26,11 +25,13 @@ export function DraftFinder({
   items,
   accountId,
   lookup,
+  peers,
   remember,
 }: {
   items: ConversationSummary[];
   accountId: string;
   lookup: DraftLookup;
+  peers: Map<string, readonly string[]>;
   remember: (next: DraftLookup | undefined) => void;
 }) {
   const navigate = useNavigate();
@@ -43,11 +44,6 @@ export function DraftFinder({
   const active = submitted && submitted === owner;
   const area = useRef<HTMLDivElement>(null);
   const selected = items.filter((item) => lookup.ids.includes(item.id));
-  const peers = identityPeers(
-    items,
-    (item) => item.id,
-    (item) => [item.title, item.messageCount],
-  );
   useLayoutEffect(() => {
     const target = area.current?.querySelector<HTMLElement>(active ? 'h3' : 'input[type=search]');
     target?.focus({ preventScroll: true });
@@ -82,14 +78,21 @@ export function DraftFinder({
           {selected.map((item) => (
             <section key={item.id} className="grid min-w-0 gap-2 border-t py-3">
               <header className={row + ' justify-between'}>
-                <h4 className="min-w-0 font-semibold">
+                <h4 className="min-w-0 flex-1 font-semibold">
+                  <span className="text-muted-foreground">#{items.indexOf(item) + 1} · </span>
                   <bdi>{item.title}</bdi>
                 </h4>
                 {identifier(item)}
               </header>
               <Read load={(signal) => readDraft({ data: { accountId, id: item.id }, signal })}>
                 {(draft) => (
-                  <DraftMatches draft={draft} phrase={lookup.phrase} previous={lookup.destination} open={open} />
+                  <DraftMatches
+                    summary={item}
+                    draft={draft}
+                    phrase={lookup.phrase}
+                    previous={lookup.destination}
+                    open={open}
+                  />
                 )}
               </Read>
             </section>
@@ -160,11 +163,13 @@ export function DraftFinder({
 }
 
 function DraftMatches({
+  summary,
   draft,
   phrase,
   previous,
   open,
 }: {
+  summary: ConversationSummary;
   draft: ConversationDraft;
   phrase: string;
   previous: Destination | undefined;
@@ -189,12 +194,18 @@ function DraftMatches({
   const [occurrence, step] = useState(() =>
     prior?.passage && matches ? Math.max(0, matches.offsets.indexOf(prior.passage.start)) : 0,
   );
-  const changed = returning && !prior;
+  const changed = (summary.revisionId !== revisionId || (returning && !prior)) && (
+    <p role="status" className={help}>
+      {m.conversation_lookup_updated()}{' '}
+      {summary.title !== conversation.title && <bdi className="block font-medium">{conversation.title}</bdi>}
+    </p>
+  );
   if (!message || !matches || turn === undefined)
     return (
-      <p role="status">
-        {changed && m.conversation_lookup_changed()} {m.conversation_lookup_empty()}
-      </p>
+      <>
+        {changed}
+        <p role="status">{m.conversation_lookup_empty()}</p>
+      </>
     );
   const { offsets, length, text } = matches;
   const passage = { start: offsets[occurrence]!, length };
@@ -203,7 +214,7 @@ function DraftMatches({
   const parent = message.parentId && messages.findIndex((item) => item.id === message.parentId);
   return (
     <>
-      {changed && <p role="status">{m.conversation_lookup_changed()}</p>}
+      {changed}
       <div className="grid min-w-0 gap-2" aria-live="polite">
         <p className={help}>
           {source && (
@@ -272,11 +283,12 @@ function DraftMatches({
         )}
       </div>
       {hits.length > 1 && (
-        <div className={row}>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
           <p className={help}>
             {m.conversation_archive_hits()} · {hits.length}
           </p>
           <CataloguePageNavigation
+            className={hits.length === 2 ? 'min-w-36 flex-1 justify-start' : 'justify-start'}
             page={index + 1}
             pages={hits.length}
             onPageChange={(n) => {

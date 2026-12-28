@@ -158,6 +158,33 @@ The editor keeps the published reader link separate from private changes. **Read
 **Copy link** use the public ID and published revision. **Review withdrawal** explains which links
 will stop working. After confirmation the editor reads the remaining private draft again.
 
+### Find an answer in saved drafts
+
+[Choosing between saved copies](research/product-visits/dialoguefind.md) requires
+a different read from local archive search. **Find in messages** works on up to three
+drafts chosen on the current directory page. Changing pages clears the selection.
+The title filter, checkboxes and phrase field issue no requests for bodies. Submitting
+reads each chosen private draft by account and ID. Keep failures separate from empty
+results. A retry reads the affected draft again. If a read returns a newer revision
+than the directory showed, flag the change and show any updated title. Never infer
+coverage of unread drafts.
+
+The [finder](../apps/web/src/conversations/draft-finder.tsx) runs the archive matcher
+over visible message bodies on all branches, excluding spoilers. A literal phrase can
+contain up to 256 UTF-16 code units. Ignore case and collapse whitespace. Each submission reads
+at most three records of 2 MiB and 2,000 turns each. Scan once per draft and page
+matching turns by position. Resolve repeated phrase offsets only within the displayed
+message of each draft. The previous turn follows the parent edge, including when a
+directed reply points elsewhere.
+
+Opening a branch reads one draft again. Require the same ID and revision before using
+the turn and passage offsets. Preserve the draft’s original message numbers. The
+[passage reader](../apps/web/src/conversations/archive-passage.ts) falls back to
+the turn when the displayed passage cannot be located reliably. Returning to the
+directory keeps the search choices and last opened position in the account’s current
+visit. Drop result bodies and require another submission to inspect them. Only the
+draft ID enters the address. The phrase stays out of requests and browser history.
+
 ## Compare replies to one prompt
 
 A reader following a link to reply #44 may have missed both the prompt at #40 and another reply

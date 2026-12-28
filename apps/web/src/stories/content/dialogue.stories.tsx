@@ -114,7 +114,13 @@ function setup(scenario: Scenario) {
           },
           {
             ...exchange.messages[1]!,
-            body: fromPlainText(i === 0 ? 'The east pier closed.' : 'The moon arch was marked on an earlier chart.'),
+            body: fromPlainText(
+              i === 0
+                ? 'The east pier closed.'
+                : i === 2
+                  ? 'The moon arch fell during a storm.'
+                  : 'The moon arch was marked on an earlier chart.',
+            ),
           },
           { ...exchange.messages[2]!, body: fromPlainText('The label has faded.') },
           { ...exchange.messages[3]!, body: fromPlainText('Try the west pier.') },
@@ -124,7 +130,9 @@ function setup(scenario: Scenario) {
             body: fromPlainText(
               i === 0
                 ? 'The stone gate is gone.'
-                : 'The moon arch marks the ferry stop. The second moon arch marks the survey pier.',
+                : i === 2
+                  ? 'The moon arch was rebuilt in 1910.'
+                  : 'The moon arch marks the ferry stop. The second moon arch marks the survey pier.',
             ),
           },
         ],
@@ -164,8 +172,10 @@ function setup(scenario: Scenario) {
     const [, key, command] = url.pathname.slice(path.length).split('/');
     const draft = drafts.find((row) => row.id === key);
     if (request.method === 'GET') {
-      if (scenario === 'find' && key === id(34) && !failedRead) {
+      if (scenario === 'find' && key === id(34) && draft && !failedRead) {
         failedRead = true;
+        draft.revisionId = crypto.randomUUID();
+        draft.conversation.title = 'Restoring the harbour map, storm notes';
         return Response.json({}, { status: 503 });
       }
       if (scenario === 'find' && key === id(35) && draft && previousReads++ === 1) {
