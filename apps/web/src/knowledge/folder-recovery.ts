@@ -116,6 +116,8 @@ export async function recoverFolder(
       const { head } = visit;
       if (
         head.accountId !== expected.viewer ||
+        head.notebookId !== notebookId ||
+        head.documentId !== documentId ||
         head.placement?.structureRevisionId !== structureRevisionId ||
         head.placement.notebookSubjectId !== destination.subjectId
       )
@@ -237,5 +239,16 @@ export async function readFolderOriginal(
     result.destination.title !== recovery.destination.title
   )
     throw new Error();
+  // A deep branch can require many reads. Recheck the audience and structure at the end too.
+  const latest = await folderDestination(record.notebookId, expected);
+  if (
+    !current() ||
+    !latest ||
+    latest.subjectId !== record.subjectId ||
+    latest.structureRevisionId !== result.destination.structureRevisionId ||
+    latest.title !== result.destination.title
+  )
+    throw new Error();
+  if (!latest.unshared) throw new SharedFolder();
   return result.original;
 }
