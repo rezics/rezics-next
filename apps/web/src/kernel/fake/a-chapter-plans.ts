@@ -73,7 +73,7 @@ function create(title: string, plan: Entry[]) {
     members,
   };
 }
-let active: { value?: ReturnType<typeof create> } | undefined;
+let active: { value?: ReturnType<typeof create>; removeOnSave?: boolean } | undefined;
 
 export function prepareChapterPlans(initial = false) {
   const visit = (active = {} as NonNullable<typeof active>);
@@ -100,9 +100,22 @@ export function prepareChapterPlans(initial = false) {
   };
 }
 
-export function prepareSavedPlan() {
+export function prepareSavedPlan(scenario?: 'repeat' | 'removed') {
   const release = prepareNarrativeShowcase();
   const finish = prepareChapterPlans(true);
+  if (scenario && active?.value) {
+    const { members, collection } = active.value;
+    const repeat = members[1]!;
+    const again = (index: number) => ({ ...repeat, id: repeat.id.slice(0, -1) + index });
+    members.push(
+      again(4),
+      { ...again(5), readingChoice: 'done' },
+      { ...again(6), readingChoice: 'skip' },
+      { ...again(7), destination: { state: 'unavailable' } },
+    );
+    collection.memberCount = members.length;
+    active.removeOnSave = scenario === 'removed';
+  }
   return () => {
     finish();
     release();
@@ -180,12 +193,22 @@ export const routes: FakeRoute[] = [
       const {
         readingRevision,
         choice,
+        continueAtMemberId,
         destination: replacement,
       } = (await request.json()) as {
         readingRevision: number;
+        continueAtMemberId?: string;
         choice: ReadingChoice | 'clear' | 'current';
         destination?: ReadingDestination;
       };
+      const target = members.find((row) => row.id === continueAtMemberId);
+      if (target && active.removeOnSave) {
+        active.removeOnSave = false;
+        members.splice(members.indexOf(target), 1);
+        collection.memberCount--;
+        collection.revision++;
+        return { status: 409, code: 'conflict' };
+      }
       if (member && replacement && request.headers.get('if-match') === '"' + collection.revision + '"') {
         const shown = destination({ subjectId: member.subjectId, destination: replacement });
         if (shown.state !== 'available') return { status: 404, code: 'not_found' };
@@ -195,12 +218,21 @@ export const routes: FakeRoute[] = [
       }
       if (
         !member ||
+        (continueAtMemberId !== undefined &&
+          (!target ||
+            target === member ||
+            target.readingChoice ||
+            reading.currentMemberId !== member.id ||
+            choice !== 'done' ||
+            member.destination.state !== 'available' ||
+            target.destination.state !== 'available')) ||
         readingRevision !== reading.revision ||
         request.headers.get('if-match') !== '"' + collection.revision + '"'
       )
         return { status: 409, code: 'conflict' };
       reading.revision++;
-      if (choice === 'current') reading.currentMemberId = member.id;
+      if (target) reading.currentMemberId = target.id;
+      else if (choice === 'current') reading.currentMemberId = member.id;
       else if (reading.currentMemberId === member.id) reading.currentMemberId = null;
       member.readingChoice = choice === 'done' || choice === 'skip' ? choice : undefined;
       return { status: 200, member, reading };

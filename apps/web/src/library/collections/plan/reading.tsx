@@ -1,4 +1,5 @@
 import type { ReadingDestination } from '@rezics/operations/resource';
+import { ContinuePlan, continuationTargets } from './continue';
 import { ChangeEdition } from './change-edition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { BookmarkCheck, Check, SkipForward, X } from 'lucide-react';
@@ -140,13 +141,30 @@ export function PrivateReading({
   const [failure, setFailure] = useState<string>();
   const command = useRef<{ address: string; key: string } | null>(null);
   const active = useRef(false);
+  const summary = useRef<HTMLDivElement>(null);
+  const alert = useRef<HTMLDivElement>(null);
   const reading = page.reading;
   if (!reading || page.visibility !== 'private' || !viewer || !allowed()) return children;
   const current = reading.currentMemberId;
   const point = page.members.find((row) => row.id === current) ?? page.currentStep;
-  async function run(memberId?: string, choice?: Choice | ReadingDestination) {
+  const position = page.members.findIndex((row) => row.id === current);
+  const targets =
+    current &&
+    point?.id === current &&
+    point.subject &&
+    point.destination?.state === 'available' &&
+    !point.destination.originUnavailable &&
+    !page.filteredMembers
+      ? continuationTargets(page.members, current)
+      : null;
+  async function run(memberId?: string, choice?: Choice | ReadingDestination, continueAtMemberId?: string) {
     const csrf = admission.csrf('collection_member.update');
     if (!viewer || !csrf || !reading || active.current || !allowed()) return;
+    if (
+      continueAtMemberId &&
+      (memberId !== current || choice !== 'done' || !targets?.some((row) => row.value === continueAtMemberId))
+    )
+      return;
     active.current = true;
     setBusy(true);
     setFailure(undefined);
@@ -155,13 +173,22 @@ export function PrivateReading({
         const member = page.members.find((item) => item.id === memberId);
         if (typeof choice !== 'string' && (!member?.destination || !member.subject)) return;
         const data = { collectionId: page.id, revision: page.revision, memberId, viewer };
-        const address = JSON.stringify([data, reading.revision, choice]);
+        const address = JSON.stringify([data, reading.revision, choice, continueAtMemberId]);
         if (command.current?.address !== address) command.current = { address, key: crypto.randomUUID() };
         const headers = { 'X-CSRF-Token': csrf };
         const idempotencyKey = command.current.key;
         const result =
           typeof choice === 'string'
-            ? await markStep({ data: { ...data, idempotencyKey, readingRevision: reading.revision, choice }, headers })
+            ? await markStep({
+                data: {
+                  ...data,
+                  idempotencyKey,
+                  readingRevision: reading.revision,
+                  choice,
+                  ...(continueAtMemberId ? { continueAtMemberId } : {}),
+                },
+                headers,
+              })
             : await replaceStep({
                 data: { ...data, idempotencyKey, note: member?.note ?? null, destination: choice },
                 headers,
@@ -183,6 +210,7 @@ export function PrivateReading({
         admission.retained() &&
         (!next?.reading ||
           (typeof choice === 'string' && next.reading.revision <= reading.revision) ||
+          (continueAtMemberId && next.reading.currentMemberId !== continueAtMemberId) ||
           (typeof choice === 'object' && next.revision <= page.revision))
       )
         setFailure(copy.changed);
@@ -190,14 +218,23 @@ export function PrivateReading({
       if (admission.retained()) setFailure(copy.unknown);
     } finally {
       active.current = false;
-      if (admission.retained()) setBusy(false);
+      if (admission.retained()) {
+        setBusy(false);
+        if (continueAtMemberId || !memberId)
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) (alert.current ?? summary.current)?.focus();
+          });
+      }
     }
   }
   return (
     <Plan.Provider value={{ current, viewer, revision: page.revision, busy, change: run }}>
       {current && (
-        <div className="mb-2 flex flex-wrap items-center gap-x-3 border-b pb-2">
-          <span className="text-sm font-medium">{copy.active}</span>
+        <div ref={summary} tabIndex={-1} className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2">
+          <span className="text-sm font-medium">
+            {copy.active}
+            {position >= 0 && <> · {m.library_collection_position_on_page({ position: position + 1 })}</>}
+          </span>
           {point?.destination && point.subject ? (
             <ChapterDestination destination={point.destination} subjectId={point.subjectId ?? point.subject.id} />
           ) : (
@@ -213,10 +250,18 @@ export function PrivateReading({
           >
             {m.library_progress_address_clear()}
           </Button>
+          {targets && (!failure || failure === copy.unknown) && (
+            <ContinuePlan
+              key={JSON.stringify([viewer, page.id, page.revision, reading.revision, current, page.cursor, targets])}
+              targets={targets}
+              busy={busy}
+              commit={(id) => run(current, 'done', id)}
+            />
+          )}
         </div>
       )}
       {failure && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+        <div ref={alert} tabIndex={-1} role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           {failure}
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => run()}>
             {m.library_collection_reload()}
