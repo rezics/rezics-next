@@ -122,25 +122,28 @@ or release readiness.
 | [Study cards](../apps/web/src/library/continue/study.md#choose-cards) | Choose questions across releases. [Hold a question](research/product-visits/studydefer.md) for this visit without grading it. Enable the [review log](../apps/web/src/library/continue/study.md#review-log), grade due cards and practice misses from the last seven days | Practice keeps due dates. This browser keeps the last 256 grades. [Deck transfers](../apps/web/src/library/continue/study.md#transfer-cards) carry counts and schedules for the same account. Answers need source access |
 | [Team knowledge](knowledge/access.md#before-the-notebook-owner-leaves) | If another editor saves first, [choose edits](research/product-visits/parallelnotes.md) to titles or existing plain paragraphs. Before leaving, give one approved manual to a direct editor to update and reopen in their notebook | Both accounts need access in this test-only pilot. Comparison needs permission. Reconcile moves by hand. Copies omit child pages, history and grants |
 
-In signed-in Notes, [filter by task status](research/product-visits/checklist.md) with
-an exact [tag](products/personal/knowledge.md#find-a-thought-again), pin, phrase or
-dates. An unchecked child counts even under a checked parent. Literal Markdown stays text.
+In signed-in Notes, [filter by task status](research/product-visits/checklist.md), exact
+[tag](products/personal/knowledge.md#find-a-thought-again), pin, phrase and dates.
+Unchecked children count under checked parents. Literal Markdown stays text.
 
-[Pause a memo](products/personal/knowledge.md#check-another-memo-while-writing)
-and **Switch drafts** to edit another. Save both before leaving or reloading.
-For a lost reply, [keep the text](products/personal/knowledge.md#keep-a-copy-when-a-memo-wont-save)
+[Pause one draft](products/personal/knowledge.md#check-another-memo-while-writing).
+**Switch drafts**. Save both before leaving or reloading. For a lost reply,
+[keep the text](products/personal/knowledge.md#keep-a-copy-when-a-memo-wont-save)
 and retry that save.
 
-Keep entries separate with a [Browser backup](../apps/web/src/knowledge/memo-import.md#keep-browser-notes-separate)
-or [export up to 100 memos](products/personal/knowledge.md#move-selected-writing)
-as Notes JSON, ten per file at most. Plain text imports one memo per file.
+[Link to another saved memo](research/product-visits/memolinks.md) for its
+latest version. Exports omit these links.
+
+[Browser backups](../apps/web/src/knowledge/memo-import.md#keep-browser-notes-separate)
+keep memos separate. [Export up to 100 memos](products/personal/knowledge.md#move-selected-writing)
+as Notes JSON, up to ten each. Text imports one memo per file.
 [Resume](../apps/web/src/knowledge/memo-import.md#leave-and-resume-later) with the
 source and latest private progress file.
 
-In an [unshared notebook you own](knowledge/access.md#check-whether-a-notebook-is-shared),
-[start with a saved memo](research/product-visits/passmemo.md).
-[Append reviewed passages](research/product-visits/assemble.md) before the first save. Undo removes the
-last addition. **Back to saved memo** opens the original.
+In [your unshared notebook](knowledge/access.md#check-whether-a-notebook-is-shared),
+[start from a memo](research/product-visits/passmemo.md).
+[Append reviewed passages](research/product-visits/assemble.md) before the first save.
+Undo removes the last addition. **Back to saved memo** opens the original.
 
 In that notebook, [find saved text](knowledge/outline.md#find-text-in-saved-pages),
 [move a task](editor.md#move-one-step-in-a-notebook-page) or

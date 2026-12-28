@@ -12,6 +12,7 @@ import { compareTagKeys, matchesChecklist, memoCapturedAt, memoInstant, type Mem
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { knowledgeCreateAccount, knowledgeCreateSubject } from './knowledge-create-entry';
+import { MemoRelations, relationChange } from './knowledge-memo-relations';
 import { isRecord } from './languages';
 
 const path = new RegExp(
@@ -21,6 +22,7 @@ const headers = { 'cache-control': 'private, no-store' };
 const unavailable = { status: 503, code: 'service_unavailable', headers };
 const missing = { status: 404, code: 'not_found', headers };
 const invalid = { status: 400, code: 'invalid_request', headers };
+const stale = { status: 412, code: 'precondition_failed', headers };
 const examples = [
   'Why does the pilot draw a box instead of a sheep?',
   'Look up the first French edition and compare the illustrations.',
@@ -164,8 +166,57 @@ function surveyMemos() {
     capture(survey('South bank', false), 131, 'Estuary', true),
   ];
 }
+const northSurvey = '0192f3a0-6c1e-7b2a-9d4e-000000000302';
+const southSurvey = '0192f3a0-6c1e-7b2a-9d4e-000000000301';
+
+function nestSurvey(memoId: string, corrected = false) {
+  const north = memoId === northSurvey;
+  const place = north ? 'North bank' : 'South bank';
+  const location = north ? 'by the old ferry steps' : 'beside the willow';
+  const result = `${place}: ${corrected ? 'two' : 'three'} occupied nests ${location}.`;
+  return fromPlainText(
+    [
+      'Weekend survey',
+      'We walked the river before the first ferry arrived. The water was low enough to see the bottom step.',
+      'Robin drew a circle for each nest on the map. We watched from the path until the adults came back.',
+      corrected ? result + ' Robin checked again.' : result,
+    ].join('\n'),
+  );
+}
+
+function relationMemos(relations: MemoRelations) {
+  const capture = (text: string, day: number) =>
+    entry(version(fromPlainText(text), [], new Date(Date.UTC(2026, 11, day, 8)).toISOString()));
+  const correction = capture(
+    "Reader's correction\nThe south bank report counted an empty nest. Only two nests were occupied.",
+    27,
+  );
+  const reports = [northSurvey, southSurvey].map((memoId) => ({
+    ...entry(version(nestSurvey(memoId), [], '2026-12-26T08:00:00.000Z')),
+    memoId,
+    tags: ['Nests'],
+  }));
+  const index = capture('Archive index\nField sketches and letters from the river team.', 25);
+  const reply = capture("Ranger's reply\nThe original drawings are in the boathouse.", 24);
+  const sketch = capture('Retired field sketch\nThe willow used to stand on an island.', 23);
+  const now = Date.now();
+  sketch.deletedAt = new Date(now).toISOString();
+  relations.add(index.memoId, sketch.memoId);
+  relations.add(reply.memoId, index.memoId);
+  const drafts = Array.from({ length: 20 }, (_, i) => {
+    const draft = capture('Field sketch ' + (20 - i) + ' · Working notes for the archive.', 22 - i);
+    draft.deletedAt = new Date(now - (i + 1) * 1000).toISOString();
+    relations.add(draft.memoId, index.memoId);
+    return draft;
+  });
+  return [correction, ...reports, index, reply, sketch, ...drafts];
+}
+
 type Scenario =
   | 'checklists'
+  | 'relations'
+  | 'relation-retry'
+  | 'relation-changed'
   | 'passage'
   | 'pause'
   | 'tag-batch'
@@ -304,6 +355,9 @@ function setup(mode: Scenario) {
     }
   }
   const interruptions = new Map<string, 'change' | 'reject' | 'lost'>();
+  const relations = new MemoRelations();
+  if (mode === 'relations' || mode === 'relation-retry' || mode === 'relation-changed')
+    items.splice(0, items.length, ...relationMemos(relations));
   if (mode === 'checklists') items.splice(0, items.length, ...surveyMemos());
   if (mode === 'tag-batch') {
     items.length = 0;
@@ -351,6 +405,9 @@ function setup(mode: Scenario) {
   }
   return {
     items,
+    relations,
+    loseRelationReply: mode === 'relation-retry',
+    changeSurvey: mode === 'relation-changed',
     passage:
       mode === 'passage'
         ? new Map([
@@ -411,7 +468,10 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   const id = match?.[1];
   const action = match?.[2];
   const item = visit.items.find((memo) => memo.memoId === id);
-  const query = new URL(request.url).searchParams;
+  const url = new URL(request.url);
+  const query = url.searchParams;
+  const search = url.pathname.endsWith(':search');
+  if (search && request.method !== 'POST') return invalid;
   if (request.method === 'GET') {
     if (!id) {
       if (visit.failedPage) {
@@ -476,7 +536,17 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   const key = request.headers.get('idempotency-key');
   const input: unknown = await request.json();
   if (!isRecord(input) || active !== visit) return invalid;
-  if (request.url.endsWith(':search')) {
+  if (input.relations !== undefined) {
+    if (!search) return invalid;
+    const result = visit.relations.search(input, (memoId) => {
+      const peer = visit.items.find((memo) => memo.memoId === memoId);
+      return peer && !peer.deletedAt ? row(peer) : null;
+    });
+    return { ...result, headers };
+  }
+  const relation = input.relation === undefined || !id ? undefined : relationChange(input, id);
+  if (input.relation !== undefined && (!relation || request.method !== 'PUT' || action)) return invalid;
+  if (search) {
     if (isRecord(input.tagLookup)) {
       const { prefix, after } = input.tagLookup;
       if (typeof prefix !== 'string' || (after !== undefined && typeof after !== 'string')) return invalid;
@@ -568,7 +638,8 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     visit.refuse = false;
     return invalid;
   }
-  const content = JSON.stringify([request.url, request.method, input]);
+  const change = relation ? { expectedVersionId: input.expectedVersionId, relation } : input;
+  const content = JSON.stringify([request.url, request.method, change]);
   const prior = visit.commands.get(key);
   if (prior && visit.retryOffline && prior.content === content) {
     visit.retryOffline = false;
@@ -618,10 +689,27 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
       item.revisions.unshift(version(fromPlainText('A new reading from the other device.'), last.subjectIds));
       item.versionId = crypto.randomUUID();
     }
-    if (item.versionId !== input.expectedVersionId) return { status: 412, code: 'precondition_failed', headers };
+    if (item.versionId !== input.expectedVersionId) return stale;
+    if (Boolean(item.deletedAt) !== (action === ':restore')) return missing;
     if (action === ':trash') item.deletedAt = new Date().toISOString();
     else if (action === ':restore') item.deletedAt = null;
-    else {
+    else if (relation) {
+      if ('add' in relation) {
+        const target = visit.items.find((memo) => memo.memoId === relation.add);
+        if (!target || target.deletedAt) return missing;
+        if (visit.changeSurvey && (target.memoId === southSurvey || target.memoId === northSurvey)) {
+          visit.changeSurvey = false;
+          target.revisions.unshift(version(nestSurvey(target.memoId, true), target.revisions[0]!.subjectIds));
+          target.versionId = crypto.randomUUID();
+        }
+        if (target.versionId !== relation.expectedTargetVersionId) return stale;
+        if (!visit.relations.add(item.memoId, target.memoId)) return invalid;
+        if (visit.loseRelationReply) {
+          visit.loseRelationReply = false;
+          visit.lost = true;
+        }
+      } else if (!visit.relations.remove(item.memoId, relation.remove)) return missing;
+    } else {
       const links = [...last.subjectIds];
       if (isRecord(input.link)) {
         if (typeof input.link.add === 'string' && !links.includes(input.link.add)) links.push(input.link.add);

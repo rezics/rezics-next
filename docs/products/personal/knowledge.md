@@ -167,6 +167,24 @@ catalogue link. Check the selected Subject before confirming. If a linked
 Subject becomes unavailable, you can still edit the memo or remove the link.
 Changing a link leaves your Library alone.
 
+### Link a correction to the right survey
+
+1. Save both memos. Open the correction, then **Linked memos** → **Link a memo**.
+   Search by text or use a tag and capture date. Open a candidate to read past
+   the excerpt. If the last line names the north bank, use **Back to memos**
+   and check the second report.
+2. Choose **Link these memos** on the south bank report. Under **From here**,
+   open the result and choose **Open memo**. On the survey, use **Linked memos**
+   → **To here** to find the correction. The link follows the latest saved text.
+3. To undo the link, return to the correction. Under **From here** select the
+   report, choose **Remove link** and confirm. Both memos stay in Notes.
+
+Only you see these links. A trashed memo can leave an **Unavailable reference**
+that you can remove. Restore that memo from **Trash** to follow a retained
+link again. If an incoming page has no visible results, check the next page.
+After a change on another device, review the current wording before linking.
+If the result is unknown, keep the page open and retry the same action.
+
 ### Finish a checklist
 
 On a new line type `/task` and choose **Checklist**. Write the first item
@@ -246,7 +264,7 @@ for a larger selection and preview each part separately. Each file holds
 up to ten memos.
 
 Choose **JSON** to keep memos separate with formatting, dates, IDs, tags
-and pins. Subject links and previous revisions stay out of the file.
+and pins. Subject links, connections between memos and previous revisions stay out of the file.
 Check each download on your device before closing the list. Protect
 the files, including any URLs you typed.
 

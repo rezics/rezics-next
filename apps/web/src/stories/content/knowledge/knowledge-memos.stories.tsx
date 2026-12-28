@@ -93,6 +93,42 @@ export const Checklists: Story = {
   },
   render: screen('checklists'),
 };
+export const Relations: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          "Open Reader's correction. Compare the two Weekend survey reports and link the second, about the willow. Follow the link, return through the incoming reference and unlink it. Archive index has an unavailable sketch and twenty trashed drafts ahead of the ranger's reply. Restore the sketch in Trash to see it again.",
+      },
+    },
+  },
+  render: screen('relations'),
+};
+export const RelationRetry: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          "Link Reader's correction to the south bank report. The first link is saved but its reply is lost. Retry the same action and check both directions for a single reference.",
+      },
+    },
+  },
+  render: screen('relation-retry'),
+};
+export const RelationChanged: Story = {
+  parameters: {
+    ...Recent.parameters,
+    docs: {
+      description: {
+        story:
+          "Link Reader's correction to the second Weekend survey. Another device corrects the nest count before the link can be saved. Read the last paragraph again before deciding whether to link it.",
+      },
+    },
+  },
+  render: screen('relation-changed'),
+};
 export const TagFinder: Story = {
   parameters: {
     docs: {

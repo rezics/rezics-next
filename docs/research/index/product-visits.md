@@ -68,10 +68,12 @@ Add [an uncertain date](../../../ref/web/memo-entry.md) to a phrase and a tag.
 If the list empties, remove just the date. Can you still see both conditions
 and your unfinished sentence?
 
-With the survey tag still selected, [find unfinished tasks](../product-visits/checklist.md).
-Check the parent and leave one child open. Compare **All tasks done** and
-**With any checklist**. Which entries stay? Try literal
-`- [ ]` in a code block.
+Keep the survey tag and [find unfinished tasks](../product-visits/checklist.md).
+Check the parent only. Compare **All tasks done** with **With any checklist**.
+Try `- [ ]` in a code block.
+
+Two memos begin “Weekend survey”. From a correction, [link the south bank](../product-visits/memolinks.md).
+Which memo lists the correction? Edit that report and follow the link again.
 
 [Start a notebook draft](../product-visits/passmemo.md) with the pilot question
 tagged Research. Write your own sentence, then [add another passage](../product-visits/assemble.md)

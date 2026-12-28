@@ -93,6 +93,16 @@ acknowledged command followed by failed readback offers a read retry. An
 uncertain command keeps its original intent and key. Opening an earlier revision
 copies only the text into a clean editor until the writer explicitly saves it.
 
+[Linked memos](memo-relations.tsx) opens one direction of
+[private references](../../../../services/kernel/src/content/knowledge-contract.md#follow-private-memo-references)
+from an active saved memo. Require read and search for browsing. Adding also
+uses the list and revise operations. Preview one current peer without Subject
+lookups. Save edits first, preserve the existing departure guard on open and
+send only the reviewed pair or outgoing link ID. A retry reuses the intent.
+If a version changed, recheck the open memo and require a new peer selection.
+Follow the [two surveys](../../../../docs/research/product-visits/memolinks.md)
+in Relations, Relation Retry and Relation Changed.
+
 [Tag memos](memo-tag-batch.tsx) uses list, read and revise admission.
 Search adds filters and a fresh destination lookup. Keep at most 20
 active summaries in selection order. The open editor keeps its own memo.
