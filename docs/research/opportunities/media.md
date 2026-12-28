@@ -268,3 +268,73 @@ pose on the second sheet. Check the grid again if the artist adds a margin.
 [RPG spriters Studio](https://aceleradox.itch.io/rpg-spriters-studio) already previews this
 rhythm and supports sheets with eight characters. Keep it for packed layouts. Compare
 time to notice a missing pose after a second commission before offering a review service.
+
+## Revisit the exact version or device
+
+### Remember how a subscription game reached the shelf
+
+**Combine.** [A subscriber](https://www.reddit.com/r/PlayStationPlus/comments/1th0m59)
+and [another](https://www.reddit.com/r/PlayStationPlus/comments/1meh0p2) cannot distinguish
+a monthly claim from catalogue access. [PlayStation](https://www.playstation.com/en-gb/ps-plus/games/)
+lists several ways to play. Check the [platform release](../../products/guides/games.md#will-this-version-work)
+and verify the source against the person's own records. Use
+[Collections → Labels · Wish list → Add a label](../../../apps/web/src/library/records.md#private-label-choices-on-a-subject)
+for a private reminder such as Monthly, Catalogue or Unknown.
+
+Try two releases with the same title. Change one label when the subscription changes.
+An [owned digital copy](../../../packages/definitions/catalogue/game.yaml) cannot express a
+temporary claim. Trust the provider about current access. Skip this if a live expiry alert
+or recovery of an unknown acquisition source is essential.
+
+### Check which song opened a particular cut
+
+**Direct.** [One viewer](https://www.reddit.com/r/Supernatural/comments/fkhvmd) heard a
+different opening song. [Another](https://www.reddit.com/r/Supernatural/comments/uhb98q)
+asks about a streaming version. With two documented uses, open **Music used** on the
+[exact episode](../../products/guides/music-and-screen.md#find-the-scene).
+Compare the cut, time and citations. Keep both on a [cue sheet](../../products/guides/music-and-screen.md#revisit-several-scenes)
+of up to six credits. Open the second use again after a page change. Check the current
+credit before taking the text away.
+
+Give a moderator two cues at the same time in different edits. A title or a composition
+alone leaves the recording unresolved. Stay with the episode guide if it has stronger
+evidence. This tool cannot recognize music from a clip.
+
+### Verify who sang on a track from a group album
+
+**Direct.** [MENT Recording's album note](https://mentrecording.jp/snowman/discography/detail.php?id=1021692)
+describes an eight-member lineup with exceptions for two songs and videos.
+Compare track 03 with a neighbouring track. From an identified release, check the
+[recording and position](../../products/guides/music-and-screen.md#check-the-performance).
+Open [the particular contribution](../../../apps/web/src/features/catalogue/recording-reader/view.tsx)
+and inspect the role and evidence. Repeat on another edition of the album.
+
+The group name cannot establish each singer. If the source only names the group, leave
+individual participation unknown. A missing credit alone cannot prove absence.
+
+### Check a short stereo export for identical channels
+
+**Direct.** [A turntable owner](https://forum.audacityteam.org/t/recording-one-channel-only/37399)
+sees stereo yet questions the two traces. [Audacity](https://manual.audacityteam.org/man/invert.html)
+offers a cancellation check. For a quick local check, open
+[Audio player](../../../apps/web/src/features/asset-tools/audio/README.md#compare-channels).
+Read the result for the whole decoded clip. Compare a second export whose last right sample
+changed. Select only the first half. The single difference still counts.
+
+Try silence and then a very quiet matching pair. A mono file has no pair.
+Results describe samples decoded at 48 kHz. They cannot diagnose a cable, intent or audible
+quality. Keep an audio editor for a whole record side, a clip above five minutes or 32 MiB,
+or a difference that needs to be located.
+
+### Recover which records played on a cartridge model
+
+**Direct.** [Collectors rotate cartridges](https://audiokarma.org/forums/threads/who-and-how-do-you-track-stylus-hours.568428/).
+[One listener](https://community.naimaudio.com/t/stylus-wear/37758) counts record sides.
+With readable catalogue entries, save private [Footprints](../../library/footprint.md#finding-a-record-from-usage-footprints)
+with the release as activity and cartridge model as Device. Change models between sides and
+log the sessions separately. Revisit by Device, then add the release. Use both date bounds
+for a period total and keep unknown durations separate from zero.
+
+Compare with [GrooveGauge](https://apps.apple.com/id/app/groovegauge-stylus-care-log/id6813776337).
+Stop if the person needs an automatic timer or separate wear histories for two physical
+cartridges of the same model. A model reference cannot distinguish them.

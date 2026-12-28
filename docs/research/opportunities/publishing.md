@@ -167,3 +167,20 @@ repeat. Print settings can move the break. For regular production compare
 [novelWriter's odd-page setting](https://novelwriter.saga-soft.io/docs/user_interface/formatting.html)
 in [DOCX](../product-visits/pageproof.md). A press needing guaranteed pagination has
 little reason to pay for manual proof checks.
+
+## Sequence an anthology
+
+### Compare two reading orders without changing the manuscript
+
+**Direct.** [One Japanese anthology editor](https://note.com/star_of_bba/n/n6b9c613f7622)
+printed a trial, noticed repetitive stretches and tried another order.
+[Another](https://note.com/karuby77/n/n2e5d0db80eef) kept the first and last pieces fixed.
+For permitted prose in one original Studio Book, use **Export & print** and
+[Selection & order](../../../apps/web/src/studio/manuscript-contract.md#reuse-a-selection).
+Use **Move to…** to alternate two subjects. Save the original selection and the alternative
+as separate files.
+
+Revise a middle chapter, reopen each file and explicitly include the changed occurrence.
+Check its position as well as the first and last transitions. The outline stays intact.
+Reordering removes part headings and preserves original chapter numbers. Keep the
+spreadsheet if that settles the question. Use a typeset proof for illustrated spreads.

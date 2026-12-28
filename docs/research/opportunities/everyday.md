@@ -186,3 +186,19 @@ on a [decision sheet](../../benchmarks.md#decision-sheet), retain citations and 
 one candidate. Try a missing metric and a changed report when the next model arrives.
 A match on one requirement cannot compensate for unknown conditions on another.
 No model execution or procurement recommendation follows. Public availability remains undecided.
+
+## Resume a physical task
+
+### Find the next frame on a partly used film roll
+
+**Direct.** [One photographer](https://www.reddit.com/r/AnalogCommunity/comments/1d5aslc/)
+uses a paper checkbox for each exposure when an adapter leaves the camera without a counter.
+[Another](https://note.com/filmbiyori/n/n7192368e7369) loses track of which cameras still hold film.
+Try [a Notes checklist](../../products/personal/knowledge.md#finish-a-checklist) for a six-frame
+roll. Mark 01 through 03. [Reuse the checklist](../../products/personal/knowledge.md#repeat-a-checklist)
+with a fresh roll code. Check the first frame on the new roll. After a week away, find both
+codes and show that the next unchecked numbers are 04 and 02.
+
+Check the camera yourself. A tick cannot establish that the film advanced. Time the interruption
+against pencil and paper. Prefer [Exif Notes](https://github.com/tommi1hirvonen/ExifNotes)
+when lens, shutter or export metadata matters more.

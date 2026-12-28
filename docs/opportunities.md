@@ -69,6 +69,7 @@ actual payment is observed.
 | Reviewer | In Library, [explain missing yearly totals](research/opportunities/reading.md#explain-missing-books-in-a-yearly-recap) and [keep scores out of group averages](research/opportunities/reading.md#keep-a-private-score-separate-from-a-review). For advance copies, [track deadlines from a permitted spreadsheet](research/opportunities/reading.md#track-advance-review-commitments). |
 | Reader of annotated fiction | In a hosted chapter, [return to the second footnote marker](research/opportunities/reading.md#return-to-the-right-footnote-marker). In Reading appearance, [switch layouts between two languages](research/opportunities/reading.md#alternate-two-reading-layouts-on-one-device) without keeping a list of books. |
 | Reading challenge host | In a Research table, [find repeated authors on a bingo card](research/opportunities/reading.md#check-a-reading-bingo-card) and review exceptions before replacing books. |
+| Serial reader | With advanced search access, [filter long stories by length and topic](research/opportunities/reading.md#find-a-long-serial-without-an-unwanted-theme). Check the edition if the work lacks a chapter count. |
 
 ## Writers and editors
 
@@ -81,6 +82,8 @@ actual payment is observed.
 | Gamebook author | In Studio, [replay choices after a rule change](research/opportunities/creation.md#replay-a-route-after-editing-its-choices) and [translate a scene without changing its destination](research/opportunities/creation.md#translate-a-choice-without-changing-its-destination). |
 | Continuity editor or game master | In Worlds, [inspect conflicting sightings](research/opportunities/creation.md#catch-two-incompatible-sightings-in-a-story-world) or [send players to one map and story time](research/opportunities/creation.md#send-a-game-group-back-to-a-place-at-story-time). A shared view cannot keep later events secret. |
 | Novelist or production editor | In Studio, [adjust the drafting font on one phone](research/opportunities/creation.md#change-the-drafting-font-without-restyling-the-book) or [locate a skipped heading level](research/opportunities/creation.md#fix-a-skipped-heading-in-the-next-chapter) in a collapsed section. |
+| Serial editor | In Studio, [accept two corrections and keep the dialect](research/opportunities/creation.md#apply-only-the-proofreaders-intended-corrections) or [hide a whole serial during judging](research/opportunities/creation.md#hide-a-serial-while-a-competition-is-judging). Test an old link as a guest. |
+| Fiction writer | [Recover a cut scene without losing a newer ending](research/opportunities/creation.md#recover-a-cut-scene-and-keep-a-newer-ending) from version history. |
 
 ## Independent publishing
 
@@ -93,6 +96,7 @@ actual payment is observed.
 | Print or digital production contractor | From a local inventory, [flag oversized stickers](research/opportunities/publishing.md#catch-oversized-stickers-before-handing-over-a-set) or [find the approved TIFF again](research/opportunities/publishing.md#recover-the-approved-tiff-after-a-drive-move) after moving a project. |
 | Press coordinator | In Notes, [revisit promises of publication copies](research/opportunities/publishing.md#remember-which-museum-still-needs-a-publication-copy) as print and online editions appear. |
 | Text editor or proofreader | In a table, [protect added punctuation after correcting the base text](research/opportunities/publishing.md#keep-editorial-punctuation-when-the-base-text-changes). In Studio, [check a right-hand opening after withholding a chapter](research/opportunities/publishing.md#start-a-proof-on-the-right-after-withholding-a-chapter). |
+| Anthology editor | Save two Studio export selections to [compare reading orders](research/opportunities/publishing.md#compare-two-reading-orders-without-changing-the-manuscript) after a middle chapter changes. |
 
 ## Study and evidence
 
@@ -120,6 +124,10 @@ actual payment is observed.
 | Specialist reader | [Read a few authors without following](research/opportunities/communities.md#read-specialists-without-following-them) or [reserve an event for one Home tab](research/opportunities/communities.md#separate-a-tournament-from-everyday-recommendations). Neither controls every feed. |
 | Teaching assistant | In a Realm, [triage duplicate errata by printing](research/opportunities/communities.md#triage-textbook-errata-by-printing). Keep marks and credit in the school's own process. |
 | Fan voter or forum reader | In Rank, [recover a song left off last year's ballot](research/opportunities/communities.md#remember-a-song-left-off-the-last-ballot). In a long discussion, [keep a useful reply and a different place to resume](research/opportunities/communities.md#keep-a-useful-reply-and-a-different-place-to-resume). |
+| Returning member | In Inbox, [follow a selected answer without every reply](research/opportunities/communities.md#hear-about-the-accepted-answer-without-every-reply). At Check-in, [keep two identically named groups apart](research/opportunities/communities.md#keep-two-daily-check-ins-apart). |
+| Local archive | In a Realm, [recover unresolved photo identifications](research/opportunities/communities.md#reopen-an-archives-unanswered-photo-identifications) and preserve the selected version of a reply. |
+| Film society | With private access to Openings, [wait for a particular cut](research/opportunities/communities.md#wait-for-the-right-screening-format) or [check whether two rooms can open together](research/opportunities/communities.md#decide-whether-two-rooms-can-open-together). |
+| Theatre or game team | Publish [optional spoilers on a second guide page](research/opportunities/communities.md#make-theatre-spoilers-an-optional-second-page) or [revise a volunteer recruitment template](research/opportunities/communities.md#recruit-the-next-volunteer-for-a-game-project) without changing last year's post. |
 
 ## Organizations and integrations
 
@@ -130,6 +138,7 @@ actual payment is observed.
 | Integration operator | [Inspect one operation after an upgrade](research/opportunities/operations.md#ask-an-agent-for-one-operation-after-an-upgrade) or [review changed declarations in a script](research/opportunities/operations.md#review-what-a-club-script-now-requests) before recommending it. |
 | Archive volunteers | [Resolve missing band identifiers](research/opportunities/operations.md#resolve-missing-band-links-in-a-discography) or [send a dated source change to an editor](research/opportunities/operations.md#flag-a-source-change-for-the-next-editor) without treating it as a verified correction. |
 | Museum registrar | For a small register, [find two objects marked with the same number](research/opportunities/operations.md#find-two-objects-assigned-the-same-number) across departments. Keep both records. |
+| Catalogue volunteer | [Check a credit and an account separately](research/opportunities/operations.md#follow-the-right-author-after-a-name-change) after an author rename. With private Geo access, [compare evidence for two same-named venues](research/opportunities/operations.md#check-which-place-a-historical-reference-describes). |
 
 ## Media and games
 
@@ -147,6 +156,9 @@ and [Overlay](products/applications/overlay.md) have separate device requirement
 | Software buyer or game producer | [Compare declarations across releases](research/opportunities/media.md#trace-a-licence-change-between-releases) or [recheck credits on a changed package snapshot](research/opportunities/media.md#recheck-game-credits-after-a-patch). Review permissions separately. |
 | Production artist | [Check model paths across ComfyUI workflows](research/opportunities/media.md#check-a-batch-of-comfyui-workflows) on one workstation. A matching filename elsewhere may need attention. |
 | Art producer | In the local model viewer, [check whether a clip moves the joints](research/opportunities/media.md#check-whether-an-animation-moves-the-joints) or just rotates the parent object. In Image, [preview one direction in a walk cycle](research/opportunities/media.md#inspect-one-direction-in-a-revised-walk-cycle) while the earlier revision stays still. |
+| Subscriber | Use private labels to [distinguish monthly claims from a rotating catalogue](research/opportunities/media.md#remember-how-a-subscription-game-reached-the-shelf). Verify current access separately. |
+| Music fan | Use citations to [identify a song in a particular cut](research/opportunities/media.md#check-which-song-opened-a-particular-cut) or [check the singers on just one track](research/opportunities/media.md#verify-who-sang-on-a-track-from-a-group-album). |
+| Record collector | Locally [check for identical channels in a short export](research/opportunities/media.md#check-a-short-stereo-export-for-identical-channels). With Footprints, [recover the records played on a cartridge model](research/opportunities/media.md#recover-which-records-played-on-a-cartridge-model). |
 
 ## Everyday records
 
@@ -159,6 +171,7 @@ and [Overlay](products/applications/overlay.md) have separate device requirement
 | Reader or technical editor | In Scripts, [estimate the time for one article](research/opportunities/everyday.md#estimate-whether-an-article-fits-a-break). In Local Editor, [have an assistant revise a manuscript copy](research/opportunities/everyday.md#ask-an-assistant-to-revise-a-copy-of-one-manuscript) in a limited session. |
 | Cataloguer or bookseller | [Propose a correction for a printing](research/opportunities/everyday.md#correct-the-printing-behind-a-reading-list) or [let a visitor save the exact edition](research/opportunities/everyday.md#let-a-visitor-save-the-exact-edition-from-another-site) from another site. |
 | Model report editor | With access, [compare conditions behind two reports](research/opportunities/everyday.md#compare-two-model-reports-before-repeating-a-headline) and [review releases against several requirements](research/opportunities/everyday.md#shortlist-a-model-release-against-several-requirements). Public access is undecided. |
+| Film photographer | Reuse a Notes checklist to [find the next frame on a partly used roll](research/opportunities/everyday.md#find-the-next-frame-on-a-partly-used-film-roll) without carrying over old checks. |
 
 ## Transfer and recovery
 
@@ -168,6 +181,8 @@ and [Overlay](products/applications/overlay.md) have separate device requirement
 | Anime fan or player | In episode progress, [pair an ambiguous Bangumi episode](research/opportunities/transfers.md#resume-a-season-when-two-episode-lists-disagree) by hand. In Footprints, [keep console hours separate from a platform total](research/opportunities/transfers.md#keep-console-hours-separate-from-a-platform-total). |
 | Traveller or writer | In Notes, [place a flomo note on the correct day](research/opportunities/transfers.md#bring-dated-flomo-entries-into-a-travel-diary) with a known offset or [preserve links in a Notion writing folder](research/opportunities/transfers.md#preserve-links-in-a-notion-writing-folder) by keeping the original paths. |
 | Returning learner | In Continue, [move a Study deck between browsers](research/opportunities/transfers.md#change-browsers-without-merging-two-study-histories) on the same account. Review changed schedules before replacing a card. |
+| Two readers on Android | [Keep separate places in the same downloaded chapter](research/opportunities/transfers.md#keep-two-reading-positions-in-one-downloaded-chapter). Removing the download removes both positions. |
+| Reader making a backup | [Take a private inventory of selected editions](research/opportunities/transfers.md#take-a-private-shelf-inventory-before-moving). Keep a full Library archive separate. |
 
 ## Where to stop
 
@@ -180,10 +195,17 @@ the named owner. An opportunity in an adjacent task gives no authority to open a
 - For [trading assets](products/guides/trade.md), distinguish [issued copies](products/economy/inventory.md),
   [orders](products/economy/orders.md), [subscriptions](products/economy/subscriptions.md)
   and [creator sales](products/economy/creator-sales.md). Commerce and Economy are closed by default.
+  In the private test system, [Shop](products/economy/shop.md) describes one offer,
+  [Market](products/economy/market.md) one copy and [Exchange](products/economy/exchange.md)
+  interchangeable units. [Wallet](products/economy/wallet.md) records balances and holds.
   [Prediction markets](products/economy/predictions.md) use test units.
 - [Vault](products/applications/vault.md) covers local profiles and a restricted hosted beta.
   Credentials belong outside notes and study material. Check [client choices](product-entries.md#choose-a-client)
   before promising device access or offline work.
+- For a shared finding, [check the evidence](products/guides/research.md) before choosing
+  [where to write](products/applications/editor.md) and [where to discuss it](products/guides/communities.md).
+  A private draft and a published reply have different audiences. Check the [assistant's
+  available tools](products/platform/agents.md#decide-what-the-assistant-needs) before a handoff.
 - For other visits, check [personal knowledge](product-entries.md#keep-and-reuse-personal-knowledge),
   [reading and discussion](product-entries.md#find-read-and-discuss-a-work),
   [publication](product-entries.md#write-publish-and-follow) and

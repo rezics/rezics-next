@@ -355,3 +355,19 @@ Codes are local judgements. Use the host's process to submit a card.
 At the next swap, catch one accidental repeat and preserve one permitted pair.
 If players need the illustrated card, multiple authors per pick or automatic
 eligibility checks, compare the specialist tracker before building anything more.
+
+## Choose the next serial
+
+### Find a long serial without an unwanted theme
+
+**Gated.** A [reader asks for 700 to 1,000 chapters](https://www.reddit.com/r/ProgressionFantasy/comments/1yaf1s9/what_are_the_best_7001000_chapter_booksseries_out/).
+[Shōsetsuka ni Narō](https://yomou.syosetu.com/search/search/) already lets readers exclude
+a phrase and limit character counts. A fan who wants a long run across catalogues could
+[search for a Book](../../products/knowledge/search.md#find-a-long-book) with a chapter
+minimum, require a topic and exclude another. [Advanced filters](../../scope.md#public-systems)
+need separate access. The fallback keeps the words and drops those restrictions.
+
+Try one title with 701 chapters counted only on its edition. The work can disappear from
+the filtered results. Change to Edition, check the contents and remove just the excluded
+tag to see what returns. Count characters separately from words and chapters. A missing
+tag cannot rule out a theme. Use the source site's filters if completeness matters.

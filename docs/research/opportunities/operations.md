@@ -152,3 +152,33 @@ The reported museum has hundreds of affected objects. A 200-row table cannot fin
 every clash across its files. Use [OpenRefine](https://openrefine.org/docs/manual/facets)
 or the collection system for that register. A filter that hides a department also
 changes which numbers recur.
+
+## Distinguish people and places
+
+### Follow the right author after a name change
+
+**Direct.** [Goodreads librarians](https://www.goodreads.com/topic/show/24469825-two-authors-with-same-name-merged)
+untangle books assigned to people with the same name. [Others](https://www.goodreads.com/topic/show/1755707-combine-author-profile)
+want to connect two names. Start on a known edition and [follow a credit](../../products/knowledge/catalogue.md#follow-a-clue).
+The credited spelling can differ from the person entry. Separately
+[check the account's links](../../products/platform/profiles.md#find-the-right-person) before following.
+
+Try two writers with one display name. Change the intended account's handle and revisit
+[Following](../../products/community/follows.md#check-your-follows). Compare the reference on
+the current page. The old address [forwards for 30 days](../../accounts/identity.md#handles)
+and remains reserved to the same owner. Recover the right byline and follow independently.
+Where the link between names lacks evidence, leave it open. Matching labels cannot authorize
+a merge or disclosure of a pen name.
+
+### Check which place a historical reference describes
+
+**Gated.** [FamilySearch contributors](https://community.familysearch.org/en/discussion/159409/place-standardization)
+debate names in use at the time of an event versus current place names.
+With individual access, use [Geo](../../products/knowledge/geo.md#find-a-place) for a narrow
+question about an already catalogued public venue. Compare two same-named locations, their
+administrative areas, coordinates, stated accuracy and citations. Return via the location link
+after a correction. Check what changed. Use public buildings only.
+
+A current boundary, a recorded relationship and a historical jurisdiction can all differ.
+Keep the original wording alongside the researcher's own evidence. Choose a historical
+gazetteer if the team needs automatic identification for a given year.

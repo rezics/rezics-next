@@ -261,5 +261,97 @@ Signed in to a REZICS discussion, [save a useful reply](../../../apps/web/src/th
 under **More → Post details**. Mark an earlier post as
 [the next to read](../../../apps/web/src/threads/actions.md#unread-markers). Jump to the end.
 Tomorrow check both after new replies arrive. One saved position and one marker can
-coexist. If the saved reply disappears, try the opening instead. Compare with two
+coexist. [Favorites](../../products/personal/saved.md#choose-where-to-keep-it) can keep a
+separate link and private note. If the saved reply disappears, try the opening instead. Compare with two
 browser bookmarks. A small aid for existing members gives a forum little reason to move.
+
+## Keep an eye on a decision
+
+### Hear about the accepted answer without every reply
+
+**Direct.** [One Stack Exchange reader](https://meta.stackexchange.com/questions/375289/add-notification-for-when-a-followed-question-accepts-an-answer-and-when-a-follo)
+wants to know when a solution is chosen. Another worries about noise. In a community that
+[allows answers](../../products/community/posts.md#accept-a-reply), [watch the question](../../products/community/notifications.md#follow-one-report).
+Enable **Accepted answer changes**, which starts off. Disable replies in watched threads
+if that trade works across your watches. Do not assume replying starts a watch.
+
+Have a moderator replace the accepted reply after an ordinary reply arrives. Check the
+Inbox as a watcher. Follow the current decision and then try a clear. That takes the reader
+back to the question. Earlier decisions disappear. Use a saved link if a periodic visit
+suffices. This is an in-app notice, with no promise of email delivery.
+
+### Keep two daily check-ins apart
+
+**Direct.** A [language challenge](https://community.wanikani.com/t/read-japanese-every-day-challenge-fall-2026/75751)
+encourages daily reading. [Discourse members](https://meta.discourse.org/t/accounting-anomaly-for-days-visited/138460)
+question how a day was counted. In a participating Realm
+[check the short reference](../../products/personal/achievements.md#choose-the-right-community)
+before checking in. Bookmark the chosen group. Tomorrow open the link, compare the UTC day
+and check a second Realm with the same name. Global check-in is separate.
+
+Use this for a daily appearance. It supplies no evidence of pages read. Keep the challenge's
+own calendar when local days, reading time or an account of the text matters.
+
+### Reopen an archive's unanswered photo identifications
+
+**Direct.** [Compiègne's archive](https://archives.agglo-compiegne.fr/apprendre-et-decouvrir/photos-mysteres/)
+tracks solved and active photographs. [Two replies](https://archives.agglo-compiegne.fr/photo-mystere/photo-mystere-14/)
+place a street corner at different intersections. Link to permitted public examples.
+In a Realm with answers enabled, [separate questions with no visible replies from those
+with suggestions](../../products/community/realms.md#work-through-questions).
+A moderator verifies a source and [accepts one version](../../products/community/posts.md#accept-a-reply).
+
+Have a contributor edit the answer. Can the next shift still reach the chosen version?
+Clear it and reopen the unresolved view. A [saved-view notice](../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
+cannot be relied on for that return. Prefer existing comments if volunteers can find outstanding
+locations equally quickly.
+
+## Prepare a gathering
+
+### Wait for the right screening format
+
+**Gated.** [A film group](https://www.reddit.com/r/imax/comments/1v7bo1d/) tests interest in
+separate screenings within a date range. In [Openings](../../products/guides/openings.md#save-what-you-want)
+a participant with private access can save one exact version, party size, region and notice period.
+Try a film print and a digital show with the same title. When the desired venue appears, check
+the price and version before moving the request to that one venue. Try a stale match too.
+
+On a second visit [reply to the time poll and inspect the offer](../../products/guides/openings.md#reply-twice).
+Availability and acceptance are separate. A booking still needs the host. Use the venue's
+existing process if the group needs a paid ticket.
+
+### Decide whether two rooms can open together
+
+**Gated.** A [screening guide](https://getvegucated.com/film/host-a-screening/) asks hosts
+to budget for the venue, licence and other costs. [FanForce](https://fan-force.com/faq-it/)
+can confirm a screening after enough ticket sales. For an eligible planner, try
+[the midnight cinema scenario](../../products/guides/openings.md#decide-whether-to-open)
+with invented groups. Compare two rooms separately and together. Switch from available to
+confirmed. Losing six seats changes a ¥600 surplus to a ¥120 shortfall **in that example**.
+
+Move one date and check which parties can still count. A party cannot fund two shifts.
+Compare with the venue's spreadsheet. Stop if the host needs actual sales, rights clearance
+or automatic booking. A saved scenario creates none of these.
+
+### Make theatre spoilers an optional second page
+
+**Direct.** [Young Vic's pre-show guide](https://www.youngvic.org/sites/default/files/attachments/GITM%20-%20pre%20show%20information.pdf#page=1)
+puts spoilers in a separate section at the end. A theatre updating notes on tour can
+[publish a simple Zone](../../products/knowledge/zones.md#make-a-site) with general access
+information first and an optional page under a neutral name. Try the
+[authored pages](../../zones/configuration.md#find-or-start-a-site) as a guest after a staging
+change. Check the home page, navigation and search previews for accidental disclosure.
+
+Both pages are accessible. This is a reading choice. Keep the PDF if the second page leaks the
+twist or visitors need a single download.
+
+### Recruit the next volunteer for a game project
+
+**Direct.** [Epic's forum template](https://forums.unrealengine.com/t/recruitment-template/139)
+covers compensation, team and roles. A hobby group can [insert a template](../../products/creation/templates.md#use-a-template)
+inside its Realm Post. Starting from the template page instead creates a Global draft.
+Check the destination and remove a restricted source link before publishing.
+
+Add a question about available hours. Let another organizer start the second call with the
+new version. Check that the first published brief still has its original answers. Drop this
+if pasting the forum's free blank is just as quick or if the team needs applicant tracking.

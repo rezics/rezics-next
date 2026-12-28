@@ -105,6 +105,39 @@ published passage or review log. Check current access before practising.
 
 [Account sync](../../../apps/web/src/library/continue/study.md#sync-the-study-deck) starts
 by default when available. Use a file for a selective transfer with sync paused, or
-as a backup before resolving a whole-deck conflict. Try again after another grade.
+as a backup before resolving a whole-deck conflict. On [Desktop](../../products/applications/desktop.md#move-study-cards-to-another-device),
+check the destination before replacing an earlier file. Try again after another grade.
 Keep Anki for a class pack or an Anki file. There is no obvious separate buyer if
 ordinary sync solves the return.
+
+## Share a device
+
+### Keep two reading positions in one downloaded chapter
+
+**Direct.** [Two readers sharing a Kobo](https://www.reddit.com/r/kobo/comments/1tysn1y)
+want separate places in a book. Try one permitted CC0 chapter in the
+[Android development reader](../../../apps/mobile/README.md#downloaded-chapters).
+With distinct confirmed viewers at the same origin, have A stop at one paragraph
+and B at another. Reopen both in turn. Clear A's place and confirm B can resume.
+
+The download is shared. Removing it removes every viewer's position on that copy.
+An offline start without confirmed identity should be treated as access to the text alone.
+Compare with two named bookmarks. Skip this approach for private reading on a shared device
+or if changing viewers takes longer than finding the right bookmark.
+
+## Make a smaller backup
+
+### Take a private shelf inventory before moving
+
+**Direct.** [Readers worried about losing their Goodreads shelves](https://www.reddit.com/r/goodreads/comments/1jzx27e)
+recommend an export. [Others](https://www.reddit.com/r/goodreads/comments/1x9sdk2/a_timely_reminder_to_backup_your_ratings/)
+care about ratings in particular. Decide what needs preserving. In the REZICS tracked shelf,
+select entries across two pages. [Export CSV](../../../apps/web/src/library/shelf/README.md#download-a-shelf-inventory)
+can include up to 100 distinct Subjects. Choose edition details and finish dates. Omit one item
+in the preview. Compare two same-titled editions and one blank date after the next export.
+
+This file is a private inventory. It leaves out ratings, notes and reading history.
+[Account data](../../products/platform/accounts.md#get-your-data-before-leaving) and the
+[personal Library archive](../../library/portability.md#personal-portability) have different
+scopes and access requirements. Keep the original records. Reject the CSV as a recovery
+plan when even one needed fact is missing.

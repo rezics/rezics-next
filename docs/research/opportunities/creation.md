@@ -180,3 +180,41 @@ collapsed heading. Recheck the second of two identically named sections after th
 A press could compare time spent finding structural mistakes in two chapters.
 An ordinary bold paragraph pretending to be a heading can escape this check.
 The quick outline stops at 256 headings. Keep a separate check of the final publication.
+
+## Recover or withhold an existing text
+
+### Apply only the proofreader's intended corrections
+
+**Direct.** A [serial author](https://mypage.syosetu.com/mypageblog/view/userid/1248483/blogkey/3764308/)
+describes reports mixed across works and episodes. [Narō's report tool](https://syosetu.com/helpcenter/helppage/helppageid/109)
+lets authors apply corrections individually. For a private proofreader, send a
+[copy of one saved chapter](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter).
+Have the reader edit three different plain paragraphs. Accept two, keep the third speaker's
+dialect intact and preview the saved chapter. Return a copy of a different episode with the
+same title. Reject it. This exchange does not collect public typo reports. Stay with the
+serial platform if a public inbox is the job.
+
+### Hide a serial while a competition is judging
+
+**Direct.** [One entrant](https://kakuyomu.jp/users/koharuotonasi/news/822139836925770483)
+and [another](https://kakuyomu.jp/users/rindai2222/news/16818792438576580687) describe
+taking work out of public view. [Kakuyomu](https://kakuyomu.jp/info/entry/2018/04/26/184120)
+already supports hiding episodes. For a hosted REZICS book, finish pending uploads and
+save the draft. In Book opening [hide the entire book](../../products/creation/publishing.md#hide-the-entire-book-or-withdraw-a-chapter-release).
+Withdrawing the chapter release alone leaves the opening visible.
+
+Rehearse on an invented book. Test the opening and an old chapter link as a guest before
+hiding, after hiding and after deliberate republication. Confirm the saved draft survived.
+This cannot recall copies, schedule a return or establish eligibility for a competition.
+
+### Recover a cut scene and keep a newer ending
+
+**Direct.** [French writers](https://cocyclics.tremplinsdelimaginaire.com/viewtopic.php?t=205683)
+save cut passages separately. [One Scrivener user](https://nathaliebagadey.fr/5-raisons-pour-lesquelles-jutilise-scrivener/)
+describes keeping reusable material. Save the revised ending in a private chapter. In Studio
+[inspect an earlier version and insert a scene](../../../apps/web/src/studio/manuscript-workspace.md#insert-an-earlier-scene).
+Choose between two identical headings using the surrounding text. Check the insertion point,
+then undo before saving. Move the destination and repeat. Confirm the ending stayed intact.
+
+A protected block such as a spoiler can prevent insertion of the entire range. Narrow the
+range or keep the cut file. The same fallback can win when the author reuses cuts across books.
