@@ -541,13 +541,13 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
               }
               const bookView = outcome.status === 'settled' ? outcome.bookView : undefined;
               const bookFacet = outcome.status === 'settled' && !valueFacet ? outcome.bookFacet : undefined;
-              const preparedProgress =
+              const preparationProgress =
                 outcome.status === 'progress' &&
-                (outcome.preparedAdvanced === true || outcome.typeFacetPage === true) &&
+                (outcome.preparationAdvanced === true || outcome.typeFacetPage === true) &&
                 !record.locator.retry &&
                 isDeepStrictEqual(outcome.job, record.locator.job);
               // A saved Type page can share the ordinary four turns, never the extended window.
-              const extended = preparedProgress && outcome.preparedAdvanced === true && !outcome.typeFacetPage;
+              const extended = preparationProgress && outcome.preparationAdvanced === true && !outcome.typeFacetPage;
               // One revision hands enrollment to the original value builder.
               // A value batch already spends the full finite step allowance.
               const inline =
@@ -556,7 +556,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 mayContinue(mixed, extended);
               // Native progress is durable under this fixed job. A crash leaves the
               // same lease to expire and resume from the last committed frontier.
-              if ((mixed || preparedProgress) && inline && outcome.status === 'progress' && !record.locator.retry) {
+              if ((mixed || preparationProgress) && inline && outcome.status === 'progress' && !record.locator.retry) {
                 failures.delete(record.locator.kind);
                 held = record;
                 continue;

@@ -299,7 +299,7 @@ test.each(['mixed', 'prepared'] as const)(
       revisions.push(lease.revision);
       expect(Number(lease.lease_until)).toBeGreaterThan(Date.now());
       if (revisions.length === 5) return { status: 'unready', reason: 'source_pending', cost };
-      return { status: 'progress', job, cost, ...(kind === 'prepared' && { preparedAdvanced: true as const }) };
+      return { status: 'progress', job, cost, ...(kind === 'prepared' && { preparationAdvanced: true as const }) };
     });
     try {
       await worker.run(id, original.revision);

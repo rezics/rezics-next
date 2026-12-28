@@ -6673,7 +6673,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         // A delivery can be replayed after a successful transfer. Never open a repair execution
         // on a visitor's observation just because the scheduler missed the settlement response.
         if (!loaded.registration) return { status: 'settled' as const, job, cost: m.cost };
-        const progress = () => ({ status: 'progress' as const, preparedAdvanced: true as const, job, cost: m.cost });
+        const progress = () => ({ status: 'progress' as const, preparationAdvanced: true as const, job, cost: m.cost });
         if (work.materializing) {
           if (work.materializing.snapshot.kind !== 'pit' || !isDeepStrictEqual(work.materializing.consumer, q.consumer))
             return m.unavailable('observation_lost');
@@ -6717,7 +6717,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                 status: 'progress' as const,
                 job: result.repair,
                 ...((work.bootstrap.snapshot === 'prepared' || m.suggestionEnrollment) &&
-                  m.enrollmentAdvanced && { preparedAdvanced: true as const }),
+                  m.enrollmentAdvanced && { preparationAdvanced: true as const }),
                 cost: m.cost,
               }
             : result;
@@ -6836,7 +6836,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       const subjectPublication = publication !== undefined && !('representation' in retained.definition.capture);
       const preparedSubject =
-        work.bootstrap.snapshot === 'prepared' && q.snapshot.kind === 'prepared' && q.snapshot.build === work.bootstrap.id;
+        work.bootstrap.snapshot === 'prepared' &&
+        q.snapshot.kind === 'prepared' &&
+        q.snapshot.build === work.bootstrap.id;
       const suggestion =
         work.bootstrap.snapshot === 'pit' &&
         !work.independentPit &&
@@ -6917,7 +6919,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const progress = (repairAdvanced = false) => ({
         status: 'progress' as const,
         job,
-        ...((work.facetPopulation !== undefined || repairAdvanced) && { preparedAdvanced: true as const }),
+        ...((work.facetPopulation !== undefined || repairAdvanced) && { preparationAdvanced: true as const }),
         cost: m.cost,
       });
       let advanced = 0;
