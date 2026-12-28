@@ -58,6 +58,29 @@ save both in order. Set aside another edit and open the rose to retire
 the signed-in visit. Compare **LostResponse** with a draft already set
 aside. [Interruption study](../../../../docs/research/product-visits/memoreturn.md)
 
+### Keep a copy during an interrupted save
+
+Offer [plain text](memo-draft-copy.tsx) in the interrupted editor for
+each writable draft independently. The current source is the latest
+completed editor snapshot, never the submitted body or a server reply.
+Exclude a pending conversion and an unchanged acknowledged version.
+The paused source remains available even while switching is locked.
+Neither source requires the list, archive or a fresh network request.
+
+Review one source at a time and require a separate reveal for spoilers.
+[Delivery](memo-visitor-delivery.tsx) shares the guest writer's manual
+selection, clipboard and explicit download. Only the guest flow has a
+departure confirmation. The signed-in copy cannot settle a command,
+change the dirty state or bypass a departure decision. The workspace
+owner and current operation check govern the review. A file the writer
+already took is outside that lifetime.
+
+In **BlockedDrafts**, save with another draft set aside. The first
+retry fails too. Type after submission, inspect each source and retry.
+After the receipt, retry the read and save the later typing separately.
+In **CaptureOnly**, switch accounts during review with Alt+Shift+U.
+See [the interrupted copy example](../../../../docs/research/product-visits/draftcopy.md).
+
 ## Journal in Notes
 
 The [Journal](memo-journal.tsx) requires list and search. Open it from the

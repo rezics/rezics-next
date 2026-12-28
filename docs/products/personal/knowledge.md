@@ -189,6 +189,28 @@ Confirm **Move to trash** to remove a memo from the active list. Use
 **Restore** right away or open **Trash** within 30 days. The restored memo
 returns to its original capture date.
 
+## Keep a copy when a memo won't save
+
+While signed in, look beside the failed save for **Keep a copy**.
+Choose **Current draft** for the latest writing in the editor, including
+words typed after pressing Save. Choose **Paused draft** for the one
+you set aside. Open and check each separately.
+
+The preview starts with your writing, followed by your pin and tags.
+Unfinished tag text appears separately. If the memo has spoilers, reveal
+them to include the full text or close the preview. The copy leaves
+out formatting and link destinations. Typed addresses stay in the text.
+
+Choose **Download .txt** or **Copy**. If either is blocked, choose
+**Select all text** and use your device's copy command. Check the file
+or paste into a private place before closing the page. Anyone with the
+copy can read it, even after you sign out.
+
+Leave the original page open. Once connected, retry the same save.
+If Notes already confirmed the save, retry only the read. Compare the
+saved memo before reusing your copy to avoid a duplicate. Tags and pins
+in the file are reminders to apply by hand.
+
 ## Move selected writing
 
 Save any current edits before opening **Import & export**. For a download,
