@@ -285,6 +285,19 @@ and Subject before **Insert into draft**. Edit the title and body and choose **S
 Changing the location keeps the draft open and asks for a new confirmation. A notebook already
 created remains in the directory even if the writer saves the note elsewhere.
 
+After the first insertion, choose **Add a memo passage** beside **Save** to open the active list.
+The picker remembers its applied filters and bounded page position while mounted. It reads the
+page again on reopening. Only the last memo ID marks a repeated choice. Returning still follows
+the original visit. Allow identical text and repeated selections. Check each head at review and
+confirmation. Cancel discards the selection. A changed or missing source needs a new review.
+
+For **Add to end of draft**, check the size of the combined snapshot. Submit only the new blocks
+through the shared editor's `appendBlocksRef` against the reviewed body. The mounted editor owns
+the insertion and undo. Keep the title, intervening edits, references, selection and placement.
+The control belongs to new notes started from a memo before their first save. A pending editor,
+unconfirmed destination or unresolved save blocks another insertion. See the
+[working example and limits](../../../../docs/research/product-visits/assemble.md).
+
 The [picker](memo-insert.tsx) reuses the active timeline and its admitted filters. It requests no
 memo data until opened. The [reader](memo-source.ts) checks the current session and permissions
 for one page or one active head at a time. Both selection and confirmation read the current
