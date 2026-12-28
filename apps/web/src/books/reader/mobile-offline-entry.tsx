@@ -7,7 +7,8 @@ import '../../styles.css';
 import { hostedBookVisitSchema } from './address';
 import { offlineBookHref } from './offline-source';
 import { DownloadedBookChapters } from './downloaded-chapters';
-import { bridgeForNativeHost, loadOfflineBookVisit, offlineChapterHref, OfflineBookVisitView } from './native-offline';
+import { bridgeForNativeHost, isDesktopDownload } from './download-host';
+import { loadOfflineBookVisit, offlineChapterHref, OfflineBookVisitView } from './native-offline';
 
 const root = createRoot(document.getElementById('reader')!);
 const reload = () => {
@@ -17,7 +18,11 @@ const reload = () => {
 };
 const controller = new AbortController();
 
-window.addEventListener('online', reload);
+window.addEventListener('online', () => {
+  // Desktop Retry leaves the local library or chapter. A network signal is not that choice.
+  const bridge = bridgeForNativeHost();
+  if (!bridge || !isDesktopDownload(bridge)) reload();
+});
 window.addEventListener('pagehide', () => controller.abort(), { once: true });
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) reload();

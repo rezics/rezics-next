@@ -64,7 +64,12 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         if (!available.has(accountId)) return null;
         const result = await loadAuthorUpdates({
           ...options,
-          data: { ...options.data, accountId, selection, ...(applied && !title && { phrase: applied.phrase }) },
+          data: {
+            ...options.data,
+            accountId,
+            selection,
+            ...(applied && { search: title ? { titleOnly: true as const } : { phrase: applied.phrase } }),
+          },
         });
         if (!title || !result || result === 'expired') return result;
         return { ...result, items: result.items.map((item) => ({ ...item, matches: title(item.title) })) };
@@ -89,6 +94,11 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     show(next);
   }
 
+  function retryPage() {
+    moving.current = true;
+    void query.refetch();
+  }
+
   function open(event: MouseEvent<HTMLAnchorElement>, href: string) {
     const key = router.history.location.state.__TSR_key;
     if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, owner)) return;
@@ -111,7 +121,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       preventScroll: true,
     });
     list.scrollIntoView({ block: 'start' });
-  }, [queue, owner, query.isFetching, query.isPaused, resume, router]);
+  }, [queue, owner, query.isFetching, query.isPaused, query.dataUpdatedAt, query.errorUpdatedAt, resume, router]);
 
   return (
     <div className="min-w-0 scroll-mt-20" ref={root} tabIndex={-1} data-history-return-heading>
@@ -176,7 +186,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
       ) : query.isError ? (
         <Retry
           message={query.error instanceof MarksUnavailable ? m.feeds_queue_blocked() : m.feeds_unavailable()}
-          retry={() => void query.refetch()}
+          retry={retryPage}
         />
       ) : expired ? (
         <div role="alert">
@@ -194,8 +204,9 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
                 {(filter === 'starred' || noSources) && (
                   <Button
                     variant="link"
+                    data-history-return-heading
                     className="ui-control"
-                    onClick={filter === 'starred' ? () => void query.refetch() : restart}
+                    onClick={filter === 'starred' ? retryPage : restart}
                   >
                     {m.library_follow_retry()}
                   </Button>
@@ -203,7 +214,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
               </p>
             )}
             {!result.rows.length && (!noSources || result.next) && (
-              <p role="status" className="py-3" tabIndex={-1}>
+              <p role="status" className="py-3" tabIndex={-1} data-history-return-heading>
                 {result.next
                   ? m.feeds_queue_continue()
                   : search

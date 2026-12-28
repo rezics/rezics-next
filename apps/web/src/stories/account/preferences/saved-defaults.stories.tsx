@@ -8,7 +8,12 @@ import { favoritesKey } from '../../../favorites/current';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { prepareRecords } from '../../../kernel/fake/library-records';
 import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
-import { prepareFavoriteChoices, savePublicLinkElsewhere, savedAudience } from '../../../kernel/fake/favorite-defaults';
+import {
+  editPublicLinkNote,
+  prepareFavoriteChoices,
+  savePublicLinkElsewhere,
+  savedAudience,
+} from '../../../kernel/fake/favorite-defaults';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import { prepareLikes } from '../../../kernel/fake/like-choice';
 import {
@@ -28,6 +33,7 @@ const meta = {
     layout: 'fullscreen',
     admitted: [
       'content_favorite.states',
+      'content_favorite.list',
       'content_favorite.records',
       'content_favorite.save',
       'content_favorite.update',
@@ -228,17 +234,26 @@ export const ProtectPrivateNote: Story = {
   tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const { more, body, choose } = await bookActions(canvasElement);
-    for (const action of [m.action_cancel(), m.favorites_remove()]) {
-      await choose(m.favorites_unsave_link());
+    const review = async (note: string) => {
       const dialog = within(await body.findByRole('alertdialog'));
-      await waitFor(() => {
-        expect(dialog.getByText(m.rw_personal_remove_note())).toBeVisible();
-        expect(dialog.getByText([m.favorites_heading(), m.library_visibility_public()].join(' · '))).toBeVisible();
-      });
-      await expect(savedAudience()).toBe('public');
-      await userEvent.click(dialog.getByRole('button', { name: action }));
-      await waitFor(() => expect(more()).toHaveFocus());
-    }
+      expect(dialog.queryByRole('button', { name: m.favorites_remove() })).toBeNull();
+      await userEvent.click(dialog.getByRole('button', { name: m.favorites_reload_note() }));
+      await expect(await dialog.findByText(note)).toBeVisible();
+      expect(dialog.getByText([m.favorites_heading(), m.library_visibility_public()].join(' · '))).toBeVisible();
+      expect(savedAudience()).toBe('public');
+      return dialog;
+    };
+    await choose(m.favorites_unsave_link());
+    const first = await review('Compare the two translations.');
+    editPublicLinkNote('Keep the annotated edition.');
+    await userEvent.click(first.getByRole('button', { name: m.favorites_remove() }));
+    const changed = await review('Keep the annotated edition.');
+    await userEvent.click(changed.getByRole('button', { name: m.action_cancel() }));
+    await waitFor(() => expect(more()).toHaveFocus());
+    await choose(m.favorites_unsave_link());
+    const confirmed = await review('Keep the annotated edition.');
+    await userEvent.click(confirmed.getByRole('button', { name: m.favorites_remove() }));
+    await waitFor(() => expect(more()).toHaveFocus());
     await waitFor(() => expect(savedAudience()).toBeUndefined());
   },
 };

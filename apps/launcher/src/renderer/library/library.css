@@ -240,8 +240,12 @@
   gap: 6px;
   grid-template-columns: minmax(0, 1fr);
 }
-.rail .session:has(.session-link-failure) {
+.rail .session:has(.session-link-failure, .session-link-update) {
   max-height: max(26vh, 23rem);
+}
+.session-link-update {
+  padding: 4px 8px;
+  font-size: 12px;
 }
 #game-link-failure {
   padding: 8px 4px 2px;

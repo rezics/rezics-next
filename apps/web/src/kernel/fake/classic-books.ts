@@ -1092,12 +1092,13 @@ export const routes: FakeRoute[] = [
     },
   },
   {
-    method: 'DELETE',
-    path: /^\/v1\/contentFavorites\/([^/]+)$/,
-    story: ({ request, match }) => {
+    method: 'POST',
+    path: /^\/v1\/contentFavorites\/([^/]+)\/remove$/,
+    story: async ({ request, match }) => {
       if (!request.headers.has('authorization')) return { status: 401 };
       for (const [key, { id }] of selectedVisit.favorites) {
         if (id !== match?.[1] || !key.startsWith(`${storyAccountId()}:`)) continue;
+        if (((await request.json()) as { expectedNote: string | null }).expectedNote !== null) return { status: 409 };
         selectedVisit.favorites.delete(key);
         return { status: 200 };
       }

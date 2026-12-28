@@ -27,6 +27,21 @@ new period of membership, with a new starting point for history.
 A group can have up to 32 people, including pending invitations. Its owner can invite people,
 remove members and transfer ownership to an active member.
 
+## Find a message by sender
+
+Open a conversation and choose **Find in conversation**. Type the words as they appeared.
+Use **From** to search **Anyone**, **You** or a sender you recognize. If two people have
+the same name, check the handle. Messages without a distinct, current sender label remain
+searchable under **Anyone**.
+
+Press Enter for the next occurrence or Shift+Enter for the previous one. Only loaded
+messages count. **Load older messages** extends the search and keeps the current match.
+**Return to the latest message** keeps the words and sender selected. Escape closes the
+finder and clears both.
+
+If the selected sender becomes unavailable, choose again to resume. The finder never
+switches to everyone on its own.
+
 ## Finish a reply
 
 While writing a reply, choose **Messages** to return to the list.

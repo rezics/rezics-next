@@ -96,6 +96,17 @@ export function categoryMatches(row: Entry, category: LibraryFilter['category'])
 }
 
 export type Result = { item: string; title: string; entry?: Entry; label?: Label; scope: Scope; count?: number };
+
+// Accept the label as displayed, e.g. “Item 0000001f-15cf”. A bare prefix can
+// also be ordinary text. Parse saved and current queries independently.
+function itemTerms(query = '') {
+  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const [label, prefix] = terms;
+  if (terms.length === 2 && label === 'item' && prefix && /^[a-f\d]{8}[a-f\d-]*$/.test(prefix))
+    return [{ term: prefix, idOnly: true }];
+  return terms.map((term) => ({ term, idOnly: false }));
+}
+
 export function browse(
   lib: Library,
   filter: Filter,
@@ -108,7 +119,8 @@ export function browse(
   const org = lib[scope];
   const f = label?.filter;
   const type = f?.category ?? category;
-  const terms = [query, f?.query].filter(Boolean).join(' ').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const terms = [...itemTerms(query), ...itemTerms(f?.query)];
+  const matchedPrefixes = new Map<string, string>();
   const results: Result[] = [];
   const counts = new Map<string, number>();
   function count(id?: string) {
@@ -150,8 +162,14 @@ export function browse(
           children.get(row.value.account)?.includes(row)
         )
           return false;
-        if (filter === 'trash' && query.length >= 8 && item.startsWith(query)) return true;
-        return terms.every((term) => lib.words(row).includes(term));
+        let prefix = '';
+        for (const { term, idOnly } of terms) {
+          if (term.length >= 8 && (filter === 'trash' || liveItem(row)) && item.startsWith(term)) {
+            if (term.length > prefix.length) prefix = term;
+          } else if (idOnly || !lib.words(row).includes(term)) return false;
+        }
+        if (prefix) matchedPrefixes.set(item, prefix);
+        return true;
       });
       if (entry) results.push({ item, title: entry.value.title, entry, scope });
     }
@@ -160,5 +178,5 @@ export function browse(
     (a, b) =>
       Number(!!b.label) - Number(!!a.label) || order * (a.title.localeCompare(b.title) || a.item.localeCompare(b.item)),
   );
-  return { results, counts };
+  return { results, counts, matchedPrefixes };
 }

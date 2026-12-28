@@ -1,64 +1,31 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Download, DownloadCloud, Ellipsis, RefreshCw, Trash2 } from 'lucide-react';
+import { Download, DownloadCloud, Ellipsis, RefreshCw } from 'lucide-react';
 import * as v from 'valibot';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
-import { exactChapter, hostedBookHref, parseCanonicalChapterHref, type HostedBookVisitInput } from './address';
-import { deviceCheckpointResponseSchema, type CheckpointAddress, type DeviceCheckpoint } from './checkpoint-api';
+import { exactChapter, hostedBookHref, type HostedBookVisitInput } from './address';
+import { deviceCheckpointResponseSchema, type DeviceCheckpoint } from './checkpoint-api';
 import type { CheckpointPosition } from './checkpoint-position';
-import { downloadedChapterSchema, type DownloadedChapter, type DownloadReviewPort } from './download-selection';
+import { DownloadActions } from './download-actions';
+import {
+  bridgeForNativeHost,
+  notifyOfflineBookChange,
+  readDownloadedChapters,
+  subscribeOfflineBookChanges,
+  watchDownloadScope,
+  type NativeOfflineBookBridge,
+} from './download-host';
 import { BookReaderSurface } from './book-reader-surface';
 import { createOfflineHostedBookSource, offlineBookHref, type OfflineHostedBook } from './offline-source';
 import type { BookPage } from './source';
 
-export type { DownloadedChapter } from './download-selection';
-
-type NativeOfflineBookBridge = DownloadReviewPort & {
-  readExactChapter(input: { href: string }): Promise<unknown>;
-  listExactChapters?(): Promise<unknown>;
-  downloadExactChapter?(input: { href: string }): Promise<void>;
-  storeExactChapter?(input: { href: string; manifest: unknown }): Promise<void>;
-  removeExactChapter?(input: { href: string }): Promise<void>;
-  onScopeChanged?(listener: () => void): () => void;
-  retryOnline?(): Promise<void>;
-  readExactPosition?(input: { href: string; viewer: string }): Promise<unknown>;
-  removeExactPosition?(input: { href: string; viewer: string; revision: string }): Promise<unknown>;
-  storeExactPosition?(input: {
-    href: string;
-    viewer: string;
-    position: NonNullable<CheckpointAddress['documentPosition']>;
-  }): Promise<unknown>;
-};
-
-type NativeBookWindow = Window & {
-  RezicsDesktopOfflineBook?: NativeOfflineBookBridge;
-  Capacitor?: {
-    isNativePlatform?: () => boolean;
-    Plugins?: { RezicsOfflineBook?: NativeOfflineBookBridge };
-  };
-};
-
 type OfflineVisit =
   | { state: 'offline-unavailable' }
-  | { state: 'offline-ready'; book: OfflineHostedBook; remove?: () => Promise<void> };
-
-type OfflineBookChange = { kind: 'saved' | 'removed'; href: string };
-const offlineBookListeners = new Set<(change: OfflineBookChange) => void>();
-
-export function subscribeOfflineBookChanges(listener: (change: OfflineBookChange) => void) {
-  offlineBookListeners.add(listener);
-  return () => {
-    offlineBookListeners.delete(listener);
-  };
-}
-
-export function notifyOfflineBookChange(change: OfflineBookChange) {
-  offlineBookListeners.forEach((listener) => listener(change));
-}
+  | { state: 'offline-ready'; book: OfflineHostedBook; bridge?: NativeOfflineBookBridge };
 
 export function offlineChapterSelection(input: HostedBookVisitInput) {
   if (input.search.bodyDocument !== input.catalogueId) return exactChapter(input.search)?.search;
@@ -67,33 +34,6 @@ export function offlineChapterSelection(input: HostedBookVisitInput) {
 export function offlineChapterHref(input: HostedBookVisitInput): string | undefined {
   const selection = offlineChapterSelection(input);
   if (selection) return hostedBookHref(input.catalogueId, input.locale, selection);
-}
-
-const downloadedChaptersSchema = v.strictObject({
-  chapters: v.pipe(v.array(downloadedChapterSchema), v.maxLength(8)),
-});
-
-export function readDownloadedChapters(value: unknown): DownloadedChapter[] | undefined {
-  const result = v.safeParse(downloadedChaptersSchema, value, { abortEarly: true, abortPipeEarly: true });
-  if (!result.success) return;
-  const { chapters } = result.output;
-  const addresses = new Set<string>();
-  for (const { href } of chapters) {
-    if (addresses.has(href) || !parseCanonicalChapterHref(href)) return;
-    addresses.add(href);
-  }
-  return chapters;
-}
-
-export function bridgeForNativeHost(): NativeOfflineBookBridge | undefined {
-  if (typeof window === 'undefined') return;
-  const host = window as NativeBookWindow;
-  const desktop = host.RezicsDesktopOfflineBook;
-  if (typeof desktop?.readExactChapter === 'function') return desktop;
-  const capacitor = host.Capacitor;
-  if (capacitor?.isNativePlatform?.() !== true) return;
-  const bridge = capacitor.Plugins?.RezicsOfflineBook;
-  return typeof bridge?.readExactChapter === 'function' ? bridge : undefined;
 }
 
 export type DeviceCheckpointObservation =
@@ -170,7 +110,7 @@ export async function loadOfflineBookVisit(
     return {
       state: 'offline-ready',
       book,
-      ...(bridge.removeExactChapter ? { remove: () => bridge.removeExactChapter!({ href }) } : {}),
+      bridge,
     };
   } catch (error) {
     if (signal.aborted) throw error;
@@ -191,7 +131,7 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
     if (!bridge?.downloadExactChapter && !bridge?.storeExactChapter) return;
     const controller = new AbortController();
     lifetime.current = controller.signal;
-    const stopScope = bridge.onScopeChanged?.(() => {
+    const stopScope = watchDownloadScope(bridge, () => {
       controller.abort();
       setSaved(undefined);
       setStatus(undefined);
@@ -281,6 +221,15 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
   );
 }
 
+function RetryReading({ locale, reload }: { locale: Locale; reload: () => void }) {
+  return (
+    <Button variant="ghost" className="ui-control gap-2" onClick={reload}>
+      <RefreshCw aria-hidden="true" className="size-4 shrink-0" />
+      {m.book_reader_retry({}, { locale })}
+    </Button>
+  );
+}
+
 export function OfflineBookVisitView({
   visit,
   locale,
@@ -290,48 +239,49 @@ export function OfflineBookVisitView({
   locale: Locale;
   reload: () => void;
 }) {
-  const [actions, setActions] = useState(false);
-  type Status = 'removing' | 'removed' | 'error';
-  const [removal, setRemoval] = useState<{ visit: OfflineVisit; status: Status }>();
+  const [menu, setMenu] = useState<OfflineVisit>();
+  const actions = menu === visit;
   const session = readerSessionSource(useContext(QueryClientContext));
   const sessionRevision = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
   const observed = session.read();
   const viewer = observed?.state === 'signed-in' ? observed.subject : null;
-  const status = removal?.visit === visit ? removal.status : undefined;
+  const [retired, setRetired] = useState<OfflineVisit>();
+  const [removing, setRemoving] = useState(false);
+  const focusRetry = useRef(false);
+  const retry = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (retired === visit && focusRetry.current) retry.current?.focus();
+    focusRetry.current = false;
+  }, [retired, visit]);
   const options = { locale };
   useEffect(() => {
     if (visit.state !== 'offline-ready') return;
     const { book } = visit;
     const href = offlineBookHref(book.address, book.locale);
-    return subscribeOfflineBookChanges((change) => {
-      if (change.kind !== 'removed' || change.href !== href) return;
+    const retire = () => {
       book.retire();
-      setRemoval({ visit, status: 'removed' });
+      setRetired(visit);
+    };
+    const stop = subscribeOfflineBookChanges((change) => {
+      if (change.kind === 'removed' && change.href === href) retire();
     });
+    const stopScope = visit.bridge && watchDownloadScope(visit.bridge, retire);
+    return () => {
+      stop();
+      stopScope?.();
+    };
   }, [visit]);
-  if (visit.state === 'offline-unavailable' || status === 'removed')
+  if (visit.state === 'offline-unavailable' || retired === visit)
     return (
       <section className="mx-auto grid max-w-3xl gap-4 py-8">
         <h1 className="font-work-title text-2xl font-semibold">{m.book_reader_title({}, options)}</h1>
         <p role="status">{m.book_reader_offline_missing({}, options)}</p>
-        <Button variant="outline" className="ui-control w-fit" onClick={reload}>
+        <Button ref={retry} variant="outline" className="ui-control w-fit" onClick={reload}>
           {m.book_reader_retry({}, options)}
         </Button>
       </section>
     );
-  const { book, remove } = visit;
-  async function removeDownload() {
-    if (!remove || status === 'removing') return;
-    setRemoval({ visit, status: 'removing' });
-    try {
-      await remove();
-      book.retire();
-      setRemoval({ visit, status: 'removed' });
-      notifyOfflineBookChange({ kind: 'removed', href: offlineBookHref(book.address, book.locale) });
-    } catch {
-      setRemoval({ visit, status: 'error' });
-    }
-  }
+  const { book, bridge } = visit;
   return (
     <div
       data-slot="downloaded-book-chapter"
@@ -347,35 +297,32 @@ export function OfflineBookVisitView({
             className="size-11 shrink-0"
             aria-label={m.library_copy_more_actions({}, options)}
             aria-expanded={actions}
-            onClick={() => setActions(!actions)}
+            disabled={removing}
+            onClick={() => setMenu(actions ? undefined : visit)}
           >
             <Ellipsis aria-hidden="true" />
           </Button>
         </div>
-        {actions ? (
+        {actions && (
           <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
-            <Button variant="ghost" className="ui-control gap-2" disabled={status === 'removing'} onClick={reload}>
-              <RefreshCw aria-hidden="true" className="size-4 shrink-0" />
-              {m.book_reader_retry({}, options)}
-            </Button>
-            {remove ? (
-              <Button
-                variant="ghost"
-                className="ui-control gap-2 text-muted-foreground"
-                disabled={status === 'removing'}
-                onClick={() => void removeDownload()}
+            {bridge?.removeExactChapter && bridge.listExactChapters ? (
+              <DownloadActions
+                key={book.download.href}
+                bridge={bridge}
+                chapter={book.download}
+                locale={locale}
+                onBusy={setRemoving}
+                onFocusAfterRemoval={() => {
+                  focusRetry.current = true;
+                }}
               >
-                <Trash2 aria-hidden="true" className="size-4 shrink-0" />
-                {m.book_reader_offline_remove({}, options)}
-              </Button>
-            ) : null}
+                <RetryReading locale={locale} reload={reload} />
+              </DownloadActions>
+            ) : (
+              <RetryReading locale={locale} reload={reload} />
+            )}
           </div>
-        ) : null}
-        {status === 'error' ? (
-          <p role="status" className="pb-2 text-destructive">
-            {m.book_reader_offline_remove_failed({}, options)}
-          </p>
-        ) : null}
+        )}
       </div>
       <BookReaderSurface
         address={book.address}

@@ -1075,7 +1075,9 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const saved = savedDiscussionEntries(conversationDiscussion.id);
       if (!saved || !request.headers.has('authorization') || storyAccountId() !== discussionReaderId) return;
+      const favoriteId = new URL(request.url).searchParams.get('favoriteId');
       const entries = saved.reverse().flatMap(([postId, entry]) => {
+        if (favoriteId && entry.id !== favoriteId) return [];
         const post = [conversationDiscussion.firstPost, ...conversationDiscussionReplies].find(
           (row) => row.id === postId,
         );

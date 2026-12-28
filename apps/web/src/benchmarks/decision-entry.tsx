@@ -1,9 +1,10 @@
 import type { BenchmarkReport, BenchmarkReportComparison } from '@rezics/document/benchmark-reports';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import { capacity, evidenceStamp, useDecisionStore, type Sheet } from './decision-store';
+import { capacity, evidenceStamp, pairKey, sheetLimit, useDecisionStore, type Sheet } from './decision-store';
 import { help, href, link, row } from './shared';
 
 export const sheetAddress = () => href({ view: 'reports', sheet: '1' });
@@ -20,7 +21,7 @@ export function DecisionEntry({
   pair?: Sheet['pair'];
 }) {
   const router = useRouter();
-  const { state, error, save } = useDecisionStore(accountId);
+  const { state, sheets, sheet: active, error, save } = useDecisionStore(accountId);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -30,25 +31,27 @@ export function DecisionEntry({
   }, []);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const sheet = state?.sheet;
-  const candidates = sheet?.pair ?? pair;
-  if (!reports.every((r) => r.visibility === 'public') || (!sheet && !pair)) return null;
+  const sheet = pair ? sheets.find((item) => pairKey(item.pair) === pairKey(pair)) : active;
+  const candidates = pair ?? active?.pair;
+  if (!reports.every((r) => r.visibility === 'public') || (!active && !pair)) return null;
   const overlap = sheet?.rows.some((row) => reports.some((r) => row.id === r.id || row.against === r.id));
   const same = sheet?.rows.some((row) => row.id === reports[0]!.id && row.against === reports[1]?.id);
   const wrong =
-    candidates &&
-    (pair
-      ? pair.some((id, i) => id !== candidates[i])
-      : !reports.some((r) => r.results.some((item) => candidates.includes(item.releaseId))));
+    !pair && candidates && !reports.some((r) => r.results.some((item) => candidates.includes(item.releaseId)));
+  const peers = sheets.flatMap((item) => item.pair);
+  const full = !sheet && sheets.length >= sheetLimit;
+  async function openSaved() {
+    if (sheet && save(sheet)) await router.navigate({ href: sheetAddress() });
+  }
   async function add() {
-    if (!candidates || pending) return;
+    if (!candidates || pending || full) return;
     setPending(true);
     setFailed(false);
     try {
       const stamp = await evidenceStamp(reports, comparison, candidates);
       if (!mounted.current) return;
       const item = { id: reports[0]!.id, ...(reports[1] ? { against: reports[1].id } : {}), stamp, target: null };
-      if (save({ pair: candidates, rows: [...(sheet?.rows ?? []), item], note: sheet?.note ?? '' }))
+      if (save({ ...sheet, pair: candidates, rows: [...(sheet?.rows ?? []), item], note: sheet?.note ?? '' }))
         await router.navigate({ href: sheetAddress() });
     } catch {
       setFailed(true);
@@ -58,12 +61,28 @@ export function DecisionEntry({
   }
   return (
     <div className={row}>
-      {sheet && (
-        <a className={link + ' underline'} href={sheetAddress()}>
-          {m.benchmark_sheet()} · {sheet.rows.length}/{capacity}
-        </a>
+      {sheet && active !== sheet ? (
+        <Button
+          type="button"
+          className="ui-control"
+          variant="outline"
+          disabled={pending}
+          onClick={() => void openSaved()}
+        >
+          {m.benchmark_sheets_open()}
+        </Button>
+      ) : (
+        active && (
+          <a className={link + ' underline'} href={sheetAddress()}>
+            {m.benchmark_sheet()}
+            {!pair && sheets.length > 1 && ' · ' + active.pair.map((id) => shortenIdentifier(id, peers)).join(' / ')}
+            {sheet && ' · ' + m.benchmark_sheet_rows() + ' ' + active.rows.length + '/' + capacity}
+          </a>
+        )
       )}
-      {wrong ? (
+      {full ? (
+        <span className={help}>{m.benchmark_sheets_full()}</span>
+      ) : wrong ? (
         <span className={help}>{m.benchmark_sheet_pair()}</span>
       ) : overlap ? (
         !same && <span className={help}>{m.benchmark_sheet_overlap()}</span>
@@ -76,7 +95,9 @@ export function DecisionEntry({
           </Button>
         )
       )}
-      {!sheet && state && !state.invalid && <span className={help}>{m.study_transfer_local()}</span>}
+      {!sheet && !full && state && !state.invalid && (
+        <span className={help}>{active ? m.benchmark_sheets_keep() : m.study_transfer_local()}</span>
+      )}
       {state?.invalid && (
         <a className={link + ' underline'} href={sheetAddress()}>
           {m.benchmark_sheet_invalid()}

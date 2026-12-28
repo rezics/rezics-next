@@ -51,6 +51,9 @@ export function ExportPreview({
   const [result, report] = useState<Result>();
   const [busy, wait] = useState(false);
   const preview = useRef<HTMLTextAreaElement>(null);
+  // A changed choice cancels the pending action even if the same text is selected again.
+  const pending = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => pending.current?.abort(), [verify]);
   const { markdown: output, citation, subjectId } = prepareClipExport(sources);
   const first = sources[0]!.clip;
   const single = citation !== null;
@@ -72,11 +75,19 @@ export function ExportPreview({
   }, [busy, result, status]);
 
   async function run(action: 'share' | 'download' | CopyKind) {
+    const attempt = new AbortController();
+    pending.current = attempt;
+    if (verify) document.addEventListener('visibilitychange', () => attempt.abort(), { signal: attempt.signal });
+    async function approved() {
+      if (!verify) return true;
+      if (attempt.signal.aborted || !(await verify())) return false;
+      const field = preview.current;
+      return !attempt.signal.aborted && !document.hidden && field?.value === output && !field.closest('[hidden]');
+    }
     wait(true);
     report(undefined);
     try {
-      // Don't deliver after leaving review or changing the preview during a device read.
-      if (verify && (!(await verify()) || preview.current?.value !== output)) return;
+      if (verify && !(await approved())) return;
       if (action === 'download') {
         download(
           single ? 'clip-' + first.captured.slice(0, 10) + '.md' : 'clips.md',
@@ -88,14 +99,21 @@ export function ExportPreview({
       } else {
         const text = action === 'Markdown' ? output : citation;
         if (text === null) return;
-        await copy(text);
+        try {
+          await copy(text);
+        } catch {
+          // Permission prompts can outlive the selection or the saved annotation.
+          if (!verify || (await approved())) report({ output, manual: action });
+          return;
+        }
         report({ output, status: action === 'Markdown' ? 'Markdown copied.' : 'Citation copied.' });
       }
     } catch (error) {
-      if (action === 'citation' || action === 'Markdown') report({ output, manual: action });
-      else if (error instanceof DOMException && error.name === 'AbortError') report({ output, status: 'Cancelled.' });
+      if (error instanceof DOMException && error.name === 'AbortError') report({ output, status: 'Cancelled.' });
       else report({ output, error: 'Could not ' + action + '. Copy Markdown instead.' });
     } finally {
+      attempt.abort();
+      pending.current = null;
       wait(false);
     }
   }
@@ -110,13 +128,20 @@ export function ExportPreview({
       {status?.error && <p role="alert">{status.error}</p>}
       {status?.status && <p role="status">{status.status}</p>}
       <div className="row">
-        <Button className="ui-control-sm" size="sm" disabled={busy} onClick={() => void run('Markdown')}>
+        <Button
+          className="ui-control-sm"
+          size="sm"
+          focusableWhenDisabled={!!verify}
+          disabled={busy}
+          onClick={() => void run('Markdown')}
+        >
           <Copy aria-hidden /> Copy Markdown
         </Button>
         <Button
           className="ui-control-sm"
           variant="outline"
           size="sm"
+          focusableWhenDisabled={!!verify}
           disabled={busy}
           onClick={() => void run('download')}
         >
@@ -127,6 +152,7 @@ export function ExportPreview({
             className="ui-control-sm"
             variant="outline"
             size="sm"
+            focusableWhenDisabled={!!verify}
             disabled={busy}
             onClick={() => void run('citation')}
           >
@@ -138,6 +164,7 @@ export function ExportPreview({
             className="ui-control-sm"
             variant="outline"
             size="sm"
+            focusableWhenDisabled={!!verify}
             disabled={busy}
             onClick={() => void run('share')}
           >

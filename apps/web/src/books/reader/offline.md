@@ -33,7 +33,7 @@ After reconnect, the signed-in Subject reader compares that device position with
 Selecting a position can reveal its admitted block. Saving the device position uses the observed server revision
 and the existing replay intent. Confirming the server choice releases only the observed local position revision
 and follows the existing exact resume link when the server checkpoint points to a different chapter.
-Removing the copy is an explicit native operation. Once confirmed, it retires the visible local source.
+A successful native removal retires the matching local source.
 
 The mounted acceptance publishes one original, explicitly permitted fixture through the native Hosted API,
 downloads it from the reader, then reopens that exact chapter in the already mounted Web app after disconnect.
@@ -46,13 +46,33 @@ serving origin and the account confirmed by its own persistent Website session. 
 operation obtains the existing exact offer directly. The offline view serves the retained exact chapter
 after checking the same session binding and file integrity. Its library omits damaged records. A confirmed
 signed-out session has its own library. Origin and account changes retire access to the previous scope.
+A browser online event leaves the Desktop package open, including a pending removal review.
+Use **Retry this reading** to return to the Website. Initial online admission, restored page
+revalidation and Website refusals keep their existing authority.
 
 The Website supplies Atlas rendering and manuscript Subject reads through `HostedBookReader`. Its
 `BookReaderSurface` and the document body in `threads/reading-body.tsx` also run in the packaged reader.
 Keep server functions and interactive thread boards in their online callers. The standalone library reads
 once on entry. Inside a chapter, opening Downloaded chapters requests the list. Each link names both the
-chapter and publication and **More actions** reveals removal for that row. A failed removal leaves the
-link available. The exact address remains the sole selection and removal key.
+chapter and publication. The exact address remains the sole selection and removal key.
+
+## Review one removal
+
+The standalone library, chapter list and open offline chapter use the same
+[inline review](download-actions.tsx). **More actions → Remove download** opens it.
+Compare the selected publication and chapter titles, language, version and any
+distinguishing references with the current bounded [host list](download-host.ts).
+Start on **Cancel**. Cancel or Escape returns to the action before dispatch.
+Recheck the same address and both titles before calling `removeExactChapter`.
+An unreadable list allows retry. If the target changed or disappeared, stop
+and select again. The two reads cannot make removal atomic with a native rewrite.
+
+Android removes one site-wide chapter file on this device, including every
+reader’s saved place in that file. Never ask whose positions exist. Desktop
+removes the matching copy in the current site and account or signed-out library.
+Neither operation changes online progress. A failed removal keeps the chapter
+available for another attempt. After success refresh the inventory and retire
+only a matching open copy. [Why removal needs a review](../../../../../docs/research/product-visits/keepdownload.md)
 
 ## Switch downloads and return to a passage
 

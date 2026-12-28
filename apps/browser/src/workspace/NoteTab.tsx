@@ -7,7 +7,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowUpRight, Paperclip, Search, Unlink, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Dialog } from './common';
+import { Dialog, useDraftWarning } from './common';
 import { SavedTabs } from './SavedTabs';
 import { errorText, useLibrary } from './library';
 import { AddReferences, ReferenceLabel } from './NoteReferences';
@@ -67,15 +67,12 @@ export function NoteTab({ id }: { id: string }) {
     document.title = (current ? noteDisplay(current).title : 'Research note') + ' · REZICS Browser';
   }, [current]);
 
+  useDraftWarning(dirty);
+
+  const saveFailure = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (!dirty) return;
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = true;
-    }
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+    if (failure && document.activeElement === document.body) saveFailure.current?.focus();
+  }, [failure]);
 
   function change(patch: Partial<Pick<ResearchNote, 'name' | 'body' | 'references'>>) {
     if (!space || !note || pending) return;
@@ -167,7 +164,11 @@ export function NoteTab({ id }: { id: string }) {
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      {failure && <p role="alert">{failure}</p>}
+      {failure && (
+        <p ref={saveFailure} role="alert" tabIndex={-1}>
+          {failure}
+        </p>
+      )}
       {library && !note && <p role="alert">This note was removed or is unavailable in this profile.</p>}
       {stale && (
         <p className="mb-4 rounded-lg bg-muted p-3" role="status">

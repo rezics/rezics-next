@@ -338,6 +338,7 @@ export function prepareBenchmarks(
     | 'limits'
     | 'reports'
     | 'decision'
+    | 'sheets'
     | 'translation'
     | 'sameReleaseNames'
     | 'samePublisher'
@@ -352,7 +353,9 @@ export function prepareBenchmarks(
 ) {
   // The two names coincide, but only one of these releases appears in both reports.
   const names = new Map(labels);
-  if (scenario === 'translation' || scenario === 'decision') names.set(id(4), 'Station name translation');
+  if (scenario === 'translation' || scenario === 'decision' || scenario === 'sheets')
+    names.set(id(4), 'Station name translation');
+  if (scenario === 'sheets') names.set(id(13), names.get(id(14))!);
   if (scenario === 'sameReleaseNames') names.set(id(14), names.get(kestrel)!);
   let retry = scenario === 'retry';
   let expire = scenario === 'expiredReports';
@@ -370,7 +373,7 @@ export function prepareBenchmarks(
           ? [linkedStudy]
           : [];
   const availableReports = reports.map((report) => overrides.find((row) => row.id === report.id) ?? report);
-  if (scenario === 'decision') {
+  if (scenario === 'decision' || scenario === 'sheets') {
     // A second requirement and an incomplete table lie beyond the first directory window.
     availableReports.push(...translationReports.map((report, index) => ({ ...report, id: id(79 - index) })), {
       ...original,

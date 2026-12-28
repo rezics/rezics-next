@@ -110,15 +110,25 @@ inclusive target applies separately to each reported score. Missing measurements
 A comparison mismatch, conflicting copy or unresolved shared observation prevents target judgments
 for the row. Opposite results remain separate. There is no overall rating.
 
-On entry or refresh Web reads each exact scope under current access. At most five reads inspect
+On entry, switch or refresh Web reads the active sheet’s exact scopes under current access. At most five reads inspect
 ten reports with eight observations each, plus label lookup for up to twelve Subjects. An unavailable
 pair withholds the entire row. A changed fingerprint blocks the old target until the reader reviews
 the current observations and resets it. Corrections with new IDs need a new selection.
 
-The browser stores only report and release IDs, fingerprints of the selected facts and comparison
-basis, numeric targets and a reader note. Guest and account sheets have distinct local keys.
+Keep up to four [named comparisons](research/product-visits/modelsheets.md) per browser scope,
+one per ordered release pair. **Copy and change B** chooses from the active reports, keeping A fixed.
+Look up labels for at most 80 distinct releases on demand. Recheck every scope before copying.
+Missing or changed evidence stops the copy. Recompute fingerprints for the new pair and carry over
+only applicable targets. Keep gaps in coverage. Start the new note empty. A separate public
+comparison can start its own sheet or open its existing pair. Never evict a saved pair.
+
+Guest and account sheets have distinct local keys. One bounded record keeps the active pair first,
+then the other pairs. Store only report and release IDs, fingerprints of selected facts and comparison
+basis, numeric targets, a name (60 characters) and a reader note (1,200 characters) per sheet.
 Anyone using that browser profile may be able to read them. The sheet address carries no choices.
-Clearing the sheet removes that local record. Report access and publication remain independent.
+Save or cancel a draft before changing sheets. Check for intervening writes before replacing the
+record. Confirm removal of the active sheet separately. Clearing an unreadable record discards
+the entire local set for that scope. Report access and publication remain independent.
 
 **Export decision** prepares a [reviewable record](research/product-visits/modelrecord.md)
 from the saved sheet. Recheck each public scope once under current access. Apply the same rules as
@@ -129,7 +139,7 @@ Distinguish a missing target on an eligible row from a target that cannot be app
 The review fixes the text at the time of the check. Include ordered releases, report identities,
 publishers, evidence types, report dates, methods, conditions, observations, units, sample counts
 when known, comparisons and Web links back to the selected scopes. Leave external references in
-the linked reports. A note needs fresh opt-in on every review. Copy or download only on request.
+the linked reports. Names stay local. A note needs fresh opt-in on every review. Copy or download only on request.
 A concurrent local change invalidates the review. The browser keeps no export history in the sheet.
 Links resolve under the next reader's access. A plain text copy may outlive access or withdrawal.
 

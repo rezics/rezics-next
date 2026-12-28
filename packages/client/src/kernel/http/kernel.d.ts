@@ -3701,7 +3701,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         body: unknown;
         headers: unknown;
         params: {};
-        query: { sort?: 'manual' | 'newest' | 'oldest'; limit?: string | number; cursor?: string; };
+        query: { favoriteId?: string; sort?: 'manual' | 'newest' | 'oldest'; limit?: string | number; cursor?: string; };
         response: {
           200: { collectionId: string; entries: { id: string; audience: 'private' | 'public'; note: string | null; addedAt: string; updatedAt: string; target: { family: 'collection' | 'conversation' | 'post' | 'realm' | 'subject' | 'thread' | 'zone'; id: string; } | null; subjectId: string | null; resource: { family: 'collection' | 'conversation' | 'post' | 'realm' | 'subject' | 'thread' | 'zone'; id: string; title: string | null; threadId?: string; post?: { authorId: string; createdAt: string; isReply: boolean; }; } | null; }[]; nextCursor: string | null; };
           400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
@@ -3772,27 +3772,6 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
       };
       ":id": {
-        "delete": { // content_favorite.remove
-          body: unknown;
-          headers: { "idempotency-key": string; };
-          params: { id: string; };
-          query: { removeNote?: 'true'; };
-          response: {
-            200: object;
-            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
-            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
-            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
-            404: ProblemDocument<'not_found'>;
-            409: ProblemDocument<'conflict'>;
-            410: ProblemDocument<'command_result_erased'>;
-            413: ProblemDocument<'content_too_large'>;
-            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
-            429: ProblemDocument<'rate_limited'>;
-            500: ProblemDocument<'internal_error'>;
-            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
-          };
-          error: never;
-        };
         "patch": { // content_favorite.update
           body: { audience: 'private' | 'public'; } | { note: string | null; expectedNote: string | null; moveToFirst?: true; } | { moveToFirst: true; };
           headers: { "idempotency-key": string; };
@@ -3813,6 +3792,29 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
           };
           error: never;
+        };
+        "remove": {
+          "post": { // content_favorite.remove
+            body: { expectedNote: string | null; };
+            headers: { "idempotency-key": string; };
+            params: { id: string; };
+            query: unknown;
+            response: {
+              200: object;
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              410: ProblemDocument<'command_result_erased'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
         };
       };
     };

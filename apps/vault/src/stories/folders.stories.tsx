@@ -20,6 +20,14 @@ export const SharedLogin: Story = { name: 'Organize a read-only item', args: { p
 export const RepeatedItems: Story = {
   name: 'Same login in different folders',
   args: { page: 'all', scenario: 'repeatedItems' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Search for client, then 0000001f. Compare the two Item references. Enter Item 0000001f-15cf, open the result and check its reference in Organize. Try Notes to exclude it, then clear the search.',
+      },
+    },
+  },
 };
 export const RepeatedLabels: Story = {
   name: 'Same folder and tag names after offline edits',

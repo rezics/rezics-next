@@ -388,7 +388,7 @@ export const items = {
   noFolder: 'No folder',
   missing: 'Unavailable item',
   search: 'Search items',
-  searchHint: 'Name, account, URL or tag',
+  searchHint: 'Name, site, user, tag or item ID',
   clear: 'Clear search',
   new: 'New item',
   newFolder: 'New folder',

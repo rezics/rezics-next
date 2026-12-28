@@ -60,7 +60,7 @@ export type GeoDetails = {
   areas: readonly GeoArea[];
   sources: readonly GeoSource[];
 };
-export type GeoReply<T> = { state: 'ready'; data: T } | { state: 'denied' | 'unavailable' };
+export type GeoReply<T> = { state: 'ready'; data: T } | { state: 'denied' | 'unavailable'; restart?: true };
 
 export type GeoReaderPort = {
   query: (query: GeoQuery, signal: AbortSignal) => Promise<GeoReply<GeoPage>>;

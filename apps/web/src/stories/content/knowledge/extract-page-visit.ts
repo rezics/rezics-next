@@ -1,3 +1,4 @@
+import { normalizeDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
 import { admitKnowledgeOutline } from '../../../knowledge/navigation';
 import { savedLinkExample } from './saved-link-example';
 import type { KnowledgePrivateOperations } from '../../../knowledge/private-page';
@@ -18,7 +19,7 @@ export function extractionVisit(
   const placement = {
     placementId: pageId(),
     structureRevisionId: pageId(),
-    notebookTitle: 'River crossings',
+    notebookTitle: scenario.startsWith('extract-briefing') ? 'Book club' : 'River crossings',
     notebookSubjectId: journal.subjectIds[0]!,
   };
   const pages = new Map<string, KnowledgePrivateHead>([
@@ -91,7 +92,7 @@ export function extractionVisit(
     async read(address) {
       const head = pages.get(address.documentId);
       if (!head || address.notebookId !== head.notebookId) return { state: 'not-found', status: 404 };
-      if (scenario === 'extract-changed' && ++reads === 3) {
+      if (scenario.endsWith('-changed') && ++reads === 3) {
         const changed = {
           ...head,
           title: 'Revised river survey',
@@ -173,5 +174,52 @@ export function extractionVisit(
       });
       return { state: 'acknowledged', receipt: { documentId: command.documentId, revisionId } };
     },
+  };
+}
+
+export function weeklyBriefing(head: KnowledgePrivateHead): KnowledgePrivateHead {
+  const paragraph = (text: string): DocumentNode => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+  const heading = (level: number, text: string): DocumentNode => ({
+    ...paragraph(text),
+    type: 'heading',
+    attrs: { level },
+  });
+  const task = (checked: boolean, label: string, ...children: DocumentNode[]): DocumentNode => ({
+    type: 'taskItem',
+    attrs: { checked },
+    content: [paragraph(label), ...children],
+  });
+  return {
+    ...head,
+    title: 'Week four',
+    body: normalizeDocument({
+      version: 'rezics-document-v1',
+      profile: 'blocks',
+      doc: withDocumentIds({
+        type: 'doc',
+        content: [
+          heading(1, 'Reading group'),
+          paragraph('The ending divided the room.'),
+          heading(2, 'Discussion'),
+          paragraph('A participant wants to leave early.'),
+          {
+            type: 'taskList',
+            content: [
+              task(true, 'Choose a passage: chapter six', paragraph('The old lighthouse scene.'), {
+                type: 'taskList',
+                content: [task(true, 'Who will read? Sam volunteered.')],
+              }),
+              task(false, 'Prepare a question'),
+            ],
+          },
+          heading(3, 'Follow-up'),
+          paragraph('Send the recording to Sam.'),
+          heading(2, 'Attendance'),
+          paragraph('Three late arrivals.'),
+          heading(1, 'Private notes'),
+          { type: 'paragraph', content: [{ type: 'text', text: 'The final twist', marks: [{ type: 'spoiler' }] }] },
+        ],
+      }),
+    }),
   };
 }

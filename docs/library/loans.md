@@ -151,6 +151,21 @@ the open list to see what still needs attention or open **History** for the retu
 These are observations from public documentation and source. The decision to keep the result beside
 the binding while other rows remain actionable belongs to REZICS. No private catalogue was inspected.
 
+## Finding returns by name
+
+From **Loans → Open**, choose **Find by name**. It starts with both directions and all dates,
+including undated loans even when the starting list has a cutoff. Type part of the recorded
+name. **Next page** checks another window with the same text. Zero matches on this page says
+nothing about later pages. **Keep** up to 20 specific loans, then **Review selected**.
+
+Compare each binding and direction. [The counter example](../research/product-visits/counterreturn.md)
+follows two namesakes and an undated book. Each **Review loan** checks one current record. A
+renewal shows the earlier and current deadline. A closed loan has no return action. For the copy
+in hand, **Mark returned** opens the usual date confirmation. Recover any unknown result with
+**Retry original command** before proceeding. **Refresh loan** checks the current state separately.
+Return to the selection to handle the next item. **Close** clears the private search and selections
+and returns to the ordinary list with its original filters.
+
 ## Planning a reading group
 
 Open **Loans** and choose **Lent**. **Overdue only** uses the day before the response’s UTC day.

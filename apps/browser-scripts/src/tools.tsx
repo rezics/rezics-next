@@ -1,4 +1,4 @@
-import { type Ref, useState } from 'react';
+import { type RefObject, useState } from 'react';
 import { ArrowUpRight, Download } from 'lucide-react';
 import { destination, grants, type Request } from '@rezics/browser-sdk';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
@@ -6,42 +6,59 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { starter } from './release';
-import { DraftName, type Draft } from './draft';
+import { sameRelease, starter } from './release';
+import type { Catalogue } from './catalogue';
+import { SaveFeedback, type SaveFailure } from './save-feedback';
+import { DraftName, sameSource, type Draft } from './draft';
 import { useManagerServices } from './services';
 
 export function Editor({
   field,
   draft,
+  book,
+  failure,
+  reload,
   dirty,
   change,
   reset,
   save,
   busy,
 }: {
-  field: Ref<HTMLTextAreaElement>;
+  field: RefObject<HTMLTextAreaElement | null>;
   draft: Draft;
+  book?: Catalogue;
+  failure?: SaveFailure;
+  reload: () => void;
   dirty: boolean;
   change: (text: string) => void;
   reset: (action: 'clear' | 'discard' | 'starter') => void;
   save: () => void;
   busy: boolean;
 }) {
+  const { origin } = draft;
+  const current = origin && book?.releases.find((item) => sameRelease(item, origin));
   return (
     <FormSection
       title="Script editor"
       headingLevel={1}
       description={
         <>
-          {draft.origin && (
+          {origin && (
             <div>
-              Based on <DraftName origin={draft.origin} />
+              Based on <DraftName origin={origin} />
+              {book && !current && <p role="status">The original is no longer in your catalogue.</p>}
+              {current && !sameSource(current, origin) && (
+                <p role="status">The original has changed since you opened it.</p>
+              )}
             </div>
           )}
           Saving adds a local release without running it.
         </>
       }
     >
+      {failure && book && (
+        <SaveFeedback failure={failure} book={book} current={current} field={field} busy={busy} reload={reload} />
+      )}
       <Field>
         <div className="line">
           <FieldLabel htmlFor="script">JavaScript · .user.js</FieldLabel>

@@ -1,5 +1,4 @@
 import type { Conversation, ConversationSelection } from '@rezics/document/conversation';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Download, FileText } from 'lucide-react';
@@ -9,9 +8,11 @@ import { getLocale } from '../paraglide/runtime.js';
 import { help, row } from './common';
 import { downloadFile } from './download';
 import { archiveReader } from './import-read';
+import type { TranscriptFile } from './transcript-file';
+import { TranscriptFind } from './transcript-find';
 
 type Input = { conversation: Conversation; selection: ConversationSelection };
-type Preview = Input & { locale: string; text: string; file: Blob; numbers: string };
+type Preview = Input & TranscriptFile & { locale: string; file: Blob };
 
 export function TranscriptReview({ conversation, selection, disabled }: Input & { disabled: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -50,7 +51,7 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
         if (response.kind !== 'transcript') return setResult('failed');
         try {
           const file = new Blob([response.text], { type: 'text/plain;charset=utf-8' });
-          setResult({ conversation, selection, locale, text: response.text, numbers: response.numbers, file });
+          setResult({ conversation, selection, locale, text: response.text, turns: response.turns, file });
         } catch {
           setResult('failed');
         }
@@ -107,21 +108,7 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
         ) : preview ? (
           <div className="grid min-w-0 gap-3 wrap-anywhere">
             <p className={help}>{m.conversation_txt_help()}</p>
-            {selection.messageIds.length <= 6 ? (
-              <p className="text-sm">
-                {m.conversation_txt_source()} · <bdi>{preview.numbers}</bdi>
-              </p>
-            ) : (
-              <NativeDisclosure label={m.conversation_txt_source()}>
-                <bdi>{preview.numbers}</bdi>
-              </NativeDisclosure>
-            )}
-            <pre
-              tabIndex={0}
-              className="max-h-[45dvh] min-w-0 overflow-y-auto rounded-lg bg-muted p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere"
-            >
-              {preview.text}
-            </pre>
+            <TranscriptFind text={preview.text} turns={preview.turns} />
             {error && <p role="alert">{m.conversation_import_download_failed()}</p>}
             <div className={row}>
               <Button type="button" className="ui-control" variant="outline" onClick={() => show(false)}>

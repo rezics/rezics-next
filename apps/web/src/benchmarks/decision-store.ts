@@ -4,6 +4,8 @@ import * as v from 'valibot';
 import { m } from '../paraglide/messages.js';
 
 export const capacity = 5;
+export const sheetLimit = 4;
+export const titleLimit = 60;
 const id = v.pipe(v.string(), v.uuid());
 const requirement = v.strictObject({
   id,
@@ -11,20 +13,39 @@ const requirement = v.strictObject({
   stamp: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
   target: v.nullable(v.pipe(v.number(), v.finite())),
 });
-const snapshot = v.strictObject({
-  pair: v.tuple([id, id]),
+const fields = {
+  title: v.exactOptional(v.pipe(v.string(), v.maxLength(titleLimit), v.regex(/^[^\p{Cc}\p{Bidi_Control}]*$/u))),
+  pair: v.strictTuple([id, id]),
   rows: v.pipe(v.array(requirement), v.minLength(1), v.maxLength(capacity)),
   note: v.pipe(v.string(), v.maxLength(1200)),
+};
+const snapshot = v.strictObject(fields);
+const collection = v.strictObject({
+  ...fields,
+  others: v.exactOptional(v.pipe(v.array(snapshot), v.maxLength(sheetLimit - 1))),
 });
 export type Sheet = v.InferOutput<typeof snapshot>;
 export type Requirement = v.InferOutput<typeof requirement>;
 
-function decode(raw: string): Sheet {
-  if (raw.length > 16000) throw new Error();
-  const sheet = v.parse(snapshot, JSON.parse(raw));
-  const ids = sheet.rows.flatMap((row) => (row.against ? [row.id, row.against] : [row.id]));
-  if (sheet.pair[0] === sheet.pair[1] || new Set(ids).size !== ids.length) throw new Error();
-  return sheet;
+export function pairKey(pair: Sheet['pair']) {
+  return pair.join('/').toLowerCase();
+}
+
+// One bounded write keeps the selected comparison and the other saved pairs together.
+function decode(raw: string): Sheet[] {
+  if (raw.length > 48000) throw new Error();
+  const { others = [], ...active } = v.parse(collection, JSON.parse(raw));
+  const sheets = [active, ...others];
+  if (new Set(sheets.map((s) => pairKey(s.pair))).size !== sheets.length) throw new Error();
+  for (const sheet of sheets) {
+    const ids = sheet.rows.flatMap((row) => (row.against ? [row.id, row.against] : [row.id]));
+    if (
+      sheet.pair[0].toLowerCase() === sheet.pair[1].toLowerCase() ||
+      new Set(ids.map((id) => id.toLowerCase())).size !== ids.length
+    )
+      throw new Error();
+  }
+  return sheets;
 }
 
 // Only fingerprint the requested observations and their basis. Never persist the public response.
@@ -63,18 +84,18 @@ export async function evidenceStamp(
 
 export function useDecisionStore(accountId: string | null) {
   const key = 'rezics.benchmarks.sheet.v1:' + (accountId ?? 'guest');
-  const [state, setState] = useState<{ raw: string | null; sheet?: Sheet; invalid?: boolean }>();
+  const [state, setState] = useState<{ raw: string | null; sheets: Sheet[]; invalid?: boolean }>();
   const [error, setError] = useState('');
   function load() {
     setError('');
     try {
       const raw = localStorage.getItem(key);
-      if (raw === null) setState({ raw });
+      if (raw === null) setState({ raw, sheets: [] });
       else {
         try {
-          setState({ raw, sheet: decode(raw) });
+          setState({ raw, sheets: decode(raw) });
         } catch {
-          setState({ raw, invalid: true });
+          setState({ raw, sheets: [], invalid: true });
         }
       }
     } catch {
@@ -83,21 +104,24 @@ export function useDecisionStore(accountId: string | null) {
   }
   // The workspace is keyed by the session and address.
   useEffect(load, [key]);
-  function save(sheet: Sheet | null) {
+  const sheets = state?.sheets ?? [];
+  const sheet = sheets[0];
+  function write(next: Sheet[]) {
     if (!state) return false;
     try {
       if (localStorage.getItem(key) !== state.raw) {
         setError(m.benchmark_sheet_stale());
         return false;
       }
-      if (sheet) {
-        const raw = JSON.stringify(sheet);
-        decode(raw);
+      const [active, ...others] = next;
+      if (active) {
+        const raw = JSON.stringify({ ...active, others });
+        const checked = decode(raw);
         localStorage.setItem(key, raw);
-        setState({ raw, sheet });
+        setState({ raw, sheets: checked });
       } else {
         localStorage.removeItem(key);
-        setState({ raw: null });
+        setState({ raw: null, sheets: [] });
       }
       setError('');
       return true;
@@ -113,5 +137,13 @@ export function useDecisionStore(accountId: string | null) {
       return false;
     }
   }
-  return { state, error, save, load, current };
+  function save(active: Sheet) {
+    return write([active, ...sheets.filter((s) => pairKey(s.pair) !== pairKey(active.pair))]);
+  }
+  function remove() {
+    return write(sheets.slice(1));
+  }
+  return { state, sheets, sheet, error, save, remove, load, current };
 }
+
+export type DecisionStore = ReturnType<typeof useDecisionStore>;

@@ -346,4 +346,12 @@ test('short book notes follow a usable earlier edition, even when a second print
     entry,
   );
   expect(chicagoNote(both, 2)).toMatchObject({ ambiguous: true, short: false });
+
+  // Different catalogue titles can still collide after a writer checks the printed wording.
+  const alternate = { ...other, title: 'The Almanac of Tides' };
+  const distinct = project(first, { ...first, id: alternate.id, source: alternate }, entry);
+  const reviewed = new Map([[alternate.id, { full: { title: 'The Tides' } }]]);
+  expect(chicagoNote(distinct, 2, { title: 'Tides' }, reviewed).issue).toBe('collision');
+  expect(chicagoNote(distinct, 2, { title: 'Atlas' }, reviewed)).toMatchObject({ text: 'Hayashi, Atlas, 125–27.' });
+  expect(chicagoNote(distinct, 2, { full: true }, reviewed)).toMatchObject({ title: edition.title });
 });

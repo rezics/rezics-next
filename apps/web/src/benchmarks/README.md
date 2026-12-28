@@ -48,7 +48,9 @@ use the unfiltered version.
 - **Start decision sheet** saves the public release pair and its first requirement. Add public
   report scopes from other pages. **Reports → Decision sheet** opens the local editor at
   `?view=reports&sheet=1`. This address bypasses the directory read. Each row reuses the session-bound
-  report read. [Storage and limits](../../../../docs/benchmarks.md#decision-sheet)
+  report read. [Sheet actions](sheet-actions.tsx) select the active pair by ID and copy requirements
+  after a fresh read. [Local storage](decision-store.ts) keeps all pairs in one bounded write.
+  [Storage and limits](../../../../docs/benchmarks.md#decision-sheet)
 - **Export decision** rechecks every saved row and opens a read-only text preview.
   [Requirement facts](requirement.ts) drive both the editor and [record](decision-text.ts).
   [Review and export](decision-record.tsx) owns the note choice, copy recovery and local file.
@@ -159,6 +161,11 @@ and mark the missing measurement. Copy without the note, opt in for a download, 
 Visit **Check a release choice when two sources disagree** in the same guest session and
 return to the sheet. The first report ID now describes a different task.
 Check that the old accuracy minimum no longer applies.
+
+**Keep comparisons with matching release names** gives releases ending in 13 and 14 the same
+name. On the sheet for 10 and 14, use **Copy and change B** to compare 10 and 13. Give both sheets
+the same name. Check 88% and the missing translation observations. Switch back by ID and check
+the original note and zero. Try clearing the sheet, cancel, then confirm and revisit the survivor.
 
 **Submitted Answer** accepts
 a local fixture response only and returns to the matching owned answer.

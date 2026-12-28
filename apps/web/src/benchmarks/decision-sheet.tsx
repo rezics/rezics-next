@@ -2,7 +2,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQueries } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -11,7 +11,15 @@ import { useSubjectLabels } from '../subject/public-labels';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { originName } from './evidence-controls';
 import { DecisionRecord } from './decision-record';
-import { capacity, useDecisionStore, type Requirement, type Sheet } from './decision-store';
+import { SheetActions } from './sheet-actions';
+import {
+  capacity,
+  pairKey,
+  type DecisionStore,
+  useDecisionStore,
+  type Requirement,
+  type Sheet,
+} from './decision-store';
 import { openBenchmark, restoreBenchmarkLink, returnedChoices } from './navigation';
 import { checkRequirement, requirementFacts, type Evidence } from './requirement';
 import { Attribution, Method, mismatchNames } from './report-facts';
@@ -155,19 +163,9 @@ function RequirementFacts({
   );
 }
 
-function SheetEditor({
-  accountId,
-  saved,
-  current,
-  save,
-  error,
-}: {
-  accountId: string | null;
-  saved: Sheet;
-  current: () => boolean;
-  save: (next: Sheet) => boolean;
-  error: string;
-}) {
+function SheetEditor({ accountId, store }: { accountId: string | null; store: DecisionStore }) {
+  const { current, save, error } = store;
+  const saved = store.sheets[0]!;
   const [draft, setDraft] = useState<Sheet>();
   const [confirmed, setConfirmed] = useState(false);
   const sheet = draft ?? saved;
@@ -190,136 +188,156 @@ function SheetEditor({
   const labels = useSubjectLabels(ids);
   const identity = reportIdentity(ids, labels);
   return (
-    <form
-      className="grid min-w-0 gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (draft && save(draft)) {
-          setDraft(undefined);
-          setConfirmed(true);
-        }
-      }}
-    >
-      <div className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-1 @2xl:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
-        <div className={row + ' col-span-full justify-between @2xl:col-span-1 @2xl:justify-start'}>
-          <span className="font-semibold">
-            {m.benchmark_sheet_rows()} · {rows.length}/{capacity}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            disabled={checks.some((check) => check.isFetching)}
-            onClick={() => checks.forEach((check) => void check.refetch())}
+    <>
+      <SheetActions store={store} dirty={!!draft} checks={checks} />
+      <form
+        className="grid min-w-0 gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (draft && save(draft)) {
+            setDraft(undefined);
+            setConfirmed(true);
+          }
+        }}
+      >
+        <div className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-1 @2xl:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
+          <div
+            className={
+              row +
+              ' col-span-full justify-between @max-2xl:gap-x-1.5 @max-2xl:text-sm @2xl:col-span-1 @2xl:justify-start'
+            }
           >
-            {m.managed_refresh()}
-          </Button>
-          <DecisionRecord saved={saved} dirty={!!draft} checks={checks} labels={labels} current={current} />
-        </div>
-        {pair.map((id, i) => (
-          <div key={id} className="grid min-w-0 content-start">
-            <div className="font-semibold @max-2xl:[&>span]:ms-0 @max-2xl:[&>span]:flex">
-              {i === 0 ? 'A' : 'B'} · {identity.subject(id, true)}
-            </div>
-            <a className={link + ' justify-self-start underline'} href={href({ view: 'reports', releaseId: id })}>
-              {m.benchmark_report_release_reports()}
-            </a>
+            <span className="font-semibold">
+              {m.benchmark_sheet_rows()} · {rows.length}/{capacity}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control @max-2xl:px-2"
+              disabled={checks.some((check) => check.isFetching)}
+              onClick={() => checks.forEach((check) => void check.refetch())}
+            >
+              {m.managed_refresh()}
+            </Button>
+            <DecisionRecord saved={saved} dirty={!!draft} checks={checks} labels={labels} current={current} />
           </div>
-        ))}
-      </div>
-      <ol className="grid min-w-0 divide-y border-y">
-        {rows.map((item, index) => {
-          const check = checks[index]!;
-          return (
-            <li key={item.id} className="grid min-w-0 gap-2 py-3">
-              <div className={row + ' justify-between'}>
-                <h2 className="text-sm font-medium text-muted-foreground">
-                  {m.benchmark_sheet_row({ n: String(index + 1) })}
-                </h2>
-                {rows.length > 1 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="ui-control-sm"
-                    onClick={() => setDraft({ ...sheet, rows: rows.filter((r) => r !== item) })}
-                  >
-                    {m.condition_remove()}
-                  </Button>
-                )}
+          {pair.map((id, i) => (
+            <div key={id} className="grid min-w-0 content-start">
+              <div className="font-semibold @max-2xl:[&>span]:ms-0 @max-2xl:[&>span]:flex">
+                {i === 0 ? 'A' : 'B'} · {identity.subject(id, true)}
               </div>
-              {check.isPending ? (
-                <p role="status">{m.candidate_loading()}</p>
-              ) : check.isError ? (
-                <div className={row}>
-                  <p role="alert">{m.benchmark_sheet_missing()}</p>
-                  {[item.id, item.against].map(
-                    (id) => id && <ResourceIdentifier key={id} value={id} label={m.benchmark_report()} />,
+              <a className={link + ' justify-self-start underline'} href={href({ view: 'reports', releaseId: id })}>
+                {m.benchmark_report_release_reports()}
+              </a>
+            </div>
+          ))}
+        </div>
+        <ol className="grid min-w-0 divide-y border-y">
+          {rows.map((item, index) => {
+            const check = checks[index]!;
+            return (
+              <li key={item.id} className="grid min-w-0 gap-2 py-3">
+                <div className={row + ' justify-between'}>
+                  <h2 className="text-sm font-medium text-muted-foreground">
+                    {m.benchmark_sheet_row({ n: String(index + 1) })}
+                  </h2>
+                  {rows.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="ui-control-sm"
+                      onClick={() => setDraft({ ...sheet, rows: rows.filter((r) => r !== item) })}
+                    >
+                      {m.condition_remove()}
+                    </Button>
                   )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="ui-control"
-                    disabled={check.isFetching}
-                    onClick={() => void check.refetch()}
-                  >
-                    {m.knowledge_retry()}
-                  </Button>
                 </div>
-              ) : (
-                <RequirementFacts
-                  accountId={accountId}
-                  pair={pair}
-                  identity={identity}
-                  evidence={check.data}
-                  item={item}
-                  change={(next) => setDraft({ ...sheet, rows: rows.map((r) => (r === item ? next : r)) })}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      <Multiline
-        label={m.benchmark_sheet_note()}
-        rows={3}
-        maxLength={1200}
-        autoComplete="off"
-        value={sheet.note}
-        onChange={(event) => setDraft({ ...sheet, note: event.target.value })}
-      />
-      <div className={row}>
-        <Button type="submit" className="ui-control" disabled={!draft}>
-          {m.benchmark_sheet_save()}
-        </Button>
-        {draft && (
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            onClick={() => {
-              setDraft(undefined);
-              setConfirmed(false);
-            }}
-          >
-            {m.action_cancel()}
+                {check.isPending ? (
+                  <p role="status">{m.candidate_loading()}</p>
+                ) : check.isError ? (
+                  <div className={row}>
+                    <p role="alert">{m.benchmark_sheet_missing()}</p>
+                    {[item.id, item.against].map(
+                      (id) => id && <ResourceIdentifier key={id} value={id} label={m.benchmark_report()} />,
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ui-control"
+                      disabled={check.isFetching}
+                      onClick={() => void check.refetch()}
+                    >
+                      {m.knowledge_retry()}
+                    </Button>
+                  </div>
+                ) : (
+                  <RequirementFacts
+                    accountId={accountId}
+                    pair={pair}
+                    identity={identity}
+                    evidence={check.data}
+                    item={item}
+                    change={(next) => setDraft({ ...sheet, rows: rows.map((r) => (r === item ? next : r)) })}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        <Multiline
+          label={m.benchmark_sheet_note()}
+          rows={3}
+          maxLength={1200}
+          autoComplete="off"
+          value={sheet.note}
+          onChange={(event) => setDraft({ ...sheet, note: event.target.value })}
+        />
+        <div className={row}>
+          <Button type="submit" className="ui-control" disabled={!draft}>
+            {m.benchmark_sheet_save()}
           </Button>
-        )}
-        {error ? <p role="alert">{error}</p> : confirmed && !draft && <p role="status">{m.benchmark_saved()}</p>}
-      </div>
-    </form>
+          {draft && (
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              onClick={() => {
+                setDraft(undefined);
+                setConfirmed(false);
+              }}
+            >
+              {m.action_cancel()}
+            </Button>
+          )}
+          {error
+            ? draft && <p role="alert">{error}</p>
+            : confirmed && !draft && <p role="status">{m.benchmark_saved()}</p>}
+        </div>
+      </form>
+    </>
   );
 }
 
 export function DecisionSheet({ accountId }: { accountId: string | null }) {
-  const { state, error, save, load, current } = useDecisionStore(accountId);
-  const sheet = state?.sheet;
+  const store = useDecisionStore(accountId);
+  const { state, sheet, error, load } = store;
+  const key = sheet && pairKey(sheet.pair);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(key);
+  useEffect(() => {
+    const changed = previous.current && previous.current !== key;
+    previous.current = key;
+    if (changed) heading.current?.focus();
+  }, [key]);
   return (
     <>
-      <PageHeading>{m.benchmark_sheet()}</PageHeading>
+      <PageHeading className="justify-self-start" tabIndex={-1} ref={heading}>
+        {m.benchmark_sheet()}
+      </PageHeading>
       <p className={help}>{m.benchmark_sheet_local()}</p>
       {sheet ? (
-        <SheetEditor current={current} saved={sheet} save={save} error={error} accountId={accountId} />
+        <SheetEditor key={key} store={store} accountId={accountId} />
       ) : state?.invalid ? (
         <p role="alert">{m.benchmark_sheet_invalid()}</p>
       ) : (
@@ -339,11 +357,11 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
           <span className={help}>{m.benchmark_sheet_more()}</span>
         </div>
       )}
-      {(sheet || state?.invalid) && (
+      {state?.invalid && (
         <NativeDisclosure label={m.benchmark_sheet_clear()}>
           <div className={row}>
             <p>{m.benchmark_sheet_confirm()}</p>
-            <Button className="ui-control" variant="destructive" onClick={() => save(null)}>
+            <Button className="ui-control" variant="destructive" onClick={store.remove}>
               {m.benchmark_sheet_clear()}
             </Button>
           </div>

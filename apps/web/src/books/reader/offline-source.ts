@@ -1,5 +1,6 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import * as v from 'valibot';
+import type { DownloadedChapter } from './download-selection';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { bodySearch, hostedBookHref } from './address';
 import { hostedId, hostedTargetSchema } from './native-api';
@@ -62,6 +63,7 @@ export type OfflineHostedBook = Readonly<{
   address: BookChapterAddress;
   locale: Locale;
   source: HostedBookSource;
+  download: Readonly<DownloadedChapter>;
   retire: () => void;
 }>;
 
@@ -127,6 +129,7 @@ export async function createOfflineHostedBookSource(value: unknown): Promise<Off
     address,
     locale,
     source,
+    download: { href: offlineBookHref(address, locale), publicationTitle, chapterTitle: resolution.occurrence.title },
     retire() {
       if (chapter === null) return;
       chapter = null;

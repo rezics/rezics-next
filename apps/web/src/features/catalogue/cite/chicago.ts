@@ -4,7 +4,9 @@ import { fits, line, type BibliographySources, type renderBibliography } from '.
 type Book = BibliographySources[number];
 export type CheckedBibliography = NonNullable<ReturnType<typeof renderBibliography>>;
 export type NoteParts = { before: string; title: string; after: string };
-export type NoteOptions = { full?: boolean; title?: string; shortAuthor?: string };
+export type Wording = { title: string; shortAuthor?: string };
+export type EditionWording = { full?: Wording; short?: Wording };
+export type NoteOptions = Partial<Wording> & { full?: boolean };
 
 function names({ authors, source }: Book): Author[] {
   return authors ?? (source.csl?.type === 'book' ? source.csl.author : undefined) ?? [];
@@ -47,8 +49,38 @@ function same(a: string, b: string) {
   return a.localeCompare(b, 'en', { sensitivity: 'base', ignorePunctuation: true }) === 0;
 }
 
+// The reader chooses the family name, including particles, or a group name.
+// Every credited author must still be represented, in order. Never parse a literal into name parts.
+function matchesByline(value: string, authors: Author[]) {
+  const normalize = (s: string) => s.normalize('NFC').toLowerCase().replace(/\s+/gu, ' ');
+  function matches(part: string, author: Author) {
+    if (!part || !/[\p{L}\p{N}]/u.test(part)) return false;
+    if ('family' in author) return part === normalize(author.family);
+    const name = normalize(author.literal);
+    if (part === name || (' ' + name.replace(/[,，、]/gu, ' ') + ' ').includes(' ' + part + ' ')) return true;
+    // Unspaced CJK bylines may put the family name on either side.
+    return (
+      /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+$/u.test(name) &&
+      (name.startsWith(part) || name.endsWith(part))
+    );
+  }
+  const text = normalize(value);
+  if (!authors[1]) return matches(text, authors[0]!);
+  // A group name may itself contain "and".
+  for (const split of text.matchAll(/ and /g)) {
+    if (matches(text.slice(0, split.index), authors[0]!) && matches(text.slice(split.index + 5), authors[1]))
+      return true;
+  }
+  return false;
+}
+
 /** One English print-book note body. Position is zero-based in the entire fresh selection. */
-export function chicagoNote(checked: CheckedBibliography, position: number, options: NoteOptions = {}) {
+export function chicagoNote(
+  checked: CheckedBibliography,
+  position: number,
+  options: NoteOptions = {},
+  reviewed?: ReadonlyMap<string, EditionWording>,
+) {
   const marker = checked.inline.markers[position];
   if (!marker || !Number.isInteger(position)) throw new RangeError('Invalid citation position');
   const { source, location } = marker;
@@ -74,23 +106,34 @@ export function chicagoNote(checked: CheckedBibliography, position: number, opti
   const first = book.positions.find((n) => pages(checked.inline.markers[n - 1]!.location) !== undefined)!;
   const repeated = first < position + 1;
   const author = byline(book);
-  const main = mainTitle(source.title);
+  const saved = reviewed?.get(source.id);
   const surname = byline(book, true);
   const structured = names(book).every((a) => 'family' in a);
-  // A short form that drops the printing or translation would point at two books.
-  const ambiguous =
-    repeated &&
-    checked.sources.some(
-      (other) =>
-        other.source.id !== source.id &&
-        other.source.csl?.type === 'book' &&
-        same(mainTitle(other.source.title), main) &&
-        names(other).length > 0 &&
-        (same(byline(other, true), surname) || !structured || names(other).some((a) => 'literal' in a)),
+  const titles = (entry: Book) => {
+    const wording = reviewed?.get(entry.source.id);
+    return [entry.source.title, wording?.full?.title, wording?.short?.title].flatMap((title) =>
+      title ? [mainTitle(title)] : [],
     );
+  };
+  const rivals = repeated
+    ? checked.sources
+        .filter(
+          (other) =>
+            other.source.id !== source.id &&
+            other.source.csl?.type === 'book' &&
+            names(other).length > 0 &&
+            (same(byline(other, true), surname) || !structured || names(other).some((a) => 'literal' in a)),
+        )
+        .flatMap(titles)
+    : [];
+  const conflicts = (title: string) => rivals.some((other) => same(other, title));
+  const ambiguous = [source.title, saved?.full?.title].some((t) => t && conflicts(mainTitle(t)));
   const short = repeated && !ambiguous && !options.full;
-  const who = short ? (structured ? surname : line(options.shortAuthor ?? '')) : author;
-  const title = line(options.title ?? (short ? main : source.title));
+  const wording = short ? saved?.short : saved?.full;
+  const who = short ? (structured ? surname : line(options.shortAuthor ?? wording?.shortAuthor ?? '')) : author;
+  const title = line(
+    options.title ?? wording?.title ?? (short ? mainTitle(saved?.full?.title ?? source.title) : source.title),
+  );
   const credit = csl.translator?.[0]
     ? ', trans. ' + line(csl.translator[0].literal)
     : csl.editor?.[0]
@@ -99,7 +142,16 @@ export function chicagoNote(checked: CheckedBibliography, position: number, opti
   const imprint = short ? '' : `${credit} (${line(csl.publisher)}, ${year})`;
   const parts = { before: who + ', ', title, after: imprint + (page ? ', ' + page : '') + '.' };
   const text = parts.before + title + parts.after;
-  const issue = !who || !title ? 'incomplete' : !fits(text) || !text.isWellFormed() ? 'size' : undefined;
+  const issue =
+    !who || !title
+      ? 'incomplete'
+      : short && !structured && !matchesByline(who, names(book))
+        ? 'name'
+        : short && conflicts(mainTitle(title))
+          ? 'collision'
+          : !fits(text) || !text.isWellFormed()
+            ? 'size'
+            : undefined;
   return {
     first,
     repeated,
@@ -107,6 +159,7 @@ export function chicagoNote(checked: CheckedBibliography, position: number, opti
     ambiguous,
     author,
     needsShortAuthor: short && !structured,
+    who,
     title,
     ...(issue ? ({ issue } as const) : { issue: undefined, text, parts }),
   } as const;

@@ -136,6 +136,21 @@ to the copy.
 - **New private memo** opens [Notes](../personal/knowledge.md) at
   `/knowledge/new`. Paste the reviewed text there and save.
 
+### Copy highlights from one article
+
+Open the saved article and choose **Copy highlights**. Check the part
+and character when the same words appear twice. Select the passages you
+want. The citation travels with them. Choose the full URL and each
+private note separately. Use **Copy Markdown** for the passages or
+**Copy citation** for the citation alone. **Back to reading** or Escape
+clears the choices.
+
+If another window changed the saved copy, choose **Review current
+highlights**. Check the current words and citation. A changed range or
+note needs a fresh selection. Choose any private notes and the URL again,
+then copy, save or share. If the original was deleted, return to the
+list and check the date and notes before choosing another copy.
+
 ### Make a reading note from several articles
 
 1. In **Saved → Highlights**, check up to 32 passages across searches and
@@ -165,9 +180,8 @@ in Notes with **Paste more**.
 
 ### Start a notebook note
 
-1. Choose **Copy Markdown** in a reading note, clip or set review. For one
-   article you can also use **Copy highlights** in its reader. That option
-   includes the citation. Check each annotation and address separately.
+1. Choose **Copy Markdown** from **Copy highlights**, a reading note or
+   the review of a clip or set.
 2. Choose **New notebook note**. Reading notes open the Subject picker.
    For clips or sets linked to one Subject, the link carries only that
    Subject ID. **Choose another Subject** opens the same picker you get

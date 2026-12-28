@@ -99,6 +99,10 @@ presents the target revision separately from reported-year progress, shows all t
 unallocated bucket, and links those buckets to the existing History destination. Decimal-string counts and revisions
 remain strings in presentation. A missing summary does not hide an editable target.
 
+When the summary reports missing finish dates, the link above the months opens
+[History’s all-years review](../../apps/web/src/library/activity/private-diary/README.md#reviewing-missing-finish-dates).
+Returning from a correction reads the same goal year again. Its target stays independent of journal changes.
+
 The page shows edit and clear actions only when the current native viewer actions allow them. A stale command keeps its
 proposed target until the owner explicitly refreshes and reviews the current revision. An uncertain command retains its
 original body and idempotency key for exact retry; receipt resolution precedes current-state readback. Replacing the

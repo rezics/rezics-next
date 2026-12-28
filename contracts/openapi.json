@@ -106182,6 +106182,15 @@
         "parameters": [
           {
             "in": "query",
+            "name": "favoriteId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -106873,104 +106882,6 @@
       }
     },
     "/v1/contentFavorites/{id}": {
-      "delete": {
-        "operationId": "content_favorite.remove",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "removeNote",
-            "required": false,
-            "schema": {
-              "const": "true",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "idempotency-key",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {},
-                  "required": [],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 200",
-            "headers": {
-              "rezics-session-token": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
-          },
-          "403": {
-            "$ref": "#/components/responses/Problem403_80bb5a493957618c"
-          },
-          "404": {
-            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
-          },
-          "409": {
-            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
-          },
-          "410": {
-            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
-          },
-          "413": {
-            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
-          },
-          "422": {
-            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
-          },
-          "429": {
-            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
-          },
-          "500": {
-            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
-          },
-          "503": {
-            "$ref": "#/components/responses/Problem503_179cb1d972f02ea2"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "x-action": "content_favorite:manage",
-        "x-exposure": "gate:content_favorites",
-        "x-private-response": true,
-        "x-rate-limit": {
-          "family": "write",
-          "units": 1
-        }
-      },
       "patch": {
         "operationId": "content_favorite.update",
         "parameters": [
@@ -107075,6 +106986,121 @@
                   "required": [
                     "id"
                   ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_80bb5a493957618c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_179cb1d972f02ea2"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "content_favorite:manage",
+        "x-body-limit": 16384,
+        "x-exposure": "gate:content_favorites",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
+    "/v1/contentFavorites/{id}/remove": {
+      "post": {
+        "operationId": "content_favorite.remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedNote": {
+                    "maxLength": 1000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "expectedNote"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {},
+                  "required": [],
                   "type": "object"
                 }
               }

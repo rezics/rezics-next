@@ -162,18 +162,25 @@ and actions on that page with short thread references. Use full IDs for marks.
 
 The default [Web read](../apps/web/src/feeds/social.ts) accepts up to 96 UTF-16 units in the
 existing private POST. No phrase reaches the author service. Match a literal substring
-in the original title or [visible opening prose](../apps/web/src/features/pages/document-excerpt.ts)
+in the original title or one [visible run of opening text](../apps/web/src/feeds/issue-passage.ts)
 after the ordinary account, discussion and first post checks. Use NFC, collapsed
-whitespace and Unicode case-insensitive comparison. Omit concealed text, footnotes,
-replies and attachment metadata. Retain the thread identity through cursor checks
-and star resolution even for a miss. A nonmatching saved post is still accessible.
+whitespace and Unicode case-insensitive comparison within a run. A style change
+can fall inside a match. Spoilers, block boundaries, hard breaks and embedded
+objects interrupt it. Exclude footnote definitions, replies and attachment metadata.
+Keep the same boundary for context and title previews in both search modes.
+Retain the thread identity through cursor checks and star resolution even for a
+miss. A nonmatching saved post is still accessible.
+[Why a missing word changes the result](research/product-visits/queuecontext.md)
 
 The first miss in a 160-unit preview can be the next word of the same opening.
 Search the admitted documents already fetched for each move. The queue examines
 up to 240 openings, Starred up to 25 recent openings plus five exact reads.
-For a fixed phrase limit, work grows with the returned document text. Send only
-the first matching passage with at most 48 units before and 64 after. A title
-match can use the ordinary preview. No global count or index is implied.
+For a fixed phrase limit, work grows with the returned document text. Show up
+to 48 UTF-16 units before the first visible hit and 64 after it. **Read more context**
+expands within the same run, up to 240 units before and 320 after plus the hit
+and omission marks. Send just this wider slice for a body hit. Opening or closing
+it needs no further source reads. A title hit alone can show up to 160 units
+from the first visible run. No global count or index is implied.
 A sparse search of 300 posts by one author still requires 60 full native page
 reads across 20 explicit steps. Starred checks five references per step.
 

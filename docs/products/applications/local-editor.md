@@ -256,8 +256,18 @@ shown beside your manuscript. The selected file may already contain your edits.
   `[CRLF]` and `[LF]` show line endings. **Full text** shows the original text.
   Choose **Show changes** to return to the same passage.
 - **Go to Source** moves the cursor to the changed lines or the gap in your
-  draft. **Cancel** or **Esc** closes the comparison without moving the cursor
-  or writing either version. Reopen **Compare** to include further edits.
+  draft. When you can choose between versions, this pauses the comparison.
+  Read the surrounding lines, then choose **Resume comparison** in the
+  file warning. From Source, use **Shift+Tab** to reach it and **Enter**
+  to return. The editor checks the file before showing your choices again.
+- With the same draft, saved text and file on disk, you return to the same
+  change with your choices intact. If either version changed, review the
+  new comparison from the start. If the check fails, choose **Try again**.
+  Returning never applies a choice.
+- **Cancel** or **Esc** in Compare discards the choices. **End review** in
+  Source also dismisses the warning. Both leave your draft and disk file
+  untouched. Saving a copy, starting a new conflict or opening another file
+  ends a paused comparison.
 
 For each change, choose **Keep mine** or **Use disk**. For a replacement,
 **Keep both** puts your passage first and the disk passage on the next line.
@@ -291,7 +301,8 @@ Use the page arrows under each version to read long text.
 
 See [two revisions of one chapter](../../research/product-visits/markupmove.md)
 and [two identical lines](../../research/product-visits/localcompare.md)
-for examples of separate and overlapping edits.
+for examples of separate and overlapping edits. See [a trip back to
+Source](../../research/product-visits/reviewreturn.md) for a second disk change.
 
 Saving on disk leaves the [website](web.md) unchanged. To prepare a hosted book,
 start a draft in [Studio](../creation/studio.md). Its [shared editor](editor.md)

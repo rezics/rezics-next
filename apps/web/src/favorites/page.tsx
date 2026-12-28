@@ -55,6 +55,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
   });
 
   const [editing, setEditing] = useState(false);
+  const [removalConflict, setRemovalConflict] = useState<string>();
   const [noteConflict, setNoteConflict] = useState<{ id: string; phase: 'reload' | 'compare' } | null>(null);
   const trackEditing = useCallback((open: boolean) => {
     setEditing(open);
@@ -167,6 +168,8 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       const entry = page.entries.find((item) => item.id === action.id);
       if (!entry) return false;
       if (action.kind === 'move') return manual;
+      if (action.kind === 'remove' && (editing || removalConflict === entry.id || action.expectedNote !== entry.note))
+        return false;
       if (action.kind === 'visibility' && (editing || (!entry.target && action.audience !== 'private'))) return false;
       if (
         action.kind === 'annotate' &&
@@ -176,12 +179,17 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       return entry === expected;
     },
     visit,
-    (id) => setNoteConflict({ id, phase: 'reload' }),
+    (id, kind) => {
+      if (kind === 'remove') setRemovalConflict(id);
+      else setNoteConflict({ id, phase: 'reload' });
+    },
   );
   async function refresh() {
     if (!linkVisit() || refreshing) return;
     try {
       const next = await query.refetch({ throwOnError: true });
+      if (removalConflict && linkVisit() && next.isSuccess)
+        setRemovalConflict((id) => (id === removalConflict ? undefined : id));
       // A background read, failed read or missing row cannot unlock a rejected edit.
       if (
         noteConflict?.phase === 'reload' &&
@@ -228,6 +236,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       recovery={recovery}
       refresh={() => void refresh()}
       noteConflict={noteConflict}
+      removalConflict={removalConflict}
       initialFilters={arrival?.filters}
       returnEntry={arrival?.entryId}
       lastSavedId={lastSavedFavorite(reader)}

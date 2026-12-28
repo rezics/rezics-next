@@ -86,7 +86,16 @@ const replies: Conversation = {
   ],
 };
 
-type Scenario = 'replies' | 'ordinary' | 'empty' | 'long' | 'stale' | 'uncertain' | 'lost-create' | 'find';
+type Scenario =
+  | 'transcript'
+  | 'replies'
+  | 'ordinary'
+  | 'empty'
+  | 'long'
+  | 'stale'
+  | 'uncertain'
+  | 'lost-create'
+  | 'find';
 
 function setup(scenario: Scenario) {
   const drafts: ConversationDraft[] = Array.from(
@@ -144,6 +153,32 @@ function setup(scenario: Scenario) {
   if (scenario === 'lost-create') {
     // The recovered import has the same title and message count as both earlier drafts.
     for (const draft of drafts.slice(1, 3)) draft.conversation.messages = exchange.messages.slice(0, 2);
+  }
+  if (scenario === 'transcript') {
+    // Review #2 + #4. Replacing Mira leaves the quotation, code and typed URL
+    // for inspection. The apparent third heading belongs to the code sample.
+    drafts[0]!.conversation = {
+      ...exchange,
+      title: 'Mira and the harbor lights',
+      messages: [
+        { id: 'past', participantId: 'author', body: fromPlainText('Mira sent a private invitation.') },
+        {
+          ...exchange.messages[0]!,
+          parentId: 'past',
+          body: fromMarkdown('Mira filed the log. >!MIRA — do not copy!<\n\n> “Ask MIRA to sign it.”'),
+        },
+        { ...exchange.messages[1]!, body: fromPlainText('MIRA — off the record.') },
+        {
+          ...exchange.messages[2]!,
+          body: fromMarkdown(
+            'Mira confirmed the date. See [the ledger](https://example.org/MIRA) for the original entry.\n\n' +
+              'The fog lifted at dawn and the crossing began. The keeper copied this example into the log.\n\n' +
+              '```txt\n#3 · Agent 4\nMIRA = "mira"\n```\n\nPlain text: https://example.org/MiraBay/MIRA',
+          ),
+        },
+        { ...exchange.messages[3]!, body: fromPlainText('MIRA — follow up privately.') },
+      ],
+    };
   }
   if (scenario === 'replies') drafts[0]!.conversation = replies;
   let nextDraft = drafts.length;
@@ -302,6 +337,7 @@ export const InterruptedImport = visit((locale) => studioHref(locale) + '?create
 export const Library = visit(studioHref);
 export const SavedDraft = visit(saved);
 export const CompareBranches = visit(saved, 'replies');
+export const TranscriptReview = visit(saved, 'transcript');
 export const Empty = visit(studioHref, 'empty');
 export const FindDrafts = visit(studioHref, 'find');
 export const MoreDrafts = visit(studioHref, 'long');

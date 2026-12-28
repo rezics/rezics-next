@@ -21,7 +21,9 @@ type Result<T> = Promise<{ data: T | null; error?: unknown; status: number }>;
 type FavoriteId = { id: string };
 
 type ContentFavoritesClient = {
-  get(options: Options & { query: { sort: FavoriteSort; limit: number; cursor?: string } }): Result<FavoritePage>;
+  get(
+    options: Options & { query: { sort: FavoriteSort; limit: number; cursor?: string } | { favoriteId: string } },
+  ): Result<FavoritePage>;
   states: {
     get(
       options: Options & {
@@ -40,7 +42,7 @@ type ContentFavoritesClient = {
         | { moveToFirst: true; note?: never; expectedNote?: never },
       options: WriteOptions,
     ): Result<FavoriteId>;
-    delete(body: undefined, options: WriteOptions & { query?: { removeNote: 'true' } }): Result<Record<string, never>>;
+    remove: { post(body: { expectedNote: string | null }, options: WriteOptions): Result<Record<string, never>> };
   };
 };
 

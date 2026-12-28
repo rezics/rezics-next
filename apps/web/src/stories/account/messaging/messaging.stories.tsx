@@ -40,6 +40,8 @@ type Scenario =
   | 'populated'
   | 'paged'
   | 'history'
+  | 'speakers'
+  | 'speaker-lost'
   | 'empty'
   | 'unavailable'
   | 'closed'
@@ -77,7 +79,35 @@ const groupMessage = 'Let’s start with chapter three.';
 const retryBody = 'I have a few more notes.';
 const invitationTitle = 'Tuesday readers — translators and librarians · 冬の読書会';
 
+function meetingHistory(): Message[] {
+  const entries: [string, Recipient, string][] = [
+    ['latest-message', sonja, groupMessage],
+    ['reading', sameName, 'Friday at 4 works for the reading.'],
+    ['delivery', sam, 'Friday at 4 was the delivery time.'],
+    ['question', amber, 'Did we agree on Friday at 4?'],
+    ['former', sol, 'The calendar still says Friday at 4.'],
+    ['room', sameName, 'I can reserve the room for Friday at 4.'],
+    ['note', muna, 'I marked the passage in my copy.'],
+    ['note-copy', newContact, 'My edition starts a page earlier.'],
+  ];
+  return Array.from({ length: 50 }, (_, index) => {
+    const [id, author, body]: [string, Recipient, string] = entries[index] ?? [
+      `page-${index}`,
+      index % 2 ? sonja : amber,
+      `Page ${52 - index}, paragraph ${1 + (index % 3)} — ${index % 2 ? 'Check the translation.' : 'Read this part aloud.'}`,
+    ];
+    return {
+      id,
+      senderAccountId: author.accountId,
+      body,
+      createdAt: new Date(Date.parse(at) - index * 60_000).toISOString(),
+    };
+  });
+}
+
 function fixture(scenario: Scenario): MessagingPort {
+  const meeting = scenario === 'speakers' || scenario === 'speaker-lost';
+  let olderRequested = false;
   let unavailable = scenario === 'unavailable';
   let loseDecline = scenario === 'lost-response';
   let racing = scenario === 'direct-race';
@@ -136,7 +166,7 @@ function fixture(scenario: Scenario): MessagingPort {
             members: [
               { ...amber, membership: 'active' },
               { ...sonja, membership: 'active' },
-              { ...sam, membership: 'invited' },
+              { ...sam, membership: meeting ? 'active' : 'invited' },
               { ...sameName, membership: 'active' },
             ],
           },
@@ -265,6 +295,15 @@ function fixture(scenario: Scenario): MessagingPort {
     ],
   ]);
   const read = (id: string) => threads.find((thread) => thread.id === id);
+  if (meeting) {
+    const meetingGroup = read(groupId)!;
+    meetingGroup.members = [
+      ...meetingGroup.members!,
+      { accountId: muna.accountId, name: 'Alex', membership: 'active' },
+      { accountId: newContact.accountId, name: 'Alex', membership: 'active' },
+    ];
+    history.set(groupId, meetingHistory());
+  }
   return {
     async list(cursor) {
       if (scenario === 'closed') return { kind: 'closed' };
@@ -288,6 +327,16 @@ function fixture(scenario: Scenario): MessagingPort {
     },
     async conversation(id) {
       const thread = read(id);
+      if (thread && id === groupId && scenario === 'speaker-lost' && olderRequested) {
+        // The next ordinary detail refresh no longer discloses this speaker.
+        return {
+          kind: 'ready',
+          data: {
+            ...structuredClone(thread),
+            members: thread.members!.filter((member) => member.accountId !== sameName.accountId),
+          },
+        };
+      }
       return thread ? { kind: 'ready', data: structuredClone(thread) } : { kind: 'denied' };
     },
     async direct(accountId) {
@@ -302,6 +351,26 @@ function fixture(scenario: Scenario): MessagingPort {
     async history(id, before) {
       if (read(id)?.membership !== 'active') return { kind: 'denied' };
       const items = [...(history.get(id) ?? [])];
+      if (meeting && id === groupId) {
+        if (before === null) return { kind: 'ready', data: { items, next: 'earlier-notes' } };
+        if (before !== 'earlier-notes') return { kind: 'invalid' };
+        olderRequested = true;
+        return {
+          kind: 'ready',
+          data: {
+            items: [
+              { id: 'deleted', senderAccountId: null, body: null, createdAt: null },
+              {
+                id: 'proposal',
+                senderAccountId: sameName.accountId,
+                body: 'Friday at 4 or Saturday morning?',
+                createdAt: '2026-11-30T09:00:00Z',
+              },
+            ],
+            next: null,
+          },
+        };
+      }
       if (scenario !== 'history' || id !== groupId) return { kind: 'ready', data: { items, next: null } };
       if (before === null) return { kind: 'ready', data: { items, next: 'previous-meeting' } };
       if (before !== 'previous-meeting') return { kind: 'invalid' };
@@ -818,6 +887,14 @@ export const GroupConversation: Story = {
   },
 };
 
+export const FindBySpeaker: Story = {
+  render: () => <MessagingExample path="/messages" scenario="speakers" />,
+};
+
+export const SpeakerNoLongerVisible: Story = {
+  render: () => <MessagingExample path={`/messages/${groupId}`} scenario="speaker-lost" />,
+};
+
 export const FindInLoadedHistory: Story = {
   tags: ['interaction'],
   render: () => <MessagingExample path={`/messages/${groupId}`} scenario="history" />,
@@ -867,6 +944,16 @@ export const FindInLoadedHistory: Story = {
     await expect(current()).toBeNull();
     await waitFor(() => inHistory(within(viewport).getByText(groupMessage)));
     await expect(input).toHaveValue('chapter');
+    const from = page.getByRole('combobox', { name: m.rwdmfind_from() });
+    await chooseSelectOptionByName(from, m.messaging_chat_self());
+    await expect(page.getByText(m.rwdmfind_count({ count: 1 }))).toBeVisible();
+    await userEvent.click(next);
+    await expect(row()).toBe(original);
+    await chooseSelectOptionByName(from, 'Sonja @sonja');
+    await expect(current()).toBeNull();
+    await userEvent.click(next);
+    await expect(row()).toHaveAttribute('data-message-id', 'reading-plan');
+    await chooseSelectOptionByName(from, m.rwdmfind_anyone());
     await userEvent.clear(input);
     await userEvent.type(input, 'tomorrow');
     await expect(page.getByText(m.rwdmfind_empty())).toBeVisible();

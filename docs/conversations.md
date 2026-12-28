@@ -259,6 +259,23 @@ the source numbers and byte count. Only the displayed text becomes the UTF-8 dow
 Closing the review cancels pending work. Each reopening uses the current selection and
 edits. No account command, publication permission or public address participates.
 
+### Find a remaining spelling
+
+[Find in TXT](research/product-visits/residual.md) searches only the prepared string.
+It includes generated headings, aliases, replacement text and typed addresses. Search
+one literal line of up to 256 UTF-16 units with whitespace intact. Unicode case-insensitive
+matching is the default. **Match case** affects this search alone. The existing
+replacements remain case-sensitive. The query and highlighted occurrence stay in the
+open review and never enter the download, search history or account commands.
+
+Each generated turn carries its starting offset and original number outside the file.
+This distinguishes a heading typed into a code block from an actual new turn. A hit
+before the first turn belongs to the file heading. The [finder](../apps/web/src/conversations/transcript-find.tsx)
+scans one bounded output per query or case change. For a file of N UTF-16 units and a
+nonempty term of L units, store at most floor(N / L) non-overlapping offsets as 32-bit
+integers. Movement reuses the offsets, consults at most 2,000 turn boundaries and
+highlights one range. It never scans other conversations.
+
 ## Review before publishing
 
 1. In `/studio/conversations`, import or write a conversation. Use **Review before saving** to prepare

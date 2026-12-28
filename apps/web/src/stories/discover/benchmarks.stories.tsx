@@ -293,6 +293,11 @@ export const DecisionSheet: Story = {
   name: 'Choose releases across requirements',
   render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={decision} />,
 };
+const sheets = () => prepareBenchmarks('sheets');
+export const SavedSheets: Story = {
+  name: 'Keep comparisons with matching release names',
+  render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={sheets} />,
+};
 export const Reports: Story = {
   name: 'Find a reported score',
   render: () => accountVisit(contributions),

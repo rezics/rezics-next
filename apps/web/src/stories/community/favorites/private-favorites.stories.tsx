@@ -121,7 +121,7 @@ function PrivateFavoritesFixture({
             }
             setFailed(false);
             if (
-              command.kind === 'annotate' &&
+              (command.kind === 'annotate' || command.kind === 'remove') &&
               saved.find((entry) => entry.id === command.id)?.note !== command.expectedNote
             )
               return;

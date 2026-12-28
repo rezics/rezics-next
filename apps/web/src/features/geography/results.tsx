@@ -5,9 +5,10 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { BellIcon, MapPinIcon, NavigationIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
-import { Fragment, useEffect, type RefObject, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, type RefObject, useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
+import type { Nearby, NearbyAction } from './nearby';
 import { PointEvidence } from './point-evidence';
 import {
   externalGeoHref,
@@ -71,7 +72,9 @@ type ResultListProps = {
   page: GeoPage | undefined;
   unavailable: boolean;
   busy: boolean;
-  nearby: number | false;
+  nearby: Nearby | false;
+  restart: boolean;
+  onNearbyPage: (action: NearbyAction) => void;
   selected: GeoRow | undefined;
   selectionMissing: boolean;
   zone: string | undefined;
@@ -95,6 +98,8 @@ export function GeoResultList({
   unavailable,
   busy,
   nearby,
+  restart,
+  onNearbyPage,
   selected,
   selectionMissing,
   zone,
@@ -116,6 +121,15 @@ export function GeoResultList({
     (row) => [row.label, row.kind, row.distanceMeters === undefined ? null : Math.round(row.distanceMeters / 100)],
   );
   const scrollRegion = useRef<HTMLDivElement>(null);
+  const center = nearby && nearby.kind === 'map' ? nearby : undefined;
+  const radius = nearby && (nearby.kind === 'map' ? nearby.window.radiusMeters / 1000 : nearby.radius);
+  const partial = !!page?.next || (nearby && nearby.kind === 'device' && nearby.partial);
+  useLayoutEffect(() => {
+    if (center && heading.current === document.activeElement) {
+      scrollRegion.current?.scrollTo({ top: 0 });
+      heading.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [page, center]);
   function changePage(trail: readonly string[]) {
     heading.current?.focus();
     scrollRegion.current?.scrollTo({ top: 0 });
@@ -125,15 +139,54 @@ export function GeoResultList({
     busy || (!page && !unavailable)
       ? m.geography_loading_results({}, localized)
       : unavailable
-        ? m.geography_results_failed({}, localized)
-        : nearby || bounded || applied?.area
-          ? m.geography_no_results({}, localized)
-          : m.search_no_results({}, localized);
+        ? center && restart
+          ? m.geography_near_stale({}, localized)
+          : m.geography_results_failed({}, localized)
+        : nearby && (partial || (center && center.number > 1))
+          ? m.geography_near_empty({}, localized)
+          : nearby || bounded || applied?.area
+            ? m.geography_no_results({}, localized)
+            : m.search_no_results({}, localized);
+  const paged = center && (partial || center.number > 1);
+  const nearbyControls = center && !busy && (paged || unavailable) && (
+    <div className="flex flex-wrap items-center gap-2">
+      {unavailable && !restart && (
+        <Button className="ui-control" type="button" variant="outline" onClick={() => onNearbyPage('retry')}>
+          {m.geography_retry({}, localized)}
+        </Button>
+      )}
+      {(restart || center.number > 2) && (
+        <Button
+          className="ui-control"
+          type="button"
+          variant={restart ? 'outline' : 'ghost'}
+          onClick={() => onNearbyPage('first')}
+        >
+          {m.av_first_page({}, localized)}
+        </Button>
+      )}
+      {!restart && !!center.previous.length && (
+        <Button className="ui-control" type="button" variant="outline" onClick={() => onNearbyPage('previous')}>
+          {m.geography_previous({}, localized)}
+        </Button>
+      )}
+      {page?.next && (
+        <Button className="ui-control ms-auto" type="button" variant="outline" onClick={() => onNearbyPage('next')}>
+          {m.geography_next({}, localized)}
+        </Button>
+      )}
+    </div>
+  );
   const unfiltered = !bounded && !applied?.q && !applied?.layer && !cursors.length;
   return (
     <section aria-labelledby={headingId} className="min-w-0">
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b pb-2">
-        <h2 id={headingId} className="scroll-mt-24 text-lg font-semibold tracking-tight" tabIndex={-1} ref={heading}>
+        <h2
+          id={headingId}
+          className={`${center ? 'scroll-mt-18' : 'scroll-mt-24'} text-lg font-semibold tracking-tight`}
+          tabIndex={-1}
+          ref={heading}
+        >
           {m.geography_results({}, localized)}
         </h2>
         {!nearby && !!page?.items.length && !busy && (
@@ -142,16 +195,42 @@ export function GeoResultList({
           </span>
         )}
         {nearby && (
-          <Button className="ui-control-sm" type="button" size="sm" variant="ghost" onClick={onDefault} disabled={busy}>
+          <Button
+            className="ui-control-sm"
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              heading.current?.focus();
+              onDefault();
+            }}
+            disabled={busy}
+          >
             {m.geography_leave_nearby({}, localized)}
           </Button>
         )}
       </div>
       {nearby && !busy && (
-        <p role="status" className="pt-2 text-sm text-muted-foreground tabular-nums">
-          {m.geography_nearby({}, localized)} · {m.geography_kilometers({ distance: String(nearby) }, localized)}
-          {page && <> · {m.geography_result_count({ count: page.items.length }, localized)}</>}
-        </p>
+        <div className="space-y-2 pt-2">
+          <p role="status" className="text-sm text-muted-foreground tabular-nums">
+            {center ? m.geography_near_origin({}, localized) : m.geography_nearby({}, localized)}
+            {' · '}
+            {m.geography_kilometers({ distance: String(radius) }, localized)}
+            {(paged || page) && (
+              <span className="block">
+                {center && paged && m.geography_near_page({ number: center.number }, localized)}
+                {paged && page && ' · '}
+                {page && m.geography_result_count({ count: page.items.length }, localized)}
+              </span>
+            )}
+            {partial && (
+              <span className="block">
+                {center ? m.geography_near_more({}, localized) : m.geography_near_device_limit({}, localized)}
+              </span>
+            )}
+          </p>
+          {!unavailable && nearbyControls}
+        </div>
       )}
       {busy && page && (
         <p role="status" className="py-2 text-sm text-muted-foreground">
@@ -225,14 +304,19 @@ export function GeoResultList({
             ))}
           </ul>
         ) : (
-          <div className="flex flex-wrap items-center gap-2 py-6 text-sm text-muted-foreground">
-            {!(busy && page) && <span role="status">{fallback}</span>}
+          <div className="flex flex-wrap items-center gap-2 py-6 text-sm">
+            {!(busy && page) && (
+              <span className={center ? 'basis-full text-muted-foreground' : 'text-muted-foreground'} role="status">
+                {fallback}
+              </span>
+            )}
             {!page && !unavailable && (
               <div className="w-full space-y-3" aria-hidden="true">
                 <Skeleton className="h-5 w-3/4 motion-reduce:animate-none" />
                 <Skeleton className="h-4 w-1/3 motion-reduce:animate-none" />
               </div>
             )}
+            {unavailable && nearbyControls}
             {unavailable && !nearby && !busy && (
               <Button className="ui-control" type="button" variant="ghost" onClick={onDefault}>
                 {m.geography_retry({}, localized)}
@@ -241,7 +325,8 @@ export function GeoResultList({
           </div>
         )}
       </div>
-      {(cursors.length > 0 || page?.next) && (
+      {nearbyControls && page && page.items.length > 8 && <div className="mt-3 @4xl:hidden">{nearbyControls}</div>}
+      {!nearby && (cursors.length > 0 || page?.next) && (
         <div className="mt-3 flex flex-wrap justify-between gap-2">
           {cursors.length > 0 && (
             <Button

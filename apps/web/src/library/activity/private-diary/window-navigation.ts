@@ -31,6 +31,7 @@ export type DiaryWindowChange = {
 
 function windowAddress(address: DiaryAddress): DiaryAddress {
   return {
+    ...(address.review === undefined ? {} : { review: address.review }),
     ...(address.startAt === undefined ? {} : { startAt: address.startAt }),
     ...(address.cursor === undefined ? {} : { cursor: address.cursor }),
     ...(address.year === undefined ? {} : { year: address.year }),
@@ -42,12 +43,20 @@ function windowAddress(address: DiaryAddress): DiaryAddress {
 
 function addressKey(address: DiaryAddress): string {
   const value = windowAddress(address);
-  return JSON.stringify([value.cursor, value.startAt, value.year, value.month, value.snapshot, value.returnTo]);
+  return JSON.stringify([
+    value.cursor,
+    value.startAt,
+    value.year,
+    value.month,
+    value.snapshot,
+    value.review,
+    value.returnTo,
+  ]);
 }
 
 function periodKey(address: DiaryAddress): string {
   const value = windowAddress(address);
-  return JSON.stringify([value.year, value.month, value.snapshot, value.returnTo]);
+  return JSON.stringify([value.year, value.month, value.snapshot, value.review, value.returnTo]);
 }
 
 function sameAddress(a: DiaryAddress, b: DiaryAddress): boolean {

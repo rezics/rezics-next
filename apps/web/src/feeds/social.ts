@@ -1,11 +1,12 @@
 import type { KernelClient, PublicationThreadsResponse } from '@rezics/client';
 import { checkDocument } from '@rezics/document';
 import { realmPlace } from '../community/realm-community/discussion-address';
-import { documentExcerpt, publicPostText } from '../features/pages/document-excerpt';
+import { documentExcerpt } from '../features/pages/document-excerpt';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { isPublicationScopeId } from '../threads/publication-scope';
 import { threadLocation } from '../threads/thread-href';
+import { issuePassage, searchable } from './issue-passage';
 import type { FeedDefinition, FeedEntry, FeedSource } from './model';
 
 const limit = 5;
@@ -175,27 +176,6 @@ export async function readSocialEntries(
   return [...new Map(pages.flat().map((entry) => [entry.id, entry])).values()];
 }
 
-function searchable(text: string) {
-  return text.normalize('NFC').replace(/\s+/gu, ' ');
-}
-
-function passage(post: Thread['firstPost'], pattern: RegExp) {
-  const text = searchable(publicPostText(post));
-  const hit = pattern.exec(text);
-  if (!hit) return null;
-  let start = Math.max(0, hit.index - 48);
-  if (start && text[start - 1] !== ' ') {
-    const space = text.slice(start, start + 12).indexOf(' ');
-    if (space >= 0) start += space + 1;
-  }
-  const end = hit.index + hit[0].length;
-  return {
-    before: (start ? '…' : '') + text.slice(start, hit.index).replace(/^[\uDC00-\uDFFF]/u, ''),
-    match: hit[0],
-    after: text.slice(end, end + 64).replace(/[\uD800-\uDBFF]$/u, '') + (end + 64 < text.length ? '…' : ''),
-  };
-}
-
 // A subscription can outlive the author view or the saved opening. Neither ID is evidence of authorship.
 export async function readAuthorUpdates(
   client: KernelClient,
@@ -203,23 +183,22 @@ export async function readAuthorUpdates(
   locale: string,
   selection: { threadId: string } | { order: 'newest' | 'oldest'; cursor: string | null },
   signal: AbortSignal,
-  phrase?: string,
+  search?: { phrase: string } | { titleOnly: true },
 ) {
   const fetch = { signal, cache: 'no-store', redirect: 'manual' } as const;
-  const pattern = phrase ? new RegExp(RegExp.escape(searchable(phrase)), 'iu') : null;
+  const pattern = search && 'phrase' in search ? new RegExp(RegExp.escape(searchable(search.phrase)), 'iu') : null;
   function issue(row: Thread) {
     if (row.kind !== 'discussion' || row.authorId !== accountId) return [];
     // Keep nonmatches for cursor validation and exact star resolution. Only admitted openings reach search.
     return opening(locale, row, 'posts', row.createdAt).map(({ title, href, at, detail }) => {
-      const excerpt = pattern && passage(row.firstPost, pattern);
+      const preview = search ? issuePassage(row.firstPost.body, pattern) : { detail: detail ?? '', excerpt: null };
       return {
         threadId: row.id,
         title,
         href,
         at,
-        detail: detail ?? '',
-        excerpt,
-        matches: !pattern || !!excerpt || pattern.test(searchable(row.title ?? '')),
+        ...preview,
+        matches: !pattern || !!preview.excerpt || pattern.test(searchable(row.title ?? '')),
       };
     });
   }

@@ -64,14 +64,17 @@ export const readFavorites = createServerFn({ method: 'GET' })
     const { readerOrigin, options } = reader;
     const client = contentFavorites(kernelClient());
     try {
-      if (data.kind === 'list') {
+      if (data.kind === 'list' || data.kind === 'review') {
         const result = await client.get({
           ...options,
-          query: {
-            sort: data.sort,
-            limit: 20,
-            ...(data.cursor === undefined ? {} : { cursor: data.cursor }),
-          },
+          query:
+            data.kind === 'review'
+              ? { favoriteId: data.id }
+              : {
+                  sort: data.sort,
+                  limit: 20,
+                  ...(data.cursor === undefined ? {} : { cursor: data.cursor }),
+                },
         });
         const page = result.data;
         if (
@@ -85,6 +88,11 @@ export const readFavorites = createServerFn({ method: 'GET' })
           )
         )
           return failure(result.status);
+        if (
+          data.kind === 'review' &&
+          (page.nextCursor !== null || page.entries.length !== 1 || page.entries[0]?.id !== data.id)
+        )
+          return { kind: 'missing' };
         const entries = page.entries.map(({ target, resource, subjectId, ...entry }) => ({
           ...entry,
           target:
@@ -92,7 +100,8 @@ export const readFavorites = createServerFn({ method: 'GET' })
               ? resource
               : null,
         }));
-        await presentSavedTargets(entries, options.fetch.signal, options.headers.authorization);
+        if (data.kind === 'list')
+          await presentSavedTargets(entries, options.fetch.signal, options.headers.authorization);
         return { kind: 'list', readerOrigin, page: { ...page, entries } };
       }
       const result = await client.states.get({
@@ -124,10 +133,7 @@ export const writeFavorite = createServerFn({ method: 'POST' })
         data.kind === 'save'
           ? await client.target.put({ target: data.target }, request)
           : data.kind === 'remove'
-            ? await client({ id: data.id }).delete(
-                undefined,
-                data.removeNote ? { ...request, query: { removeNote: 'true' } } : request,
-              )
+            ? await client({ id: data.id }).remove.post({ expectedNote: data.expectedNote }, request)
             : await client({ id: data.id }).patch(
                 data.kind === 'annotate'
                   ? { note: data.note, expectedNote: data.expectedNote }
@@ -137,7 +143,7 @@ export const writeFavorite = createServerFn({ method: 'POST' })
                 request,
               );
       const receipt = result.data;
-      if (result.status === 409 && (data.kind === 'annotate' || (data.kind === 'remove' && !data.removeNote)))
+      if (result.status === 409 && (data.kind === 'annotate' || data.kind === 'remove'))
         return { kind: 'conflict', readerOrigin };
       if ([400, 410, 413, 422].includes(result.status)) return { kind: 'rejected' };
       if (result.status !== 200 || result.error || !receipt || typeof receipt !== 'object' || Array.isArray(receipt))

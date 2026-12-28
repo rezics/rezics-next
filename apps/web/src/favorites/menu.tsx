@@ -73,6 +73,7 @@ function Current(props: Props) {
 function BookmarkActions(props: Props & { add: boolean }) {
   const bookmark = useBookmark(props.target, props.current, {
     source: props.source,
+    triggerRef: props.triggerRef,
     batch: props.bookmarkState,
   });
   return <Actions {...props} bookmark={bookmark} />;

@@ -59,6 +59,12 @@ export function savePublicLinkElsewhere() {
   notes.set(entry, 'Compare the two translations.');
 }
 
+export function editPublicLinkNote(note: string) {
+  const copy = entries?.get('');
+  if (!copy) throw new Error('Missing saved page');
+  notes.set(copy, note);
+}
+
 export function savedAudience() {
   return entries?.get('')?.audience;
 }
@@ -106,6 +112,35 @@ export const routes: FakeRoute[] = [
           curatorAccountId: storyAccountId(),
           curator: { ...row.curator, id: storyAccountId() },
         })),
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/contentFavorites',
+    story: ({ request }) => {
+      const id = new URL(request.url).searchParams.get('favoriteId');
+      if (!id || discussion || !entries || !request.headers.has('authorization')) return;
+      const copy = entries.get('');
+      const date = '2026-11-24T08:00:00.000Z';
+      return {
+        status: 200,
+        collectionId: '01a17a3a-20f5-72aa-9f14-f4cc56678184',
+        nextCursor: null,
+        entries:
+          copy?.id === id
+            ? [
+                {
+                  ...copy,
+                  note: notes.get(copy) ?? null,
+                  target: page,
+                  resource: { ...page, title: subject.labels.en },
+                  subjectId: page.family === 'subject' ? page.id : null,
+                  addedAt: date,
+                  updatedAt: date,
+                },
+              ]
+            : [],
       };
     },
   },
@@ -211,17 +246,18 @@ export const routes: FakeRoute[] = [
     },
   },
   {
-    method: 'DELETE',
-    path: /^\/v1\/contentFavorites\/([^/]+)$/,
-    story: ({ request, match }) => {
+    method: 'POST',
+    path: /^\/v1\/contentFavorites\/([^/]+)\/remove$/,
+    story: async ({ request, match }) => {
       if (!entries || !request.headers.has('authorization') || !request.headers.has('idempotency-key')) return;
       for (const [key, copy] of entries) {
         if (copy.id !== match?.[1]) continue;
-        if (notes.get(copy) && new URL(request.url).searchParams.get('removeNote') !== 'true') return { status: 409 };
+        const { expectedNote } = (await request.json()) as { expectedNote: string | null };
+        if ((notes.get(copy) ?? null) !== expectedNote) return { status: 409 };
         entries.delete(key);
         return { status: 200 };
       }
-      return { status: 404 };
+      return { status: 200 };
     },
   },
 ];

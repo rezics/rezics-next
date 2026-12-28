@@ -132,7 +132,15 @@ nativeTest(
       expect(await localChapter.getAttribute('aria-current')).toBe('page');
       expect(await localChapter.getAttribute('href')).toBe(fixture.href);
       await library.getByRole('button', { name: 'More actions' }).click();
-      await library.getByRole('button', { name: 'Remove download' }).click();
+      const remove = library.getByRole('button', { name: 'Remove download', exact: true });
+      await remove.click();
+      const review = library.getByRole('group', { name: fixture.chapterTitle });
+      await review.getByText(/for everyone using this site/).waitFor();
+      await review.getByRole('button', { name: 'Cancel' }).press('Escape');
+      expect(await remove.evaluate((element) => element === document.activeElement)).toBe(true);
+      expect(bridgeCalls.some(({ operation }) => operation === 'remove')).toBe(false);
+      await remove.click();
+      await review.getByRole('button', { name: 'Remove download' }).click();
       await empty.waitFor();
       await page.getByText('This chapter is not downloaded on this device.', { exact: true }).waitFor();
       await body.waitFor({ state: 'detached' });

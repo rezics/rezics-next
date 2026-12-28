@@ -166,3 +166,16 @@ the record and displayed location with the latest library. Replacing a file give
 Keep the old key unavailable until the user detaches it. Ordinary note saves still store the IDs
 alone. See [Collect references](../../browser/docs/notes.md#collect-references) and the
 [comparison of two local indexes](../../docs/research/product-visits/referencefolder.md).
+
+### Resume a new note
+
+Keep [new note drafts](src/workspace/NewNote.tsx) above the keyed workspace view. The mounted
+document owns at most one unsaved title and body per workspace ID. Expose only the current
+entry, drop it when the workspace disappears and leave it out of storage and tab addresses.
+
+On explicit creation, [saveNote](src/workspace/note-library.ts) checks the originating view's
+abort signal and the current workspace under the library lock. A failed write keeps the draft.
+A failed tab opening leaves the saved note in the list. Existing [note tabs](src/workspace/NoteTab.tsx)
+stay with their original workspace and check the revision before updating. See
+[Resume a new note](../../browser/docs/notes.md#resume-a-new-note) and the
+[comparison with version recovery](../../docs/research/product-visits/localdraft.md).
