@@ -13,7 +13,12 @@ import { savePlan } from './commands';
 import { entries, planLimit, type PlanEntry, type ReadingStop } from './contract';
 import { planCopy } from './copy';
 
-type Props = { plan: PlanEntry[]; viewer: string | null; title?: string | undefined };
+type Props = {
+  plan: PlanEntry[];
+  viewer: string | null;
+  title?: string | undefined;
+  beforeHandoff?: (() => Promise<boolean>) | undefined;
+};
 export function PlanActions(props: Props) {
   const key = JSON.stringify([props.viewer, props.plan]);
   const admission = useCollectionCurrentAdmission(key);
@@ -21,7 +26,13 @@ export function PlanActions(props: Props) {
   return <Actions key={key + admission.owner} {...props} admission={admission} />;
 }
 
-function Actions({ plan, viewer, admission, title: initial }: Props & { admission: CollectionAdmission }) {
+function Actions({
+  plan,
+  viewer,
+  admission,
+  title: initial,
+  beforeHandoff,
+}: Props & { admission: CollectionAdmission }) {
   const locale = getLocale();
   const copy = planCopy[locale];
   const session = useSession();
@@ -37,7 +48,22 @@ function Actions({ plan, viewer, admission, title: initial }: Props & { admissio
   const intent = useRef<{ title: string; idempotencyKey: string } | null>(null);
   const canSave =
     viewer && session.state === 'signed-in' && session.subject === viewer && admission.current('collection.create');
-  function download() {
+  async function download() {
+    if (beforeHandoff) {
+      if (pending.current) return;
+      pending.current = true;
+      setBusy(true);
+      try {
+        // A different order, route or viewer retires the original action during the read.
+        if (!(await beforeHandoff()) || !admission.observed()) return;
+      } catch {
+        if (admission.retained()) setFileError(true);
+        return;
+      } finally {
+        pending.current = false;
+        if (admission.retained()) setBusy(false);
+      }
+    }
     try {
       downloadLocalBlob(
         new Blob([JSON.stringify({ format: 'rezics.reading-plan/1', plan })], { type: 'application/json' }),
@@ -50,14 +76,15 @@ function Actions({ plan, viewer, admission, title: initial }: Props & { admissio
   }
 
   async function save() {
-    const csrf = admission.csrf('collection.create');
-    if (!csrf || !viewer || !canSave || pending.current || !!collectionTextIssue('title', title.trim()) || result?.ok)
-      return;
+    if (!viewer || !canSave || pending.current || !!collectionTextIssue('title', title.trim()) || result?.ok) return;
     pending.current = true;
     setBusy(true);
-    if (intent.current?.title !== title.trim())
-      intent.current = { title: title.trim(), idempotencyKey: crypto.randomUUID() };
     try {
+      if (beforeHandoff && !(await beforeHandoff())) return;
+      const csrf = admission.csrf('collection.create');
+      if (!csrf) return;
+      if (intent.current?.title !== title.trim())
+        intent.current = { title: title.trim(), idempotencyKey: crypto.randomUUID() };
       const response = await savePlan({ data: { ...intent.current, viewer, plan }, headers: { 'X-CSRF-Token': csrf } });
       if (admission.retained()) setResult(response);
     } catch {
@@ -106,7 +133,13 @@ function Actions({ plan, viewer, admission, title: initial }: Props & { admissio
               {copy.save}
             </Button>
           ))}
-        <Button type="button" variant="outline" className="ui-control" onClick={download}>
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          disabled={!!beforeHandoff && busy}
+          onClick={download}
+        >
           <Download aria-hidden />
           {copy.file}
         </Button>
@@ -132,14 +165,23 @@ export function SaveReadingPlan({
   title,
   viewer,
   locale,
+  beforeHandoff,
 }: {
   stops: readonly ReadingStop[];
   context: string;
   title?: string | undefined;
   viewer: string | null;
   locale: string;
+  beforeHandoff?: Props['beforeHandoff'];
 }) {
   if (locale !== getLocale() || !stops.length) return null;
   const first = stops[0]!;
-  return <PlanActions plan={entries(stops, context)} viewer={viewer} title={title || first.label} />;
+  return (
+    <PlanActions
+      plan={entries(stops, context)}
+      viewer={viewer}
+      title={title || first.label}
+      beforeHandoff={beforeHandoff}
+    />
+  );
 }
