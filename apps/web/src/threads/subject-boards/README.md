@@ -111,9 +111,19 @@ fields. Shuffle before showing the blank file. The sender reviews exactly that o
 Using tiers for ties on a numbered source changes only the blank file.
 
 Guide each unplaced entry through at most eight binary choices or one tier choice.
-Skip leaves it in the pool. Each step scans at most 200 entries. Retain the last 50
-steps until closing. Adoption is one edit. Save or download retains finished placements
-and unplaced items. Partly narrowed ranges and skip decisions stay in the dialog.
+Deferral lasts for this pass through the pool. [Deliberate passes and reasons](../../../../../docs/research/product-visits/rankreasons.md)
+belong only to an independent answer. Key passes by occurrence, skip them on
+resume and clear them on placement. Each step scans at most 200 entries.
+Retain the last 50 steps until closing. Adoption is one edit to the order.
+
+Only a reviewed answer adds an `answer` array beside the ordinary board payload.
+Index at most one row by each fresh file key. A pass requires an unplaced entry.
+A reason requires a placement or pass and one checked line of up to 160 UTF-16
+units. Begin each review unchecked, even on reopening. Reject contradictory,
+duplicate and unknown references. [Answer details](challenge-answer.ts) never
+enter the board, Post, template, blank challenge, saved copy or version history.
+On opening an answer, expose details inside Challenge on that exact board.
+Show only reviewed reasons in comparisons. An edit requires fresh review.
 
 For independent answers, match trimmed NFC labels and Subject IDs together. Block duplicate
 identities on download and exclude ambiguous groups in imported files. Only the current
@@ -196,7 +206,9 @@ placed together in each checked answer. A repeated identity makes just that
 choice ambiguous in that file. A pair is disputed if the observed relations
 include more than one of higher, lower and tied. Equal strict counts with any
 evidence leave it level. Without evidence it is unpaired. Withdrawals affect
-both sides of every relevant pair. Keep the original ranks in the evidence.
+both sides of every relevant pair. Show each included file's original ranks,
+passes and reviewed reasons in the evidence. An ordinary unplaced item
+supplies no evidence of a deliberate pass.
 No file adds a Subject preview request. Only the current board supplies titles.
 
 The third answer exceeds the two-board comparison. Repeated two-board reads

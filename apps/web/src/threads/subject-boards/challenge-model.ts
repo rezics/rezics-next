@@ -31,21 +31,35 @@ export function challengeFile(source: SubjectBoard, blank: boolean): SubjectBoar
   return board;
 }
 
-export type Round = { board: SubjectBoard; skipped: number; low: number; high: number };
-export function begin(board: SubjectBoard, skipped = 0): Round {
-  return { board, skipped, low: 0, high: groupedItems(board).cells[0]!.length };
+export type Round = {
+  board: SubjectBoard;
+  passed: ReadonlySet<string>;
+  deferred: ReadonlySet<string>;
+  low: number;
+  high: number;
+};
+export function begin(
+  board: SubjectBoard,
+  passed: ReadonlySet<string> = new Set(),
+  deferred: ReadonlySet<string> = new Set(),
+): Round {
+  return { board, passed, deferred, low: 0, high: groupedItems(board).cells[0]!.length };
 }
 
 export function question(round: Round) {
-  const { board, low, high, skipped } = round;
+  const { board, low, high, passed } = round;
   const { pool, cells } = groupedItems(board);
-  const item = pool[skipped];
+  const item = pool.find((entry) => !passed.has(entry.key) && !round.deferred.has(entry.key));
   const middle = Math.floor((low + high) / 2);
   const ranked = cells[0]!;
   const peer = board.kind === 'ranking' && low < high ? ranked[middle] : undefined;
   function place(cell: number, rank?: number) {
     const before = rank === undefined ? undefined : ranked[rank];
-    return begin(placeItems(board, new Set([item!.key]), before ? { cell, anchor: before.key } : { cell }), skipped);
+    return begin(
+      placeItems(board, new Set([item!.key]), before ? { cell, anchor: before.key } : { cell }),
+      passed,
+      round.deferred,
+    );
   }
   function prefer(first: boolean) {
     const next = first ? { ...round, high: middle } : { ...round, low: middle + 1 };

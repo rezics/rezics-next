@@ -3,19 +3,25 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
 import { ArrowLeft, ChevronRight, Files } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { position } from './challenge-comparison';
+import { AnswerReason, position } from './challenge-comparison';
+import type { Answer } from './challenge-answer';
 import { CircleFiles, sourceName } from './rank-circle-files';
 import { contribution, pairTotals, summarize, type Contribution } from './rank-circle-model';
 
-type Props = { active: boolean; board: SubjectBoard; name: (item: BoardItem) => string };
+type Props = { active: boolean; board: SubjectBoard; answer: Answer; name: (item: BoardItem) => string };
 const cell = 'px-1 py-2 text-start whitespace-normal wrap-anywhere sm:px-3';
 
 function place(source: Contribution, key: string) {
   const entry = source.positions.get(key);
-  return entry === null ? m.rank_challenge_ambiguous() : position(source.board, entry);
+  return entry === null ? m.rank_challenge_ambiguous() : position(source.board, entry, false, source.answer);
+}
+
+function reason(source: Contribution, key: string) {
+  const entry = source.positions.get(key);
+  return entry ? source.answer?.reasons.get(entry.item.key) : undefined;
 }
 
 function Evidence({
@@ -38,9 +44,12 @@ function Evidence({
         </summary>
         <ul className="divide-y border-y">
           {sources.map((source) => (
-            <li key={source.id} className="flex justify-between gap-3 py-2">
-              <bdi>{sourceName(source)}</bdi>
-              <span className="shrink-0 max-w-[42%] text-end">{place(source, first)}</span>
+            <li key={source.id} className="py-2">
+              <div className="flex justify-between gap-3">
+                <bdi>{sourceName(source)}</bdi>
+                <span className="shrink-0 max-w-[42%] text-end">{place(source, first)}</span>
+              </div>
+              <AnswerReason label={labels.get(first)!} reason={reason(source, first)} />
             </li>
           ))}
         </ul>
@@ -71,13 +80,23 @@ function Evidence({
         </TableHeader>
         <TableBody>
           {sources.map((source) => (
-            <TableRow key={source.id}>
-              <TableCell className={cell}>
-                <bdi>{sourceName(source)}</bdi>
-              </TableCell>
-              <TableCell className={cell}>{place(source, first)}</TableCell>
-              <TableCell className={cell}>{place(source, second)}</TableCell>
-            </TableRow>
+            <Fragment key={source.id}>
+              <TableRow>
+                <TableCell className={cell}>
+                  <bdi>{sourceName(source)}</bdi>
+                </TableCell>
+                <TableCell className={cell}>{place(source, first)}</TableCell>
+                <TableCell className={cell}>{place(source, second)}</TableCell>
+              </TableRow>
+              {reason(source, first) || reason(source, second) ? (
+                <TableRow>
+                  <TableCell colSpan={3} className={cell}>
+                    <AnswerReason label={labels.get(first)!} reason={reason(source, first)} />
+                    <AnswerReason label={labels.get(second)!} reason={reason(source, second)} />
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </Fragment>
           ))}
         </TableBody>
       </Table>
@@ -85,7 +104,7 @@ function Evidence({
   );
 }
 
-export function RankCircle({ active, board, name }: Props) {
+export function RankCircle({ active, board, answer, name }: Props) {
   const [files, setFiles] = useState<Contribution[]>([]);
   const [includeOwn, setIncludeOwn] = useState(false);
   const [managing, manage] = useState(true);
@@ -96,7 +115,7 @@ export function RankCircle({ active, board, name }: Props) {
   const [peerQuery, searchPeers] = useState('');
   const [different, filter] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const own = useMemo(() => contribution(board, '', 0), [board]);
+  const own = useMemo(() => contribution(board, '', 0, answer), [board, answer]);
   const duplicate = files.find((file) => file.signature === own.signature);
   const sources = useMemo(
     () => [{ ...own, included: includeOwn && !duplicate }, ...files],

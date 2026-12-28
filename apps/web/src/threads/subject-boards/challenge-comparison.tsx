@@ -4,25 +4,43 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
 import { ArrowLeft, ChevronRight, Undo2 } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { compareAnswers, relation, type Match, type Standing } from './challenge-model';
 import { Movement } from './compare';
 import { destinationName } from './layout-labels';
 import { groupedItems, placeItems, type Destination } from './layout-model';
 import { RankChoices } from './rank-finder';
+import type { Answer } from './challenge-answer';
+import { answerCopy } from './rank-answer-copy';
 
-export function position(board: SubjectBoard, entry?: Standing, ambiguous = false) {
+export function position(board: SubjectBoard, entry?: Standing, ambiguous = false, answer?: Answer) {
   if (!entry) return ambiguous ? '—' : m.rank_challenge_absent();
+  if (entry.level == null && answer && !ambiguous)
+    return answer.passed.has(entry.item.key) ? answerCopy().passed : answerCopy().pending;
   if (entry.level == null) return m.board_layout_pool();
   const rank = '#' + (entry.level + 1);
   return board.kind === 'ranking' ? rank : rank + ' · ' + destinationName(board, entry.level);
+}
+
+export function AnswerReason({ label, reason }: { label: string; reason: string | undefined }) {
+  if (!reason) return null;
+  return (
+    <p className="py-1">
+      <span className="text-muted-foreground">
+        <bdi>{label}</bdi> ·{' '}
+      </span>
+      <bdi>{reason}</bdi>
+    </p>
+  );
 }
 
 const cell = 'px-1.5 py-2 text-start whitespace-normal wrap-anywhere sm:px-3';
 const candidate = (row: Match) => (row.yours ?? row.theirs)!.item;
 type Props = {
   board: SubjectBoard;
+  mine?: Answer | undefined;
+  theirs?: Answer | undefined;
   other: SubjectBoard;
   filename: string;
   earlier: boolean;
@@ -88,7 +106,18 @@ function Correction({
   );
 }
 
-export function ChallengeComparison({ board, other, earlier, saved, filename, name, correct, undo }: Props) {
+export function ChallengeComparison({
+  board,
+  mine,
+  other,
+  theirs,
+  earlier,
+  saved,
+  filename,
+  name,
+  correct,
+  undo,
+}: Props) {
   const { rows, counts, shared, scale } = useMemo(() => compareAnswers(board, other, earlier), [board, other, earlier]);
   const [query, search] = useState('');
   const [scope, filter] = useState('all');
@@ -243,7 +272,10 @@ export function ChallengeComparison({ board, other, earlier, saved, filename, na
                   const item = candidate(row);
                   const result = focused && row !== focused ? relation(focused, row) : undefined;
                   const key = JSON.stringify([row.yours?.item.key, row.theirs?.item.key]);
-                  const here = position(board, row.yours, row.ambiguous);
+                  const here = position(board, row.yours, row.ambiguous, mine);
+                  const yourReason = !row.ambiguous && row.yours ? mine?.reasons.get(row.yours.item.key) : undefined;
+                  const peerReason =
+                    !row.ambiguous && row.theirs ? theirs?.reasons.get(row.theirs.item.key) : undefined;
                   const label = (
                     <span className="min-w-0 text-start">
                       <bdi className="block font-medium">{name(item)}</bdi>
@@ -268,30 +300,40 @@ export function ChallengeComparison({ board, other, earlier, saved, filename, na
                     </span>
                   );
                   return (
-                    <TableRow key={key} className={focused === row ? 'bg-muted' : undefined}>
-                      <TableCell className={cell + ' py-1'}>
-                        {!focused && row.yours ? (
-                          <Button
-                            ref={previous === item.key ? trigger : undefined}
-                            type="button"
-                            variant="ghost"
-                            className="ui-control-sm h-auto min-h-11 w-full scroll-mt-14 justify-between rounded-md px-0 py-1 whitespace-normal wrap-anywhere"
-                            onClick={() => select(item.key)}
-                          >
-                            {label}
-                            <span className="sr-only">{here}</span>
-                            <ChevronRight aria-hidden />
-                          </Button>
-                        ) : (
-                          label
-                        )}
-                      </TableCell>
-                      <TableCell className={cell}>{position(other, row.theirs, row.ambiguous)}</TableCell>
-                      <TableCell className={cell}>
-                        {here}
-                        {row.movement ? <Movement delta={row.movement} /> : null}
-                      </TableCell>
-                    </TableRow>
+                    <Fragment key={key}>
+                      <TableRow className={focused === row ? 'bg-muted' : undefined}>
+                        <TableCell className={cell + ' py-1'}>
+                          {!focused && row.yours ? (
+                            <Button
+                              ref={previous === item.key ? trigger : undefined}
+                              type="button"
+                              variant="ghost"
+                              className="ui-control-sm h-auto min-h-11 w-full scroll-mt-14 justify-between rounded-md px-0 py-1 whitespace-normal wrap-anywhere"
+                              onClick={() => select(item.key)}
+                            >
+                              {label}
+                              <span className="sr-only">{here}</span>
+                              <ChevronRight aria-hidden />
+                            </Button>
+                          ) : (
+                            label
+                          )}
+                        </TableCell>
+                        <TableCell className={cell}>{position(other, row.theirs, row.ambiguous, theirs)}</TableCell>
+                        <TableCell className={cell}>
+                          {here}
+                          {row.movement ? <Movement delta={row.movement} /> : null}
+                        </TableCell>
+                      </TableRow>
+                      {yourReason || peerReason ? (
+                        <TableRow>
+                          <TableCell colSpan={3} className={cell}>
+                            <AnswerReason label={peer} reason={peerReason} />
+                            <AnswerReason label={m.board_rerank_yours()} reason={yourReason} />
+                          </TableCell>
+                        </TableRow>
+                      ) : null}
+                    </Fragment>
                   );
                 })}
               </TableBody>
