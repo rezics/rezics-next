@@ -2,7 +2,7 @@ import type { Author } from './authors';
 import { line, type BibliographySources } from './render';
 
 // The complete UUID survives a changed title, a different locale and a different set of neighbours.
-function citationKey(id: string) {
+export function citationKey(id: string) {
   return 'rz' + BigInt('0x' + id.replaceAll('-', '')).toString(36);
 }
 

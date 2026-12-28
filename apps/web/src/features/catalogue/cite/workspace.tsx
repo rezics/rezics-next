@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { FileInput, FolderOpen, GitCompareArrows } from 'lucide-react';
+import { FileInput, FolderOpen, GitCompareArrows, ListPlus } from 'lucide-react';
 import { normalizeBookIsbn } from '../../../books/catalogue/isbn-intake';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
@@ -15,10 +15,11 @@ import { Editor, FinderField, type Draft, type ExportReturn } from './editor';
 import type { Finder } from './find';
 import { BookIntake } from './book-intake';
 import { checkRows, maxCitations, openProject, projectFile, refreshRow, type ReadSource, type Row } from './project';
+import { ProjectMerge } from './project-merge';
 import { ProjectReview } from './project-review';
 import type { Source } from './source';
 
-type Removed = { row: Row; index: number };
+type Undo = { action: 'remove' | 'merge'; rows: Row[] };
 type Task = 'checking' | 'reading' | 'opening';
 type Focus = 'search' | 'location' | 'list' | 'listStart' | 'output' | 'authors';
 
@@ -35,7 +36,7 @@ export function CiteWorkspace({
 }) {
   const o = { locale };
   const [rows, setRows] = useState<Row[]>([]);
-  const [removed, setRemoved] = useState<Removed>();
+  const [undo, setUndo] = useState<Undo>();
   const [draft, setDraft] = useState<Draft>();
   const [choosing, setChoosing] = useState(false);
   const [output, setOutput] = useState<'text' | ExportReturn | false>(false);
@@ -46,7 +47,8 @@ export function CiteWorkspace({
   const request = useRef<AbortController | null>(null);
   const main = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const [panel, setPanel] = useState<'compare' | 'import'>();
+  const [panel, setPanel] = useState<'compare' | 'import' | 'merge'>();
+  const merge = useRef<HTMLButtonElement>(null);
   const intake = useRef<HTMLButtonElement>(null);
   const compare = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -166,7 +168,7 @@ export function CiteWorkspace({
       return authors.length ? { ...rest, authors } : rest;
     });
     setRows(corrected);
-    setRemoved(undefined);
+    setUndo(undefined);
     if (panel === 'import') {
       setDraft(undefined);
       if (corrected.length === maxCitations) {
@@ -182,30 +184,35 @@ export function CiteWorkspace({
     next.splice(to, 0, ...next.splice(from, 1));
     setRows(next);
     setOutput(false);
-    setRemoved(undefined);
+    setUndo(undefined);
     setNotice(m.cite_moved({ position: to + 1 }, o));
   }
   function remove(index: number) {
-    setRemoved({ row: rows[index]!, index });
+    setUndo({ action: 'remove', rows });
     setRows(rows.filter((_, i) => i !== index));
     reset('list');
   }
-  async function recheck(action: 'preview' | 'restore' | 'undo' | ExportReturn, input?: File, current = rows) {
+  async function recheck(
+    action: 'preview' | 'restore' | 'undo' | 'merge' | ExportReturn,
+    input?: File,
+    current = rows,
+  ) {
     const signal = begin(input ? 'opening' : 'checking');
     try {
       const project = input ? await openProject(input) : undefined;
       if (signal.aborted) return;
-      const entries: Row[] = project?.citations ?? [...current];
-      if (action === 'undo' && removed) entries.splice(removed.index, 0, removed.row);
+      const entries = project?.citations ?? current;
       const next = await checkRows(entries, read, signal);
       if (signal.aborted) return;
       setRows(next);
-      setRemoved(undefined);
+      if (action === 'merge') setUndo({ action, rows });
+      if (action === 'restore' || action === 'undo') setUndo(undefined);
       if (project) setNumbered(project.numbered);
       if (next.some((row) => row.review)) {
         setNotice(m.cite_review({}, o));
-        setFocus('list');
-      } else if (action !== 'restore' && action !== 'undo') {
+        setFocus(action === 'merge' ? 'listStart' : 'list');
+      } else if (action === 'merge' || action === 'undo') setFocus('listStart');
+      else if (action !== 'restore') {
         setOutput(action === 'preview' ? 'text' : action);
         setFocus('output');
       } else setFocus('list');
@@ -239,7 +246,7 @@ export function CiteWorkspace({
     }
   }
   if (!origin) return <p role="alert">{m.subject_citation_unavailable({}, o)}</p>;
-  const populated = !!rows.length || !!removed;
+  const populated = !!rows.length || !!undo;
   const canFind = rows.length < maxCitations || choosing;
   return (
     <article
@@ -266,6 +273,27 @@ export function CiteWorkspace({
             setPanel(undefined);
             if (rows.length) setFocus('listStart');
             else requestAnimationFrame(() => intake.current?.focus());
+          }}
+        />
+      )}
+      {panel === 'merge' && (
+        <ProjectMerge
+          locale={locale}
+          rows={rows}
+          numbered={numbered}
+          read={read}
+          refresh={(sources) =>
+            setRows((current) =>
+              current.map((row) => (sources.has(row.id) ? refreshRow(row, sources.get(row.id) ?? null) : row)),
+            )
+          }
+          apply={(combined) => {
+            setPanel(undefined);
+            void recheck('merge', undefined, combined);
+          }}
+          close={() => {
+            setPanel(undefined);
+            requestAnimationFrame(() => merge.current?.focus());
           }}
         />
       )}
@@ -421,6 +449,18 @@ export function CiteWorkspace({
                   {m.cite_intake_open({}, o)}
                 </Button>
               )}
+              {!!rows.length && !output && (
+                <Button
+                  ref={merge}
+                  type="button"
+                  className="ui-control"
+                  variant="outline"
+                  onClick={() => setPanel('merge')}
+                >
+                  <ListPlus aria-hidden />
+                  {m.cite_merge_open({}, o)}
+                </Button>
+              )}
               <Button
                 ref={compare}
                 type="button"
@@ -449,7 +489,7 @@ export function CiteWorkspace({
               remove={remove}
               move={move}
               again={(index) => void inspect(rows[index]!.id, null, '')}
-              undo={removed ? () => void recheck('undo') : undefined}
+              undo={undo && { action: undo.action, restore: () => void recheck('undo', undefined, undo.rows) }}
               save={() => download(projectFile(rows, numbered), 'project')}
               preview={() => void recheck('preview')}
             />
