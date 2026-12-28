@@ -52,19 +52,17 @@ export function HistoryScene({ disabled, ...props }: Props & { disabled: boolean
         </Button>
         {disabled && state.dirty && <p className="studio-help">{m.studio_revision_unsaved({}, { locale })}</p>}
       </div>
-      {open && (
-        <ResponsiveDialog
-          open
-          title={copy.entry}
-          description={copy.help}
-          closeLabel={m.editor_workbench_close({}, { locale })}
-          onOpenChange={(next) => !next && close()}
-          finalFocus={() => trigger.current ?? false}
-          className="sm:max-w-2xl"
-        >
-          <ChooseScene key={source.revisionId} {...props} close={close} />
-        </ResponsiveDialog>
-      )}
+      <ResponsiveDialog
+        open={open}
+        title={copy.entry}
+        description={copy.help}
+        closeLabel={m.editor_workbench_close({}, { locale })}
+        onOpenChange={(next) => !next && close()}
+        finalFocus={() => trigger.current ?? false}
+        className="sm:max-w-2xl"
+      >
+        {open && <ChooseScene key={source.revisionId} {...props} close={close} />}
+      </ResponsiveDialog>
     </>
   );
 }
