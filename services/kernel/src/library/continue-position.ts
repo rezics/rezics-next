@@ -1,15 +1,20 @@
+import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 
 /** Private HTTP converts this bounded interruption to the ordinary preparing response. */
-export class ContinuePreparing extends ProblemError {
-  readonly position: string;
-  constructor(position: string) {
-    super('semantic_not_ready');
-    this.position = position;
-  }
+export function continuePreparingClass() {
+  return memoizedValue(
+    continuePreparingClass,
+    () =>
+      class ContinuePreparing extends ProblemError {
+        constructor(readonly position: string) {
+          super('semantic_not_ready');
+        }
+      },
+  );
 }
 
 // The wider shared list profile fits 100 binary UUIDs (2,134 base64url bytes) plus the ordinary
