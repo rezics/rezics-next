@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import canonicalize from 'canonicalize';
 import { within, deadlineClient } from './access-port.ts';
 import type { KernelClock } from '../clock.ts';
-import { beginTransaction, withConnection } from '../database/pool.ts';
+import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import type {
   NativeAuthorErasureWorkflows,
@@ -85,7 +85,7 @@ export function createContentOperationClient({
             await tx.query('COMMIT');
             return receipt ? row : null;
           } catch (error) {
-            await connection.query('ROLLBACK');
+            await rollbackTransaction(connection);
             throw error;
           }
         }),
@@ -162,7 +162,7 @@ export function createContentOperationClient({
                 await tx.query('COMMIT');
                 return row?.progress ?? null;
               } catch (error) {
-                await connection.query('ROLLBACK');
+                await rollbackTransaction(connection);
                 throw error;
               }
             });

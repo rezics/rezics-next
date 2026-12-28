@@ -11,7 +11,7 @@ import {
   type CommandOutcome,
   type CommandTransaction,
 } from '../command/command.ts';
-import { beginTransaction, withConnection } from '../database/pool.ts';
+import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import type { Actor, AccessExplicitCheck, AccessClient } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -143,7 +143,7 @@ async function serializable<T>(pool: Pool, deadline: number, action: (client: Ac
       return result;
     } catch (error) {
       try {
-        await client.query('ROLLBACK');
+        await rollbackTransaction(connection, client);
       } catch {
         /* The original transaction error remains the command result. */
       }

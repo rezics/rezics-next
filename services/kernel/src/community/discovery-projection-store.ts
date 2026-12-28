@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { deadlineClient } from './domain-ports.ts';
 import { AccessUnavailableError, CommandUnavailableError } from '../access/unavailable.ts';
-import { beginTransaction, withConnection } from '../database/pool.ts';
+import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { CommandTransaction } from '../command/command.ts';
 
@@ -44,7 +44,7 @@ export async function discoverySnapshot<T>(
       await client.query('COMMIT');
       return value;
     } catch (error) {
-      await connection.query('ROLLBACK');
+      await rollbackTransaction(connection);
       throw error;
     }
   });

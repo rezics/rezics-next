@@ -27,7 +27,7 @@ import {
   type CommandOutcome,
   type CommandTransaction,
 } from '../command/command.ts';
-import { beginTransaction, withConnection } from '../database/pool.ts';
+import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
@@ -142,7 +142,7 @@ async function anchoredRead<T>(
         await bounded.query('COMMIT');
         return result;
       } catch (error) {
-        await client.query('ROLLBACK');
+        await rollbackTransaction(client);
         throw error;
       }
     }),

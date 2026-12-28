@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Release } from '@rezics/definitions';
 import { deadlineClient } from './access-port.ts';
 import type { RelationFacetMatch } from '../search/index.ts';
-import { beginTransaction, withConnection } from '../database/pool.ts';
+import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import { zeroScopeWork } from '../search/contract/index.ts';
 import { currentOwnerClauseKey } from '../search/current-filter-plan.ts';
@@ -328,7 +328,7 @@ async function acceptedRelease(binding: OwnerFilterReadBinding, digest: string, 
         await client.query('COMMIT');
         return release;
       } catch (error) {
-        await client.query('ROLLBACK');
+        await rollbackTransaction(connection, client);
         throw error;
       }
     }),
@@ -470,7 +470,7 @@ export async function readNativeOwnerFilterClosure(
             await client.query('COMMIT');
             return rows;
           } catch (error) {
-            await client.query('ROLLBACK');
+            await rollbackTransaction(connection, client);
             throw error;
           }
         }),

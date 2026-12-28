@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { deadlineClient, within, prepareReadDecisions } from './domain-ports.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
-import { beginTransaction, withConnection } from '../database/pool.ts';
+import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 import type { ReadDecisions } from '../request/access.ts';
 import { readRealmPresentationHeads } from './active-realm-head.ts';
@@ -40,7 +40,7 @@ export async function realmDiscoverySnapshot<T>(
         await client.query('COMMIT');
         return result;
       } catch (error) {
-        await connection.query('ROLLBACK');
+        await rollbackTransaction(connection);
         throw error;
       }
     }),

@@ -321,6 +321,20 @@ export async function beginTransaction(
   }
 }
 
+/** Once a transaction is open, even a synchronous refusal to dispatch ROLLBACK
+ * leaves the session unsafe. The caller decides which failure to propagate. */
+export async function rollbackTransaction(
+  connection: PoolClient,
+  client: Pick<PoolClient, 'query'> = connection,
+): Promise<void> {
+  try {
+    await client.query('ROLLBACK');
+  } catch (error) {
+    discardConnection(connection, error instanceof Error ? error : new Error('Transaction ROLLBACK failed'));
+    throw error;
+  }
+}
+
 export function discardConnection(client: PoolClient, error: Error): void {
   if (!discardBoundedReadLease(client, error)) brokenClients.set(client, error);
 }
