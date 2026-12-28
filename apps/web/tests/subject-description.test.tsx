@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { fromMarkdown } from '@rezics/document';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { Subject } from '../src/subject/read-contract';
-import type { OverviewValue } from '../src/features/pages/overview';
+import type { OverviewValue } from '../src/features/pages/overview-context';
 import type { Stmt } from '../src/features/pages/shared';
 import recording from '../src/kernel/recorded/subject-page.json';
 import subjectRecording from '../src/kernel/recorded/subject.json';
@@ -17,7 +17,8 @@ mock.module('../src/session/query.ts', () => ({ useSession: () => ({ state: 'unk
 type PublicTextResult = { ok: false } | { ok: true; document: Record<string, unknown> };
 const readPublicSubjectDocument = mock(async (_input: unknown): Promise<PublicTextResult> => ({ ok: false }));
 mock.module('../src/features/pages/subject-queries.ts', () => ({ readPublicSubjectDocument }));
-const { Summary, OverviewContext } = await import('../src/features/pages/overview');
+const { Summary } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const { Window } = await import('happy-dom');
 
 function reading(text: string, language = 'en', synopsis?: ReturnType<typeof rich>, subjectId?: string): OverviewValue {

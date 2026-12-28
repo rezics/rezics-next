@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import type { Item, Section } from '../src/features/pages/overview';
+import type { Item, Section } from '../src/features/pages/overview-context';
 import type { SubjectPageData } from '../src/features/pages/page-model';
 import { enrichWorkCharacters } from '../src/features/pages/character-directory/read';
 import {

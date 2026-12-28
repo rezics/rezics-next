@@ -1,4 +1,4 @@
-import type { OverviewValue } from '../../../features/pages/overview';
+import type { OverviewValue } from '../../../features/pages/overview-context';
 import type { CharacterPage } from '../../../features/catalogue/character-reading-port';
 
 export function characterStoryOverview(page: CharacterPage): OverviewValue {

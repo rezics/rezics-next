@@ -3,7 +3,7 @@ import { CoverCard } from '@rezics/ui/cover-card';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { relationTargetHref } from './edition-work';
-import type { RowValue } from './overview';
+import type { RowValue } from './overview-context';
 import { visibleCreditQualifier, type QualifiedNote } from '../../subject/qualified-relations';
 import { LanguageTag } from './values';
 

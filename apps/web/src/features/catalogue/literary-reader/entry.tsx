@@ -12,7 +12,7 @@ import { defaultReader } from '../../../subject/reader';
 import { m } from '../../../paraglide/messages.js';
 import { pageText, type PageLink } from '../../pages/shared';
 import type { ProfileRelationWindow } from '../../pages/profile-relation-windows';
-import { useOverview } from '../../pages/overview';
+import { useOverview } from '../../pages/overview-section';
 import { literaryAddress, literaryDestination } from './navigation';
 import { appendLiteraryPrevious, literaryFocusId } from '../literary-visit/navigation';
 import { useLiteraryVisitLocation } from '../literary-visit/location';

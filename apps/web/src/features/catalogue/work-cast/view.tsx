@@ -5,7 +5,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { CoverList } from '../../pages/cover-list';
-import type { Item, RowValue } from '../../pages/overview';
+import type { Item, RowValue } from '../../pages/overview-context';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { m } from '../../../paraglide/messages.js';
 import {

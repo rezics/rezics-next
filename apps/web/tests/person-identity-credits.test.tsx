@@ -11,7 +11,7 @@ import { personCrossSourceIdentity, personGroups } from '../src/features/catalog
 import { creditVisit } from '../src/features/catalogue/credit-inspection/model';
 import { creditReturn, creditWindowHref } from '../src/features/catalogue/credit-inspection/navigation';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
-import type { OverviewValue } from '../src/features/pages/overview';
+import type { OverviewValue } from '../src/features/pages/overview-context';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { PersonReader } = await import('../src/features/catalogue/person-reader/reader');

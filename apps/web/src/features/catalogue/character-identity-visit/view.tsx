@@ -2,7 +2,7 @@ import { m } from '../../../paraglide/messages.js';
 import { ValueExplanationEntry } from '../value-explanation-entry';
 import { SpoilerBlur } from '../../pages/values';
 import { CoverList } from '../../pages/cover-list';
-import type { Item, OverviewValue, Section } from '../../pages/overview';
+import type { Item, OverviewValue, Section } from '../../pages/overview-context';
 import type { ConnectionSection } from '../../pages/subject-connections-window';
 import { PlainLink } from '../../pages/shared';
 import { connectionReturnHref, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';

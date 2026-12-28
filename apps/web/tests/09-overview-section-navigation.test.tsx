@@ -35,7 +35,8 @@ test('Overview previews keep bounded native rows, truthful counts and independen
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { PageData } = await import('../src/features/pages/data');
-  const { SubjectList, CollectionList, Preview } = await import('../src/features/pages/overview');
+  const { SubjectList, CollectionList } = await import('../src/features/pages/overview');
+  const { Preview } = await import('../src/features/pages/overview-section');
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const { default: userEvent } = await import('@testing-library/user-event');

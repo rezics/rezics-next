@@ -7,7 +7,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { CandidateValue } from '../pages/data';
+import { CandidateValue } from '../pages/scalar-value';
 import { m } from '../../paraglide/messages.js';
 import { pickText } from '@rezics/composition';
 import type { PartStream } from './work-parts';

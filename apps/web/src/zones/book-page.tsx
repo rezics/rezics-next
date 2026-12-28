@@ -20,8 +20,8 @@ import { nativeSummary, nativeTypeListPage } from '../features/pages/type-list-p
 import { layoutComponents, PageSectionLinkContext } from '../features/pages/layout';
 import { PageReadState, type NativePageFailure } from '../features/pages/page-read-state';
 import { isRecord, pageText } from '../features/pages/shared';
-import { TypeListContext } from '../features/pages/type-list';
-import { OverviewContext } from '../features/pages/overview';
+import { TypeListContext } from '../features/pages/type-list-context';
+import { OverviewContext } from '../features/pages/overview-context';
 import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
 import { bookChapterReader, BookChapterTarget, BookReviewTarget } from './book-targets';

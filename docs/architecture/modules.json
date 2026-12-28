@@ -2871,7 +2871,6 @@
         "apps/web/src/search/saved-query-selection.ts",
         "apps/web/src/search/library-action-port.tsx",
         "apps/web/src/features/pages/agent-actions.ts",
-        "apps/web/src/features/pages/data.tsx",
         "apps/web/src/features/pages/fact-rows.tsx",
         "apps/web/src/features/pages/overview-section.tsx",
         "apps/web/src/features/pages/reading-date.tsx",
@@ -2960,7 +2959,13 @@
         "apps/web/src/features/pages/publication-statements.ts",
         "apps/web/src/features/pages/subject-relations-preview.ts",
         "apps/web/src/features/pages/subject-purchase-channels.ts",
-        "apps/web/src/search/geography-visit.ts"
+        "apps/web/src/search/geography-visit.ts",
+        "apps/web/src/features/pages/layout.tsx",
+        "apps/web/src/features/pages/page-read-state.tsx",
+        "apps/web/src/features/pages/public-rating-line.tsx",
+        "apps/web/src/features/pages/type-list-context.ts",
+        "apps/web/src/features/pages/type-list.tsx",
+        "apps/web/src/features/pages/sources-section.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -2968,6 +2973,7 @@
         "apps/web/src/features/pages/rating-control-context.ts",
         "apps/web/src/features/pages/realm-reading-unavailable.tsx",
         "apps/web/src/features/pages/route-page-load.ts",
+        "apps/web/src/features/pages/screen-reading-boundary.tsx",
         "apps/web/src/features/pages/subject-head.ts",
         "apps/web/src/features/pages/subject-overview.tsx",
         "apps/web/src/features/pages/subject-save-review.tsx",
@@ -3776,7 +3782,8 @@
         "apps/web/src/features/catalogue/local-file-digest.ts",
         "apps/web/src/features/catalogue/file-digest-value.tsx",
         "apps/web/src/zones/feed-lists.ts",
-        "apps/web/src/zones/term-identity.tsx"
+        "apps/web/src/zones/term-identity.tsx",
+        "apps/web/src/features/catalogue/subject-artwork/preview-source.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import * as start from '../.storybook/react-start';
 import type { SubjectPageData } from '../src/features/pages/page-model';
-import type { OverviewValue, Section } from '../src/features/pages/overview';
+import type { OverviewValue, Section } from '../src/features/pages/overview-context';
 import type {
   AccountProfilePort,
   ContributionControlsInput,

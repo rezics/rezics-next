@@ -5,7 +5,7 @@ import { PlainLink, type Stmt } from '../../../features/pages/shared';
 import { WorkCastWindow } from '../../../features/catalogue/work-cast/view';
 import { creditAssertion } from '../../../features/catalogue/credit-inspection/model';
 import { qualifiedNotes } from '../../../subject/qualified-relations';
-import type { Item, RowValue } from '../../../features/pages/overview';
+import type { Item, RowValue } from '../../../features/pages/overview-context';
 import { qualifiedStatement, qualifiedRealm, qualifiedSubject } from '../../../kernel/fake/qualified-relations';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { m } from '../../../paraglide/messages.js';

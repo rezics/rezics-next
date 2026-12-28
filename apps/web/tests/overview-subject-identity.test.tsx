@@ -10,7 +10,8 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
-const { Cover, OverviewContext, Summary } = await import('../src/features/pages/overview');
+const { Cover, Summary } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const documentId = '00000000-0000-4000-8000-000000000010';
 const digest = 'sha256:overview-subject-identity';
 
@@ -78,7 +79,7 @@ function render(plannedId: string, body: SubjectRead): string {
     ]),
     relations: {},
     relationNodes: [],
-  } as unknown as import('../src/features/pages/overview').OverviewValue;
+  } as unknown as import('../src/features/pages/overview-context').OverviewValue;
 
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>

@@ -22,7 +22,7 @@ const { connectionReturnGroup, connectionReturnWindow } =
   await import('../src/features/pages/subject-visit-navigation');
 const { CharacterReader } = await import('../src/features/pages/showcase-people/character');
 const { m } = await import('../src/paraglide/messages.js');
-const { OverviewContext } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const { CharacterAssociationBridge, CharacterAssociationBinding } =
   await import('../src/features/catalogue/character-public-reading/bridge');
 const { createConnectionWindow } = await import('../src/features/pages/subject-connections-window');

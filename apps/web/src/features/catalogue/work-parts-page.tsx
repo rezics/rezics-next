@@ -16,7 +16,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { mapPicker } from '../../search/picker-suggestions';
 import { scopedChoices, type ScopedTargetSearch } from './credit-fields';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { CandidateValue } from '../pages/data';
+import { CandidateValue } from '../pages/scalar-value';
 import { ViewHeading } from '../pages/view-heading';
 import { coverSrc } from '../../media/cover-src';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';

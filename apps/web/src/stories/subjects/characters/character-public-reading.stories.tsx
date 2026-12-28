@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { CharacterReader } from '../../../features/pages/showcase-people/character';
-import { OverviewContext } from '../../../features/pages/overview';
+import { OverviewContext } from '../../../features/pages/overview-context';
 import { characterPublicExample } from './character-public-reading-examples';
 import { characterStoryOverview } from './character-story-overview';
 import { getLocale } from '../../../paraglide/runtime';

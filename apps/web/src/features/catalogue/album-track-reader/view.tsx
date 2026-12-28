@@ -14,7 +14,7 @@ import { MusicListingRow, musicListingIdentity } from '../music-listing-row';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
-import { CandidateValue } from '../../pages/data';
+import { CandidateValue } from '../../pages/scalar-value';
 import { pageText, type Snak } from '../../pages/shared';
 import { contextHref } from '../../pages/context-navigation';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';

@@ -2,14 +2,15 @@ import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
-import type { OverviewValue } from '../src/features/pages/overview';
+import type { OverviewValue } from '../src/features/pages/overview-context';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { PAGE_GLOBAL_CONTEXT } = await import('@rezics/composition');
-const { OverviewContext } = await import('../src/features/pages/overview');
-const { TypeList, TypeListContext } = await import('../src/features/pages/type-list');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
+const { TypeList } = await import('../src/features/pages/type-list');
+const { TypeListContext } = await import('../src/features/pages/type-list-context');
 const { typeListHref } = await import('../src/features/pages/type-list-model');
 const { catalogueRowContext } = await import('../src/features/pages/catalogue-list-context/model');
 const { catalogueExample, catalogueIds } = await import('../src/kernel/fake/catalogue-list-context');

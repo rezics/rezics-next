@@ -1,7 +1,7 @@
 import { CatalogueCreatePage } from '../../features/catalogue/create-subject-layout';
 import { createFileRoute } from '@tanstack/react-router';
 import { ScreenProfileSession } from '../../features/catalogue/screen-profile-session';
-import { ScreenReadingBoundary } from '../../features/pages/data';
+import { ScreenReadingBoundary } from '../../features/pages/screen-reading-boundary';
 import { screenCreateSearch, screenCreateTarget } from '../../features/catalogue/screen-create-location';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';

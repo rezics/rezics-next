@@ -3,7 +3,7 @@ import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rez
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ProducerHistoryRead, ProducerHistoryRow, ProducerHistoryStream } from '../../catalogue/producer-history';
 import { producerHistoryCorrection } from '../../catalogue/producer-history';
-import { CandidateValue } from '../data';
+import { CandidateValue } from '../scalar-value';
 import { subjectHref } from '../../../subject/load-subject';
 import { m } from '../../../paraglide/messages.js';
 import { actionClass, focusClass } from './presentation';

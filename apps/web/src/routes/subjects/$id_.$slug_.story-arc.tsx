@@ -9,7 +9,7 @@ import { validatePageRealm } from '../../features/pages/view-cursor';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 import { canonicalRedirect, keepSearch } from '../../subject/subject-href';
-import { pageText } from '../../features/pages/data';
+import { pageText } from '../../features/pages/reading-values';
 import {
   parseStoryArcProfileSearch,
   storyArcCanonicalSlugTarget,

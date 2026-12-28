@@ -1,4 +1,4 @@
-import { pageText } from '../../../features/pages/data';
+import { pageText } from '../../../features/pages/reading-values';
 import { ContextComparisonView } from '../../../features/catalogue/context-curation-view';
 import { contextFixture } from '../../../kernel/fake/context-curation';
 import realmRecording from '../../../kernel/recorded/board-realm-realm.json';

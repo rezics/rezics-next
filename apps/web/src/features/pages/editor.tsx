@@ -18,7 +18,7 @@ import {
 import type { CompositionDocument, CompositionRegistry, CompositionViolation } from '@rezics/composition';
 import { layoutComponents, PageRoot } from './layout';
 import { editorConfig, fromComposition, publishErrors, toComposition, type PageEditorData } from './editor-config';
-import { PageLocaleProvider } from './data';
+import { PageLocaleProvider } from './page-context';
 import { m } from '../../paraglide/messages.js';
 import { withBookEditorialEditor } from '../../zones/book-editorial-editor';
 import { BookFeedDraft, TypeListDraft, ListTabDraft } from './book-canvas';

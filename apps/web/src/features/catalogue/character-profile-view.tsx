@@ -13,7 +13,7 @@ import { EntityPicker, type EntityPickerSearch } from '@rezics/ui/entity-picker'
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { spoilerLevel } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';
 import { defaultReader } from '../../subject/reader';

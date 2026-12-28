@@ -1,6 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ComponentProps } from 'react';
-import { CandidateValue } from '../../../pages/data';
+import { CandidateValue } from '../../../pages/scalar-value';
 import { timePresentation } from '../../../../subject/time-presentation';
 import { m } from '../../../../paraglide/messages.js';
 

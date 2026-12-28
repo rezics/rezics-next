@@ -24,7 +24,7 @@ import { coverOf, coverSubject } from '../../media/summary';
 import { listKeyFacts } from '../../media/type-presentation';
 import type { Fact } from '../../search/results';
 import { relationTargetHref } from './edition-work';
-import type { Item, RowValue } from './overview';
+import type { Item, RowValue } from './overview-context';
 import { QualifiedCredit } from './qualified-credit';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { m } from '../../paraglide/messages.js';

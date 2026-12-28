@@ -1,4 +1,4 @@
-import type { Item } from '../../pages/overview';
+import type { Item } from '../../pages/overview-context';
 import type { ConnectionSection } from '../../pages/subject-connections-window';
 import { isRecord } from '../../pages/shared';
 

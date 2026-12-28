@@ -5,7 +5,7 @@ import { planReads, platformRegistry } from '@rezics/composition';
 import { fieldLabel } from '../src/features/pages/shared.tsx';
 import { SubjectPage as SubjectPageContent } from '../src/features/pages/subject.tsx';
 import { RelationsView } from '../src/features/pages/relations-view.tsx';
-import type { PageMessages } from '../src/features/pages/data.tsx';
+import type { PageMessages } from '../src/features/pages/page-context';
 import { localizedLabel } from '../src/search/results.tsx';
 import { withPageVisitHost } from './helpers/subject-render';
 

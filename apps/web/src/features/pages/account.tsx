@@ -17,7 +17,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../../kernel/query';
 import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
-import type { OverviewValue } from './overview';
+import type { OverviewValue } from './overview-context';
 import { useOverview } from './overview-section';
 import { PublicAccountState } from '../../accounts/public-profile/view';
 import { AccountList, useContributionIdentity } from './account-page-application';

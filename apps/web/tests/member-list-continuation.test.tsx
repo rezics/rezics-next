@@ -1,7 +1,7 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, StrictMode } from 'react';
-import type { Section } from '../src/features/pages/overview';
+import type { Section } from '../src/features/pages/overview-context';
 import type { MemberPageTarget } from '../src/features/pages/member-list-query';
 import type { KernelClient } from '@rezics/client';
 import type { CompositionDocument, SelectedContext } from '@rezics/composition';

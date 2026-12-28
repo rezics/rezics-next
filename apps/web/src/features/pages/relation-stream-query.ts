@@ -13,7 +13,7 @@ import { notFound } from '@tanstack/react-router';
 import { pageContext } from './page-model';
 import { loadSubjectPage, PageReadError } from './subject-page-load';
 import { validatePageNode, validatePageRealm, validateViewCursor } from './view-cursor';
-import type { Section } from './overview';
+import type { Section } from './overview-context';
 import { relationRetryAfter, sectionFailure } from './relation-retry-admission';
 import { isRecord } from './shared';
 import { enrichWorkCharacters } from './character-directory/read';

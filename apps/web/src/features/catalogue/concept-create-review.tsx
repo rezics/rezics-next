@@ -4,7 +4,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { type StatementFieldsRead } from './statement-editor-view';
 import { StatementSummary } from './statement-summary';
 import {

@@ -15,7 +15,7 @@ import { PageHeading } from '../../shell/page-heading';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectHref } from '../../subject/subject-href';

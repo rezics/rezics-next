@@ -27,7 +27,8 @@ mock.module('../src/features/pages/subject-queries.ts', () => ({
   subjectRatingQuery: queryUnavailable,
   subjectReaderQuery: queryUnavailable,
 }));
-const { Summary, OverviewContext } = await import('../src/features/pages/overview');
+const { Summary } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 
 const composition = {
   root: { props: {} },

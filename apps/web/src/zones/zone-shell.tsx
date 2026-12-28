@@ -12,7 +12,7 @@ import { env } from 'cloudflare:workers';
 import { SubjectFrame, SubjectViewPage } from '../features/pages/subject-frame';
 import { subjectFrame } from '../features/pages/subject-frame-model';
 import { subjectDetailIdentity } from '../features/pages/subject-read';
-import { ZoneGeoClusterContext } from '../features/pages/type-list';
+import { ZoneGeoClusterContext } from '../features/pages/type-list-context';
 import {
   SubjectPage,
   subjectPageTitle,

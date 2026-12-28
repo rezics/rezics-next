@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { planReads, platformRegistry, type CompositionDocument, type View } from '@rezics/composition';
-import type { PageMessages } from '../src/features/pages/data.tsx';
+import type { PageMessages } from '../src/features/pages/page-context';
 import { RelationsView } from '../src/features/pages/relations-view.tsx';
 import { SubjectPage as SubjectPageContent, type SubjectPageData } from '../src/features/pages/subject.tsx';
 import { PlainLink } from '../src/features/pages/shared.tsx';

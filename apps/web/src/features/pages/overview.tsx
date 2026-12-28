@@ -6,20 +6,13 @@ import { placedReviewsHref } from './subject-community-navigation';
 import { relationTargetHref } from './edition-work';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
-import { sourceFact } from '../catalogue/source-fields';
-import { SubjectNotes } from '../catalogue/subject-notes';
-import { SubjectBibliography, bibliographyIndex } from '../catalogue/subject-bibliography';
-import { SubjectResourceLinks } from '../catalogue/subject-resource-links';
-import { SynopsisFootnoteOutlet } from './synopsis-footnotes';
-import { SynopsisSources, SynopsisSourcesProvider, useSynopsisSources } from './synopsis-sources';
+import { SynopsisSources, SynopsisSourcesProvider } from './synopsis-sources';
 import { ReadingDomainContext, SubjectDetailContext } from './reading-overview';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { relatedWorkProperties, type SelectedContext } from '@rezics/composition';
-import { useGallerySource } from '../catalogue/subject-artwork/preview-source';
-import { OverviewContext, viewHref } from './overview-context';
+import { relatedWorkProperties } from '@rezics/composition';
+import { OverviewContext, viewHref, type OverviewValue, type Item, type Section } from './overview-context';
 import { isAssetShelf } from '../../library/asset-shelf';
 import { WorkRatingSourcesProvider } from './work-rating-sources';
 import { WorkRatings } from './work-ratings';
@@ -30,61 +23,39 @@ import { RatingControlContext } from './rating-control-context';
 import { SubjectRatingContext } from './book-ratings-authoring';
 import { SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
 import { composedCommunityRegion } from './subject-community';
-import type { PageRead } from '@rezics/composition';
-import { CoverCreditLine, type CoverRatio } from '@rezics/ui/cover';
 import { SubjectPageCover } from './subject-page-cover';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
-import { coverOf, coverSource, coverSubject, type SubjectSummary } from '../../media/summary';
+import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import { originalLanguage } from '../../subject/language';
-import {
-  copyWorkDisclosureControl,
-  RELATION_GROUPS,
-  type RelationDefinition,
-  type RelationGroup,
-} from '../../subject/relations';
-import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
-import type { Reader } from '../../subject/reader';
+import { copyWorkDisclosureControl, RELATION_GROUPS, type RelationGroup } from '../../subject/relations';
 import type { Subject } from '../../subject/read-contract';
 import { subjectViewHref } from '../../subject/subject-href';
-import type { AccountProfile } from './account-profile-reading';
 import { CreditList } from './credit-directory';
 import { CoverCarousel } from '@rezics/ui/cover-carousel';
 import { CoverList, ItemCard } from './cover-list';
 import { CharacterPreviewRows } from './work-character-preview';
 import { characterProperty } from './character-directory/model';
 import { spoilerLevel as appearanceSpoilerLevel } from './character-directory/profile';
-import { creditVisit, type CreditAssertion } from '../catalogue/credit-inspection/model';
+import { creditVisit } from '../catalogue/credit-inspection/model';
 import { listView } from './list-view';
 import { profileWorkStream } from './view-nodes';
 import { subjectStreamHref } from './subject-streams';
 import { RelationStream } from './relation-stream';
-import type { QualifiedNote } from '../../subject/qualified-relations';
 import { statementItems, subjectRead, type SubjectRead } from './overview-statement-items';
 import { holderItems } from './overview-holder-items';
 import { isCastProperty } from '../../subject/cast';
 import { workCastAdmitted } from '../catalogue/work-cast/model';
 import { WorkCastWindow } from '../catalogue/work-cast/view';
 import { collectionListValue } from './collection-list-value';
-import {
-  fieldLabel,
-  isRecord,
-  linkClass,
-  linkColor,
-  pageText,
-  spoilerLevel,
-  webUrl,
-  type PageLink,
-  type Snak,
-  type OverviewSources as Sources,
-} from './shared';
+import { fieldLabel, isRecord, linkClass, linkColor, pageText, spoilerLevel } from './shared';
 import { statementDocument } from './documents';
 import { readPublicSubjectDocument } from './subject-queries';
 import { DocumentValue } from './document-value';
-import { SpoilerBlur, type ValueLabels } from './values';
+import { SpoilerBlur } from './values';
 import { DescriptionPassage, SubjectPassage } from './subject-passage';
 import {
   createSubjectTextRetryController,
@@ -103,89 +74,18 @@ import {
   type SynopsisChoice,
 } from './subject-summary-reading/model';
 import { SUMMARY_PROPERTY } from './subject-summary-reading/contract';
+import {
+  anchorClass,
+  OverviewTitle,
+  OverviewSection,
+  OverviewSectionCount,
+  useOverview,
+  Preview,
+  Failed,
+} from './overview-section';
+
+import { SourcesSection } from './sources-section';
 export type { Count } from '../count';
-
-/** What one node's read returned: its planned descriptor and body, or the fact that it did not succeed. */
-export type Section =
-  | {
-      ok: false;
-      status?: number | undefined;
-      code?: string | undefined;
-      retryAfter?: string | undefined;
-      retryAt?: number | undefined;
-    }
-  | { ok: true; read: PageRead; body: Record<string, unknown>; sources?: Sources };
-
-export type OverviewValue = {
-  locale: string;
-  readingView?: string;
-  /** The first ReviewList, or the one requested for continuation. */
-  reviewNode?: string | undefined;
-  readerPreferencesPending?: boolean | undefined;
-  hasSynopsis?: boolean;
-  reviewsHref?: string | undefined;
-  charactersHref?: string | undefined;
-  contentLanguage?: string;
-  /** The actual routed address, retained for Subject region returns. */
-  currentHref?: string;
-  pageTarget?: MemberPageTarget | undefined;
-  context?: SelectedContext;
-  realm?: string | undefined;
-  cacheReader?: string | null | undefined;
-  subject: string | null;
-  subjectType?: string;
-  subjectLabel?: string;
-  /** The account an agent page is for, and the address of its overview. */
-  account?: { id: string; handle: string };
-  agentBase?: string;
-  /** The account's public profile, when the page's account read succeeded. */
-  profile?: AccountProfile;
-  operator?: { id: string; handle: string | null; displayName: string | null };
-  link: PageLink;
-  reader: Reader;
-  labels: ValueLabels;
-  /** The frame a Zone's appearance fixes for every row. */
-  ratio?: CoverRatio;
-  /** The frame the page subject's type declares, for its own cover. */
-  frameRatio?: CoverRatio;
-  unlabelled: string;
-  spoilerShow: string;
-  details: string;
-  cover: string;
-  coverVia: string;
-  licence: string;
-  source: string;
-  sources: string;
-  sections: Map<string, Section>;
-  /** Bounded caller advice from this Subject page response. */
-  viewer?: {
-    state: 'anonymous' | 'account';
-    account?: string;
-    context: string;
-    actions: { statementPropose: 'allowed' | 'denied' | 'unavailable' };
-  };
-  releaseDigest?: string;
-  /** The existing safe candidate value renderer, bound to this page's related projection. */
-  renderCandidateValue?: (snak: Snak & { id?: string }, candidateSubject: string, link?: PageLink) => ReactNode;
-  candidatePropertyLabel?: (propertyId: string) => string;
-  /**
-   * What About holds after the summary, when the page places a `Summary`: the key facts of its first `Statements`
-   * node, which then renders nothing itself, and the subject's tags.
-   */
-  about?: { statements: string; facts: ReactNode; tags: ReactNode; bookDetails?: boolean };
-  /** How each relation property reads on this page, from the definition release; absent properties have no label. */
-  relations: Record<string, RelationDefinition>;
-  /** Native admission for this page's exact released relation directions. */
-  relationDirections?: ReleasedRelationDirectionResult[];
-  /** Every `RelationGroups` node of the page in document order; the first one renders all of them by group. */
-  relationNodes: { id: string; props: Record<string, unknown> }[];
-  /** Zone lists continue on the Zone reader; Search TypeList keeps `{ route }` targets. */
-  listHref?: (node: string, cursor?: string) => string | undefined;
-  /** Zone member rows keep the localized Zone Subject URL. */
-  memberHref?: (subject: { id: string; label: string }) => string;
-};
-
-export { OverviewContext, viewHref };
 
 /** Page composition installs Screen reading capabilities beside the ordinary overview value. */
 export function OverviewRoot({
@@ -205,39 +105,6 @@ export function OverviewRoot({
     </ScreenReadingBinding>
   );
 }
-
-import { OverviewTitle, OverviewSection, OverviewSectionCount, useOverview, Preview, Failed } from './overview-section';
-import type { RelationEvidenceSlot } from './relation-evidence';
-export { headingClass, sectionClass, useOverview, Preview, Failed } from './overview-section';
-const anchorClass = 'scroll-mt-32';
-
-/** What a row of related subjects needs from its page; the full relations view supplies the same fields. */
-export type RowValue = Pick<
-  OverviewValue,
-  'locale' | 'link' | 'reader' | 'labels' | 'unlabelled' | 'spoilerShow' | 'ratio' | 'context'
->;
-
-export type Item = {
-  id: string;
-  label: ReturnType<typeof pageText>;
-  /** When set, list cards keep this destination instead of the global subject URL. */
-  href?: string;
-  summary?: SubjectSummary;
-  type?: string;
-  /** Qualifier text such as a role or the credited name. */
-  notes: string[];
-  qualified?: QualifiedNote[];
-  statement?: string | undefined;
-  /** Original disclosed assertion; the optional slot is identity, never correction authority. */
-  credit?: CreditAssertion | undefined;
-  evidenceSlot?: RelationEvidenceSlot;
-  gated: boolean;
-  /** The property a relation read found the item by, and the holder's date when the read carries one. */
-  property?: string;
-  date?: string;
-  /** Private Home controls are an in-memory projection and never part of a public relation identity. */
-  supportSlot?: ReactNode;
-};
 
 /** A finite reading vocabulary, independent of the number of properties, kinds or populations. */
 function readerViewLabel(view: string, locale: string): string {
@@ -1762,189 +1629,6 @@ export function ThreadList(props: Record<string, unknown>) {
 
 export function ReviewList(props: Record<string, unknown>) {
   return <CommunityList {...props} kind="review" />;
-}
-
-/** Reviewed records retain their own licence and attribution, independently of references. */
-function sourceRecordRow(value: unknown): {
-  name: string;
-  url: string;
-  licence?: { id: string; url?: string };
-  attribution?: string;
-} | null {
-  if (!isRecord(value) || typeof value.name !== 'string' || typeof value.url !== 'string') return null;
-  const licence =
-    isRecord(value.licence) && typeof value.licence.id === 'string'
-      ? {
-          id: value.licence.id,
-          ...(typeof value.licence.url === 'string' ? { url: value.licence.url } : {}),
-        }
-      : undefined;
-  return {
-    name: value.name,
-    url: value.url,
-    ...(licence ? { licence } : {}),
-    ...(typeof value.attribution === 'string' && value.attribution ? { attribution: value.attribution } : {}),
-  };
-}
-
-export function SourcesSection({
-  value,
-  sources,
-  id = 'subject-sources',
-}: {
-  value: OverviewValue;
-  sources: Sources;
-  id?: string;
-}) {
-  const Link = value.link;
-  const profile = value.account && value.profile?.id === value.account.id ? value.profile : undefined;
-  const credit = profile ? coverSource(profile.avatar) : sources.credit;
-  const gallerySource = useGallerySource(value.locale);
-  const active = useSynopsisSources();
-  const imageLabel = profile
-    ? m.settings_profile_avatar({}, { locale: value.locale as never })
-    : value.labels.cover.credit || value.cover;
-  const records = sources.records.map(sourceRecordRow).filter((record) => record !== null);
-  const { selection } = sources;
-  const primary = selection && selection.id === value.subject;
-  const synopsis = primary ? active : undefined;
-  const fields = useMemo(() => {
-    if (!selection) return [];
-    if (!synopsis) return selection.fields;
-    const rest = selection.fields.filter(({ property }) => property !== SUMMARY_PROPERTY);
-    if (!synopsis.statement) return rest;
-    const facts = sourceFact(synopsis.statement, selection.related, selection.labelFor, true);
-    return [{ property: SUMMARY_PROPERTY, label: selection.labelFor(SUMMARY_PROPERTY), facts }, ...rest];
-  }, [selection, synopsis]);
-  const options = { locale: value.locale as never };
-  const reading = selection && { related: selection.related, locale: value.locale, link: Link };
-  const detail = primary && selection?.detailSources?.id === id ? selection.detailSources : undefined;
-  const bibliography = useMemo(() => detail?.bibliography ?? bibliographyIndex(fields, true), [detail, fields]);
-  const references = bibliography.rows.length > 0;
-  const anchorPrefix = `${id}-reference-`;
-  const footnotes =
-    detail?.footnotes || synopsis?.document?.doc.content?.some((block) => block.type === 'footnoteDefinition');
-  const credits = !!credit || !!gallerySource || records.length > 0;
-  const href = primary && viewHref(value, 'sources');
-  const full = href && (fields.length || credits || synopsis?.content || footnotes) ? href : null;
-  const visit = JSON.stringify([
-    selection?.id,
-    selection?.revision,
-    value.context?.id,
-    value.realm,
-    value.cacheReader,
-    value.locale,
-    value.reader.spoilerLevel,
-    synopsis?.statement?.id,
-  ]);
-  if (href && !full && value.readingView) {
-    // A profile's own biography is not a catalogue statement. Identify the linked entry explicitly.
-    const subject = profile?.subject;
-    if (value.account && (!subject || subject.id !== value.subject)) return null;
-    return (
-      <Link href={href} className="ui-touch-target text-sm font-medium text-primary underline underline-offset-4">
-        {subject ? m.profile_reading_sources({ name: subject.label }, options) : m.sources_open_detail({}, options)}
-      </Link>
-    );
-  }
-  if (!credits && !full && !fields.length && !synopsis?.content && !footnotes) return null;
-  return (
-    <OverviewSection
-      id={id}
-      data-slot="subject-sources"
-      headingId={`${id}-title`}
-      title={value.sources}
-      headingClassName="text-xl font-semibold tracking-tight in-data-[heading-scale=lg]:text-2xl"
-      href={full && references ? `${full}#references` : full}
-      link={Link}
-      className={`space-y-5 border-t border-border/60 pt-5 ${anchorClass}`}
-    >
-      {reading && (
-        <>
-          <SubjectNotes
-            key={visit}
-            {...reading}
-            fields={fields}
-            preview={{
-              anchorPrefix,
-              numbers: bibliography.numbers,
-              notes: detail?.notes,
-              notePrefix: detail?.notePrefix,
-            }}
-          >
-            {footnotes && <SynopsisFootnoteOutlet />}
-          </SubjectNotes>
-          {(references || synopsis?.content) && (
-            <div className="min-w-0 space-y-2">
-              {references && <h3 className="text-base font-medium">{m.sources_references({}, options)}</h3>}
-              {references && (
-                <SubjectBibliography key={visit} {...reading} anchorPrefix={anchorPrefix} index={bibliography} />
-              )}
-              {synopsis?.content}
-            </div>
-          )}
-          <SubjectResourceLinks {...reading} fields={fields} preview />
-        </>
-      )}
-      {credits && (
-        <div className={selection ? 'space-y-2 border-t border-border/60 pt-4' : undefined}>
-          {selection && <h3 className="text-base font-medium">{m.sources_credits({}, options)}</h3>}
-          <ul
-            data-slot="source-credits"
-            aria-label={m.sources_credits({}, options)}
-            className="min-w-0 space-y-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
-          >
-            {credit && (
-              <li>
-                <CoverCreditLine credit={credit} label={imageLabel} via={value.coverVia} />
-              </li>
-            )}
-            {gallerySource}
-            {records.map((record, index) => (
-              <li key={index}>
-                <h3 className="inline font-medium text-foreground">
-                  {webUrl(record.url) ? (
-                    <a
-                      className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      rel="noopener noreferrer nofollow"
-                      href={record.url}
-                    >
-                      <bdi>{record.name}</bdi>
-                    </a>
-                  ) : (
-                    <bdi>{record.name}</bdi>
-                  )}
-                </h3>
-                {record.licence && (
-                  <span>
-                    {' · '}
-                    {value.licence}{' '}
-                    {record.licence.url && webUrl(record.licence.url) ? (
-                      <a
-                        className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        rel="noopener noreferrer nofollow"
-                        href={record.licence.url}
-                      >
-                        <bdi>{record.licence.id}</bdi>
-                      </a>
-                    ) : (
-                      <bdi>{record.licence.id}</bdi>
-                    )}
-                  </span>
-                )}
-                {record.attribution && (
-                  <>
-                    {' '}
-                    · <bdi>{record.attribution}</bdi>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </OverviewSection>
-  );
 }
 
 export function Sources(props: Record<string, unknown>) {

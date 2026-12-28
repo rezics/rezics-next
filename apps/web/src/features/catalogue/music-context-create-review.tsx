@@ -3,7 +3,7 @@ import { CreateReviewEdit, CreateTermsReview, type EditCreateTerm } from './crea
 import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { type StatementFieldsRead } from './statement-editor-view';
 import { StatementSummary } from './statement-summary';
 import {

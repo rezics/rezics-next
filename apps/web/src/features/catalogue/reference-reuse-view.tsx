@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { PartValue } from './statement-editor-view';
 import type { StatementFieldsRead } from './statement-editor-view';
 import type { Release } from '@rezics/definitions';

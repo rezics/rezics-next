@@ -7,9 +7,10 @@ import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
 import { editionCues } from './catalogue-list-context/editions';
 import { CoverList } from './cover-list';
-import { OverviewContext, type Item, type OverviewValue } from './overview';
+import { OverviewContext, type Item, type OverviewValue } from './overview-context';
 import { pageText } from './shared';
-import { typeListHref, type TypeListTarget } from './type-list-model';
+import { typeListHref } from './type-list-model';
+import { TypeListActionContext, TypeListContext, ZoneGeoClusterContext } from './type-list-context';
 import { PageReadState } from './page-read-state';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { nativeTypeListPage, type NativeTypeListPage } from './type-list-page-admission';
@@ -73,22 +74,6 @@ function bookChoiceDetails(items: Item[], page: NativeTypeListPage, value: Overv
   }
   return choices;
 }
-
-// Only the owner of a mounted route can supply actions for its admitted lists.
-export const TypeListActionContext = createContext<((node: string) => ReactNode) | undefined>(undefined);
-
-export const TypeListContext = createContext<{
-  target?: TypeListTarget;
-  full?: string;
-  wrapPreview?: boolean;
-  editionRows?: boolean;
-  cursor?: string;
-  listHref?: (node: string, cursor?: string) => string | undefined;
-  memberHref?: (subject: { id: string; label: string }) => string;
-}>({});
-
-/** An admitted configured Zone route can lend its native locator to its authored geographic TypeLists. */
-export const ZoneGeoClusterContext = createContext<Omit<ZoneTypeListClusterScope, 'node'> | undefined>(undefined);
 
 const controlClass = buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm text-start' });
 

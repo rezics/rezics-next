@@ -9,8 +9,9 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { planReads, platformRegistry } = await import('@rezics/composition');
-const { OverviewContext } = await import('../src/features/pages/overview');
-const { TypeList, TypeListContext } = await import('../src/features/pages/type-list');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
+const { TypeList } = await import('../src/features/pages/type-list');
+const { TypeListContext } = await import('../src/features/pages/type-list-context');
 const { typeListHref } = await import('../src/features/pages/type-list-model');
 
 const node = 'books';

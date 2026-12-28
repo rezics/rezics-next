@@ -3,7 +3,7 @@ import type { SubjectRead } from '@rezics/client';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { CreateSubjectForm } from './create-subject-form';
 import { createTypes, type CreateResult, type CreatedReader } from './create-subject';
 import { GameInitialFacts } from './game-profile-fields';

@@ -55,7 +55,7 @@ import type { CandidateTransport } from '../../subject/candidates';
 import type { CandidateSlot } from '../../subject/candidate-contract';
 import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import { subjectHref } from '../../subject/subject-href';
-import { CandidateValue } from '../pages/data';
+import { CandidateValue } from '../pages/scalar-value';
 import { spoilerLevel } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';
 import { defaultReader } from '../../subject/reader';

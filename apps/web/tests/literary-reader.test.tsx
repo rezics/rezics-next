@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Item } from '../src/features/pages/overview';
+import type { Item } from '../src/features/pages/overview-context';
 import { ExactEditionLink, isExactEdition } from '../src/features/pages/cover-list';
 import { literaryFixture } from '../src/kernel/fake/catalogue-literary-profile';
 import {

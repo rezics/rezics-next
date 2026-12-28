@@ -10,7 +10,7 @@ const { SubjectPage, subjectPageTitle } = await import('../src/features/pages/su
 const { subjectHead } = await import('../src/features/pages/subject-head.ts');
 const { GLOBAL, QUESTION } = await import('../src/features/pages/subject-ratings');
 type SubjectPageData = import('../src/features/pages/subject.tsx').SubjectPageData;
-type PageMessages = import('../src/features/pages/data.tsx').PageMessages;
+type PageMessages = import('../src/features/pages/page-context.tsx').PageMessages;
 
 const id = '01a1740d-7480-71e4-841f-66c04022d7d0';
 const context = '00000000-0000-8000-8000-000000000000';

@@ -12,7 +12,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { pageText } from '../pages/data';
+import { pageText } from '../pages/reading-values';
 import { useClassificationBrowser } from '../pages/subject-classification-browser';
 import type { ClassificationWindow, ClassificationWindowReader } from '../pages/subject-classification-window';
 import { m } from '../../paraglide/messages.js';

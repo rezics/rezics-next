@@ -2,7 +2,7 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
-import type { OverviewValue, Section } from '../src/features/pages/overview';
+import type { OverviewValue, Section } from '../src/features/pages/overview-context';
 import { admitRelationPage } from '../src/features/pages/relation-page-admission';
 
 mock.module('@tanstack/react-start', () => start);

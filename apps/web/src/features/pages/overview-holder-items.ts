@@ -4,7 +4,7 @@ import type { SubjectSummary } from '../../media/summary';
 import { qualifiedNotes } from '../../subject/qualified-relations';
 import { relationItemRows } from './relation-item-identity';
 import { isRecord, spoilerLevel, type Stmt } from './shared';
-import type { Item } from './overview';
+import type { Item } from './overview-context';
 
 /** The holders in the body of a `links` read, with its exact or "at least" count. */
 export function holderItems(

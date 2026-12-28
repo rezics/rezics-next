@@ -2,7 +2,7 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
-import type { OverviewValue, Section } from '../src/features/pages/overview';
+import type { OverviewValue, Section } from '../src/features/pages/overview-context';
 import type { RelationGroupRequest } from '../src/features/pages/relation-stream-query';
 import type { Reader } from '../src/subject/reader';
 import type { SubjectPageData } from '../src/features/pages/subject';
@@ -1041,7 +1041,7 @@ test('work region return focuses its actual inspection control once and retires 
   const restoreGlobals = installWindow(browser);
   const { createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { OverviewContext } = await import('../src/features/pages/overview');
+  const { OverviewContext } = await import('../src/features/pages/overview-context');
   const { WorkFranchiseReading } = await import('../src/features/pages/showcase-work');
   const { pageContext, subjectBody } = await import('../src/features/pages/subject');
   const { planReads, platformRegistry } = await import('@rezics/composition');

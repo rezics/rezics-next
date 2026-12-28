@@ -3,7 +3,8 @@ import { planReads, platformRegistry, type CompositionDocument } from '@rezics/c
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import { createElement as h } from 'react';
 import { renderToString } from 'react-dom/server';
-import { dataComponents, PageData, type PageMessages } from '../src/features/pages/data.tsx';
+import { dataComponents, PageData } from '../src/features/pages/data.tsx';
+import type { PageMessages } from '../src/features/pages/page-context';
 import { layoutComponents, pageDefinitions, PageRoot } from '../src/features/pages/layout.tsx';
 import { CompositionRender } from '../src/features/pages/render.tsx';
 

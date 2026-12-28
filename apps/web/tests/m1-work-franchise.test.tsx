@@ -9,7 +9,7 @@ import { planReads, platformRegistry, type CompositionDocument } from '@rezics/c
 import native from '@rezics/composition/profiles/platform.json';
 import type { SubjectRead } from '@rezics/client';
 import type { SubjectPageData } from '../src/features/pages/subject';
-import type { PageMessages } from '../src/features/pages/data';
+import type { PageMessages } from '../src/features/pages/page-context';
 import type { RelationDefinition } from '../src/subject/relations';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { ScreenReadingBoundary } = await import('../src/features/pages/data');
+const { ScreenReadingBoundary } = await import('../src/features/pages/screen-reading-boundary');
 function bound(node: ReactNode) {
   return <ScreenReadingBoundary>{node}</ScreenReadingBoundary>;
 }

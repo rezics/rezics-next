@@ -3,7 +3,7 @@ import { pickText } from '@rezics/composition';
 import recorded from '../../../kernel/recorded/definitions-release.json';
 import { relationDefinitions } from '../../../subject/relations';
 import type { Subject } from '../../../subject/read-contract';
-import { OverviewContext, type OverviewValue } from '../../../features/pages/overview';
+import { OverviewContext, type OverviewValue } from '../../../features/pages/overview-context';
 import { PlainLink } from '../../../features/pages/shared';
 import { WorkFranchiseOverview } from '../../../features/pages/showcase-work/overview';
 import type { ProfileRelationWindow } from '../../../features/pages/profile-relation-windows';

@@ -28,7 +28,7 @@ import {
   catalogueFileCorrectionReturnHref,
   type CatalogueFileCorrectionOrigin,
 } from '../catalogue-file-profile/origin';
-import { CandidateValue } from '../../pages/data';
+import { CandidateValue } from '../../pages/scalar-value';
 import { ProfileBoundNotes, ProfileSourceList } from '../music-reader-view';
 import type { SubjectPageData } from '../../pages/page-model';
 import { profileRelationPages } from '../../pages/profile-relation-windows';

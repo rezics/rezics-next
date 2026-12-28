@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageData } from './data';
-import { OverviewContext, type Section } from './overview';
+import { OverviewContext, type Section } from './overview-context';
 import { nativePageMessage, nativePageState, PageReadRetry } from './page-read-state';
 import { pageText } from './shared';
 import { TypeList } from './type-list';

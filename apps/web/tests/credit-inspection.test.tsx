@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { relationFixture, relationActor, relationProperty } from '../src/kernel/fake/catalogue-relations';
 import { creditAssertion, creditCorrection, type CreditVisit } from '../src/features/catalogue/credit-inspection/model';
 import type { DetailRead } from '../src/features/catalogue/subject-changes';
-import type { RowValue } from '../src/features/pages/overview';
+import type { RowValue } from '../src/features/pages/overview-context';
 import { CharacterReadingBinding } from '../src/features/pages/character-reading-binding';
 
 const fixture = relationFixture();

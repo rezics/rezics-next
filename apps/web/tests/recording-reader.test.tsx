@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { albumFixture, albumId, artistId, roleId, seriesId } from '../src/kernel/fake/catalogue-album-profile';
-import { OverviewContext, type OverviewValue } from '../src/features/pages/overview';
+import { OverviewContext, type OverviewValue } from '../src/features/pages/overview-context';
 import { RecordingReader } from '../src/features/catalogue/recording-reader/view';
 import { recordingReaderVisit, recordingType } from '../src/features/catalogue/recording-reader/model';
 import { recordingStatementReturnHref } from '../src/features/catalogue/recording-reader/review/navigation';

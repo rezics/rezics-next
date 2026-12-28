@@ -6,7 +6,7 @@ import { creditAssertion } from '../catalogue/credit-inspection/model';
 import { countFromLinks, hasMore, type Count } from '../count';
 import { characterProperty, characterTarget } from './character-directory/model';
 import { spoilerLevel as appearanceSpoilerLevel } from './character-directory/profile';
-import type { Item, OverviewValue, Section } from './overview';
+import type { Item, OverviewValue, Section } from './overview-context';
 import { bestRank, isRecord, pageText, spoilerLevel, type Stmt } from './reading-values';
 import { selectedRelationEvidence } from './relation-evidence';
 import { relationItemRows } from './relation-item-identity';

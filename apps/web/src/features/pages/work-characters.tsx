@@ -8,7 +8,7 @@ import { characterFragment, characterReturn } from '../catalogue/game-content-vi
 import { characterChaptersHref } from '../catalogue/character-work-visit/chapter-link';
 import { relationTargetHref } from './edition-work';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
-import type { Item, OverviewValue, Section } from './overview';
+import type { Item, OverviewValue, Section } from './overview-context';
 import { characterHints } from './work-character-names';
 import { workCharacterRows } from './character-directory/model';
 import { CharacterDirectory, type CharacterSpoilerLevel } from './character-directory/view';

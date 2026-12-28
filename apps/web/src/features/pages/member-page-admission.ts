@@ -1,6 +1,6 @@
 import type { PageRead } from '@rezics/composition';
 import { canonicalQuantityDecimal } from '@rezics/filter';
-import type { Section } from './overview';
+import type { Section } from './overview-context';
 import { isRecord } from './reading-values';
 import { listSummaryForId, nativeId, nativeLabels, nativeType } from './list-summary-admission';
 

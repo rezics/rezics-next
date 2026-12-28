@@ -9,7 +9,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { planReads, platformRegistry } = await import('@rezics/composition');
-const { OverviewContext } = await import('../src/features/pages/overview');
+const { OverviewContext } = await import('../src/features/pages/overview-context');
 const { ReactionSummary } = await import('../src/features/pages/reaction-summary');
 
 const subject = '01a17a3b-0884-721b-91ef-d7ffd7bb58e4';

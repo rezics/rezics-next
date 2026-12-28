@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject, type MouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import type { Item, OverviewValue } from '../../pages/overview';
+import type { Item, OverviewValue } from '../../pages/overview-context';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import { captureSeriesVolume } from '../../../search/search-window/result-return';
 import { cn } from '@rezics/ui/utils';

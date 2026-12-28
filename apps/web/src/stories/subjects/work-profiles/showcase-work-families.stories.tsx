@@ -5,7 +5,7 @@ import { pickText } from '@rezics/composition';
 import recorded from '../../../kernel/recorded/definitions-release.json';
 import { relationDefinitions } from '../../../subject/relations';
 import type { Related, Subject } from '../../../subject/read-contract';
-import { OverviewContext, type OverviewValue } from '../../../features/pages/overview';
+import { OverviewContext, type OverviewValue } from '../../../features/pages/overview-context';
 import type { LinkProps } from '../../../features/pages/shared';
 import { subjectVisitReturn } from '../../../features/pages/subject-visit-navigation';
 import { m } from '../../../paraglide/messages.js';

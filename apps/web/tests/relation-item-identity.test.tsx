@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
-import type { OverviewValue, Section } from '../src/features/pages/overview';
+import type { OverviewValue, Section } from '../src/features/pages/overview-context';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -85,7 +85,8 @@ test('native summaries bind to the row target; absence keeps its existing meanin
 });
 
 test('the Relations preview shows a year only when the native row supplies a date', async () => {
-  const { OutgoingRelations, OverviewContext, RelationGroups } = await import('../src/features/pages/overview');
+  const { OutgoingRelations, RelationGroups } = await import('../src/features/pages/overview');
+  const { OverviewContext } = await import('../src/features/pages/overview-context');
   const props = { id: 'adaptations', property: 'schema:author', title: 'Adaptations', limit: 12 };
   for (const [kind, row, Preview] of [
     ['links', holder, RelationGroups],

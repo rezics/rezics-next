@@ -1,7 +1,7 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, useState } from 'react';
-import type { OverviewValue, Section } from '../src/features/pages/overview';
+import type { OverviewValue, Section } from '../src/features/pages/overview-context';
 import type { RelationGroupRequest } from '../src/features/pages/relation-stream-query';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

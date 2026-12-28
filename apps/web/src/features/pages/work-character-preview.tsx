@@ -3,7 +3,7 @@ import { cn } from '@rezics/ui/utils';
 import { coverSrc } from '../../media/cover-src';
 import { coverSubject } from '../../media/summary';
 import { relationTargetHref } from './edition-work';
-import type { Item, RowValue } from './overview';
+import type { Item, RowValue } from './overview-context';
 import { SpoilerBlur } from './values';
 import { characterHints } from './work-character-names';
 

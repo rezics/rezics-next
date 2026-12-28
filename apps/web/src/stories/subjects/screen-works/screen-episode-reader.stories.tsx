@@ -4,7 +4,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ScreenEpisodeList } from '../../../features/catalogue/screen-episode-reader/view';
-import { ScreenReadingBoundary } from '../../../features/pages/data';
+import { ScreenReadingBoundary } from '../../../features/pages/screen-reading-boundary';
 import type { ScreenEpisodeEntry, ScreenEpisodeRead } from '../../../features/catalogue/screen-episode-reader/read';
 
 const parentId = '00000000-0000-4000-8000-000000000901';

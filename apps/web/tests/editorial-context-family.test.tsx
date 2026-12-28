@@ -41,7 +41,7 @@ test('Editorial Context family retains supplied comparison, independent controls
   const { ContextComparisonView } = await import('../src/features/catalogue/context-curation-view');
   const { CandidateReview } = await import('../src/subject/candidate-review');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
-  const { pageText } = await import('../src/features/pages/data');
+  const { pageText } = await import('../src/features/pages/reading-values');
   const { subjectHref } = await import('../src/subject/subject-href');
   const { m } = await import('../src/paraglide/messages.js');
   const o = { locale: 'en' as const };

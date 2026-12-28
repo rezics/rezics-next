@@ -5,7 +5,7 @@ import { FollowTargetControl } from '../../library/follow-target-control';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
-import type { Item, OverviewValue } from './overview';
+import type { Item, OverviewValue } from './overview-context';
 import { statementItems } from './overview-statement-items';
 import { OverviewSection, useOverview } from './overview-section';
 import { SubjectPassage } from './subject-passage';

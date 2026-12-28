@@ -46,7 +46,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
   const { addonBase, addonType, addonFields } = await import('../src/features/catalogue/addon-profile');
   const { addonProfileFixture, addonWorkId, addonCreatedId, addonPlatformId } =
     await import('../src/kernel/fake/catalogue-addon-profile');
-  const { pageText } = await import('../src/features/pages/data');
+  const { pageText } = await import('../src/features/pages/reading-values');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale();
