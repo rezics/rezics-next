@@ -4,8 +4,12 @@ import { m } from '../paraglide/messages.js';
 import type { ArchivePick, PickedTurn } from './archive-answer';
 import { help, row } from './common';
 
-export function pickLabel({ index, turn }: PickedTurn) {
-  return '#' + (index + 1) + ' · ' + m.conversation_message() + ' #' + (turn + 1);
+export function pickNumber({ index, side }: PickedTurn) {
+  return side ?? '#' + (index + 1);
+}
+
+export function pickLabel(pick: PickedTurn) {
+  return pickNumber(pick) + ' · ' + m.conversation_message() + ' #' + (pick.turn + 1);
 }
 
 export type PickControl = {

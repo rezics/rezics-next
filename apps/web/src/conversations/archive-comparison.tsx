@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ComparedText, comparePassages } from '../studio/manuscript-text-diff';
 import type { ArchiveAnswer, ArchivePick, PickedTurn } from './archive-answer';
-import { pickLabel } from './archive-picks';
+import { pickLabel, pickNumber } from './archive-picks';
 import { help, row } from './common';
 import { ImportWarnings } from './import-review';
 
@@ -162,7 +162,7 @@ export function ComparisonReadings<T extends PickedTurn, A extends ArchiveAnswer
   answers: [A, A];
   picks: T[];
   details?: (pick: T, answer: A) => ReactNode;
-  actions: (pick: T, answer: ArchiveAnswer) => ReactNode;
+  actions: (pick: T, answer: A) => ReactNode;
 }) {
   const { same, runs, changes } = useMemo(() => differences(answers), [answers]);
   const [change, jump] = useState(0);
@@ -229,13 +229,13 @@ export function ComparisonReadings<T extends PickedTurn, A extends ArchiveAnswer
           const { prompt, model, provenance, path, turn } = answer;
           return (
             <section
-              key={pick.index}
+              key={pickNumber(pick)}
               aria-label={pickLabel(pick)}
               className="grid min-w-0 content-start gap-3 first:pb-4 sm:first:pe-4"
             >
               <header className="grid min-w-0 gap-1">
                 <h3 className="font-semibold">
-                  #{pick.index + 1} · <bdi>{answer.title}</bdi>
+                  {pickNumber(pick)} · <bdi>{answer.title}</bdi>
                 </h3>
                 {details?.(pick, answer)}
                 <p className={help}>

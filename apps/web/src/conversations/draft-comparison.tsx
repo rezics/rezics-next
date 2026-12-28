@@ -10,10 +10,13 @@ import { readDraft, type Failure, type Outcome } from './actions';
 import { archiveAnswer, type ArchiveAnswer, type PickedTurn } from './archive-answer';
 import { ComparisonReadings } from './archive-comparison';
 import { archiveExcerpt, type ArchiveFocus } from './archive-occurrence';
-import { pickLabel } from './archive-picks';
+import { pickLabel, pickNumber } from './archive-picks';
 import { failure, help, Loading, row } from './common';
 
 export type DraftPick = PickedTurn & {
+  search: symbol;
+  title: string;
+  phrase: string;
   draftId: string;
   revisionId: string;
   focus: Required<ArchiveFocus>;
@@ -29,13 +32,9 @@ export function choiceLabel(pick: DraftPick) {
   return pickLabel(pick) + (pick.total > 1 ? ' · ' + count(pick) : '');
 }
 
-type Reading = ArchiveAnswer & { excerptAtMatch: ReturnType<typeof archiveExcerpt> };
-async function recheck(
-  accountId: string,
-  pick: DraftPick,
-  phrase: string,
-  signal: AbortSignal,
-): Promise<Outcome<Reading>> {
+export type MatchExcerpt = ReturnType<typeof archiveExcerpt>;
+type Reading = ArchiveAnswer & { excerptAtMatch: MatchExcerpt };
+async function recheck(accountId: string, pick: DraftPick, signal: AbortSignal): Promise<Outcome<Reading>> {
   try {
     const result = await readDraft({ data: { accountId, id: pick.draftId }, signal });
     if (!result.ok) return result;
@@ -44,7 +43,7 @@ async function recheck(
     const { passage } = pick.focus;
     if (signal.aborted || id !== pick.draftId || revisionId !== pick.revisionId || message?.id !== pick.focus.id)
       return { ok: false, reason: 'stale' };
-    const matches = archiveOccurrences(message, phrase);
+    const matches = archiveOccurrences(message, pick.phrase);
     if (
       !matches ||
       matches.length !== passage.length ||
@@ -67,10 +66,30 @@ async function recheck(
 type Problem = { pick: DraftPick; reason: Failure };
 type Review = { picks: DraftPick[]; answers?: [Reading, Reading]; problems?: Problem[] };
 
+export function RemoveChoice({ pick, remove }: { pick: DraftPick; remove: () => void }) {
+  const label = choiceLabel(pick) + ' · ' + pick.title + ' · “' + pick.phrase + '”';
+  return (
+    <Button
+      type="button"
+      className="ui-control min-w-0 max-w-full shrink"
+      variant="secondary"
+      aria-label={m.library_copy_compare_remove() + ' · ' + label}
+      title={label}
+      onClick={remove}
+    >
+      <span className="shrink-0">
+        {pickNumber(pick)} · #{pick.turn + 1}
+        {pick.total > 1 && ' · ' + (pick.occurrence + 1) + '/' + pick.total}
+      </span>
+      <bdi className="max-w-36 truncate">“{pick.phrase}”</bdi>
+      <X aria-hidden />
+    </Button>
+  );
+}
+
 export function DraftChoices({
   accountId,
   owner,
-  phrase,
   picks,
   remove,
   returnTo,
@@ -78,16 +97,15 @@ export function DraftChoices({
 }: {
   accountId: string;
   owner: BrowserSessionOwnerSnapshot;
-  phrase: string;
   picks: DraftPick[];
   remove: (pick: DraftPick) => void;
-  returnTo: (pick: DraftPick) => void;
+  returnTo: (pick: DraftPick, excerpt?: MatchExcerpt) => void;
   invalidate: (problem: Problem) => void;
 }) {
   const [review, show] = useState<Review>();
   const [open, setOpen] = useState(false);
   const controller = useRef<AbortController | null>(null);
-  const destination = useRef<DraftPick | null>(null);
+  const destination = useRef<{ pick: DraftPick; excerpt?: MatchExcerpt } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
@@ -107,12 +125,12 @@ export function DraftChoices({
     setOpen(true);
     const current = () => !signal.aborted && owner === browserSessionOwner.getSnapshot();
     async function read(pick: DraftPick) {
-      const result = await recheck(accountId, pick, phrase, signal);
+      const result = await recheck(accountId, pick, signal);
       if (!current()) return;
       if (result.ok) return result.value;
       // Retire the old finder body even if the other read is still pending.
       const problem = { pick, reason: result.reason };
-      destination.current ??= pick;
+      destination.current ??= { pick };
       invalidate(problem);
       show((previous) => ({ picks, problems: [...(previous?.problems ?? []), problem] }));
     }
@@ -128,23 +146,7 @@ export function DraftChoices({
       {!!picks.length && (
         <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-background py-2">
           {picks.map((pick) => (
-            <Button
-              key={pick.draftId}
-              type="button"
-              className="ui-control shrink"
-              variant="secondary"
-              aria-label={m.library_copy_compare_remove() + ' · ' + choiceLabel(pick)}
-              onClick={() => remove(pick)}
-            >
-              <span>
-                <span className="sm:hidden">
-                  #{pick.index + 1} · #{pick.turn + 1}
-                </span>
-                <span className="hidden sm:inline">{pickLabel(pick)}</span>
-                {pick.total > 1 && ' · ' + (pick.occurrence + 1) + '/' + pick.total}
-              </span>
-              <X aria-hidden />
-            </Button>
+            <RemoveChoice key={pick.draftId} pick={pick} remove={() => remove(pick)} />
           ))}
           {picks.length === 1 ? (
             <p role="status" className={help}>
@@ -173,7 +175,8 @@ export function DraftChoices({
             if (visible) return;
             controller.current = null;
             show(undefined);
-            if (destination.current) returnTo(destination.current);
+            if (destination.current) returnTo(destination.current.pick, destination.current.excerpt);
+            destination.current = null;
           }}
         >
           <div className="grid min-w-0 gap-4 wrap-anywhere">
@@ -200,30 +203,28 @@ export function DraftChoices({
                           />
                         </span>
                       </div>
-                      {pick.total > 1 && (
-                        <p className={help}>
-                          {count(pick)} ·{' '}
-                          <bdi>
-                            {excerpt.before}
-                            <strong className="text-foreground">{excerpt.match}</strong>
-                            {excerpt.after}
-                          </bdi>
-                        </p>
-                      )}
+                      <p className={help}>
+                        {pick.total > 1 && count(pick) + ' · '}
+                        <bdi>
+                          {excerpt.before}
+                          <strong className="text-foreground">{excerpt.match}</strong>
+                          {excerpt.after}
+                        </bdi>
+                      </p>
                     </>
                   );
                 }}
-                actions={(pick) => (
+                actions={(pick, answer) => (
                   <Button
                     type="button"
                     className="ui-control justify-self-start"
                     variant="outline"
                     onClick={() => {
-                      destination.current = pick;
+                      destination.current = { pick, excerpt: answer.excerptAtMatch };
                       close();
                     }}
                   >
-                    {m.conversation_pair_return()} · #{pick.index + 1}
+                    {m.conversation_pair_return()} · {pickNumber(pick)}
                   </Button>
                 )}
               />
