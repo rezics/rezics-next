@@ -91,11 +91,13 @@ export type AlbumEditionRead =
     };
 
 export const albumEditionHistoryLimit = 8;
-export type AlbumEditionMove = 'next' | 'previous' | 'retry';
-type AlbumEditionRequest = { address: AlbumEditionAddress; history: AlbumEditionAddress[] };
-export type AlbumEditionWindow = {
+export type AlbumEditionMove = 'next' | 'previous' | 'retry' | AlbumEditionRequest;
+export type AlbumEditionRequest = {
+  pageNumber?: number;
   address: AlbumEditionAddress;
   history: AlbumEditionAddress[];
+};
+export type AlbumEditionWindow = AlbumEditionRequest & {
   page?: Extract<AlbumEditionRead, { ok: true }>;
   pending?: AlbumEditionRequest;
   failure?: AlbumEditionRequest & { reason: Extract<AlbumEditionRead, { ok: false }>['reason'] };
@@ -105,21 +107,34 @@ export type AlbumEditionWindow = {
 export function moveAlbumEditionWindow(window: AlbumEditionWindow, move: AlbumEditionMove): AlbumEditionWindow {
   if (window.pending) return window;
   let request: AlbumEditionRequest;
-  if (move === 'retry') {
+  const pageNumber = window.pageNumber ?? 1;
+  if (typeof move === 'object') {
+    if (
+      window.address.type ||
+      move.address.type ||
+      move.address.property ||
+      move.address.id !== window.address.id ||
+      move.address.context !== window.address.context
+    )
+      return window;
+    request = move;
+  } else if (move === 'retry') {
     if (window.failure?.reason !== 'unavailable') return window;
-    request = { address: window.failure.address, history: window.failure.history };
+    request = { ...window.failure };
   } else if (move === 'previous') {
     const address = window.history.at(-1);
     if (!address) return window;
-    request = { address, history: window.history.slice(0, -1) };
+    request = { address, history: window.history.slice(0, -1), pageNumber: pageNumber - 1 };
   } else {
     if (window.failure || !window.page?.admitted || !window.page.next) return window;
     request = {
+      pageNumber: pageNumber + 1,
       address: { ...window.address, cursor: window.page.next },
       history: [...window.history, window.address].slice(-albumEditionHistoryLimit),
     };
   }
   return {
+    pageNumber: window.pageNumber ?? 1,
     address: window.address,
     history: window.history,
     ...(window.page ? { page: window.page } : {}),
@@ -135,11 +150,13 @@ export function settleAlbumEditionWindow(
   if (window.pending !== request) return window;
   if (result.ok)
     return {
+      ...(request.pageNumber ? { pageNumber: request.pageNumber } : {}),
       address: request.address,
       history: result.admitted ? request.history : [],
       page: result,
     };
   return {
+    pageNumber: window.pageNumber ?? 1,
     address: window.address,
     history: window.history,
     ...(result.reason === 'unavailable' && window.page ? { page: window.page } : {}),

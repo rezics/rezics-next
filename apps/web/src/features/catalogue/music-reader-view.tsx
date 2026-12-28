@@ -39,7 +39,7 @@ import type { SubjectRead } from '@rezics/client';
 
 const actionClass = 'ui-control';
 
-type EditionNavigation = {
+export type EditionNavigation = {
   window: AlbumEditionWindow;
   move: (move: AlbumEditionMove, keyboardOrigin?: HTMLButtonElement) => void;
 };
@@ -248,7 +248,8 @@ function EditionList({
     !editions.rows.length &&
     !editions.next &&
     editions.caughtUp &&
-    !navigation?.window.address.cursor
+    !navigation?.window.address.cursor &&
+    !navigation?.window.pageNumber
   )
     return null;
   return (
@@ -279,9 +280,19 @@ function EditionList({
         <p role="status">{m.candidate_loading({}, o)}</p>
       ) : !editions?.ok ? null : !editions.admitted ? (
         <p role="status">{title ? m.music_location_unavailable({}, o) : m.album_tracks_unconfigured({}, o)}</p>
-      ) : editions.rows.length ? (
+      ) : editions.rows.length || (navigation && !navigation.window.address.type) ? (
         <MusicEditionRows
-          key={navigation?.window.address.cursor ?? ''}
+          key={JSON.stringify([
+            navigation?.window.address.id,
+            navigation?.window.address.context,
+            navigation?.window.address.property,
+            overview?.cacheReader,
+            overview?.realm,
+            overview?.releaseDigest,
+            overview?.reader.spoilerLevel,
+            locale,
+          ])}
+          navigation={navigation}
           rows={editions.rows}
           locale={locale}
           address={navigation?.window.address}

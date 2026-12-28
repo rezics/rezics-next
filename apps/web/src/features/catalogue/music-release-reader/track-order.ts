@@ -1,3 +1,5 @@
+import type { RefObject } from 'react';
+import type { AlbumEditionRequest } from '../music-reader';
 import { m } from '../../../paraglide/messages.js';
 import { spoilerLevel } from '../../pages/shared';
 import { musicListingPlacement } from '../music-listing-row';
@@ -11,7 +13,8 @@ export type Pressing = {
   membership: string;
   address: MusicReleaseAddress;
   retire: () => void;
-  opener: HTMLButtonElement;
+  position: AlbumEditionRequest;
+  opener: RefObject<HTMLButtonElement | null>;
 };
 
 export type Entry = {

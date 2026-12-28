@@ -2,7 +2,7 @@ import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
-import { useContext, useId, useState, type ContextType } from 'react';
+import { useCallback, useContext, useId, useLayoutEffect, useRef, useState, type ContextType } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../pages/subject-visit-navigation';
@@ -14,6 +14,7 @@ import { fieldLabel, pageText, spoilerLevel, type PageLink } from '../pages/shar
 import { admittedProperty, historicalStatement, selectedStatements } from './release-fidelity/model';
 import { MusicFact, MusicList } from './music-overview';
 import { albumEditionProperty, type AlbumEditionAddress, type AlbumEditionRead } from './music-reader';
+import type { EditionNavigation } from './music-reader-view';
 import { isMusicRelease, musicReleaseEntry } from './music-release-reader/model';
 import { addressedMusicSubject } from './music-navigation';
 import { musicReleaseReturnHref } from './music-release-reader/navigation';
@@ -45,7 +46,9 @@ function EditionCheck({
   returnTo,
   title,
   choice,
+  blocked,
 }: {
+  blocked: boolean;
   choice: RecordingChoice;
   title: string;
   returnTo: string;
@@ -54,7 +57,10 @@ function EditionCheck({
   address: AlbumEditionAddress;
 }) {
   const instance = useId();
-  const [retired, setRetired] = useState(false);
+  const [retired, setRetired] = useState(blocked);
+  useLayoutEffect(() => {
+    if (blocked) setRetired(true);
+  }, [blocked]);
   const { locale, cacheReader, releaseDigest, reader } = overview;
   const o = { locale: locale as never };
   const request = subjectPageQuery(row.subject, locale, 'overview', overview.realm, cacheReader ?? null);
@@ -67,7 +73,6 @@ function EditionCheck({
     refetchOnReconnect: false,
     throwOnError: false,
   });
-  if (read.isFetching) return <p role="status">{m.subject_relation_loading({}, o)}</p>;
   const page = read.data?.kind === 'page' ? read.data.page : undefined;
   const body = page && subjectBody(page);
   const catalogue = page?.catalogue;
@@ -102,7 +107,17 @@ function EditionCheck({
         s.value.content === address.id &&
         spoilerLevel(s) <= reader.spoilerLevel,
     );
-  if (!current || retired)
+  const selected = choice.pair.find((entry) => entry.address.id === row.subject && entry.membership === row.statement);
+  const stale =
+    selected && !read.isFetching && (!current || selected.address.expectedRevision !== body?.subject.revision);
+  useLayoutEffect(() => {
+    if (selected && stale) {
+      setRetired(true);
+      selected.retire();
+    }
+  }, [stale, selected]);
+  if (read.isFetching) return <p role="status">{m.subject_relation_loading({}, o)}</p>;
+  if (!current || retired || stale)
     return (
       <div className="flex flex-wrap items-center gap-2">
         <p role="status" className="text-sm text-muted-foreground">
@@ -250,22 +265,49 @@ function trackListing(row: Edition, locale: string) {
   return [holder, track].filter(Boolean).join(' · ');
 }
 
-/** Compare at most three deliberately opened rows on this membership page. No row prefetch. */
-export function MusicEditionRows({
-  rows,
-  label: groupLabel,
-  locale,
-  address,
-}: {
+type EditionProps = {
   rows: Edition[];
   label?: string;
   locale: string;
   address: AlbumEditionAddress | undefined;
-}) {
+  navigation: EditionNavigation | undefined;
+};
+
+function focusEdition(target: HTMLElement | null | undefined) {
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'center' });
+}
+
+// Only deliberate track list choices outlive a cursor. Edition disclosures and recording searches stay local.
+export function MusicEditionRows(props: EditionProps) {
+  const { address, navigation, locale, rows } = props;
+  const o = { locale: locale as never };
   const overview = useContext(OverviewContext);
   const [pair, setPair] = useState<Pressing[]>([]);
-  const [comparison, choose] = useState<Comparison>();
-  const [opened, setOpened] = useState<string[]>([]);
+  const [lost, setLost] = useState<string>();
+  const notice = useRef<HTMLParagraphElement>(null);
+  const region = useRef<HTMLDivElement>(null);
+  const retireChoice = useCallback((membership: string) => {
+    setPair([]);
+    setLost(membership);
+  }, []);
+  const local = pair.filter((entry) => entry.position.address.cursor === address?.cursor);
+  const missing = local.find(
+    (entry) =>
+      !rows.some(
+        (row) =>
+          row.subject === entry.address.id &&
+          row.statement === entry.membership &&
+          row.property === albumEditionProperty &&
+          row.summary &&
+          musicReleaseEntry(row.summary.type, row.summary.types) &&
+          (!row.assertion || spoilerLevel(row.assertion) <= (overview?.reader.spoilerLevel ?? 0)),
+      ),
+  );
+  if (missing) retireChoice(missing.membership);
+  useLayoutEffect(() => {
+    if (lost && !pair.length) focusEdition(notice.current);
+  }, [lost, pair.length]);
   const returnTo =
     subjectVisitReturn(overview?.currentHref, locale) ??
     (address && overview?.subject === address.id
@@ -275,6 +317,107 @@ export function MusicEditionRows({
           overview.realm,
         )
       : '');
+  return (
+    <div className="min-w-0 space-y-2 wrap-anywhere" ref={region} tabIndex={-1}>
+      {lost && !pair.length && (
+        <p role="alert" tabIndex={-1} ref={notice} className="text-sm">
+          {m.music_edition_lost({}, o)}
+        </p>
+      )}
+      {pair.map((entry, index) =>
+        local.includes(entry) ? null : (
+          <div key={entry.membership} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <p role="status" className="min-w-0 flex-[1_1_15rem] font-medium">
+              {index === 0 ? 'A' : 'B'} · <bdi>{entry.name}</bdi>
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="ui-control-sm"
+              disabled={!!navigation?.window.pending}
+              aria-description={entry.name}
+              onClick={() => navigation?.move(entry.position)}
+            >
+              {m.music_disctrack_jump({}, o)}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="ui-control-sm"
+              onClick={() => {
+                setPair([]);
+                focusEdition(region.current?.querySelector('button[aria-expanded]') ?? region.current);
+              }}
+            >
+              {pair.length === 1 ? m.music_edition_clear({}, o) : m.music_pressing_close({}, o)}
+            </Button>
+          </div>
+        ),
+      )}
+      {!rows.length && <p role="status">{m.music_context_empty_page({}, o)}</p>}
+      <EditionPage
+        {...props}
+        key={address?.cursor ?? ''}
+        pair={pair}
+        setPair={(next) => {
+          setLost(undefined);
+          setPair(next);
+        }}
+        retireChoice={retireChoice}
+        returnTo={returnTo}
+        local={local}
+        lost={lost}
+      />
+      {pair[0] && pair[1] && overview?.subject && (
+        <TrackComparison
+          first={pair[0]}
+          second={pair[1]}
+          album={overview.subject}
+          locale={locale}
+          realm={overview.realm}
+          threshold={overview.reader.spoilerLevel}
+          returnTo={returnTo}
+          onClose={() => {
+            const opener = pair[1]?.opener.current;
+            setPair([]);
+            focusEdition(opener ?? region.current);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function EditionPage({
+  address,
+  navigation,
+  rows,
+  label: groupLabel,
+  locale,
+  local,
+  pair,
+  setPair,
+  retireChoice,
+  returnTo,
+  lost,
+}: EditionProps & Pick<RecordingChoice, 'pair' | 'setPair' | 'retireChoice'> & {
+  returnTo: string;
+  local: Pressing[];
+  lost: string | undefined;
+}) {
+  const overview = useContext(OverviewContext);
+  const [comparison, choose] = useState<Comparison>();
+  const [returning] = useState(() => local[0] && { address: local[0].address, membership: local[0].membership });
+  const selected = returning && rows.find(
+    (row) => row.subject === returning.address.id && row.statement === returning.membership,
+  );
+  const origin = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (returning) focusEdition(origin.current);
+  }, [returning]);
+  const [opened, setOpened] = useState<string[]>(() => local.map((entry) => entry.address.id + ':' + entry.membership));
   const names = rows.map((row) => editionName(row, locale));
   const listings = rows.map((row) => trackListing(row, locale));
   const o = { locale: locale as never };
@@ -285,7 +428,7 @@ export function MusicEditionRows({
           {m.music_edition_limit({}, o)}
         </p>
       )}
-      <MusicList rows={rows} label={groupLabel ?? m.subject_editions({}, o)} locale={locale} limit={3}>
+      <MusicList selected={selected} rows={rows} label={groupLabel ?? m.subject_editions({}, o)} locale={locale} limit={3}>
         {(row, i) => {
           const key = row.subject + ':' + row.statement;
           const label = names[i];
@@ -338,13 +481,15 @@ export function MusicEditionRows({
                         variant="ghost"
                         size="sm"
                         className="ui-control-sm px-1.5"
+                        ref={row === selected ? origin : undefined}
                         aria-expanded={active}
                         aria-label={m.music_edition_check({}, o) + ' · ' + title}
-                        onClick={() =>
-                          setOpened((old) =>
-                            old.includes(key) ? old.filter((k) => k !== key) : [...old.slice(-2), key],
-                          )
-                        }
+                        onClick={() => {
+                          const next = active ? opened.filter((k) => k !== key) : [...opened.slice(-2), key];
+                          if (local.some((entry) => !next.includes(entry.address.id + ':' + entry.membership)))
+                            setPair([]);
+                          setOpened(next);
+                        }}
                       >
                         {m.music_edition_check({}, o)}
                         <ChevronDown aria-hidden className={active ? 'rotate-180' : ''} />
@@ -354,7 +499,20 @@ export function MusicEditionRows({
                 </ListRow>
                 {active && canRead && (
                   <EditionCheck
-                    choice={{ comparison, choose, pair, setPair }}
+                    blocked={lost === row.statement}
+                    choice={{
+                      comparison,
+                      choose,
+                      pair,
+                      setPair,
+                      retireChoice,
+                      paged: !!(address.cursor || navigation?.window.page?.next),
+                      position: {
+                        address,
+                        pageNumber: navigation?.window.pageNumber ?? 1,
+                        history: navigation?.window.history ?? [],
+                      },
+                    }}
                     title={title}
                     row={row}
                     overview={overview}
@@ -367,21 +525,6 @@ export function MusicEditionRows({
           );
         }}
       </MusicList>
-      {pair[0] && pair[1] && overview?.subject && (
-        <TrackComparison
-          first={pair[0]}
-          second={pair[1]}
-          album={overview.subject}
-          locale={locale}
-          realm={overview.realm}
-          threshold={overview.reader.spoilerLevel}
-          returnTo={returnTo}
-          onClose={() => {
-            setPair([]);
-            pair[1]?.opener.focus();
-          }}
-        />
-      )}
     </>
   );
 }

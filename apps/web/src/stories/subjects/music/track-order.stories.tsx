@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { folio, prepareEvidenceRetry, prepareShortWindows, prepareTrackOrder } from '../../../kernel/fake/track-order';
+import { folio, prepareEditionPages, prepareEvidenceRetry, prepareShortWindows, prepareTrackOrder } from '../../../kernel/fake/track-order';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
@@ -50,6 +50,40 @@ export const EvidenceRetry: StoryObj<typeof meta> = {
       description: {
         story:
           'Compare RI-07 with RI-07-D. Find lens, continue on B and check A 1 and B 21. Open the checked title on B, retry its unavailable source and return to compare with B 2.',
+      },
+    },
+  },
+};
+
+export const EditionPages: StoryObj<typeof meta> = {
+  beforeEach: () => prepareEditionPages('compare'),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Expand Editions. Choose option 20 (RI-07), then compare with option 1 on the next page (RI-07-D). Check the second disc and return to the first pressing.',
+      },
+    },
+  },
+};
+
+export const RevisedEdition: StoryObj<typeof meta> = {
+  beforeEach: () => prepareEditionPages('changed'),
+  parameters: {
+    docs: {
+      description: {
+        story: 'RI-07 changes when you turn the page. Try to compare the old selection with RI-07-D, then choose again.',
+      },
+    },
+  },
+};
+
+export const RepeatedEdition: StoryObj<typeof meta> = {
+  beforeEach: () => prepareEditionPages('repeated'),
+  parameters: {
+    docs: {
+      description: {
+        story: 'Option 20 and the next membership on page two both point to RI-07. Check the next distinct pressing.',
       },
     },
   },
