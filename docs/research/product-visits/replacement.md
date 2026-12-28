@@ -83,12 +83,23 @@ matter, keep the original Memos archive. Notes JSON cannot recover either.
 | [Anki and Readwise Mastery](relearn.md) distinguish practice from grading. [Choose questions](studyscope.md) and [hold one for a visit](studydefer.md) without changing its due date. Compare [a review log](studymemory.md) and [a deck transfer](deckmove.md). | Reloading returns the held question to the queue. An imported question has six grades and two misses. Both misses might be from last spring. Finding misses in the last seven days requires dates the counters cannot supply. |
 | [Shared manuals](../reading-and-writing/windows-teams.md) need [title lookup](findpage.md) and [editor handover](handover.md). An [owner’s departure](successor.md) may require a separate copy. | Suppose the owner’s account is already gone. A direct editor’s old link cannot recover the manual or authorize a lasting copy. |
 
-For occasional collisions in the [test-only pilot](../../knowledge/access.md#private-notebook-collaboration-pilot),
-an editor with comparison access can [recover a title or plain wording](parallelnotes.md)
-after a rejected save. A colleague can insert a tide check above your
-paragraph and leave the paragraph identifiable. Deleting and recreating
-it breaks that match. Teams that frequently rearrange the same page together
-need a live editor.
+In Connect’s **Copy highlights**, the evening recording is at 446.
+Someone edits its note in another window. [Review that saved copy again](freshhighlight.md).
+Reselect the changed occurrence, then choose whether to include its note and full address.
+If the mark is gone, the same words at 375 cannot replace it. A second capture
+at the same URL cannot stand in for the first. The reader rechecks the saved copy
+on each export action.
+A file already sent stays with its recipient.
+
+For a Dialogue handout, replace `Mira` with `Guest` and [search the final TXT](residual.md).
+The quotation still says `MIRA`. Suppose code in the next turn needs that exact spelling.
+A second replacement would corrupt the example. Edit a working copy or omit the turn.
+Other clues to the speaker’s identity can survive even a search with no matches.
+
+In the [test-only pilot](../../knowledge/access.md#private-notebook-collaboration-pilot), an editor with comparison access can [recover a title or plain wording](parallelnotes.md)
+after a rejected save. Inserting a tide check above your paragraph keeps the paragraph
+identifiable. Deleting and recreating it breaks that match. Teams that frequently
+rearrange the same page together need a live editor.
 
 ## Find, read and discuss a work
 
@@ -139,10 +150,16 @@ November’s. A second reading of the same work can raise the completion count
 without adding another title.
 
 To quote your score from a reading circle in Global, choose **Other ratings**.
-[Changing destination](realmdestination.md) would send the review to another
-community. Compare [a copy of the review](reviewcopy.md) with today’s answer.
-If the writer changed three points to one, the original quotation still
-belongs in the copy. Unrated reviews also belong in the writer’s selection.
+[Changing destination](realmdestination.md) would send the review to another community.
+Compare [a copy of the review](reviewcopy.md) with today’s answer. Changing three points to one
+leaves the original quotation in the copy. Include unrated reviews too.
+
+With individual Messages access, [identify which Sam confirmed Friday’s reading](speakerfind.md).
+One Sam quotes a delivery time. The other reserves a room, then confirms the event.
+Check the handle under **From**. Loading older messages adds an earlier proposal.
+The same confirmation now appears third and stays selected.
+Someone who forgot the group still needs to find the conversation first.
+A miss covers only the messages loaded there.
 
 ## Publish, curate and return
 
@@ -214,7 +231,7 @@ correct Global entry into a disputed one.
 | [MusicBrainz and Discogs](../index/recordings-and-copies.md) distinguish [recording positions](pressings.md) from physical copies. Compare [track lists](trackorder.md) and [recording lengths](disctrack.md). | The reissue repeats a recording at positions 2 and 21. The same duration fits both. Check the insert to identify disc two, track eleven. |
 | [Game editions](playlog.md) keep progress by release. Compare [planned minutes](backlog.md) with [time played](playreturn.md). [Review Launcher sessions](runreview.md) by exact title before saving. | Two ten-minute runs can be real, or one can repeat the same ID. Check the skipped lines. A retry can return a previously corrected entry. Leave its new duration intact. Launcher Activity can queue individual runs on the original machine. |
 | [AlternativeTo and F-Droid](alternatives.md) help shortlist releases. [Compare builds](releasechoice.md) and [reconsider the file](repick.md) for a different computer. | The build lists arm64 but requires Android 8. The team has Android 7 devices. A CPU match alone would recommend the wrong file. Changing requirements back also needs a fresh decision. |
-| [Hugging Face and evaluation reports](benchmarks.md) preserve the method behind each score. Compare a [local sheet](modelbrief.md) with a [dated decision](modelrecord.md). | Only B meets a 7% error ceiling at one lab. Only A meets it at another. Sharing either comparison alone hides the disagreement. A missing report leaves a gap. |
+| [Hugging Face and evaluation reports](benchmarks.md) preserve the method behind each score. Compare a [local sheet](modelbrief.md) with a [dated decision](modelrecord.md). | Only B meets a 7% error ceiling at one lab. Only A meets it at another. Sharing either alone hides the disagreement. [Try another B](modelsheets.md) with the same name. Its extraction score improves, but neither lab measured its translation errors. The old score and private note belong to the original pair. Up to four sheets stay in this browser. Export a dated record before evidence changes. |
 | [VNDB and language packages](editioncheck.md) help compare add-ons. Check [each cited requirement](editionfit.md) against the exact release. | The bilingual reader requires June and game version 1.1 or later. June is 1.0. August is 1.2 but a different release. Neither qualifies. Check August’s built-in language list. |
 | [arXiv and Crossref](paperlookup.md) help check a version. Follow [shared references](paperpath.md) and [inspect the citing passage](papertrail.md). | For arXiv 1706.03762, version 1 reports 41.0 BLEU and version 7 reports 41.8 under the same DOI. Suppose a review cites both. A paper citing only that review could use either result. |
 | [Paprika and Mealie](kitchen.md) separate scaling from source edits. Compare [shopping for several dishes](shopping.md), [combining amounts](pantry.md), [cooking one step](cookmode.md) and [returning to a dish](cookreturn.md). | A recipe reserves 20 g of its 200 g of carrots for garnish. Showing 200 g as the amount to use at each step doubles the quantity. Saving the dish keeps servings, checks and adjustments in this tab. Only the method can divide the carrots between steps. |
@@ -245,13 +262,28 @@ leaving a draft. Suppose two live maps have the same address and different
 unsaved tide layers. Reopening the address loses that distinction. Use [one layout](savedtabs.md)
 to switch to the original tabs while they are live.
 
-In a Browser note, [choose West’s Index.md](referencefolder.md). Renaming
-the folder keeps the reference. Deleting the saved link and adding one with
-the old name leaves a missing reference. Keep a copy if the contents matter.
+Before the tide count has a title or saved file, leave Browser’s **New note**
+to inspect a different workspace. [Resume the unfinished count](localdraft.md)
+in the original workspace and tab. A second tab opens an empty form.
+Save before reloading. If creation succeeded but the new tab failed to open,
+find the note in the list. Creating it again would duplicate the count.
 
-In Scripts, two releases called *River walk* have different namespaces.
-[Cancel the switch](draftreset.md) to keep your place in the first draft.
-Closing the tab would lose it. Save a local release before leaving.
+In a Browser note, [choose West’s Index.md](referencefolder.md). Renaming its folder keeps the reference.
+Deleting and recreating the link under the same name leaves a missing reference.
+If it blocks **Save a copy** after a competing edit, check which link you can
+detach. Keep a copy of the file when its contents matter.
+
+In Vault, two logins share a name, site, account and folder. [Use the displayed Item reference](finditem.md)
+to find the second by ID. Check the selected folder and type. An import can make yesterday’s short reference ambiguous.
+Compare longer IDs in the same vault before organizing either item.
+Hosted access remains a restricted beta.
+
+In Scripts, two releases named *River walk* have different namespaces.
+[Cancel the switch](draftreset.md) to keep your place in the first draft. Save locally before closing.
+If version 1.9.0 is taken, [compare the headers](savetrouble.md) and check the
+latest version. If the saved description changed too, a higher number alone
+can carry stale wording forward. Read the saved release before retrying.
+Saving a release leaves installation and site permissions unchanged.
 
 For an [offline chapter](mobilebooks.md), two releases share a title but differ in the ending.
 A passenger can read the download. A student citing the new ending still
@@ -264,9 +296,14 @@ may have a place inside that French download. Downloading the text again
 cannot recover it. Desktop separates libraries by site and account,
 including a signed-out library. Online progress survives either removal.
 
-If Overlay closes and Launcher [cannot open Atlas](guiderecovery.md),
-choose a guide from the active game. If revision 8 opened at sign-in and
-Launcher now offers 10, finish signing in on the first tab to keep the original map.
+In the Launcher and Overlay previews, a focused Atlas link changes from revision 8
+to 10. Pressing Enter alone opens neither. Tab to [choose the current link again](changedatlas.md).
+A marker change within the same displayed revision can look identical.
+The host resolves the available link when you request it.
+
+If Overlay closes and Launcher [cannot open Atlas](guiderecovery.md), choose a current guide from the active game.
+If revision 8 already opened at sign-in, finish signing in on that tab
+to keep the original destination.
 
 For the surrounding products, use the [client and service comparisons](../index/product-visits.md).
 A [publisher's save link](save-links.md) and the [reader's exchange records](market-records.md)
