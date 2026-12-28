@@ -5816,6 +5816,7 @@
   "feeds_issuefind_scope": "“{phrase}” by {author}",
   "feeds_issuefind_offline": "Reconnect to check these posts.",
   "feeds_queue_find": "Title or post text",
+  "feeds_queue_context": "Read more context",
   "feeds_queue_return": "Back to queue",
   "feeds_queue_scope": "“{phrase}” in your subscriptions",
   "feeds_queue_no_match": "No matches in the available posts on this page.",

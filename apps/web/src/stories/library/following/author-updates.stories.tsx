@@ -1,4 +1,4 @@
-import { fromPlainText } from '@rezics/document';
+import { fromPlainText, type DocumentNode } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -130,9 +130,34 @@ const dispatches = river.map(([title, text, day], index) => {
   };
 });
 
-function prepare(empty = false, inbox = false, queue = false, long = false, search: boolean | 'headlines' = false) {
+function bridgeReport(later: boolean) {
+  const body = fromPlainText('', 'blocks');
+  const content: DocumentNode[] = [
+    { type: 'text', text: 'At dawn the bridge is ' },
+    { type: 'text', text: 'not', marks: [{ type: 'spoiler' }] },
+    { type: 'text', text: ' open to traffic.' },
+  ];
+  if (later)
+    content.push(
+      {
+        type: 'text',
+        text: ' We took the ferry instead and walked past the old mill. The tide was rising, so the survey team checked the west pier again. Until the last bolts were checked the crew could only wait. At noon the ',
+      },
+      { type: 'text', text: 'bridge', marks: [{ type: 'bold' }] },
+      { type: 'text', text: ' is open to pedestrians only. The eastern lane remains closed until Friday.' },
+    );
+  return { ...body, doc: { ...body.doc, content: [{ ...body.doc.content![0]!, content }] } };
+}
+
+function prepare(
+  empty = false,
+  inbox = false,
+  queue = false,
+  long = false,
+  search: boolean | 'headlines' | 'passages' = false,
+) {
   const harbour = search ? logs.map((row, i) => (i === 1 ? { ...row, title: rows[3]!.title } : row)) : logs;
-  const reports = Array.from({ length: search ? 18 : long ? 200 : 0 }, (_, i) => {
+  const reports = Array.from({ length: search === 'passages' ? 4 : search ? 18 : long ? 200 : 0 }, (_, i) => {
     const threadId = id(100 + i);
     const createdAt = new Date(Date.UTC(2027, 5, 20 - i)).toISOString();
     const row = dispatches[0]!;
@@ -170,7 +195,15 @@ function prepare(empty = false, inbox = false, queue = false, long = false, sear
           };
         })
       : dispatches;
-  const journal = [...reports, ...riverLetters];
+  // Both letters sit outside the latest five. Only the older one has a literal, visible match.
+  const journal = [
+    ...reports,
+    ...riverLetters.map((row, index) =>
+      search === 'passages' && index > 0
+        ? { ...row, firstPost: { ...row.firstPost, body: bridgeReport(index === 2) } }
+        : row,
+    ),
+  ];
   const requests = prepareStoryServerRequests();
   const settings = prepareRoutedReadingFixture(
     owner,
@@ -183,7 +216,7 @@ function prepare(empty = false, inbox = false, queue = false, long = false, sear
             ? [
                 { accountId: communityAuthor.id, threadId: rows[4]!.id },
                 { accountId: id(6), threadId: logs[2]!.id },
-                { accountId: search ? id(2) : id(7) },
+                { accountId: search && search !== 'passages' ? id(2) : id(7) },
                 { accountId: id(3) },
               ]
             : inbox
@@ -330,6 +363,17 @@ export const RememberedHeadline: StoryObj<typeof meta> = {
       accountId={owner}
       path="/feeds"
       prepareFixture={() => prepare(false, false, true, false, 'headlines')}
+    />
+  ),
+};
+
+export const BridgeReports: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path="/feeds"
+      prepareFixture={() => prepare(false, false, true, false, 'passages')}
     />
   ),
 };

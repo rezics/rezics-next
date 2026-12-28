@@ -5816,6 +5816,7 @@
   "feeds_issuefind_scope": "{author}의 글에서 “{phrase}” 검색",
   "feeds_issuefind_offline": "글을 확인하려면 다시 연결하세요.",
   "feeds_queue_find": "제목 또는 게시물 본문",
+  "feeds_queue_context": "앞뒤 문맥 읽기",
   "feeds_queue_return": "읽기 대기열로 돌아가기",
   "feeds_queue_scope": "구독 중인 게시물에서 “{phrase}” 검색",
   "feeds_queue_no_match": "이 페이지에서 볼 수 있는 게시물 중 일치하는 항목이 없습니다.",

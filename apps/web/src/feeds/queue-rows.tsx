@@ -1,4 +1,5 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Check, ListChecks, Star, Undo2 } from 'lucide-react';
@@ -7,6 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useReaderCurrentOrigin } from '../session/reader';
 import { setIssuesRead } from './issue-marks';
+import { compactPassage } from './issue-passage';
 import type { QueueRow } from './issue-queue';
 import { IssueStar } from './issue-star';
 import { setIssueStar } from './issue-stars';
@@ -170,21 +172,7 @@ export function QueueRows({ rows, handles, open, review, searching }: Props) {
                   </Button>
                 </div>
               )}
-              {searching && (item.excerpt || item.detail) && (
-                <p dir="auto" className="mt-1 text-sm leading-relaxed">
-                  {item.excerpt ? (
-                    <>
-                      {item.excerpt.before}
-                      <mark className="rounded-xs bg-primary/15 font-semibold text-foreground">
-                        {item.excerpt.match}
-                      </mark>
-                      {item.excerpt.after}
-                    </>
-                  ) : (
-                    item.detail
-                  )}
-                </p>
-              )}
+              {searching && <IssueContext item={item} />}
               {!selected && failed === item.key && (
                 <p role="alert" className="text-sm">
                   {m.feeds_queue_save_error()}
@@ -214,5 +202,35 @@ export function QueueRows({ rows, handles, open, review, searching }: Props) {
         </div>
       )}
     </>
+  );
+}
+
+function IssueContext({ item }: { item: QueueRow }) {
+  const { excerpt, detail } = item;
+  if (!excerpt)
+    return detail ? (
+      <p dir="auto" className="mt-1 text-sm leading-relaxed">
+        {detail}
+      </p>
+    ) : null;
+  const compact = compactPassage(excerpt);
+  function passage({ before, match, after }: typeof compact) {
+    return (
+      <p dir="auto" className="mt-1 text-sm leading-relaxed">
+        {before}
+        <mark className="rounded-xs bg-primary/15 font-semibold text-foreground">{match}</mark>
+        {after}
+      </p>
+    );
+  }
+  if (excerpt.before === compact.before && excerpt.after === compact.after) return passage(excerpt);
+  return (
+    <NativeTextDisclosure
+      preview={passage(compact)}
+      moreLabel={m.feeds_queue_context()}
+      lessLabel={m.disclosure_show_less()}
+    >
+      {passage(excerpt)}
+    </NativeTextDisclosure>
   );
 }
