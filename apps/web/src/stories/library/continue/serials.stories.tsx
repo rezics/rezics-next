@@ -47,3 +47,6 @@ export const Correction: Story = {
   name: 'Chapter seven changes before marking it read',
   render: () => visit('correction'),
 };
+
+export const Prequel: Story = { name: 'Compare an inserted prequel with chapter ten', render: () => visit('prequel') };
+export const Expired: Story = { name: 'Chapter page expires during a detour', render: () => visit('expired') };

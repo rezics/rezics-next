@@ -131,7 +131,10 @@ export function savedChapterExit(
     preview: visit.preview,
     saved() {
       // A confirmed save moves this work above the boundary of every later page.
-      if (visit.page && active()) visit.page = { cursor: null, path: [] };
+      if (visit.page && active()) {
+        visit.page = { cursor: null, path: [] };
+        visit.queue?.places.clear();
+      }
     },
     go() {
       if (active()) history.go(visit.index - current.__TSR_index);

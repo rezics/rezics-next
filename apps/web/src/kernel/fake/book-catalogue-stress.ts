@@ -216,7 +216,15 @@ const catalogueBySubject = new Map(catalogues.filter((book) => book.threadId).ma
 const originalBySubject = new Map(catalogues.filter((book) => !book.threadId).map((book) => [book.subject, book]));
 const catalogueById = new Map(catalogues.map((catalogue) => [catalogue.revision.catalogueId, catalogue]));
 
-export type SerialVisit = 'appended' | 'waiting' | 'withdrawn' | 'interrupted' | 'backlog' | 'correction';
+export type SerialVisit =
+  | 'appended'
+  | 'waiting'
+  | 'withdrawn'
+  | 'interrupted'
+  | 'backlog'
+  | 'correction'
+  | 'prequel'
+  | 'expired';
 const serialSubject = catalogueStressVolumeSubject(novelCatalogueStress, 1).id;
 const serialBook = catalogueBySubject.get(serialSubject)!;
 const previousSerial = {
@@ -229,6 +237,19 @@ const previousSerial = {
 };
 const extendedSerial = { ...serialBook };
 const backlog = { ...serialBook };
+const prequel = {
+  ...serialBook,
+  revision: {
+    ...serialBook.revision,
+    revisionId: catalogueStressId(980008),
+    sourceRevisionId: catalogueStressId(980009),
+  },
+};
+const prologue = new Map([
+  [41, 'Prequel · A winter timetable'],
+  [42, 'Prologue · The first train'],
+  [43, 'Letter from the coast'],
+]);
 const corrected = {
   ...serialBook,
   revision: {
@@ -248,6 +269,7 @@ export function prepareSerialChapters(mode: SerialVisit) {
 
 function storyCatalogue(subject: string) {
   if (serialVisit && subject === serialSubject) {
+    if (serialVisit.mode === 'prequel' || serialVisit.mode === 'expired') return prequel;
     if (serialVisit.mode === 'correction') return serialVisit.pendingCorrection ? backlog : corrected;
     return serialVisit.mode === 'waiting' ? previousSerial : serialVisit.mode === 'backlog' ? backlog : extendedSerial;
   }
@@ -328,7 +350,9 @@ function placementsFor(catalogue: Catalogue) {
           ordinal: partIndex,
           title: catalogueStressPartLabel(partIndex + 1),
         });
-      for (const [index, chapter] of range(first, length).entries()) {
+      const numbers = range(first, length);
+      if (catalogue === prequel && first === 1) numbers.unshift(...prologue.keys());
+      for (const [index, chapter] of numbers.entries()) {
         const placement: ChapterPlacement = {
           kind: 'chapter',
           id: placementId(200 + chapter),
@@ -483,7 +507,8 @@ async function occurrence(catalogue: Catalogue, placement: Placement, request: R
             ? classicSummary(redChamberChapterId(placement.chapter), language(request)).label.value
             : catalogue.series.kind === 'tide'
               ? tideChapters[placement.chapter - 1]![0]
-              : catalogueStressChapterTitle(catalogue.series, placement.chapter),
+              : (catalogue === prequel && prologue.get(placement.chapter)) ||
+                catalogueStressChapterTitle(catalogue.series, placement.chapter),
     ...('chapters' in catalogue.series && { selectedLanguage: 'ja' }),
     target: catalogue.threadId
       ? target
@@ -684,6 +709,8 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
     const coordinate = cursor ? cursors.get(cursor) : undefined;
     if (cursor && (!coordinate || coordinate.catalogue !== catalogue || coordinate.parent !== key))
       return { status: 400, code: 'invalid_page' };
+    // This visit lets the current page load once, then expires its cursor during the detour.
+    if (catalogue === prequel && serialVisit?.mode === 'expired' && cursor) cursors.delete(cursor);
     const start = coordinate?.start ?? 0;
     const chapters =
       index < 0 ? [] : previous ? placed.chapters.slice(0, index).reverse() : placed.chapters.slice(index + 1);
@@ -691,7 +718,7 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
       chapters.slice(start, start + limit).map(async (adjacent) => {
         if (
           (catalogue === extendedSerial && serialVisit?.mode === 'withdrawn' && adjacent.chapter === 5) ||
-          ((catalogue === backlog || catalogue === corrected) && adjacent.chapter === 8)
+          ((catalogue === backlog || catalogue === corrected || catalogue === prequel) && adjacent.chapter === 8)
         )
           return {
             kind: 'chapter',
