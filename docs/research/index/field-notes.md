@@ -32,6 +32,12 @@ remove just that constraint and check that the draft survived.
   **12 / 12+** leaves more to read. A phrase spanning paragraphs can explain
   a match without selecting editable words.
 
+Two books are called *The Tidal Atlas*. The older sighting never mentions
+the title. In the memo comparing both books, choose [**Find memos**](../product-visits/memotopic.md)
+beside the saved link ending in 1111. Survey 1151 shows a corrected title.
+Can you still find Survey 126 on the next page? Choose **Back to list**
+and try 2222. What if that link disappears as you read?
+
 Two reports begin “Weekend survey”. From a correction, [link the south bank](../product-visits/memolinks.md).
 Open the report and check incoming links independently of its Subjects.
 Edit the report and follow the link again. It follows the latest available save.
@@ -138,6 +144,20 @@ Omit the crew ledger. Does the second link work? Without the ZIP, copy
 in the parent. Use [**File links**](../product-visits/linkedfile.md) for the second *Index*. Compare file numbers.
 For two `Index.md` files sharing a heading, verify the folder in the system picker.
 Can you return to *flood tide*?
+
+## Resume a file comparison
+
+In Local Editor, you changed the ferry times to eight and midnight.
+Another editor saved seven and dusk. After the save conflict, choose
+**Compare**, **Use disk** for the arrival, then **Right** and **Go to Source**
+at the departure.
+[Resume the comparison](../product-visits/reviewreturn.md). While the file is being checked,
+[press Escape and try again](../product-visits/checkagain.md). Is the arrival choice still there?
+
+If the disk still says seven, choose **Keep mine** for midnight.
+**Apply to Draft** leaves the file alone. Undo once. Which time changes?
+Try again with nine on disk in place of seven. The same line number can
+now lead to a different decision.
 
 ## Bring back a change
 
