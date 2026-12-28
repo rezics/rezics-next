@@ -6,6 +6,7 @@ import {
   type Comparison,
   type Matches,
 } from './memo-import-overlap';
+import { currentClock, interpretClock, type ClockChoice } from './memo-import-clock';
 import { taskLayout } from './memo-import-tasks';
 import { documentText } from '@rezics/document';
 import type { RecordedCopy, RecordProposal } from './memo-import-record';
@@ -49,6 +50,7 @@ type State = {
   comparison?: Comparison;
   compareFailed?: boolean;
   saved: ReadonlyMap<number, RecordedCopy & { copy: Copy }>;
+  clocks: ReadonlyMap<number, ClockChoice>;
   edits: ReadonlyMap<number, Edit>;
   selected: ReadonlySet<number>;
   results: ReadonlyMap<number, Result>;
@@ -64,6 +66,7 @@ const empty = (): State => ({
   skipped: new Set(),
   saved: new Map(),
   recorded: new Map(),
+  clocks: new Map(),
   edits: new Map(),
   results: new Map(),
   options: { source: false, organization: false, dates: false, links: false, titles: true },
@@ -142,6 +145,7 @@ export class MemoImportVisit {
       !group &&
       !selected.size &&
       !edits.size &&
+      !this.value.clocks.size &&
       !saved.size &&
       !skipped.size &&
       !results.size &&
@@ -283,6 +287,7 @@ export class MemoImportVisit {
           !comparison.matches.has(row.number) &&
           !results.has(row.number) &&
           !edits.has(row.number) &&
+          !this.value.clocks.has(row.number) &&
           !row.archived &&
           !row.reply &&
           !row.attachment &&
@@ -313,7 +318,9 @@ export class MemoImportVisit {
     const selected = new Set(this.value.selected);
     selected.delete(row.number);
     if (!skipped.delete(row.number)) skipped.add(row.number);
-    this.value = { ...this.value, skipped, selected };
+    const clocks = new Map(this.value.clocks);
+    clocks.delete(row.number);
+    this.value = { ...this.value, skipped, selected, clocks };
     this.publish(this.value.group ? {} : this.location());
   }
 
@@ -374,6 +381,38 @@ export class MemoImportVisit {
           };
     this.publish({ edits: new Map(this.value.edits).set(row.number, { draft, organization }) });
   }
+  // The preview is one visible page, even when Save spans a staged group.
+  clockRows() {
+    const { review, selected, saved, recorded, skipped } = this.value;
+    if (!review?.flomo) return [];
+    return this.visible().filter(
+      ({ number, wallClock, preview }) =>
+        preview &&
+        wallClock &&
+        selected.has(number) &&
+        !saved.has(number) &&
+        !recorded.has(number) &&
+        !skipped.has(number),
+    );
+  }
+
+  assignClocks(rows: readonly { row: ImportRow; next: ClockChoice | undefined }[], reset: boolean) {
+    if (!this.editable() || !rows.length || rows.length > memoPortableLimit) return false;
+    const eligible = new Set(this.clockRows());
+    const clocks = new Map(this.value.clocks);
+    for (const { row, next } of rows) {
+      if (!eligible.has(row)) return false;
+      if (reset) clocks.delete(row.number);
+      else {
+        const choice = next && interpretClock(row.wallClock!, next.offset);
+        if (!choice || choice.instant !== next?.instant || choice.journalDay !== next.journalDay) return false;
+        clocks.set(row.number, choice);
+      }
+    }
+    this.publish({ clocks });
+    return true;
+  }
+
   copy(row: ImportRow): Copy {
     const { options, saved, edits } = this.value;
     const completed = saved.get(row.number);
@@ -381,7 +420,9 @@ export class MemoImportVisit {
     const copy: Copy = { source: options.source };
     if (row.browser?.title) copy.titles = options.titles;
     if (row.links) copy.links = options.links;
-    if (options.dates && row.created) copy.originalCapturedAt = new Date(row.created).toISOString();
+    const clock = this.value.clocks.get(row.number);
+    if (clock) copy.originalCapturedAt = clock.instant;
+    else if (options.dates && row.created) copy.originalCapturedAt = new Date(row.created).toISOString();
     if (options.organization && row.organization) {
       const edit = edits.get(row.number);
       copy.organization = edit ? edit.organization : row.organization;
@@ -433,6 +474,14 @@ export class MemoImportVisit {
       ? [previous.row]
       : (this.value.group ?? this.visible()).filter((row) => this.value.selected.has(row.number));
     if (!rows.length || rows.some((row) => this.copy(row).organization === null)) return;
+    if (
+      !previous &&
+      rows.some(({ number }) => {
+        const clock = this.value.clocks.get(number);
+        return clock && !currentClock(clock);
+      })
+    )
+      return this.publish({});
     const job = new AbortController();
     this.job = job;
     let changed = false;

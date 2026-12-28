@@ -268,3 +268,30 @@ function fieldTasks() {
 }
 
 export const ReviewChecklists = review(fieldTasks, 5);
+
+function travelClocks() {
+  const entries = [
+    ['2026-12-07 00:15:00', 'First light #Coast/Pier'],
+    ['2026-12-07 08:25:00', 'Boarding the ferry'],
+    ['2026-12-07 23:45:00', 'Late flight'],
+    ['2026-02-30 01:05:00', 'Missing date'],
+    ['2099-05-10 18:33:00', 'Future train'],
+  ].map(
+    ([clock, text]) => `<div class="memo"><div class="time">${clock}</div>
+    <div class="content"><p>${text}</p><p>Travel diary.</p></div></div>`,
+  );
+  return [new File([entries.join('')], 'Harbour.html', { type: 'text/html' })];
+}
+
+export const TravelDates: Story = {
+  ...review(travelClocks, 5),
+  parameters: {
+    admitted: [...meta.parameters.admitted, 'knowledge_memo.search'],
+    docs: {
+      description: {
+        story:
+          'Select the first two clocks and apply +05:45. Give the flight −08:00 separately. After the lost reply, retry and save the remaining selection. Open Journal on a day shown in the preview.',
+      },
+    },
+  },
+};
