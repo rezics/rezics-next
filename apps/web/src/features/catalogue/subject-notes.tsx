@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { isRecord, type Snak, type PageLink, type Related } from '../pages/shared';
+import { isRecord, type Snak } from '../pages/reading-values';
+import type { PageLink, Related } from '../pages/shared';
 import { SourceValue } from './source-value';
-import type { SourceField, SourcePart } from './source-fields';
+import type { SourceFact, SourceField, SourcePart } from './source-fields';
+
+const previewLimit = 5;
 
 function noteText(snak: Snak) {
   const value = snak.value.content;
@@ -16,7 +19,7 @@ function noteText(snak: Snak) {
     : undefined;
 }
 
-export function subjectNotes(fields: SourceField[]) {
+function subjectNotes(fields: SourceField[]) {
   return fields.flatMap((field, fieldIndex) =>
     field.facts.flatMap((fact, factIndex) => {
       const standalone = field.property === 'rezics:editorialNote';
@@ -31,8 +34,18 @@ export function subjectNotes(fields: SourceField[]) {
   );
 }
 
-export function noteLetter(index: number) {
+function noteLetter(index: number) {
   return String.fromCharCode(97 + index);
+}
+
+/** Link each fact only to the notes visible in the same footer preview. */
+export function subjectNotePreview(fields: SourceField[]) {
+  const notes = subjectNotes(fields).slice(0, previewLimit);
+  const letters = new Map<SourceFact, string[]>();
+  notes.forEach(({ fact, standalone }, index) => {
+    if (!standalone) letters.set(fact, [...(letters.get(fact) ?? []), noteLetter(index)]);
+  });
+  return { notes, letters };
 }
 
 /** A note on an assertion retains that assertion's scope. A standalone editorial note has its own citations. */
@@ -62,13 +75,14 @@ export function SubjectNotes({
   const Heading = preview ? 'h3' : 'h2';
   const notes = preview?.notes ?? subjectNotes(fields);
   if (!children && !notes.length) return null;
+  const visible = preview ? notes.slice(0, previewLimit) : notes;
   return (
     <section className="min-w-0 space-y-2 [&:not(:has(li))]:hidden" data-slot="subject-notes">
       <Heading className="text-base font-medium">{m.sources_notes({}, o)}</Heading>
       {children}
       {!!notes.length && (
         <ol className="list-[lower-alpha] space-y-2 ps-5 text-sm leading-relaxed marker:text-muted-foreground">
-          {(preview ? notes.slice(0, 5) : notes).map(({ field, fact, fieldIndex, factIndex, note, standalone }, i) => (
+          {visible.map(({ field, fact, fieldIndex, factIndex, note, standalone }, i) => (
             <li
               key={i}
               id={preview?.notePrefix && preview.notePrefix + noteLetter(i)}

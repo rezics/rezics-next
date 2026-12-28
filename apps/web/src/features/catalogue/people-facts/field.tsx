@@ -3,7 +3,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
-import { fieldLabel } from '../../pages/shared';
+import { fieldLabel } from '../../pages/reading-values';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { ProfileFact } from '../person-reader/profile-fact';
 import type { ProfileReading } from '../person-reader/contract';

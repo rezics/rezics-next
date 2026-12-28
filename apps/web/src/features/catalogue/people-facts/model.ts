@@ -1,5 +1,5 @@
 import { profileFieldFacts, personEvidenceFits, type PersonStatement } from '../person-reader/model';
-import type { ProfileReading } from '../person-reader/reader';
+import type { ProfileReading } from '../person-reader/contract';
 import { valueRequest, valueExplanationHref } from '../value-explanation';
 import type { ValuePage } from '../value-explanation';
 

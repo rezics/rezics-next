@@ -1,5 +1,6 @@
 import {
   isView,
+  literaryReaderType,
   planReads,
   platformRegistry,
   VIEWS,
@@ -10,13 +11,12 @@ import {
 } from '@rezics/composition';
 import { accountOf, viewIsPublic, type AccountProfile } from './account-read';
 import { countFromLinks, sumCounts, type Count } from '../count';
-import { bestRank, isRecord, type Stmt } from './shared';
+import { bestRank, isRecord, type Stmt } from './reading-values';
 import { relationPreviewCount } from './subject-relations-preview';
 import { communityWindowCount, type SubjectCommunity } from './subject-community';
 import type { ProfileBound, ProfileRelationPage } from './page-model';
 import { m } from '../../paraglide/messages.js';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
-import { literaryReaderType } from '../catalogue/literary-reader/model';
 
 /** A finite reading vocabulary, independent of the number of properties, kinds or populations. */
 export function readerViewLabel(view: string, locale: string): string {

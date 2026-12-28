@@ -4,13 +4,9 @@ import { m } from '../../../paraglide/messages.js';
 import { characterGroups } from '../../catalogue/character-profile';
 import { CharacterProfileEntry } from '../../catalogue/character-profile-entry';
 import { CharacterRelationshipsEntry } from '../../catalogue/character-relationships/entry';
-import {
-  ProfileDefinitions,
-  ProfileFields,
-  type PersonDefinitionsLoader,
-  type ProfileReading,
-} from '../../catalogue/person-reader/reader';
-import { profileFields, type PersonDefinitions } from '../../catalogue/person-reader/model';
+import type { PersonDefinitionsLoader, ProfileReading } from '../../catalogue/person-reader/contract';
+import { ProfileDefinitions, ProfileFields } from '../../catalogue/person-reader/reader';
+import { profileFields } from '../../catalogue/person-reader/model';
 import { useSubjectCommunityReading } from '../subject-community-lifetime';
 import { PlainLink } from '../shared';
 import { PeopleFacts, ProfileFactDetails } from '../../catalogue/people-facts/visit';
@@ -167,7 +163,7 @@ export function CharacterOverview({
   CharacterOrigin & {
     source: object;
     viewer: string | null;
-    release?: PersonDefinitions | undefined;
+    release?: ProfileReading['release'] | undefined;
     load?: PersonDefinitionsLoader;
   }) {
   const overview = useContext(OverviewContext);

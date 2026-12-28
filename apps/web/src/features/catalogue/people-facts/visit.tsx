@@ -20,7 +20,7 @@ import { ReadingOverviewContext, SubjectDetailContext } from '../../pages/readin
 import { PeopleNamesEntry } from '../people-names/entry';
 import { ProfileDetails } from '../../pages/shared';
 import type { PersonStatement } from '../person-reader/model';
-import type { ProfileReading } from '../person-reader/reader';
+import type { ProfileReading } from '../person-reader/contract';
 import { ValueExplanationSession } from '../value-explanation-session';
 import type { ValueRead } from '../value-explanation';
 import { admitFacts, factAddress, factFieldAnchor, sameFactReading, type FactProjection } from './model';
