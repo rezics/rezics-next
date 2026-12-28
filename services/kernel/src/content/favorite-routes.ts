@@ -121,6 +121,7 @@ export function favoriteRoutes(app: ReturnType<typeof createApp>, deps: Favorite
       {
         query: t.Object(
           {
+            favoriteId: t.Optional(id),
             sort: t.Optional(t.Union([t.Literal('manual'), t.Literal('newest'), t.Literal('oldest')])),
             limit: t.Optional(t.Numeric({ minimum: 1, maximum: FAVORITE_PAGE_LIMIT, multipleOf: 1 })),
             cursor: t.Optional(cursor),
@@ -250,26 +251,26 @@ export function favoriteRoutes(app: ReturnType<typeof createApp>, deps: Favorite
         return result.value;
       },
     )
-    .delete(
-      `${FAVORITES_PATH}/:id`,
+    .post(
+      `${FAVORITES_PATH}/:id/remove`,
       {
         params,
         headers,
-        query: t.Object({ removeNote: t.Optional(t.Literal('true')) }, closed),
+        body: strictContentSchema(t.Object({ expectedNote: note }, closed)),
         response: {
           200: withHeaders(t.Object({}, closed), sessionHeaders),
           409: problemSchema('conflict'),
           ...writeFailures,
         },
-        detail: detail('content_favorite.remove', true),
+        detail: detail('content_favorite.remove', true, true),
       },
-      async ({ actor, admission, job, params, headers, query, session, set }) => {
+      async ({ actor, admission, job, params, headers, body, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         const result = await admission.run('normal', job, () =>
           changeFavorite(
             deps,
             actor,
-            { kind: 'remove', id: params.id, ...(query.removeNote === 'true' ? { removeNote: true as const } : {}) },
+            { kind: 'remove', id: params.id, expectedNote: body.expectedNote },
             { idempotencyKey: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), deadline: job.deadline },
           ),
         );
