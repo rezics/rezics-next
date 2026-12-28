@@ -1,6 +1,9 @@
 # Is the next place farther away, or just on the next page?
 
-[Current contract](../../../apps/web/src/features/geography/README.md#nearby) · [Find more places nearby](../../products/knowledge/geo.md#find-more-places-nearby)
+[Current contract](../../../apps/web/src/features/geography/README.md#nearby)
+
+The [nearby guide](../../products/knowledge/geo.md#find-more-places-nearby) explains how to
+keep looking from the same location.
 
 A reader has a 5 km limit. They inspect a nearby gallery, then want to see
 which reading rooms are within reach. Opening a pin has moved the map.

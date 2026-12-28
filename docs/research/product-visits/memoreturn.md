@@ -1,7 +1,9 @@
 # A thought interrupted by a trip to another memo
 
-[Current contract](../../knowledge/objects.md#private-memos) ·
-[Check another memo while writing](../../products/personal/knowledge.md#check-another-memo-while-writing)
+[Current contract](../../knowledge/objects.md#private-memos)
+
+Follow [Check another memo while writing](../../products/personal/knowledge.md#check-another-memo-while-writing)
+to try the interruption and return.
 
 A reader comparing translations needs to check a drawing. The first save
 is refused. Opening the pilot memo used to offer two choices. Stay with

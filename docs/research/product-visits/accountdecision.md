@@ -1,6 +1,8 @@
 # Who will be responsible for the new automated account?
 
-[Current contract](../../../apps/auth/automation.md#automated-account-creation) · [Public identity and permissions](../../products/platform/automated-accounts.md)
+[Current contract](../../../apps/auth/automation.md#automated-account-creation)
+
+The chosen operator appears in the account’s [public identity](../../products/platform/automated-accounts.md).
 
 Avery manages Atlas Editors. They want a digest under `@atlas_digest`, with the
 organization publicly responsible for it. If the last button says only that it
