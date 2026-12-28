@@ -3,6 +3,20 @@ import { SyncRace, type Journal, type SyncAdapter } from './types';
 export const scope = ({ owner, area, site }: Pick<SyncAdapter, 'owner' | 'area' | 'site'>) =>
   'rezics:account-sync:' + owner + ':' + area + (site ? ':' + site : '');
 
+// Sync is on by default. Only a deliberate pause or an observed clear leaves a preference.
+export function syncAllowed(key: string) {
+  try {
+    return !!key && localStorage.getItem(key) === null;
+  } catch {
+    return false;
+  }
+}
+
+export function setSyncEnabled(key: string, enabled: boolean) {
+  if (enabled) localStorage.removeItem(key);
+  else localStorage.setItem(key, 'paused');
+}
+
 async function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('rezics-account-sync', 1);

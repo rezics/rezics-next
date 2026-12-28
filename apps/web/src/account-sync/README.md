@@ -38,7 +38,9 @@ and every minute while visible. Coalesce concurrent tabs with a non-blocking
 Web Lock. A browser with every category paused skips this work. A single
 summary returns generation and sequence for existing Website areas. Compare
 that hint with the last completed pass and the marker from local saves.
-A first pass can find an earlier account store even with an empty server.
+Only a local change marker or a changed remote version schedules an idle pass.
+Every private save must signal its area, including while paused. Sign-in never
+enumerates product databases. Resuming removes the saved pause.
 
 The summary owns no user data. Never use a missing head to delete local rows.
 A clean, complete reconciliation can advance the local hint. An area with a

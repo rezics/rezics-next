@@ -32,7 +32,7 @@ case you can still use the device library.
 
 - [Browser Workspace](../../apps/browser/README.md#account-notes-and-site-sets)
   carries private notes, selected public references and named sets of sites.
-  Review an older device note before copying it. Restore a site set deliberately.
+  Review a device-only note before copying it. Restore a site set deliberately.
   Open tabs, window layouts, history and local files stay on the device.
 - [Connect](../products/applications/connect.md#read-a-clip-on-another-device)
   carries saved text editions, selected highlights, annotations and reading

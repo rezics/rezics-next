@@ -10,6 +10,8 @@ import {
   SyncRace,
   type Decision,
   scope,
+  setSyncEnabled,
+  syncAllowed,
   journal,
   clearRemote,
   reconcile,
@@ -36,17 +38,6 @@ export function registerDispatcher(owner: string, schedule: () => void) {
 
 const disabled = () => false;
 const idle = () => off;
-export function syncAllowed(key: string) {
-  try {
-    if (!key) return false;
-    // An account starts with automatic sync. Pausing must outlive a reload,
-    // a sign-out and any clear observed in another browser.
-    const choice = localStorage.getItem(key);
-    return choice === null || choice === 'enabled';
-  } catch {
-    return false;
-  }
-}
 export function signedIn(owner: string) {
   const { client } = browserSessionOwner.getSnapshot();
   if (!client) return false;
@@ -166,8 +157,7 @@ class Controller {
   enable(value: boolean) {
     this.cancel();
     try {
-      if (value) localStorage.setItem(this.key, 'enabled');
-      else localStorage.setItem(this.key, 'paused');
+      setSyncEnabled(this.key, value);
     } catch {
       this.publish({ ...off, status: 'error' });
       return;
@@ -257,7 +247,7 @@ class Controller {
         // Pause before forgetting the previous generation. An interrupted reset must never
         // make an old device appear to be starting its first upload.
         try {
-          localStorage.setItem(this.key, 'paused');
+          setSyncEnabled(this.key, false);
           const history = await journal(this.key, signal);
           await journal(this.key, signal, { stamp: history.stamp, rows: new Map() });
           if (!signal.aborted) this.publish({ ...off, status: 'reset' });
@@ -404,8 +394,7 @@ export function useDeviceSelection(owner: string) {
         const key = scope({ owner, area });
         const manager = active.get(key);
         if (manager) manager.enable(next.has(area));
-        else if (next.has(area)) localStorage.setItem(key, 'enabled');
-        else localStorage.setItem(key, 'paused');
+        else setSyncEnabled(key, next.has(area));
         if (syncAllowed(key) !== next.has(area)) return false;
       }
       return true;

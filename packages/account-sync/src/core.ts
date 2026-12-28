@@ -8,7 +8,7 @@ import {
 import { SyncCapacityError, SyncAccessError, SyncRace } from './types';
 
 export * from './types';
-export { journal, scope } from './journal';
+export { journal, scope, setSyncEnabled, syncAllowed } from './journal';
 export { clearRemote, reconcile } from './reconcile';
 
 export const revision = (input: number) => Number.isSafeInteger(input) && input >= 0 && input <= syncLimits.revision;
