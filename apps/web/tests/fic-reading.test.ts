@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { FicItem, FicPoint } from '@rezics/operations/fic';
-import { ficAddress } from '../src/library/fic/address';
+import { ficAddress, ficQuery } from '../src/library/fic/address';
 import { findFic, initialFilter, type Filter } from '../src/library/fic/discovery/match';
 import { addYearPage, startYear, yearText } from '../src/library/fic/discovery/recap';
 import { ficDraft, needsNewReveal, pointReadiness, withProgress, withReading } from '../src/library/fic/model';
@@ -101,6 +101,9 @@ test('a personal file can move with its notes but cannot inject group links or c
   expect(read({ ...link, title: 'Private title' })).toBeUndefined();
   expect(read({ ...link, source: link.source + '?ticket=test' })).toBeUndefined();
   expect(ficAddress({ view: 'fic', task: 'transfer', source: link.source })).toBeUndefined();
+  expect(ficAddress({ view: 'fic', task: 'ask', realm: id(1) })).toBeUndefined();
+  expect(ficAddress({ view: 'fic', task: 'ask' })).toEqual({ view: 'fic', task: 'ask' });
+  expect(ficQuery({ task: 'ask' })).toBe('view=fic&task=ask');
   expect(ficAddress({ view: 'fic', post: id(1), subject: id(2) })).toBeUndefined();
   expect(ficAddress({ view: 'fic', post: id(1) })).toEqual({ view: 'fic', post: id(1) });
 });

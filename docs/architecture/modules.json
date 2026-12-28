@@ -397,10 +397,7 @@
       "kind": "contract",
       "owner": "economy",
       "paths": ["services/kernel/src/economy/contract.ts", "services/kernel/src/economy/promotion-contract.ts"],
-      "publicEntries": [
-        "services/kernel/src/economy/contract.ts",
-        "services/kernel/src/economy/promotion-contract.ts"
-      ],
+      "publicEntries": ["services/kernel/src/economy/contract.ts", "services/kernel/src/economy/promotion-contract.ts"],
       "allowedDependencies": [],
       "capabilities": ["economy-contract"]
     },
@@ -2257,6 +2254,7 @@
         "apps/web/src/threads/thread-href.ts",
         "apps/web/src/threads/post-link.ts",
         "apps/web/src/threads/publication-scope.ts",
+        "apps/web/src/threads/board-question-status.ts",
         "apps/web/src/threads/answer-origin.ts",
         "apps/web/src/threads/prose-prefix.ts",
         "apps/web/src/threads/subject-boards/preview-scope.tsx",
@@ -2323,6 +2321,7 @@
         "apps/web/src/media/type-presentation.ts",
         "apps/web/src/community/realm-home-native.ts",
         "apps/web/src/community/realm-picker.tsx",
+        "apps/web/src/community/realm-community/discussion-address.ts",
         "apps/web/src/threads/subjects.ts",
         "apps/web/src/threads/subject-boards/rank-sync.ts"
       ],
@@ -2891,7 +2890,11 @@
       "kind": "core",
       "owner": "content",
       "paths": ["packages/openings/src/**"],
-      "excludes": ["packages/openings/src/planner.ts", "packages/openings/src/planner/**", "packages/openings/src/calendar.ts"],
+      "excludes": [
+        "packages/openings/src/planner.ts",
+        "packages/openings/src/planner/**",
+        "packages/openings/src/calendar.ts"
+      ],
       "publicEntries": ["@rezics/openings", "packages/openings/src/index.ts"],
       "allowedDependencies": [],
       "capabilities": ["opening-terms"]
@@ -2900,7 +2903,11 @@
       "id": "openings-planner",
       "kind": "core",
       "owner": "content",
-      "paths": ["packages/openings/src/planner.ts", "packages/openings/src/planner/**", "packages/openings/src/calendar.ts"],
+      "paths": [
+        "packages/openings/src/planner.ts",
+        "packages/openings/src/planner/**",
+        "packages/openings/src/calendar.ts"
+      ],
       "publicEntries": ["@rezics/openings/planner", "@rezics/openings/calendar"],
       "allowedDependencies": ["openings"],
       "capabilities": ["opening-allocation"]

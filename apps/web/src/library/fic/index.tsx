@@ -10,7 +10,7 @@ import { PageHeading } from '../../shell/page-heading';
 import { useCollectionCurrentAdmission } from '../collections/reader/collection-current-admission';
 import { accountShelf } from './account';
 import { ficAddress, type FicStart } from './address';
-import { FicCommunity } from './community';
+import { FicCommunity, FicRequest } from './community';
 import { ficCopy } from './copy';
 import { deviceShelf } from './device';
 import { FicDiscovery, FicYear } from './discovery';
@@ -85,15 +85,28 @@ function Visit({
   const text = ficCopy[locale];
   const menu = ficEntryCopy[locale];
   const copy = readCopy[locale];
-  const { entry, section, select, panel, present, base, panelTop, close, savedShelf, saved, version, rememberVersion } =
-    useFicPanels(start);
+  const {
+    entry,
+    section,
+    select,
+    panel,
+    present,
+    base,
+    panelTop,
+    close,
+    savedShelf,
+    saved,
+    version,
+    rememberVersion,
+    group,
+  } = useFicPanels(start);
   const origin = useMemo(
     () => (entry.subject ? { subject: entry.subject } : entry.character ? { character: entry.character } : undefined),
     [entry.subject, entry.character],
   );
   const open = (item: FicItem) => present({ kind: 'item', id: item.id });
   const add = (seed: Partial<FicDraft> = {}) => present({ kind: 'new', seed });
-  const openPost = (id: string, version: string) => present({ kind: 'post', id, version });
+  const openPost = (id: string, version?: string) => present({ kind: 'post', id, version });
   return (
     <FicVisit.Provider
       value={{
@@ -101,6 +114,7 @@ function Visit({
         viewer,
         open,
         openPost,
+        group,
         refresh,
         savedShelf,
         active: !panel,
@@ -110,14 +124,17 @@ function Visit({
     >
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <PageHeading>REZICS Fic</PageHeading>
-        {panel?.kind !== 'post' && (panel || section !== 'friends') && (
+        {panel?.kind !== 'post' && panel?.kind !== 'ask' && (panel || section !== 'friends') && (
           <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
             {viewer ? <LockKeyhole aria-hidden className="size-4" /> : <Monitor className="size-4" aria-hidden />}
             {text[shelf.kind]}
           </span>
         )}
       </header>
-      <nav aria-label="REZICS Fic" className="flex min-w-0 flex-wrap items-center gap-x-4 border-b sm:gap-x-6">
+      <nav
+        aria-label="REZICS Fic"
+        className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 border-b sm:justify-start sm:gap-x-6"
+      >
         {(['today', 'shelf', 'find', 'friends', 'year'] as const).map((tab) => (
           <button
             key={tab}
@@ -137,11 +154,11 @@ function Visit({
           <FicDiscovery locale={locale} shelf={shelf} origin={origin} visible={!panel} onOpen={open} onAdd={add} />
         )}
         {section === 'year' && <FicYear locale={locale} shelf={shelf} visible={!panel} onOpen={open} />}
-        {section === 'friends' && !panel && (
+        {section === 'friends' && (!panel || entry.realm) && (
           <FicCommunity viewer={viewer} realmId={entry.realm} isCurrent={shelf.isCurrent} />
         )}
         {section === 'today' && (
-          <TodayPage add={() => add()} ask={() => select('friends')} all={() => select('shelf')} />
+          <TodayPage add={() => add()} ask={() => present({ kind: 'ask' })} all={() => select('shelf')} />
         )}
         {section === 'shelf' && (
           <ShelfPage
@@ -162,7 +179,17 @@ function Visit({
             <ArrowLeft aria-hidden className="size-4" />
             {text.back}
           </Button>
-          {panel.kind === 'post' && <FicCommunity viewer={viewer} postId={panel.id} isCurrent={shelf.isCurrent} />}
+          {panel.kind === 'post' && (
+            <FicCommunity viewer={viewer} postId={panel.id} posted={panel.posted} isCurrent={shelf.isCurrent} />
+          )}
+          {panel.kind === 'ask' && (
+            <FicRequest
+              viewer={viewer}
+              isCurrent={shelf.isCurrent}
+              cancel={close}
+              sent={(id) => present({ kind: 'post', id, posted: true }, true)}
+            />
+          )}
           {panel.kind === 'new' && (
             <FicEditor seed={panel.seed} close={close} saved={(id) => present({ kind: 'item', id }, true)} />
           )}

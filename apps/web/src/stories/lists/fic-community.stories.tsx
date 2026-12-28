@@ -26,6 +26,7 @@ type Scenario =
   | 'author'
   | 'discussion'
   | 'group'
+  | 'sparse'
   | 'review';
 
 const reportId = '0192f3a0-6c1e-7b2a-9d4e-000000000533';
@@ -55,7 +56,9 @@ const prepareInspection = prepareReportReads((url) => {
 function Community({ scenario }: { scenario: Scenario }) {
   const prepare = useCallback(() => {
     const release = scenario === 'review' ? prepareInspection() : prepareStoryServerRequests();
-    const close = prepareFicCommunity(scenario === 'changed' || scenario === 'withdrawn' ? scenario : undefined);
+    const close = prepareFicCommunity(
+      scenario === 'changed' || scenario === 'withdrawn' || scenario === 'sparse' ? scenario : undefined,
+    );
     const closeLists = prepareFicLists(
       scenario === 'receipt' || scenario === 'audience' || scenario === 'empty' || scenario === 'revoked'
         ? scenario
@@ -80,7 +83,7 @@ function Community({ scenario }: { scenario: Scenario }) {
           targetKind: 'post',
           order: 'oldest',
         })
-      : scenario === 'group'
+      : scenario === 'group' || scenario === 'sparse'
         ? ficHref(locale, undefined, ficSocial.realmId)
         : scenario === 'discussion'
           ? threadLocation(locale, { id: ficSocial.threadId }, undefined, ficSocial.suggestion)
@@ -112,6 +115,7 @@ export const NoPrivateLists: Story = { args: { scenario: 'empty' } };
 export const WaitingForChapterEight: Story = { args: { scenario: 'wait' } };
 export const ReadyToRead: Story = { args: { scenario: 'ready' } };
 export const AskTheGroup: Story = { args: { scenario: 'group' } };
+export const EarlierRequests: Story = { args: { scenario: 'sparse' } };
 export const RecommendToAReader: Story = { args: { scenario: 'request' } };
 export const CorrectionAndWithdrawal: Story = { args: { scenario: 'author' } };
 export const InTheThread: Story = { args: { scenario: 'discussion' } };

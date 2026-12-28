@@ -6,8 +6,9 @@ import { ficQuery, type FicStart } from './address';
 export type Section = 'today' | 'shelf' | 'find' | 'friends' | 'year';
 type Panel =
   | { kind: 'item'; id: string }
-  | { kind: 'post'; id: string; version?: string | undefined }
+  | { kind: 'post'; id: string; version?: string | undefined; posted?: boolean }
   | { kind: 'new'; seed: Partial<FicDraft> }
+  | { kind: 'ask' }
   | { kind: 'transfer' };
 type View = { entry: FicStart; section: Section; panel: Panel | undefined; saved?: boolean };
 type Step = {
@@ -22,7 +23,7 @@ type Step = {
 // Address the visible conversation. Leaving it must not keep an unrelated Post in the address bar.
 function publicQuery({ entry, section, panel }: View) {
   if (panel?.kind === 'post') return ficQuery({ post: panel.id });
-  if (panel?.kind === 'transfer') return ficQuery({ task: 'transfer' });
+  if (panel?.kind === 'transfer' || panel?.kind === 'ask') return ficQuery({ task: panel.kind });
   if (!panel && ((section === 'find' && (entry.subject || entry.character)) || (section === 'friends' && entry.realm)))
     return ficQuery(entry);
   return ficQuery({});
@@ -74,12 +75,12 @@ export function useFicPanels(start: FicStart) {
     section:
       start.subject || start.character
         ? 'find'
-        : start.realm || start.post
+        : start.realm || start.post || start.task === 'ask'
           ? 'friends'
           : start.task
             ? 'shelf'
             : 'today',
-    panel: start.post ? { kind: 'post', id: start.post } : start.task ? { kind: 'transfer' } : undefined,
+    panel: start.post ? { kind: 'post', id: start.post } : start.task ? { kind: start.task } : undefined,
   };
   const [steps] = useState(() => new Map<string, Step>());
   const [versions] = useState(() => new Map<string, string>());
@@ -141,6 +142,7 @@ export function useFicPanels(start: FicStart) {
     base,
     panelTop,
     close,
+    group: (realm?: string) => visit({ entry: realm ? { realm } : {}, section: 'friends', panel: undefined }),
     select: (section: Section) => visit({ entry: current.entry, section, panel: undefined }),
     savedShelf: () => visit({ entry: current.entry, section: 'shelf', saved: true, panel: undefined }),
     present: (panel: Panel, replace = false) => visit({ ...current, panel }, replace),

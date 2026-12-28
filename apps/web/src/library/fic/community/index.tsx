@@ -5,6 +5,7 @@ import type { FicPoint } from '@rezics/operations/fic';
 import { ficTitle } from '@rezics/operations/fic-post';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
+import { RealmPicker } from '../../../community/realm-picker';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ResourceMoreActions } from '../../../report/content-actions';
@@ -15,6 +16,7 @@ import { FicPostShelf } from '../post-shelf';
 import { useEntry } from './entry';
 import { communityCopy, type Copy } from './copy';
 import { Confirm } from './delivery';
+import { GroupBoard } from './group';
 import { ficHref, FicPostLink } from './href';
 import { PrivateList, type Placement } from './private-list';
 import { Wording } from './wording';
@@ -24,17 +26,42 @@ export { FicPostLink };
 type Visit = { viewer: string; isCurrent: () => boolean; labels: Copy };
 type Start = {
   postId?: string | undefined;
+  posted?: boolean | undefined;
   realmId?: string | undefined;
   viewer: string | null;
   isCurrent: () => boolean;
 };
 type Edit = 'request' | 'recommendation' | 'reply' | 'edit' | 'withdraw';
 
-export function FicCommunity({ postId, realmId, viewer, isCurrent }: Start) {
+export function FicRequest({
+  viewer,
+  isCurrent,
+  cancel,
+  sent,
+}: Pick<Start, 'viewer' | 'isCurrent'> & {
+  cancel: () => void;
+  sent: (id: string) => void;
+}) {
+  const labels = communityCopy(getLocale());
+  if (!viewer) return <FicCommunity viewer={null} isCurrent={isCurrent} />;
+  return (
+    <Write
+      kind="request"
+      viewer={viewer}
+      labels={labels}
+      isCurrent={isCurrent}
+      cancel={cancel}
+      refresh={cancel}
+      sent={sent}
+    />
+  );
+}
+
+export function FicCommunity({ postId, realmId, viewer, isCurrent, posted = false }: Start) {
   const locale = getLocale();
   const labels = communityCopy(locale);
   if (!viewer) {
-    const returnTo = ficHref(locale, postId, realmId);
+    const returnTo = ficHref(locale, postId, realmId) + (postId || realmId ? '' : '&task=ask');
     return (
       <a
         href={'/auth/sign-in?return_to=' + encodeURIComponent(returnTo)}
@@ -47,7 +74,7 @@ export function FicCommunity({ postId, realmId, viewer, isCurrent }: Start) {
   const visit = { viewer, isCurrent, labels };
   const key = JSON.stringify([viewer, locale, postId, realmId]);
   return postId ? (
-    <Conversation key={key} {...visit} postId={postId} />
+    <Conversation key={key} {...visit} postId={postId} posted={posted} />
   ) : (
     <StartPost key={key} {...visit} realmId={realmId} />
   );
@@ -63,7 +90,7 @@ function Sent({ postId, labels }: { postId: string; labels: Copy }) {
 }
 
 function StartPost({ realmId, ...visit }: Visit & { realmId?: string | undefined }) {
-  const { savedShelf } = useFic();
+  const { group, savedShelf } = useFic();
   const [kind, setKind] = useState<'request' | 'recommendation'>();
   const [published, publish] = useState<string>();
   const { labels } = visit;
@@ -82,11 +109,9 @@ function StartPost({ realmId, ...visit }: Visit & { realmId?: string | undefined
         }}
       />
     );
-  return (
-    <div className="max-w-prose space-y-3">
-      <h2 className="text-lg font-semibold">{labels.group}</h2>
-      <p className="leading-relaxed text-muted-foreground">{labels.audience}</p>
-      {published && <Sent labels={labels} postId={published} />}
+  const actions = (
+    <div className="space-y-2">
+      {!realmId && <p className="leading-relaxed text-muted-foreground">{labels.audience}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" className={control} onClick={() => setKind('request')}>
           {labels.ask}
@@ -94,11 +119,35 @@ function StartPost({ realmId, ...visit }: Visit & { realmId?: string | undefined
         <Button type="button" className={control} variant="outline" onClick={() => setKind('recommendation')}>
           {labels.suggest}
         </Button>
-        <Button type="button" className={control} variant="ghost" onClick={savedShelf}>
+      </div>
+    </div>
+  );
+  return (
+    <div className="max-w-prose min-w-0 space-y-4">
+      {published && <Sent labels={labels} postId={published} />}
+      {realmId ? (
+        <GroupBoard {...visit} realmId={realmId} actions={actions} />
+      ) : (
+        <>
+          <h2 className="text-lg font-semibold">{labels.group}</h2>
+          {actions}
+          <div className="border-t pt-4">
+            <RealmPicker
+              label={labels.openings}
+              emptyLabel={labels.browse}
+              viewer={visit.viewer}
+              value={null}
+              onValueChange={(choice) => {
+                if (choice?.viewer === visit.viewer && visit.isCurrent()) group(choice.realmId);
+              }}
+            />
+          </div>
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 border-t">
+        <Button type="button" className={control} variant="link" onClick={savedShelf}>
           {readCopy[getLocale()].groups}
         </Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 border-t">
         <a
           className="ui-control inline-flex items-center text-destination hover:underline"
           href={'/' + getLocale() + '/realms'}
@@ -194,11 +243,11 @@ export function CurrentCard({ entry, ...props }: CardProps & { entry: Entry }) {
   );
 }
 
-function Conversation({ postId, ...visit }: Visit & { postId: string }) {
+function Conversation({ postId, posted, ...visit }: Visit & { postId: string; posted: boolean }) {
   const { viewer, labels, isCurrent } = visit;
   const locale = getLocale();
   const [edit, setEdit] = useState<Edit>();
-  const [receipt, setReceipt] = useState<string>();
+  const [receipt, setReceipt] = useState(posted ? postId : undefined);
   const [withdrawn, setWithdrawn] = useState(false);
   const [placement, remember] = useState<Placement>();
   const [sourceChanged, setSourceChanged] = useState(false);

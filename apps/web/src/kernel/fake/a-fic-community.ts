@@ -67,10 +67,10 @@ type Record = {
   parentId?: string;
   fic: FicAttachment;
 };
-type Visit = { records: Map<string, Record>; changed: boolean; serial: number };
+type Visit = { records: Map<string, Record>; changed: boolean; sparse: boolean; serial: number };
 let visit: Visit | undefined;
 
-export function prepareFicCommunity(state?: 'withdrawn' | 'changed' | 'both' | 'remaining') {
+export function prepareFicCommunity(state?: 'withdrawn' | 'changed' | 'both' | 'remaining' | 'sparse') {
   const release = prepareProtectedClub();
   const author = authors.find((item) => item.id === storyAccountId()) ?? reader;
   const releaseReplies = prepareLinkedReplies(
@@ -123,6 +123,7 @@ export function prepareFicCommunity(state?: 'withdrawn' | 'changed' | 'both' | '
   const fixture = {
     records: new Map([request, suggestion].map((post) => [post.postId, post])),
     changed: state === 'changed',
+    sparse: state === 'sparse',
     serial: 20,
   };
   if (state === 'both' || state === 'remaining') {
@@ -208,6 +209,36 @@ async function opening(record: Record) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/publication-places/' + realmId + '/threads',
+    story: async ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      if (!visit || params.get('query') !== ficTitle || params.get('kind') !== 'discussion') return;
+      if (!admitted(request)) return absent;
+      const rows = Array.from(visit.records.values()).filter((post) => post.fic.realmId === realmId);
+      const start = params.get('cursor');
+      const empty = visit.sparse && !start;
+      if (start && start !== 'earlier-openings') return { status: 400, code: 'invalid_cursor' };
+      const threads = empty
+        ? []
+        : await Promise.all(
+            rows
+              .filter((row) => !row.parentId)
+              .reverse()
+              .map(async (row) => {
+                const latest = rows.filter((post) => post.threadId === row.threadId && !!post.parentId).at(-1);
+                return {
+                  ...(await opening(row)),
+                  activity: latest
+                    ? { replyStatus: 'unaccepted', latestReply: { postId: latest.postId, at: latest.createdAt } }
+                    : { replyStatus: 'no-replies' },
+                };
+              }),
+          );
+      return { status: 200, placeId: realmId, pinnedThreads: [], threads, next: empty ? 'earlier-openings' : null };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/realms/' + otherGroup + '/home',

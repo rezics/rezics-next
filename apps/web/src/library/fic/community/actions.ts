@@ -19,12 +19,16 @@ import * as v from 'valibot';
 import { resolveAccount, routedId } from '../../../accounts/identity-lookup';
 import { boundViewer } from '../../../accounts/profile-editor/request';
 import { presentNativeRealmHome } from '../../../community/realm-home-native';
+import { discussionCursor } from '../../../community/realm-community/discussion-address';
+import { readPageAuthors } from '../../../identity/read';
 import { kernelClient, type SessionEnv } from '../../../kernel/client';
 import { locales } from '../../../paraglide/runtime.js';
 import { reportVerificationConfig } from '../../../report/verification-config';
 import { requestCsrfToken } from '../../../session/request';
+import { receiveBoardActivity } from '../../../threads/board-question-status';
 import { readThreadSubjects, subjectTitle } from '../../../threads/subjects';
 import { kernelHeaders } from '../../collections/collection-records';
+import { isFicDocument } from './href';
 
 const id = v.custom<string>(routedId);
 const viewer = { viewer: id, locale: v.picklist(locales) };
@@ -173,6 +177,110 @@ export const readFicEntry = createServerFn({ method: 'POST', strict: false })
   });
 export type Entry = NonNullable<Awaited<ReturnType<typeof readFicEntry>>>;
 
+// A marker is only a candidate. Keep every excerpt on the server and reauthorize each exact opening.
+export const readFicGroup = createServerFn({ method: 'POST', strict: false })
+  .validator((input: unknown) =>
+    v.parse(
+      v.strictObject({
+        ...viewer,
+        realmId: id,
+        cursor: v.exactOptional(v.custom<string>(discussionCursor)),
+      }),
+      input,
+    ),
+  )
+  .handler(async ({ data }) => {
+    const session = await access(data);
+    if (!session || data.realmId === PAGE_GLOBAL_CONTEXT) return null;
+    const { client, signal } = session;
+    const { realmId, cursor } = data;
+    const limit = 5;
+    const group = await audience(session, realmId);
+    if (!group) return null;
+    const result = await client['publication-places']({ placeId: realmId }).threads.get({
+      query: { kind: 'discussion', sort: 'newest', query: ficTitle, limit, ...(cursor && { cursor }) },
+      fetch: { cache: 'no-store', redirect: 'manual', signal },
+    });
+    if (result.status === 400 && cursor) return { state: 'restart' } as const;
+    const page = result.data;
+    if (
+      result.status !== 200 ||
+      result.error ||
+      !page ||
+      page.placeId !== realmId ||
+      !Array.isArray(page.threads) ||
+      page.threads.length > limit ||
+      !Array.isArray(page.pinnedThreads) ||
+      page.pinnedThreads.length > (cursor ? 0 : 5) ||
+      (page.next !== null && (!discussionCursor(page.next) || page.next === cursor))
+    )
+      return null;
+    const seen = new Set<string>();
+    const candidates = [...page.pinnedThreads, ...page.threads].flatMap((thread, i) => {
+      const first = thread.firstPost;
+      if (
+        thread.placeId !== realmId ||
+        thread.kind !== 'discussion' ||
+        !routedId(thread.id) ||
+        seen.has(thread.id) ||
+        first?.availability !== 'available' ||
+        first.threadId !== thread.id ||
+        !routedId(first.id) ||
+        thread.authorId !== first.authorId ||
+        !isFicDocument(first.body)
+      )
+        return [];
+      seen.add(thread.id);
+      const latest = thread.activity && receiveBoardActivity(thread.activity).latestReply;
+      return [
+        {
+          id: first.id,
+          threadId: thread.id,
+          revision: first.revisionId,
+          author: first.authorId,
+          pinned: i < page.pinnedThreads.length,
+          latest: latest?.postId ?? null,
+        },
+      ];
+    });
+    const cards: { post: FicPost; pinned: boolean; latest: string | null }[] = [];
+    for (let offset = 0; offset < candidates.length; offset += 3) {
+      signal.throwIfAborted();
+      const batch = await Promise.all(
+        candidates.slice(offset, offset + 3).map(async (row) => {
+          const post = await postPoint(client, signal, row.id, { view: 'card' });
+          if (
+            !post ||
+            post.realmId !== realmId ||
+            post.threadId !== row.threadId ||
+            post.revisionId !== row.revision ||
+            post.parentId ||
+            post.kind === 'reply' ||
+            post.authorId !== row.author
+          )
+            return;
+          return { post, pinned: row.pinned, latest: row.latest };
+        }),
+      );
+      for (const card of batch) if (card) cards.push(card);
+    }
+    const authors = await readPageAuthors(
+      client,
+      cards.map(({ post }) => post.authorId),
+      signal,
+    );
+    const current = await audience(session, realmId);
+    if (!current || current.revisionId !== group.revisionId) return null;
+    const rows = cards.map((card) => {
+      const author = authors?.[card.post.authorId];
+      const name =
+        author?.state === 'active' ? author.displayName?.trim() || (author.handle ? '@' + author.handle : null) : null;
+      return { ...card, author: name };
+    });
+    return { state: 'ready' as const, group: current, rows, next: page.next };
+  });
+export type FicGroup = Awaited<ReturnType<typeof readFicGroup>>;
+
 const write = v.variant('action', [
   v.strictObject({ action: v.literal('open'), fic: v.custom<FicAttachment>(isFicAttachment) }),
   v.strictObject({
@@ -221,6 +329,12 @@ export const publishFic = createServerFn({ method: 'POST', strict: false })
     }
     const fic = intent.fic;
     if (fic.realmId === PAGE_GLOBAL_CONTEXT) return failed(403);
+    if (
+      fic.words.kind === 'recommendation' &&
+      fic.words.source &&
+      !approvedFicLink(fic.words.source, fic.words.sourceNotice)
+    )
+      return failed(412);
     const body = ficDocument(fic.words.mention);
     const licence = 'LicenseRef-rezics-terms';
     if (intent.action === 'open') {

@@ -13,7 +13,8 @@ export const FicVisit = createContext<{
   shelf: FicShelf;
   viewer: string | null;
   open: (item: FicItem) => void;
-  openPost: (id: string, version: string) => void;
+  openPost: (id: string, version?: string) => void;
+  group: (realm?: string) => void;
   savedShelf: () => void;
   active: boolean;
   version?: string | undefined;
