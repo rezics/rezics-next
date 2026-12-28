@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Menu } from '@rezics/ui/menu';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -187,17 +187,30 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
     <>
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere]">
         <p className="text-sm font-medium">{m.revision_history_loaded({ count: number(summaries.length) })}</p>
-        <details className="min-w-0 text-sm text-muted-foreground">
-          <NativeDisclosureSummary className="inline-flex max-w-full cursor-pointer items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {m.revision_history_about()}
-          </NativeDisclosureSummary>
-          <div className="space-y-2 pt-2">
-            <p id={helpId}>{m.revision_history_loaded_help()}</p>
-            <p>{m.revision_history_keyboard_help()}</p>
-            {openExactRevision ? <p>{m.revision_history_return_help()}</p> : null}
-            {hasMore ? <p>{m.revision_history_more_help()}</p> : null}
-          </div>
-        </details>
+        <p id={helpId} hidden>
+          {m.revision_history_loaded_help()}
+        </p>
+        <Menu
+          title={m.revision_history_about()}
+          trigger={
+            <Button
+              variant="link"
+              size="sm"
+              type="button"
+              className="ui-control-sm max-w-full whitespace-normal text-muted-foreground underline underline-offset-4"
+            >
+              {m.revision_history_about()}
+            </Button>
+          }
+          content={
+            <div className="max-w-sm space-y-2 text-sm">
+              <p>{m.revision_history_loaded_help()}</p>
+              <p>{m.revision_history_keyboard_help()}</p>
+              {openExactRevision ? <p>{m.revision_history_return_help()}</p> : null}
+              {hasMore ? <p>{m.revision_history_more_help()}</p> : null}
+            </div>
+          }
+        />
         {showNavigator ? (
           <nav
             aria-label={m.revision_history_navigator()}

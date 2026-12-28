@@ -1,5 +1,6 @@
 import { REVIEW_TAG_LIMIT } from '@rezics/composition';
 import { EntityPicker } from '@rezics/ui/entity-picker';
+import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, X } from 'lucide-react';
 import { useCallback, useEffect, useRef } from 'react';
@@ -53,7 +54,7 @@ export function ReviewThemePicker({
       data-slot="review-theme-picker"
       role="group"
       aria-label={label}
-      className="min-w-0 space-y-2 py-3 text-sm [&_[role=combobox]]:scroll-mt-24 [&_[role=combobox]]:scroll-mb-[calc(var(--bottom-nav-height,0px)+15rem)]"
+      className="min-w-0 max-w-md space-y-2 text-sm [&_[role=combobox]]:scroll-mb-32"
       onFocus={revealSearch}
     >
       {(automatic || !!value.length) && (
@@ -120,40 +121,31 @@ export function ReviewThemePicker({
     </div>
   );
   return (
-    <details
-      className="group min-w-0 max-w-full text-sm open:basis-full"
-      data-slot="review-theme-edit"
-      inert={disabled}
-      onKeyDown={(event) => {
-        if (
-          event.key !== 'Escape' ||
-          event.defaultPrevented ||
-          event.nativeEvent.isComposing ||
-          !event.currentTarget.open
-        )
-          return;
-        event.stopPropagation();
-        event.preventDefault();
-        event.currentTarget.open = false;
-        event.currentTarget.querySelector('summary')?.focus();
-      }}
-    >
-      <summary className="flex min-h-11 min-w-0 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
-        <span className="font-medium group-open:hidden">{m.review_themes()}</span>
-        <span className="hidden font-medium group-open:inline">{label}</span>
-        <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
-        {!!value.length && (
-          <span className="min-w-0 truncate text-muted-foreground group-open:hidden">
-            {value.map((item) => item.name).join(' · ')}
-          </span>
-        )}
-        {!!automatic?.length && (
-          <span className="min-w-0 truncate text-muted-foreground group-open:hidden">
-            {m.review_theme_automatic()} · {automatic.map((item) => item.name).join(' · ')}
-          </span>
-        )}
-      </summary>
-      {controls}
-    </details>
+    <Menu
+      title={m.review_themes()}
+      trigger={
+        <Button
+          type="button"
+          variant="ghost"
+          data-slot="review-theme-edit"
+          className="ui-control h-auto min-h-11 min-w-0 max-w-full flex-wrap gap-x-2 gap-y-1 px-1 whitespace-normal"
+          disabled={disabled}
+        >
+          {m.review_themes()}
+          <ChevronDown aria-hidden className="size-4" />
+          {!!value.length && (
+            <span className="min-w-0 truncate font-normal text-muted-foreground">
+              {value.map((item) => item.name).join(' · ')}
+            </span>
+          )}
+          {!!automatic?.length && (
+            <span className="min-w-0 truncate font-normal text-muted-foreground">
+              {m.review_theme_automatic()} · {automatic.map((item) => item.name).join(' · ')}
+            </span>
+          )}
+        </Button>
+      }
+      content={controls}
+    />
   );
 }

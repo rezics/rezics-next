@@ -279,23 +279,23 @@ export function RevisionSummaryRow({
               <span className="text-xs font-medium text-muted-foreground">{m.thread_edit_current_title()}</span>
             )}
           </div>
-          <Button
-            id={triggerId}
-            type="button"
-            variant={expanded ? 'secondary' : 'outline'}
-            aria-expanded={expanded}
-            aria-controls={expanded ? inspectorId : undefined}
-            aria-describedby={availabilityId}
-            data-history-inspect={summary.index}
-            onClick={expanded ? onCollapse : onInspect}
-            className="ui-control max-w-full whitespace-normal text-start"
-          >
-            {expanded
-              ? m.revision_history_collapse({ number: ordinal })
-              : m.revision_history_inspect({ number: ordinal })}
-          </Button>
         </header>
-        {!(expanded && active) && metadata}
+        {metadata}
+        <Button
+          id={triggerId}
+          type="button"
+          variant={expanded ? 'secondary' : 'outline'}
+          aria-expanded={expanded}
+          aria-controls={expanded ? inspectorId : undefined}
+          aria-describedby={availabilityId}
+          data-history-inspect={summary.index}
+          onClick={expanded ? onCollapse : onInspect}
+          className="ui-control w-full justify-start whitespace-normal text-start"
+        >
+          {expanded
+            ? m.revision_history_collapse({ number: ordinal })
+            : m.revision_history_inspect({ number: ordinal })}
+        </Button>
         {expanded && active ? (
           <section
             id={inspectorId}
@@ -337,7 +337,6 @@ export function RevisionSummaryRow({
             ) : null}
             {entry.revision.parentId ? <p>{m.post_history_reply()}</p> : null}
             <HistoryComparisonReader comparison={entry.native?.comparison} isCurrent={isCurrent}>
-              {metadata}
               <HistoryDocument revision={entry.revision} mentions={mentions} documentMedia={entry.documentMedia} />
               <footer
                 id={`${inspectorId}-actions`}

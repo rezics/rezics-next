@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,7 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Pagination } from '@rezics/ui/shadcn/pagination';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -182,6 +183,8 @@ function acknowledgementFailureMessage(failure: NativeInboxFailure | undefined, 
   return scope === 'notice' ? m.inbox_notice_seen_unknown() : m.inbox_seen_unknown();
 }
 
+type OpenNoticeOptions = (noticeId: string, selector: string) => void;
+
 export function InboxRows({
   page,
   content,
@@ -198,6 +201,8 @@ export function InboxRows({
   focusableWhilePending = false,
   confirmedNoticeId,
   returnNoticeId,
+  optionsRef,
+  closeMute,
   listRef,
   triage,
   watch,
@@ -221,6 +226,8 @@ export function InboxRows({
   confirmedNoticeId?: string | null;
   returnNoticeId?: string | null;
   listRef?: Ref<HTMLOListElement>;
+  optionsRef?: Ref<OpenNoticeOptions>;
+  closeMute?: () => void;
   watch?: { open: (noticeId: string) => void; busy: boolean } | undefined;
   triage?: { noticeId: string; jump: (id: string) => void; busy: boolean } | undefined;
   onOpenNotice?: (noticeId: string, destination?: InboxReturnReceipt['source']) => void;
@@ -228,6 +235,13 @@ export function InboxRows({
   renderConversationMute?: (item: ResolvedInboxPage['items'][number]) => ReactNode;
 }) {
   const listId = useId();
+  const [panel, setPanel] = useState<{ noticeId: string; selector?: string }>();
+  const popup = useRef<HTMLDivElement>(null);
+  useImperativeHandle(
+    optionsRef,
+    (): OpenNoticeOptions => (noticeId, selector) => setPanel({ noticeId, selector }),
+    [],
+  );
   const locale = getLocale();
   const exactDate = inboxNoticeDateFormat(locale);
   const times = repeatedNoticeTimes(page.items, locale);
@@ -262,7 +276,9 @@ export function InboxRows({
           const anchor = target.closest<HTMLAnchorElement>('a[href]');
           if (!anchor || (anchor.target && anchor.target !== '_self') || anchor.hasAttribute('download')) return;
           const row = anchor.closest<HTMLElement>('[data-notice-id]');
-          const noticeId = row?.dataset.noticeId;
+          // Portalled options still bubble through this list. Resolve their owner against the admitted page.
+          const noticeId =
+            row?.dataset.noticeId ?? anchor.closest<HTMLElement>('[data-inbox-options-for]')?.dataset.inboxOptionsFor;
           const item = noticeId ? page.items.find((candidate) => candidate.id === noticeId) : undefined;
           if (!noticeId || !item || !onOpenNotice) return;
           const source = anchor.hasAttribute('data-inbox-notice-detail')
@@ -482,19 +498,51 @@ export function InboxRows({
                   </ListRowControl>
                 ) : null}
                 {options ? (
-                  <details
-                    data-inbox-reason=""
-                    className="group/options col-span-2 min-w-0 text-sm text-muted-foreground sm:col-start-2 sm:col-span-1"
+                  <Dialog
+                    open={panel?.noticeId === item.id}
+                    onOpenChange={(open) => {
+                      if (open) setPanel({ noticeId: item.id });
+                      else {
+                        setPanel(undefined);
+                        closeMute?.();
+                      }
+                    }}
                   >
-                    <NativeDisclosureSummary
-                      title={m.rw_messages_delivery()}
-                      aria-describedby={titleId}
-                      className="absolute end-0 top-0 z-10 flex size-11 items-center justify-center rounded-full hover:bg-muted group-open/options:bg-muted"
+                    <DialogTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          data-inbox-reason=""
+                          title={m.rw_messages_delivery()}
+                          aria-label={m.rw_messages_delivery()}
+                          aria-describedby={titleId}
+                          className="absolute end-0 top-0 z-10 size-11 text-muted-foreground"
+                        />
+                      }
                     >
                       <Ellipsis aria-hidden="true" className="size-5" />
-                      <span className="sr-only">{m.rw_messages_delivery()}</span>
-                    </NativeDisclosureSummary>
-                    <ListRowControl className="mt-2 min-w-0">
+                    </DialogTrigger>
+                    <DialogContent
+                      ref={popup}
+                      data-inbox-options-for={item.id}
+                      initialFocus={() =>
+                        popup.current?.querySelector<HTMLElement>(panel?.selector ?? '[data-inbox-notice-detail]') ??
+                        true
+                      }
+                      finalFocus={() =>
+                        document
+                          .getElementById(titleId)
+                          ?.closest('[data-notice-id]')
+                          ?.querySelector<HTMLButtonElement>('[data-inbox-reason]') ?? false
+                      }
+                      className="max-h-[90dvh] gap-3 overflow-y-auto"
+                    >
+                      <DialogTitle className="pe-8">{m.rw_messages_delivery()}</DialogTitle>
+                      <p className="font-medium wrap-anywhere">
+                        <bdi>{groupTitle ?? text}</bdi> · <bdi>{actorLabel}</bdi>
+                      </p>
                       {reason ? (
                         <InboxNoticeReason reason={reason} details={details}>
                           {conversationMute}
@@ -502,8 +550,8 @@ export function InboxRows({
                       ) : (
                         details
                       )}
-                    </ListRowControl>
-                  </details>
+                    </DialogContent>
+                  </Dialog>
                 ) : null}
                 {current && triage && watch ? (
                   <ListRowControl className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 text-sm sm:col-start-2 sm:col-span-1">
@@ -731,6 +779,7 @@ export function ViewerInboxPage({
   const settingsLink = useRef<HTMLAnchorElement>(null);
   const continuationAction = useRef<HTMLButtonElement>(null);
   const noticeList = useRef<HTMLOListElement>(null);
+  const openOptions = useRef<OpenNoticeOptions>(null);
   const [triage, setTriage] = useState<{ intent: InboxPageIntent; noticeId: string } | null>(null);
   const continuation = useRef<{
     cursor: string | undefined;
@@ -1051,11 +1100,7 @@ export function ViewerInboxPage({
     if (request.intent.selection === 'all') {
       const row = noticeRow(noticeConfirmedId);
       if (row?.dataset.unread === 'false' && !row.closest('details:not([open])')) {
-        (
-          row.querySelector<HTMLElement>('details[data-inbox-reason][open] [data-inbox-notice-detail]') ??
-          row.querySelector<HTMLElement>('details[data-inbox-reason] summary') ??
-          row
-        ).focus();
+        (row.querySelector<HTMLElement>('[data-inbox-reason]') ?? row).focus();
       }
       return;
     }
@@ -1158,14 +1203,14 @@ export function ViewerInboxPage({
           : mutes
             ? '[data-inbox-notice-mute]'
             : '[data-inbox-notice-action]:not(:disabled)';
-      const origin = row?.querySelector<HTMLElement>(selector);
+      const inOptions = detail || preferences || mutes;
+      const origin = row?.querySelector<HTMLElement>(inOptions ? '[data-inbox-reason]' : selector);
       if (mutes && origin) setOpenMute({ intent: pageIntent, noticeId: item.id });
       const action = origin ?? row?.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]') ?? row;
-      const reason = action?.closest<HTMLDetailsElement>('details[data-inbox-reason]');
-      if (reason) reason.open = true;
       if (row && action) {
         setReturnNoticeId(item.id);
         restoreInboxRow(row, action, completed.receipt.rowTop);
+        if (inOptions && origin) openOptions.current?.(item.id, selector);
       } else boundary.current?.focus();
     } else {
       const next =
@@ -2131,6 +2176,8 @@ export function ViewerInboxPage({
             ) : (
               <InboxRows
                 listRef={noticeList}
+                optionsRef={openOptions}
+                closeMute={() => setOpenMute(null)}
                 watch={watching ? { open: openWatchedReply, busy: watchBusy } : undefined}
                 triage={
                   triagePage && hasUnread && triage?.intent === pageIntent

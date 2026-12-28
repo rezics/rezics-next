@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -49,7 +50,6 @@ function MuteControl({
   readers,
   isCurrent,
 }: ThreadMuteProps & { csrfToken: string; readers: ReturnType<typeof browserObservation> }) {
-  const panelId = useId();
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Choice>({ kind: 'checking' });
   const active = useRef<AbortController | null>(null);
@@ -128,27 +128,21 @@ function MuteControl({
   }
 
   return (
-    <div className="min-w-0 max-w-full space-y-2 text-sm wrap-anywhere">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={actionClass}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => {
-          if (!mounted.current || document.visibilityState === 'hidden' || !isCurrent()) return;
-          setOpen(!open);
-          if (!open && choice.kind !== 'uncertain') void request();
-        }}
-      >
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next && (!mounted.current || document.visibilityState === 'hidden' || !isCurrent())) return;
+        setOpen(next);
+        if (next && choice.kind !== 'uncertain') void request();
+      }}
+    >
+      <DialogTrigger render={<Button type="button" variant="ghost" size="sm" className={actionClass} />}>
         {m.inbox_conversation_mute_options()}
-      </Button>
-      {open ? (
-        <div id={panelId} className="max-w-prose space-y-2">
-          <DiscussionMuteActions choice={choice} request={request} />
-        </div>
-      ) : null}
-    </div>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto text-sm wrap-anywhere">
+        <DialogTitle className="pe-8">{m.inbox_conversation_mute_options()}</DialogTitle>
+        <DiscussionMuteActions choice={choice} request={request} />
+      </DialogContent>
+    </Dialog>
   );
 }

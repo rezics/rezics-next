@@ -96,24 +96,23 @@ export const Mixed: Story = {
     await readablePostAnchor({ canvasElement });
     const list = await inboxNoticeList(canvasElement);
     const row = noticeLink(list, recordedThread.thread.title).closest<HTMLElement>('[data-notice-id]')!;
-    const entry = within(row);
     const main = within(await inboxMain(canvasElement));
     const bulk = main.getByRole('button', { name: m.inbox_triage_mark() });
     await expect(bulk).toHaveAccessibleDescription(m.inbox_triage_mark_help());
     await expect(main.queryByRole('button', { name: m.inbox_triage_mark_older() })).toBeNull();
-    const reason = row.querySelector<HTMLDetailsElement>('details[data-inbox-reason]')!;
-    await expect(reason.open).toBe(false);
-    const disclosure = reason.querySelector('summary')!;
+    const disclosure = row.querySelector<HTMLButtonElement>('[data-inbox-reason]')!;
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(disclosure);
-    await expect(reason.open).toBe(true);
+    const reason = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.rw_messages_delivery(),
+    });
+    const entry = within(reason);
     await expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveAttribute(
       'href',
       expect.stringContaining('/inbox/notice?noticeId='),
     );
     await expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible();
-    disclosure.focus();
-    await userEvent.tab();
-    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveFocus();
+    await waitFor(() => expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveFocus());
     await userEvent.tab();
     await expect(
       entry.getByRole('link', {
@@ -121,12 +120,12 @@ export const Mixed: Story = {
       }),
     ).toHaveFocus();
     await expect(entry.getByRole('button', { name: m.inbox_conversation_mute_options() })).toBeVisible();
-    await expect(entry.getByRole('button', { name: m.inbox_notice_mark_seen() })).toBeEnabled();
-    await expect(row).toHaveAttribute('data-unread', 'true');
     await expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
-    await userEvent.click(disclosure);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(disclosure).toHaveFocus());
+    await expect(within(row).getByRole('button', { name: m.inbox_notice_mark_seen() })).toBeEnabled();
+    await expect(row).toHaveAttribute('data-unread', 'true');
     disclosure.blur();
-    await expect(reason.open).toBe(false);
     const viewport = canvasElement.ownerDocument.documentElement;
     await expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth);
   },
@@ -291,8 +290,10 @@ export const WithdrawnReply: Story = {
     );
 
     const row = older().closest<HTMLElement>('[data-notice-id]')!;
-    await userEvent.click(row.querySelector('details[data-inbox-reason] summary')!);
-    await userEvent.click(within(row).getByRole('link', { name: m.inbox_notice_detail_heading() }));
+    await userEvent.click(row.querySelector('[data-inbox-reason]')!);
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('link', { name: m.inbox_notice_detail_heading() }),
+    );
     const open = await canvas.findByRole('link', { name: m.inbox_notice_open_reply() });
     await expect(open).toHaveAttribute('href', recordedPostHref(withdrawnReplyId));
     await userEvent.click(open);
@@ -385,26 +386,30 @@ export const UnreadReturn: Story = {
     await userEvent.click(view.getByRole('button', { name: m.rwtriage_first() }));
     await expect(first).toHaveFocus();
     const details = { name: m.inbox_notice_detail_heading() };
-    await userEvent.click(first.querySelector('details[data-inbox-reason] summary')!);
-    await userEvent.click(within(first).getByRole('link', details));
+    await userEvent.click(first.querySelector('[data-inbox-reason]')!);
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await screen.findByRole('link', details));
     await view.findByRole('heading', { level: 1, name: recordedThread.thread.title });
     const back = view.getByRole('link', { name: m.inbox_notice_back() });
     back.focus();
     await userEvent.keyboard('{Enter}');
 
     await view.findByText(m.inbox_return_notice_restored());
+    const detail = await screen.findByRole('link', details);
+    await waitFor(() => expect(detail).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
     const returned = await inboxNoticeList(canvasElement);
     const rows = returned.querySelectorAll<HTMLElement>('[data-unread="true"]');
     await expect(rows).toHaveLength(2);
     await expect(rows[0]).toHaveAttribute('data-notice-id', first.dataset.noticeId);
     const origin = within(rows[0]!);
-    const detail = origin.getByRole('link', details);
-    await expect(detail).toHaveFocus();
+    const disclosure = rows[0]!.querySelector('[data-inbox-reason]');
+    await waitFor(() => expect(disclosure).toHaveFocus());
     const mark = origin.getByRole('button', { name: m.inbox_notice_mark_seen() });
     mark.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(rows[0]).toHaveAttribute('data-unread', 'false'));
-    await expect(detail).toHaveFocus();
+    await expect(disclosure).toHaveFocus();
     await userEvent.click(origin.getByRole('button', { name: m.rwtriage_next() }));
     await expect(rows[1]).toHaveFocus();
     await expect(rows[1]).toHaveAttribute('data-unread', 'true');

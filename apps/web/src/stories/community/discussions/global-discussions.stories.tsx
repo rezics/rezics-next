@@ -373,21 +373,27 @@ export const AnsweredQuestions: Story = {
     const selected = publicAcceptedAnswer(questionThread.id)!;
     const jump = canvas.getByRole('link', { name: m.board_question_answered() + ' · ' + questionThread.title });
     await expect(jump).toHaveAttribute('href', exactRevisionHref(selected, getLocale()));
-    const filter = await canvas.findByText(m.search_filters());
+    const filter = await canvas.findByRole('button', { name: (name) => name.startsWith(m.search_filters()) });
     await expect(filter).toHaveTextContent(m.board_question_answered());
     await userEvent.click(filter);
-    const status = canvas.getByRole('combobox', { name: m.board_question_filter() });
+    const panel = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.search_filters() }),
+    );
+    const status = panel.getByRole('combobox', { name: m.board_question_filter() });
     await waitFor(() => expect(status).toBeVisible());
     await expect(status).toHaveTextContent(m.board_question_answered());
-    const check = canvas.getByRole('checkbox', { name: m.board_discussion_questions_only() });
+    const check = panel.getByRole('checkbox', { name: m.board_discussion_questions_only() });
     await expect(check).toBeChecked();
     await userEvent.click(check);
     await expect(status).toHaveTextContent(m.board_question_answered());
     await chooseSelectOptionByName(status, m.board_discussion_any_status());
     await chooseSelectOptionByName(status, m.board_question_answered());
     await expect(check).not.toBeChecked();
-    await expect(canvas.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
-    await userEvent.click(filter);
+    await expect(panel.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: (name) => name.startsWith(m.search_filters()) })).toHaveFocus(),
+    );
   },
 };
 
@@ -436,11 +442,12 @@ export const FindAnswerInReplies: Story = {
     await userEvent.type(opening, replyPhrase + '{Enter}');
     await canvas.findByText(m.board_discussion_search_open_empty());
     await userEvent.click(await canvas.findByRole('button', { name: m.board_discussion_search_replies_choose() }));
-    const picker = within(await canvas.findByRole('search', { name: m.thread_search_replies() }));
+    const screen = within(story.canvasElement.ownerDocument.body);
+    const picker = within(await screen.findByRole('search', { name: m.thread_search_replies() }));
     await expect(picker.getByRole('searchbox', { name: m.gapreplysearch_field() })).toHaveValue(replyPhrase);
     const submit = picker.getByRole('button', { name: m.search_submit() });
     await userEvent.click(submit);
-    const matches = await canvas.findByRole('list', { name: m.thread_search_replies() });
+    const matches = await screen.findByRole('list', { name: m.thread_search_replies() });
     await expect(within(matches).getByText(/Which translation keeps the repeated line/)).toBeVisible();
     await expect(within(matches).getByText(/restores the pause/)).toBeVisible();
     const [context, version] = within(matches).getAllByRole('link');

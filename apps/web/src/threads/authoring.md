@@ -206,14 +206,14 @@ Only **Show in review** includes the confirmed answer and its revision. Before s
 can announce the score and explain that the review will show it even if the rating is private.
 A changed rating needs fresh consent.
 
-[Review themes](./review-theme-picker.tsx) opens above the title next to **Other ratings**. Keep the
-results in the writing flow so the publication bar leaves the choices accessible. A closed picker
-shows the chosen names. Authors can inspect and change their choices in **Edit** after publication.
+[Review themes](./review-theme-picker.tsx) and **Other ratings** share the row above the title.
+Theme search opens beside its button or in a phone sheet. The button shows the chosen names.
+Authors can inspect and change their choices in **Edit** after publication.
 The work's list shows [theme counts](../../../../docs/catalogue/community.md#review-themes).
 
 **Other ratings** offers saved answers from Global or a joined Realm. Changing the rating source keeps
-the publication destination unchanged. Open the source picker immediately after its trigger so the next
-Tab reaches the choices even with other citations in the draft.
+the publication destination unchanged. The source and question picker opens in a dialog. Dismiss it to
+return to the button or add a citation to focus its entry in the draft. Keep the editor mounted throughout.
 
 When memberships span pages, [find a joined source](../features/pages/rating-source-field.tsx)
 by address, link or ID. Confirm current membership before offering that source. Retain the

@@ -134,7 +134,9 @@ test('Back restores the row coordinate independently of its unread action', () =
 function returnNavigation() {
   type Location = { pathname: string; state: { key: string } };
   type Navigate = (value: { fromLocation: Location; toLocation: Location }) => void;
-  let navigate: Navigate = () => { throw new Error('Missing navigation observer'); };
+  let navigate: Navigate = () => {
+    throw new Error('Missing navigation observer');
+  };
   const router = {
     subscribe(_event: string, listener: Navigate) {
       navigate = listener;
@@ -156,7 +158,11 @@ test('a post retry preserves the original notification only across the same post
   ] as const) {
     const { router, go } = returnNavigation();
     armInboxReturn(router, {
-      historyKey: 'list', selection: 'unread', cursor: 'older', noticeId: 'reply', source: 'detail',
+      historyKey: 'list',
+      selection: 'unread',
+      cursor: 'older',
+      noticeId: 'reply',
+      source: 'detail',
       owner: { admitDeparture: () => true, isCurrent: () => true },
     });
     go(inbox, detail);
@@ -176,7 +182,11 @@ test('input while Back waits for the current window cancels the automatic jump',
   const there = { pathname: '/threads/item', state: { key: 'second' } };
   for (const input of ['wheel', 'pointerdown', 'keydown', 'focusin', null]) {
     armInboxReturn(router, {
-      historyKey: 'first', selection: 'all', cursor: undefined, noticeId: 'reply', rowTop: 166,
+      historyKey: 'first',
+      selection: 'all',
+      cursor: undefined,
+      noticeId: 'reply',
+      rowTop: 166,
       owner: { admitDeparture: () => true, isCurrent: () => true },
     });
     go(here, there);
@@ -1248,14 +1258,15 @@ test('a grouped Inbox notice can read, set and clear the exact conversation mute
 
     await act(async () => {
       group()!.open = true;
-      selected.querySelector<HTMLDetailsElement>('details[data-inbox-reason]')!.open = true;
-      expect(requestMute).not.toHaveBeenCalled();
-      getByRole(selected, 'button', options).click();
+      selected.querySelector<HTMLButtonElement>('[data-inbox-reason]')!.click();
     });
-    const choice = (name: string) => queryByRole(selected, 'button', { name });
+    const delivery = document.querySelector<HTMLElement>('[data-inbox-options-for="selected"]')!;
+    expect(requestMute).not.toHaveBeenCalled();
+    await act(async () => getByRole(delivery, 'button', options).click());
+    const choice = (name: string) => queryByRole(delivery, 'button', { name });
     await view.settle(() => !!choice(m.inbox_conversation_mute()));
     const action = choice(m.inbox_conversation_mute())!;
-    const status = getByText(selected, m.rwmutevisit_unmuted());
+    const status = getByText(delivery, m.rwmutevisit_unmuted());
     expect(status.getAttribute('role')).toBe('status');
     expect(action.getAttribute('aria-describedby')).toBe(status.id);
     action.focus();
@@ -1309,8 +1320,12 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
       acknowledgements.push(attempt);
     },
   );
+  const options = () =>
+    view.host.querySelector<HTMLButtonElement>('[data-notice-id="selected-mention"] [data-inbox-reason]');
   const preferenceLink = () =>
-    view.host.querySelector<HTMLAnchorElement>('[data-notice-id="selected-mention"] [data-inbox-notice-preference]');
+    document.querySelector<HTMLAnchorElement>(
+      '[data-inbox-options-for="selected-mention"] [data-inbox-notice-preference]',
+    );
   try {
     const selected = '/en/settings?notification=mention#notifications';
     expect(notificationPreferenceTarget('/en/settings?notification=moderation_decision#notifications')).toBeUndefined();
@@ -1321,10 +1336,9 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
     await view.click(m.inbox_kind_mention());
     await view.settle(() => view.host.textContent?.includes(m.inbox_selection_sparse()) === true);
     await view.click(m.inbox_next_page());
-    await view.settle(() => preferenceLink() !== null);
-    const reason = preferenceLink()!.closest<HTMLDetailsElement>('details[data-inbox-reason]')!;
-    expect(reason.open).toBe(false);
-    reason.open = true;
+    await view.settle(() => options() !== null);
+    expect(options()?.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => options()!.click());
     expect(preferenceLink()?.getAttribute('href')).toBe(selected);
     expect(preferenceLink()?.textContent).toBe(m.settings_notification_mention());
     await act(async () => {
@@ -1341,8 +1355,11 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
     );
     await act(async () => view.router.history.back());
     await view.settle(() => view.host.textContent?.includes(m.inbox_return_notice_restored()) === true);
-    expect(document.activeElement).toBe(preferenceLink());
-    expect(preferenceLink()?.closest('details')?.open).toBe(true);
+    await view.settle(() => !!preferenceLink() && document.activeElement === preferenceLink());
+    expect(options()?.getAttribute('aria-expanded')).toBe('true');
+    await act(async () =>
+      preferenceLink()!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+    );
 
     // The header must also return to this window, even though no row owns the link.
     const headerLink = () => view.host.querySelector<HTMLAnchorElement>('header a[href="/en/settings#notifications"]');
@@ -1350,7 +1367,7 @@ test('a Mention reason opens its exact preference and returns to the fresh filte
     await act(async () => headerLink()!.click());
     await view.settle(() => view.router.state.location.href === '/en/settings#notifications');
     await act(async () => view.router.history.back());
-    await view.settle(() => preferenceLink() !== null);
+    await view.settle(() => options() !== null);
     expect(document.activeElement).toBe(headerLink());
     expect(view.host.textContent).not.toContain(m.inbox_return_notice_missing());
     expect(queries.slice(reads)).toEqual([{ selection: 'all', kind: 'mention', cursor: 'mention-preferences' }]);

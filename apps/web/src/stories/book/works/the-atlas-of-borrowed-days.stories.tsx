@@ -159,12 +159,17 @@ export const IntroductionSections: Story = {
     const lastSection = getLocale().startsWith('zh') ? '最后一道折痕' : 'The last fold';
     const details = article.getByRole('button', { name: m.conversation_post_details() });
     await userEvent.click(details);
-    await expect(article.getByRole('link', { name: m.subject_review_summary_post() })).toHaveAttribute(
+    const panel = within(
+      await within(context.canvasElement.ownerDocument.body).findByRole('dialog', {
+        name: m.conversation_post_details(),
+      }),
+    );
+    await expect(panel.getByRole('link', { name: m.subject_review_summary_post() })).toHaveAttribute(
       'href',
       `/${getLocale()}/posts/${atlasIntroduction.postId}/revisions/${atlasIntroduction.revisionId}`,
     );
     await userEvent.keyboard('{Escape}');
-    await expect(details).toHaveFocus();
+    await waitFor(() => expect(details).toHaveFocus());
     const title = m.book_reader_outline();
     const outline = within(article.getByRole('navigation', { name: title }));
     await expect(outline.queryByRole('button', { name: lastSection })).toBeNull();

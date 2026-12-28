@@ -122,7 +122,11 @@ async function readingVisit({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(canvasElement.querySelectorAll('[data-history-summary]')).toHaveLength(10);
   await expect(canvasElement.querySelector('[data-history-inspector]')).toBeNull();
   await userEvent.click(canvas.getByText(m.revision_history_about()));
-  await expect(canvas.getByText(m.revision_history_loaded_help())).toBeVisible();
+  const help = within(
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.revision_history_about() }),
+  );
+  await expect(help.getByText(m.revision_history_loaded_help())).toBeVisible();
+  await userEvent.keyboard('{Escape}');
   const choose = canvas.getByLabelText(m.revision_history_choose());
   await chooseSelectOptionByName(choose, m.thread_history_version({ number: '8' }));
   await userEvent.click(canvas.getByRole('button', { name: m.revision_history_go() }));

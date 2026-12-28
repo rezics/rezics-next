@@ -27,10 +27,10 @@ export async function followAcknowledgedMention(
   await browserExpect(row).toHaveAttribute('data-unread', 'true');
   const group = row.locator('xpath=ancestor::details[@data-inbox-conversation and not(@open)]/summary');
   if (await group.count()) await group.click();
-  const options = row.locator('details[data-inbox-reason] > summary');
+  const options = row.locator('[data-inbox-reason]');
   await options.focus();
   await page.keyboard.press('Enter');
-  const details = row.getByRole('link', { name: 'Notification details', exact: true });
+  const details = page.getByRole('dialog').getByRole('link', { name: 'Notification details', exact: true });
   await browserExpect(details).toBeVisible();
   await details.focus();
   await page.keyboard.press('Enter');

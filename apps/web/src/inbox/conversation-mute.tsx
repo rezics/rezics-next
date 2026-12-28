@@ -36,12 +36,12 @@ export function ConversationMute({
 }: MuteTarget & { expanded: boolean; onToggle: () => void }) {
   const id = useId();
   return (
-    <div className={expanded ? 'w-full min-w-0 space-y-2' : 'min-w-0 max-w-full'}>
+    <div className="w-full min-w-0 space-y-2">
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        className="ui-control-sm min-h-11 px-1"
+        className="ui-control-sm min-h-11 w-full justify-between px-1"
         data-inbox-notice-mute=""
         aria-expanded={expanded}
         aria-controls={expanded ? id : undefined}
