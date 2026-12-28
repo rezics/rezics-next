@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { game, gameAddOns, gameSummary } from '../../../kernel/fixtures/game-showcase';
 import { subjectHref } from '../../../subject/subject-href';
-import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
+import { SpecialistVisit } from '../../../features/catalogue/specialist-visit';
 import { AddonProfile } from '../../../features/catalogue/addon-profile-view';
 import {
   addonProfileFixture,

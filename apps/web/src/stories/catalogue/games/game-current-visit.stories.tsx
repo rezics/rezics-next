@@ -1,6 +1,6 @@
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
+import { SpecialistVisit } from '../../../features/catalogue/specialist-visit';
 import { gameVisitSearch } from '../../../features/catalogue/game-current-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';

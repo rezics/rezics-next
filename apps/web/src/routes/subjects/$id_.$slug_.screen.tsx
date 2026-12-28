@@ -1,5 +1,5 @@
 import { specialistVisitHash } from '../../features/catalogue/correction-field-address';
-import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
+import { SpecialistVisit } from '../../features/catalogue/specialist-visit';
 import { createFileRoute, notFound, redirect, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
