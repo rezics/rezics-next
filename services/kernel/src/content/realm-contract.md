@@ -1,6 +1,6 @@
 # Present a Realm and its public assets
 
-Resolve the [current Realm](realm-community.ts) and [its media](realm-media-read.ts) separately. Keep a
+Resolve the [current Realm](community-presentation-source.ts) and [its media](realm-media-read.ts) separately. Keep a
 discovery candidate distinct from permission to read a Realm or serve its image.
 
 ## Community presentation

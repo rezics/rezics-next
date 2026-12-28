@@ -1,12 +1,12 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
-import { BOARD_RECENT_THREAD_LIMIT, type ContentBoardDependencies } from './boards.ts';
-import type { BoardOpeningCard } from './board-page.ts';
-import { contentRealmApplication } from './adapters/realm-binding.ts';
-import type { BoardRecord, ReadContext } from './model.ts';
+import { BOARD_RECENT_THREAD_LIMIT } from './contract/index.ts';
+import type { ContentBoardDependencies } from './boards.ts';
+import type { BoardOpeningCard, BoardOpeningDependencies } from './board-page.ts';
+import type { ReadContext } from './model.ts';
 import { BoardOpeningCardSchema } from './schemas.ts';
 
-export type RealmCommunityThread = Pick<
+type RealmCommunityThread = Pick<
   BoardOpeningCard,
   'thread' | 'target' | 'comments' | 'interaction' | 'actions'
 > &
@@ -17,6 +17,14 @@ export type RealmCommunityRecent = Readonly<{
   threads: readonly RealmCommunityThread[];
   complete: boolean;
 }>;
+export type RealmHomeDiscussionDependencies = ContentBoardDependencies &
+  Pick<BoardOpeningDependencies, 'realmParticipation'>;
+type DiscussionObservation = {
+  recent: RealmCommunityRecent | { state: 'unavailable' };
+  current(): Promise<boolean>;
+};
+export type RealmHomeDiscussionReader = (realmId: string, context: ReadContext) => Promise<DiscussionObservation>;
+
 const closed = { additionalProperties: false } as const;
 export function RealmCommunityRecentSchema() {
   return memoizedValue(RealmCommunityRecentSchema, () =>
@@ -42,13 +50,4 @@ export function RealmCommunityRecentSchema() {
       closed,
     ),
   );
-}
-
-/** Native compatibility entry; the installed application owns orchestration. */
-export function observeRealmCommunity(
-  deps: ContentBoardDependencies,
-  boards: readonly BoardRecord[],
-  context: ReadContext,
-) {
-  return contentRealmApplication().community.observe(deps, boards, context);
 }

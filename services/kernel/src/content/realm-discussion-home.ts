@@ -10,28 +10,16 @@ import {
   readReplyClosures,
   withViewerReactions,
 } from './reads.ts';
-import {
-  boardParticipationAdvice,
-  boardThreadActions,
-  readBoardInteractionProjection,
-  type BoardOpeningDependencies,
-} from './board-page.ts';
-
+import { boardParticipationAdvice, boardThreadActions, readBoardInteractionProjection } from './board-page.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
-import type { ReadContext } from './model.ts';
-import { observeRealmCommunity, type RealmCommunityRecent } from './realm-community.ts';
-import type { ContentBoardDependencies } from './boards.ts';
-
-type DiscussionObservation = {
-  recent: RealmCommunityRecent | { state: 'unavailable' };
-  current(): Promise<boolean>;
-};
+import { contentRealmApplication } from './adapters/realm-binding.ts';
+import type { RealmHomeDiscussionDependencies, RealmHomeDiscussionReader } from './realm-community.ts';
 
 /** Realm Home observes only its discussion publication place. */
 export function createRealmHomeDiscussionObservationReader(
-  deps: ContentBoardDependencies & Pick<BoardOpeningDependencies, 'realmParticipation'>,
-) {
-  return async (realmId: string, context: ReadContext): Promise<DiscussionObservation> => {
+  deps: RealmHomeDiscussionDependencies,
+): RealmHomeDiscussionReader {
+  return async (realmId, context) => {
     const resolve = () => readPublicationPolicy(deps.pool, { placeId: realmId, kind: 'discussion' }, context.deadline);
     const policy = await resolve();
     if (!policy) return { recent: { state: 'unavailable' }, current: async () => !(await resolve()) };
@@ -39,7 +27,7 @@ export function createRealmHomeDiscussionObservationReader(
     const record = observation.records[0];
     if (!record) throw new AccessUnavailableError('contention');
     const admitted = record.value?.realmId === realmId ? [record.value] : [];
-    const community = await observeRealmCommunity(deps, admitted, context);
+    const community = await contentRealmApplication().community.observe(deps, admitted, context);
     const actionSelections = admitted.flatMap((board) => {
       const recent = community.recent.get(board.id);
       return recent?.threads.length ? [{ board, threadIds: recent.threads.map(({ thread }) => thread.id) }] : [];
