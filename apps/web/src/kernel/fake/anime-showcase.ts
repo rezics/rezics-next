@@ -965,7 +965,16 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/progressSessions',
     story: ({ request }) => {
-      const id = new URL(request.url).searchParams.get('subjectId') ?? undefined;
+      const query = new URL(request.url).searchParams;
+      const id = query.get('subjectId') ?? undefined;
+      if (scenario === 'episode-file' && !id && !query.has('cursor') && !query.has('state')) {
+        if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+        return {
+          status: 200,
+          progressSessions: [animeProgressSession(animeSeasons[0]!.id, language(request))],
+          next: null,
+        };
+      }
       if (!isAnimeShowcase(id)) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
       return {
