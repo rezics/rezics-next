@@ -1,3 +1,10 @@
+import {
+  memoViewSet,
+  readMemoViews,
+  replaceMemoViews,
+  type MemoViewsRead,
+  type MemoViewsWrite,
+} from './memo-views-data';
 import { admitBodyPage, validBodyQuery, type BodyRead } from './body-read';
 import { admitTitlePage, type TitleRead } from './title-read';
 import { memoChange, memoQuery, readMemo, writeMemo, type MemoResult, type MemoOutcome } from './memo';
@@ -1588,6 +1595,35 @@ export const writeKnowledgeTableVisit = createServerFn({ method: 'POST', strict:
     if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
     try {
       return await writeAccountTable(kernelClient(undefined, identity.authorization), identity.viewer, data.change);
+    } catch {
+      return { state: 'uncertain' };
+    }
+  });
+
+export const readMemoViewsVisit = createServerFn({ method: 'POST', strict: false })
+  .validator(expectedSession)
+  .handler(async ({ data }): Promise<MemoViewsRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = currentFor(data, await currentIdentity());
+    if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
+    try {
+      return await readMemoViews(kernelClient(undefined, identity.authorization), identity.viewer);
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const replaceMemoViewsVisit = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown) => {
+    if (!record(value) || !record(value.binding)) throw new Error('Invalid memo view command');
+    return { binding: commandBinding(value.binding), set: memoViewSet(value.expectedVersionId, value.views) };
+  })
+  .handler(async ({ data }): Promise<MemoViewsWrite> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const identity = await commandIdentity(data.binding);
+    if ('state' in identity) return { state: identity.state === 'unavailable' ? 'unavailable' : 'retired' };
+    try {
+      return await replaceMemoViews(kernelClient(undefined, identity.authorization), data.binding, data.set);
     } catch {
       return { state: 'uncertain' };
     }

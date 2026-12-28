@@ -83,6 +83,24 @@ omitted. Twenty trashed sources can fill the first page. Continue with `next` ev
 page. Only null ends the walk. Restart to pick up additions and restorations above the cursor.
 Incoming references and endpoint visibility can change without advancing the focal version.
 
+### Reopen a saved memo view
+
+[Saved views](memos/views.ts) belong to the same direct personal account as private memos.
+GET `/v1/accounts/{accountId}/knowledge/memo-views` reads a single ordered set. Before the first
+save it returns `{versionId: null, views: []}`. PUT sends `{expectedVersionId, views}` with an
+idempotency key. Only the first writer can use a null basis. Removing the last view keeps a new
+version so an older device cannot recreate the set. Retry an uncertain write with its original
+key and payload. On 412 reload the set before choosing whether to replace it.
+
+Each of at most 24 views has a distinct UUID, a name of 1–64 characters and nonempty `filters`.
+Names use the same normalization and case-insensitive comparison as labels. Keep only literal
+`q`, exact `tag`, optional distinct `alsoTag` with `tag`, `order`, `pinned`, `tasks` and absolute
+UTC `from` and `until` instants. Opening a view starts a fresh active search. Apply `alsoTag` to
+admitted summaries in the reader. No search cursor, results or link proof travels with a view.
+
+The receipt carries only the new version ID. The owner-associated event has an empty payload.
+[Account erasure](knowledge-account-erasure.ts) deletes the set in one keyed operation.
+
 ### Organize and find a private memo
 
 Create and revise accept `pinned` and `tags`. The default is unpinned with no tags. A supplied array replaces
