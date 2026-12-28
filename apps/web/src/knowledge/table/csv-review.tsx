@@ -146,12 +146,6 @@ export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, u
                     const error = errors.get(column);
                     const value = draft.cells[column]!;
                     const original = file.rows[index]![column]!;
-                    function correct(next: string) {
-                      const cells = draft.cells.slice();
-                      cells[column] = next;
-                      setEditing(index);
-                      update(index, { ...draft, cells });
-                    }
                     const output =
                       target === 'status'
                         ? copy[row.status]
@@ -162,40 +156,20 @@ export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, u
                             : row.answers?.[target];
                     if (edit || error)
                       return (
-                        <div key={column} data-cell className="grid content-start gap-1">
-                          <label className="grid gap-1">
-                            <span>
-                              {label} · CSV {column + 1}
-                            </span>
-                            <Textarea
-                              className="min-h-12 max-h-44 scroll-my-24"
-                              dir="auto"
-                              autoComplete="off"
-                              spellCheck={false}
-                              value={value}
-                              maxLength={cellLimit}
-                              aria-invalid={!!error}
-                              onChange={(event) => correct(event.target.value)}
-                            />
-                            {error && <span className="text-destructive">{error}</span>}
-                          </label>
-                          {value !== original && (
-                            <div className="text-muted-foreground">
-                              <Button
-                                variant="ghost"
-                                className={knowledgeControl}
-                                onClick={(event) => {
-                                  event.currentTarget.closest('[data-cell]')?.querySelector('textarea')?.focus();
-                                  correct(original);
-                                }}
-                              >
-                                {m.editor_undo()}
-                              </Button>
-                              {m.catalogue_file_inspection_original_value()} ·{' '}
-                              <bdi className="whitespace-pre-wrap">{original || '—'}</bdi>
-                            </div>
-                          )}
-                        </div>
+                        <CsvCellEditor
+                          key={column}
+                          column={column}
+                          label={label}
+                          value={value}
+                          original={original}
+                          error={error}
+                          correct={(next) => {
+                            const cells = draft.cells.slice();
+                            cells[column] = next;
+                            setEditing(index);
+                            update(index, { ...draft, cells });
+                          }}
+                        />
                       );
                     if (target === 'title') return null;
                     return (
@@ -231,5 +205,57 @@ export function CsvReview({ table, copy, mapping, file, drafts, page, setPage, u
         />
       )}
     </>
+  );
+}
+
+export function CsvCellEditor({
+  column,
+  label,
+  value,
+  original,
+  error,
+  correct,
+}: {
+  column: number;
+  label: string;
+  value: string;
+  original: string;
+  error: string | undefined;
+  correct: (value: string) => void;
+}) {
+  return (
+    <div data-cell className="grid content-start gap-1">
+      <label className="grid gap-1">
+        <span>
+          {label} · CSV {column + 1}
+        </span>
+        <Textarea
+          className="min-h-12 max-h-44 scroll-my-24"
+          dir="auto"
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          maxLength={cellLimit}
+          aria-invalid={!!error}
+          onChange={(event) => correct(event.target.value)}
+        />
+        {error && <span className="text-destructive">{error}</span>}
+      </label>
+      {value !== original && (
+        <div className="text-muted-foreground">
+          <Button
+            variant="ghost"
+            className={knowledgeControl}
+            onClick={(event) => {
+              event.currentTarget.closest('[data-cell]')?.querySelector('textarea')?.focus();
+              correct(original);
+            }}
+          >
+            {m.editor_undo()}
+          </Button>
+          {m.catalogue_file_inspection_original_value()} · <bdi className="whitespace-pre-wrap">{original || '—'}</bdi>
+        </div>
+      )}
+    </div>
   );
 }

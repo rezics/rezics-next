@@ -135,7 +135,10 @@ function TableVisit({ copy }: { copy: TableCopy }) {
     setPanel(undefined);
   }
   function commit(next: ResearchTable, current: View, message: string) {
-    setChange({ before: table, previous: view, message });
+    if (panel?.kind === 'csv') {
+      setChange({ before: table, previous: view, message, resume: { page, selected } });
+      setSelected(new Set());
+    } else setChange({ before: table, previous: view, message });
     setTable(next);
     filter(current);
     setPanel(undefined);
@@ -211,11 +214,11 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           <PageHeading>{copy.name}</PageHeading>
           {!editing && !panel && (
             <div
-              className={`flex min-w-0 flex-wrap gap-2 @max-md:[&_button]:px-2 @max-md:[&_svg]:hidden ${started && !full ? '@max-md:grid @max-md:basis-full @max-md:grid-cols-2' : ''}`}
+              className={`flex min-w-0 flex-wrap gap-2 @max-md:[&_button]:px-2 @max-md:[&_svg]:hidden ${started ? '@max-md:grid @max-md:basis-full @max-md:grid-cols-2' : ''}`}
             >
               <TableFiles
                 exportCsv={() => setPanel({ kind: 'export' })}
-                csv={full ? undefined : () => setPanel({ kind: 'csv' })}
+                csv={() => setPanel({ kind: 'csv' })}
                 copy={copy}
                 table={table}
                 dirty={dirty}
@@ -271,6 +274,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           table={table}
           copy={copy}
           cancel={closePanel}
+          reconcile={(next, message) => commit(next, defaultView, message)}
           append={(next, count) => commit(next, defaultView, `${csvCopy[getLocale()].action} · ${count}`)}
         />
       ) : panel?.kind === 'property' ? (
