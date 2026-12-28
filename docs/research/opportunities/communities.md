@@ -614,3 +614,60 @@ leave **Differences only** off. Open the word and expand **Ranked in**.
 Would the facilitator ask who signs off? Keep [free Wevox](https://note.wevox.io/n/n851372d77da2)
 if the live conversation already does that. A private reason cannot be inferred
 from a position.
+
+## Check the music before the next engagement
+
+### Find a part missing from a return sheet
+
+**Direct.** The [Patuxent Jazz Band librarian](https://www.columbiabands.org/uploads/4/0/1/8/40183415/cbi_operating_procedures_final_02242025.pdf#page=29)
+numbers music and checks for missing originals. On rented music
+[Millennial Music Publishing](https://millennialmusicpublishing.com/orchestral-rental-agreement/)
+lists $75 per missing part for large symphonic works and $15 otherwise.
+[Import expected copies](../../knowledge/research-table.md#bring-in-a-spreadsheet)
+into a Research table with the set in Source and the copy code in a text
+property. Save the file. [Compare a later return](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+using both keys. Try 13 rows. Repeat A/T1 in place of B/T1, then reverse
+the swap on the second occasion. Check repeated and absent keys together.
+Look in the folders before contacting anyone. Keep a two-column lookup
+if the librarian catches both as quickly. Use at most 200 copies.
+
+### Catch an untimed duet before printing the programme
+
+**Direct.** [MTAC Hollywood](https://mtachollywood.org/guidelines-for-program-chairs/)
+asks chairs to combine applications and allow for transitions in about
+45–50 minutes. Use one Research table row per performance. A duet takes
+one row. Add Programme as a choice and Seconds as a count including
+changeover. In [Totals](../../knowledge/research-table.md#reconcile-totals)
+summarize Seconds by Programme. Open **Blank** to find missing durations.
+Zero counts as known. Twelve four-minute slots total 48 minutes. Add the
+three minutes for the duet on row 13 to reach 51. Save and reopen before
+printing. Try another festival. Keep the chair's sheet or a
+[recital calculator](https://www.cmuse.org/recital-program-length-calculator/)
+if it catches both overruns as quickly.
+
+### Give a substitute the right key and ending
+
+**Combine.** [A bassist](https://thepluckstudio.substack.com/p/how-to-quickly-prepare-for-the-gig)
+describes revising charts after a key change. A leader writing original
+cues in Markdown can try [Proof in Local Editor](../../products/applications/local-editor.md#make-a-chapter-proof)
+on an eligible private desktop build. Give each version a separate
+heading. Find repeated titles by parent. Put the gig date and key inside
+each selection because parent names can disappear. Check the last lines
+for private notes. Save the proof and verify it before sharing.
+Change only Saturday's ending and key. Can a substitute identify both
+versions? Stop on a wrong cue or exposed fee. Keep
+[BandHelper](https://www.bandhelper.com/tutorials/building_set_lists.html)
+if set order changes often. Proof follows source order.
+
+### Find the last part that needs an errata check
+
+**Combine.** [A conductor](https://www.james-ross.com/score-errors.html)
+asks contributors for the edition. [Whirlwind's publisher](https://whirlwind.manhattanbeachmusic.com/html/errata.html)
+distinguishes first and second printings. In a private
+[Notes checklist](../../products/personal/knowledge.md#finish-a-checklist)
+put printing, instrument and copy code on the parent task and bars 40–41
+on a child. Inspect two first-printing alto sax parts and save one
+completed check. Before the next rehearsal replace that copy with a corrected
+reprint. In **Review tasks** find the remaining open line even if its parent
+was checked. Verify the copy on paper. Stop if the librarian picks the wrong
+printing. Keep the publisher's sheet if one replacement settles the issue.

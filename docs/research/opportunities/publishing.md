@@ -268,3 +268,65 @@ Count Unicode code points here. Some emoji add several. Keep the provider's
 specified counter for the final figure. [Google Docs](https://support.google.com/docs/answer/39003?hl=en)
 also counts selections. Skip the estimate if the provider already receives
 a clean copy and checking twice saves no revision.
+
+## Before sending another proof
+
+### Check a shared rule in both books
+
+**Combine.** [Onyx Path](https://theonyxpath.com/its-in-the-cards-monday-meeting-notes/)
+describes corrections that failed to reach finished files. Changing a
+[DriveThruRPG print file](https://help.drivethrupartners.com/hc/en-us/articles/12780799946647-Publishing-Partner-Conduct-Guidelines)
+can pause sales of that format and require another proof. In a private
+[Research table](../../knowledge/research-table.md#keep-a-working-table)
+use 13 shared rulings. Put a page in text fields A1 and B1 only after
+checking the respective PDFs. For round two add A2 and B2. Restore the
+old wording of rule 13 in book B only. Leave B2 blank. Filter both new
+fields by **Missing** and choose [Any missing](../../knowledge/research-table.md#find-incomplete-sources).
+**All missing** hides that failure. Keep assigned checks or
+[InDesign comments](https://helpx.adobe.com/indesign/desktop/collaborate-and-review/share-and-collaborate/import-pdf-comments.html)
+if they catch it as quickly.
+
+### Catch a duplicate comic page under the right filename
+
+**Direct.** [Toranoana](https://help.toranoana.jp/3338/) lists repeated
+pages among reasons to suspend sales and shipping.
+[Orange Koubou](https://www.orangekoubou.com/order/check_draft.php) asks
+for all the pages again on a reprint. In a disposable set of 24 TIFFs,
+put a copy of 07 under 19's correct name. With Bun and the checkout
+[index only this folder](../../../packages/distribution/LOCAL.md#index-and-refresh)
+into a fresh index outside it. [Find both entries](../../../packages/distribution/LOCAL.md#find-local-copies)
+with `find --library "$INDEX" --duplicates`. Check which page is wrong.
+Restore it and refresh. Try the wrong drawing with a changed page number
+next time. Different bytes escape detection. Keep visual proofing and
+[dupeGuru](https://dupeguru.voltaicideas.net/help/en/scan.html)
+if its content scan is as quick.
+
+### Omit just one of two identical names from a thank-you page
+
+**Combine.** [Rolling Coast](https://www.backerkit.com/c/projects/manadawn-tabletop-games/rolling-coast-a-mausritter-adventure-collection/updates/34105)
+asked backers to check their exported names and request changes or removals.
+[BackerKit](https://help.backerkit.com/article/654-how-do-i-let-backers-personalize-their-items)
+already supports preferred names and opting out. Try 14 fictional credits
+including two identical names. Use an order code in Source, a name in Title
+and a Print or Omit choice. For the next proof
+[match the CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by code. Correct one spelling and set the other to Omit. A blank or absent
+entry leaves the old name intact. Filter to Print and
+[export Current results](../../knowledge/research-table.md#send-selected-columns)
+with Title alone. Verify all 13 credits on the proof. Stop on any disclosure
+or if the original export is as easy to reconcile.
+
+### Catch a seventh chapbook poem in a collection
+
+**Direct.** [Terrapin Books](https://www.terrapinbooks.com/guidelines-manuscript-submission.html)
+lists a $25 reading fee and a six-poem limit across previous chapbooks
+combined. [A poet](https://www.chollaneedles.com/2019/03/tobi-alfier-organization.html)
+records publication details alongside each accepted poem. In a
+[Research table](../../knowledge/research-table.md#ask-a-question-about-each-source)
+keep one row per poem with the current title, book titles in Source and
+former titles in Finding. Add a Yes or No choice for previous chapbook
+publication. In [Totals](../../knowledge/research-table.md#reconcile-totals)
+start with six Yes answers. Investigate blanks separately. Replace a new
+poem with a retitled one from a second chapbook. Open the seven records
+and verify them against the books. Keep [Poetry Marketplace](https://poetrymarketplace.com/help/poets/your-desk/manuscript-and-acknowledgments)
+if it catches the seventh as quickly.

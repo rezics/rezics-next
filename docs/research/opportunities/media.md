@@ -655,3 +655,47 @@ the game appears only in the first view. Check later pages. Verify expansion
 rights at the store separately. Repeat after changing machines. Keep
 [DuplicateHider](https://github.com/felixkmh/DuplicateHider) if it already
 shows the right copy before checkout.
+
+## Before a demo or a store update
+
+### Decide which fixes to announce after a retest
+
+**Combine.** [Studio Élan](https://vnstudioelan.itch.io/upwards-rain/devlog/982700/101-onwards-rain-patch-notes)
+separates text box fixes from unresolved audio problems. A [studio hiring testers](https://itch.io/t/6794415/paid-4-6hr-usd-qa-tester-playtester-anime-raising-sim-vn-part-time-long-term)
+asks about regression work. In a Research table for build B keep each public
+title, issue ID in Source and build and result as text. Start with blank
+results. [Match the return](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by ID and build. Skip incoming titles. Try a blank result, two conflicting
+rows and a pass from build A. Leave all three issues open. Check evidence
+outside the table. [Export only confirmed fix titles](../../knowledge/research-table.md#send-selected-columns)
+to the editor. Recheck after a new delivery. Stop on any false claim,
+spoiler or extra work over [the usual rerun](https://support.testrail.com/hc/en-us/articles/16081372340628-Rerunning-test-cases).
+
+### Keep the ending artwork out of a game demo
+
+**Direct.** [A studio](https://itch.io/post/10283062) removed an unintended
+chapter from a build. [A Japanese developer](https://note.com/rakushi/n/n39b862844472)
+hired help with Steam submission. For a loose-file delivery
+[index two folders](../../../packages/distribution/LOCAL.md#index-and-refresh)
+as `full` and `demo` with the local Bun tools. Keep the index outside both.
+[Pin the withheld PNGs](../../../packages/distribution/LOCAL.md#track-project-usage)
+and track them as project `later`. Run
+`find --library "$INDEX" --source demo --used-by later`. A renamed copy matches.
+A different file with the original name stays out. Remove the copy from staging,
+refresh the demo and repeat. Check skipped files. Archives and altered images
+need another method. Use [Ren'Py exclusions](https://www.renpy.org/doc/html/build.html)
+when paths suffice. This check cannot establish what players can reach.
+
+### Decide which translated store claims need another review
+
+**Combine.** [Celestial Crowns](https://harlevin.itch.io/celestial-crowns/devlog/552069/june-27-update)
+announced partial voice acting. [A developer](https://www.reddit.com/r/gamedev/comments/t3bbs4/steam_store_page_translation_question/)
+paid for store translations even for a largely textless game. For a small
+commission [pin one passage](../../knowledge/research-table.md#check-the-source-of-a-finding)
+of a saved private brief to each Research table record. Match returns by
+phrase ID and locale. Change full voicing to partial in the brief. Keep
+playtime unchanged in another paragraph. [Review sources](../../knowledge/research-table.md#review-sources-across-records)
+across both languages. A newer document can affect both citations.
+Identify just the two voice claims for the next commission. Recheck
+after a second revision. Keep [Crowdin](https://support.crowdin.com/file-management/)
+if it already handles the changes. Approval and store edits stay with the team.

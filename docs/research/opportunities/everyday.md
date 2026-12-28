@@ -271,3 +271,48 @@ and sort. Leave that cancelled row checked. [Send only the code and names](../..
 from **Current results**. Checked rows can include hidden shots.
 Keep the [free builder](https://www.sdubmedia.com/wedding-family-photo-list-builder/)
 if it is as quick. Stop if a private note escapes or a required group is missed.
+
+## Reuse the drawing next weekend
+
+### Match a model railway turnout to its lead under the board
+
+**Direct.** [A modeller](https://85a.uk/templot/archive/topics/topic_2547.php#p22470)
+labels servo leads and marks printed track plans. [MobaVer](https://www.modellbahn-verwaltung.ch/funktionen/infopad-anlagendokumentation.html)
+already documents connections. In the development version of
+[Worlds](../../products/knowledge/atlas.md#create-a-world), have a manager add
+two published Post maps to one atlas, a track plan and an underside photo.
+[Share progress between markers](../../../apps/web/src/atlas/studio.md#organize-the-journey)
+for one turnout and its lead. Publish to the Realm. With access to both
+Posts mark the turnout **Visited** on the release. Next weekend open the
+same private playthrough. Find the checked lead among four, including one
+with the same number on another board. Stop on any wrong match or if
+paper labels work as well. A second technician cannot see the check.
+
+### Check that a sewing pattern correction reached the right file
+
+**Combine.** [Closet Core](https://closetcorepatterns.com/pages/errata)
+reports a placket length change that missed the Letter/A4 download.
+Before the next release [name each approved PDF](../../../packages/distribution/INTAKE.md#inspect-a-release)
+in local intake with `--file`. Keep the private report. Use
+[`capture --local`](../../../packages/distribution/PROJECT.md#capture-a-selection)
+for the approved and proposed files with matching relative paths.
+[Compare the projects](../../../packages/distribution/PROJECT.md#compare-an-update-or-revisit-an-older-selection).
+On the first round keep one old file, then swap two variants in the
+second round. Inspect the drawings yourself. The same bytes can preserve
+an error. Prefer [FreeFileSync](https://freefilesync.org/manual.php?topic=comparison-settings)
+if content comparison suffices. Use the explicit file list. The local
+library scanner skips PDFs.
+
+### Explain one picture without revealing the next clue
+
+**Direct.** [SCRAP](https://scrapshuppan.com/books/inp_yb/) lets puzzle
+solvers [check a picture's name](https://scrapshuppan.com/illustration_puzzle/yhint/more_01/)
+separately from a solution hint. With posting and upload access, use an
+original drawing on a [Post map](../../products/community/boards.md#map-a-scene).
+Put each of two names in a marker note on a separate numbered spoiler layer.
+Reveal one and copy its [marker link](../../../apps/web/src/threads/subject-boards/maps.md#reading).
+Move the pictures in a new revision. Next week have solvers with access open
+the old link and look up one name without seeing the other. Stop on an
+unwanted reveal or if [H5P](https://h5p.org/image-hotspots) works as well.
+Use at most 20 layers. Anyone able to read the map can inspect the underlying
+data.

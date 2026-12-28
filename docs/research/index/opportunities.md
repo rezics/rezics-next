@@ -40,6 +40,7 @@ could serve one group, [compare reasons to switch](switching.md).
 | Who comes back | Where to start and what survives |
 | --- | --- |
 | Serial author | In Studio, [correct a published chapter](../opportunities/creation.md#correct-one-live-chapter-while-the-next-one-waits) with the next one private, [keep an alternative scene](../opportunities/creation.md#keep-an-alternative-scene-without-changing-the-book) and [check an earlier promise](../opportunities/creation.md#check-a-promise-the-protagonist-made-earlier) against a saved draft. |
+| Writer moving a scene break | [Check the episode on both sides](../opportunities/creation.md#move-a-cliffhanger-without-leaving-a-short-episode) before revising. |
 | Copy editor | [Keep name exceptions across volumes](../opportunities/creation.md#catch-a-changed-name-across-volumes) in a terms sheet. In Local Editor, [move a scene with its children](../opportunities/creation.md#rearrange-a-local-manuscript-without-losing-subscenes) in one Markdown file. |
 | Indie publisher | [Reconcile beta readers](../opportunities/creation.md#reconcile-feedback-from-several-beta-readers) by version and paragraph. Use a Studio selection to [proof only changed chapters](../opportunities/creation.md#proof-just-the-chapters-that-changed). |
 | Author seeking readers | [Send a public opening before listing](../opportunities/creation.md#offer-a-sample-before-listing-a-book) or [feature the right reading order](../opportunities/creation.md#make-a-byline-lead-to-the-right-reading-order) on a pen name's profile. |
@@ -50,6 +51,8 @@ could serve one group, [compare reasons to switch](switching.md).
 | Novelist or production editor | In Studio, [adjust the drafting font on one phone](../opportunities/creation.md#change-the-drafting-font-without-restyling-the-book) or [locate a skipped heading level](../opportunities/creation.md#fix-a-skipped-heading-in-the-next-chapter) in a collapsed section. |
 | Serial editor | In Studio, [accept two corrections and keep the dialect](../opportunities/creation.md#apply-only-the-proofreaders-intended-corrections) or [hide a whole serial during judging](../opportunities/creation.md#hide-a-serial-while-a-competition-is-judging). Test an old link as a guest. |
 | Fiction writer | [Recover a cut scene without losing a newer ending](../opportunities/creation.md#recover-a-cut-scene-and-keep-a-newer-ending) from version history. |
+| Contest entrant | [Check a title and story separately](../opportunities/creation.md#check-a-short-story-and-its-title-separately). |
+| Club magazine contributor | [Recheck each caption](../opportunities/creation.md#fit-each-part-of-a-club-magazine-feature) before page layout. |
 | Author changing desks | [Carry one unsaved revision](../opportunities/creation.md#leave-the-office-with-an-unsaved-revision) home without replacing a newer chapter. |
 | Essayist | [Withdraw permission for one anthology](../opportunities/creation.md#withdraw-a-contribution-from-one-anthology) while keeping the same version in a second Book. |
 
@@ -64,9 +67,12 @@ could serve one group, [compare reasons to switch](switching.md).
 | Accessibility editor or novelist | [Reconcile corrected image descriptions](../opportunities/publishing.md#deliver-corrected-image-descriptions-in-a-press-template) before preparing a Word file by hand. In Studio, [keep the intended reading with a Japanese name](../opportunities/publishing.md#keep-a-japanese-name-and-its-intended-reading-together). |
 | Producer or designer | Use short local clips to [compare a narrator's retake](../opportunities/publishing.md#check-a-narrators-retake-against-the-original-line) or a tiled preview to [spot the seam in patterned endpapers](../opportunities/publishing.md#find-the-hairline-gap-in-patterned-endpapers). |
 | Print or digital production contractor | From a local inventory, [flag oversized stickers](../opportunities/publishing.md#catch-oversized-stickers-before-handing-over-a-set) or [find the approved TIFF again](../opportunities/publishing.md#recover-the-approved-tiff-after-a-drive-move) after moving a project. |
+| Reprint editor | [Check a rule shared by two books](../opportunities/publishing.md#check-a-shared-rule-in-both-books) or [look for identical pages under different filenames](../opportunities/publishing.md#catch-a-duplicate-comic-page-under-the-right-filename). |
+| Crowdfunded press | [Omit the right credit](../opportunities/publishing.md#omit-just-one-of-two-identical-names-from-a-thank-you-page) when names coincide. |
 | Press coordinator | In Notes, [revisit promises of publication copies](../opportunities/publishing.md#remember-which-museum-still-needs-a-publication-copy) as print and online editions appear. |
 | Text editor or proofreader | In a table, [protect added punctuation after correcting the base text](../opportunities/publishing.md#keep-editorial-punctuation-when-the-base-text-changes). In Studio, [check a right-hand opening after withholding a chapter](../opportunities/publishing.md#start-a-proof-on-the-right-after-withholding-a-chapter). |
 | Anthology editor | Save two Studio export selections to [compare reading orders](../opportunities/publishing.md#compare-two-reading-orders-without-changing-the-manuscript) after a middle chapter changes. |
+| Poet | [Check a limit across previous chapbooks](../opportunities/publishing.md#catch-a-seventh-chapbook-poem-in-a-collection) before submitting. |
 | Artist at a convention | [Reconcile two sizes of the same print](../opportunities/publishing.md#decide-which-print-size-to-bring-back) before restocking. |
 | Sticker designer | [Trace the first mark in a clear border](../opportunities/publishing.md#find-the-point-that-changes-a-transparent-border) on two PNGs. |
 
@@ -123,6 +129,9 @@ could serve one group, [compare reasons to switch](switching.md).
 | Theatre or game team | Publish [optional spoilers on a second guide page](../opportunities/communities.md#make-theatre-spoilers-an-optional-second-page) or [revise a volunteer recruitment template](../opportunities/communities.md#recruit-the-next-volunteer-for-a-game-project) without changing last year's post. |
 | Stage manager | [Check prop positions](../opportunities/communities.md#reset-a-prop-table-between-performances) separately before each show. |
 | Choir director | [Try a change of neighbours](../opportunities/communities.md#test-a-different-neighbour-on-the-risers) before committing to new positions. |
+| Music librarian | [Reconcile a returned set of parts](../opportunities/communities.md#find-a-part-missing-from-a-return-sheet) and [check the right printing against an errata sheet](../opportunities/communities.md#find-the-last-part-that-needs-an-errata-check). |
+| Recital organizer | [Catch a missing duration](../opportunities/communities.md#catch-an-untimed-duet-before-printing-the-programme) before confirming the running time. |
+| Bandleader | [Prepare a substitute’s cues](../opportunities/communities.md#give-a-substitute-the-right-key-and-ending) from the right show. |
 | Program coordinator | With individual access to Messages, [check which speaker confirmed the time](../opportunities/communities.md#check-who-confirmed-a-reading-slot). |
 
 ## Organizations and integrations
@@ -134,6 +143,8 @@ could serve one group, [compare reasons to switch](switching.md).
 | Directory maintainer or student society | [Keep both names of a renamed plugin](../opportunities/operations.md#keep-both-names-for-a-renamed-plugin) in an eligible namespace or [hand a sign-in client to the next committee](../opportunities/operations.md#hand-over-a-student-societys-sign-in-client) through its organization. |
 | Integration operator | [Inspect one operation after an upgrade](../opportunities/operations.md#ask-an-agent-for-one-operation-after-an-upgrade) or [review changed declarations in a script](../opportunities/operations.md#review-what-a-club-script-now-requests) before recommending it. |
 | Archive volunteers | [Resolve missing band identifiers](../opportunities/operations.md#resolve-missing-band-links-in-a-discography) or [send a dated source change to an editor](../opportunities/operations.md#flag-a-source-change-for-the-next-editor) without treating it as a verified correction. |
+| Local historian | In Worlds, [follow a station through a name swap](../opportunities/operations.md#follow-a-station-when-its-name-moves-to-another-stop) or [bound a street photograph by two buildings](../opportunities/operations.md#test-a-street-photographs-date-against-two-buildings). |
+| Mapping volunteer | [Tell apart two routes on a sign](../opportunities/operations.md#match-two-distances-on-one-sign-to-the-right-trails). Keep evidence outside an alias list to [distinguish a current name from a historical one](../opportunities/operations.md#distinguish-a-living-place-name-from-a-former-one). |
 | Transcriber | [Examine a stroke under a seal](../opportunities/operations.md#read-a-pen-stroke-under-a-red-seal) with a second reader. |
 | Research archivist | [Update selected labels](../opportunities/operations.md#update-a-catalogue-term-without-rewriting-a-quotation) without rewriting source quotations. |
 | Museum registrar | For a small register, [find two objects marked with the same number](../opportunities/operations.md#find-two-objects-assigned-the-same-number) across departments. Keep both records. |
@@ -170,6 +181,7 @@ and [Overlay](../../products/applications/overlay.md) have separate device requi
 | Model maker | [Compare scale before asking for a print quote](../opportunities/media.md#check-the-scale-of-a-miniature-before-asking-for-a-quote). |
 | Character artist | [Check a dozen files](../opportunities/media.md#match-a-character-art-delivery-to-the-promised-expressions) against the agreed list of expressions. |
 | Game dialogue tester | [Check an old icon number](../opportunities/media.md#check-an-old-dialogue-icon-after-extending-a-sheet) after inserting a row. |
+| Indie release producer | [Keep stale test results out of patch notes](../opportunities/media.md#decide-which-fixes-to-announce-after-a-retest), [look for withheld artwork in a demo](../opportunities/media.md#keep-the-ending-artwork-out-of-a-game-demo) or [find the store translations affected by a change](../opportunities/media.md#decide-which-translated-store-claims-need-another-review). |
 | Subscriber | Use private labels to [distinguish monthly claims from a rotating catalogue](../opportunities/media.md#remember-how-a-subscription-game-reached-the-shelf). Verify current access separately. |
 | Music fan | Use citations to [identify a song in a particular cut](../opportunities/media.md#check-which-song-opened-a-particular-cut) or [check the singers on just one track](../opportunities/media.md#verify-who-sang-on-a-track-from-a-group-album). |
 | Listener weighing a second pressing | On the Album, [check a bonus track and a same-title recording](../opportunities/media.md#check-whether-one-bonus-track-warrants-another-pressing) across both lists. |
@@ -181,6 +193,9 @@ and [Overlay](../../products/applications/overlay.md) have separate device requi
 | --- | --- |
 | Family cook | On a Recipe, [compare versions at equal servings](../opportunities/everyday.md#compare-two-versions-of-a-family-recipe), [shop for several dishes](../opportunities/everyday.md#shop-once-for-several-meals), [reconcile two shopping files](../opportunities/everyday.md#reconcile-shopping-done-by-two-people) or [resume a method after a break](../opportunities/everyday.md#continue-a-method-after-an-interruption). |
 | Tea enthusiast or knitter | Use blank memo questions to [repeat a tasting](../opportunities/everyday.md#repeat-a-tea-tasting) or [recover a sleeve modification](../opportunities/everyday.md#keep-the-change-that-made-the-second-sleeve-fit). |
+| Model railway club member | [Find the same turnout on two drawings](../opportunities/everyday.md#match-a-model-railway-turnout-to-its-lead-under-the-board). |
+| Sewing pattern designer | [Check three paper sizes](../opportunities/everyday.md#check-that-a-sewing-pattern-correction-reached-the-right-file) after a correction. |
+| Puzzle setter | [Explain one picture](../opportunities/everyday.md#explain-one-picture-without-revealing-the-next-clue) while leaving the next clue covered. |
 | Gardener or field volunteer | [Compare two growing seasons](../opportunities/everyday.md#compare-garden-trials-across-seasons) or [identify incomplete observations](../opportunities/everyday.md#reconcile-a-naturalists-incomplete-observations) with a memo export and table. |
 | Researcher or commuter | [Reopen a small Browser layout](../opportunities/everyday.md#reopen-a-research-desk-after-a-week), [move selected clips to another browser](../opportunities/everyday.md#carry-a-private-seminar-packet-between-browsers) in Connect or [reopen an eligible offline chapter](../opportunities/everyday.md#reopen-one-downloaded-chapter-on-a-commute) on Android. |
 | Reader or technical editor | In Scripts, [estimate the time for one article](../opportunities/everyday.md#estimate-whether-an-article-fits-a-break). In Local Editor, [have an assistant revise a manuscript copy](../opportunities/everyday.md#ask-an-assistant-to-revise-a-copy-of-one-manuscript) in a limited session. |

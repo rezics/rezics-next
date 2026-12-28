@@ -171,7 +171,7 @@ their associated error input, while pointer use, native selection, moved focus a
 
 ## Multilingual subject terms
 
-The subject header and compact subject frame offer **Edit names and descriptions** at
+The subject header and compact subject frame offer **Edit names and summaries** at
 `/{locale}/subjects/{id}/{slug}/terms`. The private, noindex page keeps the exact subject identity and reads native
 terms with their quoted ETag. Released Type names use the existing locale fallback; data language is a separate
 explicit choice. This is catalogue data, separate from Puck presentation documents and cited statement proposals.

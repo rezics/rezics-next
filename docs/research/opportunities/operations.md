@@ -277,3 +277,58 @@ both identical copies then produced two additions and two removals. Establish th
 history separately. The index holds up to 50,000 files across sources, with 128 GiB
 of recognised data per source. Reports show at most 100 examples per change.
 Use the agreed delivery process for [a complete SHA-256 list](https://contractaciopublica.cat/portal-api/descarrega-document/302830578/7E2FDBC04566BFA16DB6CF225C5F76F9#page=65).
+
+## Trace a history across maps
+
+### Follow a station when its name moves to another stop
+
+**Direct.** In 2018 [Madrid announced](https://www.comunidad.madrid/noticias/2018/11/28/cambiamos-nombre-estacion-metropolitano-vicente-aleixandre)
+that Atocha would become Estación del Arte. In [2022](https://www.comunidad.madrid/noticias/2022/02/01/comunidad-madrid-hace-efectivo-cambio-nombre-estacion-metro-atocha-renfe-atocha)
+it gave the name Atocha to the nearby Atocha Renfe station. In a
+[Worlds draft](../../../apps/web/src/atlas/studio.md#organize-the-journey)
+use two readable Post map revisions with your own 2017 and 2023 diagrams.
+Assign a dated event to each stop on each sheet. Choose **Share progress
+with another marker** once per physical station across sheets. In Preview
+show the full timeline and open [Events here](../../../apps/web/src/atlas/reader.md#follow-one-place).
+Next week start from the later diagram. Follow both histories back.
+Stop on either wrong jump or if the [existing index](https://es.wikipedia.org/wiki/Atocha)
+answers as quickly.
+
+### Test a street photograph's date against two buildings
+
+**Combine.** [Gwulo's study of Pedder Street](https://gwulo.com/media/19490)
+uses buildings completed in 1924 and a hotel fire in early 1926 to
+narrow the date of a Hong Kong photograph. In a Worlds draft use your own
+street sketch from a published Post map. Set one marker's **Visible from**
+to 1924 and a second's **Visible through** to 1925. In
+[Preview → Compare reader views](../../../apps/web/src/atlas/studio.md#compare-reader-views)
+choose **Markers**. Clear **Only visibility changes**. Compare 1923 with
+1925, then 1925 with 1926. A historian must judge the overlap.
+Try a second photograph with an unknown demolition date. Stop on a
+false exact year or if [Gwulo's map](https://gwulo.com/node/61708) suffices.
+
+### Match two distances on one sign to the right trails
+
+**Direct.** [A German mapper](https://community.openstreetmap.org/t/guideposts-ziele-uber-mehrere-routen-ausgeschildert/102698)
+describes a sign pointing the same way to Weißenohe on routes of 3.1 and
+3.9 km. On a [Post map](../../products/community/boards.md#map-a-scene)
+of an original sketch give each trail a layer named for its waymark.
+Draw a path on each. Label both Weißenohe and note their signed distances.
+[Copy the longer path's link](../../../apps/web/src/threads/subject-boards/maps.md#reading).
+Change one distance in a new revision. Tomorrow have another contributor
+use the old link to recover both original pairs. Stop if the photo is faster
+or the contributor swaps the two paths. Keep the actual map edits in
+[OpenStreetMap](https://wiki.openstreetmap.org/wiki/Relation:destination_sign).
+
+### Distinguish a living place name from a former one
+
+**Gap.** [Galician mappers](https://community.openstreetmap.org/t/encuesta-uso-presente-de-la-toponimia-castellana-en-los-concellos-gallegos/120043)
+polled contributors about current and historical Spanish names for 120 municipalities.
+Their [evidence table](https://wiki.openstreetmap.org/wiki/ES:Galicia/an%C3%A1lisis_denominaciones_municipios)
+flags four of twelve Sangenjo hits as a street in Madrid. With Global editing
+access on an existing [area](../../catalogue/music.md#read-a-music-place-area-event-or-instrument),
+review the [Spanish aliases](../../catalogue/names.md#multilingual-subject-terms)
+while keeping the Galician label. A catalogue alias carries neither a usage
+period nor its own citation. Try two invented alternatives. Change one
+from current to historical with no change of spelling. Keep the evidence
+table if a second editor cannot say which one changed and why.

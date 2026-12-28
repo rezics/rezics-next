@@ -288,3 +288,44 @@ there and the still-authorised chapter in the second. Revocation can block the n
 read. It cannot retrieve exported copies or settle publishing rights. For a single
 essay's edit history [ordinary post revisions](https://wordpress.com/support/page-post-revisions/)
 may suffice.
+
+## Measure a draft before cutting it
+
+### Move a cliffhanger without leaving a short episode
+
+**Direct.** [A Korean serial writer](https://gall.dcinside.com/mgallery/board/view/?id=tgijjdd&no=1100054)
+recorded the lengths of 25 episodes and considered cutting them to about
+4,000 characters for pacing. That choice depends on the venue. A separate
+[SHIFT programme](https://shift.xthree.io/creatorgrant/2/) specifies at
+least 5,000 characters excluding spaces per qualifying public episode.
+Keep two adjacent scenes in a private notebook page. [Select through the
+proposed break](../../editor.md#count-a-passage) and read **Selection →
+Without spaces**. Select the remainder. Move the break and recheck both
+halves. The venue decides eligibility and timing. Keep the writer's sheet
+if the real task is comparing an entire season.
+
+### Check a short story and its title separately
+
+**Direct.** The [2025 Proust pastiche rules](https://www.amisdeproust.fr/images/DocsPdf/Concours_Pastiches_2025_R%C3%A8glement.pdf#page=2)
+allowed 3,000–10,000 characters for the story and fewer than 50 for the
+title, including spaces. A [previous submission](https://www.amisdeproust.fr/images/DocsPdf/Pastiches2024.V1.pdf#page=18)
+ran to 20,608. In Studio put a heading in the chapter body.
+[Count the selected heading](../../editor.md#count-a-passage) with spaces
+and the story separately. Revise until the title has exactly 50 and the
+story exactly 10,000. Only the title still needs a cut. Check again after
+the last edit. These are historical rules. Use the submission system's
+own count for any decision involving complex characters or scattered
+exclusions. Keep [LibreOffice](https://help.libreoffice.org/latest/en-US/text/swriter/01/06040000.html)
+if the story already lives there.
+
+### Fit each part of a club magazine feature
+
+**Direct.** [Schwaben Alpin](https://www.alpenverein-schwaben.de/schwaben-alpin)
+publishes [separate limits](https://www.alpenverein-schwaben.de/236%20-%20Sektion%20Schwaben/Dokumente/Medien/Redaktions-Manual.pdf#page=2)
+for volunteer contributors. A two-page report gets 4,000–5,000 characters
+for the body, 150–300 for its lead and 20–60 for each caption, including
+spaces. In a chapter or private notebook [select each part](../../editor.md#count-a-passage).
+Try a 61-character caption even when the whole piece looks short. Add
+a sidebar and check the body again. The editor calls for cutting slightly
+more than the sidebar's length. Confirm page fit in layout. Stay with
+the magazine's template if the author already writes there.
