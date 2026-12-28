@@ -41,7 +41,7 @@ export function ActivityMonth({
       }}
     >
       <Input
-        className="w-40 max-w-full"
+        className="w-48 max-w-full"
         type="month"
         min="0001-01"
         max="9999-11"
