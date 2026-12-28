@@ -140,6 +140,7 @@ export function Reader({
   item,
   webOrigin,
   initialStart,
+  refresh,
   saveMarks,
   saveDraft,
   busy,
@@ -152,6 +153,7 @@ export function Reader({
   item: SavedClip;
   webOrigin: string;
   initialStart?: number;
+  refresh: (item: SavedClip) => void;
   saveMarks: (marks: Highlight[]) => Promise<boolean>;
   saveDraft: (highlightDraft?: Highlight) => Promise<void>;
   busy: boolean;
@@ -177,6 +179,7 @@ export function Reader({
   const placeButton = useRef<HTMLButtonElement>(null);
   const returnView = useRef<{ top: number; place: typeof place; trigger: typeof highlightButton } | null>(null);
   const anchor = useRef<HTMLSpanElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
   const [copying, review] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLElement>(null);
@@ -237,7 +240,25 @@ export function Reader({
     editMark(marks.find((saved) => saved.start === range.start && saved.end === range.end) ?? range);
   }
 
-  if (copying) return <HighlightCopy item={item} parts={parts} webOrigin={webOrigin} back={() => review(false)} />;
+  if (copying)
+    return (
+      <HighlightCopy
+        item={item}
+        parts={parts}
+        webOrigin={webOrigin}
+        back={() => review(false)}
+        leave={back}
+        backLabel={backLabel}
+        refresh={(next) => {
+          if (
+            start !== undefined &&
+            !next.highlights?.some((mark) => mark.start === start && mark.end === selected?.end)
+          )
+            go({ part, start: undefined });
+          refresh(next);
+        }}
+      />
+    );
   if (draft && highlightDraft && (draft.start !== highlightDraft.start || draft.end !== highlightDraft.end))
     return (
       <section className="stack">
@@ -515,7 +536,11 @@ export function Reader({
               variant="outline"
               className="ui-control-sm mb-2"
               disabled={busy}
-              onClick={() => review(true)}
+              ref={copyButton}
+              onClick={() => {
+                returnView.current = { top: window.scrollY, place, trigger: copyButton };
+                review(true);
+              }}
             >
               <Copy aria-hidden /> Copy highlights
             </Button>

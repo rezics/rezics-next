@@ -175,6 +175,13 @@ export function Editor({
         }}
         webOrigin={webOrigin}
         initialStart={start}
+        refresh={(next) => {
+          set(next);
+          remember(next);
+          setInclude(defaultInclusion(next));
+          fail('');
+          report('');
+        }}
         saveDraft={(highlightDraft) => updateReading({ highlightDraft })}
         saveMarks={(highlights) =>
           run(async () => {
