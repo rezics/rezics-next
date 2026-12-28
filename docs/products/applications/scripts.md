@@ -20,6 +20,27 @@ that you haven't selected. Each result opens the newest matching version.
 Search for an older version or open the other versions in its details. A newer
 version here means it is already in the local catalogue.
 
+## Keep or discard a draft
+
+The manager keeps one draft in this tab. You can visit **Catalogue** or
+the **SDK reference** while you write. Choose **Draft** or edit the same
+release to resume. Save work you want to keep before closing or reloading
+the tab.
+
+When you see **Unsaved changes**, Scripts asks before replacing or
+discarding the draft. If two files share a name, compare their namespaces
+and versions in the prompt. Choose **Keep editing** or press Escape to
+return to your selection. Untouched drafts and drafts restored to their
+opening text need no confirmation.
+
+- **Clear editor** starts a blank draft. **Use starter** fills an empty editor.
+- **Discard draft** returns to the saved release in Catalogue if it still
+  exists. A new draft returns to the catalogue list.
+- **Discard and open** replaces the draft with the selected release.
+
+These choices leave saved releases and installations alone. **Save and review**
+adds a local release for inspection. If saving fails, the draft stays open.
+
 ## Try a reading-time estimate
 
 1. Open the manager from the toolbar. In **Catalogue**, select **Reading time**,
