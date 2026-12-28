@@ -1,6 +1,6 @@
 import { relationItemRows } from '../pages/relation-item-identity';
 import { isRecord, type Stmt } from '../pages/reading-values';
-import type { ConnectionSection } from '../pages/subject-connections';
+import type { ConnectionSection } from '../pages/subject-connections-window';
 
 export type WorkOccurrence = {
   id: string;

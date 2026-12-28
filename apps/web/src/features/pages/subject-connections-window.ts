@@ -8,6 +8,8 @@ import type {
   ConnectionVisit,
 } from './subject-connections';
 
+export type { ConnectionSection, ConnectionVisit };
+
 export const CONNECTION_HISTORY_LIMIT = 8;
 
 export type ConnectionPageAddress = { cursor?: string; reading: string; page?: number };

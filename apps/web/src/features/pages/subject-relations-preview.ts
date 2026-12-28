@@ -1,5 +1,5 @@
 import type { Count } from '../count';
-import { isRecord } from './shared';
+import { isRecord } from './reading-values';
 
 /** A subject embeds a bounded relation preview, never the whole property. */
 export function relationPreviewCount(subject: Record<string, unknown>, property: string): Count | undefined {
