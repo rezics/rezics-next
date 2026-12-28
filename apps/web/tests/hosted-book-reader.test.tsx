@@ -7,6 +7,7 @@ import { createKernelClient, withPlatformClosedRecognition } from '@rezics/clien
 import { Window } from 'happy-dom';
 import * as start from '../.storybook/react-start';
 import {
+  createIllustrativeBookBody,
   createIllustrativeHostedBook,
   illustrativeBookCursor,
   illustrativeBookLastCursor,
@@ -2231,21 +2232,35 @@ test('Subject discovery keeps sparse continuation and a current publication link
   expect(requests.every((request) => request.signal.aborted)).toBe(true);
 });
 
+async function translatedPost() {
+  const { documentParagraphs, fromPlainText, parseDocument } = await import('@rezics/document');
+  const { exact, exactDocument } = await createIllustrativeBookBody(
+    fromPlainText('渡轮靠岸了。\n河流汇入大海。'),
+    ids.harborPost,
+    ids.harborRevision,
+  );
+  const document = parseDocument(JSON.parse(Buffer.from(exactDocument.canonicalBytes, 'base64').toString('utf8')));
+  const documentPosition = { blockId: documentParagraphs(document)[1]!.id, offset: 3 };
+  return { exact, exactDocument, document, documentPosition };
+}
+
 test('native checkpoints use body-free metadata for observation and CAS readback', async () => {
   const { readHostedCheckpoint, writeHostedCheckpoint } = await import('../src/books/reader/checkpoint-api');
-  const sha256 = 'a'.repeat(64);
+  const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
+  const { exact, documentPosition } = await translatedPost();
   const address = {
     catalogueId: ids.catalogue,
     publicationRevisionId: ids.release,
     occurrenceId: ids.first,
-    targetPostId: ids.post,
-    targetRevisionId: ids.revision,
-    targetSha256: sha256,
-    documentPosition: { blockId: 'saved-native-block', offset: 37 },
+    bodyLanguage: 'zh-Hans',
+    targetPostId: exact.postId,
+    targetRevisionId: exact.revisionId,
+    targetSha256: exact.sha256,
+    documentPosition,
   };
   const saved = {
     state: 'saved' as const,
-    subjectId: ids.post,
+    subjectId,
     revision: '2',
     address,
     metadata: {
@@ -2254,11 +2269,12 @@ test('native checkpoints use body-free metadata for observation and CAS readback
       parentId: ids.nested,
       position: 0,
       kind: 'chapter' as const,
-      title: 'Dawn / 黎明',
-      target: { threadId: ids.thread, postId: ids.post, revisionId: ids.revision, sha256 },
+      title: '渡轮',
+      bodyLanguage: 'zh-Hans',
+      target: { threadId: ids.thread, ...exact },
     },
   };
-  let response: unknown = { state: 'none', subjectId: ids.post };
+  let response: unknown = { state: 'none', subjectId };
   const requests: Request[] = [];
   const native = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
@@ -2268,15 +2284,15 @@ test('native checkpoints use body-free metadata for observation and CAS readback
       const url = new URL(request.url);
       if (request.method === 'GET') {
         expect(url.pathname).toBe('/v1/libraryHostedReading/metadata');
-        expect([...url.searchParams.entries()]).toEqual([['subjectId', ids.post]]);
+        expect([...url.searchParams.entries()]).toEqual([['subjectId', subjectId]]);
         expect(request.cache).toBe('no-store');
         expect(request.redirect).toBe('manual');
         return Response.json(response);
       }
-      if (request.method === 'PUT') return Response.json({ subjectId: ids.post, revision: '2', address });
+      if (request.method === 'PUT') return Response.json({ subjectId, revision: '2', address });
       if (request.method === 'POST') {
-        response = { state: 'none', subjectId: ids.post };
-        return Response.json({ subjectId: ids.post, cleared: true });
+        response = { state: 'none', subjectId };
+        return Response.json({ subjectId, cleared: true });
       }
       throw new Error(`Unexpected checkpoint request: ${request.method} ${url.pathname}`);
     },
@@ -2294,74 +2310,63 @@ test('native checkpoints use body-free metadata for observation and CAS readback
       ),
     ).toBe(false);
   };
-  expect(await readHostedCheckpoint(native, 'Bearer member', ids.post, signal)).toEqual({
+  expect(await readHostedCheckpoint(native, 'Bearer member', subjectId, signal)).toEqual({
     state: 'ready',
-    value: { state: 'none', subjectId: ids.post },
+    value: { state: 'none', subjectId },
   });
   expectMetadataReads(1);
   response = saved;
-  const available = await readHostedCheckpoint(native, 'Bearer member', ids.post, signal);
-  expect(available.state === 'ready' && available.value.state === 'saved' && available.value.resume.availability).toBe(
-    'available',
-  );
-  expect(JSON.stringify(available)).not.toContain('canonicalBytes');
-  expect(available.state === 'ready' && available.value.state === 'saved' && available.value.resume).toEqual({
-    availability: 'available',
-    title: 'Dawn / 黎明',
-    targetPostId: ids.post,
+  const expected = (position: number) => ({
+    state: 'ready',
+    value: {
+      state: 'saved',
+      subjectId,
+      revision: '2',
+      address,
+      resume: { availability: 'available', title: '渡轮', position, targetPostId: exact.postId },
+    },
   });
-  expect(available.state === 'ready' && available.value.state === 'saved' && available.value.address).toEqual(address);
+  expect(await readHostedCheckpoint(native, 'Bearer member', subjectId, signal)).toEqual(expected(0));
   expectMetadataReads(2);
   response = {
     ...saved,
     metadata: { availability: 'unavailable', occurrenceId: ids.first, kind: 'chapter' },
   };
-  const withheld = await readHostedCheckpoint(native, 'Bearer member', ids.post, signal);
-  expect(withheld.state === 'ready' && withheld.value.state === 'saved' && withheld.value.address).toEqual(address);
-  expect(withheld.state === 'ready' && withheld.value.state === 'saved' && withheld.value.resume.availability).toBe(
-    'unavailable',
-  );
-  expectMetadataReads(3);
-  response = { state: 'none', subjectId: ids.post };
-  expect(await readHostedCheckpoint(native, 'Bearer member', ids.post, signal)).toEqual({
+  expect(await readHostedCheckpoint(native, 'Bearer member', subjectId, signal)).toEqual({
     state: 'ready',
-    value: { state: 'none', subjectId: ids.post },
+    value: { state: 'saved', subjectId, revision: '2', address, resume: { availability: 'unavailable' } },
   });
+  expectMetadataReads(3);
+  response = { ...saved, metadata: { ...saved.metadata, bodyLanguage: 'en' } };
+  expect(await readHostedCheckpoint(native, 'Bearer member', subjectId, signal)).toEqual({ state: 'unavailable' });
   expectMetadataReads(4);
   response = saved;
-  const command = { kind: 'save' as const, subjectId: ids.post, expectedRevision: '1', address };
+  const command = { kind: 'save' as const, subjectId, expectedRevision: '1', address };
   const written = await writeHostedCheckpoint(native, 'Bearer member', command, 'save-same-key', signal);
-  expect(written).toEqual({
-    state: 'ready',
-    value: {
-      state: 'saved',
-      subjectId: ids.post,
-      revision: '2',
-      address,
-      resume: { availability: 'available', title: 'Dawn / 黎明', targetPostId: ids.post },
-    },
-  });
+  expect(written).toEqual(expected(0));
   const put = requests.find((request) => request.method === 'PUT')!;
+  expect(new URL(put.url).pathname).toBe('/v1/libraryHostedReading');
   expect(put.headers.get('idempotency-key')).toBe('"save-same-key"');
-  expect(await put.json()).toEqual({ ...address, subjectId: ids.post, expectedRevision: '1' });
+  expect(await put.json()).toEqual({ ...address, subjectId, expectedRevision: '1' });
   expectMetadataReads(5);
   const cleared = await writeHostedCheckpoint(
     native,
     'Bearer member',
-    { kind: 'clear', subjectId: ids.post, expectedRevision: '2' },
+    { kind: 'clear', subjectId, expectedRevision: '2' },
     'clear-key',
     signal,
   );
-  expect(cleared).toEqual({ state: 'ready', value: { state: 'none', subjectId: ids.post } });
+  expect(cleared).toEqual({ state: 'ready', value: { state: 'none', subjectId } });
   const clear = requests.find((request) => request.method === 'POST')!;
+  expect(new URL(clear.url).pathname).toBe('/v1/libraryHostedReading:clear');
   expect(clear.headers.get('idempotency-key')).toBe('"clear-key"');
-  expect(await clear.json()).toEqual({ subjectId: ids.post, expectedRevision: '2' });
+  expect(await clear.json()).toEqual({ subjectId, expectedRevision: '2' });
   expectMetadataReads(6);
   response = {
     ...saved,
     metadata: { ...saved.metadata, target: { ...saved.metadata.target, revisionId: ids.currentRelease } },
   };
-  expect(await readHostedCheckpoint(native, 'Bearer member', ids.post, signal)).toEqual({ state: 'unavailable' });
+  expect(await readHostedCheckpoint(native, 'Bearer member', subjectId, signal)).toEqual({ state: 'unavailable' });
   expectMetadataReads(7);
   // A second reader device can write the identical address before the original receipt is replayed.
   response = { ...saved, revision: '3' };
@@ -2371,11 +2376,11 @@ test('native checkpoints use body-free metadata for observation and CAS readback
   // Receiver compatibility only: the Library server schema is separately owned.
   for (const position of [511, 512, Number.MAX_SAFE_INTEGER]) {
     response = { ...saved, metadata: { ...saved.metadata, position } };
-    expect(await readHostedCheckpoint(native, 'Bearer member', ids.post, signal)).toEqual(available);
+    expect(await readHostedCheckpoint(native, 'Bearer member', subjectId, signal)).toEqual(expected(position));
   }
   for (const position of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1, '512', null, {}]) {
     response = { ...saved, metadata: { ...saved.metadata, position } };
-    expect(await readHostedCheckpoint(native, 'Bearer member', ids.post, signal)).toEqual({ state: 'unavailable' });
+    expect(await readHostedCheckpoint(native, 'Bearer member', subjectId, signal)).toEqual({ state: 'unavailable' });
   }
 });
 
@@ -3584,40 +3589,70 @@ test('Book language metadata pages replace sparsely and retired requests cannot 
   expect(host.querySelector('[data-slot="book-language-controls"]')).toBeNull();
 });
 
-test('Book language exact bytes remain readable when only current placement is concealed, without bypassing the selected body gate', async () => {
+test('a concealed current placement preserves the exact translation until its body is withheld', async () => {
   const book = createIllustrativeHostedBook('moved');
-  const { api } = await book.ready;
-  const address = await book.chapter();
-  const body = mock(async (...args: Parameters<typeof api.resolve>) => {
-    const result = await api.resolve(...args);
-    return result.state === 'ready'
-      ? { state: 'ready' as const, value: { ...result.value, selectedLanguage: null } }
-      : result;
+  const { api, first } = await book.ready;
+  const { exact, exactDocument, document } = await translatedPost();
+  const chapter = await book.chapter();
+  const address = { ...chapter, selection: { ...chapter.selection, body: exact, bodyLanguage: 'zh-Hans' } };
+  const signal = new AbortController().signal;
+  const calls: URL[] = [];
+  let disclosure: 'available' | 'withdrawn' | 'interrupted' = 'available';
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      calls.push(new URL(new Request(input, init).url));
+      if (disclosure === 'interrupted') return new Response(null, { status: 503 });
+      const visible = disclosure === 'available';
+      return Response.json({
+        catalogueId: ids.catalogue,
+        kind: 'publication',
+        revisionId: ids.release,
+        sourceRevisionId: ids.structure,
+        occurrence: visible
+          ? { ...first, title: '渡轮', target: { threadId: ids.thread, ...exact }, selectedLanguage: 'zh-Hans' }
+          : {
+              occurrenceId: ids.first,
+              kind: 'chapter',
+              parentId: ids.nested,
+              position: 0,
+              availability: 'unavailable',
+            },
+        selectedLanguage: visible ? 'zh-Hans' : null,
+        document: visible ? exactDocument : null,
+      });
+    },
   });
+  const body = createHostedCatalogueApi(client, null, signal).body!;
   const metadata = mock(async (...args: Parameters<typeof api.metadata>) =>
     args[1] === ids.first && args[2].revisionId === ids.currentRelease
       ? { state: 'denied' as const }
       : api.metadata(...args),
   );
   const request: BookReadRequest = { address, locale: 'en', limit: 40, ancestorLimit: 24 };
-  const visible = await readHostedBook({ ...api, body, metadata }, request, 'Book', new AbortController().signal);
+  const read = () => readHostedBook({ ...api, body, metadata }, request, 'Book', signal);
+  const visible = await read();
   expect(visible.state).toBe('ready');
   if (visible.state !== 'ready' || visible.page.kind !== 'chapter')
     throw new Error('Expected the independently admitted exact body');
   expect(visible.page.address).toEqual(address);
   expect(visible.page.currentLocationUnavailable).toBe(true);
   expect(visible.page.contents.parentOccurrenceId).toBe(ids.nested);
-  const frozen = await api.resolve(ids.catalogue, ids.first, { kind: 'publication', revisionId: ids.release });
-  if (frozen.state !== 'ready' || !frozen.value.document) throw new Error('Expected frozen canonical bytes');
-  expect(visible.page.body.document).toEqual(
-    JSON.parse(Buffer.from(frozen.value.document.canonicalBytes, 'base64').toString('utf8')),
-  );
-  expect(
-    await readHostedBook(
-      { ...api, body: async () => ({ state: 'denied' }), metadata },
-      request,
-      'Book',
-      new AbortController().signal,
-    ),
-  ).toEqual({ state: 'denied' });
+  expect(visible.page.body.document).toEqual(document);
+  // A revoked Post still returns a successful HTTP response, with no title or bytes. Never try the default.
+  disclosure = 'withdrawn';
+  expect(await read()).toEqual({ state: 'denied' });
+  disclosure = 'interrupted';
+  expect(await read()).toEqual({ state: 'unavailable' });
+  expect(calls).toHaveLength(3);
+  for (const url of calls) {
+    expect(url.pathname).toBe(`/v1/hostedCatalogues/${ids.catalogue}/occurrences/${ids.first}/body`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      kind: 'publication',
+      revisionId: ids.release,
+      language: 'zh-Hans',
+      targetPostId: exact.postId,
+      targetRevisionId: exact.revisionId,
+      targetSha256: exactDocument.sha256,
+    });
+  }
 });
