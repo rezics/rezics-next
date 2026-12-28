@@ -302,7 +302,7 @@ export function definitionRoutes(
     missing_digest: t.Union([t.String(), t.Null()]),
     error: t.Union([t.String(), t.Null()]),
   });
-  const typeLocale = t.Optional(t.Union(TYPE_DIRECTORY_LOCALES.map((locale) => t.Literal(locale))));
+  const typeLocale = t.Optional(t.UnionEnum(TYPE_DIRECTORY_LOCALES));
   const typeReadResponses = {
     401: unauthorized(),
     404: problemSchema('not_found'),
@@ -363,7 +363,7 @@ export function definitionRoutes(
       '/v1/definitionTypes/:typeId/frame',
       {
         params: t.Object({ typeId: t.String({ maxLength: 4194304 }) }),
-        query: t.Object({ locale: t.Optional(t.UnionEnum(TYPE_DIRECTORY_LOCALES)) }),
+        query: t.Object({ locale: typeLocale }),
         response: { 200: typeFrame, ...typeReadResponses },
         detail: catalogueReadDetail('definition_types.read_frame'),
       },
