@@ -54,11 +54,8 @@ import {
 } from './discovery-service.ts';
 import type { DiscoverySubjectRefusal, SubjectHomePositionObservation } from './discovery-current.ts';
 import type { BookRankDisclosureRefusal } from './book-rank-window-reader.ts';
-import {
-  openPreparedBookCardPage,
-  type BookCardPublicationReader,
-  type PreparedBookCardOpening,
-} from './book-card-opening.ts';
+import { openPreparedBookCardPage, type PreparedBookCardOpening } from './book-card-opening.ts';
+import type { BookCardPublicationReader } from './native-ports.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
 import { bookRangeProperties, isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
 import { defaultHomeDiscoveryPlan } from './discovery-candidate-coverage.ts';
