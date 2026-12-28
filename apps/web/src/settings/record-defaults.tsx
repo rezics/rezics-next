@@ -1,7 +1,6 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { recordHref } from '../library/record-links';
 import { getLocale } from '../paraglide/runtime.js';
-import type { CollectionNavigation } from './collection-privacy';
 import { SettingsSessionContext } from './settings-session-owner';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,8 +23,7 @@ import type { PreferenceChange, ReadingPreferences } from './preferences';
 import type { ReadingIO } from './reading-preferences';
 import { useSettingsNavigationDraft } from './ports/navigation-draft';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
-
-export const RecordReviewNavigation = createContext<CollectionNavigation | null>(null);
+import { RecordReviewNavigation } from './privacy-navigation';
 
 /** Save only edited defaults. Publishing previous records always takes a separate action. */
 export function RecordDefaults({

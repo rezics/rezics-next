@@ -12,7 +12,7 @@ import type {
   InboxSeenResult,
 } from '../src/inbox/inbox-read';
 import { readyInboxPage } from '../src/inbox/inbox-read';
-import { inboxPageSearch } from '../src/inbox/inbox-decode';
+import { inboxPageSearch } from '../src/inbox/route-search';
 import { createBrowserInboxAmbient } from '../src/inbox/adapters/ambient.ts';
 import { InboxAmbientProvider } from '../src/inbox/adapters/ambient-view.tsx';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient.ts';

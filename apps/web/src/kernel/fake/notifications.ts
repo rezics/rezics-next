@@ -5,7 +5,8 @@ import { authoredReadingPage, prepareLinkedDiscussion } from './thread-reading-p
 import { interfaceRealmAddress, interfaceRealmId, interfaceRealmTitle } from './realm-home-interface';
 import type { ReadingPage } from '../../threads/thread-page';
 import { pendingDecisionId } from './moderation-decisions';
-import { inboxPageSearch, nativeInboxEnvelope } from '../../inbox/inbox-decode';
+import { nativeInboxEnvelope } from '../../inbox/inbox-decode';
+import { inboxPageSearch } from '../../inbox/route-search';
 import { INBOX_PAGE_SIZE } from '../../inbox/inbox-work';
 import type { ReporterStatus } from '../../moderation/reporter-status-model';
 import recordedAccounts from '../recorded/accounts.json';

@@ -9,7 +9,6 @@ import {
   decodeInboxPage,
   decodeInboxNotice,
   decodeUnreadCount,
-  detailNoticeId,
   InboxReadError,
   isInboxKindFilter,
   isInboxSelection,
@@ -23,6 +22,7 @@ import {
   type ResolvedInboxPage,
 } from './inbox-decode';
 import { INBOX_PAGE_SIZE, MAX_INBOX_CURSOR_LENGTH } from './inbox-work';
+import { detailNoticeId } from './route-search';
 import type { InboxContentPort } from './ports/content';
 
 export { INBOX_PAGE_KERNEL_READ_CEILING, INBOX_PAGE_SIZE } from './inbox-work';
