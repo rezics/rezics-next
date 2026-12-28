@@ -1764,7 +1764,7 @@ function RelationEditorLive({
     !frozen &&
     !failure &&
     !relatedWorkHandoff &&
-    !creditHandoff;
+    !creditTargetHandoff;
   if (planning && current && visible)
     return (
       <PressingPlan
