@@ -218,6 +218,12 @@ operation. Results and retry stay there. Creation goes through Copies' existing 
 a free-form ID or guessed revision. Both consumers share controls and return keyboard focus on Back/Close. Response
 boundaries, rather than the browser clock, initialize dates. Receipts and explicit current reads remain distinct.
 
+The register, creation link, save action and recovery messages cover both directions. In the
+[household example](../research/product-visits/loandirection.md), the same person lends one copy and
+borrows another. The name field follows the selected direction. Review and receipts use the loan's
+direction to identify the lender or borrower. Return asks when the owner gave a borrowed copy back
+or received a lent copy back. Inventory and default event titles keep the direction without the name.
+
 The list and exact view pair each copy ID with its loan ID. Return review uses the selected record. A saved
 receipt identifies the loan and copy from the acknowledged result, including after an exact retry. Back to loans
 keeps the original list predicates. Keep the cursor until an acknowledged change invalidates it. Refresh

@@ -358,6 +358,8 @@ test('identical edition and borrower rows keep the second copy and loan together
     const form = view.host.querySelector(commandForm)!;
     await act(async () => delayed.resolve(detail(first.copy.id, 'Paperback')));
     expect(form.textContent).toContain('Blue binding');
+    expect(form.textContent).toContain(m.library_loans_lent_to());
+    expect(form.textContent).toContain(m.library_loans_received_back_on());
     expect(form.textContent).not.toContain('Paperback');
     expect(form.textContent).toContain(other.copyId);
     expect(form.textContent).toContain(other.id);
@@ -598,6 +600,12 @@ test('returned and concealed context use supplied facts without new commands or 
   try {
     expect(concealed.host.textContent).toContain(m.library_loans_counterparty_concealed());
     expect(concealed.host.textContent).toContain(m.library_loans_context_withheld());
+    await click(button(concealed.host, m.library_loans_inspect(), 1));
+    await click(button(concealed.host, m.library_loans_return()));
+    const form = concealed.host.querySelector(commandForm)!;
+    expect(form.textContent).toContain(m.library_loans_borrowed_from());
+    expect(form.textContent).toContain(m.library_loans_counterparty_concealed());
+    expect(form.textContent).toContain(m.library_loans_gave_back_on());
     expect(concealed.host.querySelector('a[href*="/people/"]')).toBeNull();
   } finally {
     await concealed.close();

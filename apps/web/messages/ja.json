@@ -10564,7 +10564,7 @@
   "library_loans_copy_revision": "コピーのリビジョン",
   "library_loans_copy_unavailable_action": "個体を利用できないため、貸し借りの操作はありません。",
   "library_loans_correct": "内容を修正",
-  "library_loans_counterparty_concealed": "相手は非表示です",
+  "library_loans_counterparty_concealed": "（名前は非表示）",
   "library_loans_create": "貸し借りを記録",
   "library_loans_direction": "方向",
   "library_loans_due": "期限",

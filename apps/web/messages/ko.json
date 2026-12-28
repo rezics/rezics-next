@@ -10564,7 +10564,7 @@
   "library_loans_copy_revision": "복본 개정",
   "library_loans_copy_unavailable_action": "사본을 사용할 수 없어 대출 작업을 제공하지 않습니다.",
   "library_loans_correct": "내용 수정",
-  "library_loans_counterparty_concealed": "상대방이 숨겨져 있음",
+  "library_loans_counterparty_concealed": "(이름 숨김)",
   "library_loans_create": "대출 기록하기",
   "library_loans_direction": "방향",
   "library_loans_due": "기한",

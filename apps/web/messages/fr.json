@@ -10564,7 +10564,7 @@
   "library_loans_copy_revision": "Révision de l’exemplaire",
   "library_loans_copy_unavailable_action": "L’exemplaire est indisponible. Aucune opération de prêt n’est proposée.",
   "library_loans_correct": "Corriger les informations",
-  "library_loans_counterparty_concealed": "L’autre personne est masquée",
+  "library_loans_counterparty_concealed": "[nom masqué]",
   "library_loans_create": "Enregistrer un prêt",
   "library_loans_direction": "Direction",
   "library_loans_due": "Échéance",

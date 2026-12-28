@@ -10564,7 +10564,7 @@
   "library_loans_copy_revision": "Revision des Exemplars",
   "library_loans_copy_unavailable_action": "Das Exemplar ist nicht verfügbar. Es wird keine Ausleihaktion angeboten.",
   "library_loans_correct": "Angaben korrigieren",
-  "library_loans_counterparty_concealed": "Das Gegenüber ist ausgeblendet",
+  "library_loans_counterparty_concealed": "[Name ausgeblendet]",
   "library_loans_create": "Ausleihe erfassen",
   "library_loans_direction": "Richtung",
   "library_loans_due": "Fällig",
