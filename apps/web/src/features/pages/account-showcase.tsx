@@ -5,6 +5,7 @@ import { ArrowUpRight, BookOpen, MessagesSquare } from 'lucide-react';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useOperationAdmission } from '../../kernel/exposure';
+import { shelfHref, shelfName } from '../../knowledge/series/address';
 import { m } from '../../paraglide/messages.js';
 import { kindName, showcaseIdentifier, targetPath, useProfileShowcase } from '../../settings/ports/profile-editor-view';
 import type { AccountProfile } from './account-profile-reading';
@@ -20,10 +21,12 @@ function externalHost(url: string) {
 
 export function PublicShowcase({
   accountId,
+  handle,
   links,
   locale,
 }: {
   accountId: string;
+  handle: string | null;
   links: AccountProfile['links'];
   locale: string;
 }) {
@@ -42,11 +45,19 @@ export function PublicShowcase({
     const host = externalHost(link.url);
     if (!host) return [];
     const title = row?.result?.state === 'public' ? row.result.title : host;
+    const shelf = '@' + handle + '/' + link.label;
+    const named =
+      handle &&
+      row?.target.kind === 'series' &&
+      shelfName(shelf) &&
+      links.filter((other) => other.label === link.label).length === 1;
     const href = !row
       ? link.url
-      : row.target.kind === 'series' || row.target.kind === 'note' || row.target.kind === 'guide'
-        ? row.target.id
-        : '/' + encodeURIComponent(locale) + targetPath(row.target);
+      : named
+        ? shelfHref(locale, shelf)
+        : row.target.kind === 'series' || row.target.kind === 'note' || row.target.kind === 'guide'
+          ? row.target.id
+          : '/' + encodeURIComponent(locale) + targetPath(row.target);
     const Icon = !row ? ArrowUpRight : row.target.kind === 'threads' ? MessagesSquare : BookOpen;
     return [{ link, href, Icon, title, row }];
   });

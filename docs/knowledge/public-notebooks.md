@@ -28,9 +28,25 @@ If you try to leave before copying the new link, choose **Stay** to keep editing
 If you copied the address manually, keep it before leaving. The page cannot
 confirm a manual copy and will still ask.
 
-A curator can [put the reviewed link on a profile](../../apps/web/src/settings/profile.md#recommend-a-public-notebook).
-To offer a correction there, replace that profile link explicitly. The profile has no
-authority over the underlying publications.
+## Share a notebook that can change
+
+[Put the reviewed link on a profile](../../apps/web/src/settings/profile.md#recommend-a-public-notebook)
+under a unique label such as *River readings*. Open the recommendation from the
+public profile. With every publication available, choose which address to send.
+
+- **Copy latest link** follows the handle and exact label. A new visit checks
+  the current recommendation once. To change the selection, review a new order,
+  replace the profile link and keep its label. The change cannot interrupt a reading
+  already in progress.
+- **Copy this version** keeps the exact order open now. Use this in a syllabus
+  or when discussing a specific conclusion. Corrections leave the address intact.
+
+Either choice still requires access to each publication. A withdrawal leaves a gap.
+Renaming, removing or duplicating the recommendation can break the latest link.
+Reusing its exact name makes the replacement available at the same address.
+Two recommendations with the same label open their own fixed versions from the
+profile. A curator has no authority over the underlying publications.
+[Why offer two links?](../research/product-visits/livenotebook.md)
 
 ## Check a correction
 
@@ -87,14 +103,15 @@ and **Previous note** follow the curator's order. Returning this way during
 the same reading restores the passage you left. **Contents** clears those
 temporary positions, rechecks the set and returns focus to the entry just read.
 Browser Back follows the guest's visit. A fragment such as `#note-2` selects
-only an existing position within the validated set. A missing or out-of-range
-position opens the contents.
+an existing position in a fixed order. In a named notebook, the position
+must also match the exact publication and revision. If it no longer matches,
+choose again from the contents.
 
 Use **Find a passage** to jump within the displayed note. Search all visible
 passages or narrow the list to headings. Repeated labels show their positions
 and nearby text when available. Selecting a row closes the list and focuses
 the passage in context. Bookmark the page to keep that place in the notebook.
-The page address includes the whole order. Open **Passage** and its number
+The page address identifies the order or its profile recommendation. Open **Passage** and its number
 to check the excerpt, then choose who needs the order.
 
 - **Copy passage link** sends this note alone. The recipient can read the whole

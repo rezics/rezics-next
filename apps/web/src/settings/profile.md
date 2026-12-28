@@ -122,13 +122,18 @@ publication codes. Save and confirm the public pairs. A visitor sees the label a
 number of positions. Opening the notebook checks each exact selection. Only the
 publisher can publish or withdraw a note.
 
+Give returning readers a unique label. Open the recommendation on the public
+profile to [copy the latest link or this version](../../../../docs/knowledge/public-notebooks.md#share-a-notebook-that-can-change).
+Keep the label when replacing the order so the latest link still works.
+Only a reviewed fixed order belongs in the profile editor.
+
 For a correction, use **Open notebook**, **Make a new version** and
 [check the affected position](../../../../docs/knowledge/public-notebooks.md#check-a-correction).
 Paste the newly reviewed link over that row. Expand a notebook in a file or the
 confirmation to inspect the full address. Compare the publication codes in order.
 A lost selection can be removed directly when at least two other slots remain.
 At two, replace a note or remove the link. Retry an interrupted check. An unchanged
-saved pair can still move or leave the profile. An old bookmark keeps asking for its
+saved pair can still move or leave the profile. A fixed bookmark keeps asking for its
 original publications. [Which link to give returning readers](../../../../docs/research/product-visits/seriesprofile.md)
 
 The first reviewed pair previously failed URL admission. Accept only the exact

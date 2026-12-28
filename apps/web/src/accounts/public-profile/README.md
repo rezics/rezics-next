@@ -72,7 +72,12 @@ A [reviewed public notebook](../../settings/profile.md#recommend-a-public-notebo
 lists the curator's label and the count in its address. It makes no claim about
 present access to any note. The profile loads no notebook bodies or titles.
 [Open the notebook](../../../../../docs/knowledge/public-notebooks.md#read-and-cite-one-note)
-to check the exact publications and retain gaps for withdrawn ones.
+to check the exact publications and retain gaps for withdrawn ones. With a
+canonical handle and unique label, the visitor opens the
+[current recommendation](../../../../../docs/knowledge/public-notebooks.md#share-a-notebook-that-can-change).
+A fresh anonymous account read has four seconds to find one active matching
+handle and one matching label among up to five links. A moved account, a
+different kind of link or an ambiguous match cannot resolve a notebook.
 
 **Cost.** The first recommendation outside an overview window previously had only its label.
 One batch checks at most five destinations, including one

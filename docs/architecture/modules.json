@@ -1869,6 +1869,7 @@
         "apps/web/src/accounts/profile-editor/page.tsx",
         "apps/web/src/accounts/profile-editor/adapters.ts",
         "apps/web/src/accounts/public-profile/page-binding.tsx",
+        "apps/web/src/accounts/public-profile/handle.ts",
         "apps/web/src/accounts/public-profile/contribution-windows/state.ts",
         "apps/web/src/accounts/public-profile/realm-windows/route.tsx",
         "apps/web/src/accounts/management/window-route.tsx"

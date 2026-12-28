@@ -322,7 +322,13 @@ export function AccountIdentity(props: Record<string, unknown>) {
             </p>
           )}
           {!compact && links.length > 0 && (
-            <PublicShowcase key={`showcase-${profile.id}`} accountId={profile.id} links={links} locale={value.locale} />
+            <PublicShowcase
+              key={`showcase-${profile.id}`}
+              accountId={profile.id}
+              handle={profile.handle}
+              links={links}
+              locale={value.locale}
+            />
           )}
         </div>
       </div>

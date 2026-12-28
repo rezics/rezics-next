@@ -2,12 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useHydrated, useLocation, useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowDown, ArrowUp, ChevronRight, ExternalLink } from 'lucide-react';
-import { useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { CopyLink } from '../../media/copy-link';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
+import { readNamedNotebook } from '../../settings/ports/profile-editor';
+import { accountHref } from '../../subject/subject-href';
 import { PageHeading } from '../../shell/page-heading';
 import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { sameKnowledgeRequest } from '../public-read';
@@ -22,6 +24,9 @@ import {
   readingPosition,
   seriesEntries,
   seriesHref,
+  shelfHref,
+  shelfName,
+  reviewedSeries,
   type ReadingPosition,
   type SeriesSearch,
 } from './address';
@@ -30,6 +35,7 @@ import { address, readNote, selection, type Entry, type Note } from './publicati
 import type { Lookup } from './find';
 import { FindForm, Matches } from './results';
 import { Replacement } from './replacement';
+import { currentCopy } from './current-copy';
 
 export function SeriesWorkspace({ search }: { search: SeriesSearch }) {
   const source = readerSessionSource(useQueryClient());
@@ -51,21 +57,72 @@ export function SeriesWorkspace({ search }: { search: SeriesSearch }) {
       key={getLocale() + generation}
       sessionBound={false}
       fallbackFocus={selectionFallbackFocus}
-      navigationContext={({ pathname, search }) => JSON.stringify([pathname, search.start, search.notes])}
+      navigationContext={({ pathname, search }) => JSON.stringify([pathname, search.start, search.notes, search.shelf])}
       navigationMessages={{
         title: m.knowledge_series_leave(),
         unsaved: m.knowledge_series_lose(),
         pending: m.knowledge_series_lose(),
       }}
     >
-      <SeriesVisit search={search} />
+      {search.shelf ? <ProfileSeries shelf={search.shelf} /> : <SeriesVisit search={search} />}
     </AuthoringDepartureBoundary>
   );
 }
 
 type Mode = 'read' | 'edit' | 'review';
 
-function SeriesVisit({ search }: { search: SeriesSearch }) {
+type Recommendation = { handle: string; label: string; latest: string; edition: string };
+
+function ProfileSeries({ shelf }: { shelf: string }) {
+  const locale = getLocale();
+  const name = shelfName(shelf)!;
+  const [attempt, retry] = useState(0);
+  const [path, setPath] = useState<string | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void readNamedNotebook({ data: shelf, signal })
+      .catch(() => null)
+      .then((result) => {
+        if (!signal.aborted) setPath(result);
+      });
+    return () => controller.abort();
+  }, [shelf, attempt]);
+
+  // Resolve once per visit. A profile change cannot replace a note as someone reads it.
+  const order = path && reviewedSeries(path);
+  const edition = order && seriesHref(locale, order.requests);
+  if (edition) {
+    const notes = new URLSearchParams(edition.split('?')[1]).get('notes')!;
+    return <SeriesVisit search={{ notes }} recommendation={{ ...name, edition, latest: shelfHref(locale, shelf) }} />;
+  }
+  return (
+    <section className="mx-auto w-full min-w-0 max-w-3xl space-y-4 [overflow-wrap:anywhere]">
+      <PageHeading>{m.knowledge_series_title()}</PageHeading>
+      <p role="status">{path === undefined ? m.knowledge_reference_loading() : currentCopy[locale].missing}</p>
+      {path !== undefined && (
+        <div className="flex flex-wrap items-center gap-4">
+          <Button
+            type="button"
+            className={knowledgeControl}
+            variant="outline"
+            onClick={() => {
+              setPath(undefined);
+              retry((n) => n + 1);
+            }}
+          >
+            {m.changes_retry()}
+          </Button>
+          <a className={knowledgeActionLink} href={accountHref(locale, name.handle)}>
+            @{name.handle}
+          </a>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SeriesVisit({ search, recommendation }: { search: SeriesSearch; recommendation?: Recommendation }) {
   const locale = getLocale();
   const [initial] = useState(() => seriesEntries(search, locale));
   const [notes, setNotes] = useState<Note[]>(initial ?? []);
@@ -85,7 +142,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
   const [checking, setChecking] = useState<number | null>(null);
   const [preview, setPreview] = useState<ReadingPosition | null>(null);
   const mounted = useHydrated();
-  const selected = mode === 'read' ? readingPosition(hash, notes) : preview;
+  const selected = mode === 'read' ? readingPosition(hash, notes, !!recommendation) : preview;
   const reading = mounted ? (selected?.index ?? null) : null;
   const returning = useRef<number | null>(null);
   // Adjacent navigation can revisit a passage within this reading. Contents starts a fresh visit.
@@ -102,7 +159,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
     else
       void router.navigate({
         search: true,
-        hash: index === null ? '' : readingHash(index, notes[index]!.request, block),
+        hash: index === null ? '' : readingHash(index, notes[index]!.request, block, !!recommendation),
         resetScroll: false,
         hashScrollIntoView: false,
       });
@@ -286,16 +343,41 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
     );
   }
 
+  const named = mode === 'read' ? recommendation : undefined;
   return (
     <section ref={panel} className="mx-auto w-full min-w-0 max-w-3xl space-y-5 [overflow-wrap:anywhere]">
       <header className="space-y-2">
-        <PageHeading tabIndex={-1}>
-          {mode === 'review' ? m.knowledge_series_review() : m.knowledge_series_title()}
-        </PageHeading>
-        {!lookup && (
-          <p className="max-w-prose leading-relaxed text-muted-foreground">
-            {editing ? m.knowledge_series_intro() : m.knowledge_series_reader()}
+        {named && (
+          <p className="text-sm text-muted-foreground">
+            {m.knowledge_series_title()} ·{' '}
+            <a className="underline underline-offset-4" href={accountHref(locale, named.handle)}>
+              @{named.handle}
+            </a>
           </p>
+        )}
+        <PageHeading tabIndex={-1}>
+          {named ? (
+            <bdi>{named.label}</bdi>
+          ) : mode === 'review' ? (
+            m.knowledge_series_review()
+          ) : (
+            m.knowledge_series_title()
+          )}
+        </PageHeading>
+        {named && complete && !busy && !lookup ? (
+          <>
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{currentCopy[locale].guide}</p>
+            <div className="flex flex-wrap items-start gap-2">
+              <CopyLink key={named.latest} href={named.latest} label={currentCopy[locale].latest} />
+              <CopyLink key={named.edition} href={named.edition} label={currentCopy[locale].edition} />
+            </div>
+          </>
+        ) : (
+          !lookup && (
+            <p className="max-w-prose leading-relaxed text-muted-foreground">
+              {editing ? m.knowledge_series_intro() : m.knowledge_series_reader()}
+            </p>
+          )
         )}
       </header>
       {mounted && mode === 'read' && hash && !selected && <p role="status">{m.knowledge_series_position_changed()}</p>}
