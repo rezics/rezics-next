@@ -6,7 +6,7 @@ export type Practice = {
   remaining: string[];
   revisit: string[];
   total: number;
-  selection?: { kind: 'due' | 'all' | 'missed'; keys: string[] } | undefined;
+  selection?: { kind: 'due' | 'all' | 'missed'; keys: string[]; setName?: string } | undefined;
 };
 export type PracticeReturn = { round: Practice | undefined; held: ReadonlySet<string>; version: string | null };
 
