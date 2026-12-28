@@ -3,8 +3,9 @@
 [Current contract](../../../apps/web/src/studio/manuscript-contract.md)
 
 The author of *Night 19* remembers a rhyme about a bell, a scene worth
-retelling and a correction sent from a phone. Start from the open Studio draft
-to [check a line](#check-a-line-without-leaving-the-draft) or
+retelling and a correction sent from a phone. From the open Studio draft,
+[check a line](#check-a-line-without-leaving-the-draft),
+[recover a cut scene](#recover-a-cut-scene) or
 [review a newer save](#review-a-newer-save). Start from **New chapter** to
 [copy a scene](#keep-the-original-scene). These comparisons use public manuals,
 source and local Web examples with a synthetic author. They establish no
@@ -48,6 +49,17 @@ on a working copy reduces the risk of missing or duplicating a scene.
 Under East shore, select *Night watch*. Line 28 looks like a heading inside code.
 Line 32 begins an editing note. Set **Last line** to 31. Apply Markdown and
 try **Undo** before saving. Keep the master if chapters depend on one another’s links.
+
+## Recover a cut scene
+
+Suppose you cut too much from *A ticket for two*. Save any edits first.
+In **Version history**, inspect *The northern crossing* and choose
+[**Insert scene**](../product-visits/scenereturn.md). Select the second crossing, at dusk.
+Under **Choose insertion point**, find *Homecoming* at block 7.
+Check that the two tickets appear after the second bell paragraph,
+just before *Homecoming*.
+Insert the scene and try **Undo** before typing. Which title and ending
+survived? Repeat and choose **Save draft** to keep the scene.
 
 ## Review a newer save
 

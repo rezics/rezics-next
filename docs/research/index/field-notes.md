@@ -14,9 +14,15 @@ Check each destination before saving or sending anything.
 ## Find the right report
 
 Open the extracted [flomo HTML](../product-visits/flomo.md) in Notes. Two sightings differ only in time.
-Keep times as text and photos separately. Without time zones both appear
-under today in [Journal](../product-visits/datemap.md). Save one, skip one and [resume](../product-visits/importrecord.md).
-If you deduplicate by wording, you lose a sighting.
+Save one, skip one and [resume](../product-visits/importrecord.md). Matching by wording could lose a sighting.
+Keep photos separately. Adding the clock to the text leaves the memo on the import day.
+
+Try three entries from December 7, 2026. Select the two early ones and
+[choose **Dates**](../product-visits/clockchoice.md). Enter their known UTC offset `+05:45`,
+check the local dates and choose **Apply dates**. Repeat with `-08:00`
+for the late flight. After saving, open [Journal](../product-visits/datemap.md) in New York.
+Why are the first two on Sunday and the flight on Tuesday?
+If you cannot tell which offset applied, keep the import date.
 
 Use the clues you trust. In [Memos](../../../ref/web/memo-entry.md), clearing just 1 December brought back
 *watchlist* tagged *movies*. In [Notes filters](../../products/personal/knowledge.md#find-a-thought-again), keep a phrase, pin or date
@@ -111,6 +117,16 @@ Sharing the personal notebook later can expose the saved passage.
 
 ## Check the source of a sentence
 
+Can you find “brass key” without knowing the notebook? In **Your notebooks**,
+choose [**Find text**](../product-visits/allnotebooks.md) across the notebooks you own.
+The archive starts with an empty group. Continue past it. If you skip the
+rest of a notebook, restart to include the missing pages.
+
+Two notebooks are called *Night watch*. In the second, open the *Shift report* about
+summer rounds. Change “brass key” to “spare key” and save.
+Choose **Return to results**. Why is the group empty now?
+**Continue search** to find the museum. What if a Subject filter excludes it?
+
 The second *Crossing* is the ferry. Compare [a title prefix](../product-visits/findpage.md) with
 [saved text](../product-visits/pagebody.md). [Arrange sections](../product-visits/pagecraft.md) or [move a checked task](../product-visits/blockwrite.md) with its steps.
 When a word repeats in the open editor, [check the highlighted sentence](../product-visits/revealfind.md)
@@ -132,8 +148,13 @@ Try **More** on an empty page. The citation still requests last night’s versio
 
 ## Prepare the next trip
 
-[Copy the second *Crossing* timetable](../product-visits/extractpage.md) to a child page.
-Close the survey before linking it. Can you still open the child?
+[Copy the entire second *Crossing* section](../product-visits/extractpage.md) to *Ferry timetable*.
+To maintain the schedule in the child alone, choose
+[**Keep heading and link only**](../product-visits/sectionlink.md). Check which *Crossing* loses
+*Timing* and where *Departure* stays. **Replace in draft** lets you undo
+before **Save revision**. If you close the survey without saving the link,
+can you still open the child?
+
 For next week, [start a blank outline](../product-visits/blankoutline.md) from a saved heading. Keep “Who will read?” without
 “Sam volunteered.” Tasks start unchecked. “Sam’s concerns” still names
 someone in a heading. Link the child in a separate save.
