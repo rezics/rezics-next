@@ -10,6 +10,19 @@ playback. Play starts at the current position or returns to the start if the end
 Loop repeats exactly the selected interval with Web Audio loop endpoints. Speed ranges from 0.25× to 2×
 and changes pitch. Gain is independent. Playback requires an explicit action.
 
+## Move to another passage
+
+In [Set a later start before moving the end](../../../stories/catalogue/files-and-evidence/audio-channels.stories.tsx),
+the selected notes run from 0.5 to 1.5 seconds. Start now reads 2.5. Set End to 3.5
+and press Enter to hear just the last two notes on the next play. To go back, enter
+1.5 in End first, then 0.5 in Start.
+
+Each pane keeps both entries until they form a valid range. Typing pauses playback
+and cancels a queued repeat. Press Enter or leave the field to apply both times.
+While the pair is incomplete or invalid, Play stays unavailable. Press Escape in
+either field to discard a pending edit. Drag a new range or choose **Select all**
+to replace it. Loading another file clears that pane's selection and edits.
+
 ## Leave time to answer
 
 Select one sentence or musical phrase, choose **Loop**, then check **Leave … after each play**.

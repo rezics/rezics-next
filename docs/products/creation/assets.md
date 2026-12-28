@@ -156,6 +156,10 @@ Repeat the phrase during **Your turn**. Changing speed changes both the pitch an
 length of the pause. Leave speed at 1× to hear the original pitch. Clear the checkbox
 to hear continuous repeats. **Pause** in the gap cancels the next play.
 
+To [move to another phrase](../../../apps/web/src/features/asset-tools/audio/README.md#move-to-another-passage),
+type either time first. Press Enter or leave the field. If Start is past the old End,
+enter the new End to enable **Play**. Press Escape in either field to cancel an unfinished edit.
+
 [Playback](../../../apps/web/src/features/asset-tools/audio/README.md#leave-time-to-answer)
 uses your selection. It records no response. Keep the times separately for your next visit.
 

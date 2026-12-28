@@ -538,6 +538,7 @@
   "asset_media_stereo": "Estéreo",
   "asset_media_tile_help": "Examina las cuatro esquinas a escala 1:1. Usa las flechas para cruzar los bordes. RGBA muestra el píxel decodificado.",
   "asset_media_tiles": "Mosaico 3 × 3",
+  "asset_media_time_range": "Usa tiempos entre 0 y {seconds} s. El fin debe ir al menos 1 ms después del inicio.",
   "asset_media_uneven": "Las celdas tienen tamaños distintos.",
   "asset_media_view": "Vista",
   "asset_media_volume": "Volumen",

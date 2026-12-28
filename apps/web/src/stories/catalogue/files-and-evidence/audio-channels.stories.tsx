@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { userEvent, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 
@@ -46,6 +46,11 @@ function chimes(mode: 'original' | 'edit' | 'opposite' | 'guide-left' | 'guide-r
   return new File([bytes], 'chime-' + mode + '.wav', { type: 'audio/wav' });
 }
 
+async function enterTime(field: HTMLElement, seconds: string) {
+  await userEvent.clear(field);
+  await userEvent.type(field, seconds + '{Enter}');
+}
+
 export const OneChangedSample: StoryObj<typeof meta> = {
   name: 'One unequal sample pair beyond the selected passage',
   render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=audio" />,
@@ -57,8 +62,7 @@ export const OneChangedSample: StoryObj<typeof meta> = {
     const second = within(await canvas.findByRole('region', { name: m.asset_tool_audio() + ' B' }));
     await userEvent.upload(second.getByLabelText(m.asset_tool_file()), chimes('edit'));
     const end = await second.findByRole('spinbutton', { name: m.asset_media_end() }, loaded);
-    await userEvent.clear(end);
-    await userEvent.type(end, '0.5{Enter}');
+    await enterTime(end, '0.5');
   },
 };
 
@@ -92,9 +96,43 @@ export const CallAndResponse: StoryObj<typeof meta> = {
   render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=audio" />,
   play: async ({ canvas }) => {
     const end = await canvas.findByRole('spinbutton', { name: m.asset_media_end() }, { timeout: 15_000 });
-    await userEvent.clear(end);
-    await userEvent.type(end, '2{Enter}');
+    await enterTime(end, '2');
     await userEvent.click(canvas.getByRole('button', { name: m.asset_media_loop() }));
     await userEvent.click(await canvas.findByRole('checkbox', { name: m.asset_media_gap({ seconds: '2' }) }));
+  },
+};
+
+export const LaterStart: StoryObj<typeof meta> = {
+  name: 'Set a later start before moving the end',
+  render: () => <PageStory visitor="Signed Out" path="/catalogue/tools?tool=audio" />,
+  play: async ({ canvas }) => {
+    const start = await canvas.findByRole('spinbutton', { name: m.asset_media_start() }, { timeout: 15_000 });
+    await enterTime(start, '0.5');
+    await enterTime(canvas.getByRole('spinbutton', { name: m.asset_media_end() }), '1.5');
+    await enterTime(start, '2.5');
+  },
+};
+
+export const MovePassage: StoryObj<typeof meta> = {
+  ...LaterStart,
+  name: 'Move to the final two notes and back without the intervening note',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await LaterStart.play!(context);
+    const { canvas } = context;
+    const play = canvas.getByRole('button', { name: m.asset_media_play(), exact: true });
+    const end = canvas.getByRole('spinbutton', { name: m.asset_media_end() });
+    const head = canvas.getByRole('slider', { name: m.asset_media_position() });
+    await expect(play).toBeDisabled();
+    await enterTime(end, '3.5');
+    await expect(play).toBeEnabled();
+    await expect(head).toHaveAttribute('aria-valuenow', '2.5');
+    await enterTime(end, '1.5');
+    await expect(play).toBeDisabled();
+    await enterTime(canvas.getByRole('spinbutton', { name: m.asset_media_start() }), '0.5');
+    await expect(play).toBeEnabled();
+    head.focus();
+    await userEvent.keyboard('{End}');
+    await expect(head).toHaveAttribute('aria-valuenow', '1.5');
   },
 };

@@ -538,6 +538,7 @@
   "asset_media_stereo": "Stereo",
   "asset_media_tile_help": "Prüfe alle vier Ecken bei 1:1. Mit den Pfeiltasten wechselst du zur nächsten Kachel. RGBA zeigt den dekodierten Pixelwert.",
   "asset_media_tiles": "3 × 3 Kacheln",
+  "asset_media_time_range": "Gib Zeiten von 0 bis {seconds} s ein. Das Ende muss mindestens 1 ms nach dem Start liegen.",
   "asset_media_uneven": "Das Raster ergibt unterschiedlich große Zellen.",
   "asset_media_view": "Ansicht",
   "asset_media_volume": "Lautstärke",

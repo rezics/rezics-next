@@ -538,6 +538,7 @@
   "asset_media_stereo": "스테레오",
   "asset_media_tile_help": "네 모서리가 만나는 지점을 1:1로 확인하세요. 방향키로 경계를 넘을 수 있습니다. RGBA는 디코딩한 픽셀 값입니다.",
   "asset_media_tiles": "3 × 3 타일",
+  "asset_media_time_range": "0~{seconds}초 사이에서 끝을 시작보다 1밀리초 이상 늦게 설정하세요.",
   "asset_media_uneven": "칸 크기가 일정하지 않습니다.",
   "asset_media_view": "보기",
   "asset_media_volume": "음량",

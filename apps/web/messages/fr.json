@@ -538,6 +538,7 @@
   "asset_media_stereo": "Stéréo",
   "asset_media_tile_help": "Examinez les quatre coins à l’échelle 1:1. Franchissez les bords avec les flèches. RGBA indique la valeur du pixel décodé.",
   "asset_media_tiles": "Mosaïque 3 × 3",
+  "asset_media_time_range": "Saisissez deux temps entre 0 et {seconds} s. La fin doit suivre le début d’au moins 1 ms.",
   "asset_media_uneven": "Les cases ont des tailles différentes.",
   "asset_media_view": "Affichage",
   "asset_media_volume": "Volume",

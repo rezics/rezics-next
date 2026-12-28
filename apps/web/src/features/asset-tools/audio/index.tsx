@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { choiceGridGroupClass, choiceGridItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Slider } from '@rezics/ui/shadcn/slider';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -167,46 +167,17 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
   return { state, position, seek, toggle, volume, setVolume, channel, setChannel };
 }
 
-function TimeField({
-  label,
-  value,
-  min,
-  max,
-  onCommit,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onCommit: (value: number) => void;
-}) {
-  const id = useId();
-  const [draft, setDraft] = useState<string>();
-  return (
-    <Field className="min-w-24 flex-1 gap-1">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        type="number"
-        min={min}
-        max={max}
-        step={0.001}
-        value={draft ?? value.toFixed(3)}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            event.currentTarget.blur();
-          }
-        }}
-        onBlur={(event) => {
-          const number = event.currentTarget.valueAsNumber;
-          if (draft !== undefined && Number.isFinite(number)) onCommit(Math.max(min, Math.min(max, number)));
-          setDraft(undefined);
-        }}
-      />
-    </Field>
-  );
+// Keep untouched waveform times at their decoded precision. A typed start can cross
+// the old end while moving to another passage, so never sort or clamp this pair.
+type TimeDraft = { start: string | number; end: string | number; submitted?: boolean };
+
+function typedRegion(draft: TimeDraft, duration: number): Region | undefined {
+  if (draft.start === '' || draft.end === '') return;
+  const start = Number(draft.start);
+  const end = Number(draft.end);
+  // Subtracting two decimal times can round a one-millisecond interval down.
+  const minimum = Math.min(0.001, duration);
+  if (start >= 0 && end <= duration && end - start + Number.EPSILON * duration >= minimum) return { start, end };
 }
 
 function Control({
@@ -268,6 +239,11 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
   const gapId = useId();
   const [rate, setRate] = useState(1);
   const [region, setRegion] = useState<Region>({ start: 0, end: duration });
+  const timeId = useId();
+  const [draft, setDraft] = useState<TimeDraft>();
+  const typed = draft && typedRegion(draft, duration);
+  const invalid = !!draft && !typed;
+  const showError = invalid && draft.submitted;
   const player = usePlayback(samples, region, loop, rate);
   const gap = (region.end - region.start) / rate;
   const seconds = gap < 0.001 ? '<0.001' : gap.toLocaleString(locale, { maximumFractionDigits: 3 });
@@ -281,8 +257,13 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
     return Math.min(1, Math.max(0, (x - rect.left) / rect.width)) * duration;
   };
   function choose(next: Region) {
+    setDraft(undefined);
     player.seek(next.start);
     setRegion(next);
+  }
+  function commitTimes() {
+    if (typed) choose(typed);
+    else if (draft) setDraft({ ...draft, submitted: true });
   }
   return (
     <div className="@container space-y-4">
@@ -370,7 +351,16 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
         change={player.seek}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={player.toggle}>
+        <Button
+          type="button"
+          disabled={invalid}
+          aria-describedby={showError ? timeId : undefined}
+          onClick={() => {
+            // Tapping Play need not blur a focused number field.
+            commitTimes();
+            void player.toggle();
+          }}
+        >
           {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
           {playing ? m.asset_media_pause({}, o) : m.asset_media_play({}, o)}
         </Button>
@@ -430,22 +420,49 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
         )}
       </div>
       {player.state === 'error' && <p role="alert">{m.asset_media_audio_error({}, o)}</p>}
-      <div className="grid items-center gap-5 @2xl:grid-cols-2">
+      <div className="grid items-start gap-5 @2xl:grid-cols-2">
         <div className="flex flex-wrap gap-2">
-          <TimeField
-            label={m.asset_media_start({}, o)}
-            value={region.start}
-            min={0}
-            max={Math.max(0, region.end - 0.001)}
-            onCommit={(start) => choose(selection(start, region.end, duration))}
-          />
-          <TimeField
-            label={m.asset_media_end({}, o)}
-            value={region.end}
-            min={Math.min(duration, region.start + 0.001)}
-            max={duration}
-            onCommit={(end) => choose(selection(region.start, end, duration))}
-          />
+          {(['start', 'end'] as const).map((key) => {
+            const value = (draft ?? region)[key];
+            const id = timeId + key;
+            return (
+              <Field key={key} className="min-w-24 flex-1 gap-1">
+                <FieldLabel htmlFor={id}>
+                  {key === 'start' ? m.asset_media_start({}, o) : m.asset_media_end({}, o)}
+                </FieldLabel>
+                <Input
+                  id={id}
+                  type="number"
+                  min={0}
+                  max={duration}
+                  step={0.001}
+                  value={typeof value === 'number' ? value.toFixed(3) : value}
+                  aria-invalid={showError}
+                  aria-describedby={showError ? timeId : undefined}
+                  onChange={(event) => {
+                    if (playing) player.seek(player.position);
+                    setDraft({ ...(draft ?? region), [key]: event.currentTarget.value });
+                  }}
+                  onBlur={commitTimes}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      event.currentTarget.blur();
+                    } else if (event.key === 'Escape' && draft) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setDraft(undefined);
+                    }
+                  }}
+                />
+              </Field>
+            );
+          })}
+          {showError && (
+            <FieldError id={timeId} className="basis-full">
+              {m.asset_media_time_range({ seconds: duration.toLocaleString(locale, { maximumFractionDigits: 3 }) }, o)}
+            </FieldError>
+          )}
         </div>
         <div className="grid gap-4 @sm:grid-cols-2">
           <div className="min-w-0 space-y-2">
