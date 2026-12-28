@@ -20,7 +20,7 @@ export function reviewShopping({ original, incoming }: ShoppingImport) {
         for (const member of groups.get(group)!) linked.add(member.item);
       }
     }
-    return [...linked];
+    return incoming.filter((dish) => linked.has(dish));
   }
 
   return incoming.map((item) => {
