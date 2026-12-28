@@ -147,6 +147,10 @@ writing on screen, including unsaved edits. You can start before saving a new ch
 4. Check the result and **Save draft** separately. The Book's table of contents, pinned
    versions, other languages and releases stay as they were.
 
+A hidden spoiler stays blurred when its scene moves, including through **Undo** and **Redo**.
+Selecting the spoiler itself can reveal it while writing. [Preview and the editor](../../../../packages/editor/README.md#inline-spoilers)
+let you reveal the passage independently.
+
 The action requires a heading outside nested blocks. Finish uploads and resolve any save
 conflict first. Chapters containing footnotes or embedded references such as reader choices,
 conditional passages or Atlas blocks retain ordinary outline navigation. These elements can
