@@ -225,6 +225,37 @@ test('an ordinary edit reports new private imports and code outside production r
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
+test('moving an existing Kernel import into an initializer is visible even with a dirty local dependency', () => {
+  const f = fixture();
+  const dir = 'services/kernel/src';
+  mkdirSync(join(f.work, dir), { recursive: true });
+  mkdirSync(join(f.work, 'docs/architecture'), { recursive: true });
+  f.commit(
+    f.work,
+    'docs/architecture/modules.json',
+    JSON.stringify({
+      version: 1,
+      sourceRoots: [{ path: dir, extensions: ['.ts'] }],
+      modules: [{ id: 'kernel', kind: 'adapter', paths: [dir + '/**'], publicEntries: [], allowedDependencies: [] }],
+    }),
+  );
+  const provider = dir + '/provider.ts';
+  const caller = dir + '/consumer.ts';
+  f.commit(f.work, provider, 'export const count = Number("2");');
+  f.commit(f.work, dir + '/limits.ts', 'export const limit = 1;');
+  const imports = "import { count } from './provider';\nimport { limit } from './limits';\n";
+  const base = f.commit(f.work, caller, imports + 'export function size() { return count + limit; }');
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  git(f.root, 'merge', '--ff-only', base);
+  writeFileSync(join(f.root, provider), 'export const count = 1;');
+  const tip = f.commit(f.work, caller, imports + 'export const size = count + limit;');
+  const result = f.finish(branch, f.work);
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain('size reads count from ./provider at load time');
+  expect(result.message).not.toContain('reads limit');
+  expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
+});
+
 test('merges local dev before pushing and preserves disjoint primary edits', () => {
   const f = fixture();
   const source = f.commit(f.work, 'task.txt', 'task source');

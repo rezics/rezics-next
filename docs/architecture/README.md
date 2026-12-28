@@ -31,7 +31,13 @@ to compare a new service boundary with the existing local operation.
 
 Before editing, use `bun run guide --path <source>` to see direct import findings in the working
 file. It separates existing exceptions from other findings by caller, target, rule and import
-occurrence. Use `--all` for more than four per group. This lookup only reads one caller.
+occurrence. Use `--all` for more than four per group. This lookup inspects one caller.
+
+For Kernel source, the guide and publication review also report imported values read during
+initialization, even when only the use changed. They read direct dependencies to identify literal
+constants. Publication loads these sources in one Git request capped at 8 MiB. If that request or
+the native parser is unavailable, direct import advice still runs. An edit to a provider can
+affect unchanged callers. Use the captured-base comparison for that case.
 
 After publication, [worktree closeout](../../CONTRIBUTING.md#worktree-lifecycle) compares added and
 edited production sources with the previous Origin tip. It reports newly written imports of private
