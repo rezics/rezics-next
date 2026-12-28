@@ -1,5 +1,4 @@
-import { FollowControl } from '../../library/follow-control';
-import type { FollowWriteInput, FollowWriteResult } from '../../library/follow-records';
+import { FollowControl, type FollowWriteInput, type FollowWriteResult } from '../../library/follow-control';
 import type { ExpectedReader } from '../../session/expected-reader';
 import type { InferOutput } from 'valibot';
 import type { collectionFollows } from '../collection-context/schema';

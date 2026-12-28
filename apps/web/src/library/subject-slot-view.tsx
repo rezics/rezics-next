@@ -129,7 +129,6 @@ import {
 import { entryTargetScope, libraryEntryTitle } from './entry-title';
 import { visibilityLabel } from './collections/editor/collection-visibility-field';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-export { useSubjectLibraryObservation } from './subject-library-current-origin';
 
 const BookPrivacy = lazy(() =>
   import('./subject-entry-state-review/book-privacy').then(({ BookPrivacy }) => ({ default: BookPrivacy })),
