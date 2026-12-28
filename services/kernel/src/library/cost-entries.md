@@ -49,6 +49,27 @@ Trace one private entry from its active slot through clear, Undo and collection.
   envelopes and live-slot contention. They do not establish every state writer or the terminal graph obligation.
   [Filtered lists](../../../../docs/filtered-lists.md) retains ownership of filter-plan numeric budgets.
 
+## Book shelf pages
+
+- Touches: owner `library_record.list` keeps the existing authenticated, rechecked index window
+  of at most 21 keys per observation. A smaller limit of 1–20 bounds the presented records and
+  binds continuation to the requested size. An exact tracked selection requires both list and read,
+  two observations of one owner entry key, no other filters or cursor, and at most one FULL
+  presentation. Failure to present that row cannot prove absence. The optional `expectedState`
+  clear condition compares the locked entry in the existing transaction and binds its receipt.
+- Bound: [Books by work](../../../../docs/library/reading-shelf.md) spends one Everything request
+  and up to six exact Subject reads, six outgoing relation pages, six copy pages and six session
+  pages. Explicit selection replaces Everything with up to six exact status reads. Comparison
+  reads a selected Subject, its optional outgoing page and work, one inverse page of four
+  editions, up to eight verification reads and up to eighteen personal pages. The maximum is
+  30 native reads. Each copy or session page selects at most six records. The Web may add one
+  queue header and one viewer-actions read. A queue page uses two header reads, one member
+  page, one viewer-actions read and up to 30 selected-book reads. No automatic refill or total.
+- Growth check: exercise sparse owner pages, exact lookup and receipt replay across unrelated
+  entries, editions and retained sessions. The [HTTP cases](../../test/library/full-views.test.ts)
+  cover selection isolation and replay. These bounds describe source paths, without measured
+  whole-journey database costs.
+
 ## Entry put
 
 - Touches: One subject resolve, then own-account `library_entry:update`. A missing revision inserts one `entry`

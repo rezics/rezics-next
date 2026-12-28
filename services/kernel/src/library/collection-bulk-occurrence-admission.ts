@@ -14,6 +14,7 @@ import { BULK_ADMISSION_BODY_BYTES, BULK_MAX_SELECTION_IDS } from './bulk-limits
 import type { CollectionBulkTarget } from './collection-bulk-store.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { readCollection } from './collection-store.ts';
+import { isForeignReadNext } from './read-next.ts';
 import { readableSubjects } from './subject-anchor.ts';
 import { memberTarget, readableMemberTargets, type MemberDependencies } from './member-target.ts';
 import { CollectionBulkSelectionTooLarge } from './collection-bulk-store.ts';
@@ -76,7 +77,8 @@ export async function captureCollectionBulkOccurrences(
         !collection ||
         collection.state !== 'active' ||
         collection.membershipKind !== 'curated' ||
-        !collection.curatorAccountId
+        !collection.curatorAccountId ||
+        isForeignReadNext(collection, actor.accountId)
       )
         throw new LibraryNotFoundError();
       try {
@@ -169,7 +171,8 @@ export async function captureCollectionBulkOccurrencesForSubjects(
         !collection ||
         collection.state !== 'active' ||
         collection.membershipKind !== 'curated' ||
-        !collection.curatorAccountId
+        !collection.curatorAccountId ||
+        isForeignReadNext(collection, actor.accountId)
       )
         throw new LibraryNotFoundError();
       if (expectedCollectionRevision !== undefined && collection.revision !== expectedCollectionRevision)

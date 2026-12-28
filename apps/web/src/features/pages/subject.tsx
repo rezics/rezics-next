@@ -1863,6 +1863,7 @@ export function SubjectPage({
       local={detailTop}
       classification={hasClassification}
       contentsTab={contentsTab}
+      shelfSubjectId={bookOverview && literaryDefinitions ? literarySubject?.id : undefined}
       shelfType={bookOverview && literaryDefinitions ? literarySubject?.type : undefined}
       active={detailTop ? (selected === 'chapters' ? 'contents' : selected) : view}
       account={!!page.account}

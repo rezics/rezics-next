@@ -13,6 +13,7 @@ decision below.
 
 | Decision | Owner and related contracts |
 | --- | --- |
+| How do I compare translations, keep a plan or reorder my reading queue? | [Books by work and Read next](reading-shelf.md) |
 | What survives a change of state, edition identity or profile? | [Personal records and progress](records.md), [profile meaning](profile-consumers.md), [state history and recovery](entry-state-history.md) |
 | How can I keep a private recommendation without a catalogue match? | [Private Fic records](fic.md) |
 | Which work, edition or platform does someone hold? | [Copies, condition and personal assets](copies.md), [loans](loans.md), [Inventory](../inventory.md) |

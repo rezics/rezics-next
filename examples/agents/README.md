@@ -12,7 +12,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. |
 | [Shared publishing](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) | [Publish as a designated author](#publish-as-a-designated-author) with the agent’s own credentials. |
 | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
-| [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Resume reading or create, page, recover and cancel a private export. |
+| [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Compare editions, manage plans and Read next, resume reading or recover a private export. |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Compare identities, check duplicates or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
 | [Openings](../../apps/web/public/agents/skills/rezics-openings/SKILL.md) | [Review an opening](#review-an-opening) and a private reply to a date poll. |

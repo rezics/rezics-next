@@ -6,6 +6,7 @@ import type { ReadMemberViewerFacts } from './contract/builtin-presentation.ts';
 import { readLogicalEverythingMembers } from './logical-everything-members.ts';
 import { ownerQueryWork } from './builtin-runtime-query.ts';
 import { createBuiltinRuntime, type BuiltinCollectionView } from './builtin-runtime.ts';
+import { collectionMemberEpoch, isForeignReadNext, isReadNextCollection, readNextCollectionId } from './read-next.ts';
 import type { Pool, PoolClient } from 'pg';
 import { commandAccessContext, readAccount, readAccountCommandState } from './access-port.ts';
 import {
@@ -118,6 +119,7 @@ import readingMember from './collection-reading-member.sql';
 
 type CuratorPageOptions = {
   curatorAccountId: string | null;
+  readNext?: boolean;
   cursor?: string | null;
   limit?: number;
   ownerManagement?: boolean;
@@ -148,6 +150,8 @@ export type CollectionView = CollectionPresentation &
     attribution?: ContributionAttribution;
     generation?: string;
     subjectIds?: string[];
+    /** The queue detail always remains private, including outside owner-management reads. */
+    readNext?: true;
     reading?: CollectionReading;
     copiedFrom?: { id: string; title: string; canReview?: boolean; review?: CopyReview };
   };
@@ -159,7 +163,7 @@ export type CuratedCollectionView = CollectionView & {
 
 export type SavedDynamicCollectionView = Omit<
   CollectionView,
-  'membershipKind' | 'memberCount' | 'orderEpoch' | 'createdAt' | 'updatedAt' | 'copiedFrom' | 'reading'
+  'membershipKind' | 'memberCount' | 'orderEpoch' | 'createdAt' | 'updatedAt' | 'copiedFrom' | 'reading' | 'readNext'
 > & {
   membershipKind: 'dynamic';
   builtinKind?: BuiltinCollectionView['builtinKind'];
@@ -214,6 +218,7 @@ export type PublicCollectionPage = {
 type CollectionDirectoryPage = {
   collections: CollectionResourceView[];
   next: string | null;
+  readNext?: true;
   ownerManagement?: 'owner';
   ownerAccountId?: string;
 };
@@ -328,6 +333,7 @@ function disclose(
   if (!row || row.state !== 'active') return null;
   if (row.visibility === 'public' || row.visibility === 'unlisted') return allowed ? row : null;
   if (!allowed || !actor(viewer) || account === null || !grantCapable(account, viewer)) return null;
+  if (isForeignReadNext(row, viewer.accountId)) return null;
   return row;
 }
 
@@ -546,7 +552,7 @@ export function createCollectionReads(
     deadline = deadlineFor(WORK_STEP_DEADLINE_MS),
     observation?: { time: AuthoritativeTime; attempt?: CommandAttempt },
     ownerManagement = false,
-    includeCopySource = false,
+    includeDetail = false,
     reviewOptions?: { languages: readonly string[]; cursor: string | undefined },
   ): Promise<CollectionResourceView> {
     const logical = await builtins.read(viewer, id, 'collection:read', deadline);
@@ -561,9 +567,9 @@ export function createCollectionReads(
       deadline,
       async (client, row, account) => ({
         row,
-        origin: includeCopySource ? await readCopyOrigin(client, row, account, viewer) : null,
+        origin: includeDetail ? await readCopyOrigin(client, row, account, viewer) : null,
         reading:
-          includeCopySource && readingOwner(viewer, row) && account
+          includeDetail && readingOwner(viewer, row) && account
             ? await readCollectionReading(client, row.id, account.accountId)
             : undefined,
       }),
@@ -587,6 +593,8 @@ export function createCollectionReads(
         throw new ProblemError('dependency_unavailable');
       if (page.next === null) value.memberCount = page.members.length;
     }
+    if (includeDetail && value.membershipKind === 'curated' && isReadNextCollection(row.id, row.curatorAccountId))
+      value.readNext = true;
     if (value.membershipKind === 'curated' && result.reading) value.reading = result.reading;
     if (!origin || !origin.id || value.membershipKind !== 'curated') return value;
     const sourceId = origin.id;
@@ -1116,11 +1124,12 @@ export function createCollectionReads(
       ...collectionPresentation(row, cover),
       ...(owner
         ? {
-            allowedVisibilityActions: editor
-              ? (row.builtinKind ? (['private'] as const) : (['private', 'unlisted', 'public'] as const)).filter(
-                  (value) => value !== row.visibility,
-                )
-              : [],
+            allowedVisibilityActions:
+              editor && !isReadNextCollection(row.id, row.curatorAccountId)
+                ? (row.builtinKind ? (['private'] as const) : (['private', 'unlisted', 'public'] as const)).filter(
+                    (value) => value !== row.visibility,
+                  )
+                : [],
           }
         : {}),
       ...(editor && row.coverMediaId !== null ? { coverMediaId: row.coverMediaId } : {}),
@@ -1231,10 +1240,22 @@ export function createCollectionReads(
       'cursor',
       'limit',
       'ownerManagement',
+      'readNext',
       'title',
       'destinationType',
     ]);
     const { destinationType } = options;
+    const readNext = options.readNext === true;
+    if (
+      readNext &&
+      (publicOnly ||
+        options.ownerManagement !== true ||
+        page.cursor != null ||
+        preview ||
+        destinationType !== undefined ||
+        options.title !== undefined)
+    )
+      throw new ProblemError('invalid_request');
     if (
       destinationType !== undefined &&
       (typeof destinationType !== 'string' ||
@@ -1322,10 +1343,10 @@ export function createCollectionReads(
       return presentation ? presentation.present(body) : body;
     }
     const listFilter = specializeCollectionListPolicy(access, fullView);
-    if (listFilter.status !== 'ready' || (destinationType && listFilter.source !== 'curator'))
+    if (listFilter.status !== 'ready' || ((readNext || destinationType) && listFilter.source !== 'curator'))
       throw new ProblemError('dependency_unavailable');
     const logical =
-      !destinationType && fullView && (cursor === null || builtinCursor)
+      !readNext && !destinationType && fullView && (cursor === null || builtinCursor)
         ? await builtins.discover(viewer, builtinCursor ? String(cursor.after[1]) : null, page.limit + 1)
         : [];
     const shownLogical = logical.slice(0, page.limit);
@@ -1334,6 +1355,18 @@ export function createCollectionReads(
       const partition = await readPartition(client, partitionOf(route));
       if (!partition) throw new ProblemError('partition_unavailable');
       if (cursor && cursor.epoch !== partition.epoch) throw new ProblemError('stale_cursor');
+      if (readNext) {
+        const row = await readCollectionRow(client, { route, id: readNextCollectionId(curatorAccountId) });
+        if (
+          row &&
+          (row.curatorAccountId !== curatorAccountId ||
+            row.membershipKind !== 'curated' ||
+            row.visibility !== 'private' ||
+            row.state !== 'active')
+        )
+          throw notFound();
+        return { partition, collections: row ? [row] : [], next: null };
+      }
       const parameters = {
         route,
         curator_account_id: curatorAccountId,
@@ -1438,6 +1471,7 @@ export function createCollectionReads(
     const body: CollectionDirectoryPage = {
       next: result.next,
       collections,
+      ...(readNext ? { readNext: true as const } : {}),
       ...(ownerManagement ? { ownerManagement: 'owner' as const, ownerAccountId: curatorAccountId } : {}),
     };
     const presented = presentation ? await presentation.present(body) : body;
@@ -1845,7 +1879,11 @@ export function createCollectionReads(
       const result = await withReadableCollection(viewer, collectionId, deadline, async (client, collection) => {
         if (collection.membershipKind === 'dynamic') throw new ProblemError('unsupported_query');
         const route = routeOf(collectionId)!;
-        const position = memberPosition(unseal(cursorToken(page.cursor), binding), route, collection.orderEpoch);
+        const position = memberPosition(
+          unseal(cursorToken(page.cursor), binding),
+          route,
+          collectionMemberEpoch(collection),
+        );
         const rows = await memberPage.run(client, {
           reading_account: projection === 'all' ? readingOwner(viewer, collection) : null,
           route,
@@ -1881,7 +1919,7 @@ export function createCollectionReads(
     return nativeMemberPage(
       members,
       // Cursor epoch 0 is rejected by the seal, while a new Collection's order epoch is 0.
-      hasMore && last ? { epoch: collection.orderEpoch + 1, after: [last.ordinalKey, last.id] } : null,
+      hasMore && last ? { epoch: collectionMemberEpoch(collection) + 1, after: [last.ordinalKey, last.id] } : null,
       (position) => encodeCursor(tokens, binding, position),
       (cursor) => decodeCursor(tokens, binding, cursor),
     );

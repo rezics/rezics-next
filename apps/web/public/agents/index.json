@@ -23,7 +23,7 @@
     {
       "topic": "library",
       "name": "rezics-library",
-      "description": "Find where to resume in a private REZICS Library or inspect one page of a confirmed personal export with a trusted host.",
+      "description": "Compare book editions, manage reading plans and Read next, resume reading or inspect a confirmed private export with a trusted host.",
       "href": "/agents/skills/rezics-library/SKILL.md"
     },
     {

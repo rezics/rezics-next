@@ -101,6 +101,7 @@ export const collectionStoryPaths = {
   curatorPrivateEmpty: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba5',
   readerPrivate: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba6',
   curatorPublicOnePage: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba7',
+  curatorReadNext: '01a17a3b-6d8f-81f2-a0f8-f4ccbb7c7ba8',
 } as const;
 
 export const finalReadingId = '01a17a3b-6e78-73b5-9efd-f4cc070cc9e9';
@@ -143,6 +144,10 @@ const variants = new Map<string, Variant>([
   [
     collectionStoryPaths.curatorPrivateEmpty,
     { title: 'A private empty shelf', visibility: 'private', owner: true, memberCount: 0, memberLimit: 0, next: null },
+  ],
+  [
+    collectionStoryPaths.curatorReadNext,
+    { title: 'Read next', visibility: 'private', owner: true, memberCount: 2, memberLimit: 2, next: null },
   ],
   [
     collectionStoryPaths.readerPrivate,
@@ -189,7 +194,8 @@ function variantRecording(
 ) {
   const variant = variants.get(id);
   if (!variant) return undefined;
-  if (!variant.owner && variant.visibility === 'private' && !request.headers.has('authorization')) {
+  const readNext = id === collectionStoryPaths.curatorReadNext;
+  if ((!variant.owner || readNext) && variant.visibility === 'private' && !request.headers.has('authorization')) {
     return { status: 404, type: 'https://rezics.com/problems/not_found', title: 'Not Found', code: 'not_found' };
   }
   const base = recordings['library-collection']?.collection;
@@ -203,6 +209,7 @@ function variantRecording(
         curatorAccountId: variant.owner ? viewerId : 'story-curator',
         title: variant.title,
         visibility: variant.visibility,
+        ...(readNext && { readNext: true, allowedVisibilityActions: [] }),
         memberCount: variant.memberCount,
         ...(variant.next && {
           description: readingDescription,

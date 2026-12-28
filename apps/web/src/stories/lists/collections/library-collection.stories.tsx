@@ -75,6 +75,11 @@ const variants = {
     title: 'A private empty shelf',
     visitor: 'Signed In',
   },
+  CuratorReadNext: {
+    id: collectionStoryPaths.curatorReadNext,
+    title: 'Read next',
+    visitor: 'Signed In',
+  },
   ReaderPrivate: {
     id: collectionStoryPaths.readerPrivate,
     title: null,
@@ -435,6 +440,10 @@ export const ReaderPublicMany: Story = {
 export const CuratorPrivateEmpty: Story = {
   ...variantStory(variants.CuratorPrivateEmpty),
   name: 'Start a private collection',
+};
+export const CuratorReadNext: Story = {
+  ...variantStory(variants.CuratorReadNext),
+  name: 'Edit the private Read next queue',
 };
 export const CuratorPublicOnePage: Story = {
   ...variantStory(variants.CuratorPublicOnePage),

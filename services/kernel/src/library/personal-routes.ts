@@ -1277,7 +1277,15 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
     .get(
       '/v1/libraryRecords',
       {
-        query: t.Object({ ...recordSelection, audience: t.Optional(recordAudience) }, closed),
+        query: t.Object(
+          {
+            ...recordSelection,
+            subjectId: t.Optional(id),
+            audience: t.Optional(recordAudience),
+            limit: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
+          },
+          closed,
+        ),
         response: { 200: recordResponse(), ...shelfFailures() },
         detail: { ...detail('library_record.list', 'library_entry:list'), 'x-private-response': true },
       },
@@ -1889,7 +1897,14 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
       {
         params: t.Object({ subjectId: id }),
         headers: headers(),
-        query: t.Object({ revision: t.Optional(revision), incarnationId: t.Optional(incarnationId) }, closed),
+        query: t.Object(
+          {
+            revision: t.Optional(revision),
+            incarnationId: t.Optional(incarnationId),
+            expectedState: t.Optional(stateInput()),
+          },
+          closed,
+        ),
         response: { 204: t.Void(), ...failures() },
         detail: {
           ...personalDetail('library_entry.delete', 'library_entry:delete'),
@@ -1910,7 +1925,14 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
         const result = await admission.run('normal', job, () =>
           command(async () => {
             if (query.revision === undefined) throw new ProblemError('conflict');
-            return entries().deleteEntry(actor, params.subjectId, query.revision, key, query.incarnationId);
+            return entries().deleteEntry(
+              actor,
+              params.subjectId,
+              query.revision,
+              key,
+              query.incarnationId,
+              query.expectedState,
+            );
           }),
         );
         session.record(result);
