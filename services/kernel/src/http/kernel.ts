@@ -79,6 +79,7 @@ import { progressRoutes } from '../library/progress-routes.ts';
 import { readingInsightsRoutes } from '../library/reading-insights-routes.ts';
 import { yearlyCompletionGoalRoutes } from '../library/yearly-goal-routes.ts';
 import { diaryRoutes } from '../library/diary-routes.ts';
+import { readingSignalsRoutes } from '../library/reading-signals-routes.ts';
 import { ficRoutes } from '../library/fic-routes.ts';
 import { hostedReadingRoutes } from '../library/hosted-reading-routes.ts';
 import { createSessionCommands } from '../library/sessions.ts';
@@ -716,6 +717,12 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     },
   };
   host.bindReading(() => contentDependencies.access);
+  readingSignalsRoutes(app, {
+    pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
+    clock,
+    access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
+  });
   ficRoutes(app, {
     pool: dependencies.pool,
     tokens,
@@ -1191,6 +1198,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof progressRoutes> &
   ReturnType<typeof readingInsightsRoutes> &
   ReturnType<typeof yearlyCompletionGoalRoutes> &
+  ReturnType<typeof readingSignalsRoutes> &
   ReturnType<typeof ficRoutes> &
   ReturnType<typeof hostedReadingRoutes> &
   ReturnType<typeof diaryRoutes> &

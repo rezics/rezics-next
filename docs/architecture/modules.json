@@ -1227,6 +1227,7 @@
         "services/kernel/src/library/hosted-reading-routes.ts",
         "services/kernel/src/library/hosted-reading-bind.ts",
         "services/kernel/src/library/footprint-progress-link.ts",
+        "services/kernel/src/library/reading-signals-routes.ts",
         "services/kernel/src/library/fic-routes.ts"
       ],
       "allowedDependencies": [
@@ -2331,6 +2332,8 @@
         "apps/web/src/library/continue/hosted-checkpoint-books.tsx",
         "apps/web/src/library/continue/chapter-marks.ts",
         "apps/web/src/library/continue/chapter-mark-sync.ts",
+        "apps/web/src/library/reading-signals/action.tsx",
+        "apps/web/src/library/reading-signals/panel.tsx",
         "apps/web/src/library/reading-plan.tsx",
         "apps/web/src/library/private-lifetime.tsx",
         "apps/web/src/library/follow-target-control.tsx",
@@ -4188,6 +4191,7 @@
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts",
         "packages/operations/src/fic.ts",
+        "packages/operations/src/reading-signals.ts",
         "packages/operations/src/fic-source.ts",
         "packages/operations/src/fic-post.ts"
       ],
@@ -4198,6 +4202,7 @@
         "@rezics/operations/entries",
         "packages/operations/src/entries.ts",
         "@rezics/operations/fic",
+        "@rezics/operations/reading-signals",
         "@rezics/operations/fic-source",
         "@rezics/operations/fic-post"
       ],
@@ -4243,6 +4248,7 @@
         "packages/operations/src/paths.ts",
         "packages/operations/src/entries.ts",
         "packages/operations/src/fic.ts",
+        "packages/operations/src/reading-signals.ts",
         "packages/operations/src/fic-source.ts",
         "packages/operations/src/fic-post.ts"
       ],
@@ -4585,6 +4591,7 @@
         "@rezics/client/account-key",
         "@rezics/client/automation",
         "@rezics/client/chapter-discovery",
+        "@rezics/client/reading-signals",
         "@rezics/client/feed-tuning",
         "@rezics/client/offline-queue",
         "@rezics/client/problem",

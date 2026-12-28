@@ -1,5 +1,7 @@
 import { isFicItem } from '@rezics/operations/fic';
+import { isReadingFeedback, OwnReadingFeedbackSchema } from '@rezics/operations/reading-signals';
 import { isCollectionTarget } from '@rezics/operations/resource';
+import { Value } from 'typebox/value';
 import { memoizedValue } from '../memoized.ts';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import {
@@ -536,6 +538,7 @@ const identityFields: Record<LibraryExportSection, readonly string[]> = {
   anilistEvidence: ['upload_id', 'ordinal'],
   hostedReading: ['subject_id'],
   fic: ['id'],
+  readingFeedback: ['subjectId'],
 };
 function recordKey(row: ObjectValue, section: LibraryExportSection) {
   if (section === 'occurrences') {
@@ -604,6 +607,15 @@ export function decodeLibraryArchive(bytes: Uint8Array): LibraryArchive {
     if (section === 'fic') {
       const { section: _section, ...item } = row;
       if (!isFicItem(item)) fail('invalid_record');
+    }
+    if (section === 'readingFeedback') {
+      const { section: _section, ...item } = row;
+      if (
+        !Value.Check(OwnReadingFeedbackSchema, item) ||
+        !isReadingFeedback(item.feedback) ||
+        (item.creatorCreditId !== undefined && (!item.shared || item.feedback.warnings === undefined))
+      )
+        fail('invalid_record');
     }
     const key = recordKey(row, section);
     if (seen.has(key)) fail('duplicate_record');

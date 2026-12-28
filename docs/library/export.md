@@ -7,9 +7,10 @@ save failures retry the exact completed bytes under the same capture. Installed 
 a supported Bangumi or MAL member, or a VNDB member, that expires after capture makes the original capture stale.
 Decision: a Bangumi upload expiring between its header and evidence sections invalidates the live capture even when the
 source generation is unchanged; the later evidence page is never delivered under that capture.
-The canonical v1 artifact contains all 23 owner-fact sections, including independent annotations, accepted
-source observations, occurrence journals with private assessment, VNDB/AniList upload evidence and private Fic records. Recovery
-owners explicitly select supported facts; provider evidence stays retained and counted without execution authority.
+The canonical v1 artifact contains all 24 owner-fact sections, including independent annotations, accepted
+source observations, occurrence journals with private assessment, VNDB/AniList upload evidence, private Fic
+records and reading feedback. Recovery owners select supported facts. Provider evidence stays retained and
+counted without execution authority.
 
 See the [Library agent guide](../../apps/web/public/agents/skills/rezics-library/SKILL.md#inspect-one-export-page)
 for confirming access and recovering a private capture.
@@ -45,7 +46,7 @@ Download uses those exact collected bytes; a local save failure can retry them. 
 Web owns `/library/export` as the signed-in Library portability visit. Commerce owns capture, paging, cancellation,
 fences, expiry and artifact semantics. The page binds `KernelClient.libraryExports` when post, status GET, pages GET
 and DELETE are present. Decision: export adoption remains unavailable until complete generated declarations and
-installed client typing agree on canonical v1 coverage, all 23 sections and the journal assessment contract. Missing methods
+installed client typing agree on canonical v1 coverage, every section and the journal assessment contract. Missing methods
 render unavailable rather than a local engine or successful fixture. Decision: use the create response's original
 `first` cursor on the happy path and call status GET only to replay lost bytes or reread a still-valid capture.
 
@@ -70,7 +71,7 @@ The format is `https://rezics.com/formats/library-export`, `version:1`, with cov
 `private-library-owner-facts-v1`. Its fixed section order is `entries`, `labels`, `assignments`, `sessions`,
 `holdings`, `collections`, `collectionPins`, `bangumiUploads`, `bangumiEvidence`, `malImports`, `units`, `history`,
 `occurrences`, `malEvidence`, `annotations`, `provenance`, `journals`, `vndbUploads`, `vndbEvidence`,
-`anilistUploads`, `anilistEvidence`, `hostedReading`, `fic`. Final accounting requires `rows`, `recordBytes` and every section's
+`anilistUploads`, `anilistEvidence`, `hostedReading`, `fic`, `readingFeedback`. Final accounting requires `rows`, `recordBytes` and every section's
 `sectionTotals`, including empty sections. No generation selector, older parser or alternate writer is installed.
 
 | Omission | Meaning |
@@ -119,6 +120,19 @@ Owner edits and deletions advance the same generation as other personal changes 
 A page examines up to 17 records by owner and ID and emits up to 16 under the shared byte limit.
 The decoder validates every record and its unique ID. Archive merge retains these rows for private review.
 It never applies a Fic record to a Subject, public list, journal or rating.
+
+## Reading feedback
+
+The `readingFeedback` section contains one current [owner record](../../packages/operations/src/reading-signals.ts)
+per Book or edition, including private and shared answers. It retains the exact `subjectId`, `revision`,
+`feedback`, `shared` choice and optional `creatorCreditId`. An omitted `warnings` field means unanswered.
+An empty array records an explicit absence. The export excludes aggregate counts and public declaration pointers.
+
+The [owner query](../../services/kernel/src/library/reading-feedback-export.sql) seeks by account and ascending
+Subject ID. The seventeenth record continues on the next page. Each feedback body is at most 4 KiB.
+Edits and removals invalidate the open capture. The archive rejects duplicate Subjects, repeated warning
+categories and creator credits without shared warning answers. The records remain private evidence.
+Opening or merging the file never posts feedback or authorizes a declaration.
 
 ## Exact hosted checkpoints
 
@@ -195,8 +209,8 @@ write (existing payload cap 4 MiB); export reads no raw wrapper/header document.
 bounded by admitted source bytes (VNDB <=16 MiB per addressed parent, AniList <=17*4 MiB worst-case parsed source
 projections); SQL limits each driver row to 64 KiB, at most 17 such rows. Application redaction, reference expansion
 and serialization process at most 16*64 KiB candidate input per page, returning <=120,000 encoded record bytes.
-Native annotation/provenance optional joins remain at most 16 exact Subject keys; counters/cursors now process
-23 fixed pairs. Artifact caps, browser assembly, expiry and one control row per owner are unchanged.
+Native annotation/provenance optional joins remain at most 16 exact Subject keys. Counters and cursors carry
+one pair per section. Artifact caps, browser assembly, expiry and one control row per owner are unchanged.
 
 VNDB deletion/pruning/terminal cleanup adds at most 5,000 indexed child deletes and fence updates per parent to its
 existing source cleanup payer (at most four VNDB parents and 20,000 children in its installed owner erase call); AniList generated projections follow each existing row's cleanup. Source index data

@@ -3,8 +3,11 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { withConnection } from '../database/pool.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
+import { partitionOf } from '../route/route.ts';
 import { requireRoute } from './collection-command-work.ts';
 import { syncSubjectListing } from './listing.ts';
+import { selectReadingDeclaration } from './reading-signals.ts';
+import { syncReadingTotals } from './reading-totals.ts';
 import memberSubjects from './work-member-subjects.sql';
 import type { ShelfMaintenanceOps } from './shelf-maintenance-ops-contract.ts';
 import { registerLibraryErasure } from './erasure-participant.ts';
@@ -73,6 +76,27 @@ export function registerLibraryWork(context: WorkContext, maintenance?: ShelfMai
     { name: COLLECTION_LISTING_WORKFLOW },
   );
   addEffects([
+    {
+      name: 'library_reading_declaration',
+      types: ['com.rezics.library.reading-declaration.changed.v1'],
+      async run(event) {
+        const { subjectId, revision } = event.data as { subjectId: string; revision: string };
+        const source = /^urn:rezics:log:(\d+)\.([1-9]\d*)$/.exec(event.source);
+        if (!source || partitionOf(requireRoute(revision)) !== Number(source[1]) || !/^\d{1,19}$/.test(event.sequence))
+          throw new TypeError('Invalid reading declaration source');
+        await selectReadingDeclaration(pool, subjectId, revision, Number(source[2]), event.sequence);
+      },
+    },
+    {
+      name: 'library_reading_totals',
+      types: ['com.rezics.library.reading-totals.changed.v1'],
+      async run(event) {
+        const { partition, subjectId } = event.data as { partition: number; subjectId: string };
+        if (!event.source.startsWith(`urn:rezics:log:${partition}.`))
+          throw new TypeError('Reading totals event has the wrong source');
+        await syncReadingTotals(pool, partition, subjectId);
+      },
+    },
     {
       name: 'library_member_listing',
       types: ['com.rezics.library.collection.member.changed.v1'],

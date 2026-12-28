@@ -1,3 +1,4 @@
+import { ReadingFeedbackAction } from '../library/reading-signals/action';
 import { useDiscussionForm } from './discussion-form';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { stepAt } from '../subject/step-locator';
@@ -610,6 +611,15 @@ function NewThreadEditor({
                 </div>
               ) : null}
             </dl>
+            {review &&
+              admitted &&
+              bound &&
+              editable &&
+              subjectId &&
+              presetSubject === subjectId &&
+              (presetSubjectType === 'schema:Book' || presetSubjectType === 'bf:Instance') && (
+                <ReadingFeedbackAction subjectId={subjectId} title={subjectTitle} />
+              )}
             {!hasRules ? rules : null}
             {meeting && origin.returnTo && board.realmId === placeId && destination && editable ? (
               <ReadingMeetingPreview

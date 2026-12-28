@@ -111,6 +111,11 @@ async function recordExport(): Promise<number> {
         clock.toISOString(),
       ],
     );
+    await sql(
+      `INSERT INTO library.reading_feedback(route,account_id,subject_id,revision,feedback,shared)
+      VALUES($1,$2,$3,$4,$5,false)`,
+      [route, owner, subject, newId(route), JSON.stringify({ moods: ['lighthearted'], warnings: [] })],
+    );
     const vndb = parseVndb(
       '<vndb-export version="1.0"><vns><vn id="v1"><vote>0</vote><started>2004-02-00</started><label>Unfamiliar</label></vn></vns></vndb-export>',
     );

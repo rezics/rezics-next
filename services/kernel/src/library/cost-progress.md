@@ -4,6 +4,35 @@
 
 Price the private session independently of its hosted reader, current presentation and optional public log.
 
+## Reading feedback
+
+A [reader's answer](../../../../docs/library/reading-signals.md) costs one indexed owner
+lookup by route, account and Subject. One change adds a conditional write, the owner
+admission, receipt, account lock and native fence. The JSON answer is at most 4 KiB.
+Choice lists reject duplicates and stop at 14 moods, 3 focus areas and 11 warnings.
+Pace, difficulty and reason for stopping are single choices. A new or shared answer
+also reads and rechecks one current Subject. One declaration checks one account's
+verified public representation twice, one exact credit twice and the current book
+and author, with at most one verified redirect. Cross-home checks release their reads
+before owner checkout.
+
+At most 32 counters describe one reader. The 67 possible keys cover 14 moods, 3 paces,
+3 difficulties, 3 focus areas, 9 reasons, 33 category-intensity pairs, the contributor
+count and explicit absence. A shared change updates one source row and folds at most
+67 + 32 + 32 keys. A private-only change skips that work. A wake carries the partition
+and Subject. Delivery reads the current source revision and counters in a released
+snapshot. One receiving statement replaces the older partition contribution and
+adjusts one of 16 shards, folding at most 201 keys. Duplicate or stale deliveries
+cannot re-add a contribution. The last withdrawal keeps an empty version fence.
+
+A public read checks one current Subject twice, scans at most 16 indexed shards
+(1,072 keys) and reads one declaration pointer. A live pointer requires two indexed
+source checks and the same verification as publication. A declaration wake checks
+one current source revision and conditionally updates one pointer. One Subject
+retains at most 4,096 source rows, 4,096 mirrors, 16 shards and one pointer,
+independent of the number of readers. These are structural bounds. Independent
+access, disclosure, worker and command costs still apply.
+
 ## Private Fic records
 
 [Five owner operations](../../../../docs/library/fic.md) share the reading progress gate. The reader pays for

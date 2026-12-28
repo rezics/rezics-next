@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readErasureStatus } from '../../src/access/erasure.ts';
+import { syncReadingTotals } from '../../src/library/reading-totals.ts';
 import { createPersonalLabelCommands } from '../../src/library/label-commands.ts';
 import { libraryErasureWorkflowId } from '../../src/library/erasure-participant.ts';
 import { runCommand } from '../../src/command/command.ts';
@@ -79,6 +80,67 @@ async function terminal(accountId: string) {
   return results;
 }
 
+test('reading feedback only contributes shared answers and replaces each report once', async () => {
+  const as = f.people.bob;
+  const subjectId = await f.subject();
+  const path = '/v1/libraryReadingFeedback/' + subjectId;
+  const summary = () => f.json(null, 'GET', '/v1/subjects/' + subjectId + '/readingSignals', 200);
+  const sync = () => syncReadingTotals(f.db.pool, partitionOf(routeOf(as.accountId)!), subjectId);
+  const feedback = {
+    moods: ['lighthearted', 'moving'],
+    pace: 'steady',
+    difficulty: 'easy',
+    focus: ['world', 'plot'],
+    dnfReason: 'translation',
+  };
+  const draft = { revision: null, shared: false, feedback };
+  const first = await f.json(as, 'PUT', path, 200, draft);
+  expect((await f.json(as, 'GET', path, 200)).item).toEqual({ ...first, shared: false, feedback });
+  expect(await f.json(f.people.alice, 'GET', path, 200)).toEqual({ item: null });
+  expect(await summary()).toMatchObject({ readers: 0, moods: [], warnings: [], noWarnings: 0, creator: null });
+  const share = { revision: first.revision, shared: true, feedback };
+  await f.json(as, 'PUT', path, 403, {
+    ...share,
+    creatorCreditId: newId(routeOf(subjectId)!),
+    feedback: { warnings: [] },
+  });
+  const warning = { warning: 'tragedy', intensity: 'moderate' };
+  await f.json(as, 'PUT', path, 400, {
+    ...share,
+    feedback: { warnings: [warning, { ...warning, intensity: 'graphic' }] },
+  });
+  const opened = await f.json(as, 'PUT', path, 200, share);
+  await sync();
+  expect(await summary()).toMatchObject({
+    readers: 1,
+    noWarnings: 0,
+    warnings: [],
+    dnfReason: [{ value: 'translation', count: 1 }],
+  });
+  await f.json(as, 'PUT', path, 409, share);
+  const none = await f.json(as, 'PUT', path, 200, {
+    revision: opened.revision,
+    shared: true,
+    feedback: { warnings: [] },
+  });
+  await sync();
+  expect(await summary()).toMatchObject({ readers: 1, moods: [], noWarnings: 1, warnings: [] });
+  const revised = await f.json(as, 'PUT', path, 200, {
+    revision: none.revision,
+    shared: true,
+    feedback: { warnings: [warning] },
+  });
+  await sync();
+  await sync();
+  expect(await summary()).toMatchObject({ readers: 1, noWarnings: 0, warnings: [{ ...warning, count: 1 }] });
+  const withdrawn = await f.json(as, 'PUT', path, 200, { ...draft, revision: revised.revision });
+  await sync();
+  expect(await summary()).toMatchObject({ readers: 0, warnings: [], noWarnings: 0 });
+  expect((await f.request(as, 'DELETE', path + '?revision=' + revised.revision)).status).toBe(409);
+  expect((await f.request(as, 'DELETE', path + '?revision=' + withdrawn.revision)).status).toBe(204);
+  expect(await f.json(as, 'GET', path, 200)).toEqual({ item: null });
+}, 30000);
+
 test('default native worker removes private sessions/history, labels, archives, pins and Collection children, retaining only immutable deidentified public contribution', async () => {
   const as = f.people.bob;
   const subjectId = await f.subject();
@@ -153,6 +215,15 @@ test('default native worker removes private sessions/history, labels, archives, 
   expect((await retire()).status).toBe(200);
   expect((await f.request(as, 'GET', `/v1/progressSessions/${session.id}`)).status).toBe(404);
   const owner = [routeOf(as.accountId), as.accountId];
+  const syncTotals = () => syncReadingTotals(f.db.pool, partitionOf(routeOf(as.accountId)!), subjectId);
+  const totals = () => f.json(null, 'GET', '/v1/subjects/' + subjectId + '/readingSignals', 200);
+  await f.json(as, 'PUT', '/v1/libraryReadingFeedback/' + subjectId, 200, {
+    revision: null,
+    shared: true,
+    feedback: { moods: ['healing'], warnings: [] },
+  });
+  await syncTotals();
+  expect(await totals()).toMatchObject({ readers: 1, noWarnings: 1 });
   // Cross the three-parent erasure page, including the full cascade of 96 references.
   const postIds = Array.from({ length: 32 }, () => newId(routeOf(as.accountId)!));
   for (let i = 0; i < 4; i++)
@@ -216,6 +287,7 @@ test('default native worker removes private sessions/history, labels, archives, 
     mappings: [{ source: 'erase consent', target: { name: 'Erased consent only' } }],
   });
   for (const table of [
+    'reading_feedback',
     'fic',
     'fic_post',
     'list_import_mal',
@@ -262,8 +334,11 @@ test('default native worker removes private sessions/history, labels, archives, 
   expect((await f.request(as, 'GET', `/v1/libraryImports/bangumi/${bangumi.uploadId}`)).status).toBe(401);
   await startWorker();
   const results = await terminal(as.accountId);
+  await syncTotals();
+  expect(await totals()).toMatchObject({ readers: 0, noWarnings: 0, moods: [] });
   expect(results.reduce((sum, result) => sum + result.owned.removed, 0)).toBeGreaterThan(10);
   for (const table of [
+    'reading_feedback',
     'fic',
     'fic_post',
     'list_import_mal',

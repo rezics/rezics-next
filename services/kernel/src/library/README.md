@@ -15,6 +15,7 @@ compare [shared ranges](cost-collection-reads.md#shared-collection-ranges), the
 | When a person wants to… | Start here | Check before returning a result |
 | --- | --- | --- |
 | Change a record, label or score | [Entry identity and Undo](entry-retention.md), [viewer facts](visibility.md) | Match the current account, exact incarnation, release and audience. A private record alone contributes no public signal. |
+| Describe a book or edition | [Reading feedback](../../../../docs/library/reading-signals.md), [bounded totals](cost-progress.md#reading-feedback) | Keep the owner answer private by default and recheck author authority at disclosure. |
 | Keep a Fic recommendation | [Private versions](../../../../docs/library/fic.md), [page and write costs](cost-progress.md#private-fic-records) | Scope every operation to the reader and resolve a referenced Post through Content on each visit. |
 | Continue a book or record progress | [Hosted reading and sessions](hosted-reading.md) | Preserve the checkpoint and its independent access checks. Keep published logs separate. |
 | Browse a shelf | [Shelf reads](shelf-contract.md), [ordering and FULL rows](shelf-ordering.md) | Use a complete generation and the current owner. Recheck enriched rows before serialization. |

@@ -7,6 +7,7 @@ import { createEntryPersonalCommands } from '../../src/library/entry-personal.ts
 import { createPersonalLabelCommands } from '../../src/library/label-commands.ts';
 import { createLabelAssignmentCommands } from '../../src/library/label-assignment-commands.ts';
 import { createSessionCommands } from '../../src/library/sessions.ts';
+import { exportSections } from '../../src/library/library-export-format.ts';
 import { createVoteCommands, STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { purgeOwnedGraphPage } from '../../src/library/erasure-owned-graph.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -333,14 +334,14 @@ beforeAll(async () => {
   expect(artifact.manifest.recordBytes).toBe(
     records.reduce((bytes, row) => bytes + Buffer.byteLength(JSON.stringify(row), 'utf8'), 0),
   );
-  expect(Object.keys(artifact.manifest.sectionTotals as Record<string, unknown>)).toHaveLength(23);
+  expect(Object.keys(artifact.manifest.sectionTotals as Record<string, unknown>)).toHaveLength(exportSections.length);
 }, 120_000);
 
 afterAll(async () => {
   await f?.close();
 });
 
-test('canonical provider, checkpoint and Fic evidence is retained privately without becoming a recovery operand', async () => {
+test('provider, checkpoint, Fic and reading feedback evidence stays private and inert', async () => {
   const uploadId = randomUUID();
   const rows: RecordRow[] = [
     { section: 'vndbUploads', upload_id: uploadId, state: 'active', expires_at: '2026-01-01T00:00:00Z' },
@@ -372,6 +373,14 @@ test('canonical provider, checkpoint and Fic evidence is retained privately with
       warnings: [],
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    {
+      section: 'readingFeedback',
+      subjectId: newId(9),
+      revision: newId(8),
+      feedback: { warnings: [{ warning: 'tragedy', intensity: 'moderate' }] },
+      shared: true,
+      creatorCreditId: newId(9),
     },
   ];
   const uploaded = await upload(source, framed(rows));

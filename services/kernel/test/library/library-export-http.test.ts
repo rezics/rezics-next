@@ -264,6 +264,13 @@ test('native owner export streams independent persisted facts, preserves dates, 
     postIds: [newId(route)],
   };
   const fic = await json(await command('POST', '/v1/libraryFic', ficDraft), 201);
+  const feedbackSubjects = subjectIds.slice(0, LIBRARY_EXPORT_LIMITS.pageRows + 1).sort();
+  const feedbackRevisions = feedbackSubjects.map(() => newId(route));
+  await sql`INSERT INTO library.reading_feedback(route,account_id,subject_id,revision,feedback,shared)
+    SELECT ${route},${owner},subject,revision,'{"moods":["lighthearted"],"warnings":[]}',false
+    FROM unnest(${feedbackSubjects}::uuid[],${feedbackRevisions}::uuid[]) AS input(subject,revision)`;
+  await sql`INSERT INTO library.reading_feedback(route,account_id,subject_id,revision,feedback,shared)
+    VALUES(${route},${other},${feedbackSubjects[0]},${newId(route)},'{"pace":"slow"}',false)`;
   const original = await capture(key);
   const id = original.exportId;
   expect((await capture(key)).exportId).toBe(id);
@@ -295,6 +302,15 @@ test('native owner export streams independent persisted facts, preserves dates, 
   expect(sections.entries).toHaveLength(18);
   expect(sections.fic).toMatchObject([{ ...ficDraft, id: fic.id, revision: 1 }]);
   expect(final.manifest.sectionTotals.fic.rows).toBe(1);
+  expect(sections.readingFeedback).toEqual(
+    feedbackSubjects.map((subjectId, i) => ({
+      section: 'readingFeedback',
+      subjectId,
+      revision: feedbackRevisions[i],
+      feedback: { moods: ['lighthearted'], warnings: [] },
+      shared: false,
+    })),
+  );
   const providerRows = records as Record<string, any>[];
   expect(providerRows.filter((r) => r.section === 'vndbEvidence').map((r) => r.ordinal)).toEqual(
     Array.from({ length: 36 }, (_, i) => i),
