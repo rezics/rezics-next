@@ -147,7 +147,8 @@ export function MapExplorer({
     marker.label?.trim() ||
     records.get(marker.subjectId)?.title ||
     (records.get(marker.subjectId) === undefined ? m.candidate_loading() : m.footprint_unknown_subject());
-  const results = searchMarkers(allowed, query, (id) => records.get(id)?.title, notes, destination).filter(
+  const found = searchMarkers(allowed, query, (id) => records.get(id)?.title, notes, destination);
+  const results = found.filter(
     (marker) => (!hide || !visited.has(marker.key)) && (!notesOnly || notes.has(marker.key)),
   );
   const matches = nearby ? results.filter((marker) => nearby.has(marker.key)) : results;
@@ -160,7 +161,13 @@ export function MapExplorer({
   function resume(marker: MapMarker) {
     pending.current = 'note';
     group(null);
-    onChange({ ...view, selection: marker.key, query: '', hide: false, notesOnly: false });
+    onChange({
+      ...view,
+      selection: marker.key,
+      query: found.includes(marker) ? query : '',
+      hide: hide && !visited.has(marker.key),
+      notesOnly: notesOnly && notes.has(marker.key),
+    });
   }
   const target = map.markers.find((marker) => marker.key === selection);
   const concealed = target && !layers.has(target.layer) ? layerIndex.get(target.layer) : undefined;
@@ -186,7 +193,7 @@ export function MapExplorer({
             ) ?? search.current);
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'nearest' });
-  }, [selection, nearby]);
+  }, [selection, selected?.key, nearby]);
 
   useEffect(() => {
     const box = list.current;
@@ -492,18 +499,31 @@ export function MapExplorer({
       ) : unfinished.length > 1 ? (
         <NativeDisclosure label={m.atlas_progress_resume_note()}>
           <div className="grid min-w-0 gap-1">
-            {unfinished.map((marker) => (
-              <Button
-                key={marker.key}
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="ui-control-sm justify-start whitespace-normal text-start wrap-anywhere"
-                onClick={() => resume(marker)}
-              >
-                <bdi>{allowed.indexOf(marker) + 1}. {label(marker)} · {layerIndex.get(marker.layer)?.label}</bdi>
-              </Button>
-            ))}
+            {unfinished.map((marker) => {
+              const to = destination?.(marker);
+              return (
+                <Button
+                  key={marker.key}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="ui-control-sm h-auto justify-start whitespace-normal text-start wrap-anywhere"
+                  onClick={() => resume(marker)}
+                >
+                  <PenLine aria-hidden />
+                  <span className="min-w-0">
+                    <bdi>
+                      {allowed.indexOf(marker) + 1}. {label(marker)} · {layerIndex.get(marker.layer)?.label}
+                    </bdi>
+                    {(to || marker.note) && (
+                      <bdi className="line-clamp-2 text-xs text-muted-foreground font-normal">
+                        {to ? '→ ' + to : marker.note}
+                      </bdi>
+                    )}
+                  </span>
+                </Button>
+              );
+            })}
           </div>
         </NativeDisclosure>
       ) : null}

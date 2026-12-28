@@ -1,6 +1,6 @@
 import type { ExplorationRun } from '@rezics/document/atlas';
 import { useLayoutEffect, useState } from 'react';
-import { runKey } from './progress-model';
+import { emptyRun, runKey } from './progress-model';
 import type { ProgressSession } from './progress-session';
 
 export type NoteDraft = { before: string; value: string };
@@ -27,6 +27,19 @@ export function useMapDrafts(session: ProgressSession | null, run: ExplorationRu
     () => store?.onDiscardNotes((id) => setPending((items) => (id ? items.filter((item) => item.run !== id) : []))),
     [store],
   );
+  // A named trip can disappear during sync or a change in another tab.
+  // The default trip exists even when its last check has been removed.
+  const runs = session?.book.local.runs;
+  const scope = run?.atlasId;
+  useLayoutEffect(() => {
+    if (!runs || !scope) return;
+    const available = new Set(runs.map(runKey));
+    available.add(runKey(emptyRun(scope)));
+    setPending((items) => {
+      const kept = items.filter((item) => available.has(item.run));
+      return kept.length === items.length ? items : kept;
+    });
+  }, [runs, scope]);
   const id = run && runKey(run);
   const current = pending.filter((item) => item.run === id);
   function find(place: string) {

@@ -27,6 +27,7 @@ import {
   type RunField,
   type RunLabels,
 } from './progress-model';
+import { currentAtlasSession } from './api';
 import type { NoteDraft, NoteEdit } from './progress-drafts';
 import type { ProgressSession } from './progress-session';
 
@@ -178,7 +179,7 @@ export function RunEditor({ run, session, create = false }: RunProps & { create?
 export function PrivateNote({
   run,
   target,
-  session: { store, book },
+  session: { store, book, identity },
   edit,
 }: RunProps & { target: string; edit?: NoteEdit }) {
   const id = useId();
@@ -189,6 +190,10 @@ export function PrivateNote({
   const changed = draft && draft.before !== note;
   function save() {
     if (!draft || changed) return;
+    if (edit) {
+      const viewer = currentAtlasSession();
+      if (!viewer.ready || viewer.identity !== identity) return;
+    }
     if (store.edit(book, saveRun(book, markTarget(run, target, { note: draft.value.trim() })))) setDraft(null);
   }
   return (
@@ -204,7 +209,13 @@ export function PrivateNote({
         onChange={(event) => setDraft({ before: draft?.before ?? note, value: event.target.value })}
       />
       {edit?.full ? <p role="status">{m.atlas_progress_note_limit()}</p> : null}
-      {changed ? <p role="alert">{m.atlas_progress_changed()}</p> : null}
+      {changed && (
+        <div role="alert" className="text-sm wrap-anywhere">
+          <p>{m.atlas_progress_changed()}</p>
+          <p className="text-muted-foreground">{note ? m.favorites_current_note() : m.library_annotation_no_note()}</p>
+          {note && <bdi className="block whitespace-pre-wrap">{note}</bdi>}
+        </div>
+      )}
       {draft ? (
         <div className="flex flex-wrap items-center gap-2">
           {edit && <span className="me-auto text-xs text-muted-foreground">{m.atlas_progress_unsaved()}</span>}
