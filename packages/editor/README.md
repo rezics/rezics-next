@@ -15,6 +15,22 @@ Hosts supply document identity, authorization, media, mentions, saving and publi
 The static reader never imports the editing entry. Editor depends on UI primitives and Document; UI has no
 editor dependency or re-exports. Preference consumers may import the pure leaf without React or browser APIs.
 
+## Find in the open draft
+
+By default, Ctrl/Cmd+F opens **Find and replace** without scrolling the draft. Enter and Shift+Enter move
+between occurrences in both directions and wrap at the ends. The arrows do the same.
+Find keeps keyboard focus while the editor reveals the selected text. Escape returns to the document.
+Reopening Find on a selected occurrence restores its position in the count.
+
+In `Editor/Writing/Presets`, open **Find in a long survey** and search for `beacon`. Compare the first
+report with the correction. At the correction, replace one match with `brass beacon`. Find advances
+past the inserted text to the next occurrence. Escape and undo to restore the original wording.
+Repeat the search in **Find in a read-only survey** at phone width. The first line should be readable
+even when the page cannot scroll further up. Replacement controls are absent.
+
+[Why reveal the inline match](../../docs/research/product-visits/revealfind.md) ·
+[Shared Find implementation](src/components/editor-find.tsx)
+
 ## Locate a saved passage
 
 Use `findSnapshotPassages(snapshot, phrase, start, limit)` with an admitted snapshot. Start at zero.
