@@ -21306,6 +21306,7 @@
   "zone_editor_alias_primary": "Définir comme principal",
   "zone_editor_alias_limit": "Vous pouvez conserver jusqu’à {limit} autres chemins.",
   "zone_editor_appearance": "Images et en-tête",
+  "zone_editor_append_copy": "Copiez le texte du brouillon à conserver avant de recharger.",
   "zone_editor_append_keep": "Votre brouillon gardera les nouvelles pages telles qu’elles ont été enregistrées.",
   "zone_editor_append_private": "Les deux versions doivent être privées pour combiner les modifications et les nouvelles pages. Copiez le texte à conserver avant de recharger.",
   "zone_editor_append_review": "Vérifier les pages",

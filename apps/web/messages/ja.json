@@ -21306,6 +21306,7 @@
   "zone_editor_alias_primary": "メインにする",
   "zone_editor_alias_limit": "その他のパスは {limit} 件までです。",
   "zone_editor_appearance": "画像とヘッダー",
+  "zone_editor_append_copy": "再読み込みする前に、下書きから必要な文章をコピーしてください。",
   "zone_editor_append_keep": "新しいページは保存された状態のまま下書きに残ります。",
   "zone_editor_append_private": "新しいページと編集内容をまとめられるのは両方の版が非公開の場合だけです。再読み込みの前に必要な文章をコピーしてください。",
   "zone_editor_append_review": "ページを確認",
