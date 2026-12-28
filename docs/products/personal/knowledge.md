@@ -117,10 +117,23 @@ copy and choose **Save**. It gets today's date and its own history. The original
 keeps its tags, pin and Subject links. Editing the original directly keeps it
 on its old day. Browsing days alone never creates a memo.
 
+## Start from a template
+
+Open **Products** → **Templates**, or go to `/knowledge?view=templates`.
+You can try a template before signing in. Pick **Meeting decisions** to
+record what you agreed, who owns the next action and when it is due.
+Review the questions and turn off **Include the checklist** if you only
+want the outline. Choose **Open in editor** and type over the first blank.
+Use **Fill blank** to find the next unanswered question.
+
+As a visitor, choose **Keep in this browser** to use the note again.
+When signed in, choose **Save**. The checklist appears in **My tasks**.
+For a personal template, open **Templates** → **Your templates**.
+
 ## Repeat a field report
 
 Finish your current draft, then open **Templates** in Notes. You can also
-start at `/knowledge?view=templates` and sign in if asked. Choose a saved
+start at `/knowledge?view=templates`. Sign in, open **Your templates** and choose a saved
 memo with lines like `Weather: sunny`. Use **Filters** or the next
 page for older reports. You can also open a memo first and choose **Use open
 memo**. To find that exact source next time, copy its ID during review and

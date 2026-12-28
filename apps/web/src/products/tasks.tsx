@@ -87,8 +87,7 @@ function tasks(locale: Locale) {
       task(productPaths.notes, m.notes_form_title({}, o), FileText, {
         search: { view: 'templates' },
         via: notes,
-        privateAction: true,
-        terms: 'memo',
+        terms: 'memo daily focus meeting project brief book reading journal',
       }),
       task(productPaths.notes, tableFileActions[locale].name, Table2, {
         terms: 'spreadsheet',

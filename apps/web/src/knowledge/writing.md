@@ -129,11 +129,11 @@ See [the calendar comparison](../../../../docs/research/product-visits/datemap.m
 
 ### Start a report with blank fields
 
-[Templates](memo-templates.tsx) requires create access. At
-`/knowledge?view=templates` mount the source picker inline until the user
-opens the reviewed draft in the editor. The workspace button uses the same
-picker in a dialog. Both fixed views return through sign-in with only the
-view name. Keep the visitor and direct capture entry unchanged.
+At `/knowledge?view=templates` a visitor gets the [starter library](memo-starter-library.tsx)
+in a clean editor. The visit has no account reader. In a signed-in workspace,
+[Templates](memo-templates.tsx) requires create access. Show the starter
+library and personal source picker inline until the writer starts a draft.
+The workspace button offers the same choices in a dialog.
 A local file needs no account read. A saved source requires read, the picker
 also needs list and filters require search. Keep private IDs out of addresses.
 Only explicit copy places an ID on the clipboard. A later exact lookup reads

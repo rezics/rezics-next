@@ -161,7 +161,11 @@ export function KnowledgeHome({
     exposure.isError ||
     exposure.data?.state === 'unavailable';
   const visitor =
-    !view && !capture && session.state === 'signed-out' && !failed && source.read()?.state === 'signed-out';
+    (!view || view === 'templates') &&
+    !capture &&
+    session.state === 'signed-out' &&
+    !failed &&
+    source.read()?.state === 'signed-out';
   const admitted =
     view === 'tasks'
       ? canList && access?.can('search') && access.can('read')
@@ -178,7 +182,7 @@ export function KnowledgeHome({
       {(!access || failed || retired === owner || !admitted) && (
         <header className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="notes" />
-          {view && (
+          {view && !visitor && (
             <h2 className="text-lg font-semibold">
               {view === 'journal'
                 ? m.notes_daily_journal()
@@ -193,7 +197,8 @@ export function KnowledgeHome({
       )}
       {visitor ? (
         <MemoVisitor
-          key={owner}
+          key={owner + (view ?? '')}
+          startWithTemplates={view === 'templates'}
           locale={locale}
           current={() =>
             source.snapshot() === revision && source.read()?.state === 'signed-out' && getLocale() === locale

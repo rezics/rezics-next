@@ -186,7 +186,7 @@ export const WithoutSearch: Story = {
   parameters: { admitted: admitted.filter((name) => name !== 'knowledge_memo.search') },
   render: screen('recent'),
 };
-// Visit both private starts and use Back to return to the same filtered directory.
+// Visit the workspace starts and use Back to return to the same filtered directory.
 export const FromProducts: Story = {
   parameters: { ...Recent.parameters },
   render: screen('forms', '/products'),
@@ -206,6 +206,10 @@ export const JournalSignIn: Story = {
 export const TemplatesStart: Story = {
   parameters: { ...Recent.parameters },
   render: screen('forms', '/knowledge?view=templates'),
+};
+export const VisitorTemplates: Story = {
+  parameters: { admitted: [] },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=templates" />,
 };
 export const TemplatesFromFile: Story = {
   parameters: { admitted: ['knowledge_memo.create'] },
