@@ -29,6 +29,11 @@ export type CommunityPresentation = Readonly<{
   >;
   join: Readonly<{ membership: 'member' | 'nonmember' | 'unknown'; action: 'join' | 'leave' | 'sign-in' | null }>;
 }>;
+
+export type RulesReference = Readonly<{ postId: string; revisionId: string }>;
+export type PresentedRules = Extract<CommunityPresentation['rules'], { state: 'available' }>['value'];
+export const rulesKey = (ref: RulesReference, realmId: string) => `${realmId}/${ref.postId}/${ref.revisionId}`;
+
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
 const optional = <T extends import('typebox').TSchema>(schema: T) =>

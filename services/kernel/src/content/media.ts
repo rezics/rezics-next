@@ -57,7 +57,8 @@ import type { MediaId, PostId, ReadContext, RequestContext, RevisionId, ThreadId
 import { downloadMedia, type DownloadContext } from './media-download.ts';
 import type { RealmParticipationCheck } from '../community/participation.ts';
 import { prepareManuscriptUpload } from './manuscript-media.ts';
-import { knowledgeMediaReservationParent } from './knowledge-media.ts';
+import { knowledgeMediaReservationParent } from './knowledge-media-read.ts';
+import { InvalidMediaClaimError, MediaUnavailableError } from './media-errors.ts';
 import type { ZoneImageAccess } from './zone-presentation-media.ts';
 
 type BrowserImagePurpose =
@@ -186,18 +187,7 @@ export class NewThreadTargetExistsError extends Error {
     this.name = 'NewThreadTargetExistsError';
   }
 }
-export class InvalidMediaClaimError extends Error {
-  constructor() {
-    super('The media reference list is invalid');
-    this.name = 'InvalidMediaClaimError';
-  }
-}
-export class MediaUnavailableError extends Error {
-  constructor() {
-    super('The media references cannot be claimed');
-    this.name = 'MediaUnavailableError';
-  }
-}
+export { InvalidMediaClaimError, MediaUnavailableError };
 const imageTypes = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp']);
 export const AVATAR_UPLOAD_MEDIA_TYPES = ['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'] as [
   'image/avif',

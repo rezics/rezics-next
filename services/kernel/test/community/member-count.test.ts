@@ -4,7 +4,8 @@ import type { Account, CommunityDriver, Fixture } from '../../../../specs/commun
 import { CommandUnavailableError, mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import { createPool, withConnection } from '../../src/database/pool.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { readRealmMemberCount, maintainRealmMemberCounts } from '../../src/community/member-count.ts';
+import { readRealmMemberCount } from '../../src/community/member-count-read.ts';
+import { maintainRealmMemberCounts } from '../../src/community/member-count.ts';
 import open from '../../src/community/membership-open.sql';
 import close from '../../src/community/membership-close.sql';
 import { createCommunityDriver, closeCommunityDrivers, communityFixtureRuntime } from './community-driver.ts';
