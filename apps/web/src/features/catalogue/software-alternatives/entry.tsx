@@ -71,6 +71,8 @@ function Visit({
   }, [kept]);
   const count = shortlist.list?.ids.length ?? 0;
   const label = m.software_choice_list({ count }, o);
+  const requirements = shortlist.list && Object.values(shortlist.list.needs).filter(Boolean).join(' · ');
+  const summary = requirements || (!shortlist.temporary && m.software_choice_scope({}, o));
   const version = fields.version?.value;
   const stores = fields.links.find((row) => row.property === 'rezics:distributedOn')?.targets ?? [];
   const action = 'ui-control h-auto max-w-full flex-wrap whitespace-normal';
@@ -125,23 +127,23 @@ function Visit({
         {...(mode === 'direct' && { finalFocus: () => inspect.current ?? keep.current })}
       >
         <div className="min-w-0 pe-9">
-          <DialogTitle>{review && count ? label : m.software_alt_find({}, o)}</DialogTitle>
-          <DialogDescription className="mt-1 line-clamp-2 wrap-anywhere">
-            {review && shortlist.list ? (
-              <bdi>
-                {Object.values(shortlist.list.needs).filter(Boolean).join(' · ') || m.software_choice_tab({}, o)}
-              </bdi>
-            ) : (
-              <>
-                <bdi>{title}</bdi> ·{' '}
-                <bdi>
-                  {version?.type === 'value' && typeof version.content === 'string'
-                    ? version.content
-                    : m.subject_compare_need_unknown({}, o)}
-                </bdi>
-              </>
-            )}
-          </DialogDescription>
+          <DialogTitle>{review ? label : m.software_alt_find({}, o)}</DialogTitle>
+          {(!review || summary) && (
+            <DialogDescription className="mt-1 line-clamp-2 wrap-anywhere">
+              {review ? (
+                <bdi>{summary}</bdi>
+              ) : (
+                <>
+                  <bdi>{title}</bdi> ·{' '}
+                  <bdi>
+                    {version?.type === 'value' && typeof version.content === 'string'
+                      ? version.content
+                      : m.subject_compare_need_unknown({}, o)}
+                  </bdi>
+                </>
+              )}
+            </DialogDescription>
+          )}
         </div>
         <Suspense fallback={<p role="status">{m.candidate_loading({}, o)}</p>}>
           <Finder
