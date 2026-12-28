@@ -195,7 +195,7 @@ function DeviceChooser({ operations, accountId, locale, disabled, onImported }: 
       <ResponsiveDialog
         open={open}
         title={rows ? copy.review : copy.open}
-        description={copy.choose}
+        description={rows && !remaining ? undefined : copy.choose}
         closeLabel={m.editor_workbench_close()}
         className="sm:max-w-xl"
         finalFocus={() => button.current ?? false}
