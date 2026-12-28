@@ -1,7 +1,7 @@
 import type { AuthReceivingBinding, AuthReceivingClosureProducer, TrustedAccessPorts } from '@rezics/auth-contract';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
-import { restoreDatabaseWithin } from './restore-live.ts';
+import { restoreDatabaseWithin } from './restore-progress.ts';
 import { copyTransaction } from './erasure-copy.ts';
 import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
 import { NATIVE_PHASE_VERSION, NATIVE_PHASE_END } from './erasure-role-upgrade.ts';
@@ -63,23 +63,6 @@ export async function beginAuthReceivingClosure(
     );
     return result.rowCount === 1;
   });
-}
-
-/** The ORIGINAL native engine calls this only at its actual current terminal
- * role/cursor/consent check, while holding its permanent account writer fence.
- * A carried native_completed_at marker never calls this function by itself. */
-export async function recordAuthReceivingNativeCompletion(tx: PoolClient, id: string, restoreGeneration?: string) {
-  await tx.query(
-    `UPDATE auth_receiving_work w SET native_xid=pg_current_xact_id()
-    FROM auth_erasure e WHERE e.id=w.obligation_id AND e.id=$1
-    AND w.restore_generation IS NOT DISTINCT FROM $2::text
-    AND e.source_accepted_at IS NOT NULL AND e.source_discharged_at IS NOT NULL
-    AND e.native_role_version=1 AND e.native_phase_version=$3
-    AND w.control_revision=(SELECT control_revision FROM auth_receiving_work
-      WHERE obligation_id=$1 ORDER BY control_revision DESC LIMIT 1)
-    AND w.native_xid IS NULL AND w.closure_receipt_id IS NULL`,
-    [id, restoreGeneration ?? null, NATIVE_PHASE_VERSION],
-  );
 }
 
 /** Records the actual permanent SDK writer receipt only AFTER eraseCopy has
