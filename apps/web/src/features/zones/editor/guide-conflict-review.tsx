@@ -3,7 +3,8 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
-import { useState } from 'react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import type { GuideReview, PageSource } from './guide-conflict';
 import { simplePageFields } from './simple-page';
@@ -51,15 +52,66 @@ export function DraftText({ pages }: { pages: ZonePage[] }) {
   );
 }
 
-export function GuideConflictReview({
-  review,
-  disabled,
-  onApply,
-}: {
+type ReviewProps = {
   review: GuideReview;
   disabled: boolean;
   onApply: (choices: ReadonlyMap<string, PageSource>) => void;
-}) {
+};
+
+export function GuideConflictReview(props: ReviewProps) {
+  const { review, disabled } = props;
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  if (!review.added.length) return <PageChoices {...props} />;
+
+  return (
+    <>
+      <div className="space-y-2 border-y py-3 text-sm wrap-anywhere">
+        <p>
+          <strong>{m.zone_editor_page_edited()}</strong> {review.pages.map(({ base }) => path(base)).join(' · ')}
+        </p>
+        <p>
+          <strong>{m.zone_editor_page_added()}</strong> {review.added.map(path).join(' · ')}
+        </p>
+        <p>{m.zone_editor_append_keep()}</p>
+      </div>
+      <Button
+        className="ui-control text-start"
+        ref={trigger}
+        disabled={disabled}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        {m.zone_editor_append_review()}
+      </Button>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={setOpen}
+        finalFocus={() => (trigger.current?.isConnected ? trigger.current : false)}
+        title={m.zone_editor_review_title()}
+        closeLabel={m.zones_owner_cancel()}
+        description={m.zone_editor_saved_head({ revision: review.latestRevision }) + ' · ' + m.zones_owner_private()}
+      >
+        {open && (
+          <div className="min-w-0 space-y-3">
+            <p className="text-sm">{m.zone_editor_append_keep()}</p>
+            <ul className="space-y-3 text-sm wrap-anywhere">
+              {review.added.map((page) => (
+                <li key={page.id} className="space-y-1">
+                  <bdi className="font-semibold">{path(page)}</bdi>
+                  {page.document.content.length ? <PageText page={page} /> : <p>{m.rw_zones_empty_page()}</p>}
+                </li>
+              ))}
+            </ul>
+            <PageChoices {...props} />
+          </div>
+        )}
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+function PageChoices({ review, disabled, onApply }: ReviewProps) {
   const [choices, setChoices] = useState(new Map<string, PageSource>());
   const incomplete = review.pages.some(({ base, source }) => source === 'choose' && !choices.has(base.id));
   const labels = {

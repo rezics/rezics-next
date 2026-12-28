@@ -39,7 +39,11 @@ function guide(time = '09:00', welcome = 'Rendez-vous à la gare.'): ZonePage[] 
 }
 
 const pages = guide();
-function concurrent(...concurrentVersions: ZonePage[][]) {
+function concurrent(...versions: ZonePage[][]) {
+  return competingVisit(versions);
+}
+
+function competingVisit(concurrentVersions: ZonePage[][], access?: 'withdraw' | 'unlisted') {
   return settingsStory({
     id,
     created: {
@@ -56,6 +60,7 @@ function concurrent(...concurrentVersions: ZonePage[][]) {
       mounts: [],
     },
     concurrentVersions,
+    ...(access && { concurrentAccess: access }),
   });
 }
 
@@ -69,3 +74,39 @@ export const Moved = concurrent(moved);
 const removed = guide().slice(0, 1);
 removed[0]!.document.content.pop();
 export const Removed = concurrent(removed);
+
+const walkBack: ZonePage = {
+  id: '9ba29021-f190-4f7f-8e75-1d03ff47234f',
+  route: 'walk-back',
+  aliases: ['return'],
+  document: {
+    root: { props: {} },
+    content: [
+      { type: 'Heading', props: { id: 'title', level: 1, text: { en: 'Walking back', fr: 'Au retour' } } },
+      {
+        type: 'Text',
+        props: { id: 'body', text: { en: 'Take the footbridge by the mill.', fr: 'Prenez la passerelle du moulin.' } },
+      },
+    ],
+  },
+};
+const appended = [...guide(), walkBack];
+const weather: ZonePage = {
+  id: '9ba29021-f190-4f7f-8e75-1d03ff472350',
+  route: 'weather',
+  document: {
+    root: { props: {} },
+    content: [{ type: 'Text', props: { id: 'rain', text: 'In heavy rain, wait inside the station.' } }],
+  },
+};
+
+export const Appended = concurrent(appended);
+export const AppendedAgain = concurrent(appended, [
+  ...guide('10:30', 'Accueil dans le hall de la gare.'),
+  walkBack,
+  weather,
+]);
+export const AppendedThenRemoved = concurrent(appended, guide());
+export const AppendedAndMoved = concurrent([...moved, walkBack]);
+export const AppendedAndShared = competingVisit([appended], 'unlisted');
+export const AccessWithdrawn = competingVisit([appended], 'withdraw');
