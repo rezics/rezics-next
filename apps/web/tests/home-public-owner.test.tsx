@@ -2,20 +2,15 @@ import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  HOME_FEED_HISTORY_KEY,
-  type FeedInput,
-  type FeedItem,
-  type FeedPage,
-  type HomeFeedResult,
-} from '../src/features/pages/home-feed-read';
+import { HOME_FEED_HISTORY_KEY } from '../src/features/feed/home-feed-window';
+import type { FeedInput, FeedItem, FeedPage, HomeFeedResult } from '../src/features/pages/home-feed-read';
 import { discoveryCollectionCard } from '../src/kernel/fake/discovery-collection-card';
 import { setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { HomeFeed, HomeFeedConsumer } = await import('../src/features/pages/home-feed');
-const { homeFeedDestination } = await import('../src/features/pages/home-feed-destination');
+const { HomeFeed, HomeFeedConsumer } = await import('../src/features/feed/home-feed');
+const { homeFeedDestination } = await import('../src/features/feed/home-feed-destination');
 
 const id = '00000000-0000-7000-8000-000000000001';
 const realmId = '00000000-0000-7000-8000-000000000002';

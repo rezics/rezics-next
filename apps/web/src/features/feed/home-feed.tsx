@@ -4,7 +4,7 @@ import type { FeedPlace } from '../../feeds/reading-place';
 import { advanceFeedTrail, previousPosition } from '../../feeds/feed-trail';
 import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { DropdownMenuGroup, DropdownMenuLabel } from '@rezics/ui/shadcn/dropdown-menu';
-import { PageSort, compareDates } from '../feed/page-sort';
+import { PageSort, compareDates } from './page-sort';
 import { useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { saveReadingEntry } from '../../shell/reading-history';
@@ -23,32 +23,37 @@ import {
 } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useContinuousList, type ContinueList } from '@rezics/ui/hooks/use-continuous-list';
-import { readFeedBrowsing, useFeedBrowsing } from '../feed/browsing';
+import { readFeedBrowsing, useFeedBrowsing } from './browsing';
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
+import { CommunityFeedLayout, FeedInformationSidebar } from './community-feed-layout';
 import { HomeExplore, HomePageOutline } from './home-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { publicCollectionDirectoryHref } from '../../search/contracts/collection-directory';
-import { FeedResults, type FeedResultsResult } from '../feed/feed-results';
-import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-empty-state';
-import type { HomeWorkLibraryProjection } from '../feed/home-work-library/contract';
+import { FeedResults, type FeedResultsResult } from './feed-results';
+import { homeFeedRecoveryMessages, type FeedEmptyContext } from './feed-empty-state';
+import type { HomeWorkLibraryProjection } from './home-work-library/contract';
 import { HomeBatch, type BatchBindings } from './home-feed-batch';
-import { HomeReactionRecovery, useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
+import { HomeReactionRecovery, useHomeReactionRecovery } from './home-reaction-currentness-recovery';
 import { useFeedTuning, sessionFocus } from '../../feeds/use-tuning';
 import { positionKey } from '../../feeds/position-key';
 import { SidebarContext } from '../../shell/sidebar-controls';
-import { feedCardLabel, feedTuningText } from '../feed/card-presentation';
+import { feedCardLabel, feedTuningText } from './card-presentation';
 import { graphemePrefix } from '../../threads/prose-prefix';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
-import { createHomeKindChoices, homeKindChoice, type HomeKindChoice, type HomeKindsReader } from './home-feed-kinds';
+import {
+  createHomeKindChoices,
+  homeKindChoice,
+  type HomeKindChoice,
+  type HomeKindsReader,
+} from '../pages/home-feed-kinds';
 import { createHomeRealmSelection } from './home-feed-realms';
-import { type HomeRealmReader } from './realm-lookup';
+import { type HomeRealmReader } from '../pages/realm-lookup';
 import { HomeFeedRealmControl } from './home-feed-realm-control';
 import { HomeFeedKindControl } from './home-feed-kind-control';
 import { HomeFeedQuestionControl } from './home-feed-question-control';
@@ -61,7 +66,7 @@ import {
   questionFeedFailure,
   type HomeQuestionsReader,
   type HomeQuestionReader,
-} from './home-feed-questions';
+} from '../pages/home-feed-questions';
 import type { MouseEvent, ReactNode, Ref } from 'react';
 import {
   createHomeFeedWindow,
@@ -77,12 +82,9 @@ import {
   homeFeedHistoryState,
   homeFeedNavigationDescriptor,
   readHomeFeedNavigationDescriptor,
-  type FeedInput,
-  type FeedItem,
-  type FeedStream,
   type FeedWindow,
-  type HomeFeedResult,
-} from './home-feed-read';
+} from './home-feed-window';
+import type { FeedInput, FeedItem, FeedStream, HomeFeedResult } from '../pages/home-feed-read';
 
 function idleHome() {
   return !document.hidden && !globalThis.window.scrollY && document.activeElement === document.body;

@@ -5,28 +5,22 @@ import { FollowSignIn } from '../../library/follow-sign-in';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { VerificationConfig } from '../../report/contract/contribution-actions';
-import type { FeedItemPresentation } from '../feed/feed-results';
-import type { useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
-import { useHomeReactionCurrentness } from '../feed/home-reaction-currentness';
+import type { FeedItemPresentation } from './feed-results';
+import type { useHomeReactionRecovery } from './home-reaction-currentness-recovery';
+import { useHomeReactionCurrentness } from './home-reaction-currentness';
 import { homeFeedDestination } from './home-feed-destination';
-import type {
-  createHomeFeedWindow,
-  FeedBatch,
-  FeedInput,
-  FeedItem,
-  FeedWindow,
-  HomeFeedResult,
-} from './home-feed-read';
-import { homeFeedItemPresentation } from '../feed/home-feed-item';
-import { HomeFeedActions, HomeFeedMenu } from '../feed/home-feed-actions';
-import { homeFeedReaction } from '../feed/home-feed-reaction';
-import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
-import { homeFollowTargetType, HomeOwnerFollows, HomeOwnerFollowsContext } from '../feed/home-public-owner/follows';
+import type { createHomeFeedWindow, FeedBatch, FeedWindow } from './home-feed-window';
+import type { FeedInput, FeedItem, HomeFeedResult } from '../pages/home-feed-read';
+import { homeFeedItemPresentation } from './home-feed-item';
+import { HomeFeedActions, HomeFeedMenu } from './home-feed-actions';
+import { homeFeedReaction } from './home-feed-reaction';
+import { HomeWorkLibraryProvider } from './home-work-library/view';
+import { homeFollowTargetType, HomeOwnerFollows, HomeOwnerFollowsContext } from './home-public-owner/follows';
 import type {
   HomeWorkLibraryLease,
   HomeWorkLibraryProjection,
   HomeWorkLibraryScope,
-} from '../feed/home-work-library/contract';
+} from './home-work-library/contract';
 
 export type BatchBindings = {
   window: ReturnType<typeof createHomeFeedWindow>;

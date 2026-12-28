@@ -4,7 +4,7 @@ import {
   type HomeRealmReader,
   type HomeRealmRequest,
   type HomeRealmResult,
-} from './realm-lookup';
+} from '../pages/realm-lookup';
 
 /** Accept a changed address or Realm head as a different selection observation. */
 export function homeRealmGeneration(realm: HomeRealm): string {

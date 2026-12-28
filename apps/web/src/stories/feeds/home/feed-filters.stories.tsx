@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { HomeFeedConsumer } from '../../../features/pages/home-feed';
+import { HomeFeedConsumer } from '../../../features/feed/home-feed';
 import type { FeedInput, HomeFeedResult } from '../../../features/pages/home-feed-read';
 import type { QuestionPointResult } from '../../../features/pages/home-feed-questions';
 import {

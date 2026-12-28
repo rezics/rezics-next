@@ -16,7 +16,7 @@ mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
-const { HomeFeedConsumer } = await import('../src/features/pages/home-feed');
+const { HomeFeedConsumer } = await import('../src/features/feed/home-feed');
 
 const readerId = 'reader-1';
 const realmId = '00000000-0000-7000-8000-000000000002';

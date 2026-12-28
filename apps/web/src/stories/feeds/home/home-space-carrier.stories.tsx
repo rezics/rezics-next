@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { HomeFeed } from '../../../features/pages/home-feed';
+import { HomeFeed } from '../../../features/feed/home-feed';
 import type { FeedItem, FeedPage } from '../../../features/pages/home-feed-read';
 import { getLocale } from '../../../paraglide/runtime.js';
 

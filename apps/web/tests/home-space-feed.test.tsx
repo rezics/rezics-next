@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { KernelClient } from '@rezics/client';
-import { createHomeRealmSelection } from '../src/features/pages/home-feed-realms';
+import { createHomeRealmSelection } from '../src/features/feed/home-feed-realms';
 import { readHomeRealm, type HomeRealm } from '../src/features/pages/realm-lookup';
 import { PlatformClosedError } from '../src/kernel/platform-closed';
 

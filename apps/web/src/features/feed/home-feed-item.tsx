@@ -13,7 +13,7 @@ import {
   homeFeedDestination,
   homeFeedTitle,
   homeSubjectTitleLanguage,
-} from '../pages/home-feed-destination';
+} from './home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
 import { FeedCardAccount, FeedCardByline, feedPostByline, WorkByline } from './card-attribution';

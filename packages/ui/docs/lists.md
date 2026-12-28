@@ -99,7 +99,7 @@ the order, current window and selection.
 | Operation | Control | Caller |
 | --- | --- | --- |
 | Apply one order immediately | `SortMenu` from [sort-selector](../src/components/sort-selector.tsx). Supply fields and optional direction and grouping. The menu separates the two radio groups and opens Group by as a submenu. The same choices open in a sheet on touch. | [Library](../../../apps/web/src/library/shelf/entries-current.tsx) and [installed games](../../../apps/launcher/src/renderer/library/shelf/installed-games.tsx) |
-| Follow order links or mix scopes | `SortSelector` and `SortOption` from the same entry. Keep anchors, modified clicks and explicit headings for local choices. | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Following](../../../apps/web/src/features/pages/home-feed.tsx) |
+| Follow order links or mix scopes | `SortSelector` and `SortOption` from the same entry. Keep anchors, modified clicks and explicit headings for local choices. | [Discussions](../../../apps/web/src/threads/discussion-sort.tsx) and [Following](../../../apps/web/src/features/feed/home-feed.tsx) |
 | Switch between two views | [ViewPair](../src/components/view-menu.tsx) shows two named icon buttons in the supplied order. Give the active choice its value, or pass `undefined` while an extension controls the presentation. | [Collection reader](../../../apps/web/src/library/collections/reader/collection-reading-toolbar.tsx) and [directory](../../../apps/web/src/library/collections/directory/collection-browser.tsx) |
 | Choose a view with multiple presets | [ViewMenu](../src/components/view-menu.tsx) shows one radio group. Supply `show` for independent fields and `reset` for explicit presentation overrides. Keep display preferences in settings. | [Tracked entries](../../../apps/web/src/library/shelf/entries-current.tsx) |
 | Commit order with dependent fields | Keep a labelled disclosure and a single form. Show the applied choice on the trigger until submission. | [Search](../../../apps/web/src/search/search-regions/results.tsx) |
@@ -148,7 +148,7 @@ The trigger distance is the smaller of 720 px and 80% of viewport height. Rechec
 `beforeAutomaticCommit` guard just before replacing rows in either direction. A hidden document, a disconnected
 or inert edge, focus on the edge or a move away from it can invalidate a pending read.
 
-- [Home](../../../apps/web/src/features/pages/home-feed.tsx) and [Feeds](../../../apps/web/src/feeds/page.tsx)
+- [Home](../../../apps/web/src/features/feed/home-feed.tsx) and [Feeds](../../../apps/web/src/feeds/page.tsx)
   load on movement toward an edge. The default mode pauses for footer or editor focus, menus, dialogs,
   text selections and rows with busy or expanded controls. Require fresh movement after a read. Preserve a visible row when
   prepending previous results. Guard against a change of direction while that read is pending.

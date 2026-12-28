@@ -14,7 +14,7 @@ import { ListFilter } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { HomeFeedFilterSummary, type HomeFeedFilterSummary as Selection } from './home-feed-filter-summary';
-import type { FeedStream } from './home-feed-read';
+import type { FeedStream } from '../pages/home-feed-read';
 import { FeedNavigation, type SelectHomeFeed } from '../../feeds/navigation';
 
 export const HomeFilterDialogContext = createContext<RefObject<HTMLDivElement | null> | undefined>(undefined);

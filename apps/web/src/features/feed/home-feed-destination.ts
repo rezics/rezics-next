@@ -4,7 +4,7 @@ import { graphemePrefix, readingBoundary } from '../../threads/prose-prefix';
 import { threadLocation } from '../../threads/thread-href';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import type { FeedItem } from './home-feed-read';
+import type { FeedItem } from '../pages/home-feed-read';
 
 type FollowingCollection = Extract<FeedItem, { source: 'following'; destination: { kind: 'collection' } }>;
 
