@@ -56,6 +56,35 @@ record the actual unit they buy, the frequency, the free fallback, who bears sup
 and what would make them switch back. A second use can warrant a better entry point even
 if it never warrants a subscription.
 
+## Which costs have people actually incurred?
+
+- **Two editions.** A [Ridi reader](https://forums.learnnatively.com/t/home-thread-for/4864?page=3) explained why resizing the window made
+  page counts unreliable. For the same scene the [weekly post](https://forums.learnnatively.com/t/week-1-of/4920) and
+  [club home](https://forums.learnnatively.com/t/home-thread-for/4864) agree on Japanese page 22 but give Korean pages 14 and 26.
+  A participant [worked out print locators](https://forums.learnnatively.com/t/home-thread-for/4864?page=4). Give the substitute both
+  old messages. Require a scene checked in both copies before announcing it.
+  One member buying the book shows spending on reading. Coordination remains
+  volunteer work in this example.
+- **A private shelf.** [Two personal purchases](fic.md#try-a-private-shelf-first)
+  show why to ask about privacy and recalling plots separately. Someone who
+  pays to recognize a translation can keep making recommendations in chat.
+- **Beta reading.** [Evelyn Frey](https://evelynfrey.substack.com/p/what-i-learned-from-betabooks) paid $15 for a month of BetaBooks
+  and valued filtering and tracking. [Jami Fairleigh](https://jamifairleigh.com/2021/01/29/software-review-betabooks/) reported a refund
+  in 2021 after a failed HTML import and switched to Google Docs.
+  [Rosalind B. Sterling](https://www.authorrosalindbsterling.com/blog/how-i-published-a-book-at-19-costs-advice-process-from-start-to-finish-and-more) reports $314.47 for beta readers. Count that as
+  human feedback. Before paying for more, check whether any reader has yet
+  reached the revised scene.
+- **Program committee.** ITP 2023 listed [€370 for EasyChair](https://itp-conference.github.io/assets/downloads/ITP-23-report.pdf#page=13) in
+  provisional expenses. The [chairs](https://itp-conference.github.io/assets/downloads/ITP-23-report.pdf#page=6) handed a conflicted paper to another
+  person. [PyCon JP 2020](https://pyconjp.blogspot.com/2021/02/thankyou-sessionize-part2.html) built its own three-way decision scale.
+  Compare against the chair's existing process. A conference platform budget
+  gives no price for discussing a tie.
+- **Teaching.** A [Texas State computing syllabus](https://api.hb2504.txst.edu/py/getsyllabus.py?class=271010682#page=4) explicitly excludes
+  selected exchanges as a substitute for the full record. Assignments also
+  require a video explanation. Ask the tutor to recognize the constraint
+  before starting. Keep a permitted retrieval exercise separate from a
+  submission, and drop it if it only adds another copy.
+
 ## Change the date and the host
 
 One club reads Blue through chapter 4 and Gold through chapter 6. A second stop falls halfway
@@ -123,6 +152,8 @@ Keep recruitment outside this comparison.
 3. In [Beta notes](../../../examples/opportunities/beta-notes.research-table.json) keep each
    reader code, version, paragraph and decision separate. Sort by scene in **Compare readers**.
    Leave A at **Recheck**. Tomorrow reopen **After editing** and find the unresolved concern.
+   B reached the scene before the last edit. A read only version one.
+   Ask who has seen the new wording. Neither return settles that question.
 
 Test the strongest alternative the author can use. For [a frozen Scribiary version](https://support.scribiary.com/hc/user-guide/articles/beta-reading-for-authors),
 change paragraph 5 in the live draft while keeping the original sentence at 2.

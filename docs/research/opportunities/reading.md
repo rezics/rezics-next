@@ -491,8 +491,17 @@ words, like “Second visit to the pier, after the ferry leaves.” Fic cannot v
 
 Try two invented stories with repeated scenes. Close the tab and edit one story.
 On another device, read the cue in the same account before visiting the site.
+A [Narō bookmark](https://blog.syosetu.com/article/view/article_id/4463/)
+can already follow an episode through renumbering. In Fic, check the
+destination first. With readings saved, try replacing `/412` with `/421`
+in `https://stories.example/works/412` while fixing the label. Before saving,
+[Restore saved link](../../../apps/web/src/library/fic/README.md#external-source-review)
+keeps the label change. A saved mistake has no such undo.
+
 Use [the date and number of each reading](#find-the-note-i-wrote-before-rereading-the-ending)
-to recover a private cue. Compare with a plain note and Find. Count wrong scenes and abandoned returns.
+to recover a private cue. Try a distinctive place name in the site's Find
+and check both occurrences. Leave your private reaction in the note.
+Compare with a plain note and Find. Count wrong scenes and abandoned returns.
 Keep the simpler method if it works as well.
 
 ## Return to a long catalogue
@@ -529,7 +538,8 @@ what matters, stay in the reader or [Files](https://support.apple.com/zh-cn/guid
 ### Find the note I wrote before rereading the ending
 
 **Direct.** [An AO3 reader](https://www.reddit.com/r/AO3/comments/1yu9g84/comment/19uq0tpricgg4/)
-keeps private reminders of scenes to reread. In [Fic](../../products/personal/fic.md#find-it-again),
+keeps private reminders of scenes to reread. A [tracker buyer](https://www.etsy.com/listing/4434327140/ao3-reading-tracker-google-sheets)
+wanted to avoid an accidental reread. In [Fic](../../products/personal/fic.md#find-it-again),
 use an invented version you can already view. Under **My readings** save
 “pier after rain” on the first reading and again on the third, with
 different dates and guesses. Leave those words out of the title and version note.

@@ -32,7 +32,9 @@ separate a participant's time from a purchasing decision.
 
 ### Reading plans across editions
 
-Start with a bilingual host who already reconciles two sets of page numbers.
+A bilingual host may already reconcile two published schedules.
+[Week one](https://forums.learnnatively.com/t/week-1-of/4920) and the [club home](https://forums.learnnatively.com/t/home-thread-for/4864) agree on Japanese page 22
+while giving different Korean page numbers. Verify the scene in both books.
 [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/) can plan by
 edition. Have a substitute host [recover a split chapter](../opportunities/reading.md#host-a-bilingual-readalong) after a date change
 while each member [keeps a question private](../opportunities/reading.md#prepare-a-question-without-sharing-progress). Ask the club which repeated
@@ -43,7 +45,8 @@ Keep [calendar updates](../opportunities/reading.md#keep-a-changed-reading-date-
 ### Private fan recommendations
 
 Start with two circles already using chat. [WIP Inbox](https://wipinbox.com/) offers
-a free recap. [An annual count](../opportunities/reading.md#count-a-year-of-reading-across-sites) gives little reason to migrate together.
+a free recap. A [tracker buyer](https://www.etsy.com/listing/4434327140/ao3-reading-tracker-google-sheets) wanted to avoid accidental rereads.
+[An annual count](../opportunities/reading.md#count-a-year-of-reading-across-sites) gives little reason to migrate together.
 When both groups recommend the same version, can a reader [find the right sender](../opportunities/reading.md#pass-a-recommendation-around-a-small-circle)
 after [waiting for the right chapter](../opportunities/reading.md#hold-a-recommendation-until-the-right-chapter)? Try a private index with both groups
 still in chat. For Apple groups willing to show progress, [Spoilerless](https://apps.apple.com/jp/app/spoilerless-%E8%AA%AD%E6%9B%B8%E4%BC%9A/id6847465031)
@@ -56,6 +59,8 @@ before any commercial discussion.
 
 ### Late comments on a novel
 
+One [author](https://evelynfrey.substack.com/p/what-i-learned-from-betabooks) paid $15 for a month of feedback tools.
+[Another](https://jamifairleigh.com/2021/01/29/software-review-betabooks/) received a refund after an import failed in 2021.
 Find a freelance editor already comparing returns for an author.
 [BetaBooks](https://betabooks.co/pricing) offers three readers on one book free.
 [Scribiary](https://support.scribiary.com/hc/user-guide/articles/suggestions) keeps suggestions
@@ -69,6 +74,8 @@ until the last response is cheaper.
 
 Work with a program chair after submissions close. [Sessionize](https://sessionize.com/pricing/)
 offers qualifying community events a free platform. Keep submissions there.
+ITP 2023 [budgeted €370](https://itp-conference.github.io/assets/downloads/ITP-23-report.pdf#page=13) for EasyChair. [Conflicts](https://itp-conference.github.io/assets/downloads/ITP-23-report.pdf#page=6)
+can change who can make a decision. Keep that determination with the chair.
 Use Rank to [distinguish a genuine split from a tie and a pass](../opportunities/communities.md#find-the-talks-that-split-a-panel). Would an event
 producer repeat the meeting after counting every reviewer's time?
 Compare two panels with identical score distributions, one split and the other
@@ -77,7 +84,9 @@ pass? Include the chair's spreadsheet formula. Keep it if that is faster.
 
 ### A record of AI use in an assignment
 
-Start with a writing tutor whose actual course permits the work. Compare
+Start with a writing tutor whose actual course permits the work.
+[One Texas State syllabus](https://api.hb2504.txst.edu/py/getsyllabus.py?class=271010682#page=4) rejects partial logs for the named assignments.
+Stop before extracting an example if the proposed handout cannot serve its purpose. Compare
 [McMaster's log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook)
 with [a selected exchange and a note on its use](../opportunities/learning.md#document-ai-use-in-an-assignment). Try to find
 [the earlier reply after a question changed](../opportunities/transfers.md#find-an-answer-left-behind-on-a-different-branch) on the next assignment.
@@ -746,7 +755,9 @@ copy. No subscription is needed to try the example.
 
 One [Trace reviewer](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345?platform=iphone&see-all=reviews)
 reports buying a year for private notes, ratings and tags. Another describes
-hours of setup before discovering a limit. Show what a file holds and who
+hours of setup before discovering a limit. A [Sheets buyer](https://www.etsy.com/listing/4434327140/ao3-reading-tracker-google-sheets)
+left Google Docs to track length and recognize stories already read.
+Show what a file holds and who
 can read it before entering a title. [Keep the reason](../opportunities/reading.md#remember-the-fic-behind-an-old-recommendation) for the original
 and a translation. [Retrieve the earlier of two matching notes](../opportunities/reading.md#find-the-note-i-wrote-before-rereading-the-ending).
 [Check a private copy](../opportunities/transfers.md#move-selected-fic-readings-into-a-private-account) without adding duplicates. Count time saved over
