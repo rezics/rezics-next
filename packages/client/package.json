@@ -16,6 +16,7 @@
     "./agent": "./src/agent/index.ts",
     "./reading-finish": "./src/reading-finish.ts",
     "./reading-report": "./src/reading-report.ts",
+    "./reader-sync": "./src/agent/reader-sync.ts",
     "./feed-tuning": "./src/feed-tuning.ts",
     "./reading-signals": "./src/reading-signals.ts",
     "./chapter-discovery": "./src/chapter-discovery.ts",

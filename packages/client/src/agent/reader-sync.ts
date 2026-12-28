@@ -1,0 +1,404 @@
+import { decodeJwt } from 'jose';
+import { Type as t } from 'typebox';
+import { Value } from 'typebox/value';
+import {
+  MAX_PROGRESS_MEASURES,
+  readerEditionId,
+  readerPositionUnits,
+  reviewReaderPosition,
+  type ReaderPositionReview,
+} from '@rezics/progress';
+import type { KernelClient } from '../index.ts';
+import { decodeKernelFailure, parseRetryAfterDeadline } from '../problem.ts';
+import { closed, command, dispatcher, id, result, tool, type AgentOptions } from './runtime.ts';
+import { readAudiobookshelf } from './audiobookshelf.ts';
+import {
+  changed,
+  checkpoint,
+  invalid,
+  validateSelection,
+  validPoint,
+  type ReaderSyncStore,
+  type ReaderSyncSelection,
+  type Observation,
+  type Pending,
+  type Link,
+} from './reader-sync-checkpoint.ts';
+
+export { revokeReaderSync, type ReaderSyncStore, type ReaderSyncSelection } from './reader-sync-checkpoint.ts';
+
+export type ReaderSyncHost = {
+  selection: ReaderSyncSelection;
+  store: ReaderSyncStore;
+  access: 'read' | 'draft';
+  token: NonNullable<AgentOptions['token']>;
+  audiobookshelfToken: string;
+  signal?: AbortSignal;
+  fetch?: typeof fetch;
+};
+
+type Reading = {
+  subjectId: string;
+  versionSubjectId: string | null;
+  point: Observation;
+  change: ReaderPositionReview['change'];
+};
+function reason(link: Link, { point, change }: Reading) {
+  const previous = link.cursor;
+  if (point.revision !== previous.revision || point.saved !== previous.saved) return 'session_changed';
+  const sameSource = point.source === previous.source;
+  const sameSnapshot = sameSource && point.updatedAt === previous.updatedAt;
+  if (!sameSnapshot && point.updatedAt <= link.sourceThrough) return 'older_or_replaced_source';
+  if (link.reviewRequired) return 'review_required';
+  // A bookmark or another unit can update the item without moving the selected position.
+  if (sameSource) return 'unchanged';
+  if (change === 'behind' || Number(point.source) < Number(previous.source)) return 'backwards';
+  if (change === 'same') return 'already_matched';
+  return link.policy === 'forward' ? 'ready' : 'manual';
+}
+
+function decision(link: Link, reading: Reading) {
+  const { point } = reading;
+  const pending = link.pending;
+  if (pending) {
+    if (point.revision > pending.proposal.revision) return 'newer_revision';
+    if (pending.effect === 'applied') return 'read_again';
+    if (point.revision !== pending.proposal.revision || point.saved !== pending.proposal.saved) return 'read_again';
+    if (point.source !== pending.proposal.source || point.updatedAt !== pending.proposal.updatedAt)
+      return 'source_changed';
+    return pending.attempts >= 5 ? 'retry_review' : 'retry';
+  }
+  return reason(link, reading);
+}
+
+function advance(link: Link, point: Observation): Link {
+  // An explicitly accepted old position cannot lower the observed source watermark.
+  return {
+    ...link,
+    cursor: point,
+    sourceThrough: Math.max(link.sourceThrough, point.updatedAt),
+    pending: null,
+    reviewRequired: false,
+  };
+}
+
+function pendingStatus(value: Pending | null) {
+  if (!value) return null;
+  return { proposal: value.proposal, attempts: value.attempts, effect: value.effect, retryAt: value.retryAt };
+}
+function describe(link: Link, reading: Reading) {
+  return {
+    editionId: link.selection.editionId,
+    sessionId: link.selection.sessionId,
+    unit: link.selection.unit,
+    policy: link.policy,
+    previous: link.cursor,
+    sourceThrough: link.sourceThrough,
+    ...reading.point,
+    change: reading.change,
+    reason: decision(link, reading),
+    pending: pendingStatus(link.pending),
+  };
+}
+export type ReaderSyncPreview = ReturnType<typeof describe>;
+type Approval<T, U extends string> = (preview: T) => U | Promise<U>;
+
+/** A trusted host owns this instance and its single private checkpoint. Only agent crosses into stdio. */
+export function createReaderSyncHost(options: ReaderSyncHost) {
+  const target = structuredClone(options.selection);
+  validateSelection(target);
+  const {
+    store,
+    access,
+    token,
+    audiobookshelfToken,
+    signal = new AbortController().signal,
+    fetch: transport = globalThis.fetch,
+  } = options;
+  if (!token || !audiobookshelfToken || (access !== 'read' && access !== 'draft'))
+    invalid('Configure a reader host with both accounts and read or draft access.');
+  let version = -1;
+  let kernel: KernelClient;
+
+  function guard() {
+    if (signal.aborted)
+      invalid('Stopped. Check status before continuing an interrupted command.', 'cancelled', 'read_state');
+    if (version < 0 || store.load().version !== version) changed();
+  }
+  const guarded = (async (input, init) => {
+    guard();
+    return transport(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal });
+  }) as typeof fetch;
+
+  // Check the subject of every replacement credential before sending it. Only Kernel verifies and authorizes it.
+  async function credential() {
+    try {
+      const value = typeof token === 'function' ? await token() : token;
+      if (value !== audiobookshelfToken && decodeJwt(value).sub === target.accountId) return value;
+    } catch {
+      /* No token content in diagnostics. */
+    }
+    return invalid('Check the account selected for the Kernel credential.');
+  }
+
+  function save(link: Link) {
+    guard();
+    if (!store.save(version, link)) changed();
+    version++;
+  }
+  function draft() {
+    if (access !== 'draft') invalid('This host has read access only.');
+  }
+  async function run<T>(operation: (link: Link | null) => Promise<T>) {
+    if (version !== -1) invalid('One reader operation is already in progress.', 'busy', 'read_state');
+    const state = checkpoint(store, target);
+    version = state.version;
+    try {
+      guard();
+      const response = await operation(state.link);
+      guard();
+      return response;
+    } finally {
+      version = -1;
+    }
+  }
+  function linked<T>(operation: (link: Link) => Promise<T>) {
+    return run((link) =>
+      link ? operation(link) : invalid('Approve this device and session in the trusted host first.'),
+    );
+  }
+  const endpoint = () => kernel.progressSessions({ sessionId: target.sessionId });
+  async function read(link: Link | null): Promise<Reading> {
+    const response = await endpoint().get({ query: { view: 'FULL', presentation: 'FULL' } });
+    const { progressSession: session } = result(response);
+    if (
+      !session ||
+      session.id !== target.sessionId ||
+      !Value.Check(id, session.subjectId) ||
+      (session.measures && (!Array.isArray(session.measures) || session.measures.length > MAX_PROGRESS_MEASURES)) ||
+      readerEditionId(session) !== target.editionId ||
+      !readerPositionUnits(session).includes(target.unit) ||
+      !Number.isSafeInteger(session.revision) ||
+      session.revision < 1 ||
+      (link &&
+        (session.subjectId !== link.subjectId ||
+          session.versionSubjectId !== link.versionSubjectId ||
+          session.revision < link.cursor.revision))
+    )
+      invalid('Read the original, current session before continuing.');
+    guard();
+    const { position, updatedAt } = await readAudiobookshelf(target.source, audiobookshelfToken, signal, guarded);
+    guard();
+    const review = reviewReaderPosition(position, session, {
+      sessionId: target.sessionId,
+      editionId: target.editionId,
+      unit: target.unit,
+      revision: session.revision,
+    });
+    if (!review)
+      invalid(
+        'Check this edition, active session, supported measure and duration.',
+        'reader_unavailable',
+        'review_state',
+      );
+    const point = { updatedAt, source: review.amount, saved: review.saved, revision: review.revision };
+    if (!validPoint(point, target.unit)) invalid('Check the precision of the selected measure.');
+    return { subjectId: session.subjectId, versionSubjectId: session.versionSubjectId, change: review.change, point };
+  }
+
+  // Host-only enrollment. The caller has separately consented to previewing both private accounts.
+  function enroll(approve: Approval<Reading, 'forward' | 'review' | 'cancel'>) {
+    draft();
+    return run(async (link) => {
+      if (link) invalid('This checkpoint already belongs to a link.');
+      const reading = await read(null);
+      const policy = await approve(structuredClone(reading));
+      if (policy !== 'forward' && policy !== 'review') return { state: 'cancelled' } as const;
+      const reviewRequired = reading.change !== 'same';
+      save({
+        selection: target,
+        subjectId: reading.subjectId,
+        versionSubjectId: reading.versionSubjectId,
+        policy,
+        cursor: reading.point,
+        sourceThrough: reading.point.updatedAt,
+        pending: null,
+        reviewRequired,
+      });
+      return { state: 'linked', policy, reviewRequired } as const;
+    });
+  }
+
+  async function send(link: Link, point: Observation) {
+    draft();
+    const prior = link.pending;
+    const now = Date.now();
+    if (prior && (prior.effect === 'applied' || prior.retryAt > now))
+      return { state: 'wait', pending: pendingStatus(prior) } as const;
+    const attempts = (prior?.attempts ?? 0) + 1;
+    const pending: Pending = {
+      key: prior?.key ?? crypto.randomUUID(),
+      proposal: point,
+      attempts,
+      effect: 'unknown',
+      retryAt: now + Math.min(30000, 2 ** Math.min(attempts, 5) * 1000),
+    };
+    // The next process has the exact key, account, unit, value and revision even after abrupt exit.
+    save({ ...link, pending });
+    const body = { revision: point.revision, measureId: target.unit, amount: point.source };
+    const response = await endpoint()
+      .$record.post(body, command(pending.key))
+      .catch(() => null);
+    const session = response?.data?.progressSession;
+    const saved = (session?.measures ?? (session ? [session] : [])).find((row) => row.unit === target.unit);
+    if (
+      response?.status === 200 &&
+      session &&
+      session.id === target.sessionId &&
+      session.subjectId === link.subjectId &&
+      session.versionSubjectId === link.versionSubjectId &&
+      session.revision === point.revision + 1 &&
+      saved?.amount === point.source
+    ) {
+      save(advance(link, { ...point, revision: session.revision, saved: point.source }));
+      return { state: 'recorded', unit: target.unit, amount: point.source, revision: session.revision } as const;
+    }
+    const failure = decodeKernelFailure(response);
+    const problem = failure.kind === 'problem' ? failure.problem : undefined;
+    // A refusal on a replay cannot clear an earlier unknown outcome.
+    const effect =
+      problem?.effect_status === 'applied'
+        ? 'applied'
+        : problem?.effect_status === 'not_applied' && prior?.effect !== 'unknown'
+          ? 'not_applied'
+          : 'unknown';
+    if (effect === 'not_applied' && !problem?.retryable) {
+      save({ ...link, pending: null, reviewRequired: true });
+      return { state: 'review', reason: problem?.code, effect } as const;
+    }
+    const retryAt = Math.max(pending.retryAt, parseRetryAfterDeadline(failure.retryAfter, Date.now()) ?? 0);
+    const retained = { ...pending, effect, retryAt } satisfies Pending;
+    save({ ...link, pending: retained });
+    return { state: 'pending', reason: problem?.code ?? failure.kind, pending: pendingStatus(retained) } as const;
+  }
+
+  function status() {
+    return run(async (link) =>
+      link
+        ? ({
+            state: 'linked',
+            policy: link.policy,
+            unit: target.unit,
+            reviewRequired: link.reviewRequired,
+            pending: link.pending && {
+              attempts: link.pending.attempts,
+              effect: link.pending.effect,
+              retryAt: link.pending.retryAt,
+            },
+          } as const)
+        : ({ state: 'unlinked' } as const),
+    );
+  }
+  function preview() {
+    return linked(async (link) => describe(link, await read(link)));
+  }
+  function cycle(retry: boolean) {
+    draft();
+    return linked(async (link) => {
+      if (retry && !link.pending) return { state: 'nothing_to_retry' } as const;
+      if (link.pending?.effect === 'not_applied' && link.pending.retryAt > Date.now())
+        return { state: 'wait', retryAt: link.pending.retryAt } as const;
+      const reading = await read(link);
+      const { point } = reading;
+      const view = describe(link, reading);
+      if (link.pending) {
+        // A later native revision prevents this command from producing another effect. It does not prove who wrote it.
+        if (view.reason === 'newer_revision') {
+          const original = link.pending.proposal;
+          if (point.saved === original.source && point.revision === original.revision + 1) {
+            save(advance(link, { ...original, saved: point.saved, revision: point.revision }));
+            return { state: 'observed', revision: point.revision, amount: point.saved } as const;
+          }
+          save({ ...link, pending: null, reviewRequired: true });
+          return { state: 'review', reason: 'session_changed' } as const;
+        }
+        if (retry && view.reason === 'retry') return send(link, link.pending.proposal);
+        return { state: 'pending', preview: view } as const;
+      }
+      if (view.reason === 'ready') return send(link, point);
+      if (view.reason === 'unchanged' || view.reason === 'already_matched') {
+        if (point.updatedAt !== link.cursor.updatedAt) save(advance(link, point));
+        return { state: 'unchanged', updatedAt: point.updatedAt } as const;
+      }
+      if (!link.reviewRequired && view.reason !== 'manual') save({ ...link, reviewRequired: true });
+      return { state: 'review', preview: view } as const;
+    });
+  }
+
+  /** The owner can keep a local change, approve this exact position or deliberately retry an old command. */
+  function review(approve: Approval<ReaderSyncPreview, 'apply' | 'keep' | 'retry' | 'cancel'>) {
+    draft();
+    return linked(async (link) => {
+      const reading = await read(link);
+      const view = describe(link, reading);
+      if (link.pending && (view.reason === 'newer_revision' || view.reason === 'read_again'))
+        return { state: 'pending', preview: view } as const;
+      const choice = await approve(structuredClone(view));
+      if (choice === 'cancel') return { state: 'cancelled' } as const;
+      if (link.pending && choice !== 'retry' && !(link.pending.effect === 'not_applied' && choice === 'keep'))
+        invalid('Resolve the existing command before deciding on another position.');
+      if (!link.pending && choice !== 'keep' && choice !== 'apply') invalid('Choose a current proposal.');
+      const fresh = await read(link);
+      if (JSON.stringify(reading) !== JSON.stringify(fresh))
+        return { state: 'review', preview: describe(link, fresh) } as const;
+      if (link.pending && choice === 'retry') return send(link, link.pending.proposal);
+      if (choice === 'keep' || fresh.change === 'same') {
+        save(advance(link, fresh.point));
+        return { state: 'kept', revision: fresh.point.revision } as const;
+      }
+      return send(link, fresh.point);
+    });
+  }
+  const step = () => cycle(false);
+  const retry = () => cycle(true);
+  const agent = dispatcher(
+    { origin: target.origin, accountId: target.accountId, token: credential, access, fetch: guarded },
+    (context) => {
+      kernel = context.kernel();
+      const none = t.Object({}, closed);
+      return [
+        tool(
+          'reader_sync_status',
+          'Inspect the link policy, review requirement and outstanding command status. No network request.',
+          none,
+          status,
+          'private',
+        ),
+        tool(
+          'reader_sync_preview',
+          'Compare the selected Audiobookshelf position with the current edition and measure. No write.',
+          none,
+          preview,
+          'private',
+        ),
+        tool(
+          'reader_sync_step',
+          'Process one update on the selected link. Only an approved forward change can record. Stop on review or pending.',
+          none,
+          step,
+          'draft',
+          'replace',
+        ),
+        tool(
+          'reader_sync_retry',
+          'Reconcile an outstanding update. Replay only the original unchanged command after retryAt. Stop on review.',
+          none,
+          retry,
+          'draft',
+          'replace',
+        ),
+      ];
+    },
+  );
+  return { agent, enroll, status, preview, step, retry, review };
+}
