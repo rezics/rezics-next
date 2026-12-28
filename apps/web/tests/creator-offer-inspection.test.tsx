@@ -35,7 +35,8 @@ const { CreatorOffersPage } = await import('../src/checkout/creator-offers-page'
 const { CreatorOffersCurrent } = await import('../src/checkout/creator-offers-current');
 const { creatorOfferFixture: fixture, configuredPriceExample } = await import('../src/kernel/fake/creator-offers');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const originalLocale = getLocale;
@@ -353,7 +354,7 @@ describe('current received source and private inspection retirement', () => {
     const session = (subject: string, csrfToken = 'csrf') =>
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject, csrfToken });
     session(creator);
-    const lifetime = viewerExposureLifetime(client);
+    const lifetime = browserObservation(client);
     const stop = lifetime.subscribe(() => {});
     function admit() {
       const state = lifetime.getSnapshot();

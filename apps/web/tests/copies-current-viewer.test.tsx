@@ -533,7 +533,8 @@ test('an empty fixed Edition names the first Copy and withholds unbound receipts
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterContextProvider } =
     await import('@tanstack/react-router');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { CopiesCurrent } = await import('../src/library/copies-current');
   const search = { subjectId: id(10) };
   const title = 'Selected readable edition';
@@ -559,7 +560,7 @@ test('an empty fixed Edition names the first Copy and withholds unbound receipts
     throw new Error(`Unexpected native read: ${pathname}`);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const exposure = viewerExposureLifetime(client);
+  const exposure = browserObservation(client);
   const stopExposure = exposure.subscribe(() => {});
   client.setQueryData(['session'], { state: 'signed-in', subject: 'A', csrfToken: 'csrf-A' });
   const observation = exposure.getSnapshot();
@@ -673,7 +674,8 @@ test('three routed inventory windows retain admitted predecessors, retry the exa
   const { copiesAddress, copiesQuery } = await import('../src/library/copies-query');
   const { copyInventoryReturnHref } = await import('../src/library/copy-reading-context/navigation');
   const { CopiesCurrent } = await import('../src/library/copies-current');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { m } = await import('../src/paraglide/messages.js');
 
   const routeReads: Search[] = [];
@@ -753,7 +755,7 @@ test('three routed inventory windows retain admitted predecessors, retry the exa
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-in', subject: 'A', csrfToken: 'csrf-A' });
   client.setQueryData(['exposure', 'anonymous'], []);
-  const exposure = viewerExposureLifetime(client);
+  const exposure = browserObservation(client);
   const admitExposure = () => {
     const snapshot = exposure.getSnapshot();
     if (snapshot.state === 'signed-in')
@@ -908,7 +910,8 @@ test('The actual Copies route retires retained private rows and editor state on 
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterContextProvider } =
     await import('@tanstack/react-router');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { Route } = await import('../src/routes/library/copies');
   const { requireSignedIn } = await import('../src/session/guard');
   const notices = await import('../src/library/copies-undo');
@@ -980,7 +983,7 @@ test('The actual Copies route retires retained private rows and editor state on 
   const address = spyOn(Route, 'useSearch').mockImplementation(() => search);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let enrolledAdmission = true;
-  const exposureLifetime = viewerExposureLifetime(client);
+  const exposureLifetime = browserObservation(client);
   const admitCurrent = () => {
     const snapshot = exposureLifetime.getSnapshot();
     if (snapshot.state === 'signed-in')

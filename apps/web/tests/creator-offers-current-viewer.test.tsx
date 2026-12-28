@@ -72,7 +72,8 @@ mock.module('cloudflare:workers', () => ({
 afterAll(() => mock.restore());
 const readers = await import('../src/checkout/creator-offers');
 const readBindings = await import('../src/routes/-creator-offer-read');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 
 function list(subject = A, cursor: string | null = null, title = 'Origin offer'): CreatorOffersCurrentRead {
@@ -147,7 +148,7 @@ async function mounted() {
   document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const keepObservation = lifetime.subscribe(() => {});
   const lists: { data: { cursor?: string }; work: ReturnType<typeof deferred<CreatorOffersCurrentRead>> }[] = [];
   const editions: {

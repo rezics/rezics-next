@@ -86,7 +86,8 @@ const { loadCurrentLabelShelfPage } = await import('../src/library/shelf/label-s
 const { PrivateFollowCountsPage } = await import('../src/library/private-follow-counts-page');
 const { loadPrivateFollowCounts, followCountsSearch } = await import('../src/library/private-follow-counts');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { kernelClient } = await import('../src/kernel/client');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime');
 const previousLocale = getLocale();
@@ -238,7 +239,7 @@ async function mount(kind: 'shelf' | 'counts') {
     });
   };
   const scopedKey = () => {
-    const snapshot = viewerExposureLifetime(client).getSnapshot();
+    const snapshot = browserObservation(client).getSnapshot();
     if (snapshot.state !== 'signed-in') throw new Error('No enrolled observation');
     return viewerExposureQuery(snapshot.observation).queryKey;
   };

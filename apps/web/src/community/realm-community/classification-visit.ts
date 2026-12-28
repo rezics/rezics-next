@@ -7,7 +7,8 @@ import {
   usePublicDiscussionAdmission,
   useOperationAdmission,
 } from '../../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { browserObservation } from '../../reader/lifetime/index';
 import { getLocale } from '../../paraglide/runtime.js';
 import { browserSessionOwner } from '../../session/browser-state';
 import { useSession } from '../../session/query';
@@ -48,7 +49,7 @@ export function useClassificationVisit<Private extends { kind: string }, Public 
     lifetime?.current ?? standaloneCurrent,
     serverCurrent,
   );
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const reader = useSyncExternalStore(readers.subscribe, readers.getSnapshot, readers.getServerSnapshot);
   const viewer =
     reader.state === 'signed-in' && session.state === 'signed-in' && session.subject === reader.observation.subject

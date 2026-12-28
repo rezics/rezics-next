@@ -4,7 +4,8 @@ import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-en
 import { prepareMemos } from '../../../kernel/fake/knowledge-memos';
 import { prepareNotebookDirectory } from '../../../kernel/fake/knowledge-notebook-directory';
 import { sessionQueryKey } from '../../../session/browser-state';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { browserObservation } from '../../../reader/lifetime/index';
 import { PageStory, type PageStoryContext } from '../../page';
 
 const admitted = [
@@ -315,7 +316,7 @@ function changeReader({ queryClient, router }: PageStoryContext) {
     const subject = '0192f3a0-6c1e-7b2a-9d4e-000000000182';
     setStoryRequestContext({ visitor: 'Signed In', accountId: subject, url: router.state.location.publicHref });
     queryClient.setQueryData(sessionQueryKey, { state: 'signed-in', subject, csrfToken: crypto.randomUUID() });
-    const reader = viewerExposureLifetime(queryClient).getSnapshot();
+    const reader = browserObservation(queryClient).getSnapshot();
     if (reader.state === 'signed-in' && reader.observation.subject === subject)
       queryClient.setQueryData(viewerExposureQuery(reader.observation).queryKey, { subject, admitted: [] });
   };

@@ -51,7 +51,8 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
@@ -169,7 +170,7 @@ async function mount(
   client.setQueryData(['session'], session);
   client.setQueryData(['exposure', 'anonymous'], []);
   // Seed exact enrolled observations, including credential rotation; no global viewer gate is authority.
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const admit = lifetime.subscribe(() => {
     const snapshot = lifetime.getSnapshot();
     if (snapshot.state === 'signed-in')

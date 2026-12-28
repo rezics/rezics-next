@@ -52,6 +52,7 @@ const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { QueryClient } = await import('@tanstack/react-query');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const viewerExposure = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { FollowTargetControl, followStateQuery } = await import('../src/library/follow-target-control');
 const { FollowControl } = await import('../src/library/follow-control');
 const { m } = await import('../src/paraglide/messages.js');
@@ -122,7 +123,7 @@ const observedCache = (subject: string, targetId = firstTarget) =>
     .filter((value): value is FollowState => value !== undefined);
 const setCurrentExposure = (admitted: string[]) =>
   act(async () => {
-    const snapshot = viewerExposure.viewerExposureLifetime(client).getSnapshot();
+    const snapshot = browserObservation(client).getSnapshot();
     if (snapshot.state !== 'signed-in') throw new Error('Expected a current signed-in exposure observation');
     client.setQueryData(viewerExposure.viewerExposureQuery(snapshot.observation).queryKey, {
       subject: snapshot.observation.subject,

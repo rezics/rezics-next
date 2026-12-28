@@ -1,15 +1,15 @@
 import { QueryClientContext, useQuery, QueryClient } from '@tanstack/react-query';
 import { useContext, useMemo, useSyncExternalStore } from 'react';
 import { operationIsAdmitted } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerObservation } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
 import { sessionQuery } from '../session/query';
-import { browserObservation } from './lifetime/index';
+import { browserObservation, type BrowserReader } from './lifetime/index';
 
 type Operation = Parameters<typeof operationIsAdmitted>[0];
 type Snapshot = {
   subject: string | null;
   viewer: number;
-  observation: ViewerObservation | undefined;
+  observation: BrowserReader | undefined;
   allowed: boolean[];
   /** Last successful decision is retained only as draft custody, never dispatch authority. */
   granted: boolean[];
@@ -20,7 +20,7 @@ type Snapshot = {
 
 /** Operation admission and retained intent are separate from session identity and credentials. */
 export function workspaceAdmission(client: QueryClient | undefined, operations: readonly Operation[]) {
-  const lifetime = client && viewerExposureLifetime(client);
+  const lifetime = client && browserObservation(client);
   const server: Snapshot = {
     subject: null,
     viewer: 0,

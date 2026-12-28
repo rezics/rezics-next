@@ -1,7 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { operationIsAdmitted, type GatedOperation } from '../../../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerObservation } from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { browserObservation, type BrowserReader } from '../../../reader/lifetime/index';
 import { sessionQuery, useSession } from '../../../session';
 
 export type ReadingAdmission = { readonly id: string; readonly allowed: boolean; retired: boolean };
@@ -9,7 +10,7 @@ type Snapshot = {
   viewer: string | null;
   owner: string | null;
   identity: object;
-  observation: ViewerObservation | undefined;
+  observation: BrowserReader | undefined;
   ready: boolean;
   healthyPause: boolean;
   admissions: ReadonlyMap<GatedOperation, ReadingAdmission>;
@@ -25,7 +26,7 @@ export class ReadingAuthority {
   private users = 0;
   private mounted = false;
   private lastQuery: object | undefined;
-  private lastObservation: ViewerObservation | undefined;
+  private lastObservation: BrowserReader | undefined;
   private snapshot: Snapshot = {
     viewer: null,
     owner: null,
@@ -58,7 +59,7 @@ export class ReadingAuthority {
         : session?.status === 'success' && data?.state === 'signed-in' && data.subject
           ? data.subject
           : previous.owner;
-    const lifetime = viewerExposureLifetime(this.client).getSnapshot();
+    const lifetime = browserObservation(this.client).getSnapshot();
     const observation =
       viewer && lifetime.state === 'signed-in' && lifetime.observation.subject === viewer
         ? lifetime.observation
@@ -127,7 +128,7 @@ export class ReadingAuthority {
     this.users++;
     this.mounted = true;
     if (!this.release) {
-      const stopLifetime = viewerExposureLifetime(this.client).subscribe(this.observe);
+      const stopLifetime = browserObservation(this.client).subscribe(this.observe);
       const stopCache = this.client.getQueryCache().subscribe(this.observe);
       this.release = () => {
         stopCache();

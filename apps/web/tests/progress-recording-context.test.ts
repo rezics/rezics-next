@@ -1,6 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import type { LibraryProfile } from '@rezics/definitions';
-import type { NativeProgressPresentation, NativeProgressSession } from '../src/library/activity/progress/progress-reads';
+import type {
+  NativeProgressPresentation,
+  NativeProgressSession,
+} from '../src/library/activity/progress/progress-reads';
 import type { Release } from '../src/subject/definitions';
 import type { ProgressSessionJournal } from '@rezics/progress';
 import type { JournalCommandResult } from '../src/library/activity/private-diary/occurrence-server';
@@ -228,8 +231,9 @@ test('Record and correct exact progress and a selected-field journal with retain
   const page = await readProgressSession({ data: { id } });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   queries.setQueryData(['session'], { state: 'signed-in', csrfToken: 'recording-csrf', subject: 'owner' });
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const observation = viewerExposureLifetime(queries);
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
+  const observation = browserObservation(queries);
   const { subscribeBrowserSession } = await import('../src/reader/lifetime');
   const stopObservation = subscribeBrowserSession(queries, () => {}, undefined, true);
   const admit = (admitted: readonly string[] = ['reading_progress']) => {

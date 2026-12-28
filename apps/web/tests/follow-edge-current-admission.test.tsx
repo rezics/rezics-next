@@ -54,9 +54,10 @@ const { flushSync } = await import('react-dom');
 const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { QueryClient } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 function expose() {
-  const viewer = viewerExposureLifetime(client).getSnapshot();
+  const viewer = browserObservation(client).getSnapshot();
   if (viewer.state !== 'signed-in') throw new Error('Expected a signed-in viewer');
   client.setQueryData(viewerExposureQuery(viewer.observation).queryKey, {
     subject: viewer.observation.subject,
@@ -163,7 +164,7 @@ beforeEach(() => {
   props = { targetId: firstTarget, idempotencyKey: firstKey };
   setLocale('en', { reload: false });
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  stopExposure = viewerExposureLifetime(client).subscribe(() => {});
+  stopExposure = browserObservation(client).subscribe(() => {});
   installViewer(viewer());
   root = createRoot(host);
 });

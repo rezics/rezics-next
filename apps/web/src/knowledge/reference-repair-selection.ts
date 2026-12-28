@@ -1,6 +1,7 @@
 import type { LiveHead } from './backlinks-read';
 import type { QueryClient } from '@tanstack/react-query';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import type { AuthoringLocation } from '../threads/authoring-departure';
 import { knowledgeOwnerExposureRevision } from './navigation-return';
 import { isKnowledgeId, type KnowledgePrivateAddress, type KnowledgePrivateHead } from './private-knowledge';
@@ -38,7 +39,7 @@ const selections = new WeakMap<QueryClient, Handoff>();
 const handoffLifetime = 15 * 60 * 1000;
 
 function observationForRepair(client: QueryClient, viewer: string | null) {
-  const current = viewerExposureLifetime(client).getSnapshot();
+  const current = browserObservation(client).getSnapshot();
   return current.state === 'signed-in' && current.observation.subject === viewer ? current.observation : null;
 }
 

@@ -125,12 +125,13 @@ async function mounted(
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { sessionQuery } = await import('../src/session/query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken: 'csrf-A' });
-  const observer = viewerExposureLifetime(client);
+  const observer = browserObservation(client);
   const stopObservation = observer.subscribe(() => {});
   const observation = observer.getSnapshot();
   if (observation.state !== 'signed-in') throw Error('missing observation');

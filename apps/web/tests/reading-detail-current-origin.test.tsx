@@ -191,7 +191,8 @@ mock.module('@rezics/ui/menu', () => ({
   ),
 }));
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const exposure = await import('../src/kernel/exposure');
 const { CurrentProgressDetail } = await import('../src/library/activity/progress/progress-session');
 const { CurrentPublishedLog } = await import('../src/library/activity/logs/log-current');
@@ -274,7 +275,7 @@ async function mount(kind: 'progress' | 'log' = 'progress', initial = detail()) 
       cache.setQueryData(['session'], current);
     });
   const scoped = () => {
-    const value = viewerExposureLifetime(cache).getSnapshot();
+    const value = browserObservation(cache).getSnapshot();
     expect(value.state).toBe('signed-in');
     if (value.state !== 'signed-in') throw new Error('Expected an actual session observation');
     return viewerExposureQuery(value.observation).queryKey;

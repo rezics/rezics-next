@@ -304,8 +304,9 @@ test('The actual Orders history route retires replaced-buyer history and rejects
   const address = spyOn(Route, 'useSearch').mockImplementation(() => search);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['orders'], response('FOREIGN').page);
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const lifetime = viewerExposureLifetime(client);
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
+  const lifetime = browserObservation(client);
   const stopObservation = lifetime.subscribe(() => {});
   const admit = (available: boolean) => {
     const snapshot = lifetime.getSnapshot();

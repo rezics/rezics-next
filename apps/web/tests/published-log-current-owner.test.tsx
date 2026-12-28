@@ -127,7 +127,8 @@ mock.module('../src/library/copies-undo', () => ({
 }));
 const { CurrentPublishedLog } = await import('../src/library/activity/logs/log-current');
 const exposure = await import('../src/kernel/exposure');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const buttons = await import('@rezics/ui/shadcn/button');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRoot, hydrateRoot } = await import('react-dom/client');
@@ -164,7 +165,7 @@ async function mount(initial?: PublishedLogCurrentRead, observed?: Viewer, hydra
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache.setQueryData(['session'], current);
   cache.setQueryData(['exposure', 'anonymous'], { admitted: ['reading_progress'] });
-  const lifetime = viewerExposureLifetime(cache);
+  const lifetime = browserObservation(cache);
   const grants = ['reading_progress', 'published_log.delete', 'published_log.create'];
   const expose = (admitted = grants) => {
     const state = lifetime.getSnapshot();

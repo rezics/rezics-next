@@ -5,7 +5,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
 import { CreatorStatementCurrent } from '../../../checkout/creator-statements-current';
 import { creatorLineFixture, creatorStatementFixture } from '../../../kernel/fake/creator-statements';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { browserObservation } from '../../../reader/lifetime/index';
 import { sessionQuery } from '../../../session/query';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -228,7 +229,7 @@ function AuthorityExample({ admitted }: { admitted: boolean }) {
   const [prepared, setPrepared] = useState(false);
   const view = empty(true, next);
   const changeAdmission = (open: boolean) => {
-    const snapshot = viewerExposureLifetime(client).getSnapshot();
+    const snapshot = browserObservation(client).getSnapshot();
     if (snapshot.state !== 'signed-in') throw new Error('Expected current viewer observation');
     client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, {
       subject: snapshot.observation.subject,
@@ -241,7 +242,7 @@ function AuthorityExample({ admitted }: { admitted: boolean }) {
       subject: statement.creatorAccountId,
       csrfToken: 'story-current-credential',
     });
-    const release = viewerExposureLifetime(client).subscribe(() => {});
+    const release = browserObservation(client).subscribe(() => {});
     changeAdmission(admitted);
     setPrepared(true);
     return release;

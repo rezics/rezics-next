@@ -39,11 +39,13 @@ const { DynamicCollectionPage } = await import('../src/library/collections/reade
 const { savedQueryResultsAddress, savedQueryRuleReturn, RuleEditLink } =
   await import('../src/library/collections/reader/saved-query-results');
 const { CollectionRuleEditor } = await import('../src/library/collections/editor/rules/collection-rule-editor');
-const { CollectionRuleControls, CollectionRuleReturn } = await import('../src/library/collections/editor/rules/collection-rule-controls');
+const { CollectionRuleControls, CollectionRuleReturn } =
+  await import('../src/library/collections/editor/rules/collection-rule-controls');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 afterAll(async () => {
@@ -212,7 +214,7 @@ async function mount() {
   const authorize = (subject: string, admitted = ['collections']) =>
     settle(() => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', csrfToken: `csrf-${subject}`, subject });
-      const snapshot = viewerExposureLifetime(client).getSnapshot();
+      const snapshot = browserObservation(client).getSnapshot();
       expect(snapshot.state).toBe('signed-in');
       if (snapshot.state === 'signed-in')
         client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, { subject, admitted });

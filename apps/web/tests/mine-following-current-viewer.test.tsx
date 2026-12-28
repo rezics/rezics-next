@@ -328,6 +328,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     await import('@tanstack/react-router');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const exposure = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const exposureRead = spyOn(exposure, 'readViewerExposure').mockImplementation(async ({ data }) => ({
     subject: data,
     admitted: client.getQueryData<string[]>(exposureQuery.queryKey) ?? [],
@@ -356,7 +357,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const admitCurrentViewer = async () => {
-    const snapshot = exposure.viewerExposureLifetime(client).getSnapshot();
+    const snapshot = browserObservation(client).getSnapshot();
     if (snapshot.state !== 'signed-in') throw new Error('No current viewer exposure observation');
     await client.ensureQueryData(exposure.viewerExposureQuery(snapshot.observation));
   };
@@ -568,7 +569,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     expect(host.textContent).toContain('B replacement row');
     expect(host.textContent).not.toContain(m.library_follow_removed());
     await act(async () => {
-      const snapshot = exposure.viewerExposureLifetime(client).getSnapshot();
+      const snapshot = browserObservation(client).getSnapshot();
       if (snapshot.state !== 'signed-in') throw new Error('No current viewer');
       client.setQueryData(exposure.viewerExposureQuery(snapshot.observation).queryKey, { subject: 'B', admitted: [] });
       client.setQueryData(exposureQuery.queryKey, []);
@@ -576,7 +577,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     });
     expectRetired();
     await act(async () => {
-      const snapshot = exposure.viewerExposureLifetime(client).getSnapshot();
+      const snapshot = browserObservation(client).getSnapshot();
       if (snapshot.state !== 'signed-in') throw new Error('No current viewer');
       client.setQueryData(exposure.viewerExposureQuery(snapshot.observation).queryKey, {
         subject: 'B',
@@ -685,6 +686,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     await import('@tanstack/react-router');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const exposure = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const exposureRead = spyOn(exposure, 'readViewerExposure').mockImplementation(async ({ data }) => ({
     subject: data,
     admitted: client.getQueryData<string[]>(exposureQuery.queryKey) ?? [],
@@ -708,7 +710,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const admitCurrentViewer = async () => {
-    const snapshot = exposure.viewerExposureLifetime(client).getSnapshot();
+    const snapshot = browserObservation(client).getSnapshot();
     if (snapshot.state !== 'signed-in') throw new Error('No current viewer exposure observation');
     await client.ensureQueryData(exposure.viewerExposureQuery(snapshot.observation));
   };

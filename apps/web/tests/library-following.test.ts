@@ -298,7 +298,8 @@ test('Following management has a genuine discovery destination after the last un
       return writeFollowRecord(client, pageRequest('/en/library/following', 'POST', true), env, data);
     },
   }));
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -327,7 +328,7 @@ test('Following management has a genuine discovery destination after the last un
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
   queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken });
   queryClient.setQueryData(exposureQuery.queryKey, ['personal_library']);
-  const lifetime = viewerExposureLifetime(queryClient);
+  const lifetime = browserObservation(queryClient);
   const stopAdmission = lifetime.subscribe(() => {});
   const admission = lifetime.getSnapshot();
   if (admission.state !== 'signed-in') throw new Error('Expected current viewer observation');

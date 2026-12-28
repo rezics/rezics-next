@@ -4,7 +4,8 @@ import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { viewerExposureLifetime, viewerExposureQuery } from '../src/kernel/viewer-exposure';
+import { viewerExposureQuery } from '../src/kernel/viewer-exposure';
+import { browserObservation } from '../src/reader/lifetime/index';
 import { sessionQuery } from '../src/session/query';
 import { locales } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
@@ -343,7 +344,7 @@ test('mounted Search uses one aggregate read, native command results and termina
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: curator, csrfToken: 'other' });
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: 'credential' });
-      const lifetime = viewerExposureLifetime(client).getSnapshot();
+      const lifetime = browserObservation(client).getSnapshot();
       if (lifetime.state === 'signed-in')
         client.setQueryData(viewerExposureQuery(lifetime.observation).queryKey, { subject: reader, admitted });
     });

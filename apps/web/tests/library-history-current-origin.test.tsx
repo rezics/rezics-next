@@ -73,7 +73,8 @@ const { MyLogsCurrentViewer } = await import('../src/library/activity/logs/my-lo
 const { FollowTargetControl, followStateQuery } = await import('../src/library/follow-target-control');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const { subjectHref } = await import('../src/subject/subject-href');
 const { m } = await import('../src/paraglide/messages.js');
@@ -153,7 +154,7 @@ const tree = (node: ReactNode) => (
   </QueryClientProvider>
 );
 function setAdmission(admitted = admissionGroups) {
-  const reader = viewerExposureLifetime(client).getSnapshot();
+  const reader = browserObservation(client).getSnapshot();
   if (reader.state !== 'signed-in') throw new Error('The fixture reader was not enrolled');
   client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
     subject: reader.observation.subject,
@@ -217,7 +218,7 @@ beforeEach(() => {
   follows.length = logs.length = edges.length = writes.length = 0;
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, viewer('A'));
-  releaseObservation = viewerExposureLifetime(client).subscribe(() => {});
+  releaseObservation = browserObservation(client).subscribe(() => {});
   setAdmission();
   router = createRouter({
     routeTree: createRootRoute(),

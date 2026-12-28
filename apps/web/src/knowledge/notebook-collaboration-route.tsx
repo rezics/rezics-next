@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { operationIsAdmitted, useOperationAdmission } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
 import { useSession } from '../session/query';
@@ -41,7 +42,7 @@ function useCollaborationVisit(notebookId: string) {
   const session = useSession();
   const source = readerSessionSource(queryClient);
   const sessionRevision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
-  const lifetime = viewerExposureLifetime(queryClient);
+  const lifetime = browserObservation(queryClient);
   const exposure = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const admission = useOperationAdmission(collaborationOperation);
   const reviseAllowed = useOperationAdmission(reviseOperation) === 'available';

@@ -26,7 +26,8 @@ mock.module('../src/knowledge/private-server', () => ({
 const { KnowledgeHome } = await import('../src/knowledge/memo-route');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 
 const scrollTo = Object.getOwnPropertyDescriptor(globalThis, 'scrollTo');
 Object.defineProperty(globalThis, 'scrollTo', { configurable: true, value: dom.window.scrollTo });
@@ -41,7 +42,7 @@ const viewer = '0192f3a0-6c1e-7b2a-9d4e-000000000090';
 async function mount(admitted: string[]) {
   setLocale('en', { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stop = lifetime.subscribe(() => {});
   function replaceSession(subject: string, csrfToken: string) {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject, csrfToken });

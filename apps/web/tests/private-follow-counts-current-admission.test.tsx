@@ -19,6 +19,7 @@ const { flushSync } = await import('react-dom');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const exposure = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 spyOn(exposure, 'readViewerExposure').mockImplementation(async ({ data }) => ({
   subject: data,
   admitted: ['personal_library'],
@@ -65,7 +66,7 @@ let root: ReturnType<typeof createRoot>;
 let client: InstanceType<typeof QueryClient>;
 let context: FollowCountsSearch;
 const exposureKey = () => {
-  const snapshot = exposure.viewerExposureLifetime(client).getSnapshot();
+  const snapshot = browserObservation(client).getSnapshot();
   return snapshot.state === 'signed-in'
     ? exposure.viewerExposureQuery(snapshot.observation).queryKey
     : exposureQuery.queryKey;

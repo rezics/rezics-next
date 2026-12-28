@@ -111,10 +111,11 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
-const { readViewerExposure, viewerExposureLifetime, viewerExposureQuery } =
-  await import('../src/kernel/viewer-exposure');
+const { readViewerExposure, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { CollectionRuleCurrent } = await import('../src/library/collections/editor/rules/collection-rule-current');
-const { CollectionPublicationPage } = await import('../src/library/collections/editor/publication/collection-publication-page');
+const { CollectionPublicationPage } =
+  await import('../src/library/collections/editor/publication/collection-publication-page');
 const { unavailableRuleChoices } = await import('../src/library/collections/editor/rules/collection-rule-read');
 const { collectionPublicationQuery, readCollectionPublication, publishSelectedCollection } =
   await import('../src/library/collections/editor/publication/collection-publication');
@@ -211,7 +212,7 @@ async function mounted() {
       await tick();
     });
   function exposureKey() {
-    const enrolled = viewerExposureLifetime(client).getSnapshot();
+    const enrolled = browserObservation(client).getSnapshot();
     if (enrolled.state !== 'signed-in') throw new Error('Expected an enrolled actual observation');
     return viewerExposureQuery(enrolled.observation).queryKey;
   }

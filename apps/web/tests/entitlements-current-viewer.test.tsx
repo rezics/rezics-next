@@ -358,8 +358,9 @@ test('actual list and detail retire viewer/admission/address lifetimes during re
     ({ data }) => enqueue({ kind: 'detail', locale: data.locale, id: data.id }) as Promise<BuyerEntitlementCurrentRead>,
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-  const lifetime = viewerExposureLifetime(client);
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
+  const lifetime = browserObservation(client);
   const release = lifetime.subscribe(() => {});
   const admit = (allowed: boolean) => {
     const current = lifetime.getSnapshot();
