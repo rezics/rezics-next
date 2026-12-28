@@ -80,7 +80,7 @@ function Review({ access, sources, claim, conclusion, append, verify, close }: P
   useLayoutEffect(() => {
     if (busy) return;
     review.current?.focus({ preventScroll: true });
-    review.current?.scrollIntoView({ block: 'nearest' });
+    review.current?.scrollIntoView({ block: 'start' });
   }, [busy, proposal, error]);
 
   function fail(message: string) {
@@ -146,6 +146,9 @@ function Review({ access, sources, claim, conclusion, append, verify, close }: P
     documentTextWithoutSpoilers(head.body)
       .trim()
       .slice(-250)
+      .split('\n')
+      .slice(-3)
+      .join('\n')
       .replace(/^[\uDC00-\uDFFF]/u, '');
   const peers = sources.map((s) => s.request.revisionId!);
   return (
@@ -158,7 +161,7 @@ function Review({ access, sources, claim, conclusion, append, verify, close }: P
           <>
             <RevisionLocation locale={locale} target={{ head, title: head.title, subjectIds: head.subjectIds }} />
             {tail && (
-              <p dir="auto" className="line-clamp-3 whitespace-pre-wrap text-muted-foreground">
+              <p dir="auto" className="whitespace-pre-wrap text-muted-foreground">
                 {tail}
               </p>
             )}

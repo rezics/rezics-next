@@ -14,6 +14,8 @@ import { Bibliography, Output } from './bibliography';
 import { Editor, FinderField, type Draft, type ExportReturn } from './editor';
 import type { Finder } from './find';
 import { BookIntake } from './book-intake';
+import { EditionIntake } from './edition-intake';
+import { useEditionArrival } from './edition-visit';
 import { checkRows, maxCitations, openProject, projectFile, refreshRow, type ReadSource, type Row } from './project';
 import { ProjectMerge } from './project-merge';
 import { ProjectReview } from './project-review';
@@ -49,7 +51,10 @@ export function CiteWorkspace({
   const request = useRef<AbortController | null>(null);
   const main = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const [panel, setPanel] = useState<'compare' | 'import' | 'merge'>();
+  const editions = useEditionArrival(locale);
+  const [panel, setPanel] = useState<'compare' | 'import' | 'merge' | 'editions'>(
+    editions && !initial ? 'editions' : undefined,
+  );
   const merge = useRef<HTMLButtonElement>(null);
   const intake = useRef<HTMLButtonElement>(null);
   const compare = useRef<HTMLButtonElement>(null);
@@ -157,6 +162,12 @@ export function CiteWorkspace({
       window.removeEventListener('pagehide', expire);
     };
   }, [output]);
+  function choose(source: Source) {
+    const id = source.id;
+    const authors = rows.find((row) => row.id === id)?.authors ?? [];
+    setRows((current) => current.map((row) => (row.id === id ? refreshRow(row, source) : row)));
+    setDraft({ id, source, location: '', locationSource: id, position: null, authors });
+  }
   function commit(source: Source, location: string, authors: Author[]) {
     if (!draft) return;
     const next = { id: source.id, revision: source.revision, source, location };
@@ -171,9 +182,9 @@ export function CiteWorkspace({
     });
     setRows(corrected);
     setUndo(undefined);
-    if (panel === 'import') {
+    if (panel === 'import' || panel === 'editions') {
       setDraft(undefined);
-      if (corrected.length === maxCitations) {
+      if (corrected.length === maxCitations || (panel === 'editions' && corrected.length === editions?.length)) {
         setPanel(undefined);
         setFocus('listStart');
       }
@@ -256,6 +267,23 @@ export function CiteWorkspace({
       className={`mx-auto w-full min-w-0 space-y-6 px-1 pb-16 [overflow-wrap:anywhere] ${populated || panel ? 'max-w-6xl' : 'max-w-2xl'}`}
     >
       <ProductHeading product="cite" locale={locale} />
+      {panel === 'editions' && editions && (
+        <EditionIntake
+          ids={editions}
+          locale={locale}
+          origin={origin}
+          read={read}
+          rows={rows}
+          draft={draft}
+          change={setDraft}
+          choose={choose}
+          save={commit}
+          close={() => {
+            setPanel(undefined);
+            setFocus(rows.length ? 'listStart' : 'search');
+          }}
+        />
+      )}
       {panel === 'import' && (
         <BookIntake
           locale={locale}
@@ -266,12 +294,7 @@ export function CiteWorkspace({
           draft={draft}
           change={setDraft}
           save={commit}
-          choose={(source) => {
-            const id = source.id;
-            const authors = rows.find((row) => row.id === id)?.authors ?? [];
-            setRows((current) => current.map((row) => (row.id === id ? refreshRow(row, source) : row)));
-            setDraft({ id, source, location: '', locationSource: id, position: null, authors });
-          }}
+          choose={choose}
           close={() => {
             setPanel(undefined);
             if (rows.length) setFocus('listStart');
@@ -337,7 +360,7 @@ export function CiteWorkspace({
               {notice}
             </p>
           )}
-          {panel === 'import' ? null : task ? (
+          {panel === 'import' || panel === 'editions' ? null : task ? (
             <div className="space-y-3">
               <p role="status">{task === 'reading' ? m.candidate_loading({}, o) : m.cite_checking({}, o)}</p>
               <Button

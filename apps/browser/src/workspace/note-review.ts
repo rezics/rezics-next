@@ -1,28 +1,35 @@
 import type { ResearchNote } from './note-library';
 import { noteReferences } from './note-references';
-import { readLibrary, workspace } from './store';
+import { readLibrary, workspace, type Workspace } from './store';
 
-export async function readNoteReview(spaceId: string, draft: ResearchNote) {
-  const owner = workspace(await readLibrary(), spaceId);
+export async function readNoteReview(observed: Workspace, draft: ResearchNote) {
+  const owner = workspace(await readLibrary(), observed.id);
   const saved = owner.notes?.find((note) => note.id === draft.id);
   if (!saved) throw new Error('This note was removed. Your draft is still in this tab.');
   const ids = [...new Set([...saved.references, ...draft.references])];
   const links = noteReferences(owner, ids);
-  return { saved, links: ids.map((id) => links.get(id)!) };
+  return { observed, spaceName: owner.name, saved, links: ids.map((id) => links.get(id)!) };
 }
 
 export type Review = Awaited<ReturnType<typeof readNoteReview>>;
 
 export type Choice = {
   label: string;
+  field?: 'title' | 'body';
   draft: string;
   saved: string;
   selected?: 'draft' | 'saved' | 'custom';
   custom?: string;
 };
 
-function choice(label: string, base: string, draft: string, saved: string): Choice {
-  return { label, draft, saved, selected: base === draft ? 'saved' : base === saved ? 'draft' : undefined };
+function choice(field: 'title' | 'body', base: string, draft: string, saved: string): Choice {
+  return {
+    label: field === 'title' ? 'Title' : 'Note text',
+    field,
+    draft,
+    saved,
+    selected: base === draft ? 'saved' : base === saved ? 'draft' : undefined,
+  };
 }
 
 // Retain the actual separators, including blank lines and the final newline.
@@ -49,7 +56,7 @@ function range(base: string[], edited: string[], side: 'draft' | 'saved') {
 
 function passages(base: string, draft: string, saved: string): (Choice | string)[] {
   if (draft === saved) return [draft];
-  const whole = () => [choice('Note text', base, draft, saved)];
+  const whole = () => [choice('body', base, draft, saved)];
   const original = lines(base);
   const local = lines(draft);
   const current = lines(saved);
@@ -63,8 +70,12 @@ function passages(base: string, draft: string, saved: string): (Choice | string)
   }
   // Treat each writer's edits as a single span. Never interleave overlapping spans.
   changes.sort((a, b) => a.start - b.start);
-  if (changes.length === 2 && (changes[0].start === changes[1].start || changes[0].end > changes[1].start))
-    return whole();
+  if (changes.length === 2) {
+    const [first, second] = changes;
+    if (first.start === second.start || first.end > second.start) return whole();
+    // A final line edit can remove the separator needed by a concurrent append.
+    if (first.end === original.length && first.text && !/[\r\n]$/.test(first.text)) return whole();
+  }
   const parts: (Choice | string)[] = [];
   let cursor = 0;
   for (const { start, end, text, side } of changes) {
@@ -91,7 +102,7 @@ function passages(base: string, draft: string, saved: string): (Choice | string)
 
 export function reviewParts(base: ResearchNote, draft: ResearchNote, saved: ResearchNote) {
   return [
-    draft.name === saved.name ? draft.name : choice('Title', base.name, draft.name, saved.name),
+    draft.name === saved.name ? draft.name : choice('title', base.name, draft.name, saved.name),
     ...passages(base.body, draft.body, saved.body),
   ];
 }

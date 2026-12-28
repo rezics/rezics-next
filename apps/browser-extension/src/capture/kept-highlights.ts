@@ -60,7 +60,7 @@ export function resolveHighlights(refs: Reference[], clips: Map<string, SavedCli
     const mark = clip?.highlights?.find((m) => m.start === start && m.end === end);
     const text = clip && savedText(clip);
     const unavailable =
-      'Highlight ' + (index + 1) + (clip ? ' changed.' : ' is missing.') + ' Choose highlights again.';
+      'The copy for highlight ' + (index + 1) + (clip ? ' changed.' : ' is missing.') + ' Choose highlights again.';
     if (!clip || clip.id !== id || clip.revision !== revision || !mark || !text || end > text.length)
       throw Error(unavailable);
     const exact = excerpt(text, mark);
@@ -71,7 +71,7 @@ export function resolveHighlights(refs: Reference[], clips: Map<string, SavedCli
       id,
       title: clip.title,
       host: new URL(clip.url).host,
-      highlight: { start, end, revision, exact, label, note: '' },
+      highlight: { start, end, revision, exact, label },
     });
   });
 }
@@ -114,6 +114,8 @@ function resolve(selection: KeptHighlights, saving?: PickedHighlight[]) {
             };
           }
         } catch (error) {
+          // An interrupted batch already reports its storage failure through transaction.onabort.
+          if (error instanceof DOMException && error.name === 'TransactionInactiveError') return;
           fail(error instanceof Error ? error : 'Could not check the selection.');
         }
       };

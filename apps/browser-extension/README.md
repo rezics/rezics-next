@@ -323,6 +323,10 @@ Check **Preview** on a narrow panel.
 Try **Reading order**, move the source, then **Undo** on that same source.
 [Reader instructions](../../docs/products/applications/connect.md#make-a-reading-note-from-several-articles)
 and [comparison](../../docs/research/product-visits/markorder.md).
+Try **Save selection**, return to **Highlights**, clear the current picks
+and reopen the name under **Saved selections**. The story keeps names
+until reload. Use the library tab in a disposable profile to check a
+close and reopen.
 
 The [selection](src/capture/reading-note.ts) for a [multi-source note](../../docs/research/product-visits/highlightset.md)
 holds at most 32 highlights in memory, independent of checked clips.
@@ -334,6 +338,22 @@ Retain one previous arrangement per source until undo, another move or
 removal within that source, or leaving review. Keep approval for a
 private note on its exact copy, revision and range. Moving a highlight
 cancels pending delivery checks, even if the old order returns.
+
+**Save selection** keeps the displayed order across sessions. The
+[device store](src/capture/kept-highlights.ts) keys each selection by
+its normalized name (up to 80 characters). Write a new name each time.
+Store a row revision and up to 32 ordered references containing clip ID,
+clip revision and half-open offsets. Leave text, source metadata, undo
+history, sharing choices and generated Markdown in memory. Read ten
+names plus one for continuation. [Reopen and forget](src/capture/saved-selections.tsx)
+check the listed revision to protect against name reuse in another tab.
+
+Check all distinct copies in the same transaction as save or reopen.
+Reconstruct each pick by its range directly in the immutable saved
+string, including marks beyond the results page. A different clip
+revision stops the operation even for changes elsewhere in the copy.
+Keep any current picks until the entire selection resolves. Start a
+new review with all options off. [Why references](../../docs/research/product-visits/markkeep.md).
 
 Review reads just the selected IDs in one transaction. Check revision, both offsets
 and exact text on entry and again before copy, download or share.
@@ -408,7 +428,8 @@ The approved file uses the exact snapshot shown, independent of Markdown
 choices. After restore or an exact match, **Open set** returns to the
 resolved name and keys unless it would discard an unsaved selection.
 
-For a whole backup or restore, read both stores independently of the results page.
+For a whole backup or restore, read clips and sets independently of the
+results page. Saved highlight selections stay in the original profile.
 At confirmation, the [writer](src/capture/backup-store.ts) rechecks all
 keys and revisions and adds both kinds of record in one transaction.
 A competing edit invalidates the preview. Only completion counts as success.

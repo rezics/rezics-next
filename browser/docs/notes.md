@@ -87,13 +87,28 @@ or starts a connection. Opening a reference still follows the usual file access 
 
 ## Recover an edit
 
-Changes in another tab appear automatically while you are reading. If another tab edits or deletes
-the note while you have unsaved changes, **Ctrl+S** leaves both versions untouched. Choose **Save a copy** to keep your
-draft as a separate note in its original workspace. If a reference disappeared and blocks the copy,
-[detach the removed link](#collect-references) and try again.
+While you read, the note follows changes saved in other tabs. If you have an unsaved draft
+when another tab saves, choose **Review changes** or press **Ctrl+S** (**Command+S** on Mac).
+This reads the saved note again and leaves both versions intact.
 
-A failed save leaves your draft open. **Discard** drops just the unsaved changes after confirmation.
-If the workspace itself was removed, copy the draft out of the tab before closing it.
+1. Compare **Your draft** with **Saved note**. A check marks the suggested choice where only
+   one version changed. For example, keep the corrected reading on line 4 and your field notes
+   on line 7. If edits overlap, choose one version or use **Combine text** to edit a copy of
+   your wording. **Write a title** works the same way.
+2. Check the references to keep. New links start checked. Links detached in either version start
+   unchecked. Compare the folders when filenames match. Use Tab to move and Space to toggle a link.
+3. Choose **Review result**. Read the complete note and check the list of references.
+   **Back** or Escape returns to your choices. **Save to this note** updates the original
+   note in its own workspace. Existing links and saved tab layouts still open it.
+
+**Cancel** leaves the review and returns to the draft you started with. Any wording entered
+only in the review goes away. If another tab changes the note or a reference during review,
+cancel and review again. A storage failure keeps the result open for another save attempt.
+
+Choose **Save a copy** to keep your draft separately, including when the original note was
+deleted. If a missing link blocks the copy, [detach it](#collect-references) and try again.
+**Discard** drops the draft after confirmation. If the workspace itself was removed,
+copy your draft out before closing the tab.
 
 ## Where your notes live
 

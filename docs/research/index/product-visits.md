@@ -105,6 +105,13 @@ Reassess the claim. Can you cite both figures with all four places full?
 Reopen the file after a source disappears. **Check exact sources**.
 Which reasons and excerpts survive?
 
+With all four readings available, [add the finding to your paper](../product-visits/claimsection.md).
+Choose **Check versions and review → Add to existing note**. In an unshared
+notebook you own, find *Wetland restoration and flood risk*. Check the
+ending and all four citations before **Add section to draft**. Does the
+paper keep its title and link to the survey protocol? Try **Undo section**
+before editing. Saving the revision needs a separate review.
+
 Two reports cite the same review. Follow its link to October and [compare the citation](../product-visits/papertrail.md).
 With two places free, **Add both sources**. Follow **[3] Cites [4]** back.
 Did either report cite October directly?
@@ -265,7 +272,8 @@ Which is which?
   Which page keeps *Start* working?
 - In Studio, [check a line from another chapter](chapter-work.md) beside *Night 19*.
   What if the brass lantern becomes tin after the search?
-- From an earlier save, [recover the dusk crossing](chapter-work.md#recover-a-cut-scene).
+- If dusk comes too late, [move the crossing](chapter-work.md#move-a-scene-in-this-chapter).
+  If you cut it, [recover it from an earlier save](chapter-work.md#recover-a-cut-scene).
   Which version supplies the ending?
 - Before changing devices, compare a [chapter backup with a proof](chapter-work.md#change-devices-or-send-a-proof).
   Which one can restore a bold sentence that you have yet to save?
@@ -292,6 +300,7 @@ Which place survives reordering? What if the chosen clip disappears?
 To [return to a client](client-return.md), start with the work you left open.
 
 - [Browser](client-return.md#find-the-tab-with-the-new-count) saved two West tide reports. Which one says 46?
+  After another tab saves first, can you [update the note your layout opens](client-return.md#keep-the-note-a-layout-already-opens)?
 - In [Downloaded chapters](client-return.md#return-to-a-downloaded-chapter), review removal of the French copy. Whose place could disappear?
 - In [Local Editor](client-return.md#keep-your-place-in-a-manuscript), move the lantern scene. Does Preview follow?
 - When you [move a Connect set](client-return.md#take-a-seminar-to-another-browser), what happens to a highlight?
@@ -351,6 +360,12 @@ Use **Read again** on the third. In copy two choose reply 44’s second match,
 the survey pier. Pair it with the storm in reply 41 of copy three.
 [**Compare passages**](../product-visits/twodrafts.md). Did question 40 ask the same thing twice?
 Choose **Return to result**, then **Read branch** to check the pier.
+
+What if the interview never mentions the arch? In copy two,
+[choose **Compare** on the second mention](../product-visits/pairfind.md) in reply 44.
+Go Back and find *survey pier* in the night crew draft alone.
+Compare the prompts. Did the map and the crew describe the same trip?
+Keep the finder open. Closing it clears the choice.
 
 Keep turns 2 and 4. Replace `Mira` with `Guest` and [search the final TXT](../product-visits/residual.md).
 Which turn supplied the URL in TXT #2? Try **Match case**.

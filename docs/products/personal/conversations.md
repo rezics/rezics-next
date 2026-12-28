@@ -61,14 +61,20 @@ message search. Search skips spoilers and drafts you haven’t selected.
 
 ## Compare two saved passages
 
-Choose **Compare** beside the exact match in one draft, then beside a match in
-another. Check the draft numbers and message numbers above the results.
-**Compare passages** reads those two drafts again. If a copy changed or cannot
-be opened, use **Read again** and choose the passage afresh.
+Choose **Compare** beside the exact match in one draft. You can start with a
+single draft. To find the other passage, choose **Back**. Change the phrase, page
+or title filter and search another draft. The first choice stays above the search
+fields. Use its × to remove it. **Close** clears the comparison.
+
+Choose **Compare** beside the second match. For separate searches, A is your
+first choice and B is your second. **Compare passages** reads both drafts again.
+If a passage changed or access failed, use **Read again** for a current result
+or search for the earlier draft again. Choose a fresh match.
 
 Check the prompt on each branch before drawing conclusions from the highlighted
-words. **Return to result** takes you to that occurrence. **Read branch** opens
-the earlier history. Leaving the results clears the comparison.
+words. **Return to result** takes you to the occurrence or shows the verified
+excerpt from your earlier search. **Read branch** opens the saved context.
+Leaving Private drafts clears both choices.
 
 ## Compare two exports
 

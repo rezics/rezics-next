@@ -10,6 +10,41 @@ can be answered from memory. Finish or cancel a question or file review before s
 Choose **Compare passages** to pause Study and check the selected pair again. Reopen
 **Study cards** to resume the question with its answer hidden.
 
+## Choose an answer
+
+The editor previews the first 1,200 visible characters of the bookmarked block.
+Open **Choose answer** to pick a later section or show just one phrase.
+
+1. Move with **Later text** or **Earlier text**. **Start at character** and **Go**
+   put a section boundary where you need it. For a sentence that crosses two
+   sections, start at or just before its first word. The numbers count Unicode
+   code points from one. A combined symbol can occupy several positions.
+2. Leave the search empty for this whole section. To narrow it, drag over the
+   words with a mouse or enter the exact phrase with its original case and accents.
+   Search runs in the displayed section in this browser. **Next match** and
+   **Previous match** cycle through occurrences. Check the highlighted words
+   against their surroundings.
+3. **Use this answer** returns to the draft with the exact preview and position.
+   **Cancel** inside the chooser keeps the previous answer. **Save card** commits
+   the question and answer choice together. **Cancel** in the editor discards both.
+4. Editing only the question keeps its history. Saving a different answer starts
+   the card due now with zero counts and drops its logged grades. The same bookmark
+   stays in its saved sets. **Undo last change** restores the previous choice,
+   schedule, counts and log. Changing the bookmark itself follows the separate
+   source replacement rules.
+5. **Show passage** checks the bookmark, release, body and visible block again.
+   A mismatch gives no answer or grade. Use **Edit question** and **Choose answer**
+   to repair a stale choice if the source remains available. **Open saved passage**
+   still goes to the original block in Reader.
+
+[Answer selection](study-window-picker.tsx) keeps the search in the open editor.
+Only the requested start accompanies the existing study read. Each seek requests
+one checked chapter, scans one visible block and returns at most 1,200 code points.
+The [locator](study-window.ts) holds a zero-based start, exclusive end and SHA-256
+fingerprint of the pinned address and visible text. A leading default excerpt needs
+no locator. No quotation enters storage unless the writer puts it in a question.
+[Why check the position again?](../../../../../docs/research/product-visits/studywindow.md)
+
 ## Review and repair
 
 - Open **Study cards** for the earliest due question across publications. Recall the answer,
@@ -24,8 +59,9 @@ Choose **Compare passages** to pause Study and check the selected pair again. Re
   the next review date stays visible.
   Use **Find a question** to jump to another card. Browsing early and skipping leave the
   schedule unchanged.
-- **Edit question** keeps the record. To correct the answer, choose **Change source**,
-  inspect another unassigned bookmark on any directory page and choose **Use this passage**.
+- **Edit question** keeps the record for the same answer. To use a different bookmark,
+  choose **Change source**, inspect another unassigned bookmark on any directory page
+  and choose **Use this passage**.
   Saving the new source restarts practice. A missing bookmark or unavailable passage offers
   retry, replacement and removal without giving credit. Removal requires confirmation and
   leaves the account bookmark intact. Undo restores the previous question, source, schedule
@@ -208,7 +244,9 @@ Anything you type in a question travels with it.
    The account ID guards against mistakes. It cannot authenticate an edited file.
 2. Compare the versions for each changed bookmark. New cards start selected.
    Leave a replacement unchecked to keep the local version. Select it to take
-   the file’s question, exact due time, interval, reviews and misses together.
+   the file’s question, answer range, exact due time, interval, reviews and misses together.
+   A difference in position or source fingerprint also counts as a replacement.
+   The version 1 file carries the optional range, never the preview text.
    Replacing a card clears its local log entries. Identical cards retain theirs.
    Everything else in the destination stays. A previously removed card can return
    as new. Deselect it to keep it out.
@@ -247,9 +285,9 @@ selection between your own browsers. It does not sync later edits.
    cards, [transfer cards](#transfer-cards) separately first. Then open
    **Transfer a saved set** and preview the set file.
 3. Compare the references and questions. Matching requires the same catalogue,
-   publication revision, bookmark ID and exact question text. Progress may
-   differ. Recreating the same question at the same key also matches because
-   cards have no separate creation ID.
+   publication revision, bookmark ID and exact question text. Progress and answer positions may
+   differ. A set uses the destination card’s answer. Recreating the same question
+   at the same key also matches because cards have no separate creation ID.
 4. A missing key or changed question cannot be selected. For a changed question,
    compare the file and local wording. To recover the original, use **Transfer
    cards** to review the card file, then reopen the set file. Replacing a card
@@ -278,7 +316,8 @@ the [same limits and local transaction](#saved-sets) as a manual selection.
 
 [Storage and scheduling](study-deck.ts) keep one IndexedDB value per reader. One card per
 catalogue, release and private bookmark ID. A card stores only that key, a question of up to
-360 UTF-16 units, due time, interval and counters. A tab compares the version before replacing
+360 UTF-16 units, optional answer range, due time, interval and counters.
+A tab compares the version before replacing
 the set in one transaction. Only a completed transaction advances the interface. A malformed
 value is never replaced by an empty set. The 257th distinct card needs a removal first.
 Read, validation, change and one in-memory undo copy touch at most 256 cards. Sorting by due

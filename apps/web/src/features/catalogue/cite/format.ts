@@ -1,8 +1,14 @@
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import type { Author } from './authors';
-import type { Row } from './project';
+import type { Row, Source } from './project';
 import { renderBibliography, renderCitation, type CitationLabels, type CitationText } from './render';
+
+/** Different printings can have the same title and ISBN. Keep the extent separate from the reader's locator. */
+export function editionLength(source: Source, locale: Locale) {
+  const count = source.csl?.type === 'book' && source.csl['number-of-pages'];
+  return count ? m.cite_editions_pages({ count }, { locale }) : undefined;
+}
 
 export {
   authorNames,

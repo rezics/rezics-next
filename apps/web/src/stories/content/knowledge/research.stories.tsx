@@ -149,7 +149,11 @@ export const ChangedCorrection: Story = {
   render: reviewBasin('changedCorrection'),
 };
 
-function existingPaper(mode: Parameters<typeof prepareSavedMemoPage>[0], withdraw = false): Story {
+function existingPaper(
+  mode: Parameters<typeof prepareSavedMemoPage>[0],
+  variant?: 'withdraw' | 'repeat' | 'full',
+): Story {
+  const withdraw = variant === 'withdraw';
   const reports = conflictingSourcesFixture(withdraw ? 'lostAtAppend' : 'basin');
   function prepare() {
     const blocks: DocumentNode[] = [
@@ -182,10 +186,36 @@ function existingPaper(mode: Parameters<typeof prepareSavedMemoPage>[0], withdra
       },
       'Field protocol',
     );
+    let initial = earlier;
+    if (variant === 'repeat') {
+      const { documentId, revisionId, sha256 } = paper;
+      const question: DocumentNode = {
+        type: 'heading',
+        attrs: { level: 2, id: 'threshold' },
+        content: [{ type: 'text', text: 'Did peak flow fall?' }],
+      };
+      const assessment = fromPlainText('Supports\n\nCheck the corrected series.', 'blocks').doc.content!;
+      const content = [...earlier.body.doc.content!, question, ...assessment];
+      initial = writeReference(
+        { body: { ...earlier.body, doc: { type: 'doc', content } }, references: earlier.references },
+        {
+          id: 'original-study',
+          sourceBlockId: String(assessment[0]!.attrs!.id),
+          role: 'cites',
+          target: { kind: 'revision', documentId, revisionId, sha256, blockId: 'result' },
+        },
+        'Passage',
+      );
+    }
+    if (variant === 'full') {
+      for (let i = 1; i <= 60; i++) {
+        initial = writeReference(initial, { ...earlier.references[0]!, id: 'field-' + i }, 'Field log ' + i);
+      }
+    }
     const releaseRequests = prepareStoryServerRequests();
     const releaseNotebook = prepareSavedMemoPage(
       mode,
-      { ...earlier, title: 'Wetland restoration and flood risk' },
+      { ...initial, title: 'Wetland restoration and flood risk' },
       true,
     );
     const releaseReports = reports.prepare();
@@ -211,7 +241,7 @@ function existingPaper(mode: Parameters<typeof prepareSavedMemoPage>[0], withdra
         accountId={knowledgeCreateAccount}
         prepareSessionOnEntry
         credentialMode="session"
-        path={paperSelection('result', withdraw ? [paper] : basinReview)}
+        path={paperSelection('result', withdraw || variant === 'repeat' ? [paper] : basinReview)}
         prepareFixture={prepare}
       />
     ),
@@ -221,7 +251,9 @@ export const ReviewSection = existingPaper('write');
 export const RevisedDestination = existingPaper('revised');
 export const SharedDestination = existingPaper('shared');
 export const SharedDuringSave = existingPaper('grant');
-export const WithdrawnDuringAppend = existingPaper('write', true);
+export const WithdrawnDuringAppend = existingPaper('write', 'withdraw');
+export const RepeatedSection = existingPaper('write', 'repeat');
+export const ReferenceCapacity = existingPaper('write', 'full');
 
 export const SharedPaperVersions: Story = {
   render: () => (

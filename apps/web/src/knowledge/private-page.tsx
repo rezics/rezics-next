@@ -1424,11 +1424,11 @@ function PrivateKnowledgeEditor({
     if (concealed) setReadState('preparing');
     if (purpose === 'readback') setReadbackState('preparing');
     if (purpose === 'conflict') setConflictReadFailure(null);
+    const arrival = purpose === 'initial' ? incomingSection.current : undefined;
     try {
       const read = await operations.read(currentAddress, { viewer: access.viewer, csrfToken: access.csrfToken });
       if (!active.current || readSequence.current !== sequence) return;
       const result = admitVisitRead(read, access, currentAddress);
-      const arrival = purpose === 'initial' ? incomingSection.current : undefined;
       if (arrival) {
         incomingSection.current = undefined;
         if (result.state !== 'ready' || address.kind !== 'resume' || access.collaborationRole ||
@@ -1486,6 +1486,11 @@ function PrivateKnowledgeEditor({
       }
     } catch {
       if (active.current && readSequence.current === sequence) {
+        if (arrival) {
+          incomingSection.current = undefined;
+          arrival.finish(false);
+          return;
+        }
         if (concealed) setReadState('unavailable');
         else if (purpose === 'conflict') setConflictReadFailure('unavailable');
         else setReadbackState('unavailable');
@@ -3621,6 +3626,7 @@ function PrivateKnowledgeEditor({
                   if (!canSave || saveReview || !currentPassage()) return;
                   setDraft(copyDraft(head));
                   setEditorGeneration(version => version + 1);
+                  focusRevisionResult();
                 }}>
                 {researchSectionLabels[locale as Locale].undo}
               </Button>
@@ -4519,8 +4525,9 @@ export function KnowledgePrivatePage({
   // A replacement editor after retirement must never replay a previous visit's writing.
   const initialized = useRef(false);
   useLayoutEffect(() => {
+    if (initialSection && !initialSection.current()) initialSection.finish(false);
     if (access.state === 'ready') initialized.current = true;
-  }, [access.state]);
+  }, [access.state, initialSection, owner]);
   const retrySession = () => {
     void queryClient.invalidateQueries({ queryKey: ['session'], exact: true });
   };

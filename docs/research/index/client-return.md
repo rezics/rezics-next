@@ -3,28 +3,39 @@
 [Current contract](../../product-entries.md#choose-the-right-owner)
 
 You left a note open, checked a second translation or edited a file elsewhere.
-Start with [a Browser tab](#find-the-tab-with-the-new-count), [a download](#return-to-a-downloaded-chapter)
-or [the open Markdown file](#keep-your-place-in-a-manuscript).
+Start with [a Browser tab](#find-the-tab-with-the-new-count), [a download](#return-to-a-downloaded-chapter),
+[a checklist](#continue-a-checklist-in-source) or [a manuscript](#keep-your-place-in-a-manuscript).
 These comparisons use public manuals, source and local examples.
 Check [release scope](../../scope.md) before relying on a particular host.
 
 ## Find the tab with the new count
 
-In [Browser](../../products/applications/browser.md), leave “New count 46” unsaved.
+In [Browser](../../products/applications/browser.md), leave “New count 46” unsaved in a pier log.
 [Search saved tabs](../product-visits/tabsresume.md) for *North Pier tidal chart*.
 Two match. Choose the one ending in `/west` and the gannet note.
 Compare [opening a whole layout](../product-visits/savedtabs.md). If the chart opens,
 redirects and the note fails, what does **Review remaining** offer?
 
-Switch workspaces. Return to the note tab and [resume the count](../product-visits/localdraft.md).
-[Attach West’s Index.md](../product-visits/referencefolder.md) when East’s title matches.
-What if the folders match too?
+For a new report, choose **Notes → New note**, type the count and choose **Keep draft**.
+Switch workspaces and switch back. In the original tab, [resume the count](../product-visits/localdraft.md)
+with **Notes → Resume draft**. Give it the same *West tide report* title
+as yesterday’s reading. Choose **Create and open**.
 
-Now save with a filter that hides the new note. Two *West tide report*
-entries begin alike. If **Note saved** reports a tab failure, check the
-short code and choose [**Open saved note**](../product-visits/opensaved.md).
-Does the last line report 46 at the west pier? If a tab opened outside
-the workspace, check the tab strip first.
+If **Note saved** reports a tab failure, check the short code and choose
+[**Open saved note**](../product-visits/opensaved.md) even if a filter hides it.
+Does the last line report 46 at the west pier? If a tab opened outside the
+workspace, check the tab strip first. In the saved note, [attach West’s Index.md](../product-visits/referencefolder.md)
+when East’s title matches. What if the folders match too?
+
+## Keep the note a layout already opens
+
+Open the same pier log in two Browser tabs. Add the west paragraph and
+index in one. In the other, change 32 cm to 36 cm, attach the north index
+and save. In the first tab choose [**Review changes**](../product-visits/notereview.md).
+Keep the corrected line and the new paragraph. Check all three folders
+under **Review result**, then choose **Save to this note**.
+What will the saved layout open tomorrow? **Save a copy** gives the
+draft its own address.
 
 ## Return to a downloaded chapter
 
@@ -39,21 +50,30 @@ In **Downloaded chapters**, [review removal of the French copy](../product-visit
 while reading English. Check chapter and version. Whose places disappear
 on Android? Which library changes on Desktop?
 
-On Android, open a downloaded copy of *The crossing* from a link back to
-page eight of Contents. Leave the removal review open while reconnecting.
+On Android, follow an English chapter link saved from page eight of Contents.
+With the phone offline, *The crossing* opens from a matching download.
+In the packaged reader, leave the removal review open while reconnecting.
 Cancel it and choose [**More actions → Retry this reading**](../product-visits/pocketplace.md).
-If the Website admits the chapter, where does Contents take you?
-Try switching to French first. The English return link belongs to the
-original visit. This example concerns the packaged reader.
+If the website opens the chapter, where does Contents take you?
+Try switching to French first. Only the original English visit keeps
+that return link.
 
 On [Desktop](../../products/applications/desktop.md#open-a-workspace), [retry a downloaded chapter](../product-visits/carryover.md)
 above an unfinished memo. Press Escape at the leave prompt and go Back
 to the memo. Type a word. Which window responds? Try [quitting with the memo open](../product-visits/nativeexit.md),
 then save and quit again.
 
+## Continue a checklist in Source
+
+Open the [four-task field note](../product-visits/taskline.md) in Local Editor.
+In **Source**, press Enter after the checked “Charge recorder” line
+and type “Pack the cable”. Does **Live Preview** show two completed tasks
+out of five? It’s read-only. In **Source**, put the cursor on the cable,
+choose **Task** and undo once. Is the recorder still checked?
+
 ## Keep your place in a manuscript
 
-In [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file),
+In a longer [Markdown file](../../products/applications/local-editor.md#when-another-program-changed-the-file),
 [move a scene](../product-visits/chaptermove.md) beside its neighbour.
 Now put the lantern after [the second *Return*](../product-visits/outlinejump.md).
 Does Preview follow? Find the [bronze key in Jump history](../product-visits/writereturn.md).
@@ -66,10 +86,9 @@ after cancelling a file check. What if the file changed?
 
 ## Take a seminar to another browser
 
-In [Connect](../../products/applications/connect.md#move-saved-clips), compare
-[duplicates in Raindrop and wallabag](../product-visits/clipmove.md) with
-[resuming in Reader](../product-visits/readlater.md). Highlight the first of
-three identical lines, stop at the second and reorder the seminar.
+In [Connect](../../products/applications/connect.md#move-saved-clips), highlight the first of
+three identical lines. Stop at the second and [resume in Reader](../product-visits/readlater.md).
+Reorder the seminar. Compare how [Raindrop and wallabag handle duplicates](../product-visits/clipmove.md).
 When you [move just this set](../product-visits/clipset.md), can the other
 browser recover order, note and place without unrelated clips?
 
@@ -79,6 +98,13 @@ In Launcher or Overlay, focus **Open Atlas · r8**. If it
 [changes to revision 10](../product-visits/changedatlas.md), what does Enter open?
 Choose again. In Launcher, [recover a failed Atlas request](../product-visits/guiderecovery.md)
 after Overlay closes. What if a browser tab already opened 8 at sign-in?
+
+In the Reading installation of *Night Train*, check a second route and
+write three paragraphs in **Reading journal**. [Pause to check Saves](../product-visits/journalstay.md),
+visit Overview, then try Library. Choose **Return to journal** and reveal
+the note. Why does Overview still count only one route?
+Try opening the other installation. Choose **Stay** and save the journal
+before quitting. A restart can lose the draft.
 
 ## Check a local copy before making changes
 

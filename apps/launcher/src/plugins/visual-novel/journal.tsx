@@ -61,7 +61,9 @@ function useJournalWork(conceal: boolean) {
     : incoming
       ? 'Import review'
       : dirty
-        ? 'Unsaved'
+        ? action.error
+          ? 'Unsaved · Error'
+          : 'Unsaved'
         : action.error
           ? 'Check journal'
           : undefined;
@@ -93,7 +95,7 @@ export function JournalVisit({
   return <Visit.Provider value={work}>{children}</Visit.Provider>;
 }
 
-export function VisualNovelJournalPanel(props: Props) {
+export function VisualNovelJournalPanel(props: Props): ReactNode {
   const visit = useContext(Visit);
   if (!visit)
     return (
@@ -468,7 +470,7 @@ function Editor({ api, instance, work, record, refresh }: Props & { work: Work; 
       <section aria-label="Journal files" className="grid gap-3 border-t pt-4">
         {incoming ? (
           <>
-            <p className="wrap-anywhere text-sm">
+            <p id="vn-journal-import" tabIndex={-1} className="wrap-anywhere text-sm">
               Import from{' '}
               <strong>
                 <bdi>{incoming.title}</bdi>

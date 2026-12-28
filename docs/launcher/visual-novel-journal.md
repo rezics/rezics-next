@@ -15,12 +15,30 @@ archiving then restoring the installation preserve the journal.
    one preferred route can be enough to mark a game **Completed**, even with unchecked alternatives.
 4. Use **Add notes** to record where you stopped. **Reveal notes** shows existing notes. **Hide notes**
    or switching windows hides them again. Route names remain visible in the editor.
-5. Choose **Save journal** before leaving. The saved time is shown in local time. **Discard draft**
+5. Choose **Save journal** to keep these changes on this device. The saved time is shown in local time. **Discard draft**
    restores the previous values. Launches, session length and save restores never change reading status.
 
 The editor allows 100 routes, 120 characters per route name and 16,000 characters of notes.
 Hidden notes are excluded from the page until revealed. The files are plain text. Anyone with access
 to the local profile or a complete copy can read them.
+
+## Pause a draft
+
+Switch to **Saves**, **Overview** or another panel of this installation while writing.
+**Reading journal** marks unsaved changes. Return there or choose **Open journal** in
+Overview. Your writing and route checks are still editable, including unfinished rows.
+Overview and Library show saved progress until you save. Reveal notes again to read them.
+
+When leaving the game, including for a different installation of the same title, choose
+**Stay** to cancel the move. **Return to journal** takes you to the editor.
+**Discard and leave** drops the draft and continues to the requested destination.
+Before archiving, finish or discard the draft and choose **Archive instance** again.
+If a file operation is running, wait for its result. A blocked move never resumes on its
+own. After a failed save, check the error and retry or copy your writing before reloading.
+
+Drafts live only in this visit. The ordinary window close hides Launcher in the tray.
+Save before quitting. A restart, renderer interruption or archive from another client
+can end the visit without a prompt. See the [return and privacy study](../research/product-visits/journalstay.md).
 
 ## Check recorded time
 
@@ -43,6 +61,11 @@ route count. If the file includes notes, choose whether to replace the current n
 your local notes. **Use as draft** replaces the editable status, rating and checklist. Review the names
 and checks, change anything you want, then save. **Cancel import** and **Discard draft** leave the saved
 journal untouched. The new copy gets its own revision and update time when saved.
+
+Switching panels keeps the import under review. Leaving the installation offers
+**Cancel import and leave**. Switching panels, losing window focus or opening the leave
+choice clears the private-note checkboxes. Check them again only if you still want to
+include or replace notes.
 
 ## Storage and recovery
 

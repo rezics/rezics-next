@@ -89,14 +89,17 @@ export function HighlightReview({
     };
   }, [requested, readSelection]);
 
-  async function verify(signal: AbortSignal) {
+  async function verify(signal?: AbortSignal) {
     try {
       const latest = await readSelection(ids);
-      if (signal.aborted) return false;
-      if (picks.every((pick) => currentMark(pick, latest.get(pick.id)))) return true;
+      if (signal?.aborted) return false;
+      if (picks.every((pick) => currentMark(pick, latest.get(pick.id)))) {
+        if (!signal) show(latest);
+        return true;
+      }
       show(latest);
     } catch {
-      if (signal.aborted) return false;
+      if (signal?.aborted) return false;
       fail(true);
     }
     include(new Set());
@@ -113,6 +116,7 @@ export function HighlightReview({
     const next = ids.slice();
     const [id] = next.splice(index, 1);
     next.splice(index + direction, 0, id!);
+    tell('');
     change(next.flatMap((key) => groups.get(key)!));
     requestAnimationFrame(() => rows.current?.children[index + direction]?.querySelector('h2')?.focus());
   }
@@ -122,6 +126,7 @@ export function HighlightReview({
     if (previous) history.set(id, previous);
     else history.delete(id);
     setUndo(history);
+    tell('');
     change(ids.flatMap((key) => (key === id ? ordered : groups.get(key)!)));
   }
 
@@ -159,6 +164,7 @@ export function HighlightReview({
     history.delete(pick.id);
     setUndo(history);
     const remaining = picks.filter((item) => item.key !== pick.key);
+    tell('');
     change(remaining);
     if (!remaining.length) back();
     else {
@@ -179,9 +185,17 @@ export function HighlightReview({
         picks={[...groups.values()].flat()}
         close={(name) => {
           save(false);
-          if (name) tell('Saved “' + name + '” in Highlights → Saved selections.');
-          void verify(new AbortController().signal);
-          requestAnimationFrame(() => saveButton.current?.focus());
+          const focusSave = () => requestAnimationFrame(() => saveButton.current?.focus());
+          if (name) {
+            tell('Saved “' + name + '” in Highlights → Saved selections.');
+            focusSave();
+          } else {
+            // A failed save may have found a retired mark. Keep the old preview unmounted until checked.
+            show(undefined);
+            void verify().then((valid) => {
+              if (valid) focusSave();
+            });
+          }
         }}
       />
     );
