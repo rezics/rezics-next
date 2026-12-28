@@ -2154,7 +2154,8 @@
         "services/kernel/src/database/bounded-read-window.ts",
         "services/kernel/src/tokens/record-window.ts",
         "services/kernel/src/application-data/access.ts",
-        "services/kernel/src/work/author-erasure-execution.ts"
+        "services/kernel/src/work/author-erasure-execution.ts",
+        "services/kernel/src/events/relay-inputs.ts"
       ],
       "allowedDependencies": [
         "kernel-inference-provider",
@@ -3035,7 +3036,9 @@
         "apps/web/src/search/search-regions/results.tsx",
         "apps/web/src/search/search-text-meaning.tsx",
         "apps/web/src/search/search-window/result-return.ts",
-        "apps/web/src/search/use-collection-visit.ts"
+        "apps/web/src/search/use-collection-visit.ts",
+        "apps/web/src/features/pages/relation-history-selection.tsx",
+        "apps/web/src/features/pages/work-question-domain.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -3049,7 +3052,6 @@
         "apps/web/src/features/pages/subject-save-review.tsx",
         "apps/web/src/features/pages/type-list-page.tsx",
         "apps/web/src/features/pages/type-list-query.ts",
-        "apps/web/src/features/pages/work-question-domain.ts",
         "apps/web/src/search/character-person-search.tsx",
         "apps/web/src/search/realm-author-search.tsx"
       ],
@@ -3234,7 +3236,11 @@
         "apps/web/src/accounts/picker-contract.ts"
       ],
       "compositionEntries": [
+        "apps/web/src/accounts/intervention-return.tsx",
+        "apps/web/src/accounts/management/directory-route.tsx",
+        "apps/web/src/accounts/public-profile/collection-windows/return.ts",
         "apps/web/src/accounts/public-profile/reader-presentation/published-profile.tsx",
+        "apps/web/src/accounts/public-profile/view-selection.ts",
         "apps/web/src/accounts/publishing/settings.tsx",
         "apps/web/src/accounts/staff-navigation/links.tsx"
       ]
@@ -3602,7 +3608,13 @@
         "apps/web/src/threads/zone-image-upload.ts",
         "apps/web/src/ratings/answer-recovery.tsx",
         "apps/web/src/ratings/personal-questions/actions.ts",
-        "apps/web/src/ratings/question-definition-field.tsx"
+        "apps/web/src/ratings/question-definition-field.tsx",
+        "apps/web/src/ratings/association-details.tsx",
+        "apps/web/src/ratings/classification-ballot.tsx",
+        "apps/web/src/ratings/own-classifications/link.ts",
+        "apps/web/src/ratings/own-votes/departure.tsx",
+        "apps/web/src/ratings/release-question-options.server.ts",
+        "apps/web/src/ratings/work-question-vote.server.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-lifecycle-input.ts",
