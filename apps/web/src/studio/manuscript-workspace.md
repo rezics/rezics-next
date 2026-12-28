@@ -338,8 +338,10 @@ led there.
   In-memory routes last until you close the editor. Playing here leaves your reader progress
   and publication unchanged.
 - To try the path in another editing session, choose **Save playtest report**, review the steps,
-  add an optional note and choose **Download JSON**. Keep this file private. Open the same Book
-  and language, then **Play draft** → **Open playtest report**. Choose the file and review it
+  add an optional note and choose **Download JSON**. Check for `playtest.json`. If you cancelled
+  or the file is missing, choose **Download again**. Leaving the review clears the note.
+  Choose **Back to trial** to keep playing. Keep the file private. Open the same Book and
+  language, then **Play draft** → **Open playtest report**. Choose the file and review it
   before **Replay**. A changed draft can stop at an earlier decision. Follow **Go to source**
   and use **Replay after edits** after applying a repair.
 - **Try this choice** starts a simulation at that decision. Set **Assumed values** to try a condition
