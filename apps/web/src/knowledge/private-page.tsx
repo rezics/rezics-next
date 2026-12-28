@@ -2,6 +2,8 @@ import { revisionAudience } from './revision-audience';
 import { verifyWritingBase } from './draft-file';
 import { DraftRecovery } from './draft-recovery';
 import { ActionBar } from '@rezics/ui/toolbar';
+import { matchesSectionCopy, type SectionChange } from './extract-page-section';
+import { sectionLabels } from './extract-page-labels';
 import { ExtractPage } from './extract-page-panel';
 import { withPageReference, type PassageReader } from './extract-page';
 import { PasteConnectClips } from './connect-insert';
@@ -933,6 +935,10 @@ function PrivateKnowledgeEditor({
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const [reviewHead, setReviewHead] = useState<KnowledgePrivateHead | null>(null);
   const passage = useRef<PassageReader | null>(null);
+  const [section, setSection] = useState<SectionChange | null>(null);
+  const [sectionFailed, setSectionFailed] = useState(false);
+  const sectionNotice = useRef<HTMLDivElement>(null);
+  const labels = sectionLabels[locale as Locale] ?? sectionLabels.en;
   const [pagePending, setPagePending] = useState(false);
   const replaceBlock = useRef<((reviewed: DocumentSnapshot, block: DocumentNode) => boolean) | null>(null);
   const recoveredBlock = useRef<string | null>(null);
@@ -1897,12 +1903,53 @@ function PrivateKnowledgeEditor({
     return next;
   }
 
+  async function readPage(documentId: string) {
+    if (!head) return null;
+    const address = { notebookId: head.notebookId, documentId };
+    const read = await operations.read(address, { viewer: access.viewer, csrfToken: access.csrfToken });
+    if (!active.current) return null;
+    const result = admitVisitRead(read, access, address);
+    if (result.state === 'ready') return result;
+    if (result.state === 'retired' || result.state === 'signed-out' || result.state === 'denied')
+      retire(result.state);
+    else if (result.state === 'not-found' && documentId === head.documentId) setReadState('not-found');
+    return null;
+  }
+
+  // Re-read on Save, too. The child is independent and may have changed during preview.
+  async function confirmSection(change: SectionChange) {
+    if (!head || !draft || !sameDraft(draft, { ...copyDraft(head), ...change.next })) return false;
+    commandInFlight.current = true;
+    setPending(true);
+    try {
+      const parent = await readPage(head.documentId);
+      if (!parent) return false;
+      const child = await readPage(change.receipt.documentId);
+      return active.current && draftRef.current === draft && matchesSectionCopy(head, parent.head, child?.head, change);
+    } catch {
+      return false;
+    } finally {
+      commandInFlight.current = false;
+      if (active.current) setPending(false);
+    }
+  }
+
+  function refuseSection() {
+    setSectionFailed(true);
+    requestAnimationFrame(() => sectionNotice.current?.focus());
+  }
+
   async function submitRevision(event?: FormEvent<HTMLFormElement>, destination?: UnsharedDestination) {
     event?.preventDefault();
     if (commandInFlight.current || publicationBusy || transferLocked || !active.current || revisionIntentRef.current)
       return;
     if (privateRevision && !destination) {
       if (draft && draftRef.current === draft && !editorPendingRef.current) setSaveReview(draft);
+      return;
+    }
+    if (section && !(await confirmSection(section))) {
+      setSaveReview(null);
+      if (active.current) refuseSection();
       return;
     }
     const intent = startRevisionIntent(destination);
@@ -1935,6 +1982,7 @@ function PrivateKnowledgeEditor({
         result.receipt.documentId === intent.documentId
       ) {
         setRevisionReceipt(result.receipt);
+        setSection(null);
         const submitted = intentDraft(intent);
         setAcknowledgedDraft(submitted);
         setRevisionIntent(null);
@@ -1958,6 +2006,13 @@ function PrivateKnowledgeEditor({
         }
         if (result.state === 'conflict' && result.reason === 'notebook_shared' && intent.unsharedDestination) {
           setRevisionState('shared');
+          setUnresolved(false);
+          return;
+        }
+        if (section && result.state === 'conflict') {
+          // Do not merge a removal onto a different saved parent.
+          refuseSection();
+          setRevisionState('idle');
           setUnresolved(false);
           return;
         }
@@ -2004,6 +2059,7 @@ function PrivateKnowledgeEditor({
   }
 
   function discardDraft() {
+    setSection(null);
     setVersionRestored(false);
     setEditorPending(false);
     setEditorGeneration((version) => version + 1);
@@ -2959,6 +3015,7 @@ function PrivateKnowledgeEditor({
     setTransferSelection(revision && { revisionId: revision.revisionId, title: revision.title });
   }
   const canSave =
+    !(section && sectionFailed) &&
     !formLocked &&
     !editorPending &&
     referenceIssues(draft).length === 0 &&
@@ -3017,6 +3074,7 @@ function PrivateKnowledgeEditor({
     </Button>
   );
   const canRestoreDraft =
+    !section &&
     !editorPending &&
     !formLocked &&
     !readBusy &&
@@ -3448,16 +3506,17 @@ function PrivateKnowledgeEditor({
                     blocked={!!preview || formLocked || transferBlocked || !!acknowledgedDraft}
                     current={currentPassage} pending={setPagePending} retire={retire}
                     capture={() => passage.current?.(draft.body) ?? null}
-                    read={async (documentId) => {
-                      const address = {notebookId: head.notebookId, documentId};
-                      const read = await operations.read(address, {viewer: access.viewer, csrfToken: access.csrfToken});
-                      if (!active.current) return null;
-                      const result = admitVisitRead(read, access, address);
-                      if (result.state === 'ready') return result;
-                      if (result.state === 'retired' || result.state === 'signed-out' || result.state === 'denied')
-                        retire(result.state);
-                      else if (result.state === 'not-found' && documentId === head.documentId) setReadState('not-found');
-                      return null;
+                    read={readPage}
+                    stage={(change, source) => {
+                      if (!currentPassage() || !sameDraft(draft, copyDraft(head))) return false;
+                      setSection(change);
+                      setSectionFailed(false);
+                      setHead(source);
+                      recoveredBlock.current = change.excerpt.anchor;
+                      setDraft({ ...draft, ...change.next });
+                      setEditorGeneration((version) => version + 1);
+                      setPreview(true);
+                      return true;
                     }}
                     create={operations.createDocument}
                     insert={(anchor, id, label) => {
@@ -3472,6 +3531,20 @@ function PrivateKnowledgeEditor({
                     }}
                   />
                 )}
+                {section ? (
+                  <Button type="button" variant="outline" className={controlClass}
+                    disabled={formLocked || pending || readBusy || publicationBusy}
+                    onClick={() => {
+                      if (!currentPassage() || !sameDraft(draft, { ...copyDraft(head), ...section.next })) return;
+                      setSection(null);
+                      setDraft(copyDraft(head));
+                      setRevisionState('idle');
+                      setEditorGeneration((version) => version + 1);
+                      setPreview(false);
+                    }}>
+                    {m.editor_undo({}, options)}
+                  </Button>
+                ) : (
                 <Button
                   type="button"
                   variant="outline"
@@ -3485,12 +3558,23 @@ function PrivateKnowledgeEditor({
                     {preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
                   </span>
                 </Button>
+                )}
                 <Button type="submit" className={controlClass} disabled={!canSave || (privateRevision && !target)}>
                   {revisionBusy ? m.knowledge_private_saving({}, options) : m.knowledge_private_save({}, options)}
                 </Button>
               </div>
             )}
           </ActionBar>
+          {section && (
+            <div ref={sectionNotice} tabIndex={-1} className="space-y-1 text-sm [overflow-wrap:anywhere]">
+              {sectionFailed && <p role="alert">{labels.changed}</p>}
+              {!sectionFailed && !revisionIntent && <p role="status">{labels.staged}</p>}
+              <a className={knowledgeActionLink} target="_blank" rel="noreferrer"
+                href={privateDocumentHref(locale, section.receipt.notebookId, section.receipt.documentId)}>
+                {m.knowledge_private_open_document({}, options)} · <bdi>{section.title}</bdi>
+              </a>
+            </div>
+          )}
           {privateRevision && dirty && (
             <p className="text-sm text-muted-foreground">
               {target ? revisionAudience(locale).guard : m.knowledge_private_unavailable({}, options)}
@@ -3773,7 +3857,7 @@ function PrivateKnowledgeEditor({
                 draft={draft}
                 localSource={localSource}
                 referenceReturn={jump?.panel === 'knowledge-references' && returnControl}
-                disabled={formLocked}
+                disabled={formLocked || !!section}
                 onChange={(next) => {
                   if (versionRestored === 'paragraph' || versionRestored === 'file') setVersionRestored(false);
                   setDraft(next);
@@ -3882,7 +3966,7 @@ function PrivateKnowledgeEditor({
               admission={access.publication}
               {...(access.publicationPreview === undefined ? {} : { previewAdmission: access.publicationPreview })}
               locale={locale}
-              blocked={pending || !!revisionIntent || readBusy || lifecycle.locked || transferLocked}
+              blocked={!!section || pending || !!revisionIntent || readBusy || lifecycle.locked || transferLocked}
               operations={operations}
               onRetire={retire}
               onBusyChange={setPublicationBusy}
