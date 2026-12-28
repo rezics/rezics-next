@@ -46,6 +46,77 @@
       ]
     },
     {
+      "path": "services/auth/db",
+      "extensions": [".sql"],
+      "exclude": ["**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "services/bot/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "services/geo/db",
+      "extensions": [".sql"],
+      "exclude": ["**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "services/geo/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "services/platform/db",
+      "extensions": [".sql"],
+      "exclude": ["**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "services/updates/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "services/vault/init.sql",
+      "extensions": [".sql"]
+    },
+    {
+      "path": "services/vault/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
       "path": "apps/web/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".sql", ".css", ".json", ".svg"],
       "exclude": [
@@ -72,6 +143,152 @@
         "**/fixtures/**",
         "**/stories/**"
       ]
+    },
+    {
+      "path": "apps/browser-extension/public/background.js",
+      "extensions": [".js"]
+    },
+    {
+      "path": "apps/browser-extension/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/browser-scripts/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/browser/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/desktop/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg", ".html"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/handbook/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg", ".astro"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/launcher/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/local-editor/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/overlay/ui",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/vault/extension/open.js",
+      "extensions": [".js"]
+    },
+    {
+      "path": "apps/vault/host",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/vault/offline.js",
+      "extensions": [".js"]
+    },
+    {
+      "path": "apps/vault/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "apps/web/public/sdk",
+      "extensions": [".ts", ".js"]
     },
     {
       "path": "packages/auth-contract/src",
@@ -111,6 +328,77 @@
     {
       "path": "packages/composition/schema",
       "extensions": [".json"]
+    },
+    {
+      "path": "packages/browser-contract/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/browser-sdk/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/conversation-export/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/distribution/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/geo/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/launcher-contract/extension.schema.json",
+      "extensions": [".json"]
+    },
+    {
+      "path": "packages/launcher-contract/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/launcher-core/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/reader/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/ui/brand",
+      "extensions": [".svg"]
+    },
+    {
+      "path": "packages/updater/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/*.stories.*",
+        "**/test/**",
+        "**/tests/**",
+        "**/fixtures/**",
+        "**/stories/**"
+      ]
+    },
+    {
+      "path": "packages/vault/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/web-clipper/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
     },
     {
       "path": "packages/definitions/src",
@@ -481,6 +769,7 @@
         "services/kernel/src/commerce/work-module.ts"
       ],
       "allowedDependencies": [
+        "distribution-solver",
         "kernel-access",
         "kernel-content",
         "kernel-economy-contract",
@@ -862,6 +1151,7 @@
         "definitions-compiler",
         "definitions-compiler-adapter",
         "filter",
+        "geo-contract",
         "kernel-access",
         "kernel-community",
         "kernel-content",
@@ -949,6 +1239,7 @@
         "definitions-compiler-adapter",
         "document",
         "filter",
+        "geo-contract",
         "kernel-access",
         "kernel-commerce",
         "kernel-community",
@@ -1117,6 +1408,7 @@
       "allowedDependencies": [
         "composition",
         "filter",
+        "geo-contract",
         "kernel-access",
         "kernel-geo",
         "kernel-history-application",
@@ -1258,7 +1550,7 @@
         "services/kernel/src/geo/reader.ts",
         "services/kernel/src/geo/routes.ts"
       ],
-      "allowedDependencies": ["kernel-platform"],
+      "allowedDependencies": ["geo-contract", "kernel-platform"],
       "capabilities": ["geo-query"]
     },
     {
@@ -1487,6 +1779,7 @@
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
+        "distribution-artifacts",
         "kernel-access",
         "kernel-access-contract",
         "kernel-achievement",
@@ -1518,6 +1811,7 @@
         "kernel-work-contract",
         "kernel-work-core",
         "kernel-zones",
+        "launcher-contract",
         "narrata",
         "operations",
         "operations-resource"
@@ -1562,6 +1856,8 @@
         "definitions-compiler",
         "definitions-compiler-adapter",
         "filter",
+        "geo-contract",
+        "geo-service",
         "kernel-access",
         "kernel-access-application",
         "kernel-access-contract",
@@ -1669,7 +1965,7 @@
       "id": "auth-service",
       "kind": "adapter",
       "owner": "accounts",
-      "paths": ["services/auth/src/**"],
+      "paths": ["services/auth/src/**", "services/auth/db/**"],
       "excludes": ["services/auth/src/contract/**", "services/auth/src/core/**", "services/auth/src/application/**"],
       "publicEntries": [
         "@rezics/auth",
@@ -1687,6 +1983,61 @@
       ],
       "capabilities": ["authentication"],
       "postgresPaths": ["services/auth/src/**"]
+    },
+    {
+      "id": "platform-database",
+      "kind": "adapter",
+      "owner": "platform",
+      "paths": ["services/platform/db/**"],
+      "publicEntries": [],
+      "allowedDependencies": [],
+      "capabilities": ["platform-bootstrap"]
+    },
+    {
+      "id": "bot",
+      "kind": "adapter",
+      "owner": "bot",
+      "paths": ["services/bot/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["client", "document"],
+      "capabilities": ["telegram-bot"]
+    },
+    {
+      "id": "geo-service",
+      "kind": "adapter",
+      "owner": "geo",
+      "paths": ["services/geo/src/**", "services/geo/db/**"],
+      "publicEntries": ["@rezics/geo"],
+      "allowedDependencies": ["geo-contract"],
+      "capabilities": ["geo-projection"],
+      "postgresPaths": [
+        "services/geo/src/postgres.ts",
+        "services/geo/src/projection.ts",
+        "services/geo/src/windows.ts"
+      ]
+    },
+    {
+      "id": "updates-service",
+      "kind": "adapter",
+      "owner": "updates",
+      "paths": ["services/updates/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["updater"],
+      "capabilities": ["update-delivery"]
+    },
+    {
+      "id": "vault-service",
+      "kind": "adapter",
+      "owner": "vault",
+      "paths": ["services/vault/src/**", "services/vault/init.sql"],
+      "publicEntries": [],
+      "allowedDependencies": ["vault-protocol"],
+      "capabilities": ["vault-sync"],
+      "postgresPaths": [
+        "services/vault/src/identity.ts",
+        "services/vault/src/store.ts",
+        "services/vault/src/server.ts"
+      ]
     },
     {
       "id": "importer",
@@ -2793,6 +3144,113 @@
       "capabilities": ["display-definition-cache"]
     },
     {
+      "id": "browser-workspace",
+      "kind": "UI/transport library",
+      "owner": "browser",
+      "paths": ["apps/browser/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["browser-contract", "ui", "updater"],
+      "capabilities": ["browser-workspace"]
+    },
+    {
+      "id": "browser-extension",
+      "kind": "adapter",
+      "owner": "browser",
+      "paths": ["apps/browser-extension/src/**", "apps/browser-extension/public/background.js"],
+      "publicEntries": [],
+      "allowedDependencies": ["browser-clipper", "conversation-export", "document", "ui"],
+      "capabilities": ["browser-connect"]
+    },
+    {
+      "id": "browser-scripts",
+      "kind": "adapter",
+      "owner": "browser",
+      "paths": ["apps/browser-scripts/src/**"],
+      "publicEntries": ["@rezics/browser-scripts/review"],
+      "allowedDependencies": ["browser-sdk", "distribution-artifacts", "distribution-solver", "document", "ui"],
+      "capabilities": ["browser-script-manager"]
+    },
+    {
+      "id": "desktop",
+      "kind": "adapter",
+      "owner": "desktop",
+      "paths": ["apps/desktop/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["operations-resource"],
+      "capabilities": ["desktop-shell"]
+    },
+    {
+      "id": "game-save-sdk",
+      "kind": "UI/transport library",
+      "owner": "launcher",
+      "paths": ["apps/web/public/sdk/**"],
+      "publicEntries": ["apps/web/public/sdk/game-saves.js", "apps/web/public/sdk/game-saves.d.ts"],
+      "allowedDependencies": [],
+      "capabilities": ["game-save-connection"]
+    },
+    {
+      "id": "handbook",
+      "kind": "adapter",
+      "owner": "platform",
+      "paths": ["apps/handbook/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["ui"],
+      "capabilities": ["handbook-publishing"]
+    },
+    {
+      "id": "launcher",
+      "kind": "adapter",
+      "owner": "launcher",
+      "paths": ["apps/launcher/src/**"],
+      "publicEntries": ["@rezics/launcher/host"],
+      "allowedDependencies": [
+        "auth-contract",
+        "client",
+        "composition",
+        "distribution-artifacts",
+        "launcher-contract",
+        "launcher-core",
+        "ui"
+      ],
+      "capabilities": ["launcher-desktop"]
+    },
+    {
+      "id": "local-editor",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": ["apps/local-editor/src/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["document", "editor", "ui"],
+      "capabilities": ["local-document-editing"]
+    },
+    {
+      "id": "overlay",
+      "kind": "UI/transport library",
+      "owner": "launcher",
+      "paths": ["apps/overlay/ui/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["launcher-contract", "ui"],
+      "capabilities": ["overlay-panel"]
+    },
+    {
+      "id": "vault-app",
+      "kind": "UI/transport library",
+      "owner": "vault",
+      "paths": ["apps/vault/src/**", "apps/vault/extension/open.js", "apps/vault/offline.js"],
+      "publicEntries": [],
+      "allowedDependencies": ["browser-contract", "ui", "updater", "vault"],
+      "capabilities": ["vault-manager"]
+    },
+    {
+      "id": "vault-host",
+      "kind": "adapter",
+      "owner": "vault",
+      "paths": ["apps/vault/host/**"],
+      "publicEntries": [],
+      "allowedDependencies": ["browser-contract", "ui"],
+      "capabilities": ["vault-hosted-entry"]
+    },
+    {
       "id": "auth-pages",
       "kind": "UI/transport library",
       "owner": "web",
@@ -2800,6 +3258,178 @@
       "publicEntries": [],
       "allowedDependencies": ["auth-contract", "auth-service", "ui"],
       "capabilities": ["auth-pages"]
+    },
+    {
+      "id": "browser-contract",
+      "kind": "contract",
+      "owner": "browser",
+      "paths": ["packages/browser-contract/src/**"],
+      "publicEntries": ["@rezics/browser-contract/workspace"],
+      "allowedDependencies": [],
+      "capabilities": ["browser-workspace-contract"]
+    },
+    {
+      "id": "browser-sdk",
+      "kind": "UI/transport library",
+      "owner": "browser",
+      "paths": ["packages/browser-sdk/src/**"],
+      "publicEntries": ["@rezics/browser-sdk", "@rezics/browser-sdk/world.js"],
+      "allowedDependencies": [],
+      "capabilities": ["browser-script-sdk"]
+    },
+    {
+      "id": "browser-clipper",
+      "kind": "UI/transport library",
+      "owner": "browser",
+      "paths": ["packages/web-clipper/src/**"],
+      "publicEntries": ["@rezics/web-clipper"],
+      "allowedDependencies": [],
+      "capabilities": ["browser-capture"]
+    },
+    {
+      "id": "conversation-export",
+      "kind": "UI/transport library",
+      "owner": "browser",
+      "paths": ["packages/conversation-export/src/**"],
+      "publicEntries": ["@rezics/conversation-export"],
+      "allowedDependencies": ["document"],
+      "capabilities": ["conversation-export"]
+    },
+    {
+      "id": "distribution-artifacts",
+      "kind": "UI/transport library",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/artifacts.ts"],
+      "publicEntries": ["@rezics/distribution/artifacts"],
+      "allowedDependencies": [],
+      "capabilities": ["artifact-transfer"]
+    },
+    {
+      "id": "distribution-solver",
+      "kind": "core",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/solver.ts", "packages/distribution/src/versions.ts"],
+      "publicEntries": ["@rezics/distribution/solver"],
+      "allowedDependencies": [],
+      "capabilities": ["package-resolution"]
+    },
+    {
+      "id": "distribution-local",
+      "kind": "adapter",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/local.ts"],
+      "publicEntries": ["@rezics/distribution/local"],
+      "allowedDependencies": ["distribution"],
+      "capabilities": ["local-asset-library"]
+    },
+    {
+      "id": "distribution",
+      "kind": "UI/transport library",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/**"],
+      "excludes": [
+        "packages/distribution/src/artifacts.ts",
+        "packages/distribution/src/local.ts",
+        "packages/distribution/src/solver.ts",
+        "packages/distribution/src/versions.ts"
+      ],
+      "publicEntries": [
+        "@rezics/distribution",
+        "@rezics/distribution/catalogue",
+        "@rezics/distribution/catalogue-files",
+        "@rezics/distribution/fab",
+        "@rezics/distribution/github",
+        "@rezics/distribution/intake",
+        "@rezics/distribution/kernel",
+        "@rezics/distribution/library",
+        "@rezics/distribution/manifest",
+        "@rezics/distribution/private",
+        "@rezics/distribution/project"
+      ],
+      "allowedDependencies": ["client", "distribution-artifacts", "distribution-solver", "filter"],
+      "capabilities": ["asset-catalogue"]
+    },
+    {
+      "id": "geo-contract",
+      "kind": "contract",
+      "owner": "geo",
+      "paths": ["packages/geo/src/**"],
+      "publicEntries": ["@rezics/geo-contract"],
+      "allowedDependencies": [],
+      "capabilities": ["geo-contract"]
+    },
+    {
+      "id": "launcher-contract",
+      "kind": "contract",
+      "owner": "launcher",
+      "paths": ["packages/launcher-contract/src/**", "packages/launcher-contract/extension.schema.json"],
+      "publicEntries": [
+        "@rezics/launcher-contract",
+        "@rezics/launcher-contract/registry",
+        "@rezics/launcher-contract/extension.schema.json"
+      ],
+      "allowedDependencies": ["distribution-artifacts"],
+      "capabilities": ["launcher-contract"]
+    },
+    {
+      "id": "launcher-core",
+      "kind": "adapter",
+      "owner": "launcher",
+      "paths": ["packages/launcher-core/src/**"],
+      "publicEntries": ["@rezics/launcher-core", "@rezics/launcher-core/directory-move"],
+      "allowedDependencies": [
+        "client",
+        "composition",
+        "distribution-artifacts",
+        "distribution-solver",
+        "launcher-contract"
+      ],
+      "capabilities": ["launcher-installation", "launcher-sessions"]
+    },
+    {
+      "id": "reader",
+      "kind": "application",
+      "owner": "content",
+      "paths": ["packages/reader/src/**"],
+      "publicEntries": [
+        "@rezics/reader",
+        "@rezics/reader/contents-navigation",
+        "@rezics/reader/language-state",
+        "@rezics/reader/languages",
+        "@rezics/reader/outline-state",
+        "@rezics/reader/reader-state",
+        "@rezics/reader/source"
+      ],
+      "allowedDependencies": ["definitions", "editor"],
+      "capabilities": ["book-reading"]
+    },
+    {
+      "id": "updater",
+      "kind": "UI/transport library",
+      "owner": "updates",
+      "paths": ["packages/updater/src/**"],
+      "publicEntries": ["@rezics/updater", "@rezics/updater/client", "@rezics/updater/react"],
+      "allowedDependencies": ["ui"],
+      "capabilities": ["update-verification"]
+    },
+    {
+      "id": "vault-protocol",
+      "kind": "contract",
+      "owner": "vault",
+      "paths": ["packages/vault/src/protocol.ts"],
+      "publicEntries": ["@rezics/vault/protocol"],
+      "allowedDependencies": [],
+      "capabilities": ["vault-protocol"]
+    },
+    {
+      "id": "vault",
+      "kind": "UI/transport library",
+      "owner": "vault",
+      "paths": ["packages/vault/src/**"],
+      "excludes": ["packages/vault/src/protocol.ts"],
+      "publicEntries": ["@rezics/vault", "@rezics/vault/archive", "@rezics/vault/passkey", "@rezics/vault/view"],
+      "allowedDependencies": ["vault-protocol"],
+      "capabilities": ["vault-client"]
     },
     {
       "id": "auth-contract",
@@ -2923,7 +3553,7 @@
         "@rezics/composition/schema/*.json",
         "packages/composition/src/page-context.ts"
       ],
-      "allowedDependencies": ["filter"],
+      "allowedDependencies": ["filter", "geo-contract"],
       "capabilities": ["search-composition"]
     },
     {
@@ -3096,6 +3726,10 @@
         "@rezics/document",
         "@rezics/document/atlas",
         "@rezics/document/benchmarks",
+        "@rezics/document/conversation",
+        "@rezics/document/conversation-context",
+        "@rezics/document/conversation-import",
+        "@rezics/document/markdown-outline",
         "@rezics/document/realm-rules",
         "@rezics/document/schema/*.json"
       ],
@@ -3148,9 +3782,11 @@
       "id": "ui",
       "kind": "UI/transport library",
       "owner": "web",
-      "paths": ["packages/ui/src/**"],
+      "paths": ["packages/ui/src/**", "packages/ui/brand/**"],
       "publicEntries": [
         "@rezics/ui",
+        "packages/ui/brand/reader.svg",
+        "packages/ui/brand/rezics.svg",
         "@rezics/ui/styles.css",
         "@rezics/ui/utils",
         "@rezics/ui/shadcn/*",
@@ -3169,7 +3805,12 @@
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["packages/client/src/**"],
-      "publicEntries": ["@rezics/client", "@rezics/client/question-management-schemas"],
+      "publicEntries": [
+        "@rezics/client",
+        "@rezics/client/automation",
+        "@rezics/client/offline-queue",
+        "@rezics/client/question-management-schemas"
+      ],
       "allowedDependencies": [
         "benchmark-reports",
         "benchmark-tasks",
@@ -3177,7 +3818,10 @@
         "auth-contract",
         "bounds",
         "composition",
+        "conversation-export",
         "definitions",
+        "geo-contract",
+        "launcher-contract",
         "source-rating-contract",
         "definitions-compiler",
         "definitions-compiler-adapter",

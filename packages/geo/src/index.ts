@@ -47,10 +47,9 @@ export type GeoBatchPage = { locations: GeoLocation[] };
 export const GEO_BATCH_LIMIT = 100;
 export const GEO_PAGE_LIMIT = 100;
 export const GEO_DEFAULT_LIMIT = 50;
-export const GEO_RADIUS_LIMIT_METERS = 100_000;
-export const GEO_INTERSECTION_VERTEX_LIMIT = 4096;
 export const GEO_MAX_ZOOM = 22;
 
+export { GEO_INTERSECTION_VERTEX_LIMIT, GEO_RADIUS_LIMIT_METERS } from './limits.ts';
 export type * from './place.ts';
 export {
   GEO_SEARCH_CRITERIA_MAX_BYTES,
