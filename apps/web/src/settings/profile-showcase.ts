@@ -1,3 +1,4 @@
+import { knowledgeIdPattern } from '../knowledge/public-address';
 import { sharedPublicationSources } from '../knowledge/public-reference';
 import { reviewedSeries } from '../knowledge/series/address';
 import { routedIdPattern } from '../paths/address';
@@ -26,7 +27,20 @@ export function showcaseIdentifier({ kind, id }: ShowcaseTarget) {
 export function showcaseTarget(url: string, origin: string): ShowcaseTarget | 'invalid' | undefined {
   if (url.includes('\\')) return 'invalid';
   const path = siteLink(url, origin);
-  if (!path) return;
+  if (!path) {
+    // A dedicated Notes site can also have private editor URLs. Do not publish those as external websites.
+    if (!url.includes('/knowledge/')) return;
+    let external: URL;
+    try {
+      external = new URL(url);
+    } catch {
+      return;
+    }
+    const [product, area, id] = siteLink(url, external.origin)?.parts ?? [];
+    if (product === 'knowledge' && (area === 'notebooks' || area === 'documents') && id && knowledgeIdPattern.test(id))
+      return 'invalid';
+    return;
+  }
   const [kind, raw] = path.parts;
   if (kind === 'knowledge') {
     const base = new URL(url, origin).origin;

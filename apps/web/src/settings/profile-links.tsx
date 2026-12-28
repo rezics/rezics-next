@@ -81,6 +81,9 @@ export function ProfileLinks({
         const key = identity.keys[index]!;
         const heading = `${ids}-link-row-${key}`;
         const name = linkName(link, index);
+        const row = showcase?.rows[index];
+        const invalidUrl = !!errors[`url-${index}`] || row === 'invalid';
+        const checkId = row && (row === 'invalid' || row.target.kind === 'note') ? heading + '-check' : undefined;
         const move = (offset: -1 | 1) => {
           const to = index + offset;
           const up = offset === -1;
@@ -136,7 +139,7 @@ export function ProfileLinks({
                 />
                 {fieldError(`label-${index}`)}
               </Field>
-              <Field className="min-w-0 gap-1" data-invalid={!!errors[`url-${index}`]}>
+              <Field className="min-w-0 gap-1" data-invalid={invalidUrl}>
                 <FieldLabel htmlFor={`${ids}-url-${index}`}>{m.settings_profile_link_url()}</FieldLabel>
                 <Input
                   id={`${ids}-url-${index}`}
@@ -146,8 +149,8 @@ export function ProfileLinks({
                   autoComplete="off"
                   required
                   disabled={disabled}
-                  aria-invalid={!!errors[`url-${index}`]}
-                  aria-describedby={errors[`url-${index}`] ? `${ids}-url-${index}-error` : undefined}
+                  aria-invalid={invalidUrl}
+                  aria-describedby={errors[`url-${index}`] ? `${ids}-url-${index}-error` : checkId}
                   onChange={(event) =>
                     onChange(
                       links.map((item, at) =>
@@ -190,7 +193,8 @@ export function ProfileLinks({
             </FormFields>
             {showcase && (
               <LinkCheck
-                row={showcase.rows[index]}
+                id={checkId}
+                row={row}
                 retry={showcase.retry}
                 edit={
                   disabled

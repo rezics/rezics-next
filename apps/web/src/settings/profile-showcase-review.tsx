@@ -31,7 +31,7 @@ export function LinkList({
               {i + 1}.{' '}
               <bdi className="font-medium">{label.trim() || m.settings_profile_link_row({ number: i + 1 })}</bdi>
               <ProfileAddress url={url} />
-              {showcase && <LinkCheck row={showcase.rows[i]} retry={showcase.retry} />}
+              {showcase && <LinkCheck addressShown row={showcase.rows[i]} retry={showcase.retry} />}
             </div>
             {action?.(i)}
           </li>

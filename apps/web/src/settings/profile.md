@@ -77,7 +77,9 @@ address if needed and confirm **Publish profile**. Cancelling preserves the draf
 One note takes one of the five spaces. No notebook or second publication is needed.
 
 Only a complete localized HTTPS [publication citation](../knowledge/public-reference.ts)
-can select a note. The document, revision, source digest and publication ID must
+can select a note. Copy from the reader to get the Main address. A dedicated
+site’s document or notebook address with a native ID cannot bypass review as an
+external website. The document, revision, source digest and publication ID must
 match a fresh [anonymous read](../knowledge/public-read.ts). Live links, passages,
 access keys, return links and extra fields cannot select that work. A new pair
 is checked again before dispatch. Checks for individual notes and notebook
