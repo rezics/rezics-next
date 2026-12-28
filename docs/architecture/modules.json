@@ -3535,17 +3535,32 @@
       ]
     },
     {
+      "id": "web-opening-scenario",
+      "kind": "UI/transport library",
+      "owner": "web",
+      "paths": ["apps/web/src/openings-studio/scenario.ts", "apps/web/src/openings-studio/scenario-sync.ts"],
+      "publicEntries": ["apps/web/src/openings-studio/scenario.ts", "apps/web/src/openings-studio/scenario-sync.ts"],
+      "allowedDependencies": ["account-sync", "openings", "openings-planner", "operations-resource"],
+      "capabilities": []
+    },
+    {
       "id": "web-openings",
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["apps/web/src/openings/**", "apps/web/src/openings-studio/**"],
-      "publicEntries": [
-        "apps/web/src/openings/workspace.tsx",
-        "apps/web/src/openings/notices/index.tsx",
-        "apps/web/src/openings-studio/scenario-sync.ts"
+      "publicEntries": ["apps/web/src/openings/workspace.tsx", "apps/web/src/openings/notices/index.tsx"],
+      "allowedDependencies": [
+        "money",
+        "openings",
+        "openings-planner",
+        "ui",
+        "web-app",
+        "web-content",
+        "web-opening-scenario",
+        "web-search"
       ],
-      "allowedDependencies": ["money", "openings", "openings-planner", "ui", "web-app", "web-content", "web-search"],
-      "capabilities": ["opening-participation", "opening-studio"]
+      "capabilities": ["opening-participation", "opening-studio"],
+      "excludes": ["apps/web/src/openings-studio/scenario-sync.ts", "apps/web/src/openings-studio/scenario.ts"]
     },
     {
       "id": "web-staff",
@@ -3971,7 +3986,6 @@
         "web-content",
         "web-display-definition-cache",
         "web-library",
-        "web-openings",
         "web-performance",
         "web-performance-verification-contract",
         "web-search",
@@ -3983,7 +3997,8 @@
         "reader",
         "web-account-reference",
         "web-publishing-references",
-        "web-account-reads"
+        "web-account-reads",
+        "web-opening-scenario"
       ],
       "capabilities": ["web-interface"]
     },

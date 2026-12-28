@@ -1,4 +1,5 @@
-import { syncLimits, SyncCapacityError, type SyncAdapter } from '../account-sync';
+import { SyncCapacityError, type SyncAdapter } from '@rezics/account-sync/core';
+import { syncLimits } from '@rezics/operations/account-sync';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { population, readScenario, type Scenario } from './scenario';
@@ -98,7 +99,7 @@ function difference(s: Scenario, other: Scenario) {
   return '';
 }
 
-export function scenarioSync(owner: string): SyncAdapter {
+export function scenarioSync(owner: string): SyncAdapter<'opening-scenarios'> {
   const key = scenarioKey(owner);
   return {
     owner,
