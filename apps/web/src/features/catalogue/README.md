@@ -228,10 +228,8 @@ check publication and access. See the
 
 [Choices](literary-reader/edition-selection.ts) belong to this visit. They carry no assertion
 of equivalence. Editing retains the group. Clearing discards it. Keep them out of the public
-URL and Details export. Once both sides resolve, **Reading plan** can save the active pair
-as two [chapter placements](../../library/collections/README.md#chapter-plans) in the order
-shown. Other candidates and the comparison itself stay here. The existing history return keeps only coordinates and
-display choices for the exact session, route, ordered pair and releases. Browser Back rereads
+URL and Details export. The existing history return keeps only coordinates and display
+choices for the exact session, route, ordered pair and releases. Browser Back rereads
 the pair. The [selection view](literary-reader/edition-reference.tsx) requires a current
 holder, placement statement and Chapter for every destination. Never replace a lost entry
 with its neighbour. Edit to remove it or restart from the directory.
@@ -243,6 +241,31 @@ from a source in the picker opens that placement’s window instead. At most eig
 windows can be selected. Each holds at most eight placements and retains the ordinary
 preparation checkpoints. No intervening pages or chapter bodies are needed. The group covers
 only selected occurrences, even if no further catalogue page is available.
+
+#### Keep the reading order
+
+Open [Reading plan](literary-reader/edition-plan.tsx) under the selected chapters.
+With two choices, start on the left and move either step to change the order. With
+more, **Active pair (2)** keeps the current left and right entries, in that order.
+**All selected** starts in the order you chose them. Move any step up or down without
+changing which entries you are comparing. Browser Back restores the group
+and its order. Adding or removing a selection starts a new plan.
+
+For [two entries printed as 3](../../../../../docs/research/product-visits/groupplan.md),
+the order can matter even when one of them has the same Chapter ID as the other
+edition’s entry. Keep each distinct placement. The [review](literary-reader/edition-plan-read.ts)
+reads the exact public windows when the plan opens, on a scope change and again before
+each download or private save. Each pass makes one request per distinct holder and
+cursor, at most eight windows of eight entries. A preparation response,
+interruption or missing, changed or ambiguous entry stops delivery. Retry or correct
+the selection. Never substitute by position or skip a stop.
+
+The [Lists handoff](../../library/collections/README.md#chapter-plans) takes only the ordered
+Context, holder, placement statement and Chapter coordinates for the file. A signed-in
+reader can also name and create a private list if admitted. Lists checks its own
+permissions and destinations. After **Review plan**, matching labels have distinct
+statement IDs. Use **Show chapter titles** on the saved list to distinguish
+identical numbers. No reading progress or text is needed.
 
 ### Taking away a comparison
 
