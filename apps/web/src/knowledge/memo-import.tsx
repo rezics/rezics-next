@@ -7,6 +7,8 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { currentClock } from './memo-import-clock';
+import { ImportDates } from './memo-import-dates';
 import { ImportProgress } from './memo-import-progress';
 import { issueText, ReviewedRow } from './memo-import-row';
 import { memoArchiveEntries } from '../studio/hosted-import-archive';
@@ -63,6 +65,8 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [dating, setDating] = useState(false);
+  const dateButton = useRef<HTMLButtonElement>(null);
   const saved = state.saved.size;
   const pendingRow = [...state.results].find(([, result]) => result === 'uncertain')?.[0];
   const uncertain = pendingRow !== undefined;
@@ -80,10 +84,14 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
     state.scope !== 'skipped' &&
     (state.scope !== 'issues' || visit.rows('issues').some((row) => row.preview));
   const metadata = showOptions && unsaved.some((row) => row.organization);
-  const changed = state.selected.size > 0 || state.edits.size > 0;
+  const changed =
+    state.selected.size > 0 ||
+    state.edits.size > 0 ||
+    Array.from(state.clocks.keys()).some((number) => !state.saved.has(number));
   const protectedNow = locked || changed || remaining;
   const clear = () => {
     visit.clear();
+    setDating(false);
     setRevealed(false);
     setOpened(undefined);
   };
@@ -171,7 +179,19 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
     );
   }
 
+  if (dating)
+    return (
+      <ImportDates
+        visit={visit}
+        locale={locale}
+        close={() => {
+          setDating(false);
+          requestAnimationFrame(() => dateButton.current?.focus());
+        }}
+      />
+    );
   const rows = visit.visible();
+  const clocks = visit.clockRows();
   const links = rows[0]?.links;
   const skipped = state.skipped.size;
   const unresolved = review.rows.length - saved - skipped - state.recorded.size;
@@ -180,6 +200,12 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
       ? visit.nextGroup()
       : [];
   const selected = (group ?? rows).filter((row) => state.selected.has(row.number));
+  const stale =
+    !uncertain &&
+    selected.some(({ number }) => {
+      const clock = state.clocks.get(number);
+      return clock && !currentClock(clock);
+    });
   const invalid = selected.find((row) => visit.copy(row).organization === null);
   // Manually saving a later duplicate also removes its first occurrence from bulk selection.
   const savedGroups = new Set(
@@ -448,6 +474,17 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
                 {selected.length ? m.notes_import_none() : m.notes_import_select()}
               </Button>
             )}
+            {!locked && clocks.length > 0 && (
+              <Button
+                ref={dateButton}
+                type="button"
+                className={knowledgeControl}
+                variant="outline"
+                onClick={() => setDating(true)}
+              >
+                {m.notes_import_clock_dates({ count: clocks.length })}
+              </Button>
+            )}
             {group && saving && state.current && (
               <span role="status">{m.notes_import_saving_item({ number: state.current })}</span>
             )}
@@ -465,7 +502,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
               <Button
                 type="button"
                 className={knowledgeControl + ' ml-auto'}
-                disabled={!!working || !!invalid || (!uncertain && !selected.length)}
+                disabled={!!working || stale || !!invalid || (!uncertain && !selected.length)}
                 onClick={() => void visit.save(onImported)}
               >
                 <LockKeyhole aria-hidden />
@@ -492,6 +529,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
               </Button>
             </div>
           )}
+          {stale && <p role="alert">{m.notes_import_clock_changed()}</p>}
           {invalid && <p role="alert">{m.notes_import_check_tags({ number: invalid.number })}</p>}
           {(saved > 0 || uncertain || state.stopped || state.selected.size > selected.length) && (
             <p role="status" className="text-xs leading-relaxed tabular-nums">

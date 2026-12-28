@@ -8,6 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { memoCapturedAt } from './memo';
 import { memoDate } from './memo-list';
 import { MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
+import { JournalTime } from './memo-import-dates';
 import { sourceLine, type ImportIssue, type ImportRow } from './memo-import-preview';
 import type { MemoImportVisit } from './memo-import-visit';
 import { knowledgeControl } from './workspace';
@@ -71,7 +72,8 @@ export function ReviewedRow({
     : copy.organization === null
       ? edit?.draft
       : (copy.organization ?? row.organization);
-  const date = saved ? copy.originalCapturedAt : row.created;
+  const clock = state.clocks.get(row.number);
+  const date = saved && !clock ? copy.originalCapturedAt : row.created;
   const match = row.duplicate ?? row.repeatedBy;
   const matches = !saved && !prior ? state.comparison?.matches.get(row.number) : undefined;
   const candidate = matches?.current;
@@ -133,7 +135,7 @@ export function ReviewedRow({
       )}
       <span className="block text-xs font-normal text-muted-foreground">
         {row.number}. <bdi>{row.browser?.title || row.name}</bdi>
-        {row.wallClock && (!saved || copy.source) && <bdi> · {row.wallClock}</bdi>}
+        {row.wallClock && (!saved || copy.source || clock) && <bdi> · {row.wallClock}</bdi>}
         {date && (
           <>
             {' '}
@@ -144,6 +146,10 @@ export function ReviewedRow({
           </>
         )}
       </span>
+      {clock && <JournalTime choice={clock} locale={locale} />}
+      {row.wallClock && !clock && !prior && (saved || state.selected.has(row.number)) && (
+        <span className="block text-xs font-normal text-muted-foreground">{m.notes_import_clock_default()}</span>
+      )}
       {row.preview && row.tasks && verified !== 'markers' && (
         <span className="block text-xs font-medium">
           {m.notes_import_tasks({ checked: row.tasks.checked, total: row.tasks.total })}
