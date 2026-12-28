@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./solver": "./src/solver.ts",
     "./artifacts": "./src/artifacts.ts",
+    "./published-artifact": "./src/published-artifact.ts",
     "./github": "./src/github.ts",
     "./private": "./src/private.ts",
     "./intake": "./src/intake.ts",

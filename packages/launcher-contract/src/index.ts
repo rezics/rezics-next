@@ -1,4 +1,4 @@
-import type { PublishedArtifact } from '@rezics/distribution/artifacts';
+import type { PublishedArtifact } from '@rezics/distribution/published-artifact';
 import type { InstallPlatform, InstallSource } from './install-source.ts';
 export * from './install-source.ts';
 import type {

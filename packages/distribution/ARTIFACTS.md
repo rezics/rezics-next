@@ -4,6 +4,8 @@ The [portable reader](src/artifacts.ts) is shared by Catalogue consumers and cur
 An artifact has a positive integer byte count and the SHA-256 digest of those exact bytes. The first
 `url` is the publisher's preferred source. The optional `mirrors` array names one to four other
 locations in the order to try them. Keep different encodings, builds and versions separate.
+Import the `PublishedArtifact` type from `@rezics/distribution/published-artifact` to describe a file
+without depending on transfer code.
 
 ```ts
 import { githubReleaseUrl, groupArtifacts, downloadVerifiedBytes } from '@rezics/distribution/artifacts';

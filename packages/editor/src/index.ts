@@ -32,8 +32,8 @@ export { behaviorControlLabels, type BehaviorControlLabels } from './components/
 export { editorMediaLabels, type EditorMediaLabels } from './components/editor-media-labels.ts';
 export { AuthorFormattingControls } from './components/editor-formatting-controls.tsx';
 export { formattingControlLabels, type FormattingControlLabels } from './components/editor-formatting-labels.ts';
+export type { DocumentImageOccurrence } from './reader-input.ts';
 export type {
-  DocumentImageOccurrence,
   DocumentMediaOccurrence,
   DocumentImageRenderer,
   DocumentMediaRenderer,

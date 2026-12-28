@@ -4129,7 +4129,7 @@
       "owner": "distribution",
       "paths": ["packages/distribution/src/artifacts.ts", "packages/distribution/src/catalogue-files.ts"],
       "publicEntries": ["@rezics/distribution/artifacts", "@rezics/distribution/catalogue-files"],
-      "allowedDependencies": [],
+      "allowedDependencies": ["distribution-published-artifact"],
       "capabilities": ["artifact-transfer"]
     },
     {
@@ -4151,6 +4151,15 @@
       "capabilities": ["local-asset-library"]
     },
     {
+      "id": "distribution-published-artifact",
+      "kind": "contract",
+      "owner": "distribution",
+      "paths": ["packages/distribution/src/published-artifact.ts"],
+      "publicEntries": ["@rezics/distribution/published-artifact"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
       "id": "distribution",
       "kind": "UI/transport library",
       "owner": "distribution",
@@ -4159,6 +4168,7 @@
         "packages/distribution/src/artifacts.ts",
         "packages/distribution/src/catalogue-files.ts",
         "packages/distribution/src/local.ts",
+        "packages/distribution/src/published-artifact.ts",
         "packages/distribution/src/solver.ts",
         "packages/distribution/src/versions.ts"
       ],
@@ -4174,7 +4184,13 @@
         "@rezics/distribution/private",
         "@rezics/distribution/project"
       ],
-      "allowedDependencies": ["client", "distribution-artifacts", "distribution-solver", "filter"],
+      "allowedDependencies": [
+        "client",
+        "distribution-artifacts",
+        "distribution-published-artifact",
+        "distribution-solver",
+        "filter"
+      ],
       "capabilities": ["asset-catalogue"]
     },
     {
@@ -4196,7 +4212,7 @@
         "@rezics/launcher-contract/registry",
         "@rezics/launcher-contract/extension.schema.json"
       ],
-      "allowedDependencies": ["distribution-artifacts"],
+      "allowedDependencies": ["distribution-published-artifact"],
       "capabilities": ["launcher-contract"]
     },
     {
@@ -4228,7 +4244,7 @@
         "@rezics/reader/reader-state",
         "@rezics/reader/source"
       ],
-      "allowedDependencies": ["definitions", "editor"],
+      "allowedDependencies": ["definitions", "editor-reader-input"],
       "capabilities": ["book-reading"]
     },
     {
@@ -4671,6 +4687,15 @@
       "capabilities": ["editor-preferences"]
     },
     {
+      "id": "editor-reader-input",
+      "kind": "contract",
+      "owner": "web",
+      "paths": ["packages/editor/src/reader-input.ts"],
+      "publicEntries": ["@rezics/editor/reader-input"],
+      "allowedDependencies": ["document-schema"],
+      "capabilities": []
+    },
+    {
       "id": "editor",
       "kind": "UI/transport library",
       "owner": "web",
@@ -4681,9 +4706,9 @@
         "@rezics/editor/schema",
         "@rezics/editor/styles.css"
       ],
-      "allowedDependencies": ["document", "editor-preferences", "ui"],
+      "allowedDependencies": ["document", "editor-preferences", "editor-reader-input", "ui"],
       "capabilities": ["document-editing", "document-rendering"],
-      "excludes": ["packages/editor/src/preferences.ts"]
+      "excludes": ["packages/editor/src/preferences.ts", "packages/editor/src/reader-input.ts"]
     },
     {
       "id": "ui",

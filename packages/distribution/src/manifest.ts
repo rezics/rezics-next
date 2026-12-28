@@ -1,4 +1,5 @@
-import { type PublishedArtifact, groupArtifacts } from './artifacts.ts';
+import { groupArtifacts } from './artifacts.ts';
+import type { PublishedArtifact } from './published-artifact.ts';
 import {
   factValues,
   fileEvidence,
