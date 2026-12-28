@@ -2,23 +2,21 @@ import type { Conversation, ConversationSelection } from '@rezics/document/conve
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Download, FileText } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { help, row } from './common';
 import { downloadFile } from './download';
 import { archiveReader } from './import-read';
 import type { TranscriptFile } from './transcript-file';
+import { TranscriptChoices } from './transcript-choices';
 import { TranscriptFind } from './transcript-find';
 
 type Input = { conversation: Conversation; selection: ConversationSelection };
 type Preview = Input & TranscriptFile & { locale: string; file: Blob };
 
-export function TranscriptReview({ conversation, selection, disabled }: Input & { disabled: boolean }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, show] = useState(false);
+function useTranscript({ conversation, selection }: Input) {
   const [result, setResult] = useState<Preview | 'failed'>();
-  const [error, setError] = useState(false);
   const locale = getLocale();
   // Only a mounted review of these exact inputs can offer its prepared bytes.
   const preview =
@@ -30,7 +28,6 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
       ? result
       : undefined;
   useEffect(() => {
-    if (!open) return;
     const reader = archiveReader();
     reader.read(
       {
@@ -58,10 +55,27 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
       },
     );
     return reader.stop;
-  }, [open, conversation, selection, locale]);
+  }, [conversation, selection, locale]);
 
+  return result === 'failed' ? 'failed' : preview;
+}
+
+function FileReview({
+  preview,
+  back,
+  choose,
+}: {
+  preview: Preview;
+  back: () => void;
+  choose?: ((source: number) => void) | undefined;
+}) {
+  const [error, setError] = useState(false);
+  const heading = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
   function download() {
-    if (!open || !preview || disabled) return;
     try {
       downloadFile(preview.file, 'transcript.txt');
       setError(false);
@@ -69,11 +83,67 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
       setError(true);
     }
   }
+  return (
+    <div className="grid min-w-0 gap-3 wrap-anywhere">
+      <p ref={heading} tabIndex={-1} className={help + ' outline-none'}>
+        {m.conversation_import_selected({
+          count: String(preview.turns.length),
+          total: String(preview.conversation.messages.length),
+        })}{' '}
+        · UTF-8 · {preview.file.size.toLocaleString(preview.locale)} B
+      </p>
+      <p className={help}>{m.conversation_txt_help()}</p>
+      <TranscriptFind text={preview.text} turns={preview.turns} choose={choose} />
+      {error && <p role="alert">{m.conversation_import_download_failed()}</p>}
+      <div className={row}>
+        <Button type="button" className="ui-control shrink" variant="outline" onClick={back}>
+          {m.contribute_back()}
+        </Button>
+        <Button type="button" className="ui-control" onClick={download}>
+          <Download aria-hidden />
+          {m.conversation_download()} TXT
+        </Button>
+      </div>
+    </div>
+  );
+}
 
-  const summary = m.conversation_import_selected({
-    count: String(selection.messageIds.length),
-    total: String(conversation.messages.length),
-  });
+function Prepared({ conversation, selection, back, subset }: Input & { back: () => void; subset?: string[] }) {
+  const current = useMemo(() => (subset ? { ...selection, messageIds: subset } : selection), [selection, subset]);
+  const preview = useTranscript({ conversation, selection: current });
+  const [picker, pick] = useState<{ file: Preview; source: number }>();
+  if (!preview) return <p role="status">{m.candidate_loading()}</p>;
+  if (preview === 'failed')
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p role="alert">{m.conversation_import_projection_error()}</p>
+        <Button type="button" variant="outline" onClick={back}>
+          {m.contribute_back()}
+        </Button>
+      </div>
+    );
+  if (picker?.file === preview)
+    return (
+      <TranscriptChoices
+        conversation={conversation}
+        file={preview}
+        source={picker.source}
+        back={() => pick(undefined)}
+        review={(ids, edit) => <Prepared conversation={conversation} selection={selection} subset={ids} back={edit} />}
+      />
+    );
+  return (
+    <FileReview
+      preview={preview}
+      back={back}
+      choose={subset || preview.turns.length < 2 ? undefined : (source) => pick({ file: preview, source })}
+    />
+  );
+}
+
+export function TranscriptReview({ conversation, selection, disabled }: Input & { disabled: boolean }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, show] = useState(false);
   return (
     <>
       <Button
@@ -82,11 +152,7 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
         variant="outline"
         className="ui-control shrink"
         disabled={disabled}
-        onClick={() => {
-          setResult(undefined);
-          setError(false);
-          show(true);
-        }}
+        onClick={() => show(true)}
       >
         <FileText aria-hidden />
         {m.conversation_txt_review()}
@@ -94,35 +160,13 @@ export function TranscriptReview({ conversation, selection, disabled }: Input & 
       <ResponsiveDialog
         open={open}
         onOpenChange={show}
-        onOpenChangeComplete={(visible) => {
-          if (!visible) setResult(undefined);
-        }}
         finalFocus={() => trigger.current ?? false}
         title="transcript.txt"
         className="sm:max-w-2xl"
-        description={summary + (preview ? ' · UTF-8 · ' + preview.file.size.toLocaleString(locale) + ' B' : '')}
+        description={null}
         closeLabel={m.conversation_close()}
       >
-        {result === 'failed' ? (
-          <p role="alert">{m.conversation_import_projection_error()}</p>
-        ) : preview ? (
-          <div className="grid min-w-0 gap-3 wrap-anywhere">
-            <p className={help}>{m.conversation_txt_help()}</p>
-            <TranscriptFind text={preview.text} turns={preview.turns} />
-            {error && <p role="alert">{m.conversation_import_download_failed()}</p>}
-            <div className={row}>
-              <Button type="button" className="ui-control" variant="outline" onClick={() => show(false)}>
-                {m.contribute_back()}
-              </Button>
-              <Button type="button" className="ui-control" disabled={!open || disabled} onClick={download}>
-                <Download aria-hidden />
-                {m.conversation_download()} TXT
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <p role="status">{m.candidate_loading()}</p>
-        )}
+        {open && !disabled && <Prepared conversation={conversation} selection={selection} back={() => show(false)} />}
       </ResponsiveDialog>
     </>
   );
