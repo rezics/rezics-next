@@ -114,10 +114,10 @@ export function publicBookInputs(ids: readonly string[], positions: readonly str
               SELECT kind,property,operation FROM semantic.fact
               WHERE route=k.route AND subject_id=k.id
               ORDER BY slot_id,log_seq LIMIT 65
-            ) facts WHERE kind='statement' AND (property NOT IN ('schema:keywords','schema:wordCount') OR operation<>'assert')
-          )
-          AND NOT EXISTS (
-            SELECT FROM semantic.fact WHERE route=k.route AND subject_id=k.id ORDER BY slot_id,log_seq OFFSET 64 LIMIT 1
+            ) facts
+            HAVING count(*)>64 OR count(*) FILTER (
+              WHERE kind='statement' AND (property NOT IN ('schema:keywords','schema:wordCount') OR operation<>'assert')
+            )>0
           )
         ))
     )

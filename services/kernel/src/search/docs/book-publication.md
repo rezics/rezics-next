@@ -354,3 +354,9 @@ This bound excludes the native Realm installation census on a cold or changed
 connection and the ordinary fallback. Measure the actual statement cost and cold
 share separately. [Mounted publication and withdrawal](../../../test/search/book-word-filter-http.test.ts)
 · [Long intervals and history loss](../../../test/search/discovery-book-withdrawal-scope.test.ts)
+
+Each [input observation](../../semantic/search-public-book-inputs.ts) checks all original
+Books, including those already consumed. For a passing window of `h` Books, one ordered
+fact range per Book replaces two. Count every row in the prefix toward the 64-row
+limit and reject unsupported statements within it. A 65th row of any kind rules out
+reuse. An early unsupported statement can now cost the full 65-row prefix.
