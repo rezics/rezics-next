@@ -83,17 +83,17 @@ export function StudyWindowPicker({ section, status, start, limit, move, cancel,
                 </Button>
               </div>
               <form
-                className="flex flex-wrap items-end gap-2"
+                className="flex items-center gap-2"
                 onSubmit={(event) => {
                   event.preventDefault();
                   const position = Number(new FormData(event.currentTarget).get('position'));
                   if (Number.isSafeInteger(position) && position > 0 && position <= section.total) jump(position - 1);
                 }}
               >
-                <label className="flex flex-wrap items-center gap-2">
+                <label className="flex min-w-0 items-center gap-2">
                   {m.study_window_position({ total: section.total })}
                   <Input
-                    className="w-28 bg-background"
+                    className="w-24 shrink-0 bg-background"
                     type="number"
                     name="position"
                     required
@@ -160,18 +160,20 @@ export function StudyWindowPicker({ section, status, start, limit, move, cancel,
             />
           </label>
           {!phrase && <p className="text-muted-foreground">{m.study_window_hint()}</p>}
-          <div className="flex flex-wrap items-center gap-2">
-            <span role="status" className="tabular-nums">
+          <div className="flex items-center gap-2">
+            <span role="status" className="min-w-0 tabular-nums">
               {phrase &&
                 (selected ? (
-                  <>{m.study_window_match({ index: index + 1, total: matches.length })} · </>
+                  <span className="block font-medium">
+                    {m.study_window_match({ index: index + 1, total: matches.length })}
+                  </span>
                 ) : (
                   m.search_no_results()
                 ))}
               {selected && m.study_window_range({ start: from + 1, end: to })}
             </span>
             {matches.length > 1 && (
-              <>
+              <div className="flex shrink-0 gap-1">
                 <Button
                   variant="outline"
                   aria-label={m.study_window_prev()}
@@ -188,7 +190,7 @@ export function StudyWindowPicker({ section, status, start, limit, move, cancel,
                 >
                   <ChevronRightIcon aria-hidden />
                 </Button>
-              </>
+              </div>
             )}
           </div>
           <Button disabled={!selected} className={control} onClick={() => choose(from, to)}>
