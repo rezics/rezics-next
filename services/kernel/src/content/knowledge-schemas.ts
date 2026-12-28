@@ -60,6 +60,22 @@ export function KnowledgeDocumentReviseSchema() {
     t.Object({ ...documentInput(), expectedHeadRevisionId: UUID }, { additionalProperties: false }),
   );
 }
+export function KnowledgeOwnerReviseSchema() {
+  return memoizedValue(KnowledgeOwnerReviseSchema, () =>
+    t.Object(
+      {
+        ...KnowledgeDocumentReviseSchema().properties,
+        unsharedDestination: t.Optional(
+          t.Object(
+            { notebookId: UUID, placementId: UUID, structureRevisionId: UUID, metadataRevisionId: UUID },
+            { additionalProperties: false },
+          ),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+  );
+}
 const publicationPreconditions = {
   expectedHeadRevisionId: UUID,
   expectedPublicationId: t.Union([UUID, t.Null()]),
