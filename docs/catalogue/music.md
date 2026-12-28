@@ -102,6 +102,31 @@ match, the displayed reading and an unchanged tab selection. A hidden, ambiguous
 changed or unavailable result leaves the selection alone. A new statement needs
 its own choice. No search by time or title and no automatic page walk.
 
+### Export a reader cue sheet
+
+Open **Cue sheet** and choose **Preview text**. The file follows the selection
+order, including repeated works and uses. Read each time with its cut.
+Each repeated recording refers back to its first included cue.
+A changed credit needs **Use current credit** to include its details. A changed
+or missing credit otherwise keeps its number with a gap. At least one credit
+must be available. **Back to credits** returns to the sources and saved locations.
+
+**Check and download .txt** rechecks the same saved windows once more, within
+the [same limits](#lookup-cost). A change to the selection or preview stops
+the transfer. Inspect the current sheet and preview it again. If another view
+changed the tab selection, **Reload cue sheet** reads the saved order and
+checks those credits again. Closing the sheet cancels a pending check.
+The browser handles the download.
+
+The [text formatter](../../apps/web/src/features/catalogue/music-sheet-text.ts)
+includes work and music labels and kinds, listed times, scene and version,
+position, use and credited name when supplied. Citation groups keep names,
+pages and public web hostnames. Other citation details are marked as omitted.
+The file contains no catalogue navigation state. It is a reader selection
+with no inferred duration, rights information or media. The UTF-8 preview and
+download share a 64 KiB limit. A larger selection needs fewer cues.
+[Why the review can stop a download](../research/product-visits/cuepaper.md)
+
 ## Imported albums and their editions
 
 Use the [imported profile rules](imports.md#imported-music-and-screen-profiles) to distinguish
