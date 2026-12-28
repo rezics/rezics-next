@@ -3,6 +3,8 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { useEffect, useRef, useState } from 'react';
+import { readLibrary } from './store';
+import { accountReferences } from './account-library';
 import { Dialog } from './common';
 import {
   checkReferences,
@@ -29,12 +31,14 @@ export function ReferenceLabel({ link }: { link: Reference }) {
 
 export function AddReferences({
   spaceId,
+  portable,
   links,
   available,
   add,
   close,
 }: {
   spaceId: string;
+  portable?: boolean;
   links: Map<string, Reference>;
   available: Reference[];
   add: (ids: string[]) => void;
@@ -63,11 +67,21 @@ export function AddReferences({
       disabled={!picked.size || stale}
       close={close}
       save={async () => {
-        await checkReferences(spaceId, choices);
+        if (portable) {
+          const workspace = await readLibrary();
+          if (workspace.current !== spaceId) throw new Error('Return to the original workspace to add references.');
+          const current = accountReferences(
+            [],
+            workspace.spaces.find((item) => item.id === spaceId),
+          );
+          if (choices.some((link) => !current.has(link.id)))
+            throw new Error('A saved link changed. Review the choices again.');
+        } else await checkReferences(spaceId, choices);
         add([...picked.keys()]);
       }}
       formClassName="flex max-h-[calc(85dvh-7.5rem)] flex-col gap-3 md:max-h-[calc(100dvh-10rem)] [&>*:not(.source-links)]:shrink-0"
     >
+      {portable && <p>Choose only public sites. Their names and addresses will be saved with this account note.</p>}
       {!reviewing && (
         <Input
           ref={input}
@@ -75,7 +89,7 @@ export function AddReferences({
           autoComplete="off"
           spellCheck={false}
           aria-label="Find saved links"
-          placeholder="Name, folder or destination"
+          placeholder={portable ? 'Name or destination' : 'Name, folder or destination'}
           value={query}
           onChange={(event) => search(event.target.value)}
           onKeyDown={(event) => {

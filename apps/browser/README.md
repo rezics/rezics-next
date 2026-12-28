@@ -6,7 +6,7 @@
 The new tab page, side panel and resource tabs use the same [shared UI](../../packages/ui/README.md)
 as the other REZICS tools. Web and Browser use the same [header, search placement and navigation
 styles](../../packages/ui/src/components/platform-bar.tsx). Supply local actions in those slots.
-Keep Web routes, account cookies and server dependencies out of the component. Use the shared menu,
+Use the shared account companion for identity and sync. Keep cookies and server code out of feature components. Use the shared menu,
 responsive dialog, form controls and lists for new actions. Limit local styles to layout and content
 such as the file viewer, excerpts and terminal.
 
@@ -50,6 +50,28 @@ for each touch action without extending it over a neighbor.
 At the first and last page of the tab picker, disabling the button that just moved the page
 can send keyboard focus to the document. Follow [Local Editor](../local-editor/src/passage-navigation.tsx)
 and keep the disabled button focusable. Repeating Enter should leave both the range and selection intact.
+
+## Account notes and site sets
+
+[WorkspaceAccount](src/workspace/WorkspaceAccount.tsx) binds the shared companion to
+`workspace-library`. A verified subject owns its own [library](src/workspace/account-library.ts).
+An account note opens at `#research=<uuid>`. It never resolves through local `#note` IDs.
+An unfinished edit stays with its original account in memory. Local notes and imports
+enter the account only through [reviewed copy](src/workspace/CopyAccountNote.tsx).
+
+[Vivaldi Notes](https://help.vivaldi.com/desktop/panels/notes/) keeps a source with selected text.
+[Vivaldi Sync](https://help.vivaldi.com/desktop/tools/sync/) can merge local data on sign-in.
+A shared research profile could have a second reader’s files beside two equally named tide tables.
+Show both exact public addresses, start with neither checked and keep device resources local.
+Account site sets use the same eligibility rules. Restoring a set explicitly creates a local
+layout and pins. The usual opening review still controls which sites see the profile’s sign-ins.
+
+[Joplin’s conflict guide](https://joplinapp.org/help/apps/conflict/) and its
+[3.3.13 synchronizer](https://github.com/laurent22/joplin/blob/v3.3.13/packages/lib/Synchronizer.ts#L663-L673)
+distinguish concurrent edits from an ordinary upload. A newer date alone cannot decide
+between two corrected counts. Compare the exact serialized revision before saving or deleting.
+Use the editor’s text and reference review for an unfinished draft. For conflicting saved
+copies, the account dialog shows both complete versions, including source order or deletion.
 
 ## Saving a research layout
 
@@ -155,7 +177,7 @@ See the [research comparison](../../docs/research/product-visits/tabsresume.md).
 
 ### Distinguish note references
 
-Use [noteReferences](src/workspace/note-references.ts) for the note's workspace before filtering,
+For local notes, use [noteReferences](src/workspace/note-references.ts) for the note's workspace before filtering,
 including when a different workspace is active. The map reuses the saved folder trail and the
 public link description. The [picker and attached rows](src/workspace/NoteReferences.tsx) share
 that label with the open and detach commands. Only records with identical displayed facts need
@@ -170,13 +192,13 @@ alone. See [Collect references](../../browser/docs/notes.md#collect-references) 
 ### Resume a new note
 
 Keep [new note drafts](src/workspace/NewNote.tsx) above the keyed workspace view. The mounted
-document owns at most one unsaved title and body per workspace ID. Expose only the current
+document owns one local draft per workspace and one private draft per linked account. Expose only the current
 entry, drop it when the workspace disappears and leave it out of storage and tab addresses.
 
-On explicit creation, [saveNote](src/workspace/note-library.ts) checks the originating view's
+On local creation, [saveNote](src/workspace/note-library.ts) checks the originating view's
 abort signal and the current workspace under the library lock. A failed write keeps the draft.
 A failed tab opening leaves the saved note in the list. Existing [note tabs](src/workspace/NoteTab.tsx)
-stay with their original workspace and check the revision before updating. See
+check the original owner and revision before updating. See
 [Resume a new note](../../browser/docs/notes.md#resume-a-new-note) and the
 [comparison with version recovery](../../docs/research/product-visits/localdraft.md).
 

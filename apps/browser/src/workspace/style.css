@@ -4,6 +4,7 @@
 @source "./";
 @source "../remote";
 @source "../../../../packages/ui/src/**/*.{ts,tsx}";
+@source "../../../../packages/account-sync/src/**/*.{ts,tsx}";
 @source "../../../../packages/updater/src/check.tsx";
 
 @source not "../../dist";
