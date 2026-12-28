@@ -1294,11 +1294,15 @@ function validateNativeReceipt(value: unknown): RemotePhysicalRunReceipt | null 
       'native receipt',
     );
     if (receipt.lifetimeFailure !== null) {
-      const failure = closedObject(
+      const failure = closedObjectWithOptional(
         receipt.lifetimeFailure,
         ['schema', 'status', 'phase', 'host', 'run', 'limitMs', 'elapsedMs', 'command'],
+        ['pressure'],
         'native lifetime failure',
       );
+      if (failure.phase === 'host-pressure') {
+        closedObject(failure.pressure, ['memoryFull', 'ioFull', 'sustainedMs'], 'native host pressure');
+      } else if (Object.hasOwn(failure, 'pressure')) return null;
       boundedText(failure.command, 'native lifetime command', 256);
     }
     if (receipt.resources !== null) {
