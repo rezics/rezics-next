@@ -10,7 +10,7 @@ import type { AccessCheck, Actor, AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
-import subjectExists from '../semantic/subject-exists.sql';
+import { querySubjectMarker, readSubjectMarker } from '../semantic/subject-marker.ts';
 import { tupleRoute } from './imported-contract.ts';
 import { readFences } from './source-fences.ts';
 import { mediaParentChain, mediaParentSnapshot, type MediaParent } from './media-parent.ts';
@@ -422,13 +422,10 @@ async function authorizeDownload(
                 if (
                   !(await reads.subject(async (bounded) => {
                     const input = { route: r, subject_id: initial.container_id };
-                    if (!bounded) return subjectExists.run(client, input);
+                    if (!bounded) return readSubjectMarker(client, input);
                     // Dispatch only the existing exact native statement: the SQL
                     // convenience wrapper may perform catalogue freshness reads.
-                    const result = await client.query<{ found: number }>(
-                      subjectExists.sql,
-                      subjectExists.params.map((name) => input[name as keyof typeof input]),
-                    );
+                    const result = await querySubjectMarker(client, input);
                     return result.rows[0] ?? null;
                   }))
                 )

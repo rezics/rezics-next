@@ -32,8 +32,8 @@ import { readPartition } from '../partition/partition.ts';
 import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import readContext from '../semantic/read-context.sql';
-import subjectExists from '../semantic/subject-exists.sql';
+import { readActiveContext } from '../semantic/active-context-read.ts';
+import { readSubjectMarker } from '../semantic/subject-marker.ts';
 import { tupleRoute } from './imported-contract.ts';
 import { readFences, type SourceFenceTuple } from './source-fences.ts';
 import reserve from './reserve-import-media.sql';
@@ -93,7 +93,7 @@ export class MediaImportConflictError extends Error {
 
 async function validatePlatform(client: AccessClient): Promise<boolean> {
   if (!(await readPartition(client, partitionOf(platform.route)))) return false;
-  const row = await readContext.run(client, { route: platform.route, context_id: platform.id });
+  const row = await readActiveContext(client, { route: platform.route, context_id: platform.id });
   return row?.kind === 'global';
 }
 
@@ -247,7 +247,7 @@ export async function importMediaFromUrl(
       await base.authorize(tx, attempt, proof.creationProof);
       // Placement is an actual resolved subject, checked in its own partition
       // before any receipt can be disclosed. It confers no creation authority.
-      if (!(await subjectExists.run(tx, { route, subject_id: body.containerId }))) throw new GrantDeniedError();
+      if (!(await readSubjectMarker(tx, { route, subject_id: body.containerId }))) throw new GrantDeniedError();
       proofs.set(evidence as object, { ...proof, tx });
       return 'execute';
     },
