@@ -36,7 +36,9 @@ export function downloadChoices(chapters: DownloadedChapter[], locale: Locale, c
   const choices = rows.map((row) => {
     const pins: string[] = [];
     const versions = releases.get(row.release);
-    if (versions) pins.push(m.book_reader_offline_version({ id: shortenIdentifier(row.release, versions) }, options));
+    const version = versions
+      ? m.book_reader_offline_version({ id: shortenIdentifier(row.release, versions) }, options)
+      : undefined;
     // Eliminate a peer as soon as a displayed fact distinguishes it. The exact href stays untouched.
     let peers = rows.filter(
       (other) => other !== row && other.release === row.release && titles.get(row.href)?.includes(other.href),
@@ -58,7 +60,7 @@ export function downloadChoices(chapters: DownloadedChapter[], locale: Locale, c
     );
     distinguish('bodyRevision', (item) => item.selection.body.revisionId);
     distinguish('bodySha256', (item) => item.selection.body.sha256);
-    return { ...row, pins };
+    return { ...row, version, pins };
   });
   return choices.sort((a, b) => Number(b.current) - Number(a.current) || Number(b.related) - Number(a.related));
 }

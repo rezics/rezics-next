@@ -48,3 +48,17 @@ The Android app shares its downloaded chapters across readers of that site on th
 device. Each reader can keep a separate position. Removing a chapter clears **all**
 device positions for that copy. After reconnecting, review any difference between
 your device position and your [Library position](../personal/progress.md) before saving.
+
+## Switch chapters offline
+
+Open **Downloaded chapters** above the chapter. **Reading now** marks your
+open copy. Check the language and version before choosing another chapter.
+Two chapters with the same name can have different references. Reconnect
+for the full table of contents and reading order.
+
+If the reader still knows your signed-in account, **Save position** keeps
+your place on this device. Reopen that exact chapter and choose **Go to
+saved place** to return to the paragraph. **Replace saved place** moves
+the saved position to where you are reading. Opening a translation leaves
+the original place alone. Starting the app offline without a confirmed
+account gives access to downloaded text only.

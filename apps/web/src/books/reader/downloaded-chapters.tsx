@@ -115,6 +115,7 @@ export function DownloadedBookChapters({
 
   const choices = observation?.state === 'ready' ? downloadChoices(observation.chapters, locale, currentHref) : [];
   const grouped = choices.some((choice) => choice.related) && choices.some((choice) => !choice.related);
+  const groupVersion = grouped && choices.find((choice) => choice.related && choice.version)?.version;
   const inventory = (
     <div aria-busy={!observation || removing !== undefined} className="grid min-w-0 gap-2 pb-3">
       {!observation ? (
@@ -136,6 +137,7 @@ export function DownloadedBookChapters({
                         {chapter.related
                           ? m.book_reader_offline_same({}, options)
                           : m.book_reader_offline_other({}, options)}
+                        {chapter.related && groupVersion && <bdi className="ms-2">{groupVersion}</bdi>}
                       </h3>
                     )}
                     <a
@@ -167,6 +169,11 @@ export function DownloadedBookChapters({
                       <span className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
                         <bdi>{chapter.publicationTitle}</bdi>
                         <bdi>{chapter.language}</bdi>
+                        {chapter.version && (
+                          <bdi className={chapter.related && groupVersion ? 'sr-only' : undefined}>
+                            {chapter.version}
+                          </bdi>
+                        )}
                         {chapter.pins.map((pin) => (
                           <bdi key={pin}>{pin}</bdi>
                         ))}
