@@ -41,6 +41,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'content.knowledge.table.revise': 2012,
   'content.knowledge.table.rename': 2013,
   'content.knowledge.table.delete': 2014,
+  'content.knowledge.memo.replace_views': 2015,
   'context.create': 3000,
   'context:delete': 3001,
   'context:restore': 3002,

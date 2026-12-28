@@ -87,6 +87,7 @@ export function CONTENT_EVENTS() {
         'com.rezics.content.edition.unpublished.v1': editionEvent,
         'com.rezics.content.knowledge.memo.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.knowledge.table.changed.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.content.knowledge.memo-views.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.content.knowledge.lifecycle.changed.v1': Type.Object(
           {
             documentId: UUID,

@@ -106,6 +106,12 @@ export function registerKnowledgeMemoHistoryConsumers(history: HistoryRegistry):
     'com.rezics.content.knowledge.memo.changed.v1',
     'knowledge-memo-owner-association-unavailable',
   );
+  registerOwnerOnlyChange(
+    history,
+    ['content.knowledge.memo.replace_views'],
+    'com.rezics.content.knowledge.memo-views.changed.v1',
+    'knowledge-memo-views-owner-association-unavailable',
+  );
 }
 
 export function registerKnowledgeTableHistoryConsumers(history: HistoryRegistry): void {
