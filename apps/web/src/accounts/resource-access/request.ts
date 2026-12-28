@@ -1,10 +1,7 @@
-import { accountReadTimeout, readWithin } from '../management/read-deadline';
-import type { AccessState, Identity, WriteResult } from './data';
+import { ACCESS_WAIT_MS } from './read';
+import { readWithin } from '../management/read-deadline';
+import type { AccessState, Identity, WriteResult } from './model';
 import type { TransferResult } from './owner-transfer';
-
-export const ACCESS_WAIT_MS = accountReadTimeout;
-export const reviewWithin = <T>(read: (signal: AbortSignal) => Promise<T>, caller?: AbortSignal) =>
-  readWithin(read, caller, ACCESS_WAIT_MS);
 
 // BFF envelopes include every sequential native phase plus delivery overhead.
 export async function reviewRequest(read: (signal: AbortSignal) => Promise<AccessState>, caller?: AbortSignal) {

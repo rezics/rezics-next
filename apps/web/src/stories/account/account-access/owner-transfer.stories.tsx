@@ -4,7 +4,8 @@ import { findGrantAction } from './grant-action';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { ResourceAccessPage } from '../../../accounts/resource-access/page';
 import { transferOwner, realmOwnerRole } from '../../../accounts/resource-access/owner-transfer.ts';
-import type { AccessSnapshot, AccessState, AccessIO } from '../../../accounts/resource-access/data';
+import type { AccessSnapshot, AccessState } from '../../../accounts/resource-access/model';
+import type { AccessIO } from '../../../accounts/resource-access/data';
 import { m } from '../../../paraglide/messages.js';
 import { snapshot, managerId, readerId } from './fixtures';
 

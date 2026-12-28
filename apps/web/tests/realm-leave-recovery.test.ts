@@ -6,7 +6,7 @@ import { RealmLeaveRecovery } from '../src/community/realm-leave-recovery.tsx';
 import { classifyRealmLeaveFailure, realmLeaveReadResolves } from '../src/community/realm-leave-recovery';
 import { refreshRealmMembership } from '../src/community/realm-membership-queries';
 import { loadRealmMembership, requestRealmMembership } from '../src/community/realm-page-model';
-import { loadAccess } from '../src/accounts/resource-access/data';
+import { loadAccess } from '../src/accounts/resource-access/read';
 import { readRealmClaim } from '../src/community/realm-claim-native';
 import { communityCurrentClaim, withCommunityCurrentClaim } from '../src/stories/realms/claims/community-current-claim';
 import { m } from '../src/paraglide/messages.js';

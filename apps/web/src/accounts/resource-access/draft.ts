@@ -1,4 +1,4 @@
-import type { AccessSnapshot, Grant } from './data';
+import type { AccessSnapshot, Grant } from './model';
 
 export type GrantDraft = {
   kind: 'role' | 'direct';

@@ -3,6 +3,7 @@ import type { CommandEvent, CommandTransaction } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import type { IdentityRepairPage } from './identity-work-frame.ts';
+import { IDENTITY_RATING_VOTE_EVENT } from './events.ts';
 import { identityRoute } from './identity-work-frame.ts';
 import { RatingIdentityVotePending, type RatingIdentityMapping } from './segment-identity-guard.ts';
 import { populationsForVoteKey } from './voter-realms.ts';
@@ -39,7 +40,7 @@ export async function applyRatingIdentityPage(
   };
   const emit = (vote: Row, target: string, units: number | null, revision: number) => {
     events.push({
-      type: 'com.rezics.rating.vote.changed.v1',
+      type: IDENTITY_RATING_VOTE_EVENT,
       subject: page.voterId,
       data: {
         voterId: page.voterId,

@@ -24,6 +24,7 @@ import {
   type Config,
   type Head,
 } from './policy.ts';
+import { ATLAS_CHANGED } from './events.ts';
 import { getHead, home, selectRevision } from './reads.ts';
 import create from './create.sql';
 import append from './append.sql';
@@ -104,7 +105,7 @@ async function prepareRelease(
 }
 
 function changed(id: string) {
-  return { type: 'com.rezics.atlas.changed.v1', subject: id, data: { atlasId: id } };
+  return { type: ATLAS_CHANGED, subject: id, data: { atlasId: id } };
 }
 
 export async function writeAtlas(

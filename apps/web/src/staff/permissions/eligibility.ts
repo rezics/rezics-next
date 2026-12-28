@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { loadAccess, routedId } from '../../accounts/resource-access/data';
+import { loadAccess } from '../../accounts/resource-access/read';
+import { routedId } from '../../accounts/reference';
 
 /** A local manager's resource grant cannot admit the platform staff roster. */
 export async function readPermissionsDuty(client: KernelClient, authorization: string, signal: AbortSignal) {

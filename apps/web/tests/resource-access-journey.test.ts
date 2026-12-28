@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { interval, loadAccess, parseChange, writeAccess, type Change } from '../src/accounts/resource-access/data';
+import { interval, parseChange, writeAccess } from '../src/accounts/resource-access/data';
+import { loadAccess } from '../src/accounts/resource-access/read';
+import type { Change } from '../src/accounts/resource-access/model';
 import { AccessRecovery } from '../src/accounts/resource-access/recovery';
 import { snapshot, resourceId, readerId } from '../src/stories/account/account-access/fixtures';
 

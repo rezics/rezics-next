@@ -1,4 +1,5 @@
-import type { DocumentBodyProps } from '@rezics/editor/reader';
+import type { DocumentReadingInput } from '@rezics/editor/reader-input';
+import type { ReactNode } from 'react';
 import {
   bookLanguagePreferenceWithinBounds,
   sameBookLanguagePreference,
@@ -57,7 +58,7 @@ export type BookNavigation =
   | Readonly<{ state: 'end' | 'unavailable' }>;
 
 /** The original document renderer owns spoilers, references and admitted media rendering. */
-export type BookDocument = Pick<DocumentBodyProps, 'document' | 'mentions' | 'renderImage'>;
+export type BookDocument = DocumentReadingInput<ReactNode>;
 type PageBase = Readonly<{
   publicationTitle: string;
   /** Current context is separately observed; it cannot rewrite the frozen publication selection. */

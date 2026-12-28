@@ -16,6 +16,7 @@ import { jsonObjectParameter } from '../database/json.ts';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import type { AccessClient, AccountActor } from '../request/access.ts';
 import { newId, partitionOf } from '../route/route.ts';
+import { TEMPLATE_CHANGED, TEMPLATE_PARTICIPATED } from './events.ts';
 import { getHead, getRevision, home, readTemplate } from './reads.ts';
 import {
   accessFor,
@@ -97,7 +98,7 @@ export function forkAllowed(visibility: TemplateVisibility, home: string | null,
   return visibility === 'public' || home === target;
 }
 const event = (id: string, personal = false) => ({
-  type: personal ? 'com.rezics.template.participated.v1' : 'com.rezics.template.changed.v1',
+  type: personal ? TEMPLATE_PARTICIPATED : TEMPLATE_CHANGED,
   subject: id,
   data: { templateId: id },
 });

@@ -2,7 +2,7 @@ import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
-import type { AccessState, Change, Identity } from '../src/accounts/resource-access/data';
+import type { AccessState, Change, Identity } from '../src/accounts/resource-access/model';
 import { snapshot } from '../src/stories/account/account-access/fixtures';
 
 const { Window } = await import('happy-dom');

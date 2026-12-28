@@ -3,8 +3,6 @@ import { isMentionHandle } from '../kernel/mention-handles';
 import { readWithin } from './management/read-deadline';
 import { routedId } from './reference';
 
-export { routedId };
-
 export function accountSelector(input: string): { ids: string } | { handle: string } | null {
   const value = input.trim().toLowerCase();
   const handle = value.replace(/^@/, '');

@@ -1,6 +1,7 @@
 import { reviewRequest, grantRequest, transferRequest } from './request';
 import { parseOwnerTransfer, type OwnerTransfer } from './owner-transfer.ts';
-import type { AccessIO, AccessState, Change, WriteResult } from './data';
+import type { AccessIO } from './data';
+import type { AccessState, Change, WriteResult } from './model';
 import { AccessWindowNavigation, type StagedWindowRead } from './window-navigation';
 
 export type EditorState = {

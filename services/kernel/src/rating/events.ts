@@ -13,6 +13,7 @@ function units() {
   );
 }
 
+export const IDENTITY_RATING_VOTE_EVENT = 'com.rezics.rating.vote.changed.v1';
 export const POPULATION_TOTAL_DELIVERY = 'com.rezics.rating.population-total.delivery.v1';
 export const CLASSIFICATION_BALLOT_CHANGED = 'com.rezics.rating.classification-ballot.changed.v1';
 export const CLASSIFICATION_BALLOT_CLEANUP = 'com.rezics.rating.classification-ballot.cleanup.v1';
@@ -188,7 +189,7 @@ export function RATING_EVENTS() {
           },
           { additionalProperties: false },
         ),
-        'com.rezics.rating.vote.changed.v1': Type.Object(
+        [IDENTITY_RATING_VOTE_EVENT]: Type.Object(
           {
             voterId: Type.String({ pattern: UUID }),
             questionId: Type.String({ pattern: UUID }),
@@ -331,9 +332,3 @@ export function RATING_EVENTS() {
       }) as const,
   );
 }
-
-export {
-  IDENTITY_RATING_VOTE_EVENT,
-  produceIdentityRatingVoteChange,
-  type IdentityRatingVoteChange,
-} from './vote-event.ts';

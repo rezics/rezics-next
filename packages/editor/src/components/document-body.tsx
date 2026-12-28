@@ -15,6 +15,7 @@ import {
   type CSSProperties,
 } from 'react';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
+import type { DocumentReadingInput } from '../reader-input.ts';
 import { DocumentSpoiler } from './document-spoiler.tsx';
 import {
   documentExtensionOccurrence,
@@ -32,7 +33,6 @@ import {
   documentImageOccurrence,
   documentMediaOccurrence,
   imageOccurrenceKey,
-  type DocumentImageRenderer,
   type DocumentMediaRenderer,
 } from './document-media.tsx';
 
@@ -106,8 +106,6 @@ export type DocumentBodyLabels = {
   readonly mediaUnavailable?: string;
   readonly revealImage?: string;
 };
-
-export type DocumentMentions = Readonly<Record<string, { handle: string }>>;
 
 type DocumentRenderValue = {
   labels: DocumentBodyLabels;
@@ -296,13 +294,11 @@ type FootnoteNavigation = {
   returnLabel: string;
 };
 
-export type DocumentBodyProps = {
-  document: DocumentSnapshot;
+export type DocumentBodyProps = DocumentReadingInput<ReactNode> & {
   className?: string;
   labels?: Partial<DocumentBodyLabels>;
   /** Offer a hide button after revealed inline spoilers, including those in footnotes. */
   allowRehide?: boolean;
-  mentions?: DocumentMentions;
   locale?: string;
   /** Existing admitted node identity, independent of render attempts or heading text. */
   headingAttributes?: (nodeId: string) => DocumentHeadingAttributes | undefined;
@@ -316,8 +312,6 @@ export type DocumentBodyProps = {
   visitKey?: string;
   /** Optional local movement within one currently admitted reading. */
   footnoteNavigation?: FootnoteNavigation;
-  /** A reader without current native derivative summaries must render explicit unavailability, never guess a URL. */
-  renderImage?: DocumentImageRenderer;
   renderMedia?: DocumentMediaRenderer;
   renderExtension?: DocumentExtensionRenderer;
   /** Inline reader controls after the text of an identified paragraph or heading. */

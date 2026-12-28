@@ -5,8 +5,8 @@ import {
   downloadVerifiedBytes,
   githubReleaseUrl,
   isGitHubRepository,
-  type PublishedArtifact,
 } from './artifacts.ts';
+import type { PublishedArtifact } from './published-artifact.ts';
 import { readPrivateGitHubRelease, type PrivateGitHubAccess, type PrivateTransport } from './github.ts';
 
 export { readPrivateGitHubRelease, type PrivateGitHubAccess, type PrivateTransport };

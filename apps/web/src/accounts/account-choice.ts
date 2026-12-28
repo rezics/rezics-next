@@ -2,7 +2,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient, type SessionEnv } from '../kernel/client';
-import { accountSelector, resolveAccount, routedId } from './identity-lookup';
+import { accountSelector, resolveAccount } from './identity-lookup';
+import { routedId } from './reference';
 import { boundViewer } from './profile-editor/request';
 import type { AccountIdentity as AccountChoice } from './reference';
 

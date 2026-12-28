@@ -4,7 +4,7 @@ import { ArrowLeft, KeyRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
-import type { AccessSnapshot } from './data';
+import type { AccessSnapshot } from './model';
 import { PermissionExpansion } from './grant-review';
 import { identityName, IdentityDetails, ResourceIdentity } from './identity';
 import { accessDestination } from './return';
