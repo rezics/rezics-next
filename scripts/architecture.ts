@@ -1586,13 +1586,13 @@ function architectureEnvironmentPaths(manifest: ArchitectureManifest): Set<strin
   return paths;
 }
 
-function changedArchitectureGraph(
+function auditArchitectureBase(
   root: string,
   base: string,
   currentManifest: ArchitectureManifest,
   currentGraph: ArchitectureGraph,
   changedPaths: readonly string[],
-): { manifest: ArchitectureManifest; baseline: BoundaryBaseline; graph: ArchitectureGraph } {
+): { baseline: BoundaryBaseline; result: AuditResult } {
   const baseManifestText = gitBaseText(root, base, MANIFEST_PATH);
   const baseBaselineText = gitBaseText(root, base, BASELINE_PATH);
   if (!baseManifestText || !baseBaselineText)
@@ -1612,10 +1612,13 @@ function changedArchitectureGraph(
   const baseHashes: Record<string, string> = {};
   const parseErrors: string[] = [];
   const changedSet = new Set(changedPaths);
+  const baseOverrides = new Map<string, string | null>();
 
   for (const file of baseFiles) {
-    const source = changedSet.has(file) || !currentFiles.has(file) ? gitBaseText(root, base, file) : undefined;
-    if (source !== undefined) {
+    if (changedSet.has(file) || !currentFiles.has(file)) {
+      const source = gitBaseText(root, base, file);
+      if (source === undefined) throw new Error(`Cannot read captured architecture source: ${base}:${file}`);
+      baseOverrides.set(resolve(root, file), source);
       baseHashes[file] = sha256(source);
       const parsed = collectImports(source, file);
       parseErrors.push(...parsed.errors);
@@ -1627,7 +1630,8 @@ function changedArchitectureGraph(
     }
   }
 
-  const baseOverrides = new Map<string, string | null>();
+  // Both resolution and the public-entry audit must see the captured exports. An unchanged
+  // caller can start importing a private file when only package.json changes.
   for (const path of environmentPaths) baseOverrides.set(resolve(root, path), gitBaseText(root, base, path) ?? null);
   fileOverrides.clear();
   for (const [path, value] of baseOverrides) fileOverrides.set(path, value);
@@ -1651,18 +1655,15 @@ function changedArchitectureGraph(
         }));
       }
     }
-    return {
-      manifest,
-      baseline,
-      graph: {
-        version: 1,
-        manifestHash: sha256(canonical(manifest)),
-        environmentHash: environmentHash(root, manifest),
-        hashes: baseHashes,
-        imports,
-        parseErrors,
-      },
+    const graph: ArchitectureGraph = {
+      version: 1,
+      manifestHash: sha256(canonical(manifest)),
+      environmentHash: environmentHash(root, manifest),
+      hashes: baseHashes,
+      imports,
+      parseErrors,
     };
+    return { baseline, result: auditArchitecture(root, manifest, baseline, graph) };
   } finally {
     fileOverrides.clear();
     pathMappingsCache.clear();
@@ -1753,20 +1754,9 @@ function architectureDeltaErrors(
   currentResult: AuditResult,
 ): AuditResult {
   const changedPaths = changedPathsFromBase(root, base);
-  const previous = changedArchitectureGraph(root, base, manifest, currentGraph, changedPaths);
-  // Source reads of the base graph must see base text, including files moved or deleted by the candidate.
-  for (const path of changedPaths) {
-    if (!CODE_EXTENSIONS.has(extname(path))) continue;
-    fileOverrides.set(resolve(root, path), gitBaseText(root, base, path) ?? null);
-  }
-  let previousResult: AuditResult;
-  try {
-    previousResult = auditArchitecture(root, previous.manifest, previous.baseline, previous.graph);
-  } finally {
-    fileOverrides.clear();
-  }
+  const previous = auditArchitectureBase(root, base, manifest, currentGraph, changedPaths);
   const previousCounts = new Map<string, number>();
-  for (const error of previousResult.errors) {
+  for (const error of previous.result.errors) {
     const identity = architectureErrorIdentity(error);
     previousCounts.set(identity, (previousCounts.get(identity) ?? 0) + 1);
   }
@@ -1777,7 +1767,7 @@ function architectureDeltaErrors(
     if (count) previousCounts.set(identity, count - 1);
     else errors.push(error);
   }
-  errors.push(...baselineRegressions(previous.baseline, baseline, previousResult, currentResult));
+  errors.push(...baselineRegressions(previous.baseline, baseline, previous.result, currentResult));
   return { ...currentResult, errors: [...new Set(errors)].sort() };
 }
 
