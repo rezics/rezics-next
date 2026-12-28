@@ -19,7 +19,7 @@ declare module '@tanstack/react-router' {
 /** A display hint for one exact reference. Navigation never carries the rest of a private page. */
 export const EconomyPreviewContext = createContext<EconomyPreview | undefined>(undefined);
 
-type VisiblePage = 'inventory' | 'wallet' | 'spot' | 'items' | 'prediction' | 'auctions';
+type VisiblePage = 'giveaways' | 'inventory' | 'wallet' | 'spot' | 'items' | 'prediction' | 'auctions';
 
 export function EconomyFrame({
   current,
@@ -41,6 +41,7 @@ export function EconomyFrame({
   children: ReactNode;
 }) {
   const labels = {
+    giveaways: m.giveaway_title,
     inventory: m.economy_inventory,
     wallet: m.economy_wallet,
     spot: m.economy_spot,
@@ -48,7 +49,9 @@ export function EconomyFrame({
     prediction: m.economy_prediction,
     auctions: m.economy_auctions,
   };
-  const admitted = (['inventory', 'wallet', 'spot', 'items', 'auctions'] as const).filter((page) => admission?.[page]);
+  const admitted = (['giveaways', 'inventory', 'wallet', 'spot', 'items', 'auctions'] as const).filter(
+    (page) => admission?.[page],
+  );
   const pages = admitted.filter((page) => page !== current || selected);
   return (
     <article className="@container mx-auto w-full min-w-0 max-w-6xl space-y-6 pb-12 wrap-anywhere">
@@ -87,7 +90,7 @@ export function EconomyFrame({
                 className="inline-flex ui-control items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
                 href={economyHref(
                   locale,
-                  page === 'wallet' || page === 'inventory'
+                  page === 'wallet' || page === 'inventory' || page === 'giveaways'
                     ? { kind: page, search: {} }
                     : { kind: 'market', search: page === 'spot' ? {} : { panel: page } },
                 )}

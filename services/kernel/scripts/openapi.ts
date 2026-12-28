@@ -26,6 +26,7 @@ export async function kernelDocument() {
         access: createAccess({ actions: new Map() }),
         describeEconomyAuction: true,
         describeEconomyInventory: true,
+        describeGiveaways: true,
         describeAssetShop: true,
         describeAssetWorkspace: true,
       }),

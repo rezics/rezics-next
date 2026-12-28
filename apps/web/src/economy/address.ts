@@ -29,6 +29,7 @@ export type MarketSearch = {
 };
 export type InventorySearch = { items?: string; balances?: string };
 export type EconomyDestination =
+  | { kind: 'giveaways'; search: GiveawaySearch }
   | { kind: 'inventory'; search: InventorySearch }
   | { kind: 'wallet'; search: WalletSearch }
   | { kind: 'market'; search: MarketSearch };
@@ -190,4 +191,9 @@ export function marketPages(search: MarketSearch, name: MarketPage, nextCursor: 
 export function spotOrdersHref(locale: string, search: MarketSearch, instrument: string) {
   const { order: _order, fills: _fills, ...directory } = search;
   return economyHref(locale, { kind: 'market', search: { ...directory, instrument } }) + '#market-orders';
+}
+
+export type GiveawaySearch = { view?: 'host'; after?: string };
+export function giveawaySearch({ view, after }: Record<string, unknown>): GiveawaySearch {
+  return { ...(view === 'host' ? { view: 'host' as const } : {}), ...(isMarketId(after) ? { after } : {}) };
 }

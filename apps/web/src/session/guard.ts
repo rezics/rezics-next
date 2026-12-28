@@ -40,7 +40,7 @@ const signedInPaths = [
   /^\/creator\/sales(?:\/|$)/,
   /^\/creator\/offers(?:\/|$)/,
   /^\/entitlements(?:\/|$)/,
-  /^\/economy\/(?:inventory|wallet|market)\/?$/,
+  /^\/economy\/(?:giveaways|inventory|wallet|market)\/?$/,
   /^\/geography(?:\/|$)/,
   /^\/(?:achievements|check-in|favorites)\/?$/,
   /^\/feeds(?:\/[^/]+)?\/?$/,
