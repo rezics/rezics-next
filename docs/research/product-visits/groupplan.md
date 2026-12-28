@@ -25,6 +25,13 @@ the only file I could get from the original comparison. Switching the right side
 the letter would leave out the second occurrence of the ferry. In **All selected (3)**,
 move the letter up one place. The radio choices above stay put.
 
+Try [Club assignment](../../products/personal/collections.md#plan-a-reading-club) before
+making a file. Read the line as the person leading next week's meeting. Both chapter
+titles should survive the repeated 3. In this example adding “Harbour lanterns” made
+four complete labels 319 characters long. A Realm assignment takes 300. Grouping
+consecutive chapters of the expanded edition under one heading leaves 241. Changing
+the order can require another heading. Keep both stops when shortening the invitation.
+
 Download the file and open it in Lists. As a signed-in reader, use **Review plan**
 to check the three locations. Both steps in the expanded edition read “Chapter 3”.
 Their statement IDs end in `022013` for the letter and `022012` for the ferry.

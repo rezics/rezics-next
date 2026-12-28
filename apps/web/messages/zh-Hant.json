@@ -20158,6 +20158,8 @@
   "subject_compare_chapter_lost": "已無法顯示此項目",
   "subject_compare_chapter_open": "開啟項目",
   "subject_compare_chapter_plan_all": "全部已選（{count} 項）",
+  "subject_compare_chapter_plan_club": "共讀安排",
+  "subject_compare_chapter_plan_club_help": "核對每個版本讀到哪裡，再將章節清單複製到小組聚會或清單的閱讀日程裡。",
   "subject_compare_chapter_plan_order": "調整閱讀順序不會改變上方正在比較的條目。",
   "subject_compare_chapter_plan_pair": "正在比較（2 項）",
   "subject_compare_chapter_reading": "開啟項目查看能否閱讀內文。按上一頁即可回到這組選擇。",

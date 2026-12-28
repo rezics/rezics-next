@@ -258,10 +258,16 @@ For [two entries printed as 3](../../../../../docs/research/product-visits/group
 the order can matter even when one of them has the same Chapter ID as the other
 edition’s entry. Keep each distinct placement. The [review](literary-reader/edition-plan-read.ts)
 reads the exact public windows when the plan opens, on a scope change and again before
-each download or private save. Each pass makes one request per distinct holder and
+each club preview, download or private save. Each pass makes one request per distinct holder and
 cursor, at most eight windows of eight entries. A preparation response,
 interruption or missing, changed or ambiguous entry stops delivery. Retry or correct
 the selection. Never substitute by position or skip a stop.
+
+**Club assignment** previews the reviewed edition and chapter labels on one line. Consecutive
+entries in the same edition share its heading. Switching back repeats it. Preserve the printed
+number, title and occurrence label even for two entries numbered 3. The host must confirm
+the actual stopping scene. [Copy the reviewed line](../../library/reading-text-preview.tsx)
+without inferring page numbers or publishing a meeting.
 
 The [Lists handoff](../../library/collections/README.md#chapter-plans) takes only the ordered
 Context, holder, placement statement and Chapter coordinates for the file. A signed-in

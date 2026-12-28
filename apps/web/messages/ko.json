@@ -20158,6 +20158,8 @@
   "subject_compare_chapter_lost": "더 이상 표시되지 않는 항목",
   "subject_compare_chapter_open": "항목 열기",
   "subject_compare_chapter_plan_all": "선택한 항목 전체({count}개)",
+  "subject_compare_chapter_plan_club": "독서 모임 읽을 범위",
+  "subject_compare_chapter_plan_club_help": "판본마다 어디까지 읽을지 확인하세요. 장 목록을 복사해 모임 일정이나 목록의 읽기 일정에 붙여 넣을 수 있습니다.",
   "subject_compare_chapter_plan_order": "읽을 순서를 정하세요. 위에서 비교 중인 항목은 바뀌지 않습니다.",
   "subject_compare_chapter_plan_pair": "현재 비교 중인 항목(2개)",
   "subject_compare_chapter_reading": "항목을 열어 본문을 읽을 수 있는지 확인하세요. 뒤로 가면 이 선택으로 돌아옵니다.",

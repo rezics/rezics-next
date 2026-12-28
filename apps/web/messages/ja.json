@@ -20158,6 +20158,8 @@
   "subject_compare_chapter_lost": "この項目は表示できません",
   "subject_compare_chapter_open": "項目を開く",
   "subject_compare_chapter_plan_all": "選択した全項目（{count}件）",
+  "subject_compare_chapter_plan_club": "読書会の範囲",
+  "subject_compare_chapter_plan_club_help": "各版でどこまで読むかを確認してください。章の一覧をコピーして、読書会の予定やリストの日程に貼り付けられます。",
   "subject_compare_chapter_plan_order": "読む順番を変更できます。上の比較対象は変わりません。",
   "subject_compare_chapter_plan_pair": "現在の比較対象（2件）",
   "subject_compare_chapter_reading": "項目を開くと本文を読めるか確認できます。「戻る」でこの選択に戻れます。",

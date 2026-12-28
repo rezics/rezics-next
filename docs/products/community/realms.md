@@ -38,8 +38,9 @@ link. A public group with the same name may be a different Realm.
 If you manage the group, open **Manage Realm → Reading club schedule**.
 Choose **Add meeting**, a date and the edition. In **Reading assignment**,
 give a stopping point that readers can recognize in their own copies.
-For two translations, name both stops in the assignment. If it exceeds 300 characters,
-shorten it before saving. The draft keeps the entire pasted text.
+For two translations, name both stops in the assignment. You can [copy both chapter names
+from Compare](../personal/collections.md#plan-a-reading-club) and paste them here.
+If the assignment exceeds 300 characters, shorten it before saving. The draft keeps the entire pasted text.
 
 Choose **Repeat this Edition** for weekly or fortnightly meetings. Review the
 dates, including skipped dates for that edition. Choose **Add to draft** and

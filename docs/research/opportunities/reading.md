@@ -142,18 +142,17 @@ directs readers with a different edition to chapters and sections. That cheap al
 may already suffice. [One club](https://community.wanikani.com/t/%E3%81%82%E3%81%9A%E3%81%BE%E3%82%93%E3%81%8C%E5%A4%A7%E7%8E%8B-book-club-home-thread-%E3%83%BB-ongoing/76854)
 compared three- and four-volume editions. Matching month headings could save them
 from maintaining four page lists. A [Douban club](https://www.douban.com/group/topic/269099196/)
-revises the participation format on its return. A club host is a plausible buyer.
+revises the participation format on its return. [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/)
+already lets a host map the stops by edition and export a schedule.
 [Bookclubs](https://bookclubs.com/bookclubber) lets free clubs schedule one upcoming meeting.
 Its Host plan offers multiple dates at US$60 a year. That price covers scheduling and
 other group features. Demand for edition matching remains open.
 
 [Compare contents](../../products/guides/books.md#compare-the-chapters-in-two-editions)
-and check the last scene in each copy. With indexed chapters,
-[keep both placements](../../products/personal/collections.md#add-chapters-from-compare-to-a-list-you-already-use)
-in a private list. If the break falls inside a chapter, record each stop in the
-[club table](../../../examples/opportunities/club.research-table.json).
-For a public assignment [schedule one entry](../../products/personal/collections.md#plan-a-reading-club)
-with both stopping points. For a group, use its own [Realm schedule](../../products/community/realms.md#plan-a-reading-in-a-realm).
+and check the last scene in each copy. For indexed chapters, use
+[Club assignment](../../products/personal/collections.md#plan-a-reading-club) to copy both
+stops into one public list entry or a group's [Realm schedule](../../products/community/realms.md#plan-a-reading-in-a-realm).
+Keep page references for a split chapter in the [club table](../../../examples/opportunities/club.research-table.json).
 Set two upcoming dates. Try one split chapter and move the second meeting.
 Count readers who reach the same scene without asking which page. Fail if the prompt or
 a public link exposes a private meeting.

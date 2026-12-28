@@ -12,7 +12,7 @@ import { appendPlanEntry, planLists, reviewPlanList } from './commands';
 import { planLimit, type PlanEntry } from './contract';
 import { planCopy } from './copy';
 
-export type ComparisonPlan = { labels: string[]; verify: () => Promise<boolean> };
+export type ComparisonPlan = { labels: string[]; assignment: string; verify: () => Promise<boolean> };
 type Page = NonNullable<Awaited<ReturnType<typeof planLists>>>;
 type Run = {
   target: CollectionDestination;

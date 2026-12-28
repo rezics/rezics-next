@@ -20158,6 +20158,8 @@
   "subject_compare_chapter_lost": "Entry no longer shown",
   "subject_compare_chapter_open": "Open entry",
   "subject_compare_chapter_plan_all": "All selected ({count})",
+  "subject_compare_chapter_plan_club": "Club assignment",
+  "subject_compare_chapter_plan_club_help": "Check where to stop in each edition. Copy the chapter list into your meeting or list schedule.",
   "subject_compare_chapter_plan_order": "Set the reading order. This won’t change the pair above.",
   "subject_compare_chapter_plan_pair": "Active pair (2)",
   "subject_compare_chapter_reading": "Open an entry to check for readable text. Use Back to return to this selection.",

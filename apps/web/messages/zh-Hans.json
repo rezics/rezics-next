@@ -20158,6 +20158,8 @@
   "subject_compare_chapter_lost": "已无法显示该条目",
   "subject_compare_chapter_open": "打开条目",
   "subject_compare_chapter_plan_all": "全部已选（{count} 项）",
+  "subject_compare_chapter_plan_club": "共读安排",
+  "subject_compare_chapter_plan_club_help": "核对每个版本读到哪里，再把章节清单复制到小组会议或清单的阅读日程里。",
   "subject_compare_chapter_plan_order": "调整阅读顺序不会改变上方正在比较的条目。",
   "subject_compare_chapter_plan_pair": "正在比较（2 项）",
   "subject_compare_chapter_reading": "打开条目查看能否阅读正文。返回即可回到这组选择。",

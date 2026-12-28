@@ -20158,6 +20158,8 @@
   "subject_compare_chapter_lost": "La entrada ya no aparece",
   "subject_compare_chapter_open": "Abrir ficha",
   "subject_compare_chapter_plan_all": "Toda la selección ({count})",
+  "subject_compare_chapter_plan_club": "Lectura del club",
+  "subject_compare_chapter_plan_club_help": "Comprueba dónde parar en cada edición. Copia los capítulos en la reunión o en el calendario de la lista.",
   "subject_compare_chapter_plan_order": "Elige el orden de lectura. La pareja de arriba no cambiará.",
   "subject_compare_chapter_plan_pair": "Pareja actual (2)",
   "subject_compare_chapter_reading": "Abre la ficha para ver si puedes leer el texto. Usa Atrás para volver a la selección.",

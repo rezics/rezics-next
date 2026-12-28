@@ -127,14 +127,20 @@ Use a public guide for an order anyone can follow. For meetings in a particular
 group, use its [Realm schedule](../community/realms.md#plan-a-reading-in-a-realm).
 If two editions agree on section names, use the name. If they split a chapter differently,
 [check the contents](../guides/books.md#compare-the-chapters-in-two-editions) and confirm
-the stopping point in both books. You can keep the two places in a private
-[club table](../../../examples/opportunities/README.md#open-a-starter).
+the stopping point in both books. For a stop inside a chapter, keep your page references
+in a private [club table](../../../examples/opportunities/README.md#open-a-starter).
+
+When both editions list the chapters, open **Compare → Chapters → Select chapters**.
+Pick the stops, then **Review → Reading plan**. Choose the active pair or all selected
+entries. Choose **Club assignment** and review the chapter names. **Copy text** gives you
+one line to paste into a schedule. It leaves out your private list title and reading progress.
+Shorten it if needed and check that both editions are still clear. Nothing is posted.
 
 1. In **My lists**, start a private list. Add the same book once for each meeting. Put the entries
    in reading order, even if your group plans to revisit an earlier chapter.
    For one meeting in two editions, use one entry and give both stops together,
    for example “Blue edition through chapter 4 · Gold edition through chapter 6”.
-2. Choose **Edit** and then **Schedule** beside an entry. Enter a stopping point such as “Chapter 3”
+2. Choose **Edit** and then **Schedule** beside an entry. Paste the line or enter a stop such as “Chapter 3”
    and a target date. An existing note becomes the optional discussion prompt. Everyone who can read
    the entry can reveal it. Paste a REZICS thread or post link to direct readers to that discussion.
    They still need access there. Keep private meeting details out of the list.

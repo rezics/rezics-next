@@ -20158,6 +20158,8 @@
   "subject_compare_chapter_lost": "Entrée indisponible",
   "subject_compare_chapter_open": "Ouvrir la fiche",
   "subject_compare_chapter_plan_all": "Toute la sélection ({count})",
+  "subject_compare_chapter_plan_club": "Lecture du club",
+  "subject_compare_chapter_plan_club_help": "Vérifiez où vous arrêter dans chaque édition. Copiez les chapitres dans la rencontre ou le calendrier de la liste.",
   "subject_compare_chapter_plan_order": "Choisissez l’ordre de lecture. La paire ci-dessus reste inchangée.",
   "subject_compare_chapter_plan_pair": "Paire actuelle (2)",
   "subject_compare_chapter_reading": "Ouvrez la fiche pour vérifier si le texte est accessible. Revenez en arrière pour retrouver la sélection.",
