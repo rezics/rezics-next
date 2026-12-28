@@ -78,7 +78,7 @@ import { canEnterHeaderSearch } from './keyboard';
 import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
 import type { BrowserSession } from '../../session/browser-state';
 import { headerSearchSessionKey } from './session-key';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { discoverySearchHref, searchFormFields, searchUrlIntake } from '../search-params';
 import { parseSearch } from '../../router-search';
 import { isGeneralSearchPath } from '../search-address';

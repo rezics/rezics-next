@@ -62,9 +62,11 @@ NATIVE_WEB_COLLECTION_FILTERS=1 NATIVE_WEB_BUNDLED_CLIENT=prebuild \
 ## Book and knowledge journeys
 
 - **[Catalogue and Library](../../../apps/web/tests/native/book-catalogue-journey.host.test.ts) (W36).**
-  Discover the canonical Book, Series and Edition, open the public reader and inspect the exact-type
-  personal shelf in its popup. Keep the initiating Books page alive and use Back to recover typed
-  Search. Verify the actual owner APIs at every step.
+  Open Catalogue from Books. Submit a title once and use the public author credit to choose between
+  two Books with the same title. Follow the selected Work to its exact-type shelf in the same tab.
+  Use Back to recover the reader and the original title and type in Search. Compare the saved state
+  with the native Library response. See the [fixture and evidence](../../../apps/web/tests/native/README.md#book-catalogue-discovery-and-shelves)
+  for Series, Edition, ISBN and private access checks.
 - **[Studio and reading](../../../apps/web/tests/native/hosted-book-journey.host.test.ts) (W37).**
   Edit drafts for a complete book and a hosted serial. Add, reorder and move chapters in a nested
   table of contents. Inspect revision history, compare and preview. Publish one explicit frozen

@@ -10,7 +10,7 @@ import {
 } from '../../../../packages/search-text/src/index.ts';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
-import { useRetryWait } from '../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
 type Options = { locale: (typeof locales)[number] };
 

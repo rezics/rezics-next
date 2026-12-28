@@ -31,7 +31,10 @@ to compare a new service boundary with the existing local operation.
 
 Before editing, use `bun run guide --path <source>` to see direct import findings in the working
 file. It separates existing exceptions from other findings by caller, target, rule and import
-occurrence. Use `--all` for more than four per group. This lookup inspects one caller.
+occurrence. Before moving an export, also check `callersOutsideProduction` for named values
+used in tracked scripts, stories and tests outside the graph. It resolves relative literals
+in the working tree, up to 128 candidate files and 8 MiB. Review computed imports and untracked
+callers separately. Use `--all` for more than four findings per group.
 
 For Kernel source, the guide and publication review also report imported values read during
 initialization, even when only the use changed. They read direct dependencies to identify literal
@@ -90,17 +93,18 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | --- | --- |
 | `bun scripts/architecture.ts --map services/kernel/src/benchmarks apps/web/src/benchmarks` | Show matching owners, public entries and dependencies for repository-relative paths. Include all owner rows and the neighboring modules if they fit |
 | `bun scripts/architecture.ts --map` | Compact module map, capped at 6,800 characters. Consult the manifest for omitted entries |
-| `bun scripts/architecture.ts --imports <base-sha> <tip-sha>` | Review new imports, callers of removed named exports and stale private-entry exceptions in the published trees |
+| `bun scripts/architecture.ts --imports <base-sha> <tip-sha>` | Review new imports, lost files and exports, and stale private-entry exceptions |
 | `bun scripts/architecture.ts` | Check the manifest, production graph and baseline, then refresh the cache |
 | `bun scripts/architecture.ts --changed <files...>` | Recheck the listed edges against the cached graph |
 | `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |
 | `bun scripts/architecture.ts --update-baseline` | Remove only unused entries after a full scan. Review the diff. Missing roots, parser or ownership errors prevent edits. Other findings still fail the audit |
 
-When an edited production file drops a named value, closeout checks relative callers, including
-unchanged fixtures. It follows named imports and re-exports, namespace members in code and JSX,
-and members or object bindings of literal `await import()` calls. It pairs `Promise.all` only with
-matching lists of literal imports and object bindings. Owners still review computed access,
-wildcard exports, unresolved paths and any namespace or `Promise` shadowed in the caller file.
+Closeout checks literal relative imports, even in unchanged fixtures. A deleted source counts
+only if no replacement resolves. For named values removed from production, it follows imports,
+re-exports, namespace members in code and JSX, literal `await import()` members and matching
+object bindings, including ordered `Promise.all` imports. Review aliases, computed access,
+wildcards and shadowed bindings separately. A syntax failure leaves other findings visible
+and makes `--imports` exit 2.
 
 Exit status 0 means success, 1 signals an architecture or manifest violation, and 2 means invalid
 input, unavailable cache or tool failure. A full check targets under 30 seconds. A cached check of

@@ -11,13 +11,17 @@ import {
 } from './book-catalogue-journey-fixture.ts';
 import {
   assertAppliedSearch,
+  assertPrivateBookState,
   assertSearchAddress,
   assertShelfPage,
   bookCatalogueStage as stage,
+  bookShelfActions,
   exactSearchLink,
   exactShelfRow,
   exactType,
   followBookLink,
+  openBooksCatalogue,
+  openPrivateBookStatus,
   pageReady,
   problemCode,
   searchResultLinkSelector,
@@ -74,7 +78,6 @@ nativeBeforeAll(lifecycle, 600_000, async (signal) => {
 });
 nativeAfterAll(lifecycle, 240_000);
 
-const identities = () => [fixture.subjects.book, fixture.subjects.series, fixture.subjects.edition] as const;
 const types = ['schema:Book', 'schema:BookSeries', 'bf:Instance'] as const;
 
 function readerMemory(stageName: string, page: Page): void {
@@ -90,10 +93,15 @@ function readerMemory(stageName: string, page: Page): void {
   });
 }
 
+function bookTitleByAuthor(page: Page, author: string) {
+  const results = page.locator(searchResultsSelector);
+  return results.locator(searchResultLinkSelector).and(results.getByRole('link', { name: author }));
+}
+
 async function assertSearchResult(page: Page, subject: BookCatalogueIdentity, query: string): Promise<void> {
   await assertAppliedSearch(page, query, subject.type);
   const results = page.locator(searchResultsSelector);
-  const expected = identities();
+  const expected = Object.values(fixture.subjects);
   await browserExpect(async () => {
     // Hydration can replace the current result list. Match and exclude identities in one rendered snapshot.
     const rendered = await results.locator(searchResultLinkSelector).evaluateAll(
@@ -110,14 +118,25 @@ async function assertSearchResult(page: Page, subject: BookCatalogueIdentity, qu
     );
     for (const [index, other] of expected.entries()) {
       const matching = rendered[index]!;
-      if (other.id === subject.id) {
+      if (other.type === subject.type) {
         expect(matching, `exact result for ${subject.type}`).toHaveLength(1);
-        expect(matching[0]).toMatchObject({ visible: true, text: expect.stringContaining(subject.label) });
+        expect(matching[0]).toMatchObject({ visible: true, text: expect.stringContaining(other.label) });
       } else {
         expect(matching, `${subject.type} Search excludes ${other.type} ${other.id}`).toHaveLength(0);
       }
     }
   }).toPass({ timeout: 5_000 });
+  if (subject.type !== 'schema:Book') return;
+  for (const key of ['book', 'namesake'] as const) {
+    const work = fixture.subjects[key];
+    const author = fixture.authors[key];
+    const title = bookTitleByAuthor(page, author.label);
+    await browserExpect(title).toHaveAttribute('href', new RegExp(`^${subjectPathPrefix(work.id)}`));
+    const credit = results.locator(`[data-search-hit="${work.id}"] [data-property="schema:author"] a`);
+    await browserExpect(credit).toBeVisible();
+    await browserExpect(credit).toHaveText(author.label);
+    await browserExpect(credit).toHaveAttribute('href', new RegExp(`^${subjectPathPrefix(author.id)}`));
+  }
 }
 
 type SearchResponse = { status: number } & (
@@ -165,11 +184,19 @@ async function assertPlannedShelf(shelf: Page, type: BookCatalogueType): Promise
   const subject = type === 'schema:Book' ? subjects.book : type === 'bf:Instance' ? subjects.edition : subjects.series;
   const state =
     type === 'schema:Book' ? states.bookPlanned : type === 'bf:Instance' ? states.editionPlanned : states.seriesPlanned;
-  if (state) {
-    const row = exactShelfRow(shelf, subject);
-    await browserExpect(row.getByRole('link', { name: subject.label, exact: true })).toBeVisible();
-    await browserExpect(row.getByText(state.label, { exact: true })).toBeVisible();
+  if (!state) return;
+  if (type === 'bf:Instance') {
+    // Edition links include identifying details in their accessible name beside the exact visible title.
+    const link = shelf
+      .getByRole('link', { name: subject.label })
+      .and(shelf.locator(`a[href^="${subjectPathPrefix(subject.id)}"]`));
+    const row = shelf.getByRole('main').locator('[data-slot="cover-card"]').filter({ has: link });
+    await browserExpect(link).toBeVisible();
+    await browserExpect(link).toHaveText(subject.label);
+    await browserExpect(row.getByText(`${state.label} · Private`, { exact: true })).toBeVisible();
+    return;
   }
+  await assertPrivateBookState(shelf, subject, state);
 }
 
 async function revealShelfLink(page: Page) {
@@ -178,8 +205,25 @@ async function revealShelfLink(page: Page) {
   return more.locator('a[href*="/library?"]');
 }
 
+async function waitForBookReader(page: Page, subject: BookCatalogueIdentity) {
+  await page.waitForURL((url) => url.pathname.startsWith(subjectPathPrefix(subject.id)), {
+    waitUntil: 'domcontentloaded',
+  });
+  await pageReady(page, `reader ${subject.type}`);
+  // A client navigation keeps the hydrated document while the shell replaces the old reading.
+  const started = performance.now();
+  try {
+    await page.locator('main [data-route-pending]').waitFor({ state: 'hidden' });
+  } finally {
+    stage('Book reader pending', { type: subject.type, elapsedMs: Math.round(performance.now() - started) });
+  }
+}
+
 async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, observeClick = false) {
-  const link = exactSearchLink(page, subject.id);
+  const link =
+    subject.type === 'schema:Book'
+      ? bookTitleByAuthor(page, fixture.authors.book.label)
+      : exactSearchLink(page, subject.id);
   await browserExpect(link).toBeVisible();
   const destination = await link.getAttribute('href');
   expect(destination, `canonical Search supplied a destination for ${subject.id}`).toBeTruthy();
@@ -233,10 +277,7 @@ async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, obser
       });
     }
   }
-  await page.waitForURL((url) => url.pathname.startsWith(subjectPathPrefix(subject.id)), {
-    waitUntil: 'domcontentloaded',
-  });
-  await pageReady(page, `reader ${subject.type}`);
+  await waitForBookReader(page, subject);
   const reader = page.getByRole('main');
   await browserExpect(reader.locator('[data-slot="literary-overview-destinations"]')).toHaveCount(0);
   await browserExpect(reader.getByRole('heading', { level: 1, name: subject.label, exact: true })).toBeVisible();
@@ -381,8 +422,9 @@ async function runBookCatalogueJourney(): Promise<void> {
   await browserExpect(books.locator('[data-slot="book-catalogue"]')).toBeVisible();
   stage('Books entry', { hydrated: true, url: new URL(books.url()).pathname, locale: 'en' });
 
+  await openBooksCatalogue(books, stack.web);
   const bookPageShelfLinks = books.locator('[data-slot="book-catalogue-personal"] a[href*="type="]');
-  expect(await bookPageShelfLinks.count()).toBe(3);
+  await browserExpect(bookPageShelfLinks).toHaveCount(3);
   for (const type of types) {
     const link = bookPageShelfLinks.nth(types.indexOf(type));
     const href = await link.getAttribute('href');
@@ -395,8 +437,23 @@ async function runBookCatalogueJourney(): Promise<void> {
       type,
       address: `${new URL(shelf.url()).pathname}${new URL(shelf.url()).search}`,
     });
+    const previewStart = type === types.at(-1) ? (await stack.sampleKernelRequests()).length : undefined;
     await shelf.goBack({ waitUntil: 'domcontentloaded' });
     await browserExpect(books.locator('[data-slot="book-catalogue"]')).toBeVisible();
+    if (previewStart !== undefined) {
+      // On Back the empty Catalogue runs its own three-card Search. Both fixture Works fit in that window.
+      const preview = books.locator('[data-slot="book-catalogue-sample"]');
+      for (const work of [subjects.book, subjects.namesake]) {
+        const card = preview.locator(`a[href^="${subjectPathPrefix(work.id)}"]`);
+        await browserExpect(card).toBeVisible({ timeout: 20_000 });
+        await browserExpect(card).toHaveText(work.label);
+      }
+      const reads = (await stack.sampleKernelRequests())
+        .slice(previewStart)
+        .filter(({ fixtureRequest, url }) => !fixtureRequest && url === '/v1/subjects:search')
+        .map(({ responseStatus }) => ({ responseStatus }));
+      stage('Books Catalogue preview on Back', { reads });
+    }
   }
 
   const searchForm = books.locator('[data-header-search] form');
@@ -419,6 +476,7 @@ async function runBookCatalogueJourney(): Promise<void> {
   };
   const formSearch = books;
   let formSearchUrl: string;
+  const beforeSubmit = (await stack.sampleKernelRequests()).length;
   books.context().on('response', observeSearchResponse);
   try {
     await searchForm.getByRole('searchbox').press('Enter');
@@ -434,7 +492,17 @@ async function runBookCatalogueJourney(): Promise<void> {
     expect(submittedFields.getAll('type')).toEqual([subjects.book.type]);
     expect(documents).toHaveLength(1);
     await assertSearchResult(formSearch, subjects.book, marker);
+    const reads = (await stack.sampleKernelRequests())
+      .slice(beforeSubmit)
+      .filter(
+        ({ url, fixtureRequest }) =>
+          !fixtureRequest && (url === '/v1/subjects:search' || url === '/v1/subjects:facets'),
+      )
+      .map(({ method, url, responseStatus }) => ({ method, url, responseStatus }));
+    if (reads.length !== 1) stage('Books submitted Search reads', { reads });
+    expect(reads).toEqual([{ method: 'POST', url: '/v1/subjects:search', responseStatus: 200 }]);
     stage('Books search', {
+      reads,
       url: formSearchUrl,
       query: marker,
       type: subjects.book.type,
@@ -462,19 +530,21 @@ async function runBookCatalogueJourney(): Promise<void> {
   await books.goForward({ waitUntil: 'domcontentloaded' });
   await assertPlannedShelf(books, subjects.book.type);
 
-  await browserExpect(bookShelf.getByRole('button', { name: `Actions for ${subjects.book.label}` })).toBeVisible();
+  const actions = bookShelfActions(bookShelf, subjects.book);
+  await browserExpect(actions).toBeVisible();
   await stack.syncKernelRequests();
   const requestStart = stack.kernelRequests().length;
-  await bookShelf.getByRole('button', { name: `Actions for ${subjects.book.label}` }).click();
-  await bookShelf.getByRole('menuitem', { name: 'Change status', exact: true }).click();
+  await openPrivateBookStatus(bookShelf, subjects.book);
   const completedChoice = bookShelf.getByRole('menuitemradio', { name: states.bookCompleted.label, exact: true });
   await browserExpect(completedChoice).toBeVisible();
+  await browserExpect(completedChoice).toHaveAttribute('aria-checked', 'false');
   await completedChoice.click();
   await browserExpect(
-    exactShelfRow(bookShelf, subjects.book).getByText(states.bookCompleted.label, { exact: true }),
+    exactShelfRow(bookShelf, subjects.book).getByText(`Saved as ${states.bookCompleted.label} in Library`, {
+      exact: true,
+    }),
   ).toBeVisible();
-  await bookShelf.keyboard.press('Escape');
-  await bookShelf.keyboard.press('Escape');
+  await assertPrivateBookState(bookShelf, subjects.book, states.bookCompleted);
   await stack.syncKernelRequests();
   const changePath = `/v1/libraryEntries/${encodeURIComponent(subjects.book.id)}`;
   const change = stack
@@ -498,12 +568,9 @@ async function runBookCatalogueJourney(): Promise<void> {
     readback: { subjectId: readback.subjectId, state: readback.state, revision: readback.revision },
   });
 
-  await bookShelf.getByRole('button', { name: `Actions for ${subjects.book.label}` }).click();
+  await actions.click();
   await bookShelf.getByRole('menuitem', { name: 'Work details', exact: true }).click();
-  await bookShelf.waitForURL((url) => url.pathname.startsWith(subjectPathPrefix(subjects.book.id)), {
-    waitUntil: 'domcontentloaded',
-  });
-  await pageReady(bookShelf, 'Library return to Book detail');
+  await waitForBookReader(bookShelf, subjects.book);
   await browserExpect(
     bookShelf.getByRole('heading', { level: 1, name: subjects.book.label, exact: true }),
   ).toBeVisible();
@@ -511,10 +578,9 @@ async function runBookCatalogueJourney(): Promise<void> {
   await followBookLink(bookShelf, updatedShelfLink, 'return to current Book shelf');
   const currentShelf = bookShelf;
   await assertShelfPage(currentShelf, 'schema:Book');
-  const currentRow = exactShelfRow(currentShelf, subjects.book);
-  await browserExpect(currentRow.getByRole('link', { name: subjects.book.label, exact: true })).toBeVisible();
-  await browserExpect(currentRow.getByText(states.bookCompleted.label, { exact: true })).toBeVisible();
+  await assertPrivateBookState(currentShelf, subjects.book, states.bookCompleted);
   await books.goto(new URL('/en/books', origin).href, { waitUntil: 'domcontentloaded' });
+  await openBooksCatalogue(books, stack.web);
   stage('return to current personal state', {
     book: subjects.book.id,
     exactType: 'schema:Book',

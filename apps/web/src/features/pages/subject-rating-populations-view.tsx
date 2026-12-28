@@ -16,7 +16,7 @@ import { type PopulationEnvelope, type PopulationInput, type PopulationItem } fr
 import { POPULATION_LIMIT } from './rating-realm-labels';
 import type { RatingQuestion } from './subject-ratings';
 import { admitRatingRetry } from './rating-retry-admission';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { RatingAggregate, RatingSourceStatus } from './subject-ratings-view';
 import { usePopulationPageFocus } from './population-page-focus';
 import {

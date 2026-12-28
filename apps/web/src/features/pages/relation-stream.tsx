@@ -7,7 +7,7 @@ import { isView } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { subjectViewHref } from '../../subject/subject-href';
 import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigation';
 import { sessionQuery } from '../../session/query';

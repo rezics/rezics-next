@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { AnonymousSessionContext, useSession } from '../session/query';
 import { useTrendingSearches, type TrendingState } from './trending';
 import { headerSearchSessionKey, observeHeaderSearchSession } from './header-search/session-key';
-import { useRetryWait } from '../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
 /** Occurrence of delivered query/display; object allocation does not change identity. Native query is the quoted display. */
 export function trendingTermRowKeys(terms: readonly { query: string; display: string }[]): string[] {

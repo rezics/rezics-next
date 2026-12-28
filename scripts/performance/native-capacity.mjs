@@ -105,9 +105,38 @@ function placedService(databaseUnit, read, usage, listener) {
   };
 }
 
+// Multiple io.stat rows can describe stacked devices. Keep one stable row per arm
+// and retain only its block I/O charges, never the device or the raw accounting.
+function postgresIoReader(read, unit) {
+  let device;
+  return () => {
+    let row;
+    try {
+      row = read(join(unit, 'io.stat')).trim();
+    } catch {
+      return null;
+    }
+    if (/[\r\n]/.test(row)) return null;
+    const [id, ...fields] = row.split(/\s+/);
+    if (!/^\d+:\d+$/.test(id) || (device !== undefined && device !== id)) return null;
+    const counters = {};
+    for (const field of fields) {
+      const pair = /^(\w+)=(\d+)$/.exec(field);
+      if (!pair) return null;
+      const [, key, value] = pair;
+      if (!['rbytes', 'wbytes', 'rios', 'wios'].includes(key)) continue;
+      if (Object.hasOwn(counters, key) || !Number.isSafeInteger(Number(value))) return null;
+      counters[key] = Number(value);
+    }
+    if (Object.keys(counters).length !== 4) return null;
+    device = id;
+    return counters;
+  };
+}
+
 // Read the verified run's cumulative service, including exited children.
 // A listener's process ticks omit the issuer, workers and both databases.
-export function capacityService(listener) {
+export function capacityService(listener, observePostgresIo = false) {
   const database = process.env.KERNEL_DATABASE_CONTAINER;
   if (!/^[a-f0-9]{64}$/.test(database ?? '')) return;
   const current = readFileSync('/proc/self/cgroup', 'utf8').trim();
@@ -145,6 +174,7 @@ export function capacityService(listener) {
       ]),
     );
   const placement = placedService(postgres, read, usage, listener);
+  const readPostgresIo = observePostgresIo ? postgresIoReader(read, postgres) : undefined;
   return () => {
     const cpuUs = { total: usage('.'), application: usage(match[2]), postgres: usage(postgres) };
     // The whole check competes for the same 8 GiB. A high-water reading alone
@@ -158,7 +188,9 @@ export function capacityService(listener) {
       scheduling: scheduling(),
       ...(inCheckGroup && { sharedCpu: sharedCpu(read, match[2], postgres) }),
     };
-    return { cpuUs, resources, ...(placement && { placement: placement() }) };
+    const sample = { cpuUs, resources, ...(placement && { placement: placement() }) };
+    if (readPostgresIo) resources.postgresIo = readPostgresIo();
+    return sample;
   };
 }
 
@@ -346,7 +378,7 @@ export async function nativeCapacity({
     page: { consumer: 'semantic_subject_page_publication' },
   };
   const samples = [];
-  const service = capacityService(pid);
+  const service = capacityService(pid, process.env.REZICS_CAPACITY_PG_IO === '1');
   if (process.env.REZICS_CAPACITY_CPU_PROFILE && !service) throw new Error('Missing placed CPU counters');
   let observer;
   const statements = process.env.KERNEL_CHECK_STATEMENTS === '1';
@@ -354,6 +386,35 @@ export async function nativeCapacity({
   const readProfile = { read: 'book-reads', detail: 'book-detail', ranking: 'book-ranking' }[arm];
   const readOnly = Boolean(readProfile);
   if (statements) await pool.query('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
+  // Measure all paid phases independently. A database block miss can still
+  // hit the OS page cache. It cannot identify the cause of a WAL image.
+  async function relationActivity() {
+    const started = Date.now();
+    const activity = await pool.query(`
+      SELECT relid AS owner, relid AS object, schemaname, relname, NULL::name AS indexrelname,
+        heap_blks_read AS reads, heap_blks_hit AS hits, toast_blks_read AS toast_reads,
+        tidx_blks_read AS toast_index_reads
+      FROM pg_statio_user_tables
+      UNION ALL
+      SELECT relid, indexrelid, schemaname, relname, indexrelname,
+        idx_blks_read, idx_blks_hit, NULL, NULL
+      FROM pg_statio_user_indexes
+      ORDER BY owner, object LIMIT 8193`);
+    if (activity.rows.length > 8192) throw new Error('Book relation inventory exceeds the comparison limit');
+    const io = await pool.query(`SELECT backend_type, object, context, reads, writes, fsyncs, stats_reset::text
+      FROM pg_stat_io ORDER BY backend_type, object, context`);
+    // Keep the recovery distance visible when a larger log postpones a
+    // checkpoint. Do not acquire writer leases or request a checkpoint.
+    const state =
+      await pool.query(`SELECT stats_reset::text, pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'0/0')::bigint AS inserted,
+      CASE WHEN has_function_privilege('pg_catalog.pg_control_checkpoint()','EXECUTE')
+        THEN pg_wal_lsn_diff(pg_current_wal_insert_lsn(),(pg_control_checkpoint()).redo_lsn)::bigint
+      END AS redo_distance,
+      (SELECT to_jsonb(w) FROM pg_stat_wal w) AS wal,
+      (SELECT to_jsonb(c) FROM pg_stat_checkpointer c) AS checkpoints
+      FROM pg_stat_database WHERE datname=current_database()`);
+    return { started, finished: Date.now(), state: state.rows[0], io: io.rows, relations: activity.rows };
+  }
   async function prices(name) {
     const sql = statements ? await statementCosts(pool) : undefined;
     const { rows } =
@@ -392,6 +453,7 @@ export async function nativeCapacity({
         : undefined;
     record(name, {
       wal,
+      activity: process.env.REZICS_CAPACITY_MAX_WAL_SIZE === undefined ? undefined : await relationActivity(),
       tables: rows,
       changes: changes.rows,
       checkpoints: checkpoints.rows,
@@ -401,6 +463,13 @@ export async function nativeCapacity({
       followCounts: health.rows,
     });
   }
+  // Keep cluster and checkpoint counters on the existing one-second query.
+  // Insert position includes WAL page headers and can lead the statistics view.
+  const walActivity = settings?.wal_compression
+    ? `(SELECT to_jsonb(w) FROM pg_stat_wal AS w) AS cluster_wal,
+      (SELECT to_jsonb(c) FROM pg_stat_checkpointer AS c) AS cluster_checkpoints,
+      pg_wal_lsn_diff(pg_current_wal_insert_lsn(),'0/0')::bigint AS wal_insert_bytes,`
+    : '';
   async function sample() {
     const time = Date.now();
     const usage = service?.();
@@ -413,7 +482,7 @@ export async function nativeCapacity({
       rows: [engine],
     } = await pool.query(`SELECT xact_commit, xact_rollback, blks_read, blks_hit, tup_returned, tup_fetched,
       tup_inserted,tup_updated,tup_deleted, temp_bytes, deadlocks,
-      (SELECT wal_bytes FROM pg_stat_wal) AS cluster_wal_bytes,
+      (SELECT wal_bytes FROM pg_stat_wal) AS cluster_wal_bytes,${walActivity}
       (SELECT count(*)::int FROM dbos.workflow_status WHERE name='effect' AND status IN ('PENDING','ENQUEUED','DELAYED')) AS unfinished,
       (SELECT count(*)::int FROM dbos.workflow_status WHERE name='effect' AND status NOT IN ('PENDING','ENQUEUED','DELAYED','SUCCESS')) AS failed,
       (SELECT count(*)::int FROM semantic.partition_subjects WHERE canonical_announcement_pending) AS canonical,

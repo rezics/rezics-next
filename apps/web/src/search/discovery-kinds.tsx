@@ -15,7 +15,7 @@ import type { DiscoveryKinds as Kinds, DiscoveryKindsState } from './discovery';
 import { KindContinuationLedger } from './kind-continuation';
 import type { SearchRecoveryState } from './search-recovery';
 import { searchRecoveryMessage } from './search-recovery-view';
-import { useRetryWait } from '../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { DefinitionMeaning } from '../features/catalogue/definition-meaning';
 
 const useFocusLayoutEffect = typeof document === 'undefined' ? useEffect : useBrowserLayoutEffect;

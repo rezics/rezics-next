@@ -38,6 +38,7 @@ import {
 } from './lifecycle.ts';
 import type { WorkClient } from '../../../../services/kernel/src/work/client.ts';
 import type { OpenSearch } from '../../../../services/kernel/src/search/opensearch.ts';
+import type { SearchServiceOptions } from '../../../../services/kernel/src/search/service.ts';
 import type {
   DefaultDiscoverySearch,
   DiscoveryServingObservation,
@@ -902,6 +903,7 @@ async function startStack(): Promise<
   let closeAuth: (() => Promise<void>) | undefined;
   let closePageWorkflows: (() => Promise<void>) | undefined;
   let commerceWorkClient: Promise<WorkClient> | undefined;
+  let catalogueWorkClient: Promise<WorkClient> | undefined;
   let search: OpenSearch | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
   let previousDiscovery: string | undefined;
@@ -923,7 +925,7 @@ async function startStack(): Promise<
     reportStackProgress(`Native Zone refusal ${value.code} ${frames.join(' ')}`);
   }
   let catalogue:
-    | import('../../../../services/kernel/src/search/public-runtime.ts').DefaultPublicFilterRuntime
+    | import('../../../../services/kernel/src/search/discovery-host.ts').DefaultPublicFilterRuntime
     | undefined;
   const searchPrefix = `native-web-${randomBytes(12).toString('hex')}-`;
   const originalDatabaseUrl = process.env.DATABASE_URL;
@@ -1005,6 +1007,7 @@ async function startStack(): Promise<
       await attempt(() => discovery?.close());
       zoneDiagnostics.unsubscribe(zoneRefusal);
       await attempt(() => catalogue?.close());
+      await attempt(async () => (await catalogueWorkClient)?.close());
       await attempt(() => consentServer?.close());
       consentServer = undefined;
       if (commerceWorkClient)
@@ -1344,7 +1347,7 @@ async function startStack(): Promise<
     if (mixedDiscovery && !search) throw new Error('Native mixed Discovery requires OPENSEARCH_URL');
     const catalogueModule =
       process.env.NATIVE_WEB_BOOK_CATALOGUE === '1'
-        ? await import('../../../../services/kernel/src/search/public-runtime.ts')
+        ? await import('../../../../services/kernel/src/search/discovery-host.ts')
         : undefined;
     if (catalogueModule) zoneDiagnostics.subscribe(zoneRefusal);
     if (catalogueModule && !search) throw new Error('Native Book catalogue requires OPENSEARCH_URL');
@@ -1443,12 +1446,25 @@ async function startStack(): Promise<
                 client: search,
                 prefix: searchConfig.prefix,
                 source: subjectSource(dependencies.pool, dependencies.routeKey),
-                ...(catalogueModule && {
-                  publicFilters: () => {
-                    if (!catalogue) throw new Error('Native catalogue Search has not composed Access');
-                    return catalogue;
-                  },
-                }),
+                ...(catalogueModule &&
+                  ({
+                    publicFilters: () => {
+                      if (!catalogue) throw new Error('Native catalogue Search has not composed Access');
+                      return catalogue;
+                    },
+                    async preparePublic(job) {
+                      const databaseUrl = dependencies.pool.options.connectionString;
+                      if (typeof databaseUrl !== 'string')
+                        throw new Error('Native catalogue needs the owned Kernel database URL');
+                      catalogueWorkClient ??= createWorkClient(databaseUrl, dependencies.pool);
+                      await catalogueModule.retainPublicFilterRepair(
+                        dependencies.pool,
+                        await catalogueWorkClient,
+                        searchConfig.prefix,
+                        job,
+                      );
+                    },
+                  } satisfies Required<Pick<SearchServiceOptions, 'publicFilters' | 'preparePublic'>>)),
                 cursors: dependencies.tokens!,
               })
             : observedDependencies.search;

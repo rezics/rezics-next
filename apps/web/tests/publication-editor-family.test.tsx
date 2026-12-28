@@ -1020,7 +1020,7 @@ test('publication creation uses Global Context eligibility independently of the 
   const user = userEvent.setup({ document: window.document, delay: null });
   const canvas = within(host as unknown as HTMLElement);
   type Entry = {
-    session: 'signed-in' | 'signed-out';
+    session: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
     initialIsbn?: string;
     chooseWork?: (href: string) => void;
     observation: CreateAuthority | Promise<CreateAuthority>;
@@ -1030,6 +1030,7 @@ test('publication creation uses Global Context eligibility independently of the 
     transport: PublicationTransport;
   };
   let entry: Entry | undefined;
+  let sessionRetries = 0;
   let scene = 0;
   const listeners = new Set<() => void>();
   let revision = 0;
@@ -1049,7 +1050,8 @@ test('publication creation uses Global Context eligibility independently of the 
         <PublicationIsbnWorkPicker
           isbn={initialIsbn}
           locale="en"
-          guest={entry.session === 'signed-out'}
+          session={entry.session}
+          onRetrySession={() => sessionRetries++}
           search={async () => [
             {
               id: fixture.work.subject.id,
@@ -1176,9 +1178,19 @@ test('publication creation uses Global Context eligibility independently of the 
 
     const handoff = make(allowedCreateAuthority);
     handoff.initialIsbn = isbn;
-    handoff.session = 'signed-out';
+    handoff.session = 'unknown';
     handoff.chooseWork = () => {};
     await mount(handoff);
+    expect(scope().getByRole('status').textContent).toBe(m.candidate_loading());
+    expect(scope().queryByRole('combobox')).toBeNull();
+    handoff.session = 'unavailable';
+    await draw();
+    expect(scope().getByRole('alert').textContent).toBe(m.shell_account_unavailable());
+    expect(scope().queryByRole('combobox')).toBeNull();
+    await act(async () => user.click(scope().getByRole('button', { name: m.catalogue_create_retry() })));
+    expect(sessionRetries).toBe(1);
+    handoff.session = 'signed-out';
+    await draw();
     const signInReturn = () =>
       new URL(
         canvas.getByRole('link', { name: m.account_sign_in() }).getAttribute('href')!,

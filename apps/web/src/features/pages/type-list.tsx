@@ -12,7 +12,7 @@ import { pageText } from './shared';
 import { typeListHref } from './type-list-model';
 import { TypeListActionContext, TypeListContext, ZoneGeoClusterContext } from './type-list-context';
 import { PageReadState } from './page-read-state';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { nativeTypeListPage, type NativeTypeListPage } from './type-list-page-admission';
 import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
 import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';

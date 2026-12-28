@@ -11,7 +11,7 @@ import { m } from '../../paraglide/messages.js';
 import { ratingCounts } from './rating-counts';
 import { voteDisplayNumber, voteDisplayScale } from '../../ratings/question-contract';
 import { locales } from '../../paraglide/runtime.js';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { SubjectRatingControl } from './rating-control';
 import {
   GLOBAL,

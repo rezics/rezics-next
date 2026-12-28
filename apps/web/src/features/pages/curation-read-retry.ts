@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { parseRetryAfterDeadline } from '../../kernel/retry-after';
-import { useRetryWait } from '../../kernel/use-retry-wait';
+import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 
 export type CurationReadRetryOwner = { reader: string; generation: number };
 

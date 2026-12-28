@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 import { expect as browserExpect } from 'playwright/test';
 import type { Locator, Page } from 'playwright';
-import type { BookCatalogueIdentity, BookCatalogueType } from './book-catalogue-journey-fixture.ts';
+import type { BookCatalogueIdentity, BookCatalogueType, NativeState } from './book-catalogue-journey-fixture.ts';
 
 export const searchResultsSelector = '[data-search-page] [data-search-results]';
 export const searchResultLinkSelector = 'a:is([data-slot="list-row-link"], [data-slot="cover-card-title"])[href]';
@@ -77,6 +77,16 @@ export function problemCode(body: unknown): string | undefined {
   }
   if (body === null || typeof body !== 'object' || !('code' in body)) return;
   return typeof body.code === 'string' && /^[a-z0-9_]{1,64}$/u.test(body.code) ? body.code : undefined;
+}
+
+export async function openBooksCatalogue(page: Page, web: string): Promise<void> {
+  await browserExpect(page).toHaveURL(new URL('/en/books', web).href);
+  const catalogue = page
+    .getByRole('navigation', { name: 'Books', exact: true })
+    .getByRole('link', { name: 'Catalogue', exact: true });
+  await followBookLink(page, catalogue, 'Books Catalogue');
+  await browserExpect(page).toHaveURL(new URL('/en/books?view=catalogue', web).href);
+  await browserExpect(page.locator('[data-slot="book-catalogue-types"]')).toBeVisible();
 }
 
 export async function followBookLink(page: Page, link: Locator, label: string): Promise<void> {
@@ -205,4 +215,32 @@ export function exactShelfRow(page: Page, subject: Pick<BookCatalogueIdentity, '
     .getByRole('main')
     .locator('[data-slot="list-row"], [data-slot="cover-card"], tr')
     .filter({ has: primary });
+}
+
+export function bookShelfActions(page: Page, book: BookCatalogueIdentity): Locator {
+  return exactShelfRow(page, book).getByRole('button', { name: `Actions for ${book.label}`, exact: true });
+}
+
+export async function openPrivateBookStatus(page: Page, book: BookCatalogueIdentity) {
+  await bookShelfActions(page, book).click();
+  const status = page.getByRole('menuitem', { name: 'Change status · Private', exact: true });
+  // The desktop submenu opens on hover and ignores mouse presses.
+  await status.hover();
+  await browserExpect(status).toHaveAttribute('aria-expanded', 'true');
+  return status;
+}
+
+/** Book tiles expose the current state through the checked menu choice. Leave it untouched. */
+export async function assertPrivateBookState(page: Page, book: BookCatalogueIdentity, state: NativeState) {
+  const title = exactShelfRow(page, book).getByRole('link', { name: book.label, exact: true });
+  await browserExpect(title).toBeVisible();
+  const status = await openPrivateBookStatus(page, book);
+  const current = page.getByRole('menuitemradio', { name: state.label, exact: true });
+  await browserExpect(current).toBeVisible();
+  await browserExpect(current).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await browserExpect(current).toBeHidden();
+  await page.keyboard.press('Escape');
+  await browserExpect(status).toBeHidden();
+  return title;
 }

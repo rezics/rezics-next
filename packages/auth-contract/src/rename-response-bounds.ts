@@ -1,5 +1,5 @@
-import { managementOperationProfile } from './management';
-import { securityResponseLimits } from './security-response-bounds';
+import { managementOperationProfile } from './management.ts';
+import { securityResponseLimits } from './security-response-bounds.ts';
 
 /** Same UTF-16 identity ceiling as SessionProof's native securityId producer.
  * Historical identifiers are opaque: no UUID version, normalization or truncation.

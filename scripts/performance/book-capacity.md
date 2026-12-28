@@ -132,6 +132,39 @@ before the offer. Allocate a longer remote deadline for a large population. Reco
 execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAPACITY_COSTS=1`
 with one, two or four listeners to capture lease and query intervals. On the durable
 256 MiB fixture this also enables `track_wal_io_timing` before any client connects.
+For a separate WAL comparison set `REZICS_CAPACITY_WAL_COMPRESSION` to `off` or `lz4`
+on the durable 256 MiB fixture. Run both orders on fresh deployments with identical
+inputs. Compare the same window at the same population age. Check the effective
+settings. The usual sampler includes insert position, cluster WAL and checkpointer
+counters in `samples.json`. Keep a separate label per deployment.
+
+```sh
+python3 -B docs/development/performance/models/capacity_service.py --wal first="$result"
+```
+
+The report checks resets, overlap and settings, then separates the gaps from
+each arm's first sample through drain. Compare `nearest_` for the offered interval
+and `drain_` for the tail. Keep the signed boundary offsets. A missing tail stays
+blank. Per-birth costs include probes and require a stable drain. Published WAL
+can lag insert position. Neither series proves throughput or recovery time.
+
+For a separate matched I/O comparison, set `REZICS_CAPACITY_PG_IO=1` on both
+deployments. The existing sampler reads only the database unit's `io.stat`.
+Use `--pressure` to compare charged read and write bytes and requests through
+the offer and drain. Ambiguous devices, missing samples or resets leave the
+four fields blank. A database buffer miss need not reach the block device.
+
+For a separate checkpoint comparison set `REZICS_CAPACITY_MAX_WAL_SIZE` to
+`256MB` or `1GB` and set the same explicit compression in both arms. This
+changes the disposable database's soft WAL target, not the shared buffer
+budget. Allow for additional disk use and recovery work. The three table
+snapshots include `activity` with per-relation block reads and hits, backend
+I/O, reset times and, when available, distance from the latest checkpoint's
+redo position. Match objects by OID within one deployment and check reset
+times before differencing. Report missing or replaced objects separately.
+Reads can hit the operating system cache. Do not attribute cluster WAL to
+an individual table or infer recovery time from the redo distance.
+
 Use the `wal` entries in the three table snapshots to compare WAL writes and syncs
 by backend type and context. Check timing, reset timestamps and increasing counters
 before differencing. The client aggregate includes writers and relay work. Allow
