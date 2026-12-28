@@ -12,6 +12,7 @@ import {
   offlineBookRetryChannel,
   offlineBookScopeChannel,
 } from './offline-book-bridge';
+import { rememberChapterScroll } from './offline-book-place';
 
 function isHostedReader(): boolean {
   const args = process.argv.filter((arg) => arg.startsWith(offlineBookOriginArgument));
@@ -33,7 +34,9 @@ function isHostedReader(): boolean {
 }
 
 if (process.isMainFrame) {
-  const packaged = offlineBookFrame(location.href) !== undefined;
+  const localPath = offlineBookFrame(location.href);
+  const packaged = localPath !== undefined;
+  if (packaged && localPath !== '/') rememberChapterScroll();
   const hosted = isHostedReader();
   if (packaged || hosted) {
     contextBridge.exposeInMainWorld('RezicsDesktopOfflineBook', {

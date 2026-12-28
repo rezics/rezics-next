@@ -158,3 +158,18 @@ account can keep up to eight chapters per site. Signed-out downloads have a sepa
 
 Keep each translation you need before disconnecting. An offline copy covers the selected
 chapter and language. It cannot supply the rest of the book or override an online refusal.
+
+To compare translations, open **Downloaded chapters** inside the chapter.
+Check the language and version before you choose. **View → Back** (Alt+Left)
+returns to the earlier passage. **Forward** (Alt+Right) takes you back to
+the second one. Keeping the same window width and type size helps the same
+lines land in view. Closing the reader ends this local history.
+
+To return to a note you left open, use **Back** through the downloaded chapters
+and once more at the first local page. If Desktop asks whether to leave the
+Web page behind the reader, **Stay** keeps both open. You can return to the
+note and finish saving.
+
+When you reconnect, choose **Retry this reading**. On a downloaded chapter,
+look under **More actions**. If that exact chapter was missing, retry returns
+to the original link. A different download opens its own chapter.
