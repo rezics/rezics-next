@@ -1,27 +1,164 @@
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check } from '../controls';
 import { ExportPreview } from './export';
 import { excerpt, location, savedText, highlightMarkdown } from './highlights';
 import type { SavedClip } from './saved';
+import { useCapture, type CaptureServices } from './services';
+
+// The same address and words can belong to several captures. Only a newer
+// revision of this exact saved text can be adopted after a conflict.
+async function readCopy(
+  item: SavedClip,
+  read: CaptureServices['readSelection'],
+): Promise<SavedClip | 'missing' | 'replaced' | 'failed'> {
+  try {
+    const copy = (await read([item.id])).get(item.id);
+    if (!copy) return 'missing';
+    if (
+      copy.id !== item.id ||
+      copy.captured !== item.captured ||
+      copy.mode !== item.mode ||
+      copy.url !== item.url ||
+      savedText(copy) !== savedText(item) ||
+      copy.revision < item.revision
+    )
+      return 'replaced';
+    if (
+      copy.revision === item.revision &&
+      (copy.title !== item.title ||
+        copy.author !== item.author ||
+        copy.site !== item.site ||
+        copy.published !== item.published ||
+        copy.subjectId !== item.subjectId ||
+        copy.highlights?.length !== item.highlights?.length ||
+        item.highlights?.some((mark, index) => {
+          const other = copy.highlights?.[index];
+          return !other || other.start !== mark.start || other.end !== mark.end || other.note !== mark.note;
+        }))
+    )
+      return 'replaced';
+    return copy;
+  } catch {
+    return 'failed';
+  }
+}
+
+const problems = {
+  missing: 'This saved copy was deleted. Choose another copy from the list.',
+  replaced: 'This saved copy no longer matches the original. Reopen it from the list.',
+  failed: 'Could not check this copy on the device. Check storage access and try again.',
+  changed: 'This saved copy changed. Review the current highlights before copying again.',
+};
 
 export function HighlightCopy({
   item,
   parts,
   webOrigin,
   back,
+  leave,
+  backLabel,
+  refresh,
 }: {
   item: SavedClip;
   parts: string[];
   webOrigin: string;
   back: () => void;
+  leave: () => void;
+  backLabel: string;
+  refresh: (copy: SavedClip) => void;
 }) {
+  const { readSelection } = useCapture();
+  const [state, setState] = useState<'checking' | 'ready' | 'updated' | keyof typeof problems>('checking');
+  const [loading, load] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const output = useRef<HTMLDivElement>(null);
   const [url, includeURL] = useState(false);
   const [chosen, choose] = useState(new Map<number, boolean>());
   const text = savedText(item);
-  const marks = item.highlights!;
+  const marks = item.highlights ?? [];
+
+  useEffect(() => {
+    if (state !== 'checking') return;
+    let active = true;
+    void readCopy(item, readSelection).then((copy) => {
+      if (active) setState(typeof copy === 'string' ? copy : copy.revision === item.revision ? 'ready' : 'changed');
+    });
+    return () => {
+      active = false;
+    };
+  }, [item, readSelection, state]);
+
+  useLayoutEffect(() => {
+    if (state === 'checking' || state === 'ready' || heading.current?.closest('[hidden]')) return;
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [state]);
+
+  async function verify() {
+    const copy = await readCopy(item, readSelection);
+    if (!heading.current) return false;
+    if (typeof copy !== 'string' && copy.revision === item.revision) return true;
+    includeURL(false);
+    setState(typeof copy === 'string' ? copy : 'changed');
+    return false;
+  }
+
+  async function resume() {
+    load(true);
+    const copy = await readCopy(item, readSelection);
+    if (!heading.current) return;
+    load(false);
+    if (typeof copy === 'string') return setState(copy);
+    const kept = new Map<number, boolean>();
+    for (const mark of marks) {
+      if (
+        chosen.has(mark.start) &&
+        copy.highlights?.some((next) => next.start === mark.start && next.end === mark.end && next.note === mark.note)
+      )
+        kept.set(mark.start, false);
+    }
+    choose(kept);
+    refresh(copy);
+    setState('updated');
+  }
+
+  const problem = state === 'checking' || state === 'ready' || state === 'updated' ? undefined : problems[state];
+  const exit = problem ? leave : back;
+  if (problem || state === 'checking' || !marks.length)
+    return (
+      <section
+        className="stack items-start"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') exit();
+        }}
+      >
+        <Button size="sm" variant="ghost" className="ui-control-sm" onClick={exit}>
+          <ArrowLeft aria-hidden /> {problem ? backLabel : 'Back to reading'}
+        </Button>
+        <h1 ref={heading} tabIndex={-1}>
+          Copy highlights
+        </h1>
+        <strong dir="auto">{item.title}</strong>
+        {problem ? (
+          <p role="alert">{problem}</p>
+        ) : (
+          <p role="status">{state === 'checking' ? 'Checking saved copy…' : 'This copy has no highlights left.'}</p>
+        )}
+        {(state === 'changed' || state === 'failed') && (
+          <Button
+            size="sm"
+            className="ui-control-sm"
+            focusableWhenDisabled
+            disabled={loading}
+            onClick={() => void resume()}
+          >
+            {loading ? 'Checking…' : state === 'failed' ? 'Retry' : 'Review current highlights'}
+          </Button>
+        )}
+      </section>
+    );
   const lines = marks
     .filter(({ start }) => chosen.has(start))
     .map((mark) =>
@@ -36,7 +173,12 @@ export function HighlightCopy({
     include: { url, body: true, note: false },
   };
   return (
-    <section className="stack">
+    <section
+      className="stack clip-review"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') back();
+      }}
+    >
       <header className="clip-status row justify-between">
         <Button autoFocus size="sm" variant="ghost" className="ui-control-sm" onClick={back}>
           <ArrowLeft aria-hidden /> Back to reading
@@ -56,7 +198,14 @@ export function HighlightCopy({
         )}
       </header>
       <div>
-        <h1>Copy highlights</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          Copy highlights
+        </h1>
+        {state === 'updated' && (
+          <p className="notice" role="status">
+            Only unchanged highlights stay selected. Choose the URL and private notes again.
+          </p>
+        )}
         <strong dir="auto">{item.title}</strong>
         <p>Choose the words and private notes to include with the citation. Check for links in the text.</p>
       </div>
@@ -104,7 +253,7 @@ export function HighlightCopy({
         </div>
         <div ref={output} className="clip-preview">
           {lines.length ? (
-            <ExportPreview sources={[source]} webOrigin={webOrigin} />
+            <ExportPreview sources={[source]} webOrigin={webOrigin} verify={verify} />
           ) : (
             <p>Choose a highlight to preview the Markdown.</p>
           )}
