@@ -38,7 +38,7 @@ import { m } from '../paraglide/messages.js';
 import { searchSubjectChoices } from '../subject/choice-search';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
-import { MemoCaptureTimes, MemoHistory, MemoLinks, MemoRows } from './memo-list';
+import { MemoCaptureTimes, MemoHistory, MemoLinks, MemoRows, type MemoTopicVisit } from './memo-list';
 import { RelatedMemos, type LinkVisit } from './memo-relations';
 import type {
   MemoChange,
@@ -225,6 +225,7 @@ export function MemoWorkspace({
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
   const [head, setHead] = useState<MemoDetail>();
+  const [topic, setTopic] = useState<MemoTopicVisit>();
   const [linked, setLinked] = useState<LinkVisit>();
   const [hit, setHit] = useState<MemoHit>();
   const [draft, setDraft] = useState(() => fromPlainText(''));
@@ -355,6 +356,18 @@ export function MemoWorkspace({
     const target = container?.querySelector<HTMLElement>('[aria-current=true]') ?? container?.querySelector('h2');
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'center' });
+  }
+
+  // A Subject search borrows the timeline without replacing its return coordinate or the editor.
+  function findTopic(next?: MemoTopicVisit) {
+    if (!operations.current()) return;
+    setTopic(next);
+    setTimeline((n) => n + 1);
+    requestAnimationFrame(() => {
+      const heading = timelineRef.current?.querySelector('h2');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView({ block: 'start' });
+    });
   }
 
   function showState(next: MemoState) {
@@ -721,6 +734,7 @@ export function MemoWorkspace({
                 initial={() => place.active}
                 refresh={() => setRefresh((n) => n + 1)}
                 find={(tag) => {
+                  setTopic(undefined);
                   place.active = firstMemos({ tag });
                   setTimeline((n) => n + 1);
                   showState('active');
@@ -1123,6 +1137,7 @@ export function MemoWorkspace({
           {head && !blocked && (
             <div className="space-y-1 border-t border-border pt-1" key={head.versionId}>
               <MemoLinks
+                find={listAvailable && operations.can('read') && operations.can('search') ? findTopic : undefined}
                 detail={head}
                 locale={locale}
                 remove={actions && writable ? (remove) => link({ remove }) : undefined}
@@ -1239,7 +1254,12 @@ export function MemoWorkspace({
             className="min-w-0 lg:sticky lg:top-20 lg:col-start-1 lg:row-start-1 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:border-e lg:border-border lg:pe-4"
           >
             <MemoRows
-              initial={place[list]}
+              topic={topic}
+              initial={
+                topic
+                  ? firstMemos(list === 'active' && !place.active.beforeJournal ? place.active.filters : {})
+                  : place[list]
+              }
               reviewWeek={
                 operations.can('read') && operations.can('create')
                   ? (date) => (
@@ -1262,20 +1282,20 @@ export function MemoWorkspace({
               }
               writeToday={operations.can('create') && !blocked ? (head ? startMemo : focusEditor) : undefined}
               remember={(position) => {
-                place[list] = position;
+                if (!topic) place[list] = position;
               }}
               openId={head?.memoId}
-              key={list === 'active' ? list + timeline : list}
+              key={topic ? 'topic' + timeline : list === 'active' ? list + timeline : list}
               revision={refresh}
               onRefresh={() => setRefresh((n) => n + 1)}
               locale={locale}
               operations={operations}
-              list={{ kind: list }}
+              list={{ kind: topic ? 'active' : list }}
               select={(row, hit) => {
                 if ('memoId' in row) open(row, hit);
               }}
               disabled={unresolved || progress.state === 'reading'}
-              toggle={() => showState(list === 'active' ? 'trashed' : 'active')}
+              toggle={() => (topic ? findTopic() : showState(list === 'active' ? 'trashed' : 'active'))}
             />
           </div>
         )}

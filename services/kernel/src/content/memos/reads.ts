@@ -24,6 +24,7 @@ import active from './active.sql';
 import current from './current.sql';
 import history from './history.sql';
 import relationPage from './relation-page.sql';
+import topicSlot from './topic.sql';
 import trash from './trash.sql';
 
 async function reader(deps: KnowledgeDependencies, owner: string, context: KnowledgeReadContext) {
@@ -55,6 +56,39 @@ async function currentVersion(client: AccessClient, route: number, owner: string
   return row.version_id;
 }
 
+function audience({ owner, actor }: ReturnType<typeof memoOwner>) {
+  return {
+    owner,
+    clientId: actor.clientId,
+    requestedBy: actor.requestedBy,
+    authnEpoch: actor.authnEpoch,
+    scopes: createHash('sha256')
+      .update(JSON.stringify([...actor.scopes].sort()))
+      .digest('hex'),
+  };
+}
+
+// A selection proves which released identity the reader saw. It never replaces live permission checks.
+function topicBinding(
+  viewer: ReturnType<typeof memoOwner>,
+  source: { memoId: string; versionId: string },
+  slot: number,
+  mapping: { original: string; terminal: string; epoch: bigint },
+): CursorBinding {
+  return {
+    operation: 'knowledge_memo.read.subject',
+    parameters: {
+      ...audience(viewer),
+      memoId: source.memoId,
+      versionId: source.versionId,
+      slot,
+      original: mapping.original,
+      terminal: mapping.terminal,
+      released: mapping.epoch.toString(),
+    },
+  };
+}
+
 export async function readMemo(
   deps: KnowledgeDependencies,
   owner: string,
@@ -62,7 +96,8 @@ export async function readMemo(
   revisionId: string | undefined,
   context: KnowledgeReadContext,
 ) {
-  const { route, actor, read } = await reader(deps, owner, context);
+  const viewer = await reader(deps, owner, context);
+  const { route, actor, read } = viewer;
   if (routeOf(memoId) !== route || (revisionId !== undefined && routeOf(revisionId) !== route))
     throw new KnowledgeNotFoundError();
   const initial = await read((client) => memoRevision(client, route, owner, memoId, revisionId));
@@ -85,15 +120,33 @@ export async function readMemo(
   };
   if (!row.subject_ids.length) return { anchor: initial.anchor, value: { ...detail, subjectIds: [] } };
   const disclose = await prepareMemoLinks(deps, actor, row.subject_ids, context.deadline);
-  return read(async (client) => {
+  const { anchor, value: links } = await read(async (client) => {
     if ((await currentVersion(client, route, owner, memoId)) !== row.version_id) throw new KnowledgeNotFoundError();
-    return { ...detail, subjectIds: await disclose(client) };
+    return disclose(client);
   });
+  const value = { ...detail, subjectIds: links.map((link) => link?.original ?? null) };
+  if (revisionId !== undefined) return { anchor, value };
+  const now = deps.clock().getTime();
+  const subjectSearch = links.map(
+    (link, slot) =>
+      link && {
+        terminalId: link.terminal,
+        proof: encodeCursor(
+          deps.tokens,
+          topicBinding(viewer, detail, slot, link),
+          { epoch: anchor.epoch, after: [] },
+          now,
+        ),
+      },
+  );
+  return { anchor, value: { ...value, subjectSearch } };
 }
 
 type HistoryRow = { revision_id: string; saved_at: Date; excerpt: string; time_key: string };
 type ListRow = MemoSummaryRow & { time_key: string };
-type SearchScope = ReturnType<typeof memoFilters> | { relationMemoId: string; direction: string };
+type SearchScope =
+  | (ReturnType<typeof memoFilters> & { topic?: string })
+  | { relationMemoId: string; direction: string };
 type RelationRow = { relation_id: string; time_key: string } & (MemoSummaryRow | { memo_id: null });
 
 function pageWindow(
@@ -102,20 +155,14 @@ function pageWindow(
   scope: { memoId: string } | { state: 'active' | 'trashed' } | SearchScope,
   input: KnowledgePageInput,
 ) {
-  const { route, owner, actor } = viewer;
+  const { route } = viewer;
   const limit = input.limit ?? 20;
   if (!Number.isInteger(limit) || limit < 1 || limit > KNOWLEDGE_PAGE_LIMIT) throw new KnowledgeInvalidInputError();
   const binding: CursorBinding = {
     operation:
       'memoId' in scope ? 'knowledge_memo.history' : 'state' in scope ? 'knowledge_memo.list' : 'knowledge_memo.search',
     parameters: {
-      owner,
-      clientId: actor.clientId,
-      requestedBy: actor.requestedBy,
-      authnEpoch: actor.authnEpoch,
-      scopes: createHash('sha256')
-        .update(JSON.stringify([...actor.scopes].sort()))
-        .digest('hex'),
+      ...audience(viewer),
       ...scope,
       limit,
     },
@@ -180,6 +227,41 @@ function summary(row: MemoSummaryRow) {
   };
 }
 
+async function prepareTopic(
+  deps: KnowledgeDependencies,
+  viewer: Awaited<ReturnType<typeof reader>>,
+  topic: NonNullable<MemoSearch['topic']>,
+  deadline: number,
+) {
+  const { route, owner, actor } = viewer;
+  const { memoId, versionId, slot, proof } = topic;
+  if (routeOf(memoId) !== route || routeOf(versionId) !== route) throw new KnowledgeNotFoundError();
+  const params = nativeQueryValues(topicSlot, { route, owner, memo: memoId, version: versionId, slot });
+  const original = async (client: AccessClient) => {
+    const row = (await client.query<{ original: string | null }>(topicSlot.sql, params)).rows[0];
+    if (!row?.original) throw new KnowledgeNotFoundError();
+    return row.original;
+  };
+  const initial = await viewer.read(original);
+  const disclose = await prepareMemoLinks(deps, actor, [initial.value], deadline);
+  return {
+    epoch: initial.anchor.epoch,
+    async check(client: AccessClient) {
+      if ((await original(client)) !== initial.value) throw new KnowledgeNotFoundError();
+      const [link] = await disclose(client);
+      if (!link) throw new KnowledgeNotFoundError();
+      const selection = decodeCursor(
+        deps.tokens,
+        topicBinding(viewer, topic, slot, link),
+        proof,
+        deps.clock().getTime(),
+      );
+      if (!selection.ok || selection.epoch !== initial.anchor.epoch) throw new KnowledgeNotFoundError();
+      return link.original;
+    },
+  };
+}
+
 export async function searchMemos(
   deps: KnowledgeDependencies,
   owner: string,
@@ -226,8 +308,22 @@ export async function searchMemos(
   }
   const filters = memoFilters(input);
   // Bind the original query spelling too. Only the timestamp and opaque ID enter the cursor payload.
-  const page = pageWindow(deps, viewer, { ...filters, term: input.q ?? null, tag: input.tag ?? null }, input);
-  const { anchor, value } = await viewer.read((client) => searchMemoWindow(client, owner, filters, page.params));
+  const page = pageWindow(
+    deps,
+    viewer,
+    {
+      ...filters,
+      term: input.q ?? null,
+      tag: input.tag ?? null,
+      ...(input.topic && { topic: input.topic.proof }),
+    },
+    input,
+  );
+  const topic = input.topic && (await prepareTopic(deps, viewer, input.topic, context.deadline));
+  const { anchor, value } = await viewer.read(async (client) =>
+    searchMemoWindow(client, owner, filters, page.params, topic ? await topic.check(client) : null),
+  );
+  if (topic && topic.epoch !== anchor.epoch) throw new KnowledgeNotFoundError();
   return {
     anchor,
     value: {

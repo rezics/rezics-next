@@ -69,6 +69,18 @@ function screen(
     />
   );
 }
+export const SameTitle: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Survey 1152. Find memos for the atlas ending in 1111. Open Survey 1151 to see the corrected title. The next page reaches Survey 126. Return to the list and reopen Survey 1152. Find memos for 2222 and try the next page after that link is withdrawn.',
+      },
+    },
+  },
+  render: screen('topics'),
+};
+
 export const Recent: Story = {
   parameters: {
     admitted: [

@@ -95,7 +95,7 @@ async function nextRevision(
   if (!previous) throw new KnowledgeNotFoundError();
   const subjects = [...previous.subject_ids];
   if (link && 'add' in link) {
-    if (!disclose || (await disclose(tx))[0] !== link.add) throw new KnowledgeNotFoundError();
+    if (!disclose || (await disclose(tx))[0]?.original !== link.add) throw new KnowledgeNotFoundError();
     if (subjects.length >= MEMO_SUBJECT_LIMIT || subjects.includes(link.add)) throw new KnowledgeInvalidInputError();
     subjects.push(link.add);
   } else if (link) {

@@ -13,6 +13,7 @@ import { compareTagKeys, matchesChecklist, memoCapturedAt, memoInstant, type Mem
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { knowledgeCreateAccount, knowledgeCreateSubject } from './knowledge-create-entry';
+import { MemoTopics } from './knowledge-memo-topics';
 import { MemoRelations, relationChange } from './knowledge-memo-relations';
 import { isRecord } from './languages';
 
@@ -228,6 +229,7 @@ type Scenario =
   | 'tag-batch'
   | 'forms'
   | 'tags'
+  | 'topics'
   | 'find'
   | 'calendar'
   | 'daily'
@@ -269,7 +271,7 @@ function taskConflict(mode: Scenario) {
 
 function setup(mode: Scenario) {
   const items =
-    mode === 'find' || mode === 'tags'
+    mode === 'find' || mode === 'topics' || mode === 'tags'
       ? fieldNotes()
       : mode === 'lost' || mode === 'offline'
         ? []
@@ -286,9 +288,9 @@ function setup(mode: Scenario) {
     items[0]!.revisions[0]!.body = fromPlainText(
       'Tuesday walk\nLook for the fox by the station.\nLook for the fox by the wheat field.\nPrivate travel arrangements.',
     );
-    const hidden = structuredClone(fromPlainText(
-      'Travel diary\n' + 'Notes on the train journey. '.repeat(8) + '\nPrivate itinerary.',
-    ));
+    const hidden = structuredClone(
+      fromPlainText('Travel diary\n' + 'Notes on the train journey. '.repeat(8) + '\nPrivate itinerary.'),
+    );
     hidden.doc.content!.at(-1)!.content![0]!.marks = [{ type: 'spoiler' }];
     items[1]!.revisions[0]!.body = hidden;
   }
@@ -316,7 +318,7 @@ function setup(mode: Scenario) {
       }
       return;
     }
-    if (mode === 'find') return;
+    if (mode === 'find' || mode === 'topics') return;
     memo.pinned = index === 0 || index === 3 || index === 20;
     memo.tags =
       index === 0
@@ -451,6 +453,7 @@ function setup(mode: Scenario) {
   }
   return {
     items,
+    topics: mode === 'topics' ? new MemoTopics(items) : undefined,
     survey,
     relations,
     loseRelationReply: mode === 'relation-retry',
@@ -572,6 +575,7 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
       status: 200,
       ...receipt(item),
       ...revision,
+      ...visit.topics?.detail(item, revision.subjectIds, !!rev),
       pinned: item.pinned,
       tags: item.tags,
       createdAt: item.createdAt,
@@ -659,6 +663,8 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
       visit.interrupted = false;
       return unavailable;
     }
+    const topic = input.topic === undefined ? undefined : visit.topics?.subject(input.topic, offset > 0);
+    if (input.topic !== undefined && !topic) return missing;
     const candidates = visit.items.filter(
       (entry) =>
         !entry.deletedAt &&
@@ -673,6 +679,7 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     const items: ReturnType<typeof row>[] = [];
     while (at < candidates.length && at - offset < 128 && items.length < input.limit) {
       const candidate = candidates[at++]!;
+      if (topic && !candidate.revisions[0]!.subjectIds.includes(topic)) continue;
       if (input.pinned !== undefined && candidate.pinned !== input.pinned) continue;
       if (q && !phrase(documentText(candidate.revisions[0]!.body)).includes(q)) continue;
       const summary = row(candidate);
@@ -795,6 +802,12 @@ routes.push({
   method: 'GET',
   path: '/v1/subjects/previews',
   story: ({ request }) => {
+    if (active?.topics)
+      return {
+        status: 200,
+        previews: active.topics.previews(new URL(request.url).searchParams.get('ids')?.split(',') ?? []),
+        headers,
+      };
     const { id: original, type, labels, cover } = knowledgeCreateSubject;
     if (!active || new URL(request.url).searchParams.get('ids') !== original) return;
     const language = request.headers.get('accept-language')?.split(',')[0] ?? 'en';

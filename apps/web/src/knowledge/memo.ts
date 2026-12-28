@@ -31,12 +31,13 @@ export type MemoDetail = MemoReceipt &
   MemoCapture & {
     savedAt: string;
     body: DocumentSnapshot;
-    links: ({ id: string; title: string } | null)[];
+    links: ({ id: string; title: string; search?: { original: string; proof: string } } | null)[];
   };
+export type MemoTopic = { memoId: string; versionId: string; slot: number; proof: string };
 export type MemoState = 'active' | 'trashed';
 export type MemoList =
   | { kind: MemoState }
-  | { kind: 'search'; filters: MemoFilters; limit?: 1 }
+  | { kind: 'search'; filters: MemoFilters; topic?: MemoTopic; limit?: 1 }
   | { kind: 'history'; memoId: string };
 export type MemoTagLookup = { prefix: string; after?: string };
 export type MemoTagPage = { labels: string[]; more: boolean };
@@ -205,6 +206,24 @@ function memoFilters(value: unknown): MemoFilters {
   };
 }
 
+function memoTopic(value: unknown): MemoTopic {
+  if (record(value)) {
+    const { memoId, versionId, slot, proof } = value;
+    if (
+      isKnowledgeId(memoId) &&
+      isKnowledgeId(versionId) &&
+      typeof slot === 'number' &&
+      Number.isInteger(slot) &&
+      slot >= 0 &&
+      slot < 16 &&
+      token(proof) &&
+      proof.length <= 512
+    )
+      return { memoId, versionId, slot, proof };
+  }
+  throw new Error('Invalid memo link selection');
+}
+
 export function memoQuery(value: unknown): MemoQuery {
   if (record(value)) {
     const { kind, memoId, revisionId, cursor } = value;
@@ -243,6 +262,7 @@ export function memoQuery(value: unknown): MemoQuery {
         return {
           kind,
           filters: memoFilters(value.filters),
+          ...(value.topic !== undefined && { topic: memoTopic(value.topic) }),
           ...(value.limit === 1 ? { limit: 1 as const } : {}),
           ...(cursor ? { cursor } : {}),
         };
@@ -447,7 +467,11 @@ function readRelations(query: RelationQuery, value: Record<string, unknown>): Me
 }
 
 /** Resolve only currently disclosed slots, in one private request. Never retain an old preview or infer a link. */
-async function memoLinks(client: KernelClient, ids: (string | null)[]): Promise<MemoDetail['links']> {
+async function memoLinks(
+  client: KernelClient,
+  ids: (string | null)[],
+  selections: unknown,
+): Promise<MemoDetail['links']> {
   const keys = ids.filter((id): id is string => id !== null);
   const hidden = ids.map(() => null);
   if (!keys.length) return hidden;
@@ -455,11 +479,21 @@ async function memoLinks(client: KernelClient, ids: (string | null)[]): Promise<
     const result = await client.subjects.previews.get({ query: { ids: keys.join(',') }, fetch });
     if (result.status !== 200 || !result.data) return hidden;
     const labels = new Map(result.data.previews.map(({ original, summary }) => [original, summary]));
-    return ids.map((original) => {
+    return ids.map((original, slot) => {
       const target = original ? labels.get(original) : null;
-      return target && isKnowledgeId(target.id) && target.label?.value.trim()
-        ? { id: target.id, title: target.label.value }
-        : null;
+      if (!original || !target || !isKnowledgeId(target.id) || !target.label?.value.trim()) return null;
+      const link = { id: target.id, title: target.label.value };
+      if (selections === undefined) return link;
+      const selected = Array.isArray(selections) && selections.length === ids.length ? selections[slot] : null;
+      // A preview can race a released remapping after the detail read. Withhold that slot.
+      if (
+        !record(selected) ||
+        selected.terminalId !== target.id ||
+        !token(selected.proof) ||
+        selected.proof.length > 512
+      )
+        return null;
+      return { ...link, search: { original, proof: selected.proof } };
     });
   } catch {
     return hidden;
@@ -487,7 +521,11 @@ export async function readMemo(client: KernelClient, accountId: string, request:
       limit: pageLimit(request),
       ...(request.cursor ? { cursor: request.cursor } : {}),
     };
-    if (request.kind === 'search') return memos.$search.post({ ...request.filters, ...page }, { fetch });
+    if (request.kind === 'search')
+      return memos.$search.post(
+        { ...request.filters, ...(request.topic && { topic: request.topic }), ...page },
+        { fetch },
+      );
     if (request.kind === 'history') return memos({ memoId: request.memoId }).history.get({ query: page, fetch });
     return memos.get({ query: { state: request.kind, ...page }, fetch });
   }
@@ -539,7 +577,10 @@ export async function readMemo(client: KernelClient, accountId: string, request:
   if (Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('') !== value.sha256)
     return { state: 'unavailable' };
   // Notebook and download pickers need only the number of withheld links.
-  const links = request.resolveLinks === false ? subjectIds.map(() => null) : await memoLinks(client, subjectIds);
+  const links =
+    request.resolveLinks === false
+      ? subjectIds.map(() => null)
+      : await memoLinks(client, subjectIds, request.revisionId ? undefined : value.subjectSearch);
   return { state: 'detail', detail: { ...ids, ...capture, savedAt, body, links, pinned, tags: labels } };
 }
 

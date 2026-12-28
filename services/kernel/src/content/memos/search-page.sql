@@ -17,6 +17,7 @@ CROSS JOIN LATERAL (
 CROSS JOIN LATERAL (
     SELECT revision_id,created_at,excerpt FROM content.knowledge_memo_revision
     WHERE route=h.route AND memo_id=h.memo_id AND revision_id=h.head_revision_id
+    AND (:subject::nullable(uuid) IS NULL OR :subject::nullable(uuid) = ANY(subject_ids))
     LIMIT 1
 ) r
 -- Compare only after the keyed, active head has passed the lateral limit.
