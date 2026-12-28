@@ -428,6 +428,22 @@ export const ChapterSelection: Story = {
   render: () => editionContents(prepareComparisonPlan, 'Signed In'),
 };
 
+export const OpenEditionPlan: Story = {
+  name: 'Reading plan · reopen a downloaded Lantern Ships plan in Lists',
+  render: () => {
+    prepareLongSerial();
+    return (
+      <PageStory
+        path="/collections?view=plan"
+        visitor="Signed In"
+        credentialMode="session"
+        accountId={catalogueContributor}
+        prepareFixture={prepareComparisonPlan}
+      />
+    );
+  },
+};
+
 // Read the directory, the active pair and then the full group before the next request changes.
 function planInterruption(withdrawn: boolean) {
   return () => {
