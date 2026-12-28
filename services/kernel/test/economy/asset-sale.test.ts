@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
+import { lockNativeEconomyAdmission } from '../../src/access/gates/economy-admission.ts';
 import { calculateAssetSettlement, createAssetSaleLedger } from '../../src/economy/storage/asset-sale.ts';
 import { reconcileBook } from '../../src/economy/storage/book-reconciliation.ts';
 import { newId } from '../../src/route/route.ts';
@@ -36,9 +37,9 @@ test('creator rounding conserves the largest native amount and assigns ties inde
 test('a pending sale funds only its own refunds and commits each creator statement with the fee', async () => {
   const { database, ledger, config, buyerId, creatorA, creatorB, revoke, grant } = await assetSaleFixture(pool);
   const { bookId, assetId, feeAccountId } = config;
-  expect(() => createAssetSaleLedger({ ...config, bookId: 'live' })).toThrow();
-  expect(() => createAssetSaleLedger({ ...config, feeAccountId: buyerId })).toThrow();
-  const sales = createAssetSaleLedger(config);
+  expect(() => createAssetSaleLedger({ ...config, bookId: 'live' }, lockNativeEconomyAdmission)).toThrow();
+  expect(() => createAssetSaleLedger({ ...config, feeAccountId: buyerId }, lockNativeEconomyAdmission)).toThrow();
+  const sales = createAssetSaleLedger(config, lockNativeEconomyAdmission);
   const order = {
     orderId: crypto.randomUUID(),
     buyerId,
