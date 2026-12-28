@@ -9,12 +9,12 @@ import {
 } from '../../ratings/classification-ballot';
 import { AssociationDetails } from '../../ratings/association-details';
 import { OwnVotesDeparture, type OwnVotesDepartureRef } from '../../ratings/own-votes/departure';
-import { classificationSearch, OWN_CLASSIFICATIONS_PATH } from '../../ratings/own-classifications/inventory';
+import { ownClassificationsHref } from '../../ratings/own-classifications/link';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { typeExtends } from '@rezics/definitions/contract';
 import { Button } from '@rezics/ui/shadcn/button';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { ConceptMeaningDialog } from '../catalogue/source-concept-explorer/meaning';
@@ -352,7 +352,6 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
   }, [props.busy, snapshot]);
   const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
   const withdrawn = requestedWithdrawal && own.kind === 'absent';
-  const inventory = `/${locale}${OWN_CLASSIFICATIONS_PATH}`;
   if (
     !sameClassificationAssociation(snapshot.identity, association) ||
     reader.reader !== snapshot.reader ||
@@ -434,11 +433,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
           {reader.inventory && current && (current.hasBallot || requestedWithdrawal) && (
             <a
               className={`inline-flex items-center text-primary underline ${actionClass}`}
-              href={
-                current.hasBallot
-                  ? `${inventory}?${new URLSearchParams(classificationSearch({ cursor: null, selected: association }))}`
-                  : inventory
-              }
+              href={ownClassificationsHref(locale, current.hasBallot ? association : null)}
             >
               {m.own_classifications_title({}, o)}
             </a>
