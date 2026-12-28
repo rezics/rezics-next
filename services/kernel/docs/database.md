@@ -123,12 +123,11 @@ the selected `DATABASE_URL` and exactly one target, `main` or `platform`. It che
 identity before writing and has no Auth database access. Use the
 [release procedure](../../../tools/release/README.md) for sequencing and recovery.
 
-The build runs `bun run analyse`. It starts a disposable PostgreSQL, applies the migrations, has Reylo analyse every
-`.sql` statement under `src` against it, and writes the result to `dist/reylo` (or to the directory given as its
-argument). It then imports every `.sql` file with no database connection and fails naming each file that has no entry.
-The release carries `dist/reylo` and the same lockfile as the build, because an entry is keyed by Reylo's engine
-version.
+[Product build](../../../tools/release/README.md#daily-use) prepares the offline Reylo project
+before Docker packages the native services. The image sets `REYLO_CONFIG` to
+`/srv/rezics/tools/release/analysis/.reylo.yaml`. The loader needs the matching SQL files, query
+entries and locked engine version. Replace a release with missing entries before serving traffic.
 
-Every production server and worker process sets `REYLO_CONFIG` to `dist/reylo/.reylo.yaml`. Boot then reads every
-analysis from the release, never describes a statement against the production database, and writes nothing under the
-package root. A missing entry is a build defect that `analyse` reports; production does not repair it.
+For a standalone [analysis check](../scripts/analyse.ts), `bun run analyse` starts a disposable
+PostgreSQL database, applies the migrations and writes to `dist/reylo` by default. It then imports
+every `.sql` file under `src` offline and reports any missing entries.
