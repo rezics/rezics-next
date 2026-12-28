@@ -2356,7 +2356,8 @@
       "paths": ["apps/web/src/search/contracts/**"],
       "publicEntries": [
         "apps/web/src/search/contracts/collection-directory.ts",
-        "apps/web/src/search/contracts/condition-metadata.ts"
+        "apps/web/src/search/contracts/condition-metadata.ts",
+        "apps/web/src/search/contracts/suggestion-prefix.ts"
       ],
       "allowedDependencies": ["filter"],
       "capabilities": ["search-public-vocabulary"]
@@ -2404,7 +2405,8 @@
         "web-app",
         "web-search-contract",
         "web-public-collection-discovery-contract",
-        "web-localization"
+        "web-localization",
+        "web-search-presentation"
       ],
       "capabilities": ["public-collection-directory"]
     },
@@ -2576,7 +2578,8 @@
         "web-account-reference",
         "web-account-reads",
         "web-localization",
-        "account-sync"
+        "account-sync",
+        "web-search-presentation"
       ],
       "capabilities": ["library-pages"]
     },
@@ -2635,6 +2638,27 @@
       "capabilities": ["subject-public-reaction-recovery"]
     },
     {
+      "id": "web-search-presentation",
+      "kind": "UI/transport library",
+      "owner": "search",
+      "paths": [
+        "apps/web/src/search/catalogue-filter-form.tsx",
+        "apps/web/src/search/get-choice-field.tsx",
+        "apps/web/src/search/public-result-window.tsx",
+        "apps/web/src/search/result-empty-state.tsx",
+        "apps/web/src/search/search-retry-focus.ts"
+      ],
+      "publicEntries": [
+        "apps/web/src/search/catalogue-filter-form.tsx",
+        "apps/web/src/search/get-choice-field.tsx",
+        "apps/web/src/search/public-result-window.tsx",
+        "apps/web/src/search/result-empty-state.tsx",
+        "apps/web/src/search/search-retry-focus.ts"
+      ],
+      "allowedDependencies": ["ui", "web-localization"],
+      "capabilities": []
+    },
+    {
       "id": "web-search",
       "kind": "UI/transport library",
       "owner": "search",
@@ -2674,7 +2698,12 @@
         "apps/web/src/features/pages/source-concept-reading/origin.ts",
         "apps/web/src/features/pages/source-concept-reading/visit.ts",
         "apps/web/src/features/pages/source-concept-view.tsx",
-        "apps/web/src/features/pages/catalogue-detail-view.tsx"
+        "apps/web/src/features/pages/catalogue-detail-view.tsx",
+        "apps/web/src/search/catalogue-filter-form.tsx",
+        "apps/web/src/search/get-choice-field.tsx",
+        "apps/web/src/search/public-result-window.tsx",
+        "apps/web/src/search/result-empty-state.tsx",
+        "apps/web/src/search/search-retry-focus.ts"
       ],
       "publicEntries": [
         "apps/web/src/features/pages/connect-choices.server.ts",
@@ -2737,7 +2766,6 @@
         "apps/web/src/features/pages/overview-holder-items.ts",
         "apps/web/src/search/search-query-options.ts",
         "apps/web/src/search/software-releases.ts",
-        "apps/web/src/search/get-choice-field.tsx",
         "apps/web/src/search/search-recovery-view.tsx",
         "apps/web/src/search/search-session-owner.ts",
         "apps/web/src/features/pages/graph-browser/public-visit.ts",
@@ -2787,9 +2815,7 @@
         "apps/web/src/search/refinement/range-draft.ts",
         "apps/web/src/search/refinement/refinement.tsx",
         "apps/web/src/search/refinement/request.ts",
-        "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/release-search-date.ts",
-        "apps/web/src/search/result-empty-state.tsx",
         "apps/web/src/features/pages/showcase-work/model.ts",
         "apps/web/src/features/catalogue/concept-works/view.tsx",
         "apps/web/src/features/catalogue/literary-reader/edition-ratings.tsx",
@@ -2854,7 +2880,8 @@
         "geo-contract",
         "distribution-artifacts",
         "web-account-reference",
-        "web-localization"
+        "web-localization",
+        "web-search-presentation"
       ],
       "capabilities": ["search-pages"]
     },
@@ -2968,7 +2995,8 @@
         "web-account-confirmation",
         "web-performance-verification-contract",
         "web-account-reads",
-        "web-localization"
+        "web-localization",
+        "web-search-presentation"
       ],
       "capabilities": ["account-pages"],
       "excludes": [
@@ -3312,7 +3340,9 @@
         "web-search",
         "web-account-reference",
         "web-publishing-references",
-        "web-localization"
+        "web-localization",
+        "web-search-contract",
+        "web-search-presentation"
       ],
       "capabilities": ["content-pages"]
     },
@@ -3581,7 +3611,8 @@
         "web-search-contract",
         "web-localization",
         "account-sync",
-        "operations-resource"
+        "operations-resource",
+        "web-search-presentation"
       ],
       "capabilities": ["semantic-pages"],
       "excludes": [
