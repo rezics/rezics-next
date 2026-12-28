@@ -11,16 +11,16 @@ import { withoutFencedEntries } from './fences.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';
 import { relationSource } from './search-relations.ts';
 import type { WorkHeader } from './credit-search-cut.ts';
-import { GLOBAL_CONTEXT } from './contract/global-context.ts';
+import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { projectSelectedCreditsInSnapshot } from './credit-search.ts';
 import { creditSearchProperties, type SelectedCredit } from './credit-search-selection.ts';
 
+import { canonicalStatementBodyBytes } from './contract/identity-search-statement-bounds.ts';
 import {
-  canonicalStatementBodyBytes,
   SEARCH_INDEX_PROVENANCE_BYTES,
   SEARCH_INDEX_SMALL_WINDOW,
   SEARCH_INDEX_STATEMENT_KEYS,
-} from './contract/identity-search-statement-bounds.ts';
+} from './contract/identity-values.ts';
 
 // The complete active window includes one lookahead key. Overflow must yield before assembly.
 const countSql = (limit: number) => `SELECT count(*)::integer AS count
