@@ -115,20 +115,33 @@ Use [distribution’s external requirement](../../../../../../packages/distribut
 only for one cited constraint on that exact base, a single resolved and cited published game version
 and caught-up pages. Show a version result for resolution or a definite version mismatch. Other
 outcomes stay unknown. The comparison has no candidate pool or installed state and never follows
-additional prerequisites. Compare language tags literally between cited rows on the two holders.
+additional prerequisites automatically. Compare language tags literally between cited rows on the two holders.
 A shared tag says nothing about platform support, translation coverage or compatibility.
+
+**Also requires.** Keep the exact public target from the selected holder’s direct
+`rezics:requires` preview. Only a labelled, admitted related record with no redirect can supply
+the link. The literal constraint and its citations still belong to the originating statement.
+Show a local availability notice if the public requirement has lost its target. Compare visible
+names across both selections and show short references only for distinct targets with the same
+name. No title lookup, recursive expansion or extra target requests. The ordinary Subject route
+checks access when opened.
 
 **Cost.** Each explicit list page costs one inverse read of at most 20 rows, 128 KiB each and
 20 × 128 KiB + 64 KiB per response. Empty pages can advance. With both choices, at most four more
 reads recheck the two inverse pages and two Subjects (2 MiB each). Each comparison result is capped
-at 128 KiB. Work is linear in bounded input and projected bytes, independent of page depth.
+at 128 KiB. Projection is linear in the bounded input and output, independent of page depth.
+Shortening references compares each colliding name’s targets with one another, at worst quadratic
+in the number of same-name prerequisites within the two bounded previews.
 Keep one list, two projections and at most 64 list addresses with 4,096-character cursors. Failure
 retires the page and permits retry. Repeated addresses and the traversal limit offer a fresh start.
 Closing discards the mounted selection. The existing game return fragment can carry one distinct
-peer slot and one optional citation address on either holder. It carries statement identity and
-revision without text, language preference or source URLs. A current cited statement with that
-identity can reopen and receive focus. A missing or changed citation gets a notice. Removing its
-holder clears the selection. A failed choice can be retried or removed independently.
+peer slot and one optional statement address on either holder. It carries statement identity and
+revision without text, language preference or source URLs. A source return reopens the current
+cited statement. A prerequisite visit adds its target UUID and records the same locator on the
+source history entry for ordinary Back. On return require the same holder, dependency occurrence,
+statement, revision and current target before focusing its link. A changed or missing match
+focuses a notice. Removing its holder clears the selection. A failed choice can be retried or
+removed independently.
 
 ## Subject preparation handoffs
 
