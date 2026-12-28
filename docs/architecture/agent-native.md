@@ -69,8 +69,10 @@ These calls use the [same dispatcher](../../packages/client/src/agent/index.ts) 
 For Kernel work outside a named tool, use `rezics_operations` and `rezics_operation` or
 [discover operations](../../services/kernel/src/access/gates/README.md#discover-operations)
 directly. Request `GET /v1/openapi.json?view=index` and then `?operationId=…` with the same
-viewer. The [mount adapter](../../services/kernel/src/http/operation-adapter.ts) binds the
-[operation contract](../../packages/operations/README.md). Use [the generated client](../../packages/client/README.md)
+viewer. [Route metadata](../../services/kernel/src/http/route-metadata.ts) binds the
+[operation contract](../../packages/operations/README.md).
+The [mount adapter](../../services/kernel/src/http/operation-adapter.ts) builds the installed catalogue.
+Use [the generated client](../../packages/client/README.md)
 or that installed HTTP operation from an authorized integration. The
 [repository contract](../../contracts/openapi.json) describes development coverage.
 The current installation, grants, exposure gates and target still determine execution.
