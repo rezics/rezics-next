@@ -151,8 +151,25 @@ window for another attempt. Web owns the preview, bytes and import checks. In a 
 cancel a [Study transfer](../../docs/products/applications/desktop.md#move-study-cards-to-another-device),
 retry it, save to a private folder and reopen the file under the same account.
 
-Four [plain text exports](../../docs/products/applications/desktop.md#save-a-text-file) use fixed names
-and `text/plain` on their own pages.
+The [page-specific exports](src/export-page.ts) also require a Chromium user gesture
+on the loaded, visible, focused main frame of the active Web window. These JSON files
+and [plain text copies](../../docs/products/applications/desktop.md#save-a-text-file)
+use only their producer’s filename, media type and page. Web decides which records to include.
+
+- [Film import progress](../web/src/library/activity/private-diary/film-transfer/resume.tsx)
+  on History, [episodes](../web/src/library/episode-checklist/file-export.tsx) in one
+  progress session and [reading pairs](../web/src/library/continue/comparison-transfer.tsx)
+  at Account bookmarks. Lists [preparation](../web/src/library/collections/reader/collection-public-reading/session-file-review.tsx)
+  includes the question only on request.
+- Notes [import progress](../web/src/knowledge/memo-import-progress.tsx), text copies and
+  [numbered parts](../web/src/knowledge/memo-export-panel.tsx), a [private writing draft](../web/src/knowledge/draft-recovery.tsx)
+  on its notebook page and a [research comparison](../web/src/knowledge/research/working-file.ts).
+- [Chapter backups](../web/src/studio/chapter-checkpoint-view.tsx) and [text for review](../web/src/studio/manuscript-return-view.tsx)
+  inside a Studio book. [Profile links](../web/src/settings/profile-showcase-drafts.tsx)
+  belong to the personal profile editor.
+- [Recipe versions](../web/src/features/catalogue/recipe-version-files.tsx) and
+  [shopping lists](../web/src/features/catalogue/recipe-shopping-view.tsx) use separate JSON and text copies.
+  [Exploration](../web/src/atlas/progress-sync.tsx) offers the device or cloud file in Library and the atlas reader.
 
 - [Download labels](../web/src/knowledge/memo-templates.tsx) on Notes, Templates or Journal.
 - [Plain text](../web/src/features/catalogue/cite/workspace.tsx) in Cite, including a direct Subject start.
@@ -161,9 +178,9 @@ and `text/plain` on their own pages.
 - [Export ratings and reviews](../web/src/ratings/own-votes/review-copy-dialog.tsx) on My ratings,
   including a filtered or paginated list.
 
-These files also require a Chromium user gesture on the loaded, visible, focused main frame
-of the active Web window. Library rechecks private records before delivery. If the gesture
-expires during that read, users can still select the reviewed text in Web.
+If an access check outlasts the gesture, keep the review open. Request a fresh copy,
+or use the offered text selection for ratings and reading reports. A dispatched click
+does not confirm that a file was written.
 
 Cite BibLaTeX, research CSV and the [notebook Markdown ZIP](../web/src/knowledge/notebook-export-panel.tsx)
 stay browser-only. The first request for each per launch shows fixed recovery instructions
