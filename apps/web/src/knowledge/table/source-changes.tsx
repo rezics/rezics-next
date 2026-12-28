@@ -15,7 +15,7 @@ import { useNoteAccess, type NoteAccess } from './note-access';
 import { NoteIdentity, noteKind } from './note-review';
 import { writeTable, type ResearchTable, type Study } from './records';
 import { SourceChangeRow } from './source-change-row';
-import { compareSource, isCited, verifySource, type Comparison, type Replacement } from './source-comparison';
+import { isCited, sourceReview, verifySource, type Comparison, type Replacement } from './source-comparison';
 import { sourceCopy } from './source-copy';
 
 type Props = {
@@ -90,9 +90,10 @@ function Review({ table, matches, selected, copy, close, apply, access }: Props 
     if (busy || stale || !current() || !included.length) return;
     setError('');
     const next = new Map<number, Comparison>();
+    const compare = sourceReview({ ...access, current });
     for (const row of included) {
       setBusy(m.knowledge_reference_loading() + ' ' + (next.size + 1) + ' / ' + included.length);
-      const result = await compareSource(row, { ...access, current });
+      const result = await compare(row);
       if (!current()) return;
       next.set(row.id, result);
     }
