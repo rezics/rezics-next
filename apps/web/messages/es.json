@@ -7772,6 +7772,8 @@
   "knowledge_reference_useLatest": "Usar la última versión pública",
   "knowledge_reference_liveHint": "Las referencias actuales siguen el documento legible en este momento.",
   "knowledge_reference_loading": "Leyendo el destino seleccionado…",
+  "knowledge_reference_attachHere": "Vincular a este borrador",
+  "knowledge_reference_localWhole": "Usar la versión completa",
   "knowledge_reference_local": "Elegir una nota de este cuaderno",
   "knowledge_reference_localClose": "Cerrar el selector de notas",
   "knowledge_reference_localConfirm": "Usar esta revisión guardada",

@@ -2,7 +2,7 @@ import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { passageLabel } from '../passage-label';
 import { visitReferenceNodes } from './reference-model';
@@ -31,18 +31,40 @@ export function ReferencePassages({
   sameRevision,
   locale,
   choose,
+  showContext = false,
 }: {
   passages: ReturnType<typeof savedPassages>;
   anchor?: string | undefined;
   sameRevision: boolean;
   locale: string;
-  choose: (id: string, text: string) => void;
+  choose: (id: string, text: string, event: MouseEvent<HTMLButtonElement>) => void;
+  showContext?: boolean;
 }) {
   const options = { locale: locale as never };
   const [query, setQuery] = useState('');
   const [start, setStart] = useState(0);
   const id = useId();
   const list = useRef<HTMLOListElement>(null);
+  // Keep the neighbor from the unfiltered revision, even across a page boundary.
+  const neighbors = useMemo(() => {
+    const cues = new Map<string, string>();
+    if (!showContext) return cues;
+    const labels = passages.items.map(({ text }) => passageLabel(text));
+    const first = new Map<string, number>();
+    function remember(index: number) {
+      const neighbor = index === 0 ? 1 : index - 1;
+      cues.set(passages.items[index]!.id, neighbor + 1 + '. ' + labels[neighbor]);
+    }
+    labels.forEach((label, index) => {
+      const previous = first.get(label);
+      if (previous === undefined) first.set(label, index);
+      else {
+        remember(previous);
+        remember(index);
+      }
+    });
+    return cues;
+  }, [passages, showContext]);
   const needle = query.trim().toLocaleLowerCase(locale);
   const rows = needle
     ? passages.items.filter(({ text }) => text.toLocaleLowerCase(locale).includes(needle))
@@ -93,12 +115,17 @@ export function ReferencePassages({
               variant="ghost"
               disabled={sameRevision && anchor === id}
               className={`${knowledgeControl} h-auto w-full justify-start whitespace-normal px-1 py-2`}
-              onClick={() => choose(id, text)}
+              onClick={(event) => choose(id, text, event)}
             >
               <span className="self-start tabular-nums text-muted-foreground">{number}.</span>
-              <span className="min-w-0">
+              <span className="min-w-0 text-start [overflow-wrap:anywhere]">
                 {anchor === id && <strong className="block">{m.knowledge_backlinks_match({}, options)}</strong>}
                 <bdi>{passageLabel(text)}</bdi>
+                {neighbors.has(id) && (
+                  <span className="block text-xs leading-relaxed text-muted-foreground">
+                    <bdi>{neighbors.get(id)}</bdi>
+                  </span>
+                )}
               </span>
             </Button>
           </li>

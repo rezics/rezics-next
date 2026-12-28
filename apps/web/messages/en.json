@@ -7772,6 +7772,8 @@
   "knowledge_reference_useLatest": "Use latest public version",
   "knowledge_reference_liveHint": "Live references follow the currently readable document.",
   "knowledge_reference_loading": "Reading selected target…",
+  "knowledge_reference_attachHere": "Attach to this draft",
+  "knowledge_reference_localWhole": "Use the whole revision",
   "knowledge_reference_local": "Choose a note from this notebook",
   "knowledge_reference_localClose": "Close note picker",
   "knowledge_reference_localConfirm": "Use this saved revision",

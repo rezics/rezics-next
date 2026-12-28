@@ -7,6 +7,7 @@ import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
 import type { KnowledgePrivateOperations } from './private-page';
+import { ReferencePassages, savedPassages } from './reference-passages';
 import { referenceCopy } from './reference-copy';
 import { parseReferenceTarget, type KnowledgeReferenceTarget } from './reference-model';
 import type { ReferenceInspector } from './reference-read';
@@ -17,7 +18,15 @@ type Exact = Extract<KnowledgeReferenceTarget, { kind: 'revision' }>;
 type View =
   | { state: 'outline' }
   | { state: 'loading' }
-  | { state: 'review'; title: string; excerpt: string; target: Exact; suffix: string }
+  | {
+      state: 'review';
+      title: string;
+      excerpt: string;
+      target: Exact;
+      suffix: string;
+      passages?: ReturnType<typeof savedPassages>;
+      choosing?: boolean;
+    }
   | { state: 'failed' };
 export type LocalReferenceSource = {
   notebookId: string;
@@ -42,7 +51,7 @@ export function LocalReferencePicker({
   inspect: ReferenceInspector;
   live?: boolean;
   initiallyOpen?: boolean;
-  onChoose: (target: Exact, title: string, excerpt: string) => void;
+  onChoose: (target: Exact, title: string, excerpt: string, position?: number) => void;
   onOpenChange: (open: boolean) => void;
 }) {
   const [view, setView] = useState<View | null>(initiallyOpen ? { state: 'outline' } : null);
@@ -140,13 +149,14 @@ export function LocalReferencePicker({
     event: MouseEvent<HTMLButtonElement>,
     suffix: string,
     target: Exact | { kind: 'document'; documentId: string },
+    selected?: string,
   ) {
     if (!source.current() || view?.state === 'loading') return;
     if (target.kind === 'document') origin.current = event.currentTarget;
     const ticket = ++sequence.current;
     const current = () => ticket === sequence.current && source.current();
     focus.request(event.currentTarget, event.detail === 0, current);
-    if (target.kind === 'document' && event.detail !== 0) panel.current?.scrollIntoView({ block: 'start' });
+    if (event.detail !== 0) panel.current?.scrollIntoView({ block: 'start' });
     setView({ state: 'loading' });
     try {
       const checkedTarget = live ? { kind: 'document' as const, documentId: target.documentId } : target;
@@ -166,16 +176,39 @@ export function LocalReferencePicker({
           sha256: result.sha256,
         });
         if (exact?.kind === 'revision') {
+          if (target.kind === 'revision' && target.blockId !== undefined) {
+            // Recheck the selected block itself. A second identical paragraph cannot stand in for it.
+            const passage = savedPassages(result.body, target.blockId).items.find((item) => item.id === target.blockId);
+            if (
+              exact.revisionId !== target.revisionId ||
+              exact.sha256 !== target.sha256 ||
+              !passage ||
+              passage.text !== selected
+            ) {
+              setView({ state: 'failed' });
+              return;
+            }
+            setView(null);
+            onChoose(target, result.title + suffix, passage.text, passage.number);
+            return;
+          }
           // Keep a short reading cue only in the review, never in the authored label.
           const text = documentTextOutsideSpoilers(result.body).join(' … ').trim();
           const excerpt = text.length > 240 ? text.slice(0, 240).trimEnd() + '…' : text;
           if (target.kind === 'document') {
-            setView({ state: 'review', title: result.title, excerpt, target: exact, suffix });
+            setView({
+              state: 'review',
+              title: result.title,
+              excerpt,
+              target: exact,
+              suffix,
+              ...(!live && { passages: savedPassages(result.body, undefined) }),
+            });
             return;
           }
           if (target.revisionId === exact.revisionId && target.sha256 === exact.sha256) {
             setView(null);
-            onChoose(exact, result.title, excerpt);
+            onChoose(exact, result.title + suffix, excerpt);
             return;
           }
         }
@@ -184,6 +217,13 @@ export function LocalReferencePicker({
       if (!current()) return;
     }
     setView({ state: 'failed' });
+  }
+
+  function togglePassages(event: MouseEvent<HTMLButtonElement>) {
+    if (view?.state !== 'review') return;
+    focus.request(event.currentTarget, event.detail === 0, source.current);
+    if (event.detail !== 0) panel.current?.scrollIntoView({ block: 'start' });
+    setView({ ...view, choosing: !view.choosing });
   }
 
   if (!view)
@@ -213,7 +253,7 @@ export function LocalReferencePicker({
         if (event.target instanceof HTMLElement) dismiss(event.target, true);
       }}
       aria-labelledby={id}
-      className="min-w-0 scroll-mt-20 space-y-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+      className="min-w-0 scroll-mt-32 space-y-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
     >
       <div className="flex items-center justify-between gap-2">
         <p id={id} className="text-sm font-medium">
@@ -250,10 +290,20 @@ export function LocalReferencePicker({
           <p>
             <bdi className="font-medium">{view.title + view.suffix}</bdi>
           </p>
-          {view.excerpt && (
-            <blockquote dir="auto" className="border-s-2 border-border ps-3 text-sm leading-relaxed">
-              {view.excerpt}
-            </blockquote>
+          {view.choosing && view.passages ? (
+            <ReferencePassages
+              locale={locale}
+              passages={view.passages}
+              sameRevision={false}
+              showContext
+              choose={(blockId, text, event) => void read(event, view.suffix, { ...view.target, blockId }, text)}
+            />
+          ) : (
+            view.excerpt && (
+              <blockquote dir="auto" className="border-s-2 border-border ps-3 text-sm leading-relaxed">
+                {view.excerpt}
+              </blockquote>
+            )
           )}
           <KnowledgeDetails label={copy.details}>
             <dl className="space-y-2">
@@ -266,13 +316,23 @@ export function LocalReferencePicker({
       )}
       {(view.state === 'review' || view.state === 'failed') && (
         <div className="flex flex-wrap gap-2">
-          {view.state === 'review' && (
+          {view.state === 'review' && view.choosing && (
+            <Button className={knowledgeControl} {...button} onClick={togglePassages}>
+              {copy.whole}
+            </Button>
+          )}
+          {view.state === 'review' && !view.choosing && (
             <Button
               className={knowledgeControl}
               type="button"
               onClick={(event) => void read(event, view.suffix, view.target)}
             >
-              {live ? m.knowledge_reference_liveConfirm({}, options) : m.knowledge_reference_localConfirm({}, options)}
+              {live ? m.knowledge_reference_liveConfirm({}, options) : m.knowledge_reference_localWhole({}, options)}
+            </Button>
+          )}
+          {view.state === 'review' && !view.choosing && !!view.passages?.items.length && (
+            <Button className={knowledgeControl} {...button} onClick={togglePassages}>
+              {m.knowledge_block_citation_choose({}, options)}
             </Button>
           )}
           <Button
