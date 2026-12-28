@@ -9,7 +9,7 @@ import type { Ticket } from './diary-file';
 import { progressFile, type Decisions } from './progress-file';
 import { ResourceIdentifier } from '../../../../resource-identifier';
 
-export function ProgressDownload({
+export function DownloadProgress({
   reader,
   rows,
   decisions,
@@ -20,7 +20,7 @@ export function ProgressDownload({
 }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const active = useRef<HTMLDetailsElement>(null);
+  const active = useRef<HTMLDivElement>(null);
   async function download() {
     if (busy || !reader.current()) return;
     setBusy(true);
@@ -36,15 +36,21 @@ export function ProgressDownload({
     }
   }
   return (
-    <details ref={active} className="min-w-0">
-      <LibraryDisclosureSummary>{m.library_film_queue_leave()}</LibraryDisclosureSummary>
+    <div ref={active} className="min-w-0">
       <p className="mb-2 text-muted-foreground">{m.library_film_queue_private()}</p>
       <Button className="ui-control" variant="outline" disabled={busy} onClick={download}>
         {m.library_goodreads_download()}
       </Button>
       {notice && <p role="status">{notice}</p>}
-    </details>
+    </div>
   );
+}
+
+export function ProgressDownload(props: Parameters<typeof DownloadProgress>[0]) {
+  return <details className="min-w-0">
+    <LibraryDisclosureSummary>{m.library_film_queue_leave()}</LibraryDisclosureSummary>
+    <DownloadProgress {...props}/>
+  </details>;
 }
 
 export function ProgressUpload({ busy, restore }: { busy: boolean; restore: (file: File) => void }) {

@@ -14,6 +14,7 @@ import type { PrivateDiaryLoad, PrivateDiaryLoadResult } from './server';
 import { cancelPrivateDiary } from './server';
 import { shelfHref } from '../../shelf/shelf-params';
 import { plannedFilms } from '../progress/film-viewings';
+import type { FilmDeparture } from './film-transfer/departure';
 import { FilmTransfer } from './film-transfer/transfer';
 import { filmViewings } from './film-journal';
 import { ReadingDay } from './reading-occurrence';
@@ -59,6 +60,7 @@ export function PrivateDiaryPage({
   const shelfAllowed = useOperation('library_entry.list');
   const canOpenSession = useOperation('progress_session.read');
   const live = useRef(true);
+  const filmDeparture = useRef<FilmDeparture>(null);
   useEffect(() => {
     live.current = true;
     return () => {
@@ -251,6 +253,11 @@ export function PrivateDiaryPage({
   }, [sourceKey]);
 
   function moveWindow(movement: 'next' | 'previous' | 'first', target: DiaryAddress, focus: boolean) {
+    const proceed = () => changeWindow(movement, target, focus);
+    if (!filmDeparture.current?.protect('leave', proceed)) proceed();
+  }
+
+  function changeWindow(movement: 'next' | 'previous' | 'first', target: DiaryAddress, focus: boolean) {
     if (!navigationReady || !navigation.stage(movement, { ...target, returnTo: currentReturn }, focus)) return;
     setWindowVersion((version) => version + 1);
     void router.navigate({
@@ -280,7 +287,14 @@ export function PrivateDiaryPage({
     if (result !== 'unavailable') setReplacementRetry(null);
   }
 
-  async function closeDiary(destination = activeCloseRetry?.destination) {
+  // Guard before staging a move or cancelling the current continuation. Both
+  // remove the import from the tree before the router sees a destination.
+  function closeDiary(destination = activeCloseRetry?.destination, reason: 'session' | 'leave' = 'leave') {
+    const proceed = () => void finishClose(destination);
+    if (!filmDeparture.current?.protect(reason, proceed)) proceed();
+  }
+
+  async function finishClose(destination?: string) {
     if (closing) return;
     const leave = () => {
       if (destination) void router.navigate({ href: destination });
@@ -387,7 +401,8 @@ export function PrivateDiaryPage({
                 key={sourceKey}
                 viewer={authorizedLoad.viewer}
                 csrfToken={authorizedLoad.csrfToken}
-                leave={(href) => void closeDiary(href)}
+                departure={filmDeparture}
+                leave={(href) => closeDiary(href, 'session')}
               />
             )}
             {authenticated && !retired && shelfAllowed && !activeCloseRetry && (
