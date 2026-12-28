@@ -116,10 +116,7 @@ export function useViewingDates(
         moving.set(target, { choices, observation: value.observation, admitted: () => store.read() === value });
       }
     },
-    hasAnother:
-      !!cursor ||
-      !!page.next ||
-      page.sessions.some((row) => eligible(row, page.subjectId) && row.id !== choices[0]?.id),
+    hasAnother: !!cursor || !!page.next || page.sessions.filter((row) => eligible(row, page.subjectId)).length > 1,
     choices,
     heading,
     visible,
@@ -175,11 +172,13 @@ export function CompareViewing({ row, label }: { row: Row; label: string }) {
   const selected = comparison.choices.find((choice) => choice.id === row.id);
   const full = comparison.choices.length === 2;
   const action =
-    selected || full
-      ? m.library_film_dates_show()
-      : status === 'failed'
-        ? m.library_progress_retry()
-        : m.library_film_dates_add();
+    !comparison.hasAnother && status !== 'failed'
+      ? m.library_diary_film_date()
+      : selected || full
+        ? m.library_film_dates_show()
+        : status === 'failed'
+          ? m.library_progress_retry()
+          : m.library_film_dates_add();
   async function inspect() {
     if (!comparison || pending.current) return;
     if (selected || full) return reveal(comparison.heading.current);

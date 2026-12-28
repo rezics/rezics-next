@@ -163,6 +163,16 @@ uses only disclosed completed sessions with the same retained work ID on one pag
 at row 26 belongs to the next page. The journal can separately open Progress
 discovery for that subject and completed state, 20 rows per explicit page across periods.
 
+In Progress → Completed for one exact Movie, [compare two chosen viewings](../research/product-visits/screenreturn.md)
+across pages of the same visit. Each selection or retry reads one private journal by
+session ID under the current viewer’s list, session read, row open and journal read
+permissions. Display the reported finish at its saved precision beside the recorded
+start. An inaccessible journal cannot establish that no date was reported. Compare
+linked versions only when both identities are visible. Only a current page row can
+open a session and establish a return. The two readings stay in memory for this visit
+and clear on departure or lost access. No automatic journal reads or writes follow
+from paging.
+
 [Planned films and viewing history](../research/product-visits/watchlist.md) use separate
 records. A planned Movie entry can coexist with completed sessions. The shelf owns the
 status and audience. Progress owns each version link and completion. A private reaction
@@ -170,7 +180,7 @@ belongs to the addressed journal. A public log has its own publication action.
 
 The same summary batch makes at most 50 constant type comparisons and adds at most
 600 encoded bytes (`,"film":true` per displayed summary) inside the existing response bound.
-Web groups at most 25 rows in one pass and renders at most one comparison per film.
+Web History groups at most 25 rows in one pass and renders at most one comparison per film.
 It retains no other pages and makes no additional reads until a person chooses a session.
 
 #### Transfer a Letterboxd diary row
