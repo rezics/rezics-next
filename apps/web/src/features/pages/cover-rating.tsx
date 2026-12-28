@@ -16,7 +16,7 @@ import {
 import { PersonalQuestions, type PersonalRetry } from './personal-questions';
 import type { SubjectPersonalLease } from './subject-personal-reader';
 import { OverviewContext } from './overview-context';
-import type { RatingControlState } from './rating-control';
+import type { RatingControlState } from './rating-control-view';
 import { ReadingDomainContext } from './reading-overview';
 import type { RatingQuestion } from './subject-ratings';
 

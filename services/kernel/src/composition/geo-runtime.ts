@@ -1,5 +1,10 @@
 import type { Pool } from 'pg';
-import { PLACE_SELECTION_CHANGED, projectPlaceSelection, readAdoptedPlaceVersion } from '../geo/gazetteer/index.ts';
+import {
+  createNativePlacePinEvidence,
+  PLACE_SELECTION_CHANGED,
+  projectPlaceSelection,
+  readAdoptedPlaceVersion,
+} from '../geo/gazetteer/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck, type Access, type Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
@@ -9,7 +14,6 @@ import type { WorkModule } from '../work/registry.ts';
 import { geoSubscriptionsWorkModule, type GeoSubscriptionNativeSources } from './geo-subscription-native.ts';
 import { readNativeGeoSelection } from './geo-gazetteer.ts';
 import { createGeoProjection, geoServiceClient, readGeoServiceConfig } from './geo-transport.ts';
-import { createNativePlacePinEvidence } from '../geo/gazetteer/native-evidence.ts';
 
 export function geoSubscriptionSources(deps: {
   pool: Pool;

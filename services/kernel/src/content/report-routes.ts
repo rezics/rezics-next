@@ -373,7 +373,10 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
           { includeRelatedCases: t.Optional(t.Literal('true')), view: t.Optional(t.Literal('reporter')) },
           { additionalProperties: true },
         ),
-        response: { 200: withHeaders(strictContentSchema(ReportResponseSchema), privateHeaders()), ...readFailures() },
+        response: {
+          200: withHeaders(strictContentSchema(ReportResponseSchema()), privateHeaders()),
+          ...readFailures(),
+        },
         detail: {
           operationId: 'report.get',
           'x-exposure': 'public',
@@ -429,7 +432,10 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
   const listOptions = {
     params,
     query: ReportPageQuerySchema,
-    response: { 200: withHeaders(strictContentSchema(ReportPageResponseSchema), privateHeaders()), ...readFailures() },
+    response: {
+      200: withHeaders(strictContentSchema(ReportPageResponseSchema()), privateHeaders()),
+      ...readFailures(),
+    },
   };
   const board = created.get(
     '/v1/publication-places/:placeId/reports',
@@ -524,7 +530,7 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
       ...listOptions,
       query: CatalogueReportPageQuerySchema,
       response: {
-        200: withHeaders(strictContentSchema(CatalogueReportPageResponseSchema), privateHeaders()),
+        200: withHeaders(strictContentSchema(CatalogueReportPageResponseSchema()), privateHeaders()),
         ...readFailures(),
       },
       detail: {
@@ -577,7 +583,7 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
     {
       query: CatalogueReportPageQuerySchema,
       response: {
-        200: withHeaders(strictContentSchema(CatalogueReportPageResponseSchema), privateHeaders()),
+        200: withHeaders(strictContentSchema(CatalogueReportPageResponseSchema()), privateHeaders()),
         ...readFailures(),
       },
       detail: {

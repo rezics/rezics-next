@@ -16,11 +16,7 @@ import { withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { recordLateErasureItem, resolveLateErasureItem } from '../access/erasure.ts';
 import { minimizeAccountErasureZone } from '../zones/account-erasure-zone.ts';
-import {
-  erasureRecordPredicate,
-  SEMANTIC_ERASURE_STORES,
-  SEMANTIC_RECEIVING_ERASURE_STORES,
-} from './account-erasure-stores.ts';
+import { erasureRecordPredicate, isKnownErasureStore } from './account-erasure-stores.ts';
 import {
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
@@ -51,12 +47,6 @@ const platform = {
   principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
   basis: { clientId: 'internal-semantic-erasure', requestedBy: null },
 } as const;
-const allowedStores = new Set<string>([
-  ...SEMANTIC_ERASURE_STORES,
-  ...SEMANTIC_RECEIVING_ERASURE_STORES,
-  'zone',
-  'write_basis',
-]);
 export const SEMANTIC_ERASURE_LIMITS = Object.freeze({
   rawKeys: 100,
   bytes: 65536,
@@ -295,7 +285,7 @@ async function minimizePayload(
   events: CommandEvent[],
 ): Promise<{ defer: true; rawKeys: number; bytes: number } | undefined> {
   const { store, record_key: key, role } = locator;
-  if (!allowedStores.has(store)) throw new TypeError('Unknown Semantic erasure store');
+  if (!isKnownErasureStore(store)) throw new TypeError('Unknown Semantic erasure store');
   // These copies still protect native retry/undo custody. Without an owning
   // minimizer, retain the exact pending obligation rather than acknowledging it.
   if (
@@ -627,7 +617,7 @@ async function minimize(
   events: CommandEvent[],
 ): Promise<{ defer: true; rawKeys: number; bytes: number } | undefined> {
   const { store, record_key: key } = locator;
-  if (!allowedStores.has(store)) throw new TypeError('Unknown Semantic erasure store');
+  if (!isKnownErasureStore(store)) throw new TypeError('Unknown Semantic erasure store');
   // This source has accepted only a retention obligation, not an exhaustive native terminal
   // discharge/undo transfer. Keep both its personal locators and the account family pending.
   if (store === 'identity_epoch_source_consumer_custody' || store === 'identity_epoch_source_consumer_terminal')

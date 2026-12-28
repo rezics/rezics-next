@@ -1,10 +1,5 @@
-import {
-  GEO_INTERSECTION_VERTEX_LIMIT,
-  GEO_RADIUS_LIMIT_METERS,
-  type AreaGeometry,
-  type GeoWindow,
-  type Position,
-} from './index.ts';
+import type { AreaGeometry, GeoWindow, Position } from './index.ts';
+import { GEO_INTERSECTION_VERTEX_LIMIT, GEO_RADIUS_LIMIT_METERS } from './limits.ts';
 
 export type GeoSearchWindow = GeoWindow | { kind: 'administrativeArea'; subjectId: string };
 export type GeoSearchCriteria = { window: GeoSearchWindow };

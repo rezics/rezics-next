@@ -8,7 +8,7 @@ import {
   type SaveChange,
   type SavePage,
 } from '@rezics/narrata';
-import { gamebooks, listGamebooks, readGamebook, readGamebookHints, writeGamebook } from './gamebook.ts';
+import { gamebookResources, listGamebooks, readGamebook, readGamebookHints, writeGamebook } from './gamebook.ts';
 import { t } from 'elysia';
 import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
@@ -227,6 +227,7 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
       'transaction_retry_exhausted',
     ),
   };
+  const { gamebooks } = gamebookResources();
   const books = operations(config, gamebookAccess, gamebooks);
   const bookPath = '/v1/accounts/:accountId/gamebooks/:catalogueId/saves/:releaseId';
   const editionId = t.String({ pattern: occurrencePattern });

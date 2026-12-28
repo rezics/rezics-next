@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { correlateSql } from '../database/pg-parameters.ts';
@@ -12,14 +13,19 @@ type Keys = ReturnType<typeof figureKeys>;
 // existing 256-key reads in one request, below 48 KiB of key operands. Each
 // lateral invocation retains the exact routed projection and its own homes.
 const FIGURE_PACKETS = 4;
-const packetQuery = `SELECT k.packet::integer, proof.*
+function packetQuery() {
+  return memoizedValue(
+    packetQuery,
+    () => `SELECT k.packet::integer, proof.*
   FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS k(ids, routes, packet)
   CROSS JOIN LATERAL (${correlateSql(statement, {
     subject_ids: "string_to_array(k.ids, ',')",
     routes: "string_to_array(k.routes, ',')",
     question_id: '$3',
     population_id: '$4',
-  })}) proof`;
+  })}) proof`,
+  );
+}
 
 const unavailable = () => new ProblemError('index_not_ready');
 
@@ -44,7 +50,7 @@ export async function readRankFigures(
     )
   )
     throw unavailable();
-  const { rows } = await client.query<FigureRow & { packet: number }>(packetQuery, [
+  const { rows } = await client.query<FigureRow & { packet: number }>(packetQuery(), [
     packets.map(({ subject_ids }) => subject_ids.join(',')),
     packets.map(({ routes }) => routes.join(',')),
     first.question_id,

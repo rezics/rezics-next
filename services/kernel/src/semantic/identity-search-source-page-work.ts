@@ -30,7 +30,7 @@ import {
   SEARCH_INDEX_PROVENANCE_BYTES,
   SEARCH_INDEX_STATEMENT_BYTES,
   SEARCH_INDEX_STATEMENT_KEYS,
-} from './contract/identity-search-statement-bounds.ts';
+} from './contract/identity-values.ts';
 import {
   readIdentitySearchIndexTermSlotSql,
   readIdentitySearchIndexTermsSql,
@@ -64,7 +64,6 @@ const jobHome = (home: unknown, job: unknown) => {
 
 const maxId = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
 const maxEpoch = '9223372036854775807';
-const maxHome = PARTITIONS - 1;
 const projectionHeadWriteLimit = 8;
 // Only the fixed kind and UUID columns cross the wire. The full persisted intent has no byte ceiling here.
 const transformBytes = Buffer.byteLength(
@@ -113,6 +112,7 @@ function activeFenceWork(keys: number, bytes: number): WorkDimensions {
 
 export function identitySearchSourcePageCosts(): readonly PageCost[] {
   return memoizedValue(identitySearchSourcePageCosts, () => {
+    const maxHome = PARTITIONS - 1;
     const declare = (sql: string, values: readonly unknown[], footprint: PageCost['footprint']) => {
       const work = footprint(values);
       if (!work) throw new TypeError('Missing Search Source page work declaration');

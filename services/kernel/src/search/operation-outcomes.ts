@@ -95,6 +95,40 @@ export class SearchUnavailableError extends Error {
   }
 }
 
+/** A successful HTTP response crossed the bounded native transport allowance. */
+export class OpenSearchResponseTooLargeError extends SearchUnavailableError {}
+
+export class SearchAnalysisOverloadedError extends SearchUnavailableError {
+  readonly reason = 'overloaded';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'SearchAnalysisOverloadedError';
+  }
+}
+
+export class SearchAnalysisTokenLimitError extends SearchUnavailableError {
+  constructor() {
+    super('OpenSearch analysis exceeded its token limit');
+  }
+}
+
+export class DiscoveryCensusError extends SearchUnavailableError {
+  constructor(readonly partition: number) {
+    super('Indexed current Subjects exceed the native census. Check search subject-census before rebuilding.');
+    this.name = 'DiscoveryCensusError';
+  }
+}
+
+export class SubjectRelayProofPending extends SearchUnavailableError {
+  constructor(
+    message: string,
+    readonly missingIds?: readonly string[],
+  ) {
+    super(message);
+  }
+}
+
 /** A candidate cannot be populated or published from an incomplete native producer set. */
 export class DiscoveryProducerCoverageError extends Error {
   readonly missingKinds: readonly string[];
@@ -140,6 +174,13 @@ export class DiscoveryReviewInvalidationPendingError extends DiscoveryProducerCo
 export class DiscoveryPopulationCutChangedError extends DiscoveryProducerCoverageError {
   constructor(kind: import('./discovery-api.ts').DiscoveryMetadataKind) {
     super({ missingKinds: [], unsupportedKinds: [kind], duplicateKinds: [] });
+  }
+}
+
+/** A late candidate, retirement or terminal read still withholds the whole page. */
+export class FacetDeadline extends SearchOperationError {
+  constructor() {
+    super('index_not_ready');
   }
 }
 

@@ -4,7 +4,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { privateReaderSessionSource } from '../moderation/private-reader-lifetime';
 import { getLocale } from '../paraglide/runtime.js';
-import { readerSessionSource } from '../reader/lifetime/session-source';
+import { readerSessionSource } from '../reader/lifetime/index';
 import type { Days } from './activity';
 import type { Result, Scope } from './contract';
 import { useRecordVisit } from './navigation';

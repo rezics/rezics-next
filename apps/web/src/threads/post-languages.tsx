@@ -168,7 +168,7 @@ function Visit({
       if (admitted?.revision.translation && admitted.revision.revisionId === identity.revisionId) return admitted;
       if (read) return read(identity, abort.signal);
       const [{ readExactRevisionVisit }, { readExactRevision }] = await Promise.all([
-        import('./exact-revision-caller'),
+        import('./exact-revision-visit'),
         import('./exact-revision-read'),
       ]);
       const credentialMode = source.read().state === 'signed-in' ? 'session' : 'anonymous';

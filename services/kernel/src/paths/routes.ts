@@ -3,18 +3,7 @@ import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { problemSchema } from '../http/problem.ts';
 import { idempotencyKeyOf, IDEMPOTENCY_HEADER } from '../http/request.ts';
 import { writePath } from './commands.ts';
-import {
-  binding,
-  bindingPage,
-  bindingQuery,
-  command,
-  inventoryQuery,
-  namespace,
-  namespacePage,
-  namespaceQuery,
-  outcome,
-  resolveQuery,
-} from './contract.ts';
+import { pathSchemas } from './contract.ts';
 import type { DestinationConfig } from './destinations.ts';
 import { listBindings, listNamespaces } from './lists.ts';
 import { account, forbidden, route } from './policy.ts';
@@ -30,6 +19,18 @@ function detail(operation: string) {
   };
 }
 export function pathRoutes(app: ReturnType<typeof createApp>, config: DestinationConfig) {
+  const {
+    binding,
+    bindingPage,
+    bindingQuery,
+    command,
+    inventoryQuery,
+    namespace,
+    namespacePage,
+    namespaceQuery,
+    outcome,
+    resolveQuery,
+  } = pathSchemas();
   const failures = {
     400: problemSchema('invalid_request', 'invalid_cursor'),
     401: problemSchema('authentication_required', 'invalid_credentials'),

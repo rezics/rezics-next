@@ -1,9 +1,4 @@
 import { Type } from 'typebox';
-import {
-  SEMANTIC_LOCATOR_ADMITTED,
-  SEMANTIC_LOCATOR_ADVANCED,
-  SEMANTIC_LOCATOR_SCHEDULED,
-} from './erasure-locator-receipt.ts';
 
 const UUID = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 const revision = Type.Integer({ minimum: 1 });
@@ -46,6 +41,15 @@ export const SUBJECT_MERGED = 'com.rezics.subject.merged.v1' as const;
 export const SUBJECT_ADOPTED = 'com.rezics.subject.adopted.v1' as const;
 export const SUBJECT_REVISED = 'com.rezics.subject.revised.v1' as const;
 export const RELATION_FACET_CHANGED = 'com.rezics.subject.relation_facet_changed.v1' as const;
+// The account home has copied an open-fence page of locator obligations.
+export const SEMANTIC_LOCATOR_ADMITTED = 'com.rezics.semantic.erasure.locator-admitted.v1';
+
+export const SEMANTIC_LOCATOR_SCHEDULED = 'com.rezics.semantic.erasure.locator-scheduled.v1';
+
+// The terminal cursor commits either in its own command or alongside a proven empty reverse
+// membership. Payload minimization commits separately. A mixed envelope cannot certify a search cut.
+export const SEMANTIC_LOCATOR_ADVANCED = 'com.rezics.semantic.erasure.locator-advanced.v1';
+
 export const SEMANTIC_ERASURE_PROGRESS = 'com.rezics.semantic.erasure.progress.v1' as const;
 export const CANONICAL_GENERATION_COMMITTED = 'com.rezics.semantic.canonical-generation.committed.v1' as const;
 export const CANONICAL_GENERATION_CONTINUATION = 'com.rezics.semantic.canonical-generation.continuation.v1' as const;

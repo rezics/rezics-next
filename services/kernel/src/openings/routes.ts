@@ -18,21 +18,6 @@ import { routeOf } from '../route/route.ts';
 import { readOpenings, writeOpening, type OpeningConfig } from './index.ts';
 
 const path = '/v1/openings';
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('platform_closed', 'account_suspended', 'forbidden'),
-  404: problemSchema('not_found'),
-  409: problemSchema('conflict', 'stale_cursor'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'semantic_not_ready',
-    'overloaded',
-    'deadline_exceeded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-  ),
-};
 const detail = {
   'x-exposure': 'gate:openings',
   'x-private-response': true,
@@ -47,6 +32,21 @@ function viewer(actor: Actor) {
 }
 
 export function openingRoutes(app: ReturnType<typeof createApp>, config: OpeningConfig) {
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('platform_closed', 'account_suspended', 'forbidden'),
+    404: problemSchema('not_found'),
+    409: problemSchema('conflict', 'stale_cursor'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'semantic_not_ready',
+      'overloaded',
+      'deadline_exceeded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+    ),
+  };
   return app
     .get(
       path,

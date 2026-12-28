@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, lstatSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,6 +76,8 @@ export interface AuditResult {
   errors: string[];
   warnings: string[];
   violations: BoundaryViolation[];
+  unusedBaseline: Set<string>;
+  complete: boolean;
 }
 
 export {
@@ -94,6 +96,10 @@ import {
   loadManifest,
   matchesAny,
   ownedModulesForPaths,
+  moduleForFile,
+  ownershipIssue,
+  missingWorkspaceRoot,
+  isIncludedByRoot,
 } from './architecture-map.ts';
 const BASELINE_PATH = 'docs/architecture/boundary-baseline.json';
 const CACHE_PATH = '.temp/architecture/graph.json';
@@ -212,26 +218,17 @@ function packageName(specifier: string): string | undefined {
   return clean.startsWith('@') ? (parts.length > 1 ? `${parts[0]}/${parts[1]}` : parts[0]) : parts[0];
 }
 
-function sourceExtensions(root: SourceRoot): string[] {
-  return root.extensions;
-}
-
-function isIncludedByRoot(path: string, sourceRoot: SourceRoot): boolean {
-  const extensions = sourceExtensions(sourceRoot);
-  if (!extensions.some((extension) => path.endsWith(extension))) return false;
-  return !matchesAny(path, sourceRoot.exclude);
-}
-
 function enumerateProductionFiles(root: string, manifest: ArchitectureManifest): string[] {
   const files: string[] = [];
   for (const sourceRoot of manifest.sourceRoots) {
     const absolute = join(root, sourceRoot.path);
     let info;
     try {
-      info = statSync(absolute);
+      info = lstatSync(absolute);
     } catch {
       continue;
     }
+    if (info.isFile() && isIncludedByRoot(sourceRoot.path, sourceRoot)) files.push(sourceRoot.path);
     if (!info.isDirectory()) continue;
     const visit = (directory: string): void => {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -314,45 +311,6 @@ function exportTargets(value: unknown): string[] {
   return Object.values(value as Record<string, unknown>).flatMap(exportTargets);
 }
 
-function parseJsonc(source: string): string {
-  let output = '';
-  let quote = false;
-  let escaped = false;
-  for (let index = 0; index < source.length; index += 1) {
-    const character = source[index];
-    const next = source[index + 1];
-    if (quote) {
-      output += character;
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === '"') quote = false;
-    } else if (character === '"') {
-      quote = true;
-      output += character;
-    } else if (character === '/' && next === '/') {
-      while (index < source.length && source[index] !== '\n') {
-        output += ' ';
-        index += 1;
-      }
-      if (index < source.length) output += '\n';
-    } else if (character === '/' && next === '*') {
-      output += '  ';
-      index += 2;
-      while (index < source.length && !(source[index] === '*' && source[index + 1] === '/')) {
-        output += source[index] === '\n' ? '\n' : ' ';
-        index += 1;
-      }
-      if (index < source.length) {
-        output += '  ';
-        index += 1;
-      }
-    } else {
-      output += character;
-    }
-  }
-  return output.replace(/,\s*([}\]])/g, '$1');
-}
-
 function readPathMappings(root: string, sourcePath: string): { baseUrl: string; paths: Record<string, string[]> } {
   const configPath = join(workspaceRootForFile(root, sourcePath), 'tsconfig.json');
   const cached = pathMappingsCache.get(configPath);
@@ -364,7 +322,7 @@ function readPathMappings(root: string, sourcePath: string): { baseUrl: string; 
     visiting.add(absolute);
     let config: Record<string, unknown> = {};
     try {
-      config = JSON.parse(parseJsonc(readText(absolute))) as Record<string, unknown>;
+      config = Bun.JSONC.parse(readText(absolute)) as Record<string, unknown>;
     } catch {
       visiting.delete(absolute);
       return { baseUrl: dirname(absolute), paths: {} };
@@ -470,6 +428,9 @@ export function resolveSpecifier(
   packages: Map<string, string>,
   knownFiles: Set<string>,
 ): string[] {
+  // Vite resource queries select a loader, not a different workspace export.
+  // Preserve leading # package aliases and the original spelling in diagnostics.
+  specifier = specifier.replace(/(?<=.)[?#].*$/, '');
   const exportedTargets = workspaceExportTargets(root, specifier, packages, knownFiles);
   if (exportedTargets.length) return exportedTargets;
   const targets = new Set<string>();
@@ -1147,10 +1108,6 @@ export function findLoadTimeReads(
   return reads;
 }
 
-function moduleForFile(path: string, manifest: ArchitectureManifest): ArchitectureModule[] {
-  return manifest.modules.filter((module) => matchesAny(path, module.paths) && !matchesAny(path, module.excludes));
-}
-
 export function moduleIdForFile(path: string, manifest: ArchitectureManifest): string | undefined {
   return moduleForFile(path, manifest)[0]?.id;
 }
@@ -1321,7 +1278,9 @@ interface LocatedEdge {
   targetModule: ArchitectureModule;
 }
 
-function stronglyConnectedComponents(nodes: string[], edges: Array<[string, string]>): string[][] {
+// An edge is in a cycle exactly when its two ends share a component. Label nodes
+// once so checking all edges does not rescan the graph for each isolated file.
+function componentLabels(nodes: string[], edges: Array<[string, string]>): Map<string, string> {
   const adjacency = new Map<string, string[]>();
   for (const node of nodes) adjacency.set(node, []);
   for (const [source, target] of edges) adjacency.get(source)?.push(target);
@@ -1330,7 +1289,7 @@ function stronglyConnectedComponents(nodes: string[], edges: Array<[string, stri
   const lowLinks = new Map<string, number>();
   const stack: string[] = [];
   const onStack = new Set<string>();
-  const components: string[][] = [];
+  const components = new Map<string, string>();
   const visit = (node: string): void => {
     indices.set(node, nextIndex);
     lowLinks.set(node, nextIndex);
@@ -1346,44 +1305,33 @@ function stronglyConnectedComponents(nodes: string[], edges: Array<[string, stri
       }
     }
     if (lowLinks.get(node) !== indices.get(node)) return;
-    const component: string[] = [];
     while (stack.length) {
       const member = stack.pop()!;
       onStack.delete(member);
-      component.push(member);
+      components.set(member, node);
       if (member === node) break;
     }
-    components.push(component);
   };
   for (const node of nodes) if (!indices.has(node)) visit(node);
   return components;
 }
 
-function baselineLookup(baseline: BoundaryBaseline): Map<string, BoundaryViolation> {
-  const lookup = new Map<string, BoundaryViolation>();
+function baselineKeys(baseline: BoundaryBaseline): Set<string> {
+  const keys = new Set<string>();
   for (const [moduleId, group] of Object.entries(baseline.modules)) {
-    for (const violation of group.violations ?? []) lookup.set(`${moduleId}\n${baselineKey(violation)}`, violation);
+    for (const violation of group.violations) keys.add(`${moduleId}\n${baselineKey(violation)}`);
   }
-  return lookup;
+  return keys;
 }
 
-export function createBoundaryBaseline(
-  modules: ArchitectureModule[],
-  grouped: Map<string, BoundaryViolation[]>,
-): BoundaryBaseline {
-  const byId = new Map(modules.map((module) => [module.id, module]));
-  const result: BoundaryBaseline = { version: 1, modules: {} };
-  for (const [moduleId, violations] of [...grouped.entries()].sort(([left], [right]) => left.localeCompare(right))) {
-    const module = byId.get(moduleId);
-    if (!module || violations.length === 0) continue;
-    const unique = new Map(violations.map((violation) => [baselineKey(violation), violation]));
-    result.modules[moduleId] = {
-      owner: module.owner,
-      reason: 'pre-boundary code',
-      violations: [...unique.values()].sort((left, right) => baselineKey(left).localeCompare(baselineKey(right))),
-    };
+/** Keep reviewed exceptions in their original order. Never turn a finding into permission. */
+export function pruneBoundaryBaseline(baseline: BoundaryBaseline, unused: ReadonlySet<string>): BoundaryBaseline {
+  const modules: BoundaryBaseline['modules'] = {};
+  for (const [id, group] of Object.entries(baseline.modules)) {
+    const violations = group.violations.filter((violation) => !unused.has(`${id}\n${baselineKey(violation)}`));
+    if (violations.length) modules[id] = { ...group, violations };
   }
-  return result;
+  return { ...baseline, modules };
 }
 
 export function dependenciesFromGraph(
@@ -1430,15 +1378,9 @@ export function auditArchitecture(
   const ownerByFile = new Map<string, ArchitectureModule>();
   for (const file of files) {
     const owners = moduleForFile(file, manifest);
-    if (owners.length === 0) {
-      errors.push(`rule 1: ${file}: production file belongs to no declared module`);
-    } else if (owners.length > 1) {
-      errors.push(
-        `rule 1: ${file}: production file belongs to multiple modules: ${owners.map((module) => module.id).join(', ')}`,
-      );
-    } else {
-      ownerByFile.set(file, owners[0]!);
-    }
+    const issue = ownershipIssue(owners);
+    if (issue) errors.push(`rule 1: ${file}: ${issue}`);
+    else ownerByFile.set(file, owners[0]!);
   }
   const kernelFiles = files.filter((file) => file.startsWith('services/kernel/src/'));
   for (const read of findLoadTimeReads(root, graph, kernelFiles)) {
@@ -1561,75 +1503,37 @@ export function auditArchitecture(
   for (const located of locatedEdges) {
     if (located.edge.kind === 'value') valueFileEdges.push([located.source, located.target]);
   }
-  const fileComponents = stronglyConnectedComponents(sourceFiles, valueFileEdges);
-  for (const component of fileComponents) {
-    const members = new Set(component);
-    const cyclic =
-      component.length > 1 || valueFileEdges.some(([source, target]) => source === target && members.has(source));
-    if (!cyclic) continue;
-    for (const located of locatedEdges) {
-      if (located.edge.kind === 'value' && members.has(located.source) && members.has(located.target)) {
-        add(
-          located.sourceModule.id,
-          'rule 3',
-          located.source,
-          stableEdge(located.edge, `${located.target} (value-import cycle)`),
-        );
-      }
-    }
-  }
-
+  const fileLabels = componentLabels(sourceFiles, valueFileEdges);
   const moduleEdges: Array<[string, string]> = locatedEdges
-    .filter((edge) => edge.sourceModule.id !== edge.targetModule.id)
-    .map((edge) => [edge.sourceModule.id, edge.targetModule.id]);
-  const moduleComponents = stronglyConnectedComponents([...modules.keys()], moduleEdges);
-  for (const component of moduleComponents) {
-    const members = new Set(component);
-    const cyclic =
-      component.length > 1 || moduleEdges.some(([source, target]) => source === target && members.has(source));
-    if (!cyclic) continue;
-    const reportedPairs = new Set<string>();
-    for (const located of locatedEdges) {
-      if (
-        members.has(located.sourceModule.id) &&
-        members.has(located.targetModule.id) &&
-        located.sourceModule.id !== located.targetModule.id
-      ) {
-        const pair = `${located.sourceModule.id}\n${located.targetModule.id}`;
-        if (reportedPairs.has(pair)) continue;
-        reportedPairs.add(pair);
-        add(
-          located.sourceModule.id,
-          'rule 3',
-          `<module:${located.sourceModule.id}>`,
-          `${located.sourceModule.id} => ${located.targetModule.id} (module dependency cycle)`,
-        );
-      }
-    }
+    .filter(({ sourceModule, targetModule }) => sourceModule.id !== targetModule.id)
+    .map(({ sourceModule, targetModule }) => [sourceModule.id, targetModule.id]);
+  const moduleLabels = componentLabels([...modules.keys()], moduleEdges);
+  for (const { source, sourceModule, edge, target } of locatedEdges) {
+    if (edge.kind === 'value' && fileLabels.has(source) && fileLabels.get(source) === fileLabels.get(target))
+      add(sourceModule.id, 'rule 3', source, stableEdge(edge, `${target} (value-import cycle)`));
+  }
+  for (const [source, target] of moduleEdges) {
+    if (moduleLabels.get(source) === moduleLabels.get(target))
+      add(source, 'rule 3', `<module:${source}>`, `${source} => ${target} (module dependency cycle)`);
   }
 
-  const baselineEntries = baselineLookup(baseline);
-  const currentKeys = new Set<string>();
+  // At this point only input, parser, owner and baseline validation have contributed errors.
+  const complete = errors.length === 0;
+  const unusedBaseline = baselineKeys(baseline);
   for (const [moduleId, group] of currentByModule) {
     for (const violation of group.values()) {
       const lookupKey = `${moduleId}\n${baselineKey(violation)}`;
-      currentKeys.add(lookupKey);
-      if (!baselineEntries.has(lookupKey)) {
+      if (!unusedBaseline.delete(lookupKey)) {
         const context = diagnosticContexts.get(lookupKey);
         errors.push(`${violation.rule}: ${violation.file}: ${violation.edge}${context ? ` [modules ${context}]` : ''}`);
       }
       violations.push(violation);
     }
   }
-  let removed = 0;
-  for (const [moduleId, group] of Object.entries(baseline.modules)) {
-    for (const violation of group.violations) {
-      const key = `${moduleId}\n${baselineKey(violation)}`;
-      if (!currentKeys.has(key)) removed += 1;
-    }
-  }
-  if (removed) warnings.push(`Boundary baseline can shrink by ${removed} entr${removed === 1 ? 'y' : 'ies'}.`);
-  return { errors: [...new Set(errors)].sort(), warnings, violations };
+  const removed = unusedBaseline.size;
+  if (complete && removed)
+    warnings.push(`Boundary baseline can shrink by ${removed} entr${removed === 1 ? 'y' : 'ies'}.`);
+  return { errors: [...new Set(errors)].sort(), warnings, violations, unusedBaseline, complete };
 }
 
 export function loadBaseline(rootInput: string): BoundaryBaseline {
@@ -1651,9 +1555,8 @@ function gitBaseFiles(root: string, base: string, manifest: ArchitectureManifest
   return paths
     .filter((path) => {
       return manifest.sourceRoots.some((candidate) => {
-        const prefix = candidate.path.endsWith('/') ? candidate.path : `${candidate.path}/`;
-        if (!path.startsWith(prefix) || !isIncludedByRoot(path, candidate)) return false;
-        const relativePath = path.slice(prefix.length);
+        if (!isIncludedByRoot(path, candidate)) return false;
+        const relativePath = path.slice(candidate.path.length);
         return !relativePath
           .split('/')
           .slice(0, -1)
@@ -1679,13 +1582,13 @@ function architectureEnvironmentPaths(manifest: ArchitectureManifest): Set<strin
   return paths;
 }
 
-function changedArchitectureGraph(
+function auditArchitectureBase(
   root: string,
   base: string,
   currentManifest: ArchitectureManifest,
   currentGraph: ArchitectureGraph,
   changedPaths: readonly string[],
-): { manifest: ArchitectureManifest; baseline: BoundaryBaseline; graph: ArchitectureGraph } {
+): { baseline: BoundaryBaseline; result: AuditResult } {
   const baseManifestText = gitBaseText(root, base, MANIFEST_PATH);
   const baseBaselineText = gitBaseText(root, base, BASELINE_PATH);
   if (!baseManifestText || !baseBaselineText)
@@ -1705,10 +1608,13 @@ function changedArchitectureGraph(
   const baseHashes: Record<string, string> = {};
   const parseErrors: string[] = [];
   const changedSet = new Set(changedPaths);
+  const baseOverrides = new Map<string, string | null>();
 
   for (const file of baseFiles) {
-    const source = changedSet.has(file) || !currentFiles.has(file) ? gitBaseText(root, base, file) : undefined;
-    if (source !== undefined) {
+    if (changedSet.has(file) || !currentFiles.has(file)) {
+      const source = gitBaseText(root, base, file);
+      if (source === undefined) throw new Error(`Cannot read captured architecture source: ${base}:${file}`);
+      baseOverrides.set(resolve(root, file), source);
       baseHashes[file] = sha256(source);
       const parsed = collectImports(source, file);
       parseErrors.push(...parsed.errors);
@@ -1720,7 +1626,8 @@ function changedArchitectureGraph(
     }
   }
 
-  const baseOverrides = new Map<string, string | null>();
+  // Both resolution and the public-entry audit must see the captured exports. An unchanged
+  // caller can start importing a private file when only package.json changes.
   for (const path of environmentPaths) baseOverrides.set(resolve(root, path), gitBaseText(root, base, path) ?? null);
   fileOverrides.clear();
   for (const [path, value] of baseOverrides) fileOverrides.set(path, value);
@@ -1744,18 +1651,15 @@ function changedArchitectureGraph(
         }));
       }
     }
-    return {
-      manifest,
-      baseline,
-      graph: {
-        version: 1,
-        manifestHash: sha256(canonical(manifest)),
-        environmentHash: environmentHash(root, manifest),
-        hashes: baseHashes,
-        imports,
-        parseErrors,
-      },
+    const graph: ArchitectureGraph = {
+      version: 1,
+      manifestHash: sha256(canonical(manifest)),
+      environmentHash: environmentHash(root, manifest),
+      hashes: baseHashes,
+      imports,
+      parseErrors,
     };
+    return { baseline, result: auditArchitecture(root, manifest, baseline, graph) };
   } finally {
     fileOverrides.clear();
     pathMappingsCache.clear();
@@ -1763,19 +1667,24 @@ function changedArchitectureGraph(
   }
 }
 
-function newBaselineEntries(previous: BoundaryBaseline, current: BoundaryBaseline): string[] {
-  const existing = new Set<string>();
-  for (const [moduleId, group] of Object.entries(previous.modules)) {
-    for (const violation of group.violations) existing.add(`${moduleId}\n${baselineKey(violation)}`);
-  }
-  const added: string[] = [];
-  for (const [moduleId, group] of Object.entries(current.modules)) {
+export function baselineRegressions(
+  previous: BoundaryBaseline,
+  current: BoundaryBaseline,
+  before: AuditResult,
+  after: AuditResult,
+): string[] {
+  const existing = baselineKeys(previous);
+  const errors: string[] = [];
+  for (const [id, group] of Object.entries(current.modules)) {
     for (const violation of group.violations) {
-      const key = `${moduleId}\n${baselineKey(violation)}`;
-      if (!existing.has(key)) added.push(`${violation.file}: ${violation.edge}`);
+      const key = `${id}\n${baselineKey(violation)}`;
+      const subject = `${violation.file}: ${violation.edge} [${id}]`;
+      if (!existing.has(key)) errors.push(`rule 8: boundary baseline may only shrink; added ${subject}`);
+      else if (before.unusedBaseline.has(key) && !after.unusedBaseline.has(key))
+        errors.push(`rule 8: restored a resolved boundary violation: ${subject}`);
     }
   }
-  return added.sort();
+  return errors.sort();
 }
 
 function architectureErrorIdentity(error: string): string {
@@ -1816,7 +1725,11 @@ function architectureInputsUnchanged(
   const environmentPaths = architectureEnvironmentPaths(manifest);
   const relevantPaths = new Set([MANIFEST_PATH, BASELINE_PATH, ...environmentPaths]);
   for (const path of changedPathsFromBase(root, base)) {
-    if (relevantPaths.has(path) || manifest.sourceRoots.some((sourceRoot) => isIncludedByRoot(path, sourceRoot)))
+    if (
+      relevantPaths.has(path) ||
+      missingWorkspaceRoot(manifest, path) ||
+      manifest.sourceRoots.some((sourceRoot) => isIncludedByRoot(path, sourceRoot))
+    )
       return false;
   }
   for (const path of environmentPaths) {
@@ -1841,41 +1754,31 @@ function architectureDeltaErrors(
   currentResult: AuditResult,
 ): AuditResult {
   const changedPaths = changedPathsFromBase(root, base);
-  const previous = changedArchitectureGraph(root, base, manifest, currentGraph, changedPaths);
-  // Source reads of the base graph must see base text, including files moved or deleted by the candidate.
-  for (const path of changedPaths) {
-    if (!CODE_EXTENSIONS.has(extname(path))) continue;
-    fileOverrides.set(resolve(root, path), gitBaseText(root, base, path) ?? null);
-  }
-  let previousResult: AuditResult;
-  try {
-    previousResult = auditArchitecture(root, previous.manifest, previous.baseline, previous.graph);
-  } finally {
-    fileOverrides.clear();
-  }
+  const previous = auditArchitectureBase(root, base, manifest, currentGraph, changedPaths);
   const previousCounts = new Map<string, number>();
-  for (const error of previousResult.errors) {
+  for (const error of previous.result.errors) {
     const identity = architectureErrorIdentity(error);
     previousCounts.set(identity, (previousCounts.get(identity) ?? 0) + 1);
   }
   const errors: string[] = [];
+  for (const path of changedPaths) {
+    const missing = missingWorkspaceRoot(manifest, path);
+    if (missing && lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile())
+      errors.push(`rule 1: ${path}: missing source root for ${missing}`);
+  }
   for (const error of currentResult.errors) {
     const identity = architectureErrorIdentity(error);
     const count = previousCounts.get(identity) ?? 0;
     if (count) previousCounts.set(identity, count - 1);
     else errors.push(error);
   }
-  for (const added of newBaselineEntries(previous.baseline, baseline))
-    errors.push(`rule 8: boundary baseline may only shrink; added ${added}`);
-  return {
-    errors: [...new Set(errors)].sort(),
-    warnings: currentResult.warnings,
-    violations: currentResult.violations,
-  };
+  errors.push(...baselineRegressions(previous.baseline, baseline, previous.result, currentResult));
+  return { ...currentResult, errors: [...new Set(errors)].sort() };
 }
 
 export function parseArchitectureArguments(args: string[]) {
   const changed: string[] = [];
+  if (args.length === 1 && args[0] === '--update-baseline') return { changed, updateBaseline: true };
   let changedBase: string | undefined;
   let map: string[] | undefined;
   for (let index = 0; index < args.length; index += 1) {
@@ -1971,6 +1874,21 @@ async function main(): Promise<void> {
     return;
   }
   const audited = auditArchitecture(root, manifest, baseline, graph);
+  if (args.updateBaseline && audited.unusedBaseline.size) {
+    // A missing owner or a failed parse can hide a real edge. Only prune a complete graph.
+    if (
+      !audited.complete ||
+      manifest.sourceRoots.some(({ path }) => !lstatSync(join(root, path), { throwIfNoEntry: false }))
+    ) {
+      console.error('Resolve missing roots, parser, ownership or baseline errors before pruning exceptions.');
+      process.exitCode = 1;
+    } else {
+      const next = pruneBoundaryBaseline(baseline, audited.unusedBaseline);
+      writeFileSync(join(root, BASELINE_PATH), JSON.stringify(next, null, 2) + '\n');
+      console.log(`Removed ${audited.unusedBaseline.size} resolved boundary exceptions.`);
+      audited.warnings = [];
+    }
+  }
   let result = audited;
   if (args.changedBase) {
     try {
@@ -1984,7 +1902,7 @@ async function main(): Promise<void> {
   for (const warning of result.warnings) console.warn(warning);
   for (const error of result.errors) console.error(error);
   if (result.errors.length) process.exitCode = 1;
-  else
+  else if (!process.exitCode)
     console.log(
       args.changedBase
         ? `Architecture check passed (${Object.keys(graph.hashes).length} production files against base ${args.changedBase}).`

@@ -5,8 +5,8 @@ import { useContext, useSyncExternalStore, type MouseEvent } from 'react';
 import { ThreadCardMenu, ThreadCardSave } from '../features/feed/thread-card-menu';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { readerSessionSource } from '../reader/lifetime/session-source';
-import type { VerificationConfig } from '../report/turnstile';
+import { readerSessionSource } from '../reader/lifetime/index';
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 import { websiteSignInHref } from '../session/return-target';
 import { threadLocation } from './thread-href';
 

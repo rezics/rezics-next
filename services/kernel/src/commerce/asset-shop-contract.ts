@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { Type as t, type Static } from 'typebox';
 import { appliedPromotion, promotionRule, promotionCode, saleWindow } from '../economy/promotion-contract.ts';
 
@@ -67,44 +68,26 @@ export const approved = t.Object(
   { ...terms, creators: t.Array(creator, { minItems: 1, maxItems: 8 }), active: t.Boolean() },
   closed,
 );
-export const inventorySchema = t.Object(
-  {
-    version: t.Literal(1),
-    assetId: t.String({ pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$' }),
-    feeBps: t.Integer({ minimum: 0, maximum: 10000 }),
-    escrowAccountId: t.String({ maxLength: 36 }),
-    feeAccountId: t.String({ maxLength: 36 }),
-    offers: t.Array(approved, { minItems: 1, maxItems: 32 }),
-    promotions: t.Optional(t.Array(promotionRule, { maxItems: 64 })),
-    plans: t.Optional(t.Array(plan, { maxItems: 8 })),
-  },
-  closed,
-);
-export type Inventory = Static<typeof inventorySchema>;
+export function assetInventorySchema() {
+  return memoizedValue(assetInventorySchema, () =>
+    t.Object(
+      {
+        version: t.Literal(1),
+        assetId: t.String({ pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$' }),
+        feeBps: t.Integer({ minimum: 0, maximum: 10000 }),
+        escrowAccountId: t.String({ maxLength: 36 }),
+        feeAccountId: t.String({ maxLength: 36 }),
+        offers: t.Array(approved, { minItems: 1, maxItems: 32 }),
+        promotions: t.Optional(t.Array(promotionRule, { maxItems: 64 })),
+        plans: t.Optional(t.Array(plan, { maxItems: 8 })),
+      },
+      closed,
+    ),
+  );
+}
+export type Inventory = Static<ReturnType<typeof assetInventorySchema>>;
 export type Approval = Inventory['offers'][number];
-const sale = t.Union([saleWindow, t.Null()]);
-const offer = t.Object({ ...terms, stamp: hash, active: t.Boolean(), owned: t.Boolean(), sale }, closed);
-export type ShopOffer = Static<typeof offer>;
 const line = t.Object({ id, owned: t.Boolean(), units: minor, discount: minor, stamp: hash }, closed);
-export const cart = t.Object(
-  { ids: t.Array(id, { minItems: 1, maxItems: 8, uniqueItems: true }), code: t.Optional(promotionCode) },
-  closed,
-);
-export const checkout = t.Object({ ...cart.properties, quote: hash, acceptTerms: t.Literal(true) }, closed);
-export const quoteSchema = t.Object(
-  {
-    quote: hash,
-    assetId: inventorySchema.properties.assetId,
-    total: minor,
-    subtotal: minor,
-    discount: minor,
-    promotion: t.Union([appliedPromotion, t.Null()]),
-    lines: t.Array(line, { maxItems: 12 }),
-    cycles: t.Array(t.Array(id)),
-  },
-  closed,
-);
-export const listing = t.Object({ id, stamp: hash, active: t.Boolean(), price, sale: t.Optional(sale) }, closed);
 export const adjustment = t.Object({ kind: t.Literal('credit'), orderId: subject, revision, units: price }, closed);
 export const orderAction = t.Union([
   t.Object({ kind: t.Literal('refund'), orderId: subject, revision }, closed),
@@ -141,9 +124,9 @@ export const subscriptionAction = t.Union([
 export type SubscriptionAction = Static<typeof subscriptionAction>;
 export type ShopCommand =
   | SubscriptionAction
-  | Static<typeof checkout>
+  | Static<ShopSchemas['checkout']>
   | Static<typeof orderAction>
-  | Static<typeof listing>
+  | Static<ShopSchemas['listing']>
   | Static<typeof adjustment>;
 export const historyQuery = t.Object({ before: t.Optional(subject) }, closed);
 export const fileRequest = t.Object(
@@ -183,100 +166,140 @@ const order = t.Object(
   },
   closed,
 );
-export const shopPage = t.Object(
-  {
-    assetId: inventorySchema.properties.assetId,
-    feeBps: t.Integer(),
-    offers: t.Array(offer),
-    orders: t.Array(order),
-    next: t.Union([subject, t.Null()]),
-  },
-  closed,
-);
-export type ShopPage = Static<typeof shopPage>;
 const planReview = { plan, contents: t.Array(t.Object(terms, closed), { maxItems: 8 }), review: hash };
-export const subscriptionPage = t.Object(
-  {
-    assetId: inventorySchema.properties.assetId,
-    feeBps: inventorySchema.properties.feeBps,
-    plans: t.Array(t.Object(planReview, closed), { maxItems: 8 }),
-    subscriptions: t.Array(
+const submissionId = t.String({ pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$' });
+export const submissionQuery = t.Object({ before: t.Optional(submissionId) }, closed);
+
+export function assetShopSchemas() {
+  return memoizedValue(assetShopSchemas, () => {
+    const inventorySchema = assetInventorySchema();
+    const sale = t.Union([saleWindow, t.Null()]);
+    const offer = t.Object({ ...terms, stamp: hash, active: t.Boolean(), owned: t.Boolean(), sale }, closed);
+    const cart = t.Object(
+      { ids: t.Array(id, { minItems: 1, maxItems: 8, uniqueItems: true }), code: t.Optional(promotionCode) },
+      closed,
+    );
+    const checkout = t.Object({ ...cart.properties, quote: hash, acceptTerms: t.Literal(true) }, closed);
+    const quoteSchema = t.Object(
+      {
+        quote: hash,
+        assetId: inventorySchema.properties.assetId,
+        total: minor,
+        subtotal: minor,
+        discount: minor,
+        promotion: t.Union([appliedPromotion, t.Null()]),
+        lines: t.Array(line, { maxItems: 12 }),
+        cycles: t.Array(t.Array(id)),
+      },
+      closed,
+    );
+    const listing = t.Object({ id, stamp: hash, active: t.Boolean(), price, sale: t.Optional(sale) }, closed);
+    const shopPage = t.Object(
+      {
+        assetId: inventorySchema.properties.assetId,
+        feeBps: t.Integer(),
+        offers: t.Array(offer),
+        orders: t.Array(order),
+        next: t.Union([subject, t.Null()]),
+      },
+      closed,
+    );
+    const subscriptionPage = t.Object(
+      {
+        assetId: inventorySchema.properties.assetId,
+        feeBps: inventorySchema.properties.feeBps,
+        plans: t.Array(t.Object(planReview, closed), { maxItems: 8 }),
+        subscriptions: t.Array(
+          t.Object(
+            {
+              ...current,
+              ...planReview,
+              periodId: subject,
+              transactionId: t.String(),
+              startsAt: t.String(),
+              endsAt: t.String(),
+              renewing: t.Boolean(),
+              active: t.Boolean(),
+              due: t.Boolean(),
+              remainingClaims: t.Integer(),
+              remainingCredits: minor,
+              claimed: required,
+              downloadable: required,
+              claimable: required,
+            },
+            closed,
+          ),
+          { maxItems: 4 },
+        ),
+        next: t.Union([subject, t.Null()]),
+      },
+      closed,
+    );
+    const submissionCommand = t.Union([
       t.Object(
         {
-          ...current,
-          ...planReview,
-          periodId: subject,
-          transactionId: t.String(),
-          startsAt: t.String(),
-          endsAt: t.String(),
-          renewing: t.Boolean(),
-          active: t.Boolean(),
-          due: t.Boolean(),
-          remainingClaims: t.Integer(),
-          remainingCredits: minor,
-          claimed: required,
-          downloadable: required,
-          claimable: required,
+          kind: t.Literal('submit'),
+          submissionId,
+          proposal: approved,
+          expectedAssetId: inventorySchema.properties.assetId,
+          expectedFeeBps: inventorySchema.properties.feeBps,
         },
         closed,
       ),
-      { maxItems: 4 },
-    ),
-    next: t.Union([subject, t.Null()]),
-  },
-  closed,
-);
-export type SubscriptionPage = Static<typeof subscriptionPage>;
-const submissionId = t.String({ pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$' });
-export const submissionCommand = t.Union([
-  t.Object(
-    {
-      kind: t.Literal('submit'),
-      submissionId,
-      proposal: approved,
-      expectedAssetId: inventorySchema.properties.assetId,
-      expectedFeeBps: inventorySchema.properties.feeBps,
-    },
-    closed,
-  ),
-  t.Object(
-    {
-      kind: t.Literal('upload'),
-      submissionId,
-      stamp: hash,
-      sha256: hash,
-      offset: t.Integer({ minimum: 0, maximum: shopFileBytes - 1 }),
-      data: t.String({ minLength: 4, maxLength: 350000 }),
-    },
-    closed,
-  ),
-  t.Object({ kind: t.Literal('consent'), submissionId, stamp: hash }, closed),
-  t.Object({ kind: t.Literal('withdraw'), submissionId, stamp: hash }, closed),
-]);
-export const submissionQuery = t.Object({ before: t.Optional(submissionId) }, closed);
-export const submissionView = t.Object(
-  {
-    submissionId,
-    assetId: inventorySchema.properties.assetId,
-    feeBps: inventorySchema.properties.feeBps,
-    stamp: hash,
-    proposal: approved,
-    accepted: t.Array(subject),
-    files: t.Array(t.Object({ sha256: hash, received: minor }, closed)),
-    ready: t.Boolean(),
-    withdrawn: t.Boolean(),
-  },
-  closed,
-);
-export const submissionPage = t.Object(
-  { submissions: t.Array(submissionView), next: t.Union([submissionId, t.Null()]) },
-  closed,
-);
-export type SubmissionCommand = Static<typeof submissionCommand>;
-export type SubmissionView = Static<typeof submissionView>;
-export type SubmissionPage = Static<typeof submissionPage>;
+      t.Object(
+        {
+          kind: t.Literal('upload'),
+          submissionId,
+          stamp: hash,
+          sha256: hash,
+          offset: t.Integer({ minimum: 0, maximum: shopFileBytes - 1 }),
+          data: t.String({ minLength: 4, maxLength: 350000 }),
+        },
+        closed,
+      ),
+      t.Object({ kind: t.Literal('consent'), submissionId, stamp: hash }, closed),
+      t.Object({ kind: t.Literal('withdraw'), submissionId, stamp: hash }, closed),
+    ]);
+    const submissionView = t.Object(
+      {
+        submissionId,
+        assetId: inventorySchema.properties.assetId,
+        feeBps: inventorySchema.properties.feeBps,
+        stamp: hash,
+        proposal: approved,
+        accepted: t.Array(subject),
+        files: t.Array(t.Object({ sha256: hash, received: minor }, closed)),
+        ready: t.Boolean(),
+        withdrawn: t.Boolean(),
+      },
+      closed,
+    );
+    const submissionPage = t.Object(
+      { submissions: t.Array(submissionView), next: t.Union([submissionId, t.Null()]) },
+      closed,
+    );
+    return {
+      cart,
+      checkout,
+      quoteSchema,
+      listing,
+      shopPage,
+      subscriptionPage,
+      submissionCommand,
+      submissionView,
+      submissionPage,
+    };
+  });
+}
+type ShopSchemas = ReturnType<typeof assetShopSchemas>;
+export type ShopPage = Static<ShopSchemas['shopPage']>;
+export type ShopOffer = ShopPage['offers'][number];
+export type SubscriptionPage = Static<ShopSchemas['subscriptionPage']>;
+export type SubmissionCommand = Static<ShopSchemas['submissionCommand']>;
+export type SubmissionView = Static<ShopSchemas['submissionView']>;
+export type SubmissionPage = Static<ShopSchemas['submissionPage']>;
 export type ShopInput = Static<typeof fileRequest>;
-export type ShopQuote = Static<typeof quoteSchema>;
+export type ShopQuote = Static<ShopSchemas['quoteSchema']>;
 export type ShopRequest = { accountId: string; deadline: number };
 export interface AssetShopPort {
   licenseChoices?(

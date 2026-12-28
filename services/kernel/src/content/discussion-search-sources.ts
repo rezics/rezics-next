@@ -1,48 +1,58 @@
 import { t } from 'elysia';
 import type { Static } from 'typebox';
+import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { listBoardOpeningThreads, type ContentBoardDependencies } from './boards.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
 import { BoardThreadsQuerySchema, SubjectCommunityQuerySchema } from './schemas.ts';
-import { selectionSearchFields } from './selection-search-schema.ts';
+import { selectionSearchSchemas } from './selection-search-schema.ts';
 import { searchDiscussionSelection } from './selection-search.ts';
 import { listSubjectCommunity } from './subject-community-feed.ts';
 import type { SubjectThreadDependencies } from './subject-threads.ts';
 
-const closed = { additionalProperties: false } as const;
-const board = BoardThreadsQuerySchema.properties;
-export const BoardSearchInput = t.Object(
-  {
-    ...selectionSearchFields,
-    selection: t.Object(
-      {
-        sort: board.sort,
-        query: board.query,
-        questionsOnly: board.questionsOnly,
-        replyStatus: board.replyStatus,
-      },
-      closed,
-    ),
-  },
-  closed,
-);
+export function discussionSearchInputs() {
+  return memoizedValue(discussionSearchInputs, buildDiscussionSearchInputs);
+}
 
-export const SubjectSearchInput = t.Object(
-  {
-    ...selectionSearchFields,
-    selection: t.Object(
-      {
-        kind: t.Union([t.Literal('all'), t.Literal('discussion'), t.Literal('question')]),
-        sort: SubjectCommunityQuerySchema.properties.sort,
-        replyStatus: SubjectCommunityQuerySchema.properties.replyStatus,
-      },
-      closed,
-    ),
-  },
-  closed,
-);
+function buildDiscussionSearchInputs() {
+  const { selectionSearchFields } = selectionSearchSchemas();
+  const closed = { additionalProperties: false } as const;
+  const board = BoardThreadsQuerySchema().properties;
+  const BoardSearchInput = t.Object(
+    {
+      ...selectionSearchFields,
+      selection: t.Object(
+        {
+          sort: board.sort,
+          query: board.query,
+          questionsOnly: board.questionsOnly,
+          replyStatus: board.replyStatus,
+        },
+        closed,
+      ),
+    },
+    closed,
+  );
 
+  const SubjectSearchInput = t.Object(
+    {
+      ...selectionSearchFields,
+      selection: t.Object(
+        {
+          kind: t.Union([t.Literal('all'), t.Literal('discussion'), t.Literal('question')]),
+          sort: SubjectCommunityQuerySchema().properties.sort,
+          replyStatus: SubjectCommunityQuerySchema().properties.replyStatus,
+        },
+        closed,
+      ),
+    },
+    closed,
+  );
+  return { BoardSearchInput, SubjectSearchInput };
+}
+
+type DiscussionSearchInputs = ReturnType<typeof discussionSearchInputs>;
 type Observe = (anchor: AnchoredPosition) => void;
 
 /** Keep all filter predicates. Mutable ranks cannot serve as an exhaustive traversal key. */
@@ -50,7 +60,7 @@ export async function searchBoardReplies(
   deps: ContentBoardDependencies,
   context: ReadContext,
   placeId: string,
-  input: Static<typeof BoardSearchInput>,
+  input: Static<DiscussionSearchInputs['BoardSearchInput']>,
   observe: Observe,
 ) {
   const scope = { placeId, kind: 'discussion' } as const;
@@ -96,7 +106,7 @@ export function searchSubjectReplies(
   deps: SubjectThreadDependencies,
   context: ReadContext,
   subjectId: string,
-  input: Static<typeof SubjectSearchInput>,
+  input: Static<DiscussionSearchInputs['SubjectSearchInput']>,
   observe: Observe,
 ) {
   const { kind, sort = 'newest', replyStatus } = input.selection;

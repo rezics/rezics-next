@@ -8,7 +8,15 @@ function privateSubjectQuery(realms: string, probes: string) {
   return bindSqlOperands(source.sql, ['$1', '$2', '$3', '$4', '$5', '$6', '$7', '$8', realms, probes]);
 }
 
-export default { sql: privateSubjectQuery('NULL', 'NULL') };
+function disclosureSql() {
+  return privateSubjectQuery('NULL', 'NULL');
+}
+
+export default {
+  get sql() {
+    return memoizedValue(disclosureSql, disclosureSql);
+  },
+};
 
 /** No role list arrives as authority. An exact fresh match must precede the per-key denial
  * probes, so the request's prepaid probe count cannot grow during the batch. */

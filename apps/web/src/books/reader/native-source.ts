@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { NativeDocumentImage } from '../../threads/document-media-image';
+import { NativeDocumentImage } from '../../threads/document-media';
 import { readNativeHostedBook, type HostedBookViewer } from './native-read';
 import { readNativeHostedBookLanguages } from './native-languages';
 import type { BookLanguageSource } from './languages';

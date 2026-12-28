@@ -8,7 +8,6 @@ import {
 } from '../../src/semantic/search-candidate-page.ts';
 import permissionTime from '../../src/access/permission-time.sql';
 import { subjectDetailEligibilityClockSql } from '../../src/semantic/eligibility.ts';
-import { subjectDetailSingleHolderSql } from '../../src/semantic/subject-detail-primary-batch.ts';
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
@@ -27,7 +26,7 @@ import {
 } from '../../src/semantic/book-card-publication.ts';
 import { readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
 import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
-import { publicGlobalRelationPreviewSql } from '../../src/semantic/current-relations.ts';
+import { publicBookHolders, publicGlobalRelationPreviewSql } from '../../src/semantic/current-relations.ts';
 import {
   createBookCardPublicationEffect,
   readPublishedBookCards,
@@ -149,7 +148,7 @@ test('native Book card delivery warms locale changes and statement visibility be
         return {
           response,
           statements: records.length,
-          singleHolders: records.filter(({ statement }) => statement === subjectDetailSingleHolderSql).length,
+          singleHolders: records.filter(({ statement }) => statement === publicBookHolders.singleSql).length,
           transactions: records.filter(({ statement }) => /^BEGIN\b/i.test(statement)).length,
           reconstructed: nativeBookRead.length,
           currentLabels: records.filter(({ statement }) => statement.includes('FROM selected WHERE labels IS NOT NULL'))

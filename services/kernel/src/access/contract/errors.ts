@@ -52,6 +52,10 @@ export class LifecycleDeniedError extends Error {
   }
 }
 
+export class EmailChangeBarrierDeniedError extends LifecycleDeniedError {
+  readonly status = 401;
+}
+
 /** Access could not finish; absence of evidence is not evidence of a denial. */
 export class AccessUnavailableError extends Error {
   constructor(readonly reason: 'deadline' | 'overloaded' | 'contention') {

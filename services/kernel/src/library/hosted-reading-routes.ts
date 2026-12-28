@@ -1,11 +1,5 @@
 import { strict } from './collection-schema-validation.ts';
-import {
-  hostedChapterAddressSchema,
-  hostedPassageAddress as passageAddress,
-  hostedReadingId as id,
-  hostedReadingDigest as digest,
-  hostedReadingBodyLanguage as bodyLanguage,
-} from './hosted-reading-schema.ts';
+import { hostedChapterAddressSchema, hostedPassageAddress, hostedReadingFields } from './hosted-reading-schema.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -45,6 +39,11 @@ const revision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
 const readPosition = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 function hostedReadingSchemas() {
   return memoizedValue(hostedReadingSchemas, () => {
+    const {
+      hostedReadingId: id,
+      hostedReadingDigest: digest,
+      hostedReadingBodyLanguage: bodyLanguage,
+    } = hostedReadingFields();
     const position = t.Object(
       {
         blockId: t.String({ minLength: 1, maxLength: HOSTED_READING_POSITION_BLOCK_MAX }),
@@ -115,13 +114,13 @@ function hostedReadingSchemas() {
       ),
     ]);
 
-    return { position, address, resume, metadata };
+    return { id, position, address, resume, metadata };
   });
 }
 
 function getResponse() {
   return memoizedValue(getResponse, () => {
-    const { address, resume } = hostedReadingSchemas();
+    const { id, address, resume } = hostedReadingSchemas();
     return t.Union([
       t.Object({ state: t.Literal('none'), subjectId: id }, closed),
       t.Object(
@@ -140,7 +139,7 @@ function getResponse() {
 
 function metadataResponse() {
   return memoizedValue(metadataResponse, () => {
-    const { address, metadata } = hostedReadingSchemas();
+    const { id, address, metadata } = hostedReadingSchemas();
     return t.Union([
       t.Object({ state: t.Literal('none'), subjectId: id }, closed),
       t.Object(
@@ -159,7 +158,7 @@ function metadataResponse() {
 
 function listResponse() {
   return memoizedValue(listResponse, () => {
-    const { address, metadata } = hostedReadingSchemas();
+    const { id, address, metadata } = hostedReadingSchemas();
     return t.Object(
       {
         items: t.Array(
@@ -184,7 +183,7 @@ function listResponse() {
 
 function saveResponse() {
   return memoizedValue(saveResponse, () => {
-    const { address } = hostedReadingSchemas();
+    const { id, address } = hostedReadingSchemas();
     return t.Object(
       {
         subjectId: id,
@@ -197,7 +196,10 @@ function saveResponse() {
 }
 
 function clearResponse() {
-  return memoizedValue(clearResponse, () => t.Object({ subjectId: id, cleared: t.Literal(true) }, closed));
+  return memoizedValue(clearResponse, () => {
+    const { id } = hostedReadingSchemas();
+    return t.Object({ subjectId: id, cleared: t.Literal(true) }, closed);
+  });
 }
 
 function unauthorized() {
@@ -263,6 +265,8 @@ export type HostedReadingRouteDependencies = {
 };
 
 export function hostedReadingRoutes(app: ReturnType<typeof createApp>, dependencies: HostedReadingRouteDependencies) {
+  const { id } = hostedReadingSchemas();
+  const passageAddress = hostedPassageAddress();
   const passageEdition = { catalogueId: id, publicationRevisionId: id };
   const passageName = t.String({ minLength: 1, maxLength: PASSAGE_BOOKMARK_NAME_LIMIT });
   const content = () => dependencies.content ?? requireHostedReadingPort();

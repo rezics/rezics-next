@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { Pool } from 'pg';
+import { memoizedValue } from '../memoized.ts';
 import { AccessUnavailableError, classifyUnavailability } from '../access/unavailable.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
@@ -16,7 +17,6 @@ import {
   readPublicationSource,
 } from './publication-frequency-source.ts';
 
-const WINDOW = BigInt(PUBLICATION_FREQUENCY_WINDOW_SECONDS) * 1_000_000n;
 const GRACE = 120_000_000n;
 const BACKLOG = 900_000_000n;
 const GROUP_PAGE = 16;
@@ -71,12 +71,17 @@ function timestamp(time: bigint) {
   return new Date(Number(millis)).toISOString().replace('Z', remainder + 'Z');
 }
 
+function windowMicros() {
+  return memoizedValue(windowMicros, () => BigInt(PUBLICATION_FREQUENCY_WINDOW_SECONDS) * 1_000_000n);
+}
+
 function minute(time: bigint) {
-  return floor(time, WINDOW) * WINDOW;
+  const duration = windowMicros();
+  return floor(time, duration) * duration;
 }
 
 function appendGap(gap: Gap | null, time: bigint): Gap {
-  const until = time + WINDOW;
+  const until = time + windowMicros();
   return gap ? { from: min(gap.from, time), until: max(gap.until, until) } : { from: time, until };
 }
 
@@ -281,6 +286,7 @@ async function observations(client: AccessClient, key: Key): Promise<Observation
 }
 
 function dueEndpoints(rows: readonly Observation[], gap: Gap | null, settled: bigint | null, watermark: bigint) {
+  const duration = windowMicros();
   const times = new Set<bigint>();
   for (const { time } of rows) if (settled === null || time > settled) times.add(time);
   if (gap) {
@@ -288,9 +294,9 @@ function dueEndpoints(rows: readonly Observation[], gap: Gap | null, settled: bi
     if (first < gap.until) {
       times.add(first);
       for (
-        let t = minute(first) + WINDOW, count = 0;
+        let t = minute(first) + duration, count = 0;
         t < gap.until && t <= watermark && count < ENDPOINT_PAGE;
-        t += WINDOW, count++
+        t += duration, count++
       )
         times.add(t);
     }
@@ -374,6 +380,7 @@ async function evaluateEndpoints(
   gap: Gap | null,
   accountId: string,
 ) {
+  const duration = windowMicros();
   const checked = new Map<string, boolean>();
   const eligible = async (row: Observation) => {
     const known = checked.get(row.postId);
@@ -391,7 +398,7 @@ async function evaluateEndpoints(
       results.set(at, { state: 'incomplete' });
       continue;
     }
-    const window = retained.filter(({ time }) => time > terminal - WINDOW && time <= terminal);
+    const window = retained.filter(({ time }) => time > terminal - duration && time <= terminal);
     let anchor: Observation | undefined;
     let count = 0;
     if (window.length >= PUBLICATION_FREQUENCY_THRESHOLD) {
@@ -418,10 +425,11 @@ async function settleGroup(
   accountId: string,
   routeKey: Uint8Array,
 ) {
+  const duration = windowMicros();
   const prior = group.settled_at === null ? null : BigInt(group.settled_at);
   let gap = readGap(group);
   const inputs = await observations(client, key);
-  const stale = inputs.filter(({ time }) => time <= now - BACKLOG && (prior === null || time + WINDOW > prior));
+  const stale = inputs.filter(({ time }) => time <= now - BACKLOG && (prior === null || time + duration > prior));
   if (stale.length > 0) {
     for (const { time } of stale) gap = appendGap(gap, time);
     await coverage(client, key, 'backlog', now);
@@ -438,13 +446,13 @@ async function settleGroup(
   const pending = due[ready.length];
   const settled = pending !== undefined && pending <= watermark ? ready.at(-1)! : watermark;
   const frontier = prior === null ? settled : max(prior, settled);
-  const pruneThrough = max(frontier - WINDOW, now - BACKLOG);
+  const pruneThrough = max(frontier - duration, now - BACKLOG);
   await deleteObservations(client, key, pruneThrough);
   if (gap && gap.until <= frontier + 1n) gap = null;
   const remaining = retained.filter(({ time }) => time > pruneThrough);
   const next = dueEndpoints(remaining, gap, frontier, watermark)[0];
   const oldest = remaining[0]?.time;
-  const expiry = oldest === undefined ? null : oldest + WINDOW + GRACE;
+  const expiry = oldest === undefined ? null : oldest + duration + GRACE;
   await finishGroup(
     client,
     key,
@@ -463,11 +471,12 @@ async function expireUnresolved(
   now: bigint,
   retryAt: bigint | null,
 ) {
+  const duration = windowMicros();
   const cutoff = now - BACKLOG;
   const settled = group.settled_at === null ? null : BigInt(group.settled_at);
   const expired = rows.filter(({ time }) => time <= cutoff);
   let gap = readGap(group);
-  for (const { time } of expired) if (settled === null || time + WINDOW > settled) gap = appendGap(gap, time);
+  for (const { time } of expired) if (settled === null || time + duration > settled) gap = appendGap(gap, time);
   const expiredGap = gap !== null && gap.until <= cutoff;
   if (expired.length > 0 || expiredGap) await coverage(client, key, 'backlog', now);
   if (expired.length > 0) await deleteObservations(client, key, cutoff);

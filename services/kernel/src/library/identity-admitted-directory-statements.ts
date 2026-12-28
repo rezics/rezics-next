@@ -1,8 +1,32 @@
+import { memoizedValue } from '../memoized.ts';
 import { LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS } from './contract/identity-admitted-directory-bounds.ts';
 import page from './identity-admitted-directory-page.sql';
 import releasedPage from '../semantic/identity-epoch-pending-directory-page.sql';
 
 export const libraryAdmittedDirectoryStep = 'library-prearm-directory';
+
+function directoryInputsSQL() {
+  return memoizedValue(
+    directoryInputsSQL,
+    () => `SELECT terminal::text,generation::text,basis_version::text,control_partition,owner_epoch,
+    prearm_sequence::text,prearm_transaction_id::text,prearm_epoch,prearm_position::text
+    FROM semantic.identity_epoch_input WHERE (partition_no,job_id)=($1,$2)
+    ORDER BY terminal LIMIT ${LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS + 1}`,
+  );
+}
+
+function releasedEOFSQL() {
+  return memoizedValue(
+    releasedEOFSQL,
+    () => `WITH released_eof AS (
+    ${releasedPage.sql.replace(/;\s*$/, '')}
+    AND i.sequence=i.final_sequence AND page.original IS NULL AND v.source_receipt IS NULL
+  )
+  SELECT page_id,true AS empty,disposition_transaction_id,disposition_epoch,disposition_position,
+         NULL::jsonb AS source_receipt,digest
+  FROM released_eof`,
+  );
+}
 
 export const libraryAdmittedDirectorySQL = Object.freeze({
   checkpoint: `SELECT s.frontier,s.transaction_id::text,s.native_epoch,s.native_position::text,
@@ -26,10 +50,9 @@ export const libraryAdmittedDirectorySQL = Object.freeze({
       AND n.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
     WHERE (control.partition_no,control.pending_job,control.pending_epoch)=($1,$2,$3)
     FOR UPDATE OF control`,
-  inputs: `SELECT terminal::text,generation::text,basis_version::text,control_partition,owner_epoch,
-    prearm_sequence::text,prearm_transaction_id::text,prearm_epoch,prearm_position::text
-    FROM semantic.identity_epoch_input WHERE (partition_no,job_id)=($1,$2)
-    ORDER BY terminal LIMIT ${LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS + 1}`,
+  get inputs() {
+    return directoryInputsSQL();
+  },
   jobSeal: `SELECT j.recorded_transaction_id::text AS transaction_id,j.scope_digest,
     jsonb_build_object('partition',j.partition_no,'transactionId',c.transaction_id,'epoch',c.epoch,'position',c.position::text) AS seal
     FROM semantic.identity_epoch_job j
@@ -46,16 +69,16 @@ export const libraryAdmittedDirectorySQL = Object.freeze({
     WHERE (j.partition_no,j.job_id,j.epoch)=($1,$2,$3) AND j.state='pending' AND j.prearm_phase='claiming'
       AND j.cancellation_transaction_id IS NULL AND c.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
     FOR SHARE OF j,s,c,p`,
-  page: page.sql,
-  releasedPage: releasedPage.sql,
+  get page() {
+    return page.sql;
+  },
+  get releasedPage() {
+    return releasedPage.sql;
+  },
   // Pin the terminal sentinel inside the native proof and keep its durable digest.
-  releasedEOF: `WITH released_eof AS (
-    ${releasedPage.sql.replace(/;\s*$/, '')}
-    AND i.sequence=i.final_sequence AND page.original IS NULL AND v.source_receipt IS NULL
-  )
-  SELECT page_id,true AS empty,disposition_transaction_id,disposition_epoch,disposition_position,
-         NULL::jsonb AS source_receipt,digest
-  FROM released_eof`,
+  get releasedEOF() {
+    return releasedEOFSQL();
+  },
   copy: `SELECT c.transaction_id::text AS copy_transaction_id
     FROM semantic.identity_epoch_prearm_custody c
     JOIN semantic.identity_epoch_native_commit n

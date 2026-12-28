@@ -1,7 +1,7 @@
 // Reading a checked-in module map does not require the source parser.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { ArchitectureManifest, ArchitectureModule, ModuleKind } from './architecture.ts';
+import type { ArchitectureManifest, ArchitectureModule, ModuleKind, SourceRoot } from './architecture.ts';
 
 export const MANIFEST_PATH = 'docs/architecture/modules.json';
 export const MODULE_MAP_POINTER = 'Other modules: docs/architecture/modules.json';
@@ -58,6 +58,42 @@ export function globRegex(pattern: string): RegExp {
 
 export function matchesAny(path: string, patterns: string[] | undefined): boolean {
   return (patterns ?? []).some((pattern) => globRegex(pattern).test(path));
+}
+
+// Keep working-tree enumeration and the captured Git tree on the same boundary.
+// A workspace can declare an individual entry point beside unrelated build outputs.
+export function isIncludedByRoot(path: string, sourceRoot: SourceRoot): boolean {
+  const base = sourceRoot.path.replace(/\/$/, '');
+  if (path !== base && !path.startsWith(base + '/')) return false;
+  if (!sourceRoot.extensions.some((extension) => path.endsWith(extension))) return false;
+  return !matchesAny(path, sourceRoot.exclude);
+}
+
+export function moduleForFile(path: string, manifest: ArchitectureManifest): ArchitectureModule[] {
+  return manifest.modules.filter((module) => matchesAny(path, module.paths) && !matchesAny(path, module.excludes));
+}
+
+// Consider new workspace source directories even before their first architecture entry.
+// A declared root owns its file filters. Top-level tools and native hosts have no implicit JS root.
+export function missingWorkspaceRoot(manifest: ArchitectureManifest, file: string): string | undefined {
+  const directory = file.match(/^((?:apps|packages|services)\/[^/]+\/src)\/.+\.(?:[cm]?[jt]sx?)$/)?.[1];
+  if (!directory || /(?:^|\/)(?:fixtures|stories|tests?)\/|\.(?:test|spec|stories)\./.test(file)) return;
+  if (!manifest.sourceRoots.some(({ path }) => file === path || file.startsWith(path + '/'))) return directory;
+}
+
+export function ownershipIssue(owners: readonly ArchitectureModule[]): string | undefined {
+  if (!owners.length) return 'production file belongs to no declared module';
+  if (owners.length > 1) return 'production file belongs to multiple modules: ' + owners.map(({ id }) => id).join(', ');
+}
+
+// A directory lookup can offer nearby modules. For a production file use exactly the
+// owners the checker sees, even before a new workspace has a manifest entry.
+export function productionOwnership(manifest: ArchitectureManifest, file: string) {
+  const missing = missingWorkspaceRoot(manifest, file);
+  if (missing) return { modules: [], issue: 'missing source root for ' + missing };
+  if (!manifest.sourceRoots.some((root) => isIncludedByRoot(file, root))) return;
+  const modules = moduleForFile(file, manifest);
+  return { modules, issue: ownershipIssue(modules) };
 }
 
 function compactModuleId(id: string): string {

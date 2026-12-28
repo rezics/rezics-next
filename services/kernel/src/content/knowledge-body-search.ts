@@ -1,5 +1,6 @@
 import type { DocumentNode } from '@rezics/document';
 import { t } from 'elysia';
+import { memoizedValue } from '../memoized.ts';
 import { pg } from '../database/pg-fragment.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
@@ -19,32 +20,39 @@ import { snapshot } from './reads.ts';
 
 const windowSize = 64;
 const hitLimit = 12;
-const closed = { additionalProperties: false };
-const phrase = t.String({ minLength: 1, maxLength: 256 });
-export const KnowledgeBodyQuery = t.Object({ q: phrase, cursor: KnowledgePageQuerySchema.properties.cursor }, closed);
-export const KnowledgeBodyPage = t.Object(
-  {
-    notebookId: uuid,
-    structureRevisionId: uuid,
-    examined: t.Integer({ minimum: 0, maximum: windowSize }),
-    items: t.Array(
-      t.Object(
-        {
-          documentId: uuid,
-          revisionId: uuid,
-          title: t.String({ minLength: 1, maxLength: 512 }),
-          before: t.String({ maxLength: 49 }),
-          text: phrase,
-          after: t.String({ maxLength: 61 }),
-        },
-        closed,
+export function knowledgeBodySchemas() {
+  return memoizedValue(knowledgeBodySchemas, buildKnowledgeBodySchemas);
+}
+
+function buildKnowledgeBodySchemas() {
+  const closed = { additionalProperties: false };
+  const phrase = t.String({ minLength: 1, maxLength: 256 });
+  const KnowledgeBodyQuery = t.Object({ q: phrase, cursor: KnowledgePageQuerySchema.properties.cursor }, closed);
+  const KnowledgeBodyPage = t.Object(
+    {
+      notebookId: uuid,
+      structureRevisionId: uuid,
+      examined: t.Integer({ minimum: 0, maximum: windowSize }),
+      items: t.Array(
+        t.Object(
+          {
+            documentId: uuid,
+            revisionId: uuid,
+            title: t.String({ minLength: 1, maxLength: 512 }),
+            before: t.String({ maxLength: 49 }),
+            text: phrase,
+            after: t.String({ maxLength: 61 }),
+          },
+          closed,
+        ),
+        { maxItems: hitLimit },
       ),
-      { maxItems: hitLimit },
-    ),
-    next: t.Union([t.String(), t.Null()]),
-  },
-  closed,
-);
+      next: t.Union([t.String(), t.Null()]),
+    },
+    closed,
+  );
+  return { KnowledgeBodyQuery, KnowledgeBodyPage };
+}
 
 type Candidate = {
   document_id: string;

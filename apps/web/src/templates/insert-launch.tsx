@@ -1,48 +1,37 @@
-import type { TemplateSource } from '@rezics/document/template-library';
 import type { SubjectBoard } from '@rezics/document';
 import type { EditorExtensionTools } from '@rezics/editor';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useLocation } from '@tanstack/react-router';
-import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
+import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { BookCopyIcon } from 'lucide-react';
 import { createContext, lazy, Suspense, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session';
-import { postTransfer } from '../threads/post-transfer';
-import { templateIntent } from '../threads/template-intent';
+import { pendingAnswers } from './answer-transfer';
+import { templateIntent, type TemplateInvitation } from '../threads/template-intent';
 import { useTemplateMode } from './api';
 
 const Contents = lazy(() => import('./insert').then(({ TemplateContents }) => ({ default: TemplateContents })));
-type Invitation = { source: TemplateSource; inputs?: Record<string, unknown> };
-const Pending = createContext<(Invitation & { dismiss: () => void }) | null>(null);
-const transfers = postTransfer<Invitation>();
-
-export function transferAnswers(client: QueryClient, value: Invitation) {
-  if (!value.inputs) {
-    transfers.get(client)?.retire();
-    return;
-  }
-  return transfers.offer(client, value);
-}
+const Pending = createContext<(TemplateInvitation & { dismiss: () => void }) | null>(null);
 
 /** The URL identifies a version. A fresh authenticated read and an explicit insertion still have to succeed. */
 export function NewPostTemplate({ placeId, children }: { placeId: string; children: ReactNode }) {
   const client = useContext(QueryClientContext);
   const hash = useLocation({ select: (location) => location.hash });
-  const [pending, set] = useState<Invitation | null>(() => {
+  const [pending, set] = useState<TemplateInvitation | null>(() => {
     if (!client || placeId !== PAGE_GLOBAL_CONTEXT || typeof window === 'undefined') return null;
     const source = templateIntent(hash);
     if (!source) return null;
-    const transfer = transfers.get(client)?.value;
+    const transfer = pendingAnswers(client)?.value;
     if (transfer?.source.id === source.id && transfer.source.revision === source.revision && transfer.inputs)
       return { source, inputs: transfer.inputs };
     return { source };
   });
   useLayoutEffect(() => {
     if (!client) return;
-    transfers.get(client)?.retire();
+    pendingAnswers(client)?.retire();
     if (pending) return browserObservation(client).subscribeRetirement(() => set(null));
   }, [client, pending]);
   return (

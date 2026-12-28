@@ -3,7 +3,7 @@ import { carryRecoveryCut, recoveryCut, type RecoveryCut } from './recovery-cut.
 import {
   geoSearchAfter,
   GEO_PREPARATION_CURSOR,
-  GeoSearchPagePreparing,
+  geoSearchPagePreparing,
   matchSearchGeo,
   readGeoDistancePage,
   readGeoRankPage,
@@ -2285,7 +2285,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                     },
                     now,
                   );
-                  throw new GeoSearchPagePreparing(next);
+                  throw geoSearchPagePreparing(next);
                 }
               },
             });

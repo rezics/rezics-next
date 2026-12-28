@@ -3,24 +3,28 @@ import { problemSchema } from '../http/problem.ts';
 import { idempotencyKeyOf, IDEMPOTENCY_HEADER } from '../http/request.ts';
 import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { writeAtlas } from './commands.ts';
-import { atlasDetail, atlasList, command, commandResult, detailQuery, listQuery, params } from './contract.ts';
+import { atlasList, commandResult, createAtlasSchemas, detailQuery, listQuery, params } from './contract.ts';
 import { forbidden, requireAccount, requireRoute, type Config } from './policy.ts';
 import { listAtlases, readAtlas } from './reads.ts';
 
 const path = '/v1/atlases';
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed'),
-  404: problemSchema('not_found'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'semantic_not_ready',
-    'overloaded',
-    'deadline_exceeded',
-    'partition_unavailable',
-  ),
-};
+function routeSchemas() {
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed'),
+    404: problemSchema('not_found'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'semantic_not_ready',
+      'overloaded',
+      'deadline_exceeded',
+      'partition_unavailable',
+    ),
+  };
+  return { ...createAtlasSchemas(), failures };
+}
+let schemas: ReturnType<typeof routeSchemas> | undefined;
 const detail = {
   'x-action': 'atlas:read',
   'x-exposure': 'public',
@@ -28,6 +32,7 @@ const detail = {
   security: [{ bearerAuth: [] }, {}],
 };
 export function atlasRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const { atlasDetail, command, failures } = (schemas ??= routeSchemas());
   return app
     .get(
       path,

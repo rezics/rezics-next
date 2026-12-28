@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactElement } from 'react';
 import { canSaveCounts, stageCountEstimate } from '../features/catalogue/book-counts';
-import type { EditorRead } from '../features/catalogue/statement-editor-contract';
+import type { EditorRead } from '../features/catalogue/statement-edit-application';
 import type { CountSuggestion } from '../features/catalogue/subject-facts-view';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';

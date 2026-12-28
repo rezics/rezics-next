@@ -17,27 +17,26 @@ import holder from './read-subject.sql';
 import hidden from './slots-read-hidden.sql';
 import preview from './subject-global-link-previews.sql';
 
-const subject = { route: 'request.route', subject_id: 'request.subject_id' };
-const audience = { viewer_moderator: '$2', viewer_account: '$3' };
-const read = correlateSql(holder, {
-  ...subject,
-  probe_global_properties: 'true',
-  public_detail: 'true',
-  include_term_sources: 'true',
-});
-const withheld = correlateSql(hidden, {
-  ...audience,
-  candidates: `(SELECT coalesce(jsonb_agg(jsonb_build_object('route',request.route,
-    'subject_id',request.subject_id,'candidate_id',statement_id)), '[]'::jsonb)
-    FROM compact_facts WHERE kind='statement' AND NOT relation)`,
-});
-
 /** The ninth entry makes the entire shortcut unavailable. Count every Fact
  * and present Global link before selecting any property or filtering payloads. */
 export function createBookHolderRead<R extends { property: string }, P>(
   previewSql: string,
   expose: (client: CommandTransaction, id: string, rows: R[]) => P[],
 ) {
+  const subject = { route: 'request.route', subject_id: 'request.subject_id' };
+  const audience = { viewer_moderator: '$2', viewer_account: '$3' };
+  const read = correlateSql(holder, {
+    ...subject,
+    probe_global_properties: 'true',
+    public_detail: 'true',
+    include_term_sources: 'true',
+  });
+  const withheld = correlateSql(hidden, {
+    ...audience,
+    candidates: `(SELECT coalesce(jsonb_agg(jsonb_build_object('route',request.route,
+    'subject_id',request.subject_id,'candidate_id',statement_id)), '[]'::jsonb)
+    FROM compact_facts WHERE kind='statement' AND NOT relation)`,
+  });
   const links = correlateSql(
     { sql: previewSql, params: [...preview.params, 'viewer_moderator', 'viewer_account'] },
     {

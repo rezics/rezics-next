@@ -114,23 +114,23 @@ const AuthorSchema = t.Unsafe<AuthorView>(
     closed,
   ),
 );
-const SafeWithheldEntrySchema = t.Object(
-  {
-    id: t.String({ format: 'uuid' }),
-    threadId: t.String({ format: 'uuid' }),
-    route: ErasedPlaceholderSchema.properties.route,
-    parentId: t.Union([t.String({ format: 'uuid' }), t.Null()]),
-    removed: t.Literal(true),
-    availability: t.Literal('withheld'),
-    body: t.Null(),
-    sha256: t.Null(),
-  },
-  closed,
-);
 function ReadingEntrySchema() {
-  return memoizedValue(ReadingEntrySchema, () =>
-    t.Union([ItemViewSchema(), ErasedPlaceholderSchema, SafeWithheldEntrySchema]),
-  );
+  return memoizedValue(ReadingEntrySchema, () => {
+    const SafeWithheldEntrySchema = t.Object(
+      {
+        id: t.String({ format: 'uuid' }),
+        threadId: t.String({ format: 'uuid' }),
+        route: ErasedPlaceholderSchema.properties.route,
+        parentId: t.Union([t.String({ format: 'uuid' }), t.Null()]),
+        removed: t.Literal(true),
+        availability: t.Literal('withheld'),
+        body: t.Null(),
+        sha256: t.Null(),
+      },
+      closed,
+    );
+    return t.Union([ItemViewSchema(), ErasedPlaceholderSchema, SafeWithheldEntrySchema]);
+  });
 }
 const OperationStateSchema = t.Union([
   t.Literal('available'),
