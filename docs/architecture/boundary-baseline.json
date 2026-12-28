@@ -183,11 +183,6 @@
           "edge": "value import \"../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
         },
         {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/subject-offer-work.ts",
-          "edge": "value import \"../semantic/events.ts\" #1 => services/kernel/src/semantic/events.ts"
-        },
-        {
           "rule": "rule 3",
           "file": "<module:kernel-commerce>",
           "edge": "kernel-commerce => kernel-access (module dependency cycle)"
@@ -436,18 +431,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/realm-subject-lifecycle.ts",
-          "edge": "value import \"../semantic/events.ts\" #1 => services/kernel/src/semantic/events.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/register.ts",
           "edge": "value import \"../access/resource-roles.json\" #1 => services/kernel/src/access/resource-roles.json"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/relays.ts",
-          "edge": "value import \"../semantic/events.ts\" #1 => services/kernel/src/semantic/events.ts"
         },
         {
           "rule": "rule 2",
@@ -881,11 +866,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/rating/aggregate-effect.ts",
           "edge": "type import \"../access/rating-counter.ts\" #1 => services/kernel/src/access/rating-counter.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/merge-job.ts",
-          "edge": "value import \"../semantic/events.ts\" #1 => services/kernel/src/semantic/events.ts"
         },
         {
           "rule": "rule 2",
