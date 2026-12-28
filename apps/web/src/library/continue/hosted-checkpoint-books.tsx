@@ -13,7 +13,6 @@ import {
   useState,
   useSyncExternalStore,
   type MouseEvent,
-  type Ref,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -22,11 +21,16 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { browserObservation } from '../../reader/lifetime/index';
 import { csrfHeaders } from '../../session/browser-state';
-import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import {
+  rememberHistoryReturnFocus,
+  rememberHistoryReturnTarget,
+  restoreHistoryReturnFocus,
+} from '../../shell/history-return-focus';
 import { languageName } from '../../subject/language';
 import { useLibraryApplication, useSession } from '../application';
 import { rememberSavedChapter, savedChapterOrigin } from './hosted-checkpoint-return';
-import { ChapterQueue, type OpenChapter, type QueueOwner } from './chapter-queue';
+import { ChapterQueue, type ChapterQueueReturn, type OpenChapter, type QueueOwner } from './chapter-queue';
+import { emptyOrder, type ReadingOrder } from './reading-order';
 import { SectionHeading } from '../section-heading';
 import { HostedCheckpointComparison, type AvailableChapter, type CheckChapter } from './hosted-checkpoint-comparison';
 import { checkLibraryHostedChapter, readLibraryHostedCheckpoints } from './hosted-checkpoint-read';
@@ -74,7 +78,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
     [observer, locale, preview, client],
   );
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLElement | null>(null);
   const restored = useRef<string | null>(null);
   const origin = savedChapterOrigin(router);
   const { subject: viewer, identity } = observer.read();
@@ -106,12 +110,58 @@ function CurrentHostedCheckpointBooks(props: Props) {
     return () => window.removeEventListener('pagehide', close);
   }, [queue, identity, locale]);
   const showingQueue = queue?.identity === identity && queue.locale === locale;
+  const [orderScope, setOrderScope] = useState(() => ({
+    identity,
+    locale,
+    order: queue?.returning?.order ?? emptyOrder,
+  }));
+  const order = orderScope.identity === identity && orderScope.locale === locale ? orderScope.order : emptyOrder;
+  useLayoutEffect(() => {
+    if (orderScope.order === emptyOrder) return;
+    const clear = () => setOrderScope({ identity, locale, order: emptyOrder });
+    if (order !== orderScope.order || snapshot.result.state === 'denied' || snapshot.result.state === 'signed-out')
+      return clear();
+    window.addEventListener('pagehide', clear);
+    return () => window.removeEventListener('pagehide', clear);
+  }, [orderScope, identity, locale, order, snapshot.result.state]);
+  function startOrder(href: string, selected: ChapterQueueReturn) {
+    const { subjectId } = selected;
+    const page = controller.returnPage(snapshot);
+    const key = router.history.location.state.__TSR_key;
+    if (
+      !viewer ||
+      !page ||
+      !key ||
+      !showingQueue ||
+      !href.startsWith(`/${locale}/books/`) ||
+      new URL(href, window.location.origin).searchParams.get('subject') !== subjectId ||
+      !rememberHistoryReturnTarget(router, 'saved-chapters', subjectId, viewer)
+    )
+      return;
+    rememberSavedChapter(router, href, {
+      key,
+      page,
+      subjectId,
+      queue: selected,
+      preview: false,
+      current: (cache, language, subject) =>
+        cache === client && locale === language && subject === viewer && observer.read().identity === identity,
+    });
+    void router.navigate({ href });
+  }
   const queueOwner =
     !preview && viewer && showingQueue
       ? {
           viewer,
           current: () => controller.getSnapshot() === snapshot,
           returning: queue.returning,
+          order,
+          changeOrder: (next: ReadingOrder) => {
+            if (controller.getSnapshot() !== snapshot) return;
+            if (origin?.queue) origin.queue.order = next;
+            setOrderScope({ identity, locale, order: next });
+          },
+          startOrder,
         }
       : undefined;
   // The reader can revisit this entry via Forward. Do not revive an earlier saved page there.
@@ -202,7 +252,9 @@ function CurrentHostedCheckpointBooks(props: Props) {
         setQueue(showingQueue ? null : { identity, locale, returning: undefined });
       }}
       returningTo={returningTo}
-      listRef={list}
+      listRef={(node) => {
+        list.current = node;
+      }}
       snapshot={snapshot}
       captureFocusScope={captureFocusScope}
       openChapter={(event, originQueue) => {
@@ -312,7 +364,7 @@ export function HostedCheckpointBooksView({
   toggleQueue?: () => void;
   checkChapter?: CheckChapter;
   reading?: { viewer: string; open: boolean; toggle: () => void } | undefined;
-  listRef?: Ref<HTMLUListElement>;
+  listRef?: (node: HTMLElement | null) => void;
   returningTo?: string | undefined;
 }) {
   const options = { locale };
@@ -799,7 +851,7 @@ export function HostedCheckpointBooksView({
           })}
         </ul>
       ) : null}
-      {pager}
+      {items.length && queueOwner?.order.mode === 'review' ? null : pager}
     </section>
   );
 }

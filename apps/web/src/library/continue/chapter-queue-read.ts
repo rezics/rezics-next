@@ -16,7 +16,12 @@ import { locales } from '../../paraglide/runtime.js';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { chapterMarkTarget } from './chapter-marks';
-import { hostedCheckpointCursorSchema, hostedCheckpointRevisionSchema } from './hosted-checkpoint-source';
+import {
+  hostedCheckpointCursorSchema,
+  hostedCheckpointRevisionSchema,
+  type CheckpointWork,
+} from './hosted-checkpoint-source';
+import { readWorkLabels } from './hosted-checkpoint-read';
 
 const input = v.strictObject({
   viewer: hostedId,
@@ -26,6 +31,7 @@ const input = v.strictObject({
   expected: v.exactOptional(v.strictObject({ release: hostedId, structure: hostedId })),
   direction: v.picklist(['previous', 'next']),
   cursor: v.exactOptional(hostedCheckpointCursorSchema),
+  withWork: v.exactOptional(v.literal(true)),
 });
 
 export type QueueChapter = { occurrence: string; body: string; title: string; href: string };
@@ -35,6 +41,9 @@ export type ChapterWindow =
   | {
       state: 'ready';
       edition: { release: string; structure: string };
+      catalogueId: string;
+      language?: string;
+      work?: CheckpointWork;
       saved: QueueChapter;
       revised: boolean;
       items: (QueueChapter | null)[];
@@ -135,5 +144,19 @@ export const readChapterWindow = createServerFn({ method: 'POST' })
     if (head.state !== 'ready') return head;
     const latest = bookPublicationFromNative(head.value);
     if (!latest || !samePublication(publication, latest)) return { state: 'changed' };
-    return { state: 'ready', edition, saved, revised, items: items.map(chapter), nextCursor };
+    // An order can span saved pages. Resolve its label only after disclosing this checkpoint again.
+    const work =
+      data.withWork &&
+      (await readWorkLabels(client, authorization, new Set([subjectId]), request.signal)).get(subjectId);
+    return {
+      state: 'ready',
+      edition,
+      catalogueId,
+      ...(language && { language }),
+      ...(work && { work }),
+      saved,
+      revised,
+      items: items.map(chapter),
+      nextCursor,
+    };
   });

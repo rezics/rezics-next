@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter, RouterHistory } from '@tanstack/react-router';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { CheckpointReturnPage } from './hosted-checkpoint-window';
+import type { ReadingPick } from './reading-order';
 
 type Origin = {
   key: string;
@@ -17,6 +18,7 @@ type Visit = Origin & {
   index: number;
   href: string;
   readerKey?: string;
+  advancing?: { href: string; pick: ReadingPick };
   preview: boolean | 'books';
   subjectId: string;
   retire: () => void;
@@ -74,6 +76,27 @@ export function rememberSavedChapter(
         return retire();
       resolving = false;
       book = location.pathname;
+    } else if (
+      action.type === 'REPLACE' &&
+      step === index + 1 &&
+      visit.readerKey &&
+      visit.advancing &&
+      visit.queue?.order &&
+      new URL(location.href, 'https://rezics.invalid').href ===
+        new URL(visit.advancing.href, 'https://rezics.invalid').href
+    ) {
+      // Only the exact destination just chosen at a chapter ending can cross between books.
+      const { pick } = visit.advancing;
+      delete visit.advancing;
+      book = location.pathname;
+      visit.subjectId = pick.subjectId;
+      visit.queue = {
+        ...visit.queue,
+        subjectId: pick.subjectId,
+        revision: pick.revision,
+        occurrence: pick.occurrence,
+        order: { ...visit.queue.order, opened: pick },
+      };
     } else if (key === origin.key && location.href === href && step === index) {
       // Forward may revisit the same chapter. A fresh push from the shelf needs a fresh opener.
       delete visit.readerKey;
@@ -89,10 +112,12 @@ export function rememberSavedChapter(
   });
   function retire() {
     stop();
+    if (origin.queue?.order) window.removeEventListener('pagehide', retire);
     if (visits.get(router) === visit) visits.delete(router);
   }
   const visit: Visit = { ...origin, href, index, retire };
   visits.set(router, visit);
+  if (origin.queue?.order) window.addEventListener('pagehide', retire);
 }
 
 export function savedChapterOrigin(router: AnyRouter) {
@@ -104,6 +129,54 @@ export function savedChapterOrigin(router: AnyRouter) {
 }
 
 export type SavedChapterExit = { preview: Visit['preview']; go: () => void; saved: () => void };
+
+/** Reuse the reader's existing return. Replace a single direct entry, never an intervening visit. */
+export function readingOrderStep(
+  router: AnyRouter,
+  client: QueryClient,
+  locale: Locale,
+  viewer: string,
+  subjectId: string,
+) {
+  const visit = visits.get(router);
+  const order = visit?.queue?.order;
+  const state = router.history.location.state;
+  if (!visit || !order?.opened || order.mode !== 'review' || state.__TSR_index !== visit.index + 1) return;
+  const exit = savedChapterExit(router, client, locale, viewer, subjectId);
+  const index = order.items.indexOf(order.opened);
+  if (!exit || index < 0 || order.opened.subjectId !== subjectId) return;
+  const pick = order.items[index + 1];
+  const current = () =>
+    visits.get(router) === visit &&
+    visit.queue?.order === order &&
+    state.__TSR_key === router.history.location.state.__TSR_key &&
+    visit.current(client, locale, viewer);
+  return {
+    index,
+    total: order.items.length,
+    opened: order.opened,
+    pick,
+    back: exit.go,
+    current,
+    async advance(href: string) {
+      if (
+        !pick ||
+        visit.advancing ||
+        !current() ||
+        !href.startsWith(`/${locale}/books/`) ||
+        new URL(href, window.location.origin).searchParams.get('subject') !== pick.subjectId
+      )
+        return;
+      const pending = { href, pick };
+      visit.advancing = pending;
+      try {
+        await router.navigate({ href, replace: true });
+      } finally {
+        if (visit.advancing === pending) delete visit.advancing;
+      }
+    },
+  };
+}
 
 /** Only cross the uninterrupted sequence of reader entries that followed a confirmed same-tab push. */
 export function savedChapterExit(

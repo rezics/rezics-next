@@ -21,6 +21,37 @@ A shelf preview performs no queue reads.
   and **Previous books** preserve each book's last choice on this saved page.
   [Compare a prequel with chapter ten](../../../../../docs/research/product-visits/chapterreturn.md).
 
+## Choose a reading order
+
+Use **Choose chapters** in Catch up. **Add** puts the current text at the
+end of your order. Its number replaces Add. Press that number to remove it.
+Choose up to eight chapters, including chapters before a save or on another
+page of books. A revised chapter has its own choice beside the current title.
+The original saved passage remains a separate link.
+
+Open **Reading order**. Use **Move up** to put a French revision between
+seven and five. Open any title from its beginning. At the chapter ending,
+**Next in your order** names your choice even at the end of a book.
+The book’s own next chapter still follows the publication. **Back to order**
+returns to the last chapter you opened. Only an explicit mark changes read
+status. Use **Choose chapters** to edit the selection and press it again
+to restore the ordinary mark controls.
+
+Keep this order in the same tab. Reloading or leaving the reading visit
+clears it. The [choices](reading-order.ts) retain only the saved work and
+revision, current release and structure, language, window and exact chapter
+identity. Each [review](reading-order-panel.tsx) groups matching windows
+and resolves two at a time. An ending checks just the next choice.
+Opening rechecks that choice under the signed-in reader and Reader admits
+the exact link independently. No chapter is substituted when access, the
+cursor, save or publication changes. Remove an unavailable item and choose
+again. Retry after a connection failure restores the choice without opening it.
+
+Each explicit move replaces the direct reader entry in the existing
+[return path](hosted-checkpoint-return.ts). A different route cannot
+inherit the sequence. Neither the list nor any passage goes in the address.
+[Why separate the order from progress?](../../../../../docs/research/product-visits/readingorder.md)
+
 ## Returning to a search
 
 Use **Back to saved chapters** or browser Back. The reader returns to the work
@@ -29,13 +60,14 @@ marks again. A failed connection offers retry. A changed publication or expired
 cursor drops both trails for that book. Retry starts from the save on the requested
 side. Loss of access also retires both trails.
 
-Keep only cursor positions for saves on this page, alongside the existing
+Keep search cursor positions for saves on this page alongside the existing
 [reader return](hosted-checkpoint-return.ts) in memory for this entry, reader
 and locale. Match the save revision, catalogue, publication, occurrence and
 resolved language. Check the current release and structure before reusing a
 cursor. No hidden chapter rows, titles or links travel with the return.
 Closing Catch up, changing the saved page, refreshing the list or replacing
-a save starts a fresh comparison. Browser read marks have a separate lifetime.
+a save starts a fresh comparison. An explicitly chosen reading order can
+span saved pages. Browser read marks have a separate lifetime.
 
 ## Mark a chapter in the reader
 

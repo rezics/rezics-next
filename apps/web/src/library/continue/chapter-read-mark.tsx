@@ -1,11 +1,15 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BookChapterAddress } from '../../books/reader/source';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { useOperation, useSession } from '../application';
 import { chapterMarks, chapterMarkScope, chapterMarkTarget, type ChapterMark } from './chapter-marks';
+import { readingOrderStep } from './hosted-checkpoint-return';
+import { NextInOrder } from './reading-order-panel';
 
 type Admission = 'ready' | 'changed' | 'denied' | 'not-found' | 'unavailable';
 type Props = {
@@ -27,6 +31,8 @@ export function ChapterReadMark(props: Props) {
 }
 
 function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, verify }: Props) {
+  const router = useRouter({ warn: false });
+  const client = useContext(QueryClientContext);
   const options = { locale };
   const request = useRef<AbortController | null>(null);
   const [mark, setMark] = useState<ChapterMark | 'storage' | 'unavailable' | 'stale'>();
@@ -96,51 +102,81 @@ function Mark({ address, title, subjectId, viewer, locale, isCurrent, refresh, v
   }
 
   if (!mark) return null;
+  const step = router && client && readingOrderStep(router, client, locale, viewer, subjectId);
+  const currentPick = step && step.opened;
   return (
-    <div
-      className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm wrap-anywhere"
-      data-reading-pending={pending}
-    >
-      <div id={description} className="grid min-w-0 gap-0.5">
-        <bdi className="font-medium">{title}</bdi>
-        <span role="status" className="text-muted-foreground">
-          {pending ? (
-            m.gapedition_checking({}, options)
-          ) : stale ? (
-            m.readmark_stale({}, options)
-          ) : mark === 'storage' ? (
-            m.chapterqueue_storage({}, options)
-          ) : mark === 'unavailable' ? (
-            m.readmark_unavailable({}, options)
-          ) : (
-            <>
-              {mark === 'changed' && <strong>{m.chapterqueue_changed({}, options)} · </strong>}
-              {m.readmark_hint({}, options)}
-            </>
-          )}
-        </span>
-      </div>
-      <Button
-        variant={mark === 'read' ? 'secondary' : 'outline'}
-        className="ui-control h-auto max-w-full whitespace-normal"
-        aria-describedby={description}
-        aria-disabled={pending}
-        aria-pressed={retry || stale ? undefined : mark === 'read'}
-        onClick={act}
+    <>
+      <div
+        className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm wrap-anywhere"
+        data-reading-pending={pending}
       >
-        {stale ? (
-          m.book_reader_checkpoint_recover_current({}, options)
-        ) : retry ? (
-          m.readmark_retry({}, options)
-        ) : mark === 'read' ? (
-          <>
-            <Check aria-hidden />
-            {m.readmark_undo({}, options)}
-          </>
-        ) : (
-          m.readmark_action({}, options)
+        <div id={description} className="grid min-w-0 gap-0.5">
+          <bdi className="font-medium">{title}</bdi>
+          <span role="status" className="text-muted-foreground">
+            {pending ? (
+              m.gapedition_checking({}, options)
+            ) : stale ? (
+              m.readmark_stale({}, options)
+            ) : mark === 'storage' ? (
+              m.chapterqueue_storage({}, options)
+            ) : mark === 'unavailable' ? (
+              m.readmark_unavailable({}, options)
+            ) : (
+              <>
+                {mark === 'changed' && <strong>{m.chapterqueue_changed({}, options)} · </strong>}
+                {m.readmark_hint({}, options)}
+              </>
+            )}
+          </span>
+        </div>
+        <Button
+          variant={mark === 'read' ? 'secondary' : 'outline'}
+          className="ui-control h-auto max-w-full whitespace-normal"
+          aria-describedby={description}
+          aria-disabled={pending}
+          aria-pressed={retry || stale ? undefined : mark === 'read'}
+          onClick={act}
+        >
+          {stale ? (
+            m.book_reader_checkpoint_recover_current({}, options)
+          ) : retry ? (
+            m.readmark_retry({}, options)
+          ) : mark === 'read' ? (
+            <>
+              <Check aria-hidden />
+              {m.readmark_undo({}, options)}
+            </>
+          ) : (
+            m.readmark_action({}, options)
+          )}
+        </Button>
+      </div>
+      {step &&
+        currentPick &&
+        currentPick.catalogueId === publication.id &&
+        currentPick.expected.release === publication.releaseRevisionId &&
+        currentPick.expected.structure === publication.structureRevisionId &&
+        currentPick.language === selection.bodyLanguage &&
+        currentPick.occurrence === chapter.occurrence &&
+        currentPick.body === chapter.body && (
+          <NextInOrder
+            key={JSON.stringify([subjectId, chapter, step.index])}
+            viewer={viewer}
+            locale={locale}
+            pick={step.pick}
+            index={step.index}
+            total={step.total}
+            disabled={pending}
+            stale={stale && step.pick?.subjectId === subjectId}
+            current={() => isCurrent() && step.current()}
+            open={(href) => {
+              if (isCurrent() && !request.current) void step.advance(href);
+            }}
+            back={() => {
+              if (isCurrent() && !request.current) step.back();
+            }}
+          />
         )}
-      </Button>
-    </div>
+    </>
   );
 }
