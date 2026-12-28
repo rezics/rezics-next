@@ -31,10 +31,9 @@ to compare a new service boundary with the existing local operation.
 
 Before editing, use `bun run guide --path <source>` to see direct import findings in the working
 file. It separates existing exceptions from other findings by caller, target, rule and import
-occurrence. Before moving an export, also check `callersOutsideProduction` for named values
-used in tracked scripts, stories and tests outside the graph. It resolves relative literals
-in the working tree, up to 128 candidate files and 8 MiB. Review computed imports and untracked
-callers separately. Use `--all` for more than four findings per group.
+occurrence. Check `callersOutsideProduction` for named types and values in tracked scripts,
+stories and tests. It follows relative literals in up to 128 files and 8 MiB. Review computed
+imports and untracked callers separately. Use `--all` past four results per group.
 
 For Kernel source, the guide and publication review also report imported values read during
 initialization, even when only the use changed. They read direct dependencies to identify literal
@@ -99,12 +98,11 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |
 | `bun scripts/architecture.ts --update-baseline` | Remove only unused entries after a full scan. Review the diff. Missing roots, parser or ownership errors prevent edits. Other findings still fail the audit |
 
-Closeout checks literal relative imports, even in unchanged fixtures. A deleted source counts
-only if no replacement resolves. For named values removed from production, it follows imports,
-re-exports, namespace members in code and JSX, literal `await import()` members and matching
-object bindings, including ordered `Promise.all` imports. Review aliases, computed access,
-wildcards and shadowed bindings separately. A syntax failure leaves other findings visible
-and makes `--imports` exit 2.
+Closeout follows relative literals. It checks new named imports and re-exports against explicit
+TypeScript providers. Lost types, values and files without replacements reach unchanged fixtures.
+Values include namespace and JSX members, literal `await import()` and ordered `Promise.all` bindings.
+Review aliases, computed access, wildcards and shadowing separately. Syntax errors preserve other
+findings and make `--imports` exit 2.
 
 Exit status 0 means success, 1 signals an architecture or manifest violation, and 2 means invalid
 input, unavailable cache or tool failure. A full check targets under 30 seconds. A cached check of

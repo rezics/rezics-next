@@ -326,13 +326,16 @@ test('published Kernel initializers and removed native bindings stay visible wit
       'type Example = { [panel.sample]: boolean };',
       "const key = panel['sample'];",
       `// import { sample } from '${setup}'`,
+      `import type { Snapshot as Captured, Token } from '${setup}';`,
     ].join('\n'),
   );
   const definition = 'export const count = Number("2");';
   f.commit(
     f.work,
     provider,
-    definition + ' export const readSetup = () => count; export const Setup = () => null; export const sample = 1;',
+    definition +
+      ' export const readSetup = () => count; export const Setup = () => null; export const sample = 1;' +
+      ' export interface Snapshot { count: number } export class Token {}',
   );
   f.commit(f.work, dir + '/limits.ts', 'export const limit = 1;');
   const imports = "import { count } from './provider';\nimport { limit } from './limits';\n";
@@ -340,8 +343,12 @@ test('published Kernel initializers and removed native bindings stay visible wit
   git(f.work, 'push', 'origin', 'HEAD:dev');
   git(f.root, 'merge', '--ff-only', base);
   writeFileSync(join(f.root, provider), 'export const count = 1; export const readSetup = () => count;');
-  f.commit(f.work, provider, definition);
-  const tip = f.commit(f.work, caller, imports + 'export const size = count + limit;');
+  f.commit(f.work, provider, definition + ' export type Token = string;');
+  const tip = f.commit(
+    f.work,
+    caller,
+    imports + "export type { MissingInput } from './limits';\nexport const size = count + limit;",
+  );
   const result = f.finish(branch, f.work);
   expect(result.status, result.message).toBe(0);
   expect(result.message).toContain('size reads count from ./provider at load time');
@@ -349,6 +356,9 @@ test('published Kernel initializers and removed native bindings stay visible wit
   expect(result.message).toContain(`Review ${native}:3 — ${provider} no longer exports Setup`);
   for (const line of [1, 4, 5, 6])
     expect(result.message).toContain(`Review ${native}:${line} — ${provider} no longer exports readSetup`);
+  expect(result.message).toContain(`Review ${native}:12 — ${provider} no longer exports Snapshot`);
+  expect(result.message).toContain(`Review ${caller}:3 — ${dir}/limits.ts does not export MissingInput`);
+  expect(result.message).not.toContain('no longer exports Token');
   expect(result.message).not.toContain('no longer exports sample');
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });

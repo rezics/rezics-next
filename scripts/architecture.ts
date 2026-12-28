@@ -4,7 +4,14 @@ import { mkdirSync, readFileSync, readdirSync, lstatSync, writeFileSync } from '
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { Node, Program } from 'oxc-parser';
 
-import { namedUses, syntaxParser, valueExports } from './module-values.ts';
+import {
+  type AddedBinding,
+  type RemovedBindings,
+  changedBindings,
+  namedUses,
+  providerBindings,
+  syntaxParser,
+} from './module-values.ts';
 
 export type ModuleKind = 'contract' | 'core' | 'application' | 'adapter' | 'composition root' | 'UI/transport library';
 
@@ -1979,7 +1986,7 @@ function callerCandidates(
   return selected;
 }
 
-/** Show named value uses in tracked scripts, stories and other sources the production graph omits. */
+/** Show named uses in tracked scripts, stories and other sources the production graph omits. */
 export function outsideCallers(root: string, manifest: ArchitectureManifest, file: string, all = false) {
   if (!CODE_EXTENSIONS.has(extname(file)) || !isProductionPath(file, manifest)) return;
   const files = workingFiles(root);
@@ -1992,16 +1999,52 @@ export function outsideCallers(root: string, manifest: ArchitectureManifest, fil
     remaining -= lstatSync(join(root, caller)).size;
     if (remaining < 0) throw new Error('Large caller set.');
     const text = readText(join(root, caller));
-    namedUses(caller, text, (path, name, offset) => {
+    namedUses(caller, text, (path, name, offset, typeOnly) => {
       if (relativeProvider(root, caller, path, files) !== file) return;
       const key = caller + ':' + text.slice(0, offset).split('\n').length;
       if (!matches.has(key)) matches.set(key, new Set());
-      matches.get(key)!.add(name);
+      matches.get(key)!.add(typeOnly ? 'type ' + name : name);
     });
   }
   if (!matches.size) return;
   const uses = [...matches].map(([place, names]) => place + ' — ' + [...names].sort().join(', '));
   return all || uses.length <= 4 ? uses : [...uses.slice(0, 4), 'Use --all for all ' + uses.length + ' locations.'];
+}
+
+// Verify just newly imported names against unique, explicit local providers at the published tip.
+function addedBindingAdvice(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  tip: string,
+  added: Map<string, AddedBinding[]>,
+  tracked: KnownFiles,
+  maxFiles: number,
+  incomplete: Set<string>,
+) {
+  const uses = new Map<string, { caller: string; name: string; line: number }[]>();
+  for (const [caller, bindings] of added) {
+    for (const { path, name, line } of bindings) {
+      const provider = relativeProvider(root, caller, path, tracked);
+      if (!provider || !/\.(?:ts|tsx|mts)$/.test(provider) || /\.d\.m?ts$/.test(provider)) continue;
+      if (!uses.has(provider)) uses.set(provider, []);
+      uses.get(provider)!.push({ caller, name, line });
+    }
+  }
+  if (uses.size > maxFiles) throw new Error('Large provider set.');
+  const files = [...uses.keys()];
+  const notices = new Set<string>();
+  for (let i = 0; i < files.length; i += 64) {
+    const batch = files.slice(i, i + 64).map((file) => tip + ':' + file);
+    for (const [key, text] of publicationBlobs(root, env, batch)) {
+      const provider = key.slice(tip.length + 1);
+      const known = providerBindings(provider, text, incomplete);
+      if (!known) continue;
+      for (const { caller, name, line } of uses.get(provider)!)
+        if (!known.declarations.has(name) && !known.types.has(name))
+          notices.add(caller + ':' + line + ' — ' + provider + ' does not export ' + name);
+    }
+  }
+  return [...notices].sort();
 }
 
 // A moved export can leave an unchanged caller outside production roots.
@@ -2010,7 +2053,7 @@ function movedProviderAdvice(
   root: string,
   env: NodeJS.ProcessEnv,
   tip: string,
-  removed: Map<string, Set<string>>,
+  removed: Map<string, RemovedBindings>,
   deleted: ReadonlySet<string>,
   tracked: KnownFiles,
   maxFiles: number,
@@ -2035,12 +2078,15 @@ function movedProviderAdvice(
         }
       }
       if (!removed.size) continue;
-      namedUses(file, text, (path, name, offset) => {
+      const parsed = namedUses(file, text, (path, name, offset, typeOnly) => {
         const provider = relativeProvider(root, file, path, tracked);
-        if (!provider || !removed.get(provider)?.has(name)) return;
+        if (!provider) return;
+        const lost = removed.get(provider)?.get(name);
+        if (!lost || (typeOnly && lost === 'value')) return;
         const line = text.slice(0, offset).split('\n').length;
         notices.add(file + ':' + line + ' — ' + provider + ' no longer exports ' + name);
       });
+      if (parsed === false) incomplete.add(file);
     }
   }
   return [...notices].sort();
@@ -2059,7 +2105,8 @@ export function reviewPublishedImports(
 ) {
   const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
   const detached = new Map<string, Set<string>>();
-  const removedExports = new Map<string, Set<string>>();
+  const addedBindings = new Map<string, AddedBinding[]>();
+  const removedExports = new Map<string, RemovedBindings>();
   const incomplete = new Set<string>();
   const generated = architectureTargets(manifest, []);
   const deleted = new Set(removed.filter((path) => CODE_EXTENSIONS.has(extname(path)) && !generated.has(path)));
@@ -2080,14 +2127,15 @@ export function reviewPublishedImports(
       const source = blobs.get(tip + ':' + file);
       if (source === undefined) throw new Error('Missing published source.');
       const previous = blobs.get(base + ':' + file);
-      if (!parserUnavailable && previous?.includes('export')) {
+      if (
+        !parserUnavailable &&
+        (previous?.includes('export') || source.includes('import') || source.includes('export'))
+      ) {
         try {
-          const old = valueExports(file, previous)?.declarations;
-          const current = old?.size ? valueExports(file, source)?.declarations : undefined;
-          if (old && current) {
-            const dropped = new Set([...old.keys()].filter((name) => !current.has(name)));
-            if (dropped.size) removedExports.set(file, dropped);
-          }
+          const changes = changedBindings(file, previous, source);
+          if (!changes) incomplete.add(file);
+          if (changes?.removed?.size) removedExports.set(file, changes.removed);
+          if (changes?.added.length) addedBindings.set(file, changes.added);
         } catch {
           // Keep import and exception advice available without native syntax support.
           parserUnavailable = true;
@@ -2126,8 +2174,9 @@ export function reviewPublishedImports(
       'Private-entry exception review unavailable. Confirm unused records with the full architecture scan.',
     ];
   }
-  if (parserUnavailable) exceptions.unshift('Review removed exports manually. The syntax parser was unavailable.');
-  if (!additions.size && !kernel.size && !removedExports.size && !deleted.size)
+  if (parserUnavailable)
+    exceptions.unshift('Review named imports and removed exports manually. The syntax parser was unavailable.');
+  if (!additions.size && !kernel.size && !addedBindings.size && !removedExports.size && !deleted.size)
     return { issues: [], outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete] };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
@@ -2140,9 +2189,20 @@ export function reviewPublishedImports(
   // Resolve only the names the changed imports can reach. Do not classify the entire tree.
   const tracked = new Set(tree.stdout.split('\0'));
   const moved: string[] = [];
+  const supplied = { has: (path: string) => tracked.has(path) || generated.has(path) };
+  if (addedBindings.size) {
+    try {
+      moved.push(...addedBindingAdvice(root, env, tip, addedBindings, supplied, maxFiles, incomplete));
+    } catch {
+      exceptions.unshift(
+        Number.isFinite(maxFiles)
+          ? 'Check new named imports with bun scripts/architecture.ts --imports ' + base + ' ' + tip
+          : 'Review new named imports directly. The published provider list was unavailable.',
+      );
+    }
+  }
   if (removedExports.size || deleted.size) {
     try {
-      const supplied = { has: (path: string) => tracked.has(path) || generated.has(path) };
       moved.push(...movedProviderAdvice(root, env, tip, removedExports, deleted, supplied, maxFiles, incomplete));
     } catch {
       exceptions.unshift(

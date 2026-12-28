@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Node, ObjectPattern, ParamPattern, Span } from 'oxc-parser';
+import type { Node, ObjectPattern, ParamPattern, ParseResult, Span } from 'oxc-parser';
 
 // Load the native parser only when a caller needs syntax.
 let parser: typeof import('oxc-parser') | undefined;
@@ -11,17 +11,38 @@ export function syntaxParser() {
   ) as typeof import('oxc-parser'));
 }
 
+type Use = (path: string, name: string, offset: number, typeOnly?: boolean) => void;
+
+function namedBindings(parsed: ParseResult, use: Use) {
+  for (const { moduleRequest, entries } of parsed.module.staticImports)
+    for (const { isType, importName } of entries)
+      if (importName.name) use(moduleRequest.value, importName.name, moduleRequest.start, isType);
+  for (const { entries } of parsed.module.staticExports)
+    for (const entry of entries)
+      if (entry.moduleRequest && entry.importName.name)
+        use(entry.moduleRequest.value, entry.importName.name, entry.start, entry.isType);
+}
+
 // Follow explicit aliases and named re-exports. A wildcard could still provide
 // the cited name. Defer to the owning compiler in that case.
 export function valueExports(file: string, text: string | undefined) {
   if (text === undefined) return;
-  const parsed = syntaxParser().parseSync(file, text);
+  return exportedNames(syntaxParser().parseSync(file, text), text);
+}
+
+function exportedNames(parsed: ParseResult, text: string) {
   if (parsed.errors.length) return;
   const declarations = new Map<string, string>();
+  const types = new Set<string>();
+  let wildcardTypes = false;
   for (const { entries, start, end } of parsed.module.staticExports) {
     const statement = text.slice(start, end);
     for (const entry of entries) {
-      if (entry.isType) continue;
+      if (entry.isType) {
+        if (entry.importName.kind === 'AllButDefault') wildcardTypes = true;
+        if (entry.exportName.name) types.add(entry.exportName.name);
+        continue;
+      }
       if (entry.importName.kind === 'AllButDefault') return;
       if (entry.exportName.name) declarations.set(entry.exportName.name, statement);
     }
@@ -30,6 +51,8 @@ export function valueExports(file: string, text: string | undefined) {
   // statement, so compare each direct initializer at its own source offsets.
   return {
     declarations,
+    types,
+    wildcardTypes,
     initializers() {
       const values = new Map<string, string>();
       for (const node of parsed.program.body) {
@@ -43,6 +66,56 @@ export function valueExports(file: string, text: string | undefined) {
       return values;
     },
   };
+}
+
+export type RemovedBindings = Map<string, 'value' | 'both'>;
+
+// A type-only import can also refer to a class, or use typeof on a function.
+// Only flag it when the name is gone from both spaces.
+function removedBindings(before: ReturnType<typeof exportedNames>, after: ReturnType<typeof exportedNames>) {
+  if (!before || !after) return;
+  const removed: RemovedBindings = new Map();
+  for (const name of before.declarations.keys()) {
+    if (!after.declarations.has(name))
+      removed.set(name, after.wildcardTypes || after.types.has(name) ? 'value' : 'both');
+  }
+  if (!after.wildcardTypes) {
+    for (const name of before.types)
+      if (!after.declarations.has(name) && !after.types.has(name)) removed.set(name, 'both');
+  }
+  return removed;
+}
+
+// A new import may first meet an unchanged provider when two branches merge.
+export function providerBindings(file: string, text: string, incomplete: Set<string>) {
+  const parsed = syntaxParser().parseSync(file, text);
+  if (parsed.errors.length) incomplete.add(file);
+  if (/\b(?:export\s*=|module\.exports\b)/.test(text)) return;
+  const names = exportedNames(parsed, text);
+  if (names && !names.wildcardTypes) return names;
+}
+
+export type AddedBinding = { path: string; name: string; line: number };
+
+// A feature branch can add a caller after a parallel branch has moved its provider.
+// Match the imported spelling, so renaming a local variable does not add a dependency.
+export function changedBindings(file: string, previous: string | undefined, text: string) {
+  const parser = syntaxParser();
+  const after = parser.parseSync(file, text);
+  const before = previous ? parser.parseSync(file, previous) : undefined;
+  if (after.errors.length || before?.errors.length) return;
+  const seen = new Set<string>();
+  if (before) namedBindings(before, (path, name) => seen.add(path + '\0' + name));
+  const added: AddedBinding[] = [];
+  namedBindings(after, (path, name, offset) => {
+    if (name === 'default' || !/^\.\.?\//.test(path) || seen.has(path + '\0' + name)) return;
+    added.push({ path, name, line: text.slice(0, offset).split('\n').length });
+  });
+  const removed =
+    before && previous !== undefined
+      ? removedBindings(exportedNames(before, previous), exportedNames(after, text))
+      : undefined;
+  return { added, removed };
 }
 
 function literalImport(node: Node | null | undefined) {
@@ -73,24 +146,19 @@ function importTuple(value: Node) {
 
 // Restrict claims to names present in syntax. A computed access or a forwarded
 // namespace needs the owning compiler.
-export function namedUses(file: string, text: string, use: (path: string, name: string, offset: number) => void) {
+export function namedUses(file: string, text: string, use: Use) {
   const { Visitor, parseSync } = syntaxParser();
   const parsed = parseSync(file, text, { preserveParens: false });
-  if (parsed.errors.length) return;
+  if (parsed.errors.length) return false;
+  namedBindings(parsed, use);
   const namespaces = new Map<string, string>();
   let globalPromise = true;
   for (const { moduleRequest, entries } of parsed.module.staticImports) {
     for (const { isType, importName, localName } of entries) {
       if (isType) continue;
       if (localName.value === 'Promise') globalPromise = false;
-      if (importName.name) use(moduleRequest.value, importName.name, moduleRequest.start);
       if (importName.kind === 'NamespaceObject') namespaces.set(localName.value, moduleRequest.value);
     }
-  }
-  for (const { entries } of parsed.module.staticExports) {
-    for (const entry of entries)
-      if (!entry.isType && entry.moduleRequest && entry.importName.name)
-        use(entry.moduleRequest.value, entry.importName.name, entry.start);
   }
   if (!parsed.module.dynamicImports.length && !namespaces.size) return;
 
