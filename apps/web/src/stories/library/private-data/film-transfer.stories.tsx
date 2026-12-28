@@ -37,7 +37,7 @@ export const Diary: Story = {
     docs: {
       description: {
         story:
-          'Choose Import Letterboxd. Use a constructed diary.csv with Brazil (1985), a later rewatch and a fictional namesake (2021). Compare earlier versions, review a date and open the saved session.',
+          'Choose Import Letterboxd. Use a constructed diary.csv with Brazil (1985), a later rewatch and a fictional namesake (2021). Keep the first two drafts. Try Clear and keep working. Save a different rewatch, choose Open session and download progress before leaving.',
       },
     },
   },
