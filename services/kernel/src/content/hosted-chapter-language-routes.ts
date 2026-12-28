@@ -4,7 +4,7 @@ import { customMethod } from '../http/route-metadata.ts';
 import type { hostedPublicationActivationRoutes } from './hosted-publication-preparation-routes.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import { bindHostedChapterLanguage } from './hosted-chapter-language-commands.ts';
-import { listHostedChapterLanguages } from './hosted-chapter-languages.ts';
+import { listHostedChapterLanguages } from './hosted-chapter-language-page.ts';
 import { resolveHostedOccurrenceBody } from './hosted-chapters-reads.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import { HostedCommandSchema } from './hosted-chapters-schemas.ts';
