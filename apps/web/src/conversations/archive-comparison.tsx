@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -264,9 +265,15 @@ export function ComparisonReadings<T extends PickedTurn, A extends ArchiveAnswer
                   {path.length <= 6 ? (
                     <bdi>{pathLabel(path)}</bdi>
                   ) : (
-                    <NativeDisclosure label={'#' + (path[0]! + 1) + ' → … → #' + (turn + 1)}>
-                      <bdi>{pathLabel(path)}</bdi>
-                    </NativeDisclosure>
+                    <Menu
+                      title={m.conversation_branch()}
+                      trigger={
+                        <Button type="button" variant="link" className="ui-control-sm px-0">
+                          {'#' + (path[0]! + 1) + ' → … → #' + (turn + 1)}
+                        </Button>
+                      }
+                      content={<bdi className="text-sm wrap-anywhere">{pathLabel(path)}</bdi>}
+                    />
                   )}
                   {answer.reply !== undefined && ' · ' + m.conversation_reply() + ' #' + (answer.reply + 1)}
                 </div>

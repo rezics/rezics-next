@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -38,8 +39,6 @@ type PostHistoryProps = {
   viewerId?: string;
   readAuthority?: object;
   review?: boolean;
-  /** The control and expanded region can share the post details layout. */
-  className?: string;
 };
 
 const noSubscription = () => () => {};
@@ -110,7 +109,6 @@ function HistoryDisclosure({
   threadId,
   viewerId,
   review = false,
-  className = 'mt-3',
   lifetime,
   source,
   locale,
@@ -503,17 +501,18 @@ function HistoryDisclosure({
   }
 
   return (
-    <div className={className}>
+    <div className="w-full min-w-0 basis-full border-t pt-1">
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        className="ui-control-sm text-start"
+        className="ui-control-sm w-full justify-between text-start"
         aria-expanded={open}
         aria-controls={regionId}
         onClick={toggle}
       >
         {open ? m.thread_history_hide() : m.thread_history_show()}
+        <ChevronDown aria-hidden className={open ? 'rotate-180' : undefined} />
       </Button>
       <section
         ref={region}

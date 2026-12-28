@@ -224,8 +224,9 @@ export const LikeWithoutCollections: Story = {
     await expect(panel.querySelector('[data-collection-rows]')).toBeNull();
     await userEvent.click(audience);
     await expect(like).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(view.getAllByRole('radio')[0]!);
-    await userEvent.click(view.getByRole('button', { name: m.reaction_like() }));
+    const editor = within(await within(document.body).findByRole('dialog', { name: m.library_manage_likes() }));
+    await userEvent.click(editor.getAllByRole('radio')[0]!);
+    await userEvent.click(editor.getByRole('button', { name: m.reaction_like() }));
     await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'true'));
     await expect(audience).toHaveTextContent(m.library_visibility_private());
     await expect(like).toHaveAccessibleName(m.library_dynamic_liked());

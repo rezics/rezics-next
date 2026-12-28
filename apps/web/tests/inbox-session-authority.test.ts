@@ -733,14 +733,18 @@ test('current page timestamp corrections retain exact shared ContentItem announc
     expect(destination.getAttribute('aria-label')).toBe(label(corrected));
     expect(destination.getAttribute('aria-label')).not.toBe(original);
     expect(destination.getAttribute('href')).toBe('/threads/thread#post-linked');
-    expect(row().querySelectorAll('a')).toHaveLength(2);
-    const delivery = row().querySelector<HTMLDetailsElement>('details[data-inbox-reason]')!;
-    expect(delivery.open).toBe(false);
-    const preference = delivery.querySelector('a[data-inbox-notice-preference]')!;
+    expect(row().querySelectorAll('a')).toHaveLength(1);
+    const delivery = row().querySelector<HTMLButtonElement>('[data-inbox-reason]')!;
+    expect(delivery.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => delivery.click());
+    const preference = document.querySelector('[data-inbox-options-for] a[data-inbox-notice-preference]')!;
     expect(preference.getAttribute('href')).toBe('/en/settings?notification=reply#notifications');
     expect(preference.textContent).toBe(m.settings_notification_reply());
     expect(preference.getAttribute('aria-label')).toBe(
       `${m.inbox_notification_preferences()} · ${m.settings_notification_reply()}`,
+    );
+    await act(async () =>
+      preference.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
     );
     expect(getByText(view.host, m.inbox_seen_unknown()).closest('[role="status"]')).not.toBeNull();
     expect(row().querySelector('time')!.getAttribute('datetime')).toBe(corrected);

@@ -231,11 +231,11 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.click(within(origin).getByRole('button', { name: m.thread_reply_to_post() }));
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
   const path = await openConversationTool(origin);
-  const parentLink = await within(origin).findByRole('link', {
+  const parentLink = await within(canvasElement.ownerDocument.body).findByRole('link', {
     name: (name) => name.startsWith(m.thread_branch_position({ position: 4 })),
   });
   await userEvent.click(parentLink);
-  await expect(parent).toHaveFocus();
+  await waitFor(() => expect(parent).toHaveFocus());
   const collapse = within(wrapper).getByRole('button', { name: m.thread_branch_collapse({ count: 8 }) });
   collapse.focus();
   await userEvent.keyboard('{ArrowLeft}');
@@ -249,14 +249,16 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const back = canvas.getByRole('button', { name: m.thread_branch_return({ position: 5 }) });
   back.focus();
   await userEvent.keyboard('{Enter}');
-  await expect(path).toHaveFocus();
+  await waitFor(() => expect(path).toHaveFocus());
   await openConversationTool(origin);
-  const next = await within(origin).findByRole('link', { name: (name) => name.startsWith(m.thread_branch_next()) });
+  const next = await within(canvasElement.ownerDocument.body).findByRole('link', {
+    name: (name) => name.startsWith(m.thread_branch_next()),
+  });
   await expect(next).toHaveTextContent('An Lin');
   await userEvent.click(next);
-  await expect(unrelated.querySelector('#post-' + rows[1]!.id)).toHaveFocus();
+  await waitFor(() => expect(unrelated.querySelector('#post-' + rows[1]!.id)).toHaveFocus());
   await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_return({ position: 5 }) }));
-  await expect(path).toHaveFocus();
+  await waitFor(() => expect(path).toHaveFocus());
   await expect(origin).toBeVisible();
   await expect(editor).toHaveTextContent('Unsent writing stays mounted');
   // The final turn is several posts below the button. Hit-test the actual painted position.

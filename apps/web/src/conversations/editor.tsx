@@ -8,6 +8,7 @@ import {
 } from '@rezics/document/conversation';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, GitBranch, Pencil, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -374,38 +375,44 @@ export function DraftEditor({
               {m.conversation_add()}
             </Button>
             {speaker && (
-              <NativeDisclosure label={m.subject_details()}>
-                <div className="grid min-w-0 gap-4 py-2">
-                  <TextField
-                    label={m.thread_title_label()}
-                    value={conversation.title}
-                    change={(title) => change({ ...conversation, title })}
-                  />
-                  <Subjects
-                    label={m.conversation_about()}
-                    ids={conversation.subjectIds ?? []}
-                    multiple
-                    change={(subjectIds) => change({ ...conversation, subjectIds })}
-                  />
-                  <SelectField
-                    label={m.conversation_participant()}
-                    value={speaker.id}
-                    change={chooseSpeaker}
-                    disabled={disabled}
-                    options={participants.map((p) => [p.id, p.displayName])}
-                  />
-                  <Participant
-                    key={speaker.id}
-                    speaker={speaker}
-                    change={(next) =>
-                      change({
-                        ...conversation,
-                        participants: participants.map((item) => (item.id === next.id ? next : item)),
-                      })
-                    }
-                  />
-                </div>
-              </NativeDisclosure>
+              <Dialog>
+                <DialogTrigger render={<Button type="button" variant="ghost" disabled={disabled} />}>
+                  {m.subject_details()}
+                </DialogTrigger>
+                <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+                  <DialogTitle>{m.subject_details()}</DialogTitle>
+                  <fieldset className="grid min-w-0 gap-4" disabled={disabled}>
+                    <TextField
+                      label={m.thread_title_label()}
+                      value={conversation.title}
+                      change={(title) => change({ ...conversation, title })}
+                    />
+                    <Subjects
+                      label={m.conversation_about()}
+                      ids={conversation.subjectIds ?? []}
+                      multiple
+                      change={(subjectIds) => change({ ...conversation, subjectIds })}
+                    />
+                    <SelectField
+                      label={m.conversation_participant()}
+                      value={speaker.id}
+                      change={chooseSpeaker}
+                      disabled={disabled}
+                      options={participants.map((p) => [p.id, p.displayName])}
+                    />
+                    <Participant
+                      key={speaker.id}
+                      speaker={speaker}
+                      change={(next) =>
+                        change({
+                          ...conversation,
+                          participants: participants.map((item) => (item.id === next.id ? next : item)),
+                        })
+                      }
+                    />
+                  </fieldset>
+                </DialogContent>
+              </Dialog>
             )}
           </div>
         </>

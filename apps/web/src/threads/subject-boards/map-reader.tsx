@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import type { MapMarker, SubjectMap } from '@rezics/document';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
@@ -5,7 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowRight, Check, EyeOff, Expand, Layers, NotebookPen, PenLine, Search, X } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useAtlasSession } from '../../atlas/reader-session';
 import { postExplorationId, useExploration } from '../../atlas/progress';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -113,8 +114,6 @@ export function MapExplorer({
   details: extra,
 }: ExplorerProps) {
   const { layers, selection, query, hide, notesOnly } = view;
-  const [showLayers, toggleLayers] = useState(false);
-  const controls = useId();
   const search = useRef<HTMLInputElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const pending = useRef<'detail' | 'list' | 'group' | 'note' | null>(null);
@@ -476,21 +475,19 @@ export function MapExplorer({
             }}
           />
         </label>
-        <Button
-          className="ui-control-sm"
-          size="sm"
-          variant="outline"
-          type="button"
-          aria-expanded={showLayers}
-          aria-controls={controls}
-          onClick={() => toggleLayers(!showLayers)}
-        >
-          <Layers aria-hidden />
-          <span className="@max-[19rem]/interactive-map:sr-only">{m.subject_map_layers()}</span>{' '}
-          <span className="tabular-nums">
-            {layers.size}/{map.layers.length}
-          </span>
-        </Button>
+        <Menu
+          title={m.subject_map_layers()}
+          content={filters}
+          trigger={
+            <Button className="ui-control-sm" size="sm" variant="outline" type="button">
+              <Layers aria-hidden />
+              <span className="@max-[19rem]/interactive-map:sr-only">{m.subject_map_layers()}</span>{' '}
+              <span className="tabular-nums">
+                {layers.size}/{map.layers.length}
+              </span>
+            </Button>
+          }
+        />
       </div>
       {unfinished.length === 1 ? (
         <Button type="button" size="sm" variant="outline" className={action} onClick={() => resume(unfinished[0]!)}>
@@ -528,9 +525,6 @@ export function MapExplorer({
           </div>
         </NativeDisclosure>
       ) : null}
-      <div id={controls} hidden={!showLayers}>
-        {filters}
-      </div>
       <div
         className={
           expanded || wide

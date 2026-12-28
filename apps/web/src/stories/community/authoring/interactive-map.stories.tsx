@@ -127,11 +127,20 @@ export const LanternBay: Story = {
     await userEvent.click(canvas.getByRole('checkbox', { name: m.subject_map_visited() }));
     await userEvent.click(canvas.getByRole('checkbox', { name: m.subject_map_hide_visited() }));
     await expect(drawing.queryByRole('button', { name: 'Old Town' })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: (name) => name.startsWith(m.subject_map_layers()) }));
-    await userEvent.click(canvas.getByRole('button', { name: /Final chapter/ }));
+    async function chooseLayer(name: string | RegExp) {
+      const trigger = () => canvas.getByRole('button', { name: (text) => text.startsWith(m.subject_map_layers()) });
+      await userEvent.click(trigger());
+      const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+        name: m.subject_map_layers(),
+      });
+      await userEvent.click(within(dialog).getByRole('button', { name }));
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(trigger()).toHaveFocus());
+    }
+    await chooseLayer(/Final chapter/);
     await userEvent.click(index.getByRole('button', { name: /Mira’s reunion/ }));
     await expect(drawing.getByRole('button', { name: 'Mira’s reunion' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(canvas.getByRole('button', { name: m.board_discussion_reset() }));
+    await chooseLayer(m.board_discussion_reset());
     await expect(index.queryByText('Mira’s reunion')).toBeNull();
   },
 };

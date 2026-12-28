@@ -138,7 +138,7 @@ export const ReplyChain: Story = {
     const chain = await inspect(reply.id);
     await waitFor(() => expect(page.getByText(m.thread_content_edit())).toBeVisible());
     await userEvent.click(chain);
-    const link = await within(row(reply.id)).findByRole('link', {
+    const link = await page.findByRole('link', {
       name: (name) => name.startsWith(m.thread_branch_position({ position: 2 })),
     });
     await userEvent.click(link);
@@ -703,17 +703,22 @@ export const RetryPosition: Story = {
       '[data-conversation-row="2"] [data-slot="post-reading-frame"]',
     )!;
     await openConversationTool(origin);
-    const save = await canvas.findByRole('button', { name: m.thread_reading_position_save() });
+    const screen = within(canvasElement.ownerDocument.body);
+    const save = await screen.findByRole('button', { name: m.thread_reading_position_save() });
     await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
-    await canvas.findByText(m.thread_reading_position_unconfirmed());
+    await screen.findByText(m.thread_reading_position_unconfirmed());
+    await userEvent.keyboard('{Escape}');
     await openConversationTool(
       canvasElement.querySelector<HTMLElement>('[data-conversation-row="3"] [data-reply-id]')!,
     );
-    await canvas.findByText(m.thread_reading_position_elsewhere());
-    const retry = canvas.getByRole('button', { name: m.thread_watch_retry_exact() });
-    await expect(origin.querySelector('details')).toContainElement(retry);
+    await screen.findByText(m.thread_reading_position_elsewhere());
+    await userEvent.keyboard('{Escape}');
+    await openConversationTool(origin);
+    const retry = await screen.findByRole('button', { name: m.thread_watch_retry_exact() });
     await userEvent.click(retry);
+    await screen.findByRole('button', { name: m.thread_reading_position_saved() });
+    await userEvent.keyboard('{Escape}');
     const resume = await canvas.findByRole('link', { name: m.thread_reading_position_resume() });
     await expect(resume.getAttribute('href')).toContain('#' + origin.closest('[data-slot="post-reading-frame"]')!.id);
   },
@@ -867,7 +872,12 @@ export const AnswerReturnInteraction: Story = {
       canvasElement.querySelector<HTMLElement>('[data-slot="conversation-opening"]')!,
       m.conversation_scope(),
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_collapse({ count: 2 }) }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('button', {
+        name: m.thread_branch_collapse({ count: 2 }),
+      }),
+    );
+    await userEvent.keyboard('{Escape}');
     const target = canvasElement.querySelector<HTMLElement>(`#post-${chosen.id}`)!;
     await expect(target).not.toBeVisible();
     jump.focus();
@@ -953,8 +963,12 @@ export const ResumeDraftInteraction: Story = {
       canvasElement.querySelector<HTMLElement>('[data-slot="conversation-opening"]')!,
       m.conversation_scope(),
     );
-    await userEvent.click(tools.getByRole('link', { name: m.rw_discussion_last_reply() }));
-    await expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies.at(-1)!.id}`)).toHaveFocus();
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('link', { name: m.rw_discussion_last_reply() }),
+    );
+    await waitFor(() =>
+      expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies.at(-1)!.id}`)).toHaveFocus(),
+    );
     await userEvent.click(
       canvas.getByRole('button', { name: docked ? m.conversation_resume_reply() : m.conversation_jump_reply() }),
     );

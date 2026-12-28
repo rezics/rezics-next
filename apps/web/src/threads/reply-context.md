@@ -106,8 +106,8 @@ The opening stays first. Replies to the opening and standalone comments share th
 batch with a parent link. For a complete single window, the Best order compares supplied upvotes minus downvotes
 within each sibling group. Missing counts contribute zero. New and Oldest compare creation dates with undated
 items last. Ties keep supplied order. Original page positions and exact anchors stay stable.
-Show reply chain in the reply’s More menu reveals the nearest supplied ancestors first, with the public name
-and a short spoiler-safe excerpt on demand. When only the next branch is available, offer Reply navigation.
+Show reply chain in the reply’s More menu opens a dialog with the nearest supplied ancestors first.
+Each entry includes the public name and a short spoiler-safe excerpt on demand. When only the next branch is available, offer Reply navigation.
 When the parent is the opening or immediately precedes its child, the path replaces the repeated inline excerpt.
 Keep inline context for separated siblings, missing and unavailable parents, and for the reply composer.
 A path can skip to the next readable top-level reply in display order among loaded replies. Neither a missing
@@ -133,7 +133,9 @@ clears every local fold. Both actions keep focus on the control and preserve the
 
 Following a supplied parent or another branch reveals the local collapsed ancestors, focuses the actual post
 destination and retains up to eight return points. A jump closes the path. Return reveals the origin and restores
-focus to its More button or original inline link when still mounted, otherwise to its post. Local navigation replaces only the fragment, retaining the current opaque cursor and mounted composers.
+focus to the original More button, direct path button or inline link when still mounted, otherwise to the post.
+Returning to a match in loaded posts reopens the navigation dialog at that match. Local navigation
+replaces only the fragment, retaining the current opaque cursor and mounted composers.
 Modified clicks keep ordinary link behavior. External fragment navigation reveals a locally hidden destination.
 Absent or ambiguous parents keep a localized native exact-post locator link and the existing explicit preview control;
 ordinary cross-page navigation still uses the existing authoring-departure protection, with no promise of persisted drafts.

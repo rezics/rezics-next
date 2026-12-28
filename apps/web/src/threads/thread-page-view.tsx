@@ -1794,7 +1794,6 @@ export function ThreadReadingPost({
                     }}
                     {...(viewerId ? { viewerId } : {})}
                     review={review}
-                    className="contents"
                   />
                 ) : null}
                 <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 border-t pt-2 empty:hidden">

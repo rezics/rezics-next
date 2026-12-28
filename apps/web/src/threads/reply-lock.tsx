@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
@@ -42,79 +43,76 @@ function ManageReplies({ lock, send }: { lock: ReplyLock; send: (next: ReplyLock
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Reason | 'reopen'>();
   const [review, setReview] = useState(false);
-  if (!open)
-    return (
-      <Button type="button" size="sm" variant="outline" className={actionClass} onClick={() => setOpen(true)}>
-        {lock.reason ? m.gaplock_manage() : m.gaplock_lock()}
-      </Button>
-    );
-
+  const title = lock.reason ? m.gaplock_manage() : m.gaplock_lock();
+  function change(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      setReview(false);
+      setChoice(undefined);
+    }
+  }
   return (
-    <div className="min-w-0 space-y-3 rounded-lg border p-3">
-      {review && choice ? (
-        <div className="space-y-1" role="status">
-          <p className="font-medium">{choice === 'reopen' ? m.gaplock_reopen() : explain(choice)}</p>
-          <p>{choice === 'reopen' ? m.gaplock_open_effect() : m.gaplock_lock_effect()}</p>
-        </div>
-      ) : (
-        <FieldSet className="gap-2">
-          <FieldLegend id={id} variant="label">
-            {m.gaplock_reason()}
-          </FieldLegend>
-          <RadioGroup
-            value={choice ?? ''}
-            aria-labelledby={id}
-            onValueChange={(value) => {
-              if (value === 'reopen' && lock.reason) setChoice('reopen');
-              else setChoice(reasons.find((reason) => value === reason && reason !== lock.reason));
+    <Dialog open={open} onOpenChange={change}>
+      <DialogTrigger render={<Button type="button" size="sm" variant="outline" className={actionClass} />}>
+        {title}
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogTitle className="pe-8">{title}</DialogTitle>
+        {review && choice ? (
+          <div className="space-y-1" role="status">
+            <p className="font-medium">{choice === 'reopen' ? m.gaplock_reopen() : explain(choice)}</p>
+            <p>{choice === 'reopen' ? m.gaplock_open_effect() : m.gaplock_lock_effect()}</p>
+          </div>
+        ) : (
+          <FieldSet className="gap-2">
+            <FieldLegend id={id} variant="label">
+              {m.gaplock_reason()}
+            </FieldLegend>
+            <RadioGroup
+              value={choice ?? ''}
+              aria-labelledby={id}
+              onValueChange={(value) => {
+                if (value === 'reopen' && lock.reason) setChoice('reopen');
+                else setChoice(reasons.find((reason) => value === reason && reason !== lock.reason));
+              }}
+            >
+              {reasons.map((reason) =>
+                lock.reason === reason ? null : (
+                  <Field key={reason} orientation="horizontal" className="items-center">
+                    <RadioGroupItem id={id + reason} value={reason} />
+                    <FieldLabel htmlFor={id + reason}>{explain(reason)}</FieldLabel>
+                  </Field>
+                ),
+              )}
+              {lock.reason ? (
+                <Field orientation="horizontal" className="items-center">
+                  <RadioGroupItem id={id + 'open'} value="reopen" />
+                  <FieldLabel htmlFor={id + 'open'}>{m.gaplock_reopen()}</FieldLabel>
+                </Field>
+              ) : null}
+            </RadioGroup>
+          </FieldSet>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            className={actionClass}
+            disabled={!choice}
+            onClick={() => {
+              if (!choice) return;
+              if (!review) setReview(true);
+              else send(choice === 'reopen' ? null : choice);
             }}
           >
-            {reasons.map((reason) =>
-              lock.reason === reason ? null : (
-                <Field key={reason} orientation="horizontal" className="items-center">
-                  <RadioGroupItem id={id + reason} value={reason} />
-                  <FieldLabel htmlFor={id + reason}>{explain(reason)}</FieldLabel>
-                </Field>
-              ),
-            )}
-            {lock.reason ? (
-              <Field orientation="horizontal" className="items-center">
-                <RadioGroupItem id={id + 'open'} value="reopen" />
-                <FieldLabel htmlFor={id + 'open'}>{m.gaplock_reopen()}</FieldLabel>
-              </Field>
-            ) : null}
-          </RadioGroup>
-        </FieldSet>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          className={actionClass}
-          disabled={!choice}
-          onClick={() => {
-            if (!choice) return;
-            if (!review) setReview(true);
-            else send(choice === 'reopen' ? null : choice);
-          }}
-        >
-          {!review ? m.gaplock_review() : choice === 'reopen' ? m.gaplock_reopen() : m.gaplock_apply()}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className={actionClass}
-          onClick={() => {
-            setOpen(false);
-            setReview(false);
-            setChoice(undefined);
-          }}
-        >
-          {m.action_cancel()}
-        </Button>
-      </div>
-    </div>
+            {!review ? m.gaplock_review() : choice === 'reopen' ? m.gaplock_reopen() : m.gaplock_apply()}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" className={actionClass} onClick={() => change(false)}>
+            {m.action_cancel()}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

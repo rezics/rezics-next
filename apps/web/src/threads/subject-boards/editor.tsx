@@ -1,4 +1,4 @@
-import { useContext, useId, useState, type ReactNode } from 'react';
+import { useContext, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { BookOpen, ChevronDown, LayoutGrid, Map as MapIcon, FolderOpen } from 'lucide-react';
@@ -338,10 +338,38 @@ function EditBoard({
 // Keep shortcut listeners and their portalled pickers mounted even with the phone controls closed.
 function PostInserts({ children }: { children: ReactNode }) {
   const id = useId();
+  const opener = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   return (
-    <>
+    <div
+      className="relative min-w-0 flex-auto sm:contents"
+      onKeyDown={(event) => {
+        if (
+          !expanded ||
+          event.key !== 'Escape' ||
+          event.defaultPrevented ||
+          !event.currentTarget.contains(event.target as Node)
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        setExpanded(false);
+        opener.current?.focus();
+      }}
+      onBlur={(event) => {
+        // A portalled picker still needs its initiating command on return.
+        const next = event.relatedTarget;
+        if (
+          expanded &&
+          next instanceof Element &&
+          !event.currentTarget.contains(next) &&
+          !next.closest('[role="dialog"]')
+        )
+          setExpanded(false);
+      }}
+    >
       <Button
+        ref={opener}
         type="button"
         className="min-h-11 max-w-full whitespace-normal sm:hidden"
         variant="ghost"
@@ -353,10 +381,17 @@ function PostInserts({ children }: { children: ReactNode }) {
         {m.board_preview_tools()}
         <ChevronDown aria-hidden className={expanded ? 'rotate-180' : undefined} />
       </Button>
-      <div id={id} className={expanded ? 'flex min-w-0 basis-full flex-wrap gap-1 sm:contents' : 'hidden sm:contents'}>
+      <div
+        id={id}
+        className={
+          expanded
+            ? 'absolute inset-x-0 bottom-full z-30 mb-1 flex max-h-[50dvh] min-w-0 flex-wrap gap-1 overflow-y-auto rounded-2xl bg-popover p-1 text-popover-foreground shadow-xl ring-1 ring-foreground/10 sm:contents [&>button]:whitespace-normal'
+            : 'hidden sm:contents'
+        }
+      >
         {children}
       </div>
-    </>
+    </div>
   );
 }
 

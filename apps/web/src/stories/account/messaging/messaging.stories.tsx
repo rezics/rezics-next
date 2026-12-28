@@ -1001,7 +1001,8 @@ export const FindInLoadedHistory: Story = {
       const bounds = viewport.getBoundingClientRect();
       const target = element.getBoundingClientRect();
       expect(target.top).toBeLessThan(bounds.bottom);
-      expect(target.bottom).toBeGreaterThan(bounds.top);
+      const finder = page.getByRole('search', { name: m.rwdmfind_label() });
+      expect(target.top).toBeGreaterThanOrEqual(Math.max(bounds.top, finder.getBoundingClientRect().bottom));
     };
     const original = viewport.querySelector('[data-message-id="long-message"]');
     await userEvent.type(compose, 'Compare chapter notes tomorrow.');

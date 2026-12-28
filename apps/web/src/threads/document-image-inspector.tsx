@@ -267,7 +267,7 @@ function DocumentImageSlide({
           role="region"
           aria-label={m.subject_gallery_info({}, options)}
           tabIndex={0}
-          className="max-h-[25dvh] space-y-2 overflow-y-auto overscroll-contain pb-4 text-sm [overflow-wrap:anywhere] focus-visible:outline-2"
+          className="absolute inset-x-0 bottom-full max-h-[25dvh] space-y-2 overflow-y-auto overscroll-contain bg-black/80 p-3 text-sm text-white sm:px-4 [overflow-wrap:anywhere] focus-visible:outline-2"
         >
           <p role="status" className="text-xs text-white/80">
             {status && `${status} · `}

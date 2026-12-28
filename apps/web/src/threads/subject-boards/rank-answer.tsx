@@ -1,9 +1,10 @@
+import { Menu } from '@rezics/ui/menu';
 import type { BoardItem, SubjectBoard } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Download, MessageSquareText } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { reasonLimit, validReason, type Answer, type AnswerEntries } from './challenge-answer';
 import { position } from './challenge-comparison';
@@ -46,13 +47,9 @@ export function AnswerChoice({
   write: (value: string) => void;
 }) {
   const t = answerCopy();
-  const [editing, edit] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
   const eligible = entry.level !== null || passed;
   const invalid = !!reason.trim() && !validReason(reason.trim());
-  useLayoutEffect(() => {
-    if (editing && eligible) input.current?.focus();
-  }, [editing, eligible]);
+  const title = t.reason + ' · ' + label;
   return (
     <>
       {entry.level === null ? (
@@ -67,35 +64,36 @@ export function AnswerChoice({
         </Button>
       ) : null}
       {eligible ? (
-        <Button
-          type="button"
-          variant={reason.trim() ? 'secondary' : 'ghost'}
-          className="ui-control-sm size-10 p-0"
-          aria-expanded={editing}
-          title={t.reason}
-          onClick={() => edit(!editing)}
-        >
-          <MessageSquareText aria-hidden />
-          <span className="sr-only">
-            {t.reason} · {label}
-          </span>
-        </Button>
-      ) : null}
-      {eligible && editing ? (
-        <label className="grid w-full gap-1 pb-2">
-          <span className="text-muted-foreground">
-            {t.reason} · {reason.length}/{reasonLimit}
-          </span>
-          <Input
-            ref={input}
-            value={reason}
-            aria-label={t.reason + ' · ' + label}
-            aria-invalid={invalid}
-            maxLength={reasonLimit}
-            onChange={(event) => write(event.currentTarget.value)}
-          />
-          {invalid ? <span role="alert">{t.invalid}</span> : null}
-        </label>
+        <Menu
+          title={title}
+          trigger={
+            <Button
+              type="button"
+              variant={reason.trim() ? 'secondary' : 'ghost'}
+              className="ui-control-sm size-10 p-0"
+              aria-invalid={invalid}
+              title={t.reason}
+              aria-label={title}
+            >
+              <MessageSquareText aria-hidden />
+            </Button>
+          }
+          content={
+            <label className="grid w-full gap-1 pb-2">
+              <span className="text-muted-foreground">
+                {t.reason} · {reason.length}/{reasonLimit}
+              </span>
+              <Input
+                value={reason}
+                aria-label={title}
+                aria-invalid={invalid}
+                maxLength={reasonLimit}
+                onChange={(event) => write(event.currentTarget.value)}
+              />
+              {invalid ? <span role="alert">{t.invalid}</span> : null}
+            </label>
+          }
+        />
       ) : null}
     </>
   );
