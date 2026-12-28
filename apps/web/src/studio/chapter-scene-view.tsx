@@ -1,3 +1,4 @@
+import type { DocumentSnapshot } from '@rezics/document';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -51,39 +52,29 @@ export function SceneDialog(props: Props) {
 function Review({ host, request, locale, close, invalidate }: Props & { invalidate: () => void }) {
   const { item, state } = request;
   const { visit } = host;
-  const copy = sceneCopy[locale];
-  const options = { locale };
   const [source, setSource] = useState<ReturnType<typeof sceneIndex>>();
   const [failure, setFailure] = useState<'changed' | 'unavailable'>();
   const [checking, setChecking] = useState(false);
-  const [range, setRange] = useState<SceneRange>();
-  const [title, setTitle] = useState('');
-  const [query, setQuery] = useState('');
-  const [all, setAll] = useState(false);
-  const [page, setPage] = useState(1);
-  const [previewPage, setPreviewPage] = useState(1);
-  const focus = useRef<HTMLHeadingElement>(null);
   const pending = useRef<AbortController | null>(null);
 
-  async function read(confirm: boolean) {
+  async function read(draft?: { body: DocumentSnapshot; title: string }) {
     if (pending.current || !visit.canStartScene(state)) return;
     const task = new AbortController();
     pending.current = task;
     setChecking(true);
     try {
-      const result = await readWithin((signal) => visit.sceneSource(state, item, confirm, signal), task.signal, 20_000);
+      const result = await readWithin((signal) => visit.sceneSource(state, item, !!draft, signal), task.signal, 20_000);
       if (task.signal.aborted || !visit.canStartScene(state)) return;
       if (!result || result === 'changed') {
         setFailure(result ?? 'unavailable');
         invalidate();
         return;
       }
-      if (!confirm) {
+      if (!draft) {
         setSource(sceneIndex(result));
         return;
       }
-      if (typeof preview !== 'object' || !validTitle) return;
-      const receipt = visit.startFromFile(state, { body: preview, title: title.trim() });
+      const receipt = visit.startFromFile(state, draft);
       if (receipt) host.applied(receipt);
     } catch {
       if (!task.signal.aborted) {
@@ -98,12 +89,57 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
     }
   }
   useLayoutEffect(() => {
-    void read(false);
+    void read();
     return () => {
       pending.current?.abort();
       pending.current = null;
     };
   }, []);
+  return (
+    <ScenePicker
+      locale={locale}
+      item={item}
+      source={source}
+      failure={failure}
+      checking={checking}
+      close={close}
+      action={returnCopy[locale].apply}
+      apply={(_, body, title) => void read({ body, title })}
+      newChapter
+    />
+  );
+}
+
+export function ScenePicker({
+  locale,
+  item,
+  source,
+  failure,
+  checking = false,
+  close,
+  newChapter = false,
+  action,
+  apply,
+}: {
+  locale: Locale;
+  item: Pick<ManuscriptItem, 'title' | 'revisionId' | 'documentId'>;
+  source: ReturnType<typeof sceneIndex> | undefined;
+  failure?: 'changed' | 'unavailable' | undefined;
+  checking?: boolean;
+  close: (refresh: boolean) => void;
+  newChapter?: boolean;
+  action: string;
+  apply: (range: SceneRange, proof: DocumentSnapshot, title: string) => void;
+}) {
+  const copy = sceneCopy[locale];
+  const options = { locale };
+  const [range, setRange] = useState<SceneRange>();
+  const [title, setTitle] = useState('');
+  const [query, setQuery] = useState('');
+  const [all, setAll] = useState(false);
+  const [page, setPage] = useState(1);
+
+  const focus = useRef<HTMLHeadingElement>(null);
   const rows = useMemo(() => {
     if (!source) return [];
     const needle = query.trim().normalize().toLocaleLowerCase(locale);
@@ -113,28 +149,14 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
       : entries;
   }, [source, query, locale, all]);
   const preview = useMemo(() => (source && range ? prepareScene(source, range) : undefined), [source, range]);
-  const validTitle = validManuscriptTitle(title) && title.isWellFormed() && !title.includes('\0');
+  const validTitle = !newChapter || (validManuscriptTitle(title) && title.isWellFormed() && !title.includes('\0'));
   const selecting = !range;
   useLayoutEffect(() => {
     focus.current?.focus();
   }, [selecting, failure, source]);
-  const pager = (n: number, count: number, change: (n: number) => void) =>
-    count > 1 && (
-      <CataloguePageNavigation
-        page={n}
-        pages={count}
-        onPageChange={change}
-        labels={{
-          navigation: copy.entry,
-          previous: m.search_window_previous({}, options),
-          next: m.search_window_next({}, options),
-          page: (n) => m.library_window_number({ page: n }, options),
-        }}
-      />
-    );
   const total = source?.blocks.length ?? 0;
   const index = (page - 1) * 5;
-  const offset = (previewPage - 1) * 20;
+
   const proof = typeof preview === 'object' ? preview : undefined;
   return (
     <div className="grid min-w-0 gap-2 text-sm wrap-anywhere sm:gap-3" data-private-writing>
@@ -199,7 +221,6 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
                   onClick={() => {
                     setTitle(row.level && row.label && validManuscriptTitle(row.label) ? row.label : '');
                     setRange({ first: row.first, last: row.last });
-                    setPreviewPage(1);
                   }}
                 >
                   <bdi className="truncate font-semibold">
@@ -228,7 +249,7 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
             <span>
               {copy.blocks} · 1–{total}
             </span>
-            {pager(page, Math.ceil(rows.length / 5), setPage)}
+            {scenePager(locale, page, Math.ceil(rows.length / 5), setPage)}
           </div>
         </>
       ) : (
@@ -261,39 +282,28 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
                   onChange={(e) => {
                     if (/^\d*$/u.test(e.target.value)) {
                       setRange({ ...range, [key]: Number(e.target.value) });
-                      setPreviewPage(1);
                     }
                   }}
                 />
               </label>
             ))}
           </div>
-          <label className="grid gap-1 font-medium">
-            {m.studio_root_append_title({}, options)}
-            <Input
-              value={title}
-              disabled={checking}
-              autoComplete="off"
-              maxLength={512}
-              aria-invalid={!!title && !validTitle}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </label>
+          {newChapter && (
+            <label className="grid gap-1 font-medium">
+              {m.studio_root_append_title({}, options)}
+              <Input
+                value={title}
+                disabled={checking}
+                autoComplete="off"
+                maxLength={512}
+                aria-invalid={!!title && !validTitle}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </label>
+          )}
           {proof ? (
             <>
-              {pager(previewPage, Math.ceil(proof.doc.content!.length / 20), setPreviewPage)}
-              <div
-                key={offset}
-                role="region"
-                aria-label={m.thread_portable_preview({}, options)}
-                tabIndex={0}
-                className="max-h-[25dvh] overflow-auto rounded-lg border p-3 text-base sm:max-h-[32dvh]"
-              >
-                <DocumentBody
-                  locale={locale}
-                  document={{ ...proof, doc: { ...proof.doc, content: proof.doc.content!.slice(offset, offset + 20) } }}
-                />
-              </div>
+              <ScenePreview key={range.first + '-' + range.last} locale={locale} proof={proof} />
               {!validTitle && <p role="status">{copy.title}</p>}
             </>
           ) : (
@@ -311,12 +321,55 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
             type="button"
             className="ui-control justify-self-end"
             disabled={!proof || !validTitle || checking}
-            onClick={() => void read(true)}
+            onClick={() => proof && validTitle && apply(range, proof, title.trim())}
           >
-            {checking ? m.studio_workspace_loading({}, options) : returnCopy[locale].apply}
+            {checking ? m.studio_workspace_loading({}, options) : action}
           </Button>
         </>
       )}
     </div>
+  );
+}
+
+export function scenePager(locale: Locale, n: number, count: number, change: (n: number) => void) {
+  const options = { locale };
+  const copy = sceneCopy[locale];
+  return (
+    count > 1 && (
+      <CataloguePageNavigation
+        page={n}
+        pages={count}
+        onPageChange={change}
+        labels={{
+          navigation: copy.entry,
+          previous: m.search_window_previous({}, options),
+          next: m.search_window_next({}, options),
+          page: (n) => m.library_window_number({ page: n }, options),
+        }}
+      />
+    )
+  );
+}
+
+export function ScenePreview({ locale, proof }: { locale: Locale; proof: DocumentSnapshot }) {
+  const options = { locale };
+  const [previewPage, setPreviewPage] = useState(1);
+  const offset = (previewPage - 1) * 20;
+  return (
+    <>
+      {scenePager(locale, previewPage, Math.ceil(proof.doc.content!.length / 20), setPreviewPage)}
+      <div
+        key={offset}
+        role="region"
+        aria-label={m.thread_portable_preview({}, options)}
+        tabIndex={0}
+        className="max-h-[25dvh] overflow-auto rounded-lg border p-3 text-base sm:max-h-[32dvh]"
+      >
+        <DocumentBody
+          locale={locale}
+          document={{ ...proof, doc: { ...proof.doc, content: proof.doc.content!.slice(offset, offset + 20) } }}
+        />
+      </div>
+    </>
   );
 }

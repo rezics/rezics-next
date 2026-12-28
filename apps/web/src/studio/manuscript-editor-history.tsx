@@ -1,3 +1,4 @@
+import { HistoryScene, type HistorySceneHost } from './history-scene-view';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { Eye, EyeOff, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -61,6 +62,7 @@ type Listing = Context & { catalogueId: string } & (
         observeHistoryHead: (head: ManuscriptView, revisionId: string) => void;
         copyVersion: (view: ManuscriptView) => void;
         copyBlocked: string | undefined;
+        scene?: HistorySceneHost | undefined;
       }
   );
 
@@ -444,6 +446,20 @@ export function ManuscriptList(props: Listing) {
           exact.revisionId !== head.revisionId ? (
             <ManuscriptComparison key={exact.revisionId} source={exact} head={head} locale={locale} current={current} />
           ) : null}
+          {props.kind === 'history' &&
+            props.scene &&
+            !stale &&
+            exact.visibility === 'draft' &&
+            exact.revisionId !== props.head.revisionId &&
+            exact.headRevisionId === props.head.revisionId && (
+              <HistoryScene
+                key={exact.revisionId}
+                {...props.scene}
+                source={exact}
+                locale={locale}
+                disabled={loading || props.copyBlocked !== undefined}
+              />
+            )}
           <ManuscriptReadOnly view={exact} binding={binding} current={current} />
           {props.kind === 'history' &&
           props.head.visibility === exact.visibility &&

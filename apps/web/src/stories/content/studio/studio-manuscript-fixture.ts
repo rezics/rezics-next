@@ -79,6 +79,9 @@ export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevi
 type Scenario =
   | 'scene'
   | 'scene-change'
+  | 'scene-return'
+  | 'scene-denied'
+  | 'scene-stale'
   | 'returning-author'
   | 'parallel'
   | 'conflict'
@@ -225,6 +228,33 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
   }
 
+  const returningScene = scenario === 'scene-return' || scenario === 'scene-denied' || scenario === 'scene-stale';
+  let earlierReads = 0;
+  if (returningScene) {
+    await save(id(73), {
+      title: 'The northern crossing',
+      body: crossingScene(),
+      licence: 'CC-BY-4.0',
+      subjectIds: [id(31)],
+    });
+    await save(id(73), {
+      title: 'A ticket for two',
+      body: fromMarkdown(
+        [
+          '# The last ferry',
+          'Mira tore the ticket in two.',
+          'The harbour bell rang twice.',
+          'A child pointed at the empty pier.',
+          'Mira switched off the engine.',
+          'The harbour bell rang twice.',
+          '## Homecoming',
+          'This time, she let the last boat go without her.',
+        ].join('\n\n'),
+      ),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [id(32)],
+    });
+  }
   let changeScene = scenario === 'scene-change';
   if (scenario === 'scene' || changeScene) {
     await save(id(73), {
@@ -264,7 +294,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       subjectIds: [],
     });
   }
-  if (manyPlaced || scenario === 'parallel' || released || correction || scenario === 'endings') {
+  if (manyPlaced || returningScene || scenario === 'parallel' || released || correction || scenario === 'endings') {
     items.push({
       kind: 'chapter',
       availability: 'available',
@@ -1301,6 +1331,22 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     }
     if (pathname.startsWith(documents + '/')) {
       const documentId = pathname.slice(documents.length + 1).split('/')[0]!;
+      if (
+        returningScene &&
+        method === 'GET' &&
+        documentId === id(73) &&
+        searchParams.get('revisionId') === id(103) &&
+        ++earlierReads === 2
+      ) {
+        if (scenario === 'scene-denied') return Response.json({}, { status: 403 });
+        if (scenario === 'scene-stale')
+          await save(documentId, {
+            title: chapter.title,
+            body: crossingScene(true),
+            licence: 'LicenseRef-rezics-terms',
+            subjectIds: [id(32)],
+          });
+      }
       if (changeScene && method === 'GET' && documentId === id(73) && !searchParams.has('revisionId')) {
         changeScene = false;
         await save(documentId, {

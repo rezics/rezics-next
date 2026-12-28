@@ -317,6 +317,24 @@ export const FirstSaveChanged: Story = {
   },
 };
 
+function earlierScene(scenario: 'scene-return' | 'scene-denied' | 'scene-stale') {
+  const prepareFixture = prepareManuscript(scenario);
+  return () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={prepareFixture} />;
+}
+
+export const EarlierScene: Story = {
+  name: 'Bring the second crossing back before the new ending',
+  render: earlierScene('scene-return'),
+};
+export const EarlierSceneDenied: Story = {
+  name: 'Chapter access ends during scene review',
+  render: earlierScene('scene-denied'),
+};
+export const EarlierSceneStale: Story = {
+  name: 'Another save during scene review',
+  render: earlierScene('scene-stale'),
+};
+
 const startScene = prepareManuscript('scene');
 const changedScene = prepareManuscript('scene-change');
 
