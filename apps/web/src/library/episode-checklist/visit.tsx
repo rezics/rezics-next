@@ -650,6 +650,13 @@ export function EpisodeChecklistVisit({
           busy={editingUnavailable}
           expired={!!failed?.expired}
           {...(visit.catalogue?.next && load && !failed ? { find: () => void moveCatalogue('next', true) } : {})}
+          onSelectPage={(selection) => {
+            if (!current() || activityRef.current || visitRef.current !== visit || file || failed?.expired) return;
+            const names = episodeNames(visit.rows);
+            const selected = new Set([...selection.add, ...selection.remove]);
+            admittedFacts.current = new Map([...names].filter(([id]) => selected.has(id)));
+            updateVisit({ ...visit, selection });
+          }}
           onUndo={
             visit.catalogue
               ? () => {

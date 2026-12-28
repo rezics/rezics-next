@@ -1,6 +1,6 @@
 import { CompareEpisodes, EpisodeFiles, FileEvidence, type FileReview } from './file-review';
 import type { FileMark } from './episode-file';
-import { useId, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
@@ -8,7 +8,8 @@ import { Exposure } from '../../kernel/exposure';
 import { EpisodeLink, type EpisodeName, EpisodeReturn, EpisodeTitle, episodeNames } from './episode-return';
 import { getLocale } from '../../paraglide/runtime.js';
 import { foreignLanguageName } from '../../subject/language';
-import type { ChecklistVisit } from './contract';
+import { EPISODE_MUTATION_CAP, type ChecklistVisit } from './contract';
+import { pageSelection } from './controller';
 import { checklistActionClass, checklistPrimaryActionClass } from './states';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -55,6 +56,7 @@ export function EpisodeChecklistEditor({
   embedded = false,
   busy,
   onToggle,
+  onSelectPage,
   onUndo,
   onReview,
   onClear,
@@ -68,6 +70,7 @@ export function EpisodeChecklistEditor({
   busy: boolean;
   transfer?: FileReview;
   onToggle: (id: string, completed: boolean, source?: FileMark) => void;
+  onSelectPage?: (selection: ChecklistVisit['selection']) => void;
   onUndo?: (() => void) | undefined;
   onReview: () => void;
   onClear: () => void;
@@ -80,6 +83,13 @@ export function EpisodeChecklistEditor({
   const names = episodeNames(visit.rows);
   const catalogue = !!visit.catalogue && !expired && !busy && visit.inspectRevision === visit.binding?.revision;
   const dirty = visit.selection.add.length + visit.selection.remove.length > 0;
+  const page = catalogue && onSelectPage && !transfer?.file ? pageSelection(visit) : null;
+  const pageButton = useRef<HTMLButtonElement>(null);
+  const undoCount = visit.selection.pageAdds?.length ?? 0;
+  useLayoutEffect(() => {
+    // The return link and file controls above collapse when a draft starts.
+    if (pageButton.current === document.activeElement) pageButton.current?.scrollIntoView({ block: 'nearest' });
+  }, [undoCount]);
   const marked =
     visit.rows.some((row) => row.completed !== false) ||
     (typeof visit.completeness === 'number' && visit.completeness > 0);
@@ -110,6 +120,32 @@ export function EpisodeChecklistEditor({
           prepare={transfer.prepare}
         />
       )}
+      {page === 'limit' ? (
+        <p className="text-sm">{m.library_progress_episode_page_limit({ count: EPISODE_MUTATION_CAP })}</p>
+      ) : page && onSelectPage ? (
+        <Exposure operation="progress_session.record">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              ref={pageButton}
+              type="button"
+              variant="outline"
+              className="ui-control scroll-mt-24"
+              onClick={() => onSelectPage(page)}
+            >
+              {undoCount
+                ? m.library_progress_episode_page_revert({ count: undoCount })
+                : m.library_progress_episode_page_select({ count: page.pageAdds?.length ?? 0 })}
+            </Button>
+            <span className="text-sm text-muted-foreground" role="status">
+              {dirty &&
+                m.library_progress_episode_page_totals({
+                  add: visit.selection.add.length,
+                  remove: visit.selection.remove.length,
+                })}
+            </span>
+          </div>
+        </Exposure>
+      ) : null}
       {transfer?.file ? (
         <CompareEpisodes
           {...transfer}
@@ -197,7 +233,7 @@ export function EpisodeChecklistEditor({
         ) : null}
         {dirty && onUndo ? (
           <Button type="button" className="ui-control" variant="outline" disabled={busy} onClick={onUndo}>
-            {m.library_progress_episode_page_undo()}
+            {undoCount ? m.library_progress_episode_page_undo_all() : m.library_progress_episode_page_undo()}
           </Button>
         ) : null}
         {!embedded || (!transfer?.file && marked && !dirty) ? (

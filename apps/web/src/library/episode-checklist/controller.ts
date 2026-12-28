@@ -1,4 +1,5 @@
 import {
+  canonicalIds,
   emptySelection,
   EPISODE_MUTATION_CAP,
   mutationIntent,
@@ -113,9 +114,53 @@ export function toggleRow(visit: ChecklistVisit, episodeSubjectId: string, compl
   return {
     ...visit,
     kind: visit.kind === 'accepted' ? 'ready' : visit.kind === 'empty' ? 'ready' : visit.kind,
-    selection: { add: [...add], remove: [...remove] },
+    selection: {
+      add: [...add],
+      remove: [...remove],
+      // Rechecking an exception is an individual edit, independent of page undo.
+      ...(visit.selection.pageAdds
+        ? { pageAdds: visit.selection.pageAdds.filter((id) => id !== episodeSubjectId) }
+        : {}),
+    },
     outcome: visit.kind === 'review' ? null : visit.outcome,
   };
+}
+
+/** Plan the whole draft from this inspection. Never take a prefix to fit the command. */
+export function pageSelection(visit: ChecklistVisit): ChecklistVisit['selection'] | 'limit' | null {
+  if (
+    !visit.catalogue ||
+    visit.kind !== 'ready' ||
+    visit.membership !== 'admitted' ||
+    !visit.binding ||
+    visit.inspectRevision !== visit.binding.revision ||
+    visit.pending ||
+    checklistLocked(visit)
+  )
+    return null;
+  const { add, remove, pageAdds } = visit.selection;
+  const ids = visit.rows.flatMap((row) => (row.episodeSubjectId ? [row.episodeSubjectId] : []));
+  if (ids.length > EPISODE_MUTATION_CAP) return 'limit';
+  if (!canonicalIds(ids)) return null;
+  const unmarked = visit.rows.flatMap((row) =>
+    row.source === 'inspect' && row.membership === 'member' && row.completed === false && row.episodeSubjectId
+      ? [row.episodeSubjectId]
+      : [],
+  );
+  if (
+    !add.every((id) => unmarked.includes(id)) ||
+    !remove.every((id) =>
+      visit.rows.some(
+        (row) => row.episodeSubjectId === id && row.completed === true && row.membership !== 'unavailable',
+      ),
+    )
+  )
+    return null;
+  if (pageAdds?.length) return { add: add.filter((id) => !pageAdds.includes(id)), remove };
+  const additions = unmarked.filter((id) => !add.includes(id));
+  if (!additions.length) return null;
+  if (!mutationIntent(unmarked, remove)) return 'limit';
+  return { add: unmarked, remove, pageAdds: additions };
 }
 
 function canToggle(visit: ChecklistVisit, episodeSubjectId: string): boolean {

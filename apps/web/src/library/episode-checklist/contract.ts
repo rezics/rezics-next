@@ -103,7 +103,7 @@ export type ChecklistVisit = {
   catalogue?: { next: string | null; session?: string };
   retainedNext: string | null;
   inspectRevision: number | null;
-  selection: { add: string[]; remove: string[] };
+  selection: { add: string[]; remove: string[]; pageAdds?: string[] };
   outcome: ChecklistOutcome | null;
   retry: ChecklistCommand | null;
   pending: boolean;

@@ -5,7 +5,12 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/shell';
 import { PatternStory } from '../stories/page';
-import { EPISODE_RETAINED_PAGE, type ChecklistRow, type ChecklistViewerBinding } from './episode-checklist/contract';
+import {
+  EPISODE_RETAINED_PAGE,
+  redactedRow,
+  type ChecklistRow,
+  type ChecklistViewerBinding,
+} from './episode-checklist/contract';
 import { EpisodeChecklistVisit } from './episode-checklist/visit';
 import { readyVisit } from './episode-checklist/controller';
 import type { EpisodeSender } from './episode-checklist/commands';
@@ -15,7 +20,7 @@ const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const episodeId = '019a1b2c-3d4e-7f00-8a00-000000000001';
 const viewerId = '0192f3a0-6c1e-7b2a-9d4e-0000000000aa';
 
-type Example = 'detached' | 'sparse' | 'uncertain' | 'large';
+type Example = 'mixed' | 'detached' | 'sparse' | 'uncertain' | 'large';
 
 const episodeCount = 243;
 const cursorPrefix = 'illustrative-episode-page:';
@@ -51,6 +56,19 @@ function row(
   };
 }
 
+function mixedPage(): ChecklistRow[] {
+  const episode = (number: number, completed = false, membership: 'member' | 'detached' = 'member') =>
+    row(episodeId.slice(0, -1) + number, completed, membership, 'inspect');
+  return [
+    ...[1, 2, 3].map((number) => ({ ...episode(number), ordinal: '4' })),
+    { ...episode(4, true), ordinal: 'SP 1', label: 'Midnight Station' },
+    redactedRow(),
+    episode(5),
+    { ...episode(6, false, 'detached'), ordinal: 'SP 3', label: null },
+    { ...episode(7, true, 'detached'), ordinal: 'SP 4', label: null },
+  ];
+}
+
 function binding(locale: string): ChecklistViewerBinding {
   return { viewer: viewerId, locale, subjectId, sessionId, revision: 3 };
 }
@@ -59,6 +77,7 @@ function EpisodeChecklistExample({ example = 'detached' }: { example?: Example }
   const locale = getLocale();
   const currentBinding = useMemo(() => binding(locale), [locale]);
   const initial = useMemo(() => {
+    if (example === 'mixed') return { ...readyVisit(currentBinding, mixedPage()), catalogue: { next: null } };
     if (example === 'large') {
       const first = largePage(0);
       return readyVisit(currentBinding, first.rows, { membership: 'admitted', retainedNext: first.next });
@@ -109,6 +128,23 @@ function EpisodeChecklistExample({ example = 'detached' }: { example?: Example }
             isCurrent={() => true}
             sender={sender}
             initial={initial}
+            {...(example === 'mixed'
+              ? {
+                  inspect: async (ids: readonly string[]) => {
+                    const rows = mixedPage().filter(
+                      (item) => item.episodeSubjectId && ids.includes(item.episodeSubjectId),
+                    );
+                    for (const { intent } of attempts.current) {
+                      for (const item of rows) {
+                        const id = item.episodeSubjectId!;
+                        if (intent.kind === 'clear' || intent.remove.includes(id)) item.completed = false;
+                        else if (intent.add.includes(id)) item.completed = true;
+                      }
+                    }
+                    return { rows, revision: currentBinding.revision + attempts.current.length };
+                  },
+                }
+              : {})}
             {...(example === 'uncertain'
               ? {
                   inspect: async () => {
@@ -144,6 +180,10 @@ const meta = {
 } satisfies Meta<typeof EpisodeChecklistExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const MixedCataloguePage: Story = {
+  args: { example: 'mixed' },
+};
 
 export const RetainedDetachedCompletion: Story = {
   args: { example: 'detached' },
