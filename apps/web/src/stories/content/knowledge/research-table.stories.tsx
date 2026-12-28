@@ -474,3 +474,86 @@ export const WeeklySourceReview: Story = {
     await canvas.findByText('Crossing 01');
   },
 };
+
+export const StationDays: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Match Station with Survey day, in the reverse order from the CSV. Review the Marsh count, Weir photo and new day. Compare duplicate Marsh rows across pages, the hidden Pier record and two similar inlet codes.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge?view=table" />,
+  play: async ({ canvas, canvasElement }) => {
+    const observations: [string, string, number][] = [
+      ['Marsh', '03', 8],
+      ['Marsh', '04', 5],
+      ['Weir', '03', 1],
+      ['Weir', '04', 4],
+      ['Inlet|B', '05', 3],
+      ['Inlet', 'B|05', 2],
+      ['Pier', '08', 4],
+      ['Pier', '08', 2],
+      ['Lake', '03', 9],
+      ['Lake', '04', 7],
+      ['Dune', '04', 1],
+      ['Dune', '03', 2],
+      ['Bay', '04', 9],
+      ['Bay', '03', 6],
+    ];
+    const survey: ResearchTable = {
+      ...emptyTable,
+      nextId: observations.length + 1,
+      properties: [
+        { key: 'p1', type: 'text', name: 'Station' },
+        { key: 'p2', type: 'text', name: 'Survey day' },
+        { key: 'p3', type: 'count', name: 'Tracks' },
+        { key: 'p4', type: 'choice', name: 'Evidence', options: ['Cast', 'Photo'] },
+      ],
+      views: [{ name: 'Unpublished', view: { ...defaultView, status: 'reading' } }],
+      rows: observations.map(([station, day, count], i) => ({
+        id: i + 1,
+        title: 'March survey',
+        source: 'Ledger ' + (i + 1),
+        year: 2026,
+        status: i === 7 ? 'cited' : 'reading',
+        finding: i === 0 ? 'Keep this private note.' : '',
+        answers: { p1: station, p2: day, p3: count, ...(i === 0 ? { p4: 'Cast' } : {}) },
+        ...(i === 0 && {
+          reference: {
+            notebookId: '0192f3a0-6c1e-7b2a-9d4e-000000000701',
+            target: { kind: 'document', documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000711' },
+          },
+        }),
+      })),
+    };
+    const csv = [
+      'Survey day,title,Station,Tracks,Evidence',
+      '03,March survey,Marsh,0,',
+      '04,March survey,Weir,,Photo',
+      '05,March survey,Marsh,7,Cast',
+      '04,March survey,Marsh,4,',
+      '08,March survey,Pier,12,',
+      ',March survey,Marsh,5,',
+      '04,March survey,Marsh,17,',
+      '05,March survey,Inlet|B,6,',
+      'B|05,March survey,Inlet,8,',
+      '03,March survey,Weir,1,',
+    ].join('\n');
+    const copy = tableCopy[getLocale()];
+    const words = csvCopy[getLocale()];
+    await canvas.findByRole('button', { name: copy.open });
+    await userEvent.upload(
+      canvas.getByLabelText(copy.open, { selector: 'input' }),
+      new File([JSON.stringify(survey)], 'Survey.json', { type: 'application/json' }),
+    );
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: copy.open }));
+    await canvas.findByText('Ledger 1');
+    await userEvent.click(canvas.getByRole('button', { name: words.action }));
+    const input = await canvas.findByLabelText(words.choose, { selector: 'input' });
+    await userEvent.upload(input, new File([csv], 'revised.csv', { type: 'text/csv' }));
+    await canvas.findByRole('heading', { name: words.map });
+  },
+};
