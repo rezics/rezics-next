@@ -29,6 +29,8 @@ import { workLists, type WorkList } from './work-lists';
 import { workOccurrences, type WorkOccurrence } from './work-connection-model';
 import { MusicCueList, sceneFragment, sceneUses } from './music-scenes';
 import { recordingType } from './recording-reader/model';
+import { useCueSheet, cueFragment, type CuePoint } from './music-sheet';
+import { CueSheet, KeepCue } from './music-sheet-view';
 import { MusicCue } from './music-cue';
 import { workRoles } from './work-roles';
 
@@ -52,11 +54,13 @@ function Occurrence({
   origin,
   profile,
   selected,
+  keep,
 }: {
   row: WorkOccurrence;
   origin: string;
   profile: Props;
   selected?: boolean;
+  keep?: { sheet: ReturnType<typeof useCueSheet>; point: CuePoint } | undefined;
 }) {
   const { locale, release, spoiler = 0 } = profile;
   const o = { locale: locale as never };
@@ -132,52 +136,55 @@ function Occurrence({
           </span>
         </div>
       )}
-      {row.statement.references.length > 0 && (
-        <details className={cue ? 'min-w-0 text-sm sm:ms-32' : 'min-w-0 text-sm'}>
-          <NativeDisclosureSummary
-            className={
-              cue ? 'ui-touch-target cursor-pointer text-muted-foreground' : 'cursor-pointer text-muted-foreground'
-            }
-          >
-            {m.correction_references({}, o)}
-          </NativeDisclosureSummary>
-          <StatementReferenceGroups
-            references={row.statement.references}
-            locale={locale}
-            showPropertyIds={false}
-            label={(key) => pickText(release?.properties[key]?.labels ?? {}, locale)}
-            value={({ property, value }) => {
-              const raw = value.type === 'value' ? value.content : undefined;
-              if (property.data_type === 'wikibase-item' && typeof raw === 'string') {
-                if (raw === profile.id) return profile.label || m.subject_value_unlabelled({}, o);
-                if (raw === row.id) return internal(raw, title);
-                const source = row.related[raw];
-                return isRecord(source) &&
-                  source.id === raw &&
-                  isRecord(source.label) &&
-                  typeof source.label.value === 'string'
-                  ? internal(raw, source.label.value)
-                  : m.subject_value_unlabelled({}, o);
+      <div className={keep ? 'flex min-w-0 flex-wrap items-start justify-end gap-x-3' : undefined}>
+        {row.statement.references.length > 0 && (
+          <details className={cue ? 'min-w-0 flex-1 text-sm sm:ms-32' : 'min-w-0 text-sm'}>
+            <NativeDisclosureSummary
+              className={
+                cue ? 'ui-touch-target cursor-pointer text-muted-foreground' : 'cursor-pointer text-muted-foreground'
               }
-              if (property.data_type === 'url') {
-                const url = catalogueWebUrl(raw);
-                return url ? (
-                  <a className={link} href={url.href} rel="noreferrer" target="_blank">
-                    {url.hostname}
-                  </a>
-                ) : (
-                  m.subject_value_unlabelled({}, o)
-                );
-              }
-              return typeof raw === 'string'
-                ? raw
-                : isRecord(raw) && typeof raw.text === 'string'
-                  ? raw.text
-                  : m.subject_value_unlabelled({}, o);
-            }}
-          />
-        </details>
-      )}
+            >
+              {m.correction_references({}, o)}
+            </NativeDisclosureSummary>
+            <StatementReferenceGroups
+              references={row.statement.references}
+              locale={locale}
+              showPropertyIds={false}
+              label={(key) => pickText(release?.properties[key]?.labels ?? {}, locale)}
+              value={({ property, value }) => {
+                const raw = value.type === 'value' ? value.content : undefined;
+                if (property.data_type === 'wikibase-item' && typeof raw === 'string') {
+                  if (raw === profile.id) return profile.label || m.subject_value_unlabelled({}, o);
+                  if (raw === row.id) return internal(raw, title);
+                  const source = row.related[raw];
+                  return isRecord(source) &&
+                    source.id === raw &&
+                    isRecord(source.label) &&
+                    typeof source.label.value === 'string'
+                    ? internal(raw, source.label.value)
+                    : m.subject_value_unlabelled({}, o);
+                }
+                if (property.data_type === 'url') {
+                  const url = catalogueWebUrl(raw);
+                  return url ? (
+                    <a className={link} href={url.href} rel="noreferrer" target="_blank">
+                      {url.hostname}
+                    </a>
+                  ) : (
+                    m.subject_value_unlabelled({}, o)
+                  );
+                }
+                return typeof raw === 'string'
+                  ? raw
+                  : isRecord(raw) && typeof raw.text === 'string'
+                    ? raw.text
+                    : m.subject_value_unlabelled({}, o);
+              }}
+            />
+          </details>
+        )}
+        {keep && <KeepCue {...keep} locale={locale} description={description} />}
+      </div>
     </>
   );
   return (
@@ -257,6 +264,7 @@ function Reading(props: Scope) {
   const restore = useRef(resume);
   const retry = useRef<HTMLButtonElement>(null);
   const cue = selected.property === 'rezics:usesMusic' && (!selected.inbound || props.scenes);
+  const sheet = useCueSheet(props, !!cue);
   const failed = snapshot.failure ?? (here && !here.section.ok ? here.section.status : undefined);
   const changed = failed === 409 || failed === 400;
   const retryable = cue && !changed && !!page?.failed;
@@ -285,9 +293,23 @@ function Reading(props: Scope) {
   }, [busy, cue, here, retryable]);
   const body = here?.section.ok ? here.section.body : undefined;
   const catchingUp = isRecord(body?.freshness) && body.freshness.caught_up === false;
+  function keep(row: WorkOccurrence) {
+    if (!here?.reading || catchingUp || spoilerLevel(row.statement) > (props.spoiler ?? 0)) return;
+    const cursor = page?.history[page.index]?.cursor;
+    const point = {
+      holder: row.holder,
+      statement: row.statement.id,
+      inbound: selected.inbound,
+      target: selected.inbound ? id : row.id,
+      reading: here.reading,
+      ...(cursor && { cursor }),
+    };
+    if (cueFragment(point) !== '#connections') return { sheet, point };
+  }
   // Only omit an exhausted first window. Empty intermediate windows still own their navigation.
   if (
     props.preview &&
+    !(cue && sheet.points.length) &&
     !resume &&
     !busy &&
     rows?.length === 0 &&
@@ -395,6 +417,26 @@ function Reading(props: Scope) {
             </SelectContent>
           </Select>
         )}
+        {cue && (
+          <CueSheet
+            scope={props}
+            sheet={sheet}
+            read={props.read ?? production}
+            render={({ row, source }, point) => {
+              const origin = address(props, source.id, source.label) + cueFragment(point);
+              return (
+                <>
+                  <a className={link + ' text-sm'} href={origin}>
+                    {source.label || m.subject_value_unlabelled({}, o)}
+                  </a>
+                  <ol>
+                    <Occurrence row={row} profile={{ ...props, ...source }} origin={origin} />
+                  </ol>
+                </>
+              );
+            }}
+          />
+        )}
         {href && (
           <a className={link + ' text-sm font-medium'} href={href}>
             <Plus className="size-4" aria-hidden />
@@ -424,6 +466,7 @@ function Reading(props: Scope) {
                 row={row}
                 origin={origin(row)}
                 profile={props}
+                keep={keep(row)}
                 selected={selected}
               />
             )}
