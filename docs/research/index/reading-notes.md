@@ -24,6 +24,14 @@ In the edition picker, enter `9784991000126` and [**Check ISBN**](../product-vis
 Choose **Keep for comparison**. Which translator does the third column name?
 Remove just the serial and try `4-9910000-2-5`. Two printings can share an ISBN.
 
+As a guest, start again with *The Atlas of Borrowed Days* in the Global
+catalogue. Keep only Chen’s two printings. Choose **Compare editions**
+and, under **Details**, [**Cite these editions**](../product-visits/editionqueue.md).
+Choose **Use edition** for the 368-page paperback first. Enter `p. 366`
+and choose **Add citation**. Now add `p. 350` for the 352-page hardback.
+Which comes first in Cite? Check both locations and choose **Save project**
+before leaving. Copying the Cite address leaves the comparison behind.
+
 ## Plan three stops
 
 In **Compare → Chapters**, select Reed’s 2 and [both entries numbered 3](../product-visits/editiondesk.md)
@@ -116,10 +124,12 @@ or two entries you still cannot tell apart.
 
 From the *Lamp in the window* bookmark, choose **Create study card**.
 The answer lies beyond the first 1,200 characters. Under [**Choose answer**](../product-visits/studywindow.md),
-open **Later text** and search for 北の桟橋. **Next match** moves from the blue
-sail to the gold one. Check the context before **Use this answer**.
-If the passage changes, can you still grade the question? The card
-must find the chosen words again each time you reveal them.
+open **Later text** and search for `北の桟橋 ⚓ 夕暮れ`. **Next match** moves
+from the blue sail to the gold one. Check that the answer starts at
+character 1,269 before choosing **Use this answer**.
+Choose **Save card**. If the passage changes, can you still grade
+the question? **Show passage** checks the source again. Saving a
+different answer resets the schedule and grades. Try **Undo last change**.
 
 In [Study cards](../../../apps/web/src/library/continue/study.md#choose-cards) → **Choose cards**, [choose two translations](../product-visits/studyscope.md) with the same
 chapter title. Pick four questions across two pages. Choose **Save selection**,
@@ -196,6 +206,14 @@ then **Undo**. Which line leads the journal now? The recording stays in its own 
 **New notebook note** opens a destination without sending the text.
 Check the Subject before pasting into an unshared notebook.
 
+To continue tomorrow, put the recording first and choose [**Save selection**](../product-visits/markkeep.md).
+Name it and choose **Save on device**. In the same browser profile, open
+**Highlights → Saved selections** and choose **Reopen**. Does the recording
+at character 446 still lead the journal entries at 639, 47 and 599?
+Anyone using the profile can reopen the selection. Decide again whether
+to include the note, address or citation. If you plan to delete a source,
+review what to share and use **Save .md** first.
+
 Tomorrow’s bulletin repeats a warning at two crossings. In your own
 unshared notebook, edit the article you started yesterday. Choose
 [**Paste from Connect**](../product-visits/appendclip.md). Select the evening warning
@@ -204,8 +222,9 @@ and its commentary. Keep the morning plan out. Review the address separately.
 what changed. Add the warning again, then review the destination at **Save revision**.
 
 If the paste contains the entire log, open **Choose passages** and
-[**Choose excerpts**](../product-visits/clipwindow.md). Find “the lantern went dark”.
+[**Choose excerpts**](../product-visits/clipwindow.md). Find “lantern went dark”.
 Use **Next match** to reach the ferry turning back after dusk.
-**Add excerpt**, then **Use excerpts**. Does **Preview draft** include
-the dawn bell, private note or address? The character numbers refer
-to the pasted text. They cannot reopen the original page.
+Choose **Add excerpt**. Now add “went dark” from the earlier watch.
+Choose **Use excerpts**. Which one comes first in **Preview draft**?
+Check that the private note and address stay out. Character numbers
+refer to the pasted text. They cannot reopen the original page.
