@@ -28,11 +28,8 @@ import { subjectTabs } from '../../pages/views';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { subjectBody } from '../../pages/subject-read';
 import { subjectPageRealm } from '../../pages/subject-page-summary';
-import {
-  EditionTranslatorCredit,
-  editionTranslatorProperty,
-  editionTranslatorScope,
-} from '../credit-inspection/edition-translator';
+import { EditionTranslatorCredit, editionTranslatorScope } from '../credit-inspection/edition-translator';
+import { editionTranslatorProperty } from './presentation';
 import { literaryGrain, literarySelected, type LiteraryRow } from './model';
 import { literaryDestination } from './navigation';
 import { type Locale } from '../../../paraglide/runtime.js';

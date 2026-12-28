@@ -10,6 +10,7 @@ import { subjectPageRealm } from '../../pages/subject-page-summary';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { subjectBody } from '../../pages/subject-read';
 import { citationFields } from './edition-citation';
+import { editionTranslatorProperty } from './presentation';
 import { literaryGrain, type LiteraryRow } from './model';
 
 export type EditionIdentityScope = {
@@ -61,7 +62,7 @@ function printing(page: SubjectPageData, scope: EditionIdentityScope, locale: Lo
   )
     return;
   return {
-    translators: creditNames('schema:translator', locale),
+    translators: creditNames(editionTranslatorProperty, locale),
     isbns: values('schema:isbn', 'external-id').flatMap((value) =>
       typeof value === 'string' && value.trim() ? [value.trim()] : [],
     ),

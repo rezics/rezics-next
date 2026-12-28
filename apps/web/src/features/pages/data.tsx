@@ -71,9 +71,9 @@ import { detailSources, DetailMarkers, DetailSourcesContext } from './detail-sou
 import { SourceTagWeight } from '../catalogue/source-tag-weight';
 import {
   EditionTranslatorCredit,
-  editionTranslatorProperty,
   type EditionTranslatorScope,
 } from '../catalogue/credit-inspection/edition-translator';
+import { editionTranslatorProperty } from '../catalogue/literary-reader/presentation';
 import { LiteraryStatus } from '../catalogue/literary-reader/sections';
 import { creditAssertion } from '../catalogue/credit-inspection/model';
 import { editionTranslatorReturn } from '../catalogue/credit-inspection/destinations';
