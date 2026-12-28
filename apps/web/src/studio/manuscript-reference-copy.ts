@@ -2,6 +2,8 @@ import type { Locale } from '../paraglide/runtime.js';
 
 const en = {
   title: 'Reference',
+  recent: 'Recent',
+  returnTo: 'Reopen one of the last six references at the same save and match. Closing Reference clears this list.',
   close: 'Close reference',
   find: 'Search the latest saves of other chapters in this book, including translations and unplaced drafts.',
   choose: 'Read another saved chapter alongside your draft. Text only, including spoilers.',
@@ -17,6 +19,8 @@ export const referenceCopy: Record<Locale, typeof en> = {
   en,
   'zh-Hans': {
     title: '章节参考',
+    recent: '最近查看',
+    returnTo: '重新打开最近查看的六条参考之一，回到同一保存版本和匹配位置。关闭章节参考后清空列表。',
     close: '关闭参考',
     find: '搜索本书其他章节最新保存的正文，包括译文和未加入目录的草稿。',
     choose: '写作时对照另一章已保存的草稿。仅显示文字，包括剧透。',
@@ -29,6 +33,8 @@ export const referenceCopy: Record<Locale, typeof en> = {
   },
   'zh-Hant': {
     title: '章節參考',
+    recent: '最近查看',
+    returnTo: '重新開啟最近查看的六筆參考之一，回到同一儲存版本和相符位置。關閉章節參考後清空清單。',
     close: '關閉參考',
     find: '搜尋本書其他章節最新儲存的內文，包括譯文與未加入目錄的草稿。',
     choose: '寫作時對照另一章已儲存的草稿。僅顯示文字，包括劇透。',
@@ -41,6 +47,8 @@ export const referenceCopy: Record<Locale, typeof en> = {
   },
   ja: {
     title: '章を参照',
+    recent: '履歴',
+    returnTo: '直近の参照先を6件まで、同じ保存版の同じ一致箇所で開きます。参照を閉じると履歴は消えます。',
     close: '参照を閉じる',
     find: 'この本のほかの章の最新保存版を検索します。翻訳や目次にない下書きも含みます。',
     choose: '執筆しながら、保存済みの別の章を読めます。ネタバレを含むテキストのみ表示します。',
@@ -53,6 +61,9 @@ export const referenceCopy: Record<Locale, typeof en> = {
   },
   ko: {
     title: '다른 장 참조',
+    recent: '최근 항목',
+    returnTo:
+      '최근 참조한 여섯 곳 중 하나를 같은 저장 버전의 같은 검색 위치에서 엽니다. 참조를 닫으면 목록이 지워집니다.',
     close: '참조 닫기',
     find: '이 책의 다른 장에서 마지막으로 저장한 내용을 검색합니다. 번역과 목차에 없는 초안도 포함됩니다.',
     choose: '집필하면서 저장된 다른 장을 읽어 보세요. 스포일러를 포함한 텍스트만 표시합니다.',
@@ -65,6 +76,9 @@ export const referenceCopy: Record<Locale, typeof en> = {
   },
   de: {
     title: 'Referenz',
+    recent: 'Zuletzt',
+    returnTo:
+      'Öffne einen der letzten sechs Verweise an derselben Fundstelle in derselben Fassung. Beim Schließen der Referenz wird die Liste geleert.',
     close: 'Referenz schließen',
     find: 'Suche in der letzten gespeicherten Fassung der anderen Kapitel dieses Buchs, einschließlich Übersetzungen und Entwürfen außerhalb der Gliederung.',
     choose: 'Lies beim Schreiben ein anderes gespeichertes Kapitel. Nur Text, einschließlich Spoilern.',
@@ -77,6 +91,9 @@ export const referenceCopy: Record<Locale, typeof en> = {
   },
   es: {
     title: 'Referencia',
+    recent: 'Recientes',
+    returnTo:
+      'Vuelve a la misma versión y coincidencia de una de las seis últimas referencias. La lista se borra al cerrar Referencia.',
     close: 'Cerrar referencia',
     find: 'Busca en la última versión guardada de los demás capítulos de este libro, incluidas las traducciones y los borradores fuera del índice.',
     choose: 'Lee otro capítulo guardado mientras escribes. Solo se muestra el texto, incluidos los spoilers.',
@@ -89,6 +106,9 @@ export const referenceCopy: Record<Locale, typeof en> = {
   },
   fr: {
     title: 'Référence',
+    recent: 'Récentes',
+    returnTo:
+      'Retrouvez la même occurrence dans la même version des six dernières références. Fermer le panneau efface cette liste.',
     close: 'Fermer la référence',
     find: 'Recherchez dans la dernière version enregistrée des autres chapitres de ce livre, traductions et brouillons hors sommaire compris.',
     choose: 'Consultez un autre chapitre enregistré pendant la rédaction. Texte seul, spoilers compris.',

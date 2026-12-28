@@ -1,9 +1,11 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChevronDown, ChevronUp, Search } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import type { ManuscriptItem } from './manuscript-contract';
+import type { Consultation, Place } from './manuscript-reference-recent';
 import { referenceCopy } from './manuscript-reference-copy';
 
 // Only the active hit needs markup. Even a single repeated letter costs at most one offset per text unit.
@@ -19,34 +21,56 @@ function occurrences(text: string, query: string, anchor?: number) {
   return offsets.subarray(0, count);
 }
 
+// Recreate the exact match sequence, including the original editor boundary if
+// the writer stepped on from a cross-chapter search result.
+export function restoreMatch(text: string, place: Place) {
+  const matches = occurrences(text, place.query, place.anchor);
+  return matches.length === place.count && matches[place.position - 1] === place.offset ? matches : null;
+}
+
 export function ReferenceText({
+  item,
+  remember,
+  restored,
   text,
   locale,
   passage,
 }: {
   text: string;
   locale: Locale;
+  item: ManuscriptItem;
+  remember: (entry: Consultation) => void;
+  restored?: { place: Place; matches: Uint32Array } | undefined;
   passage?: { query: string; offset: number };
 }) {
+  const id = useId();
   const options = { locale };
-  const [input, setInput] = useState(passage?.query ?? '');
+  const [input, setInput] = useState(restored?.place.query ?? passage?.query ?? '');
   const [matches, setMatches] = useState<Uint32Array | undefined>(
-    () => passage && occurrences(text, passage.query, passage.offset),
+    () => restored?.matches ?? (passage && occurrences(text, passage.query, passage.offset)),
   );
-  const [index, setIndex] = useState(() => (passage && matches ? matches.indexOf(passage.offset) : 0));
+  const [index, setIndex] = useState(() =>
+    restored ? restored.place.position - 1 : passage && matches ? matches.indexOf(passage.offset) : 0,
+  );
+  const [anchor, setAnchor] = useState(restored?.place.anchor ?? passage?.offset);
   const mark = useRef<HTMLElement>(null);
   const query = input.trim();
   const offset = matches?.[index];
   const count = matches?.length ?? 0;
   useLayoutEffect(() => {
+    if (offset === undefined && query) return;
+    const place = offset === undefined ? undefined : { query, offset, position: index + 1, count, anchor };
+    remember({ id, item, place });
+  }, [id, item, query, offset, index, count, anchor, remember]);
+  useLayoutEffect(() => {
     const target = mark.current;
     const area = target?.parentElement;
     if (!target || !area) return;
     // A slow result may arrive after Write. Scroll only the reading text in that case.
-    if (passage && !area.closest('aside')?.contains(document.activeElement)) {
+    if (!area.closest('aside')?.contains(document.activeElement)) {
       area.scrollTop += target.getBoundingClientRect().top - area.getBoundingClientRect().top - area.clientHeight / 2;
     } else target.scrollIntoView({ block: 'nearest' });
-  }, [matches, index, passage]);
+  }, [matches, index]);
   if (!text.trim()) return <p>{referenceCopy[locale].noText}</p>;
   return (
     <>
@@ -73,6 +97,7 @@ export function ReferenceText({
           value={input}
           onChange={(event) => {
             setInput(event.currentTarget.value);
+            setAnchor(undefined);
             setMatches(undefined);
           }}
         />

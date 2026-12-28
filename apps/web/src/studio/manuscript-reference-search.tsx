@@ -12,6 +12,7 @@ import type { DraftReturn } from './manuscript-find';
 import { ManuscriptFind } from './manuscript-find-view';
 import { referenceCopy } from './manuscript-reference-copy';
 import { referencePassage } from './manuscript-reference-passage';
+import type { Consultation } from './manuscript-reference-recent';
 import { ReferenceText } from './manuscript-reference-text';
 
 type Selection = NonNullable<DraftReturn['selection']>;
@@ -26,6 +27,7 @@ export function ReferenceSearch({
   catalogueId,
   writingId,
   current,
+  remember,
   close,
   denied,
 }: {
@@ -33,6 +35,7 @@ export function ReferenceSearch({
   catalogueId: string;
   writingId: string | undefined;
   current: () => boolean;
+  remember: (entry: Consultation) => void;
   close: () => void;
   denied: () => void;
 }) {
@@ -157,7 +160,7 @@ export function ReferenceSearch({
             {copy.current}
             <ResourceIdentifier label={m.studio_revision_id({}, options)} value={item.revisionId} locale={locale} />
           </div>
-          <ReferenceText {...result} locale={locale} />
+          <ReferenceText {...result} item={item} remember={remember} locale={locale} />
         </>
       )}
     </>

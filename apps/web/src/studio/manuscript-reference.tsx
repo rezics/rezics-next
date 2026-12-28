@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ToolbarButton } from '@rezics/ui/toolbar';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { BookOpen, History, RefreshCw, Search, X } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -17,7 +17,14 @@ import { ManuscriptFilter, matchingTitles } from './manuscript-filter';
 import { referenceCopy } from './manuscript-reference-copy';
 import { SceneDialog, type SceneHost, type SceneRequest } from './chapter-scene-view';
 import { sceneCopy } from './chapter-scene-copy';
-import { ReferenceText } from './manuscript-reference-text';
+import {
+  RecentReferences,
+  rememberReference,
+  type Consultation,
+  type Place,
+  type RecentReference,
+} from './manuscript-reference-recent';
+import { ReferenceText, restoreMatch } from './manuscript-reference-text';
 import {
   admitVersionAddress,
   initialVersionNavigation,
@@ -29,10 +36,10 @@ import './manuscript-reference.css';
 
 type Request =
   | { kind: 'list'; navigation: VersionNavigation; chapter?: ManuscriptItem }
-  | { kind: 'read'; item: ManuscriptItem; peers: string[] };
+  | { kind: 'read'; item: ManuscriptItem; peers: string[]; place?: Place | undefined };
 type Answer =
   | { kind: 'list'; page: ManuscriptPage; navigation: VersionNavigation }
-  | { kind: 'text'; text: string; latest: boolean }
+  | { kind: 'text'; text: string; latest: boolean; restored?: { place: Place; matches: Uint32Array } | undefined }
   | { kind: 'unavailable' | 'denied' };
 
 type Props = {
@@ -61,6 +68,14 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
   const [answer, setAnswer] = useState<Answer>();
   const [filter, setFilter] = useState('');
   const chapters = useRef(initialVersionNavigation());
+  const [recent, setRecent] = useState<RecentReference[]>([]);
+  const remember = useCallback(
+    (entry: Consultation) => {
+      const next = { ...entry, chapters: chapters.current, filter };
+      setRecent((previous) => rememberReference(previous, next));
+    },
+    [filter],
+  );
   const [documentPeers, setDocumentPeers] = useState<string[]>([]);
   const chapter = request.kind === 'list' ? request.chapter : undefined;
   const item = request.kind === 'read' ? request.item : undefined;
@@ -82,7 +97,8 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
     const address = { expectedViewer: viewer, locale, catalogueId };
     async function read(): Promise<Answer> {
       if (request.kind === 'read') {
-        const { item } = request;
+        const { item, place } = request;
+        if (item.catalogueId !== catalogueId || item.documentId === catalogueId) return { kind: 'denied' };
         const { documentId, revisionId } = item;
         const result = await readWithin(
           (child) => manuscriptNative.readDocument({ ...address, documentId, revisionId }, child),
@@ -93,7 +109,12 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
         const view = result.value;
         if (view.authorId !== viewer.accountId || view.visibility !== 'draft' || !sameHostedTarget(view, item))
           return { kind: 'denied' };
-        return { kind: 'text', text: documentText(view.body), latest: view.headRevisionId === revisionId };
+        const text = documentText(view.body);
+        const latest = view.headRevisionId === revisionId;
+        if (!place) return { kind: 'text', text, latest };
+        const matches = restoreMatch(text, place);
+        if (!matches) return { kind: 'unavailable' };
+        return { kind: 'text', text, latest, restored: { place, matches } };
       }
       const { navigation, chapter } = request;
       const cursor = navigation.staged ? navigation.staged.cursor : navigation.cursor;
@@ -133,13 +154,14 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
       .then((result) => {
         if (signal.aborted || !current()) return;
         if (result.kind === 'list' && !chapter) chapters.current = result.navigation;
+        if (result.kind === 'denied') setRecent([]);
         setAnswer(result);
       });
     return () => controller.abort();
   }, [request, viewer, locale, catalogueId, current, chapter]);
 
   function load(next: Request) {
-    if (!current()) return;
+    if (!current() || (next.kind === 'read' && next.item.documentId === writingId)) return;
     setAnswer(undefined);
     setRequest(next);
   }
@@ -200,6 +222,20 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
       )}
       <div className="flex flex-wrap items-center gap-1">
         <strong className="me-auto">{copy.title}</strong>
+        {!denied && recent.length > 0 && (
+          <RecentReferences
+            entries={recent}
+            locale={locale}
+            choose={({ item, chapters: list, filter, place }) => {
+              if (!current() || item.documentId === writingId) return;
+              setFinding(false);
+              chapters.current = list;
+              setFilter(filter);
+              setDocumentPeers(recent.map((row) => row.item.documentId));
+              load({ kind: 'read', item, place, peers: recent.map((row) => row.item.revisionId) });
+            }}
+          />
+        )}
         <ToolbarButton label={m.studio_workspace_write({}, options)} onClick={write} />
         <Button
           size="icon"
@@ -221,7 +257,9 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
           catalogueId={catalogueId}
           writingId={writingId}
           current={current}
+          remember={remember}
           denied={() => {
+            setRecent([]);
             setAnswer({ kind: 'denied' });
             if (panel.current?.contains(document.activeElement)) panel.current.focus();
           }}
@@ -270,7 +308,11 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
                   />
                 )}
                 {answer?.kind === 'text' && (
-                  <ToolbarButton label={copy.check} icon={<RefreshCw />} onClick={() => load({ ...request })} />
+                  <ToolbarButton
+                    label={copy.check}
+                    icon={<RefreshCw />}
+                    onClick={() => load({ ...request, place: recent[0]?.place })}
+                  />
                 )}
               </div>
             </div>
@@ -309,13 +351,19 @@ export function ManuscriptReference({ scenes, panel, binding, catalogueId, writi
               </Button>
             </div>
           )}
-          {answer?.kind === 'text' && (
+          {answer?.kind === 'text' && item && (
             <>
               <p className="studio-help" role="status">
                 {answer.latest ? copy.current : copy.older}
               </p>
               {item && answer.latest && copyScene(item)}
-              <ReferenceText text={answer.text} locale={locale} />
+              <ReferenceText
+                text={answer.text}
+                locale={locale}
+                item={item}
+                remember={remember}
+                restored={answer.restored}
+              />
             </>
           )}
           {answer?.kind === 'list' && (
