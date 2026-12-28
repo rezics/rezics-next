@@ -18,7 +18,7 @@ export type Correction = {
 export type DateHistory = {
   list: (subjectId: string, visit: VndbVisit) => Promise<CurrentViewerProgressIndex>;
   journal: (sessionId: string, visit: VndbVisit) => Promise<JournalReadResult>;
-  correct: (command: Correction, visit: VndbVisit) => Promise<JournalCommandResult>;
+  correct: (command: Correction, visit: VndbVisit, current: () => boolean) => Promise<JournalCommandResult>;
 };
 
 const history: DateHistory = {
@@ -30,9 +30,9 @@ const history: DateHistory = {
     const { readOccurrenceJournal } = await import('../activity/private-diary/occurrence-server');
     return readOccurrenceJournal({ data: { sessionId }, signal: visit.controller.signal });
   },
-  async correct(command, visit) {
+  async correct(command, visit, current) {
     const { correctOccurrenceJournal } = await import('../activity/private-diary/occurrence-server');
-    if (!visit.current()) return { kind: 'retired' };
+    if (!current()) return { kind: 'retired' };
     return correctOccurrenceJournal({
       headers: { 'x-csrf-token': visit.csrfToken },
       data: { viewer: visit.subject, csrfToken: visit.csrfToken, ...command },
@@ -51,7 +51,13 @@ export type Reading = {
 };
 type Context = { port: GoodreadsPort; source: DateSource; item: Receipt; visit: VndbVisit; current: () => boolean };
 
-export async function readReading({ port, source, item, visit, current }: Context): Promise<Reading | null> {
+export async function readReading({
+  port,
+  source,
+  item,
+  visit,
+  current,
+}: Context): Promise<Reading | 'multiple' | 'empty' | 'blocked'> {
   const { ordinal, targetId } = item;
   const after = Math.floor(ordinal / GOODREADS_PAGE_SIZE) * GOODREADS_PAGE_SIZE - 1;
   const preview = await port.preview({ csv: source.csv, after }, visit);
@@ -69,7 +75,7 @@ export async function readReading({ port, source, item, visit, current }: Contex
     match.existingState !== item.stateId ||
     match.label !== item.edition.label
   )
-    return null;
+    return 'blocked';
 
   const api = port.history ?? history;
   const { viewer, requested, page } = await api.list(targetId, visit);
@@ -89,20 +95,20 @@ export async function readReading({ port, source, item, visit, current }: Contex
     page.state !== 'completed'
   )
     throw new Error('Progress unavailable');
+  if (page.next !== null || page.sessions.length > 1) return 'multiple';
   const session = page.sessions[0];
+  if (!session) return 'empty';
   if (
-    page.next !== null ||
-    page.sessions.length !== 1 ||
-    !session ||
     !progressAddressId.test(session.id) ||
     session.subjectId !== targetId ||
     session.versionSubjectId !== null ||
     session.state !== 'completed' ||
     !session.completedAt ||
+    !Number.isFinite(Date.parse(session.completedAt)) ||
     session.meaning !== 'known' ||
     session.recordingState !== 'supported'
   )
-    return null;
+    return 'blocked';
   const result = await api.journal(session.id, visit);
   if (
     !current() ||
@@ -113,6 +119,7 @@ export async function readReading({ port, source, item, visit, current }: Contex
   )
     throw new Error('Journal unavailable');
   const { revision, startDate, finishDate } = result.journal;
+  if (!Number.isSafeInteger(revision) || revision < 0) return 'blocked';
   return {
     id: session.id,
     completedAt: session.completedAt,
@@ -123,7 +130,7 @@ export async function readReading({ port, source, item, visit, current }: Contex
   };
 }
 
-export type Recovery = { review: Reading; command: Correction; acknowledged: boolean };
+export type Recovery = { review: Reading; command: Correction; acknowledged: boolean; attempted: boolean };
 export type Result = 'changed' | 'uncertain' | 'acknowledged' | 'verified' | 'observed';
 
 // Never rebase a pending correction. A fresh observation after a lost response can show the
@@ -137,27 +144,27 @@ export async function saveReading(ctx: Context, pending: Recovery): Promise<Resu
     row.revision === review.revision &&
     row.completedAt === review.completedAt &&
     row.start === review.start;
-  let attempted = false;
+
   try {
     if (!pending.acknowledged) {
       const fresh = await readReading(ctx);
-      if (!fresh || !sameSession(fresh) || !ctx.current()) return 'changed';
+      if (typeof fresh === 'string' || !sameSession(fresh) || !ctx.current()) return 'changed';
       if (fresh.finish === day) return 'observed';
       if (fresh.finish || fresh.journalRevision !== review.journalRevision) return 'changed';
-      attempted = true;
-      const result = await (ctx.port.history ?? history).correct(command, ctx.visit);
+      pending.attempted = true;
+      const result = await (ctx.port.history ?? history).correct(command, ctx.visit, ctx.current);
       if (result.kind === 'uncertain' || !ctx.current()) return 'uncertain';
       if (result.kind !== 'saved' && result.kind !== 'acknowledged') return 'changed';
       pending.acknowledged = true;
     }
     const checked = await readReading(ctx);
-    return checked &&
+    return typeof checked !== 'string' &&
       sameSession(checked) &&
       checked.journalRevision === review.journalRevision + 1 &&
       checked.finish === day
       ? 'verified'
       : 'changed';
   } catch {
-    return pending.acknowledged ? 'acknowledged' : attempted ? 'uncertain' : 'changed';
+    return pending.acknowledged ? 'acknowledged' : pending.attempted ? 'uncertain' : 'changed';
   }
 }
