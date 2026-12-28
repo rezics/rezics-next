@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SaveDialog, SavedPagesContext } from '../../../favorites/save-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Toaster } from '@rezics/ui/shadcn/toast';
+import { Toaster } from '@rezics/ui/toaster';
 import { useRef, useState } from 'react';
 import type { FavoriteEntry, FavoriteSort } from '../../../favorites/contract';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
