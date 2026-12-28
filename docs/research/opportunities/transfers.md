@@ -14,16 +14,21 @@ Use the exact input named in each case. A shared file extension guarantees very 
 ### Rescue the right reading date from a Goodreads export
 
 **Gated.** [A reader sees a dated book among undated reads after moving](https://www.reddit.com/r/TheStoryGraph/comments/1hveid7).
-With personal import access, open `/library/import-goodreads` and
-[review a personal CSV](../../library/import-goodreads.md#review-across-pages).
-Choose the edition and state explicitly. [Review Date Read](../../library/import-goodreads.md#reading-date)
-is a second decision. Try one exact day and one completed session.
-A supplied Read Count of two rules out filling a missing finish this way.
-No ratings, reviews or new catalogue records follow.
+With personal import access, open `/library/import-goodreads` and choose
+[Preview Goodreads by page](../../library/import-goodreads.md#review-across-pages).
+This sends the full UTF-8 CSV to private preview, up to 2 MiB and 5,000 rows.
+**Match all books** accepts 16 MiB and can also import ratings, reflections and dated readings.
 
-Try a collector resuming after rearranging a CSV. Can they [recover their choices](../../library/import-goodreads.md#save-and-resume)
-without applying one finish to two readings? Keep [StoryGraph's template](https://thestorygraph.freshdesk.com/support/solutions/articles/79000146300-bulk-import-template)
-in the comparison. Stop if the reader needs an unattended history transfer.
+After **Keep existing status** or **Apply to private Library**, choose
+[Review Date Read](../../library/import-goodreads.md#reading-date). Try one exact day and one
+completed reading of that edition missing a finish date. Any supplied Read Count must be 1.
+A repeated ISBN or matching title and author blocks correction on both rows.
+
+Choose **Save progress** and reorder the CSV. Select it again, open
+[Resume from saved progress](../../library/import-goodreads.md#save-and-resume) and load the saved JSON.
+Can the reader recheck the suggestions without applying one finish to two readings?
+Compare with [StoryGraph's template](https://thestorygraph.freshdesk.com/support/solutions/articles/79000146300-bulk-import-template).
+Stop if the reader needs an unattended history transfer.
 
 ### Preserve two screenings of the same film
 
@@ -133,8 +138,10 @@ or if changing viewers takes longer than finding the right bookmark.
 recommend an export. [Others](https://www.reddit.com/r/goodreads/comments/1x9sdk2/a_timely_reminder_to_backup_your_ratings/)
 care about ratings in particular. Decide what needs preserving. In the REZICS tracked shelf,
 select entries across two pages. [Export CSV](../../../apps/web/src/library/shelf/README.md#download-a-shelf-inventory)
-can include up to 100 distinct Subjects. Choose edition details and finish dates. Omit one item
-in the preview. Compare two same-titled editions and one blank date after the next export.
+can include up to 100 distinct Subjects. Choose edition details and finish dates. The finish
+column gives the latest recorded completion time. Marking a book completed can fill it even
+without a reported reading date. Omit one item in the preview. On the next export, compare
+two same-titled editions and a December finish recorded in January.
 
 This file is a private inventory. It leaves out ratings, notes and reading history.
 [Account data](../../products/platform/accounts.md#get-your-data-before-leaving) and the
@@ -148,13 +155,15 @@ plan when even one needed fact is missing.
 [Kobo offers annotation exports](https://help.kobo.com/hc/en-us/articles/29991333812631-Export-annotations-from-your-books).
 In REZICS, try **Export your Library → Passage Notebook** with 129 bookmarks
 across five editions. [Keep downloading](../../library/passage-notebook.md) until **Final file**.
-Preview the last file first under **Restore entries and labels** in an eligible account.
-Check the actual paragraph and a case where the recipient lacks access. A file grants no rights.
+Each file holds up to 128 bookmarks within 512 KiB. In an eligible account open
+**Restore entries and labels**. Start with the last file and preview up to 20 rows at a time.
+Check an accessible paragraph and try a different file for an unavailable one.
+A file grants no rights.
 
-After renaming a restored bookmark, try the file again. Reject a duplicate or an
-overwritten name. For editable observations use [Transfer passage notes](../../library/passage-notebook.md#transfer-passage-notes)
-separately. Routine device changes may only need sync. These files cannot recover
-Kindle or Kobo annotations.
+Restore one available bookmark, rename it and try its file again. Reject a duplicate or an
+overwritten name. Restored bookmarks get fresh IDs. [Transfer passage notes](../../library/passage-notebook.md#transfer-passage-notes)
+requires the same account and original bookmark. Routine device changes may only need sync.
+These files cannot recover Kindle or Kobo annotations.
 
 ### Move selected fic readings into a private account
 
@@ -238,10 +247,13 @@ backups or read JEX files.
 
 **Direct.** A [ChatGPT user](https://community.openai.com/t/conversation-rewound-after-editing-a-prompt-300-messages-disappeared-but-still-appear-in-search/1378627)
 found missing replies in search but opened an earlier conversation. Another participant
-found the final result only in an export. In Dialogue at `/studio/conversations`,
-[search across branches](../../conversations.md#find-an-exchange-across-branches) of
-an export with two identical titles and a repeated answer. Clear the date filter to include
-undated turns. Check the question just before the result.
+found the final result only in an export. In Dialogue at `/studio/conversations`, open an
+export with two identically titled chats and a repeated answer. Check **Import details**
+for skipped records. A single readable chat opens directly. Batch search needs both chats
+to load. Allow up to 8 MiB per source conversation and 2 MiB per converted record.
+
+[Search across branches](../../conversations.md#find-an-exchange-across-branches).
+Clear the date filter to include undated turns. Check the question just before the result.
 
 Choose **Select branch through → Preview on this device → Export JSON**.
 [Reopen the selection](../../products/personal/conversations.md#import-a-private-copy)
