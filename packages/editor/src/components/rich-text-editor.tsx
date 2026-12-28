@@ -15,7 +15,8 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } fro
 import type { EditorView } from '@tiptap/pm/view';
 import { useEditor } from '@tiptap/react';
 import { ImageIcon, Maximize2, Minimize2 } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@rezics/ui/shadcn/tooltip';
+import { LocalPopoverContent } from '@rezics/ui/local-popover-content';
+import { Popover, PopoverTrigger } from '@rezics/ui/menu-triggers';
 import {
   useCallback,
   useEffect,
@@ -720,7 +721,8 @@ export function RichTextEditor({
             return false;
           },
         },
-        handleTextInput: (...args) => inlineShortcut.current?.(...args) || extensionShortcut.current?.(...args) || false,
+        handleTextInput: (...args) =>
+          inlineShortcut.current?.(...args) || extensionShortcut.current?.(...args) || false,
         handlePaste: (view, event) => {
           const files = Array.from(event.clipboardData?.files ?? []);
           if (!files.length) {
@@ -1468,9 +1470,16 @@ export function RichTextEditor({
         handleShortcut={extensionShortcut}
       />
     ) : null;
-  const inlineMenu = editor && editable && inlineQuery && value.profile === 'blocks' ? (
-    <EditorInlineQuery key={visit} editor={editor} options={inlineQuery} isCurrent={isCurrent} shortcut={inlineShortcut} />
-  ) : null;
+  const inlineMenu =
+    editor && editable && inlineQuery && value.profile === 'blocks' ? (
+      <EditorInlineQuery
+        key={visit}
+        editor={editor}
+        options={inlineQuery}
+        isCurrent={isCurrent}
+        shortcut={inlineShortcut}
+      />
+    ) : null;
   const imageControl =
     editor && editable && upload && availableCommands([imageCommand], editor).length > 0 ? (
       <Button
@@ -1499,7 +1508,8 @@ export function RichTextEditor({
             onImage={openImage}
             onTable={openTable}
             upload={hasUpload}
-            docked={touchBarDocked}
+            docked={touchBarDocked && !simpleReply}
+            keyboardVisible={touchBarDocked}
             preset={selectedPreset}
             embedded={!!reply}
             onFocusChange={setToolbarFocused}
@@ -1516,6 +1526,35 @@ export function RichTextEditor({
     reply.onModeChange(mode);
     focusEditor();
   }
+
+  const replyToolbar =
+    reply && editor && reply.mode !== 'quick' ? (
+      <div
+        className={cn(
+          '@container/reply flex min-w-0 items-center gap-1 pe-1',
+          !simpleReply && 'border-b border-border',
+        )}
+      >
+        <div className="min-w-0 flex-1">{primaryToolbar?.([])}</div>
+        {(!simpleReply || !reply.docked) && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ui-control-sm my-1 max-w-[40%] text-muted-foreground whitespace-normal pointer-coarse:min-h-11"
+            aria-label={simpleReply ? reply.fullEditor : reply.quickReply}
+            title={simpleReply ? reply.fullEditor : reply.quickReply}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => changeReplyMode(simpleReply ? 'full' : 'quick')}
+          >
+            {simpleReply ? <Maximize2 aria-hidden /> : <Minimize2 aria-hidden />}
+            <span className="hidden @min-[32rem]/reply:inline">
+              {simpleReply ? reply.fullEditor : reply.quickReply}
+            </span>
+          </Button>
+        )}
+      </div>
+    ) : null;
 
   return (
     <div
@@ -1544,26 +1583,7 @@ export function RichTextEditor({
         } as CSSProperties
       }
     >
-      {reply && editor && reply.mode !== 'quick' ? (
-        <div className="@container/reply flex min-w-0 items-center gap-1 border-b border-border pe-1">
-          <div className="min-w-0 flex-1">{primaryToolbar?.([])}</div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="ui-control-sm my-1 max-w-[40%] text-muted-foreground whitespace-normal pointer-coarse:min-h-11"
-            aria-label={simpleReply ? reply.fullEditor : reply.quickReply}
-            title={simpleReply ? reply.fullEditor : reply.quickReply}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => changeReplyMode(simpleReply ? 'full' : 'quick')}
-          >
-            {simpleReply ? <Maximize2 aria-hidden /> : <Minimize2 aria-hidden />}
-            <span className="hidden @min-[32rem]/reply:inline">
-              {simpleReply ? reply.fullEditor : reply.quickReply}
-            </span>
-          </Button>
-        </div>
-      ) : null}
+      {!simpleReply && replyToolbar}
       {editor && (editable || readOnly) ? (
         <EditorWorkbench
           key={`workbench-${visit}-${editable}`}
@@ -1633,7 +1653,7 @@ export function RichTextEditor({
           isCurrent={isCurrent}
         />
       ) : null}
-      {reply?.docked && reply.mode === 'quick' ? (
+      {reply?.docked && simpleReply ? (
         <Button
           type="button"
           variant="ghost"
@@ -1685,36 +1705,37 @@ export function RichTextEditor({
             {reply.deliveryContext ? <div className="min-w-0 basis-full">{reply.deliveryContext}</div> : null}
             {imageControl}
             {simpleReply ? (
-              <TooltipProvider delay={400}>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="ui-touch-target"
-                        data-reply-formatting
-                        aria-label={resolvedLabels.formatting}
-                        aria-expanded={reply.mode === 'formatting'}
-                        onKeyDown={(event) => {
-                          if (event.key !== 'Escape' || event.nativeEvent.isComposing || event.keyCode === 229) return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          focusEditor();
-                        }}
-                        onPointerDown={(event) => event.preventDefault()}
-                        onClick={() => changeReplyMode(reply.mode === 'quick' ? 'formatting' : 'quick')}
-                      >
-                        <span aria-hidden className="text-base font-semibold">
-                          Aa
-                        </span>
-                      </Button>
-                    }
-                  />
-                  <TooltipContent>{resolvedLabels.formatting}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <Popover
+                open={reply.mode === 'formatting'}
+                onOpenChange={(open, details) => {
+                  if (!isCurrent() || !editor || editor.view.composing) return;
+                  if (open) changeReplyMode('formatting');
+                  else if (details.reason !== 'focus-out') reply.onModeChange('quick');
+                }}
+              >
+                <PopoverTrigger
+                  render={<Button variant="ghost" size="icon" className="ui-touch-target" />}
+                  data-reply-formatting
+                  title={resolvedLabels.formatting}
+                  aria-label={resolvedLabels.formatting}
+                  onPointerDown={(event) => event.preventDefault()}
+                >
+                  <span aria-hidden className="text-base font-semibold">
+                    Aa
+                  </span>
+                </PopoverTrigger>
+                <LocalPopoverContent
+                  container={menuContainer}
+                  anchor={menuContainer}
+                  side="top"
+                  aria-label={resolvedLabels.formatting}
+                  className="w-[min(32rem,calc(100vw-2rem))] p-0"
+                  initialFocus={false}
+                  finalFocus={false}
+                >
+                  {replyToolbar}
+                </LocalPopoverContent>
+              </Popover>
             ) : null}
             <div
               className={cn(

@@ -105,7 +105,7 @@ export function MatchReader({
     <div
       className="stack clip-matches"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !size.options) {
+        if (event.key === 'Escape' && !size.open) {
           if (showSource) show(false);
           else back(index);
         }
@@ -157,7 +157,6 @@ export function MatchReader({
             )}
           </div>
         )}
-        {size.options}
       </header>
       <ClipSource item={item} />
       <div className="row justify-between">

@@ -477,20 +477,20 @@ export function Editor({
                   {dirty && <small>Save your edits first.</small>}
                 </div>
               )}
-              {(value.quote.prefix || value.quote.suffix) && (
-                <NativeDisclosure label="Surrounding text">
-                  <p>
-                    {value.quote.prefix}{' '}
-                    <mark>
-                      {value.quote.exact.slice(0, 120)}
-                      {value.quote.exact.length > 120 ? '…' : ''}
-                    </mark>{' '}
-                    {value.quote.suffix}
-                  </p>
-                  <small>Open Connect on the source tab to find the passage. Only matching text is selected.</small>
-                </NativeDisclosure>
-              )}
             </div>
+            {(value.quote.prefix || value.quote.suffix) && (
+              <NativeDisclosure label="Surrounding text">
+                <p>
+                  {value.quote.prefix}{' '}
+                  <mark>
+                    {value.quote.exact.slice(0, 120)}
+                    {value.quote.exact.length > 120 ? '…' : ''}
+                  </mark>{' '}
+                  {value.quote.suffix}
+                </p>
+                <small>Open Connect on the source tab to find the passage. Only matching text is selected.</small>
+              </NativeDisclosure>
+            )}
           </div>
         )}
         {value.markdown && !value.quote && (

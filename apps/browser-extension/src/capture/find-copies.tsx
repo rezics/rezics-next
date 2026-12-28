@@ -1,3 +1,5 @@
+import { Popover, PopoverTrigger } from '@rezics/ui/shadcn/popover';
+import { LocalPopoverContent } from '@rezics/ui/local-popover-content';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -36,7 +38,7 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
   const [last, remember] = useState<{ row: Match; index: number }>();
   const [version, refresh] = useState(0);
   const search = useRef<HTMLInputElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const host = useRef<HTMLElement>(null);
   const target = useRef<HTMLButtonElement>(null);
   const focus = useRef(false);
   const { phrase, scope, set } = query;
@@ -158,7 +160,7 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
     );
 
   return (
-    <section className="stack clip-find-copies">
+    <section ref={host} className="stack clip-find-copies">
       <header className="row justify-between">
         <Button size="sm" variant="ghost" className="ui-control-sm" onClick={back}>
           <ArrowLeft aria-hidden /> Clip library
@@ -206,22 +208,26 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
             </Button>
           ))}
         </div>
-        <Button
-          ref={trigger}
-          size="sm"
-          variant="outline"
-          className="ui-control-sm"
-          aria-expanded={choosing}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') choose(false);
-          }}
-          onClick={() => {
-            open(undefined);
-            choose(!choosing);
+        <Popover
+          open={choosing}
+          onOpenChange={(next) => {
+            if (next) open(undefined);
+            choose(next);
           }}
         >
-          <Folders aria-hidden /> {set ? 'Change set' : 'Choose set'}
-        </Button>
+          <PopoverTrigger render={<Button size="sm" variant="outline" className="ui-control-sm" />}>
+            <Folders aria-hidden /> {set ? 'Change set' : 'Choose set'}
+          </PopoverTrigger>
+          <LocalPopoverContent
+            container={host}
+            align="end"
+            className="w-80"
+            aria-label="Research sets"
+            finalFocus={() => search.current !== document.activeElement}
+          >
+            <SetList picking replace={false} select={applySet} />
+          </LocalPopoverContent>
+        </Popover>
       </div>
       {set && (
         <div className="row justify-between">
@@ -229,18 +235,6 @@ export function FindCopies({ initial, back }: { initial: string; back: () => voi
           <Button size="sm" variant="ghost" className="ui-control-sm" onClick={() => applySet()}>
             All copies
           </Button>
-        </div>
-      )}
-      {choosing && (
-        <div
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              choose(false);
-              trigger.current?.focus();
-            }
-          }}
-        >
-          <SetList picking replace={false} select={applySet} />
         </div>
       )}
       {!term && (

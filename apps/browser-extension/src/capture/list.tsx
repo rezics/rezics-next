@@ -1,4 +1,6 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Popover, PopoverTrigger } from '@rezics/ui/shadcn/popover';
+import { LocalPopoverContent } from '@rezics/ui/local-popover-content';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -118,7 +120,21 @@ export function Saved({
   const [sets, browse] = useState(false);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<ClipFilters>({});
-  const [expanded, expand] = useState(false);
+  const shelf = useRef<HTMLDivElement>(null);
+  // Follow the rail's container query without remounting the paged set list.
+  const [compact, setCompact] = useState(false);
+  const rail = useCallback((host: HTMLDivElement | null) => {
+    if (!host) return;
+    const update = () => {
+      const visible = host.getClientRects().length > 0;
+      setCompact(!visible);
+      if (visible) browse(false);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
   const [version, refresh] = useState(0);
   const [history, page] = useState<ClipCursor[]>([]);
   const [result, setResult] = useState<Awaited<ReturnType<typeof listClips>>>();
@@ -453,7 +469,7 @@ export function Saved({
           </Button>
         </div>
       </div>
-      <div className="clip-shelf">
+      <div ref={shelf} className="clip-shelf">
         <div className="stack">
           <div className="row clip-views" role="group" aria-label="Clip view">
             <Button
@@ -516,63 +532,65 @@ export function Saved({
                     onChange={(e) => filter(filters, e.currentTarget.value)}
                   />
                 </div>
-                <ToolbarButton
-                  label="Filters"
-                  icon={<SlidersHorizontal />}
-                  compact
-                  aria-expanded={expanded}
-                  aria-pressed={filtered}
-                  onClick={() => expand(!expanded)}
-                />
+                <Popover>
+                  <PopoverTrigger
+                    render={
+                      <ToolbarButton label="Filters" icon={<SlidersHorizontal />} compact aria-pressed={filtered} />
+                    }
+                  />
+                  <LocalPopoverContent container={shelf} className="w-80" align="end" aria-label="Filters">
+                    <div className="clip-filters">
+                      <ChoiceField
+                        aria-label="Clip type"
+                        value={filters.mode ?? ''}
+                        items={kinds}
+                        onValueChange={(value) =>
+                          filter({ ...filters, mode: (value || undefined) as ClipFilters['mode'] })
+                        }
+                      />
+                      <Input
+                        aria-label="Exact tag"
+                        placeholder="Exact tag"
+                        maxLength={256}
+                        value={filters.tag ?? ''}
+                        onChange={(e) => filter({ ...filters, tag: e.currentTarget.value })}
+                      />
+                      <Check checked={!!filters.annotated} set={(annotated) => filter({ ...filters, annotated })}>
+                        Has annotation
+                      </Check>
+                      {filtered && (
+                        <Button
+                          className="ui-control-sm"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            filter({ later, highlights, progress: filters.progress, singlePart: filters.singlePart })
+                          }
+                        >
+                          Clear filters
+                        </Button>
+                      )}
+                    </div>
+                  </LocalPopoverContent>
+                </Popover>
               </>
             }
             actions={
-              <ToolbarButton
-                className="clip-set-toggle"
-                label="Sets"
-                icon={<Folders />}
-                aria-label="Research sets"
-                title="Research sets"
-                aria-expanded={sets}
-                aria-pressed={sets}
-                onClick={() => browse(!sets)}
+              <PopoverTrigger
+                render={
+                  <ToolbarButton
+                    className="clip-set-toggle"
+                    label="Sets"
+                    icon={<Folders />}
+                    aria-label="Research sets"
+                    title="Research sets"
+                  />
+                }
               />
             }
           />
           {later && <ReadingFilters filters={filters} change={filter} />}
-          {expanded && (
-            <div className="clip-filters">
-              <ChoiceField
-                aria-label="Clip type"
-                value={filters.mode ?? ''}
-                items={kinds}
-                onValueChange={(value) => filter({ ...filters, mode: (value || undefined) as ClipFilters['mode'] })}
-              />
-              <Input
-                aria-label="Exact tag"
-                placeholder="Exact tag"
-                maxLength={256}
-                value={filters.tag ?? ''}
-                onChange={(e) => filter({ ...filters, tag: e.currentTarget.value })}
-              />
-              <Check checked={!!filters.annotated} set={(annotated) => filter({ ...filters, annotated })}>
-                Has annotation
-              </Check>
-              {filtered && (
-                <Button
-                  className="ui-control-sm"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    filter({ later, highlights, progress: filters.progress, singlePart: filters.singlePart })
-                  }
-                >
-                  Clear filters
-                </Button>
-              )}
-            </div>
-          )}
-          {!expanded && filtered && (
+          {filtered && (
             <div className="row justify-between">
               <small>
                 {[filters.mode && labels[filters.mode], filters.tag?.trim(), filters.annotated && 'Has annotation']
@@ -592,8 +610,9 @@ export function Saved({
             </div>
           )}
         </div>
-        <div className="clip-sets-rail" data-open={sets}>
+        <div className="clip-sets-rail" ref={rail}>
           <SetList
+            popup={compact ? shelf : undefined}
             replace={!!ids.length && !unchanged(selection)}
             select={(set) => start({ set, ids: set.ids })}
             removed={(deleted) => {
@@ -855,7 +874,9 @@ export function Saved({
           }}
         />
       )}
-      {library}
+      <Popover open={sets} onOpenChange={browse}>
+        {library}
+      </Popover>
     </>
   );
 }

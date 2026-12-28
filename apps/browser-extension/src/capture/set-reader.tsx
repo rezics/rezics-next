@@ -104,7 +104,7 @@ export function SetReader({
     <section
       className="stack mx-auto w-full max-w-[68ch]"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !busy && !size.options) exit();
+        if (event.key === 'Escape' && !busy && !size.open) exit();
       }}
     >
       <header className="clip-status">
@@ -126,7 +126,6 @@ export function SetReader({
           )}
           {size.toggle}
         </div>
-        {size.options}
         <small role="status" className="mt-1 text-center">
           Clip {index + 1} of {set.ids.length}
           {available && ' · Part ' + (part + 1) + ' of ' + current.parts.length}

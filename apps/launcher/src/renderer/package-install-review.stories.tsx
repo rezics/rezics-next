@@ -139,7 +139,7 @@ type Story = StoryObj<typeof meta>;
 export const ChangesReady: Story = {
   name: 'Review package updates',
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     const changes = await canvas.findByRole('list', { name: 'Package changes' });
     await expect(within(changes).getAllByRole('listitem')).toHaveLength(2);
     const required = within(changes).getByText('Required panel').closest('li');
@@ -153,7 +153,7 @@ export const CatalogueUnavailable: Story = {
   name: 'Retry the package catalogue',
   args: { outcome: 'unavailable' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     await expect(await canvas.findByRole('alert')).toHaveTextContent('The package catalogue could not be reached.');
     await expect(canvas.getByRole('button', { name: 'Retry' })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: 'Confirm install' })).toBeDisabled();
@@ -169,12 +169,13 @@ export const CancelDownloadWithKeyboard: Story = {
   args: { outcome: 'downloading' },
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(canvasElement.ownerDocument.body);
     await canvas.findByRole('list', { name: 'Package changes' });
     const confirm = canvas.getByRole('button', { name: 'Confirm install' });
     confirm.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('progressbar', { name: 'Package download progress' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(canvas.getByRole('button', { name: 'Cancel installation' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText('Installation cancelled. You can retry from this review.')).toBeVisible();

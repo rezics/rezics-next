@@ -1,3 +1,4 @@
+import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -23,7 +24,6 @@ function FileList({
   select: (indices: Set<number>) => void;
   review: boolean;
 }) {
-  const [expanded, expand] = useState<number>();
   const [query, search] = useState('');
   const [start, setStart] = useState(0);
   const needle = review ? '' : query.trim().toLowerCase();
@@ -89,18 +89,18 @@ function FileList({
       <div key={review ? 'review' : start} className="source-links min-h-24 min-w-0 divide-y px-1">
         {page.map(({ note, index, title, detail }) => {
           const checked = selected.has(index);
-          const full = single || expanded === index;
+          const read = 'Read full text of note ' + (index + 1);
           const label = (
             <span className="min-w-0">
               <span className="text-muted-foreground tabular-nums">{index + 1}. </span>
-              <bdi>{full && !note.name ? 'Untitled' : title}</bdi>
+              <bdi>{single && !note.name ? 'Untitled' : title}</bdi>
               {'references' in note && note.references.length > 0 && (
                 <small>
                   {' '}
                   · {note.references.length} {note.references.length === 1 ? 'link' : 'links'} excluded
                 </small>
               )}
-              {!full && (
+              {!single && (
                 <small className="block" dir="auto">
                   {detail}
                 </small>
@@ -129,19 +129,25 @@ function FileList({
                   </Label>
                 )}
                 {note.body && !single && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className="ui-touch-target"
-                    aria-expanded={full}
-                    aria-label={(full ? 'Hide' : 'Read') + ' full text of note ' + (index + 1)}
-                    onClick={() => expand(full ? undefined : index)}
-                  >
-                    <ChevronDown className={full ? 'rotate-180' : ''} />
-                  </Button>
+                  <Popover>
+                    <PopoverTrigger
+                      render={<Button variant="ghost" size="icon-sm" className="ui-touch-target" aria-label={read} />}
+                    >
+                      <ChevronDown />
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="end"
+                      aria-label={read}
+                      className="max-h-[min(60dvh,var(--available-height))] w-96 max-w-[calc(100vw-2rem)] overflow-auto overscroll-contain"
+                    >
+                      <div className="whitespace-pre-wrap [overflow-wrap:anywhere] select-text" dir="auto">
+                        {note.body}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 )}
               </div>
-              {full && note.body && (
+              {single && note.body && (
                 <div className="mb-2 bg-muted p-2 whitespace-pre-wrap select-text" dir="auto">
                   {note.body}
                 </div>

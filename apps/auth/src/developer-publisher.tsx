@@ -44,25 +44,21 @@ export function DeveloperPublisher({
             {t.personal}
           </a>
         ) : null}
+        {!editing && origin ? (
+          <a href={origin + '/' + locale + '/accounts'} className={link} referrerPolicy="no-referrer">
+            {m.auth_home_directory()}
+          </a>
+        ) : null}
       </div>
       {accountId ? <AccountDisclosure accountId={accountId} /> : null}
       {organizationId && !organization ? <AuthIdentifier value={organizationId} label={t.orgId} /> : null}
       {organization ? <p className="text-sm text-muted-foreground">{t.orgOwnership}</p> : null}
-      {!editing ? (
-        <div className="flex flex-wrap items-start justify-between gap-x-4">
-          {personal ? (
-            <NativeDisclosure label={t.organization} className="flex-1 basis-40 open:basis-full sm:open:basis-80">
-              <OrganizationForm />
-            </NativeDisclosure>
-          ) : !organizationId ? (
-            <OrganizationForm invalid />
-          ) : null}
-          {origin ? (
-            <a href={origin + '/' + locale + '/accounts'} className={link} referrerPolicy="no-referrer">
-              {m.auth_home_directory()}
-            </a>
-          ) : null}
-        </div>
+      {!editing && personal ? (
+        <NativeDisclosure label={t.organization}>
+          <OrganizationForm />
+        </NativeDisclosure>
+      ) : !editing && !organizationId ? (
+        <OrganizationForm invalid />
       ) : null}
     </section>
   );

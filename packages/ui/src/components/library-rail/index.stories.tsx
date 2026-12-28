@@ -15,7 +15,7 @@ const books = [
 type Props = ComponentProps<typeof LibraryRailGroup> & { source: 'ready' | 'loading' | 'empty' | 'unavailable' };
 
 function CollectionRail({ source, ...props }: Props) {
-  const [expanded, expand] = useState(true);
+  const [expanded, expand] = useState(source !== 'ready');
   const [current, select] = useState('Shelf');
   const [pinned, pin] = useState(false);
   const [state, update] = useState(source);
@@ -98,7 +98,10 @@ function CollectionRail({ source, ...props }: Props) {
                     <button
                       type="button"
                       aria-current={current === name ? 'page' : undefined}
-                      onClick={() => select(name)}
+                      onClick={() => {
+                        select(name);
+                        expand(false);
+                      }}
                     >
                       {content}
                     </button>
@@ -131,22 +134,24 @@ type Story = StoryObj<typeof meta>;
 export const BrowseCollection: Story = {
   async play({ canvas, userEvent }) {
     const folder = canvas.getByRole('link', { name: /Japanese fiction/ });
-    const toggle = canvas.getByRole('button', { name: 'Collapse Japanese fiction' });
+    const toggle = canvas.getByRole('button', { name: 'Expand Japanese fiction' });
     toggle.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(canvas.queryByRole('button', { name: /Translation notes/ })).toBeNull();
+    await expect(await canvas.findByRole('button', { name: /Translation notes/ })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(toggle).toHaveFocus();
     await expect(canvas.getByRole('heading')).toHaveTextContent('Shelf');
     await userEvent.tab();
     await expect(folder).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(folder).toHaveAttribute('aria-current', 'page');
-    await userEvent.click(toggle);
     const pin = canvas.getByRole('button', { name: 'Pin collection' });
     await userEvent.click(pin);
     await expect(pin).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.getByRole('heading')).toHaveTextContent('Japanese fiction');
-    await userEvent.click(canvas.getByRole('button', { name: /Translation notes/ }));
+    await userEvent.click(toggle);
+    await userEvent.click(await canvas.findByRole('button', { name: /Translation notes/ }));
     await expect(canvas.getByRole('heading')).toHaveTextContent('Kokoro · 3 · Translation notes');
   },
 };

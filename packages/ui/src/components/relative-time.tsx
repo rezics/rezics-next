@@ -1,4 +1,6 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
+import { cn } from '../utils';
+import { Popover, PopoverContent, PopoverTrigger } from '../shadcn/popover';
 
 const minute = 60_000;
 const hour = 60 * minute;
@@ -80,34 +82,31 @@ export function ActivityTime({
   className?: string;
 }) {
   const clock = useActivityClock(now === undefined ? undefined : Date.parse(now));
-  const [expanded, setExpanded] = useState(false);
   const instant = Date.parse(value);
   if (!Number.isFinite(instant)) return null;
   const exact = fullDateTime(value, locale);
   const text = compactAge(instant, clock, locale);
-  return (
-    <time {...attributes} dateTime={value} title={exact} aria-label={exact} className={className}>
-      {inspect ? (
-        <button
-          type="button"
-          aria-label={expanded ? exact : `${text} · ${exact}`}
-          aria-expanded={expanded}
-          className="ui-touch-target min-h-6 max-w-full rounded-sm text-start underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-          onClick={() => setExpanded(!expanded)}
-          onBlur={() => setExpanded(false)}
-          onKeyDown={(event) => {
-            if (expanded && event.key === 'Escape') {
-              event.stopPropagation();
-              setExpanded(false);
-            }
-          }}
-        >
-          {expanded ? exact : text}
-        </button>
-      ) : (
-        text
-      )}
+  const date = (
+    <time {...attributes} dateTime={value} title={exact} aria-label={exact} className={inspect ? undefined : className}>
+      {text}
     </time>
+  );
+  if (!inspect) return date;
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label={`${text} · ${exact}`}
+        className={cn(
+          'ui-touch-target min-h-6 max-w-full rounded-sm text-start underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring',
+          className,
+        )}
+      >
+        {date}
+      </PopoverTrigger>
+      <PopoverContent aria-label={exact} className="w-fit max-w-[min(22rem,calc(100vw-2rem))] px-3 py-2">
+        {exact}
+      </PopoverContent>
+    </Popover>
   );
 }
 

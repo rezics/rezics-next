@@ -324,7 +324,7 @@ function Example({ title }: { title: string }) {
           meta={
             <>
               <span>Rin Mori · Paperback</span>
-              <details>
+              <details className="basis-full">
                 <NativeDisclosureSummary>Edition details</NativeDisclosureSummary>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 mt-1">
                   <ChoiceField
