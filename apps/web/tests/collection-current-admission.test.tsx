@@ -65,7 +65,8 @@ const { QueryClient } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { subjectOf } = await import('../src/library/reads');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -190,7 +191,7 @@ async function mounted(kind: 'page' | 'occurrence' = 'page', id = 'alpha') {
     </StrictMode>
   );
   const key = () => {
-    const value = viewerExposureLifetime(client).getSnapshot();
+    const value = browserObservation(client).getSnapshot();
     if (value.state !== 'signed-in') throw new Error('Expected actual observation');
     return viewerExposureQuery(value.observation).queryKey;
   };

@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { viewerExposureLifetime, viewerExposureQuery } from '../src/kernel/viewer-exposure';
+import { viewerExposureQuery } from '../src/kernel/viewer-exposure';
+import { browserObservation } from '../src/reader/lifetime/index';
 import { sessionQueryKey } from '../src/reader/lifetime';
 import { createRoot, type Root } from 'react-dom/client';
 import { m } from '../src/paraglide/messages.js';
@@ -64,7 +65,7 @@ let client: QueryClient;
 let release: () => void;
 
 function admission(allowed: boolean) {
-  const reader = viewerExposureLifetime(client).getSnapshot();
+  const reader = browserObservation(client).getSnapshot();
   if (reader.state !== 'signed-in') throw new Error('Missing signed-in reader');
   client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
     subject: reader.observation.subject,
@@ -107,7 +108,7 @@ beforeEach(() => {
   setLocale('en', { reload: false });
   client = new QueryClient();
   client.setQueryData(sessionQueryKey, baseline.session);
-  release = viewerExposureLifetime(client).subscribe(() => {});
+  release = browserObservation(client).subscribe(() => {});
   admission(true);
   host = document.createElement('div');
   document.body.append(host);

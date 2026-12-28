@@ -28,7 +28,8 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
 
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { MyLogsPageView } = await import('../src/library/activity/logs/my-logs-page');
   const { subjectOf } = await import('../src/library/reads');
   const { sessionQuery } = await import('../src/session/query');
@@ -42,7 +43,7 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
   const root = createRoot(host as unknown as HTMLElement);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'csrf' });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const releaseObservation = lifetime.subscribe(() => {});
   const admit = (admitted: string[]) => {
     const viewer = lifetime.getSnapshot();

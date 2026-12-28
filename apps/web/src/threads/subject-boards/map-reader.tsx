@@ -6,12 +6,12 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowRight, Check, EyeOff, Expand, Layers, NotebookPen, PenLine, Search, X } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { useAtlasSession } from '../../atlas/api';
+import { useAtlasSession } from '../../atlas/reader-session';
 import { postExplorationId, useExploration } from '../../atlas/progress';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { CopyDiscussionLink } from '../copy-discussion-link';
-import { MapCanvas, MapSymbol, type MapViewport } from './map-canvas';
+import { MapCanvas, MapSymbol } from './map-canvas';
 import {
   initialMapView,
   linkedMapView,
@@ -22,6 +22,7 @@ import {
   visibleMarkers,
   type MapSource,
   type MapView,
+  type MapViewport,
 } from './map-reading';
 import { Preview } from './preview';
 import { usePreviews } from './preview-scope';

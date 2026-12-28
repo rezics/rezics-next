@@ -27,8 +27,7 @@ local `/login` return target for this exact client and request. Unknown and firs
 not-found message. Unavailable reads never become an empty review. Changed client/request observations, account changes,
 page departure and restoration retire old results; restoration reads a fresh review before enabling decisions.
 Uncertain writes remain unresolved and are never replayed automatically. Tab storage keeps only the minimum marker
-context for the admitted account, client and request. A legacy marker without an account remains visibly unattributed;
-a different account cannot inherit or resolve it from matching consent.
+context for the admitted account, client and request. A different account cannot resolve that marker.
 
 ## Review and dismiss a decision
 
@@ -82,9 +81,10 @@ counts every closed key and punctuation, all three 1000-entry/128-character OAut
 IDs (1024 UTF-16 units each), nullable display name (100) and email (254), pending state and decisions.
 Six bytes per text unit conservatively covers JSON escaping and UTF-8; the requested query's 8192-byte cap can
 only reduce the projection. The error allowance comes only from native `authentication_denied` plus optional
-`stale_review`. Headers never raise either GET allowance. The reviewed Allow acknowledgement is the closed
-`{account_id, client_id, requested, scope}` DTO; native callers without `reviewed_account_id` keep the legacy smaller
-`{client_id, scope}` response. Its byte allowance is
+`stale_review`. Headers never raise either GET allowance. The reviewed Allow acknowledgement contains
+exactly `{account_id, client_id, requested, scope}`. Security uses the separate
+[grant replacement](../../services/auth/protocol.md#project-reviewed-consent) response
+`{client_id, scope}` for reductions. The Allow response byte allowance is
 `JSON.stringify({account_id:'',client_id:'',requested:[],scope:[]}).length + 12*1024 + 2*(1000*(128+3)-1)`.
 The two array terms cover both the reviewed request and the actual submitted union; the union can be larger than the
 URL request. Six bytes per UTF-16 unit covers worst-case escaping for both IDs, and OAuth scope syntax is ASCII
@@ -241,8 +241,8 @@ Keep the accepted consent cursor separate from a failed target, commit Next/Prev
 
 Connected-application reduction uses the shared native client/scope acknowledgement bound:
 `JSON.stringify({client_id:'',scope:[]}).length + 6*1024 + (1000*(128+3)-1)` bytes, independent of catalogue C.
-Reviewed counts are admitted before native effects; unreviewed native callers retain compatibility. Remove-all
-keeps its empty scope body. The narrow POST admits streamed bytes before fatal UTF-8 and JSON within one five-second
+Security sends the reviewed grant set for a nonempty reduction. The issuer checks its size before applying
+any change. Remove-all sends an empty scope array. The narrow POST admits streamed bytes before fatal UTF-8 and JSON within one five-second
 headers/body deadline, including abort-ignoring transports. Retry-After cannot enlarge the error allowance.
 Closed status-matched native refusals release the current lease; bare/malformed 4xx, generic 401/404, overflow,
 timeout and mismatched success remain unknown. Retirement before send is unsent; after send it cannot cancel native

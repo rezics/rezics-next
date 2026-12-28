@@ -20,7 +20,7 @@ import {
   type FeedPosition,
   type FeedQuestionAdmission,
   type FeedQuestionSession,
-} from './contract/feed.ts';
+} from './contract/index.ts';
 
 type FeedQuestionDependencies = ContentReadDependencies;
 

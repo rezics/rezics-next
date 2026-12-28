@@ -38,7 +38,7 @@ const check = (value: unknown) => validateZoneStarter(platformRegistry, value, {
 
 test('saved Zone introductions admit only bounded, nonblank UI-locale plain text', () => {
   const read = (introductions: unknown) =>
-    validateZoneConfiguration(platformRegistry, starter({ introductions }), { filters });
+    validateZoneConfiguration(platformRegistry, starter({ primaryLanguage: 'en', introductions }), { filters });
   expect(read({ en: 'A reading room.', 'zh-Hant': '一起細讀。' })).toEqual([]);
   expect(read({ en: '字'.repeat(MAX_ZONE_INTRODUCTION_LENGTH) })).toEqual([]);
   expect(read({ en: '字'.repeat(MAX_ZONE_INTRODUCTION_LENGTH + 1) })).toEqual([
@@ -78,9 +78,10 @@ test('a saved Zone accepts released nested blocks but does not select the offici
 });
 
 test('saved Zone configuration admits the two header modes', () => {
-  for (const headerMode of ZONE_HEADER_MODES)
-    expect(validateZoneConfiguration(platformRegistry, starter({ headerMode }), { filters })).toEqual([]);
-  expect(validateZoneConfiguration(platformRegistry, starter({ headerMode: 'unknown' }), { filters })).toContainEqual({
+  const validate = (headerMode: string) =>
+    validateZoneConfiguration(platformRegistry, starter({ primaryLanguage: 'en', headerMode }), { filters });
+  for (const headerMode of ZONE_HEADER_MODES) expect(validate(headerMode)).toEqual([]);
+  expect(validate('unknown')).toContainEqual({
     pointer: '/headerMode',
     code: 'invalid',
   });
@@ -90,9 +91,9 @@ test('saved Zone configuration admits the two header modes', () => {
 test('saved Zone image selections are optional native media references', () => {
   const id = '0193e826-9f20-7000-8000-000000000001';
   const validate = (value: unknown) => validateZoneConfiguration(platformRegistry, value, { filters });
-  expect(validate(starter({ avatarMediaId: id }))).toEqual([]);
-  expect(validate(starter({ headerArtworkMediaId: id }))).toEqual([]);
-  expect(validate(starter({ avatarMediaId: '/media/example' }))).toContainEqual({
+  expect(validate(starter({ primaryLanguage: 'en', avatarMediaId: id }))).toEqual([]);
+  expect(validate(starter({ primaryLanguage: 'en', headerArtworkMediaId: id }))).toEqual([]);
+  expect(validate(starter({ primaryLanguage: 'en', avatarMediaId: '/media/example' }))).toContainEqual({
     pointer: '/avatarMediaId',
     code: 'invalid',
   });

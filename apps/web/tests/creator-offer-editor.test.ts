@@ -9,9 +9,8 @@ mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => new Request('https://site.test'),
   setResponseHeader: () => {},
 }));
-const { loadCreatorEditor, submitCreatorOffer, validateCreatorOfferMutation, nativeOwnedOffersApi } =
+const { loadCreatorEditor, submitCreatorOffer, validateCreatorOfferMutation } =
   await import('../src/checkout/creator-offers');
-const { nativeMoneySchemaApi } = await import('../src/checkout/money-schema');
 
 const id = (n: number) => `019a2100-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const metadata: EditionMetadata = {
@@ -50,8 +49,14 @@ const request = () =>
   new Request('https://site.test/en/creator/offers/new', { headers: { authorization: 'Bearer current-seller' } });
 
 describe('Creator offer publication consumes exact native terms and existing owner writes', () => {
-  test('published metadata identifies a fixed version; draft, wrong identity and missing native producers stay unavailable or rejected', async () => {
-    const page = await loadCreatorEditor(editionApi(metadata), schemaApi, 'Bearer seller', metadata.editionId);
+  test('published metadata requires a matching owner, edition, state and price schema', async () => {
+    const page = await loadCreatorEditor(
+      editionApi(metadata),
+      schemaApi,
+      'Bearer seller',
+      metadata.editionId,
+      metadata.creatorAccountId,
+    );
     expect(page.kind).toBe('ready');
     if (page.kind === 'ready') expect(page.edition).toEqual(metadata);
     expect(
@@ -60,16 +65,26 @@ describe('Creator offer publication consumes exact native terms and existing own
         schemaApi,
         'Bearer seller',
         metadata.editionId,
+        metadata.creatorAccountId,
       ),
     ).toEqual({ kind: 'rejected' });
-    expect(await loadCreatorEditor(editionApi(metadata), schemaApi, 'Bearer seller', id(8))).toEqual({
+    expect(
+      await loadCreatorEditor(editionApi(metadata), schemaApi, 'Bearer seller', id(8), metadata.creatorAccountId),
+    ).toEqual({
       kind: 'unavailable',
     });
     expect(
-      await loadCreatorEditor(editionApi(metadata), nativeMoneySchemaApi, 'Bearer seller', metadata.editionId),
+      await loadCreatorEditor(
+        editionApi(metadata),
+        { read: async () => ({ kind: 'unavailable' }) },
+        'Bearer seller',
+        metadata.editionId,
+        metadata.creatorAccountId,
+      ),
     ).toEqual({ kind: 'price-unavailable', edition: metadata });
-    expect(await nativeOwnedOffersApi.list('Bearer seller', { limit: 20 })).toEqual({ kind: 'unavailable' });
-    expect(await loadCreatorEditor(editionApi(metadata), schemaApi, 'Bearer seller')).toEqual({
+    expect(
+      await loadCreatorEditor(editionApi(metadata), schemaApi, 'Bearer seller', undefined, metadata.creatorAccountId),
+    ).toEqual({
       kind: 'choose-edition',
     });
   });

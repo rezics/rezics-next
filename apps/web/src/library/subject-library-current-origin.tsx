@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useMemo, useSyncExternalStore } from 'react';
 import { operationIsAdmitted } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { sessionQuery, type useSession } from '../session';
 import type { SubjectReference } from './subject-ref';
 import { subjectSlotReturnTo } from './subject-slot-return-context';
@@ -41,7 +42,7 @@ export function useSubjectLibraryObservation(subject: SubjectReference, locale: 
   const client = useQueryClient();
   const router = useRouter();
   const observation = useMemo(() => {
-    const exposureLifetime = viewerExposureLifetime(client);
+    const exposureLifetime = browserObservation(client);
     const slotAddress = (href: string | undefined) => {
       const path = href?.split(/[?#]/, 1)[0]?.replace(/\/$/, '');
       return path === `/${locale}/library/entries/${subject.id}` || path === `/library/entries/${subject.id}`

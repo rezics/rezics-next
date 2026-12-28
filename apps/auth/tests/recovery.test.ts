@@ -84,25 +84,14 @@ const fake = Bun.serve({
     if (url.pathname === '/recovery/start' && request.method === 'POST') {
       if (startStatus === 200) return Response.json({ success: true }, { headers });
       if (startStatus === 429) headers.set('retry-after', String(retryAfter));
-      return Response.json(
-        { code: startStatus === 400 ? 'invalid_request' : startStatus === 429 ? 'rate_limited' : 'unavailable' },
-        { status: startStatus, headers },
-      );
+      return Response.json({ error: 'authentication_denied' }, { status: startStatus, headers });
     }
 
     if (url.pathname === '/recovery/complete' && request.method === 'POST') {
       if (completeStatus === 200)
         return new Response(completeBodyOverride ?? '{"success":true}', { status: 200, headers });
       if (completeStatus === 429) headers.set('retry-after', String(retryAfter));
-      const code =
-        completeStatus === 400
-          ? 'invalid_password'
-          : completeStatus === 401
-            ? 'invalid_recovery'
-            : completeStatus === 429
-              ? 'rate_limited'
-              : 'unavailable';
-      return Response.json({ code }, { status: completeStatus, headers });
+      return Response.json({ error: 'authentication_denied' }, { status: completeStatus, headers });
     }
 
     return new Response('Not Found', { status: 404, headers });

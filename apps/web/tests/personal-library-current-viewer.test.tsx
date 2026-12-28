@@ -301,7 +301,8 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
   const { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } =
     await import('@tanstack/react-router');
   const { PersonalLibraryCurrent } = await import('../src/library/shelf/personal-library-current');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { EntriesWindowNavigation } = await import('../src/library/shelf/entries-window-navigation');
   const windows = new EntriesWindowNavigation();
   const { Route } = await import('../src/routes/library/index');
@@ -362,7 +363,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     return 'test-undo';
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const stopObservation = viewerExposureLifetime(client).subscribe(() => {});
+  const stopObservation = browserObservation(client).subscribe(() => {});
   client.setQueryData(['library-navigation', 'en', 8, 'session'], {
     pins: response('STALE').navigation.pins,
     collections: [],
@@ -399,7 +400,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     await act(async () => {
       if (!keepViewer || JSON.stringify(client.getQueryData(['session'])) !== JSON.stringify(viewer))
         client.setQueryData(['session'], viewer);
-      const observation = viewerExposureLifetime(client).getSnapshot();
+      const observation = browserObservation(client).getSnapshot();
       if (viewer.state === 'signed-in')
         expect(observation).toMatchObject({ state: 'signed-in', observation: { subject: viewer.subject } });
       if (observation.state === 'signed-in')
@@ -426,7 +427,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         root = hydrateRoot(host, tree(), { onRecoverableError: (error) => hydrationErrors.push(error) });
       } else root.render(tree());
     });
-    const observation = viewerExposureLifetime(client).getSnapshot();
+    const observation = browserObservation(client).getSnapshot();
     if (viewer.state === 'signed-in')
       expect(observation).toMatchObject({ state: 'signed-in', observation: { subject: viewer.subject } });
     if (observation.state === 'signed-in')

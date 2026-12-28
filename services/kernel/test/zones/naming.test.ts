@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { pickZoneName, type ZoneConfiguration } from '@rezics/composition';
-import { createBody, page, resourceFixture, type ResourceFixture } from './resource-fixture.ts';
+import { page, resourceFixture, type ResourceFixture } from './resource-fixture.ts';
 
 let f: ResourceFixture;
 beforeAll(async () => {
@@ -13,7 +13,7 @@ afterAll(async () => {
 });
 
 // Authored for the native fixture; execution is deferred by the current verification policy.
-test('an owner creates reads renames and translates one primary Zone name while legacy fallback and refused writes stay honest', async () => {
+test('an owner names and translates a Zone and rejected replacements leave the saved names intact', async () => {
   const configuration: ZoneConfiguration = {
     primaryLanguage: 'ja',
     labels: { ja: '私の本棚' },
@@ -48,6 +48,7 @@ test('an owner creates reads renames and translates one primary Zone name while 
   expect((await f.call('owner', 'PUT', `${path}/configuration`, command, f.conditional('1'))).status).toBe(412);
   expect((await f.call('other', 'PUT', `${path}/configuration`, command, f.conditional('2'))).status).toBe(403);
   for (const invalid of [
+    { labels: rename.labels, pages: rename.pages, scope: rename.scope },
     { ...rename, labels: {} },
     { ...rename, labels: { ja: '   ' } },
     { ...rename, labels: { de: 'Mein Regal' } },
@@ -91,34 +92,6 @@ test('an owner creates reads renames and translates one primary Zone name while 
   expect(pickZoneName(read.body.zone, 'fr')).toEqual({ text: '新しい本棚', lang: 'ja' });
   expect(metadata.body.zone).not.toHaveProperty('configuration');
   expect(metadata.body.zone).not.toHaveProperty('mounts');
-
-  const legacy = createBody();
-  legacy.configuration.scope = [];
-  legacy.configuration.pages = [
-    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Legacy static home') },
-  ];
-  const old = await f.create(legacy);
-  const oldRead = (await f.configuration(old.id)).body;
-  expect(oldRead.configuration).toEqual(legacy.configuration);
-  expect(old).not.toHaveProperty('primaryLanguage');
-  expect(pickZoneName(oldRead.zone, 'it')).toEqual({ text: legacy.configuration.labels.en, lang: 'en' });
-  // A redacted legacy map uses the same fixed order, independent of property insertion order.
-  expect(pickZoneName({ labels: { es: 'Sitio', ja: '本棚' } }, 'fr')).toEqual({ text: '本棚', lang: 'ja' });
-  expect(pickZoneName({ labels: {} }, 'en')).toEqual({ text: '' });
-  expect((await f.raw(old.id))!.configuration).toEqual(legacy.configuration);
-  const oldPath = `/v1/zones/${old.id}/configuration`;
-  const adopted = { ...legacy.configuration, primaryLanguage: 'ja' };
-  expect(
-    (await f.call('owner', 'PUT', oldPath, { configuration: adopted, mounts: [] }, f.conditional('1'))).status,
-  ).toBe(200);
-  // An older full-configuration client omits the new field, but cannot implicitly reset Japanese to English.
-  expect(
-    (await f.call('owner', 'PUT', oldPath, { configuration: legacy.configuration, mounts: [] }, f.conditional('2')))
-      .status,
-  ).toBe(200);
-  const retained = (await f.configuration(old.id)).body;
-  expect(retained.configuration.primaryLanguage).toBe('ja');
-  expect(pickZoneName(retained.zone, 'it')).toEqual({ text: legacy.configuration.labels.ja, lang: 'ja' });
 }, 180_000);
 
 test('public shells preserve withheld explicit naming through an unrelated rename and pointer releases', async () => {

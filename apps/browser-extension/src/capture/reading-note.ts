@@ -49,6 +49,7 @@ export function readingNote(
     if (!clip) return;
     const choice = sources.get(id);
     const url = choice === 'link' ? sourceLink(clip) : '';
+    const title = choice ? clip.title : 'Source ' + (result.length + 1);
     const passages: string[] = [];
     for (const pick of picks) {
       const mark = currentMark(pick, clip);
@@ -61,7 +62,8 @@ export function readingNote(
         revision: clip.revision,
         captured: clip.captured,
         mode: clip.mode,
-        title: choice ? clip.title : 'Source ' + (result.length + 1),
+        title,
+        originalTitle: title,
         author: choice ? clip.author : '',
         site: choice ? clip.site : '',
         published: choice ? clip.published : '',

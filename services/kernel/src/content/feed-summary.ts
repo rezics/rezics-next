@@ -12,7 +12,7 @@ import {
   type FeedContentSummary,
   type FeedSubjectMention,
   type FeedSubjectIntroduction,
-} from './contract/feed.ts';
+} from './contract/index.ts';
 import type { PostEntry } from './reads.ts';
 import { routeOf } from '../route/contract.ts';
 import type { AccountDiscoverySummary } from '../search/index.ts';

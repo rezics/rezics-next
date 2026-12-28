@@ -363,6 +363,7 @@ function failureFixture(damaged = false): Partial<DesktopApi> {
                       conflicts: [],
                       jarIds: ['atlas'],
                       fileName: 'rezics-atlas.jar',
+                      integrity: { algorithm: 'sha512', digest: 'e1'.repeat(64), size: 9150 },
                     },
                   },
                   repaired ? bridge : { ...bridge, fileIssue: 'damaged' },
@@ -373,6 +374,13 @@ function failureFixture(damaged = false): Partial<DesktopApi> {
                     version: '1.7',
                     enabled: false,
                     fileIssue: 'missing',
+                    modDetails: {
+                      requires: [],
+                      conflicts: [],
+                      jarIds: ['legacy'],
+                      fileName: 'rezics-legacy.jar.disabled',
+                      integrity: { algorithm: 'sha256', digest: 'd3'.repeat(32), size: 6094 },
+                    },
                   },
                 ]
               : [],

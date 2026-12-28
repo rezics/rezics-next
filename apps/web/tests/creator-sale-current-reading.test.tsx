@@ -36,7 +36,8 @@ const { creatorSaleSettlementLabel } = await import('../src/checkout/creator-sal
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 
 const reads = await import('../src/checkout/creator-sales');
@@ -66,7 +67,7 @@ afterAll(async () => {
 for (const size of [1, 10, 20])
   test(`mounted inspection at ${size} sales adds no reads and retires deferred copy on replacement`, async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const lifetime = viewerExposureLifetime(client);
+    const lifetime = browserObservation(client);
     const keep = lifetime.subscribe(() => {});
     const session = (subject: string | null) => {
       client.setQueryData(

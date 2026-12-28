@@ -34,7 +34,8 @@
  * commands/65536 UTF-8 bytes), including all original keys; partially resolved
  * envelopes replay their original bytes, while fully resolved ones disappear;
  * retries/reopen must not reserialize/recompute them from new source input.
- * acknowledge consumes actual per-command transport results; absent/rejected
+ * Pass the opaque after cursor back unchanged for the same source and run.
+ * Acknowledge each record separately with actual per-command results. Missing or rejected
  * keys remain pending. Per-record acknowledged metadata may advance when all
  * its groups resolve. Full baseline remains previous until ALL expected records,
  * vanished records and groups resolve. finalize is bounded/restartable and
@@ -112,7 +113,7 @@ export interface RunStoreDriver {
   ): Promise<'new' | 'changed' | 'unchanged' | 'vanished'>;
   pagePending(run: Run, page: { after?: string; limit: number }): Promise<Pending[]>;
   pageVanished(run: Run, page: { after?: string; limit: number }): Promise<RecordRow[]>;
-  acknowledge(run: Run, result: BatchWriteResult): Promise<void>;
+  acknowledge(run: Run, result: BatchWriteResult, scope: { recordKey: string }): Promise<void>;
   finalize(run: Run, pageCap: number): Promise<'incomplete' | 'more' | 'complete'>;
   source(source: string): Promise<SourceView>;
   key(source: string, key: string, run?: Run): Promise<KeyView>;

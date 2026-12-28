@@ -13,20 +13,7 @@ import { ImportPicker } from './picker-review';
 import type { ImportSource } from './picker-source';
 import { searchSubjectChoices } from '../../subject/choice-search';
 import { UploadButton, type useBoardUpload } from './settings';
-
-export function PickSubject({ choose }: { choose: (id: string) => void }) {
-  return (
-    <EntityPicker
-      search={searchSubjectChoices}
-      src={coverSrc}
-      label={m.search_label()}
-      placeholder={m.board_preview_search()}
-      onValueChange={(items) => {
-        if (items[0]) choose(items[0].id);
-      }}
-    />
-  );
-}
+import { PickSubject } from './pick-subject';
 
 type PickerProps = {
   cell: number;

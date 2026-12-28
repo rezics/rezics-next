@@ -2,7 +2,8 @@ import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { operationIsAdmitted, type GatedOperation } from '../../../kernel/exposure';
 import { sessionQuery, type useSession } from '../../../session';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { browserObservation } from '../../../reader/lifetime/index';
 import { useLibraryWorkspaceAdmission } from '../../workspace/library-workspace-admission';
 import type { ProgressIndex } from './progress-reads';
 
@@ -25,7 +26,7 @@ export function progressIndexSession(client: QueryClient, _rendered: Session): S
 
 export function progressIndexAdmission(client: QueryClient, operation: Operation, _rendered: boolean): boolean {
   const session = progressIndexSession(client, unknownSession);
-  const enrolled = viewerExposureLifetime(client).getSnapshot();
+  const enrolled = browserObservation(client).getSnapshot();
   if (
     session.state !== 'signed-in' ||
     !session.subject ||

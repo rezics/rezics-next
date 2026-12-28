@@ -57,7 +57,8 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, useRouterState } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { readOwnVotesForViewer } = await import('../src/ratings/own-votes/actions');
 const { CurrentViewerOwnVotesPage } = await import('../src/ratings/own-votes/page');
 const { OwnVotesReturnProvider } = await import('../src/ratings/own-votes/return');
@@ -180,9 +181,9 @@ async function mounted(initialPath = '/library/ratings') {
   const host = document.createElement('main');
   document.body.append(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const stopObservation = viewerExposureLifetime(client).subscribe(() => {});
+  const stopObservation = browserObservation(client).subscribe(() => {});
   client.setQueryData(sessionQuery.queryKey, session());
-  const observation = viewerExposureLifetime(client).getSnapshot();
+  const observation = browserObservation(client).getSnapshot();
   if (observation.state !== 'signed-in') throw new Error('Expected signed-in browser observation');
   client.setQueryData(viewerExposureQuery(observation.observation).queryKey, {
     subject: observation.observation.subject,
@@ -197,7 +198,7 @@ async function mounted(initialPath = '/library/ratings') {
   function applyViewer(subject: string, csrfToken: string) {
     activeSubject = subject;
     client.setQueryData(sessionQuery.queryKey, session(subject, csrfToken));
-    const current = viewerExposureLifetime(client).getSnapshot();
+    const current = browserObservation(client).getSnapshot();
     if (current.state !== 'signed-in') throw new Error('Expected replacement browser observation');
     client.setQueryData(viewerExposureQuery(current.observation).queryKey, {
       subject: current.observation.subject,
@@ -881,7 +882,7 @@ test('reader replacement retires a same-page selection prompt before an old disc
       else
         await view.perform(() => {
           if (replacement === 'exposure') {
-            const observation = viewerExposureLifetime(view.client).getSnapshot();
+            const observation = browserObservation(view.client).getSnapshot();
             if (observation.state !== 'signed-in') throw new Error('Expected current observation');
             view.client.setQueryData(viewerExposureQuery(observation.observation).queryKey, {
               subject: account,

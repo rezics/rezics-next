@@ -215,7 +215,7 @@ account/client IDs, scope count and entries, safe epoch/time and the [interactiv
 approval remains authoritative. Both apply `securityResponseByteBudgets(C).session` before parsing actual bytes,
 including absent or dishonest Content-Length. Overflow, malformed input, missing configuration, stalled or retired
 reads remain failure; native 401 remains signed-out. Neither response Content-Length nor another response header
-raises a cap. These receivers add no per-row read, polling or storage migration. Fixed `GET /security-page`, both `GET /passkeys` reads
+raises a cap. These receivers add no per-row read, polling or storage migration. Fixed `GET /security-page`, the `GET /passkeys` review
 and both `GET /registration-page` reads use their C-independent `securityFixedResponseByteBudgets` through
 `readJsonBounded`; inventory and session use C-derived budgets. The page/BFF imports only public pure helpers, never
 service/database code. The sign-in receiver has its own

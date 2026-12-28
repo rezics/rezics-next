@@ -53,7 +53,7 @@ import {
   type ConversionDiagnosticPhase,
   type StagingQuarantine,
 } from './conversion-diagnostics.ts';
-import { SOURCE_DESTINATION_DDL } from './source-destination.ts';
+import { SOURCE_DESTINATION_DDL, SOURCE_DESTINATION_TABLE } from './source-destination.ts';
 import { SOURCE_RECORD_COMMAND_LIMIT } from './record-limits.ts';
 
 export type Run = { source: string; id: string; lease: string };
@@ -156,10 +156,19 @@ function commandKeyParams(keys: string[]): { placeholders: string; parameters: (
 type Envelope = {
   record_key: string;
   envelope_index: number;
-  multi: number;
   bytes: string;
   keys_json: string;
 };
+
+function pendingEnvelope(run: Run, envelope: Envelope): Pending {
+  const cursor = { source: run.source, run: run.id, record: envelope.record_key, envelope: envelope.envelope_index };
+  return {
+    after: '!' + Buffer.from(JSON.stringify(cursor)).toString('base64url'),
+    recordKey: envelope.record_key,
+    bytes: envelope.bytes,
+    keys: JSON.parse(envelope.keys_json),
+  };
+}
 
 /** Generation-scoped children for API68 retention; pruned evidence is unavailable. */
 export const DISAPPEARANCE_EVIDENCE_TABLES = ['run_disappearance_stops', 'run_disappearance_missing'] as const;
@@ -187,7 +196,11 @@ export const RUN_TABLES = [
   ...DISAPPEARANCE_EVIDENCE_TABLES,
 ] as const;
 
-const REQUIRED_EXISTING_COLUMNS: Record<(typeof RUN_TABLES)[number], readonly string[]> = {
+export const REQUIRED_RUN_COLUMNS: Record<
+  (typeof RUN_TABLES)[number] | typeof SOURCE_DESTINATION_TABLE,
+  readonly string[]
+> = {
+  [SOURCE_DESTINATION_TABLE]: ['source', 'origin', 'provenance', 'schema_version'],
   run_sources: ['source', 'sequence', 'lease_run', 'generation', 'present_count'],
   run_generations: [
     'source',
@@ -321,7 +334,8 @@ const REQUIRED_EXISTING_COLUMNS: Record<(typeof RUN_TABLES)[number], readonly st
   run_disappearance_missing: ['source', 'run_id', 'record_key', 'record_revision', 'digest', 'converter_revision'],
 };
 
-const REQUIRED_EXISTING_INDEXES = [
+export const REQUIRED_RUN_INDEXES = [
+  ['run_retention_applying', 'run_retention_work'],
   ['run_pending', 'run_entries'],
   ['run_cover_pending', 'run_entries'],
   ['run_envelope_pending', 'run_envelopes'],
@@ -329,12 +343,11 @@ const REQUIRED_EXISTING_INDEXES = [
 
 /** Existing resume must not create missing run tables; a gap is damaged storage, not an empty source. */
 export function assertExistingRunSchema(database: Database): void {
-  for (const table of RUN_TABLES) {
+  for (const [table, columns] of Object.entries(REQUIRED_RUN_COLUMNS)) {
     const found = database
       .query('SELECT 1 AS found FROM sqlite_schema WHERE type=? AND name=?')
       .get('table', table) as { found: number } | null;
     if (!found) throw new Error(`Importer state schema is missing table ${table}.`);
-    const columns = REQUIRED_EXISTING_COLUMNS[table];
     const actual = new Set(
       database
         .query(`PRAGMA table_info(${table})`)
@@ -344,7 +357,7 @@ export function assertExistingRunSchema(database: Database): void {
     const missing = columns.find((column) => !actual.has(column));
     if (missing) throw new Error(`Importer state schema is missing column ${table}.${missing}.`);
   }
-  for (const [index, table] of REQUIRED_EXISTING_INDEXES) {
+  for (const [index, table] of REQUIRED_RUN_INDEXES) {
     const found = database
       .query('SELECT 1 AS found FROM sqlite_schema WHERE type=? AND name=? AND tbl_name=?')
       .get('index', index, table) as { found: number } | null;
@@ -698,11 +711,6 @@ export class RunStore<Projection = BatchStatement[]> {
         .get();
       if (options.existing || retained) {
         assertExistingRunSchema(this.database);
-        // Upgrade older writable state once, before admitting a run.
-        const applyingIndex = this.database
-          .query("SELECT 1 FROM sqlite_schema WHERE type='index' AND name='run_retention_applying'")
-          .get();
-        if (!applyingIndex) this.database.exec(RUN_RETENTION_APPLYING_INDEX);
         return;
       }
       // Schema initialization happens once per connection, never in a run operation.
@@ -2296,33 +2304,25 @@ export class RunStore<Projection = BatchStatement[]> {
     let recordKey = '';
     let envelopeIndex = -1;
     if (page.after !== undefined) {
-      if (typeof page.after !== 'string') fail();
-      if (page.after.startsWith('!')) {
-        identifier(page.after, 2048, /^![A-Za-z0-9_-]+$/u);
-        let cursor: { source: string; run: string; record: string; envelope: number };
-        try {
-          cursor = JSON.parse(Buffer.from(page.after.slice(1), 'base64url').toString('utf8'));
-        } catch {
-          return fail();
-        }
-        exact(cursor, ['source', 'run', 'record', 'envelope']);
-        if (cursor.source !== run.source || cursor.run !== run.id) fail();
-        keyId(cursor.record);
-        if (!Number.isInteger(cursor.envelope) || cursor.envelope < 0 || cursor.envelope >= SOURCE_RECORD_COMMAND_LIMIT)
-          fail();
-        recordKey = cursor.record;
-        envelopeIndex = cursor.envelope;
-      } else {
-        keyId(page.after);
-        recordKey = page.after;
-        // Legacy single-envelope cursors continue after the whole record key.
-        envelopeIndex = SOURCE_RECORD_COMMAND_LIMIT;
+      identifier(page.after, 2048, /^![A-Za-z0-9_-]+$/u);
+      let cursor: { source: string; run: string; record: string; envelope: number };
+      try {
+        cursor = JSON.parse(Buffer.from(page.after.slice(1), 'base64url').toString('utf8'));
+      } catch {
+        return fail();
       }
+      exact(cursor, ['source', 'run', 'record', 'envelope']);
+      if (cursor.source !== run.source || cursor.run !== run.id) fail();
+      keyId(cursor.record);
+      if (!Number.isInteger(cursor.envelope) || cursor.envelope < 0 || cursor.envelope >= SOURCE_RECORD_COMMAND_LIMIT)
+        fail();
+      recordKey = cursor.record;
+      envelopeIndex = cursor.envelope;
     }
     const g = this.generation(run, true);
     if (!['ready', 'finalizing'].includes(g.status)) return [];
     return this.all<Envelope>(
-      `SELECT record_key,envelope_index,multi,bytes,keys_json FROM run_envelopes INDEXED BY run_envelope_pending
+      `SELECT record_key,envelope_index,bytes,keys_json FROM run_envelopes INDEXED BY run_envelope_pending
       WHERE source=? AND run_id=? AND pending=1 AND (record_key,envelope_index)>(?,?)
       ORDER BY record_key,envelope_index LIMIT ?`,
       run.source,
@@ -2330,17 +2330,7 @@ export class RunStore<Projection = BatchStatement[]> {
       recordKey,
       envelopeIndex,
       page.limit,
-    ).map((e) => ({
-      after: e.multi
-        ? '!' +
-          Buffer.from(
-            JSON.stringify({ source: run.source, run: run.id, record: e.record_key, envelope: e.envelope_index }),
-          ).toString('base64url')
-        : e.record_key,
-      recordKey: e.record_key,
-      bytes: e.bytes,
-      keys: JSON.parse(e.keys_json),
-    }));
+    ).map((envelope) => pendingEnvelope(run, envelope));
   }
   pendingRecord(run: Run, key: string): Pending[] {
     validateRun(run);
@@ -2348,29 +2338,14 @@ export class RunStore<Projection = BatchStatement[]> {
     const g = this.generation(run, true);
     if (!['ready', 'finalizing'].includes(g.status)) return [];
     return this.all<Envelope>(
-      `SELECT record_key,envelope_index,multi,bytes,keys_json FROM run_envelopes
+      `SELECT record_key,envelope_index,bytes,keys_json FROM run_envelopes
       WHERE source=? AND run_id=? AND record_key=? AND pending=1
       ORDER BY envelope_index LIMIT ?`,
       run.source,
       run.id,
       key,
       SOURCE_RECORD_COMMAND_LIMIT,
-    ).map((envelope) => ({
-      after: envelope.multi
-        ? '!' +
-          Buffer.from(
-            JSON.stringify({
-              source: run.source,
-              run: run.id,
-              record: envelope.record_key,
-              envelope: envelope.envelope_index,
-            }),
-          ).toString('base64url')
-        : envelope.record_key,
-      recordKey: envelope.record_key,
-      bytes: envelope.bytes,
-      keys: JSON.parse(envelope.keys_json),
-    }));
+    ).map((envelope) => pendingEnvelope(run, envelope));
   }
 
   /** Use completed-command state without rewriting the original sealed envelope. */
@@ -2465,13 +2440,11 @@ export class RunStore<Projection = BatchStatement[]> {
     }
     return records;
   }
-  acknowledge(run: Run, result: ImportBatchResult, scope?: { recordKey: string }): void {
+  acknowledge(run: Run, result: ImportBatchResult, scope: { recordKey: string }): void {
     boundedJson(result);
     if (checkResult(result).length || new Set(result.results.map((r) => r.key)).size !== result.results.length) fail();
-    if (scope !== undefined) {
-      exact(scope, ['recordKey']);
-      keyId(scope.recordKey);
-    }
+    exact(scope, ['recordKey']);
+    keyId(scope.recordKey);
     this.transaction(() => {
       const g = this.generation(run, true);
       if (!['ready', 'complete'].includes(g.status)) throw new Error('Run is not ready');
@@ -2489,8 +2462,8 @@ export class RunStore<Projection = BatchStatement[]> {
       );
       for (const r of result.results) {
         const c = commands.get(r.key);
-        if (!c || (scope && c.record_key !== scope.recordKey)) throw new Error('Unknown or unowned command result');
-        if (scope && 'value' in r) {
+        if (!c || c.record_key !== scope.recordKey) throw new Error('Unknown or unowned command result');
+        if ('value' in r) {
           const value = r.value;
           if (
             (c.op === 'create' && !Object.hasOwn(value, 'id')) ||

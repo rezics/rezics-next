@@ -11,7 +11,7 @@ import {
 } from '@rezics/narrata/storm-ledger';
 import type { AtlasDetail } from '@rezics/document/atlas';
 import { AtlasSourcePreview } from '../atlas/sources';
-import { AtlasReleasePreview } from '../atlas/embed';
+import { AtlasReleasePreview } from '../atlas/release';
 import { drawings } from '../stories/community/authoring/lantern-atlas';
 import { getLocale, type Locale } from '../paraglide/runtime';
 import { StormLedgerPreview } from './storm-ledger-preview';

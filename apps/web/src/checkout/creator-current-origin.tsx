@@ -1,7 +1,8 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { operationIsAdmitted, useOperation } from '../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { sessionQuery } from '../session/query';
 import type { CreatorOfferGuard } from './creator-offers';
 
@@ -51,7 +52,7 @@ function observe(client: QueryClient | undefined, operation: Operation): Observa
   const data = session?.status === 'success' ? session.data : undefined;
   const subject =
     data?.state === 'signed-in' && typeof data.subject === 'string' && data.subject.trim() ? data.subject : null;
-  const lifetime = viewerExposureLifetime(client).getSnapshot();
+  const lifetime = browserObservation(client).getSnapshot();
   const observation =
     lifetime.state === 'signed-in' && lifetime.observation.subject === subject ? lifetime.observation : undefined;
   const exposure = observation ? client.getQueryState(viewerExposureQuery(observation).queryKey) : undefined;
@@ -222,7 +223,7 @@ class CreatorCurrentOrigin implements CreatorOfferGuard {
     this.mounted = true;
     this.users++;
     if (!this.retired && this.client && this.releases.length === 0) {
-      this.releases.push(viewerExposureLifetime(this.client).subscribe(this.observe));
+      this.releases.push(browserObservation(this.client).subscribe(this.observe));
       this.releases.push(this.client.getQueryCache().subscribe(this.observe));
     }
     this.observe();

@@ -1,6 +1,17 @@
 import { memoizedValue } from '../memoized.ts';
 import { DocumentImagePresentationSchema } from './schemas.ts';
-import { READING_PAGE_DOCUMENT_MEDIA_LIMIT } from './contract/reading-page.ts';
+import {
+  READING_PAGE_DOCUMENT_MEDIA_LIMIT,
+  FEED_PAGE_LIMIT,
+  FEED_PROSE_LIMIT,
+  FEED_SUBJECT_MENTION_LIMIT,
+  type FeedCollectionDiscoverySummary,
+  type FeedContentSummary,
+  type FeedFollowingCollectionSummary,
+  type FeedItem,
+  type PublishedFeedItem,
+  type FeedPage,
+} from './contract/index.ts';
 import { FeedViewerPersonalActionsSchema } from './feed-viewer-schema.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
@@ -22,23 +33,11 @@ import {
   FeedReviewContextSchema,
 } from './feed-context-schema.ts';
 import type { FeedParentContext } from './model.ts';
-import {
-  FEED_PAGE_LIMIT,
-  FEED_PROSE_LIMIT,
-  FEED_SUBJECT_MENTION_LIMIT,
-  type FeedCollectionDiscoverySummary,
-  type FeedContentSummary,
-  type FeedFollowingCollectionSummary,
-  type FeedItem,
-  type PublishedFeedItem,
-  type FeedPage,
-} from './contract/index.ts';
 
 const closed = { additionalProperties: false } as const;
 const nullable = t.Union([t.String(), t.Null()]);
 const uuid = t.String({ format: 'uuid' });
 export const FeedSelectionIdSchema = t.String({ format: 'uuid' });
-export type { FeedSelection } from './contract/feed.ts';
 
 export const FeedKindSchema = t.String({ minLength: 1, maxLength: 256 });
 

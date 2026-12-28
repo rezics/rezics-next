@@ -118,6 +118,9 @@ Use the [replay rules](recent-replay.md) for exact destinations and local limits
 global text up to 512 UTF-8 bytes or native text up to 256 UTF-16 units without truncation.
 Longer valid global queries stay local so synchronization can proceed. The account document
 stores references. Current scope names and actions come from native admission.
+Read entries, removals and pending sync commands from one document per viewer.
+Changing accounts clears the outgoing account’s document. Signing out clears
+the account history keys in this browser and preserves guest history.
 
 - [Page progress](recent-page-progress.ts) permits at most two 20-row reads for the 32-row
   view. Nonterminal pages must be full. Reject duplicate IDs, repeated cursors, empty

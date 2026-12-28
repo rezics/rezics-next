@@ -167,8 +167,8 @@ function site(): Promise<string> {
           if (!id.endsWith('/src/session/store.ts')) return;
           return code
             .replace(
-              'async signedIn(): Promise<{ signedIn: boolean; subject?: string; csrfToken: string | null }> {',
-              'async signedIn(): Promise<{ signedIn: boolean; subject?: string; csrfToken: string | null }> { await fetch(${JSON.stringify(sessionReadUrl)}); return { signedIn: true, subject: ${JSON.stringify(storyViewerId)}, csrfToken: "anonymous-reads-csrf" };',
+              'async signedIn(): Promise<SessionPresence> {',
+              'async signedIn(): Promise<SessionPresence> { await fetch(${JSON.stringify(sessionReadUrl)}); return { signedIn: true, subject: ${JSON.stringify(storyViewerId)}, csrfToken: "anonymous-reads-csrf" };',
             )
             .replace(
               'credential(): Promise<Credential> {',
@@ -290,7 +290,10 @@ lifetimeTest(
     for (const path of [realmPath, idPath, threadPath, `/en/collections/${collectionId}`]) {
       reset();
       realmHasNoAddress = path === idPath;
-      const response = await fetch(`${origin}${path}`, { headers: { cookie: sessionCookieHeader }, redirect: 'manual' });
+      const response = await fetch(`${origin}${path}`, {
+        headers: { cookie: sessionCookieHeader },
+        redirect: 'manual',
+      });
       expect(response.status, path).toBe(200);
       await response.arrayBuffer();
       expect(sessionReads).toBe(0);

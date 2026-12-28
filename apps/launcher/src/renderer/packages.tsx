@@ -519,13 +519,11 @@ function InstalledRow({
               Versions
             </Button>
           )}
-          {instanceId && item.fileIssue && item.fileIssue !== 'unavailable' && (
+          {instanceId && item.fileIssue && item.fileIssue !== 'unavailable' && item.modDetails && (
             <>
-              {(item.source === 'local' || item.modDetails?.integrity) && (
-                <Button variant="outline" disabled={locked || pending || !!review} onClick={() => repairFile(true)}>
-                  {item.source === 'local' ? 'Choose original JAR' : 'Repair from JAR'}
-                </Button>
-              )}
+              <Button variant="outline" disabled={locked || pending || !!review} onClick={() => repairFile(true)}>
+                {item.source === 'local' ? 'Choose original JAR' : 'Repair from JAR'}
+              </Button>
               {item.source !== 'local' && editable && (
                 <Button variant="outline" disabled={locked || pending || !!review} onClick={() => repairFile(false)}>
                   Repair mod
@@ -587,20 +585,16 @@ function InstalledRow({
       </div>
       {requirements}
       {instanceId && <ModDetails item={item} installed={installed} />}
-      {instanceId &&
-        item.fileIssue &&
-        item.fileIssue !== 'unavailable' &&
-        item.source !== 'local' &&
-        (item.modDetails?.integrity ? (
+      {instanceId && item.fileIssue && item.fileIssue !== 'unavailable' && (
+        !item.modDetails ? (
+          <p className="muted">Mod details are missing. Uninstall and review a fresh installation.</p>
+        ) : item.source !== 'local' && (
           <p className="muted">
             Use the exact original JAR to keep this release and its dependencies. Launcher checks the file before
             replacing it.
           </p>
-        ) : (
-          !editable && (
-            <p className="muted">No digest saved. Connect and open the mod browser to repair this release.</p>
-          )
-        ))}
+        )
+      )}
       {item.fileIssue === 'unavailable' && (
         <p className="muted">Check the mod file’s permissions and remove any file link before repairing.</p>
       )}

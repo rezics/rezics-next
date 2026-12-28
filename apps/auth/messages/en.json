@@ -200,7 +200,6 @@
   "auth_consent_history_first": "Earlier unresolved result",
   "auth_consent_history_latest": "Latest review outcome",
   "auth_consent_history_refused": "The latest approval was refused. This refusal does not resolve any earlier unknown result.",
-  "auth_consent_history_unattributed": "An earlier submission is unresolved. This page cannot identify which account submitted it.",
   "auth_consent_history_unknown": "An earlier approval result is unknown and may have taken effect. Reviewing current permissions does not resolve it.",
   "auth_consent_loading": "Loading permissions…",
   "auth_consent_lookup_limit": "This result can’t tell you whether an earlier approval took effect or which account was used.",

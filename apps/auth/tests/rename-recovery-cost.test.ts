@@ -44,7 +44,7 @@ if (!process.env.RENAME_COST_CHILD) {
       }),
     setResponseHeader() {},
   }));
-  const { createRenameAttempt, nativeRenameSource, RENAME_PROFILE, readRenameContinuation } =
+  const { createRenameAttempt, nativeRenameSource, RENAME_PROFILE, readRenameContinuationState } =
     await import('../src/account-rename');
 
   const originalFetch = globalThis.fetch;
@@ -141,7 +141,7 @@ if (!process.env.RENAME_COST_CHILD) {
     expect(f.calls.splice(0)).toHaveLength(4);
     expect((await nativeRenameSource.run(f.selected)).kind).toBe('unknown');
     expect(f.calls.splice(0)).toHaveLength(3);
-    expect(readRenameContinuation()?.submitted).toBe(true);
+    expect(readRenameContinuationState()).toMatchObject({ kind: 'valid', value: { submitted: true } });
     f.state.acknowledged = true;
     expect((await nativeRenameSource.run(f.selected)).kind).toBe('renamed');
     expect(f.calls.splice(0)).toHaveLength(5);
@@ -177,7 +177,10 @@ if (!process.env.RENAME_COST_CHILD) {
     expect((await nativeRenameSource.run(f.selected)).kind).toBe('unknown');
     expect(f.selected.reference).toBe('expired');
     f.selected.referenceExpiresAt = new Date(Date.now() - 1).toISOString();
-    expect(readRenameContinuation()?.operationKey).toBe(f.selected.operationKey);
+    expect(readRenameContinuationState()).toMatchObject({
+      kind: 'valid',
+      value: { operationKey: f.selected.operationKey },
+    });
     f.calls.length = 0;
     f.state.expired = false;
     f.state.acknowledged = true;

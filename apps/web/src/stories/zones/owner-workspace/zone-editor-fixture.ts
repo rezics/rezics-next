@@ -28,6 +28,7 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
     },
     configuration: {
       labels: structuredClone(staticZoneHomeFake.zone.labels),
+      primaryLanguage: staticZoneHomeFake.zone.primaryLanguage,
       pages: [
         {
           id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
@@ -81,8 +82,7 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
         resource.configuration = structuredClone(body.configuration);
         resource.mounts = [...body.mounts];
         resource.zone.labels = { ...body.configuration.labels };
-        if (body.configuration.primaryLanguage) resource.zone.primaryLanguage = body.configuration.primaryLanguage;
-        else delete resource.zone.primaryLanguage;
+        resource.zone.primaryLanguage = body.configuration.primaryLanguage;
         if (body.configuration.headerMode) resource.zone.headerMode = body.configuration.headerMode;
         else delete resource.zone.headerMode;
         resource.zone.revision = '1';
@@ -206,7 +206,7 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
           resource.configuration = body.configuration;
           resource.mounts = body.mounts;
           resource.zone.labels = body.configuration.labels;
-          if (body.configuration.primaryLanguage) resource.zone.primaryLanguage = body.configuration.primaryLanguage;
+          resource.zone.primaryLanguage = body.configuration.primaryLanguage;
           if (body.configuration.headerMode) resource.zone.headerMode = body.configuration.headerMode;
           else delete resource.zone.headerMode;
 

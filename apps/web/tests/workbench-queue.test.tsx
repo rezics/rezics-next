@@ -54,14 +54,6 @@ function source(overrides: Partial<WorkbenchNativeSource> = {}): WorkbenchNative
   const calls: string[] = [];
   return {
     calls,
-    async realms() {
-      calls.push('realms');
-      return { items: [{ id: 'realm-1', title: 'Writers' }], next: null };
-    },
-    async boards() {
-      calls.push('boards');
-      return { items: [{ id: boardId, title: 'Club' }], next: null };
-    },
     async boardReports(_id, cursor, selection) {
       calls.push(`boardReports:${selection.status}:${cursor ?? ''}`);
       return { reports: [report], next: cursor ? null : 'native-report-cursor' };

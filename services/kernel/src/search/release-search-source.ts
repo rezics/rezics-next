@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import type { KeyRing } from '../tokens/seal.ts';
 import { publicHitFigures, type PublicSearchHit } from './public-figures.ts';
 import { checkHits } from './disclosure/check.ts';
-import type { CurrentRelationRelease } from './character-person.ts';
+import type { CurrentRelationRelease } from './current-filter-plan.ts';
 import {
   readReleaseChildrenPage,
   readReleaseGroupsPage,

@@ -6,8 +6,7 @@ import { withReviewDeadline } from '../../settings/managed-read-deadline';
 import { kernelClient } from '../../kernel/client';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../../moderation/private-reader-origin';
 import { caseId, triageCase, type ModerationTasksPage } from '../../moderation/triage-model';
-import { moderationDirectoryPage } from '../../moderation/workbench-queue/directory';
-import { nativeModerationDirectory } from '../../moderation/workbench-queue/native-directory';
+import { readInitialModerationDirectory } from '../../moderation/workbench-queue/initial-directory';
 import { readWorkbenchPage } from '../../moderation/workbench-queue/read';
 import { workbenchSearch } from '../../moderation/workbench-queue/scope';
 import type { SessionEnv } from '../../session/client';
@@ -37,7 +36,7 @@ async function metrics(
   signal: AbortSignal,
   scope?: string,
 ): Promise<QueueMetrics | null> {
-  const page = moderationDirectoryPage(await nativeModerationDirectory(client, authorization, signal)({ limit: 20 }));
+  const page = await readInitialModerationDirectory(client, authorization, (read) => read(signal));
   if (page.state !== 'ready') return null;
   const scopes = page.items.flatMap(({ scope, viewer, label, parent }) =>
     viewer.open === 'permitted'

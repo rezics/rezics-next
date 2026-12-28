@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   recentBucket,
   recentHistoryKey,
+  writeRecentDocument,
   type RecentEntry,
   type RecentStorage,
   type RecentHistoryOwner,
@@ -52,14 +53,13 @@ export function useRecentSearchSyncAdapter(
     if (owner?.() === false) return;
     const old = previous.current;
     previous.current = expected;
-    if (old?.startsWith('account:') && old !== expected) storage?.setItem(recentHistoryKey(old), '[]');
-    if (session.state === 'signed-out' || session.state === 'signed-in') {
-      // Retire the removed native store without migrating it. Logout also clears account history across documents.
+    if (storage && old?.startsWith('account:') && old !== expected)
+      writeRecentDocument(storage, old, { entries: [], removed: [] });
+    if (session.state === 'signed-out') {
+      // Logout also clears account history across documents.
       try {
         const prefix = recentHistoryKey('account:');
-        for (const key of Object.keys(localStorage))
-          if ((session.state === 'signed-out' && key.startsWith(prefix)) || key.startsWith('rezics:recent:v1:'))
-            localStorage.removeItem(key);
+        for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
       } catch {
         /* Memory-only history has no durable native cache. */
       }

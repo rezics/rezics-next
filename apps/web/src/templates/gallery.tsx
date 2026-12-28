@@ -16,7 +16,7 @@ import { websiteSignInHref } from '../session/return-target';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { PageHeading } from '../shell/page-heading';
-import { PickSubject } from '../threads/subject-boards/picker';
+import { PickSubject } from '../threads/subject-boards/pick-subject';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { galleryHref, languageCode, queryLimit, sharedTemplate, type GalleryAddress } from './address';
 import { listTemplates, readTemplate } from './api';

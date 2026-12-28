@@ -39,6 +39,10 @@ test('Zone create configure and public schemas retain one authored primary name 
   expect(publicShell.Check({ ...shell, primaryLanguage: null, labels: { en: 'Books' } })).toBe(true);
   expect(publicShell.Check({ ...shell, primaryLanguage: null, labels: {} })).toBe(true);
   expect(publicShell.Check({ ...shell, primaryLanguage: null, configuration })).toBe(false);
+  const { primaryLanguage: _language, ...missingLanguage } = shell;
+  expect(publicShell.Check(missingLanguage)).toBe(false);
+  const { labels, pages, scope } = configuration;
+  expect(create.Check({ configuration: { labels, pages, scope }, mounts: [], visibility: 'private' })).toBe(false);
   const withheld = { ...configuration, primaryLanguage: null };
   expect(create.Check({ configuration: withheld, mounts: [], visibility: 'private' })).toBe(false);
   expect(configure.Check({ configuration: withheld, mounts: [] })).toBe(false);

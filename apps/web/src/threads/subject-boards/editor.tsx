@@ -14,14 +14,15 @@ import { PreferredRichTextEditor } from '../../editor/preferred-rich-text-editor
 import type { TemplateLaunch } from '../../templates/insert-launch';
 import { useTemplateMode } from '../../templates/api';
 import { m } from '../../paraglide/messages.js';
-import { readAtlasInput, boardInput, boardNames, mapInput, pastedSubject, readInput, subjectInput } from './model';
+import { readAtlasInput, boardInput, boardNames, mapInput, readInput, subjectInput } from './editor-input';
+import { pastedSubject } from './model';
 import { Preview } from './preview';
 import { PreviewScope, usePreviews, type PreviewUploader } from './preview-scope';
 import { styleChange } from './preview-model';
 import { actionSize, Settings, useBoardUpload } from './settings';
 import { BoardLayout, createBoard } from './layout';
 import { BoardFormats } from './layout-tools';
-import { PickSubject } from './picker';
+import { PickSubject } from './pick-subject';
 import { MapReader } from './map-reader';
 import { MapWorkshop } from './map-workshop';
 import { Workshop, panel } from './workshop';

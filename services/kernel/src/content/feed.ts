@@ -6,8 +6,8 @@ import { feedCapabilities } from './adapters/feed-bind.ts';
 import { feedRoute } from './feed-activity.ts';
 import { readFeedKind, type FeedPage } from './feed-contract.ts';
 import { readFeedFocus } from './feed-discovery.ts';
-import type { FeedReadQuery } from './contract/feed.ts';
 import {
+  type FeedReadQuery,
   FEED_ACCOUNT_BATCH_LIMIT,
   FEED_AUTHOR_KEYS_PER_CANDIDATE,
   FEED_CANDIDATE_LIMIT,

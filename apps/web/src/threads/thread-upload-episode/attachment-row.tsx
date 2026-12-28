@@ -2,7 +2,7 @@ import type { UploadAttachment, UploadAttachmentActions } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import type { AttachmentObservation } from './attachments';
+import type { AttachmentObservation } from '../upload-vocabulary';
 
 function status(observation: AttachmentObservation | undefined, failed: boolean): string {
   if (failed && observation?.stage === 'insertion') return m.thread_attachment_insertion_failed();

@@ -44,12 +44,7 @@ export function CreatorOfferAddressPage({
           <form action={`/${locale}/creator/offers/new`} method="get" className="space-y-4">
             <label className="block space-y-2">
               <span>{m.creator_offer_address_edition()}</span>
-              <Input
-                name="contentEditionId"
-                required
-                pattern={UUID.source.replaceAll('a-f', 'a-fA-F')}
-                autoComplete="off"
-              />
+              <Input name="editionId" required pattern={UUID.source.replaceAll('a-f', 'a-fA-F')} autoComplete="off" />
             </label>
             <Button className="ui-control" variant="outline" type="submit">
               {m.creator_offer_address_open_edition()}

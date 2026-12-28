@@ -6,7 +6,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import release from '../../../../../../packages/definitions/release/rezics.json';
 import { subjectPageMessages } from '../../../features/pages/route-support';
 import { SubjectPage, type SubjectPageData } from '../../../features/pages/subject';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { browserObservation } from '../../../reader/lifetime/index';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { searchLoaderDeps } from '../../../search/search-params';
@@ -76,7 +77,7 @@ function SwitchAccount() {
   function switchAccount() {
     const subject = 'second-member';
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject, csrfToken: null });
-    const current = viewerExposureLifetime(client).getSnapshot();
+    const current = browserObservation(client).getSnapshot();
     if (current.state !== 'signed-in' || current.observation.subject !== subject) throw new Error('Missing session');
     client.setQueryData(viewerExposureQuery(current.observation).queryKey, { subject, admitted: [] });
   }

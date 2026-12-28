@@ -176,12 +176,17 @@ Include nested statements, rows, buffers, wire bytes and background work in [per
 
 ## Erasure cursors
 
-The Auth baseline initializes `auth_erasure_cursor_cutover` with writer version 2, phase
-`done` and a completion timestamp. Native writers and erasure drains require that marker.
-Workers refuse account-ID page boundaries. Client coverage resumes from the user
-ordinal and reduction resumes from the consent ordinal. Deleting a user
-removes its ordinal binding. Consent keeps its own ordinal until the delayed drain
-removes the consent row.
+The [Auth baseline](db/migrations/) assigns an immutable ordinal when a user or
+consent is inserted. Client coverage resumes from the user ordinal. Client
+reduction resumes from the consent ordinal. Deleting a user removes its ordinal
+binding. Consent keeps its own ordinal until the delayed drain removes that row.
+
+The [reduction worker](src/account-workflows.ts) accepts an empty first boundary
+or a canonical decimal ordinal. A replay returns the unacknowledged portion of
+the original page. The next page and final completion require matching delivery
+and acknowledgement counts. The [workflow](src/workflows.ts) resumes the recorded
+child or retries its failed step. Only the ready consent transition for that
+client, operation, scopes and first-party status can close the terminal page.
 
 ## Workflow ID reuse audit
 

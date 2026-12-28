@@ -25,9 +25,9 @@ export function PurchaseAmountRow({
 /** Only known recorded units have a short form. Keep the exact amounts in the receipt evidence. */
 export function ReceiptAmounts({ order, locale }: { order: OrderPageData; locale: string }) {
   const money = order.money;
-  const charge = order.settlement === 'paid' ? money?.recordedCharge : null;
-  const presentment = order.settlement === 'paid' ? money?.recordedPresentment : null;
-  const priceLabel = money?.taxBehavior === 'exclusive' ? m.order_recorded_price_exclusive() : m.order_recorded_price();
+  const charge = order.settlement === 'paid' ? money.recordedCharge : null;
+  const presentment = order.settlement === 'paid' ? money.recordedPresentment : null;
+  const priceLabel = money.taxBehavior === 'exclusive' ? m.order_recorded_price_exclusive() : m.order_recorded_price();
   const references: { label: string; value: string }[] = [];
   function amount(
     label: string,
@@ -42,13 +42,13 @@ export function ReceiptAmounts({ order, locale }: { order: OrderPageData; locale
     if (evidence && evidence !== summary) references.push({ label, value: evidence + suffix });
     return summary && summary + suffix;
   }
-  const price = money && amount(priceLabel, money, money.unitAmountMinor);
+  const price = amount(priceLabel, money, money.unitAmountMinor);
   const tax =
     order.settlement !== 'paid'
       ? null
       : charge?.amountTaxMinor != null
         ? amount(m.order_recorded_tax(), charge, charge.amountTaxMinor)
-        : money?.amountTaxMinor != null
+        : money.amountTaxMinor != null
           ? amount(m.order_recorded_tax(), money, money.amountTaxMinor)
           : null;
   const total = charge && amount(m.order_paid_total(), charge, charge.amountTotalMinor);
@@ -66,7 +66,7 @@ export function ReceiptAmounts({ order, locale }: { order: OrderPageData; locale
         <dl className="min-w-0 divide-y divide-border text-sm">
           <PurchaseAmountRow
             label={m.order_currency()}
-            value={money?.currency?.toUpperCase() || m.order_currency_unavailable()}
+            value={money.currency?.toUpperCase() || m.order_currency_unavailable()}
           />
           <PurchaseAmountRow label={priceLabel} value={price || m.statements_amount_unavailable()} />
           {order.settlement === 'paid' && (
@@ -94,7 +94,7 @@ export function ReceiptAmounts({ order, locale }: { order: OrderPageData; locale
             </dd>
           </div>
           {order.settlement === 'paid' && order.benefit && <BenefitReference benefit={order.benefit} />}
-          {money?.taxCode ? (
+          {money.taxCode ? (
             <div>
               <dt className="text-muted-foreground">{m.order_tax_code()}</dt>
               <dd className="mt-1 select-all font-mono">{money.taxCode}</dd>

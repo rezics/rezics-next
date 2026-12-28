@@ -3,21 +3,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import type { PortableWriting, WritingPreview, WritingRepairs } from './portable-writing';
-
-export const writingActionClass = 'ui-control leading-snug';
-
-export function WritingRepairNotice({ repairs }: { repairs: WritingRepairs }) {
-  if (!repairs.attachments && !repairs.components && !repairs.links && !repairs.mentions) return null;
-  return (
-    <div role="status" className="space-y-2 text-sm">
-      {repairs.attachments > 0 ? <p>{m.thread_portable_attachments({ count: repairs.attachments })}</p> : null}
-      {repairs.components > 0 ? <p>{m.thread_portable_components({ count: repairs.components })}</p> : null}
-      {repairs.mentions ? <p>{m.thread_portable_mentions({ count: repairs.mentions })}</p> : null}
-      {repairs.links > 0 ? <p>{m.thread_portable_links({ count: repairs.links })}</p> : null}
-    </div>
-  );
-}
+import type { PortableWriting, WritingPreview } from './portable-writing';
+import { WritingRepairNotice, writingActionClass } from './portable-writing-feedback';
 
 /** Only the admitted projection is rendered. No metadata resolver, external image or private context. */
 export function PortableWritingPreview({

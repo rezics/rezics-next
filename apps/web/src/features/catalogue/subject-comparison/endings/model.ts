@@ -94,7 +94,7 @@ const candidate = v.pipe(
     id,
     active: index,
     editions: v.pipe(v.array(edition), v.maxLength(limits.editions)),
-    position: v.optional(index),
+    position: index,
   }),
   v.check(
     ({ active, editions }) =>
@@ -113,6 +113,12 @@ const shelf = v.strictObject({
 export type Candidate = v.InferOutput<typeof candidate>;
 export type Edition = v.InferOutput<typeof edition>;
 export type Shelf = v.InferOutput<typeof shelf>;
+
+// Give a title its position when it joins the draft. Removing a sibling never renumbers it.
+export function newCandidate(id: string, titles: readonly Candidate[]): Candidate {
+  const position = Math.max(-1, ...titles.map((title) => title.position)) + 1;
+  return { id, active: 0, editions: [], position };
+}
 
 export function newShelf(): Shelf {
   return {
@@ -156,15 +162,7 @@ export function newEdition(guide: Guide): Edition {
 
 export function readShelf(raw: string) {
   if (raw.length > limits.shelf) throw new Error('Oversized shortlist');
-  const value = v.parse(shelf, JSON.parse(raw));
-  // An insertion position survives deleting a different title. Concurrent additions tie by Subject ID.
-  let last = -1;
-  for (const row of value.titles) {
-    row.position ??= last + 1;
-    if (!Number.isSafeInteger(row.position)) throw new Error('Invalid title position');
-    last = row.position;
-  }
-  return value;
+  return v.parse(shelf, JSON.parse(raw));
 }
 
 export function readGuide(raw: string): Portable {

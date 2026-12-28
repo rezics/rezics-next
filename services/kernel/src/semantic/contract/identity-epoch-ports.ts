@@ -61,6 +61,9 @@ export type IdentityStepReceiptLocator = Readonly<{
   native: Readonly<{ partition: number; epoch: number; position: string; transactionId: string }>;
 }>;
 
+/** The writer retains this statement selection to check against the current release before dispatch. */
+export type CanonicalStatementInput = Readonly<{ keys: number; digest: string; release: string }>;
+
 /** A committed Search directory step can ask the coordinator to run its writer owner. */
 export const SEARCH_IDENTITY_WRITER_REQUEST = 'prepare-search-writer';
 

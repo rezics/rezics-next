@@ -78,7 +78,8 @@ const { changePersonalLibraryEntry } = await import('../src/library/shelf/entrie
 const { libraryContinueQuery } = await import('../src/library/continue/continue-read');
 const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 
 const host = document.createElement('main');
 document.body.append(host);
@@ -597,7 +598,7 @@ test('book shelf safe sign-in, native page bound, rendered entry command acknowl
   const csrf = newCsrfToken();
   client.setQueryData(['session'], { ...viewer('A'), csrfToken: csrf });
   client.setQueryData(['exposure', 'anonymous'], []);
-  const viewerLifetime = viewerExposureLifetime(client);
+  const viewerLifetime = browserObservation(client);
   const releaseViewer = viewerLifetime.subscribe(() => {});
   const observation = viewerLifetime.getSnapshot();
   if (observation.state !== 'signed-in') throw new Error('The fixture viewer was not enrolled');

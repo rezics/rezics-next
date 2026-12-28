@@ -9,7 +9,7 @@ import {
   nativeRoleDeploymentComplete,
   reconcileNativeRoleCoveragePage,
 } from '../src/erasure-coverage.ts';
-import { nativePhaseExtensions } from '../src/erasure-role-upgrade.ts';
+import { NATIVE_CREATION_PHASE, NATIVE_PHASE_END, nativePhases } from '../src/erasure-phases.ts';
 import { NATIVE_REQUEST_PARTY_PRODUCER } from '../src/workflow-request-parties.ts';
 
 test('fresh native coverage binds the exact delivered creation and request producers under the writer cut', async () => {
@@ -20,13 +20,11 @@ test('fresh native coverage binds the exact delivered creation and request produ
     await installNativeRoleCoverage(pool);
     expect(await nativeRoleDeploymentComplete(pool)).toBe(true);
     expect(await reconcileNativeRoleCoveragePage(pool)).toBe(0);
-    expect(nativePhaseExtensions).toEqual([
+    expect(nativePhases.slice(NATIVE_CREATION_PHASE, NATIVE_PHASE_END)).toEqual([
       ...NATIVE_CREATION_PARTY_PRODUCERS[0].accountPhases,
       ...NATIVE_CREATION_PARTY_PRODUCERS[1].accountPhases,
       ...NATIVE_REQUEST_PARTY_PRODUCER.accountPhases,
     ]);
-    expect(nativePhaseExtensions).toHaveLength(14);
-    expect(nativePhaseExtensions.filter((phase) => phase.kind === 'unavailable')).toEqual([]);
     expect(await nativeRoleCoverageComplete(pool)).toBe(true);
     await installNativeRoleCoverage(pool);
     expect(await nativeRoleCoverageComplete(pool)).toBe(true);

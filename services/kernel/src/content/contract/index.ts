@@ -1,3 +1,4 @@
+export type { DocumentImagePresentation } from './document-media.ts';
 export type {
   ContentAccountActor,
   ContentActor,
@@ -44,6 +45,8 @@ export {
   CONTENT_WORK_EPOCH_MAX,
   CONTENT_WORK_EVENT_INDEX_MAX,
   CONTENT_WORK_POSITION_MAX,
+  ENABLED_CONTENT_VOTES,
+  isEnabledContentVote,
 } from './bounds.ts';
 export type {
   AdmitDocumentReadInput,

@@ -7,7 +7,8 @@ import { GeographyLink } from '../geo/controls';
 import { GeoReview } from '../features/geography/review';
 import { geoReviewSearch, type GeoReviewSearch } from '../features/geography/review-model';
 import { createGeoReviewPort } from '../features/geography/review-transport';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { requireSignedIn } from '../session/guard';
@@ -44,7 +45,7 @@ function GeoReviewRoute() {
     [isCurrent, navigate],
   );
   const checkAccess = useCallback(() => {
-    const snapshot = viewerExposureLifetime(client).getSnapshot();
+    const snapshot = browserObservation(client).getSnapshot();
     if (snapshot.state === 'signed-in')
       void client.invalidateQueries({ queryKey: viewerExposureQuery(snapshot.observation).queryKey, exact: true });
   }, [client]);
@@ -79,7 +80,7 @@ function GeoReviewRoute() {
                 : m.access_loading()}
           </p>
           {(admission.state === 'denied' || admission.state === 'unavailable') &&
-            viewerExposureLifetime(client).getSnapshot().state === 'signed-in' && (
+            browserObservation(client).getSnapshot().state === 'signed-in' && (
               <Button className="ui-control" type="button" variant="outline" onClick={checkAccess}>
                 {m.geography_check_access()}
               </Button>

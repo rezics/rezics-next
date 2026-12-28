@@ -1,4 +1,5 @@
-import type { ViewerExposure, ViewerObservation } from '../kernel/viewer-exposure';
+import type { ViewerExposure } from '../kernel/viewer-exposure';
+import type { BrowserReader } from '../reader/lifetime/index';
 import type { KnowledgeNavigationFrontier } from './navigation-model';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import type { KnowledgeNavigationFocusReturn, KnowledgeNavigationFocus } from './navigation-focus';
@@ -138,7 +139,7 @@ export class KnowledgeNavigationReturn {
 
 /** Bind the owner outline and editor to their Knowledge permissions across cache refreshes. */
 export function knowledgeOwnerExposureRevision(
-  observation: ViewerObservation,
+  observation: BrowserReader,
   query: { status: 'pending' | 'success' | 'error'; data: ViewerExposure | undefined } | undefined,
 ) {
   const proof = query?.data;

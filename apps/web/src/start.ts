@@ -8,6 +8,7 @@ import {
   carriesSession,
   csrfTokenFromRequest,
   csrfTokenMatches,
+  isActiveSession,
   isAllowedSiteOrigin,
   isUnsafeRequest,
 } from './session/csrf.ts';
@@ -33,9 +34,7 @@ const validatesSessionToken = createServerOnlyFn(async (request: Request) => {
   try {
     const name = sessionStoreName(request, id, sessionEnv);
     const result = await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(name)).signedIn();
-    const signedIn = typeof result === 'boolean' ? result : result.signedIn;
-    const token = typeof result === 'boolean' ? undefined : (result.csrfToken ?? undefined);
-    return signedIn && csrfTokenMatches(token, supplied);
+    return isActiveSession(result) && csrfTokenMatches(result.csrfToken, supplied);
   } catch {
     return false;
   }

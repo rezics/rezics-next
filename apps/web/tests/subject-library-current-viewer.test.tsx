@@ -81,10 +81,11 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = a
 const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
 const { SubjectLibraryLeaf } = await import('../src/features/pages/subject-library-leaf');
 const queries = await import('../src/features/pages/subject-queries');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 let stopExposure: () => void;
 function admit(groups: readonly string[]) {
-  const current = viewerExposureLifetime(client).getSnapshot();
+  const current = browserObservation(client).getSnapshot();
   if (current.state !== 'signed-in') throw new Error('Missing Subject viewer');
   client.setQueryData(viewerExposureQuery(current.observation).queryKey, {
     subject: current.observation.subject,
@@ -285,7 +286,7 @@ beforeEach(async () => {
   leaf = false;
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], viewer());
-  stopExposure = viewerExposureLifetime(client).subscribe(() => {});
+  stopExposure = browserObservation(client).subscribe(() => {});
   admit(admitted);
   client.setQueryData(['exposure', 'anonymous'], ['collections', 'personal_library']);
   notifyManager.setScheduler((callback) => callback());

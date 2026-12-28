@@ -1,3 +1,4 @@
+import { preparedFixture } from './fixtures/minecraft-installation.ts';
 import { afterEach, expect, test } from 'bun:test';
 import { fixtureDirectories } from './fixtures/directories.ts';
 import { Buffer } from 'node:buffer';
@@ -127,7 +128,7 @@ async function setup() {
   if (sourceRecord.kind !== 'minecraft') throw new Error('Expected a Minecraft fixture');
   await instances.write({
     ...sourceRecord,
-    installation: { versionId: 'source-fixture', javaMajor: 21 },
+    installation: preparedFixture('source-fixture'),
     minecraft: {
       ...sourceRecord.minecraft,
       prepared: true,

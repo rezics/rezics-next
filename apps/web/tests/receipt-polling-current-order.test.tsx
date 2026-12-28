@@ -69,9 +69,10 @@ async function mount(initial = receipt(), checkout?: 'canceled' | 'success') {
     history: createMemoryHistory({ initialEntries: [window.location.pathname] }),
   });
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const release = lifetime.subscribe(() => {});
   let previousViewer: typeof viewer | undefined;
   let previousAdmission: boolean | undefined;

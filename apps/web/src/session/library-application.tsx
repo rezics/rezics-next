@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { browserObservation } from '../reader/lifetime/index';
-import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../kernel/viewer-exposure';
 import { exposureQuery } from './query';
 import { sessionQuery, useSession } from './index';
 import type { RecoveryObserver, RecoveryObservation } from '../library/application';
@@ -46,7 +46,7 @@ function recoveryObservation(client: QueryClient | undefined): RecoveryObserver 
   const read = () => {
     const session = client?.getQueryState(sessionQuery.queryKey);
     const exposure = client?.getQueryState(exposureQuery.queryKey);
-    const viewer = client && viewerExposureLifetime(client).getSnapshot();
+    const viewer = client && browserObservation(client).getSnapshot();
     const scopedKey = viewerExposureQuery(viewer?.state === 'signed-in' ? viewer.observation : undefined).queryKey;
     const scoped = client?.getQueryState(scopedKey);
     const initializing = [exposure, scoped].some(
@@ -93,7 +93,7 @@ function recoveryObservation(client: QueryClient | undefined): RecoveryObserver 
         notify();
       };
       const stopCache = browserObservation(client).subscribeCache(changed);
-      const stopViewer = viewerExposureLifetime(client).subscribe(changed);
+      const stopViewer = browserObservation(client).subscribe(changed);
       return () => {
         stopCache();
         stopViewer();

@@ -155,14 +155,14 @@ settings after CLI changes and preserves a draft for review if the saved setting
 
 [Overlay](../apps/overlay) owns Windows window selection, hotkey, focus, bounds and input. There is one active
 Launcher game session. The [shared contract](../packages/launcher-contract) sends its current snapshot as a
-versioned bounded JSON line over Launcher-owned pipes. The matching sidecar accepts 32 KiB of session data,
-and actions and status replies remain limited to 16 KiB. Only the Launcher resolves REZICS destination IDs to
+versioned bounded JSON line over Launcher-owned pipes. Launcher requires the registered shortcut and 32 KiB
+session limit in the sidecar's `ready` frame. Actions and status replies remain limited to 16 KiB. Only the Launcher resolves REZICS destination IDs to
 URLs. Closing the Launcher window leaves the tray and session active. The active game panel lets the player
 choose `Ctrl+Shift+Space`, `Ctrl+Shift+F9` or `Ctrl+Shift+F10`. Launcher saves the choice locally and replaces the
 Overlay process for the current game. Extensions and the Host CLI also expose the shortcut and the option to
 start Overlay with games before a session begins. Disabling Overlay releases its sidecar and shortcut while
 the game continues. Enabling it during play attaches to the current session. The profile keeps both choices
-across restarts. Existing profiles start Overlay unless the player disables it.
+across restarts. New profiles start Overlay by default. Unreadable settings keep it off until the player enables it.
 When registration fails, the panel names the attempted shortcut and offers
 another choice or a retry. Overlay confirms the registered shortcut and game attachment before reporting ready.
 A failed attachment or WebView2 initialization also offers a manual retry while the game continues.

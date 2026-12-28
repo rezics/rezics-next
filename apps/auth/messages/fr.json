@@ -200,7 +200,6 @@
   "auth_consent_history_first": "Résultat antérieur non résolu",
   "auth_consent_history_latest": "Résultat du dernier examen",
   "auth_consent_history_refused": "La dernière approbation a été refusée. Ce refus ne résout aucun résultat antérieur inconnu.",
-  "auth_consent_history_unattributed": "Un envoi antérieur reste non résolu. Cette page ne peut pas identifier le compte qui l’a envoyé.",
   "auth_consent_history_unknown": "Le résultat d’une approbation précédente est inconnu et peut avoir pris effet. Consulter les autorisations actuelles ne le résout pas.",
   "auth_consent_loading": "Chargement des autorisations…",
   "auth_consent_lookup_limit": "Ce résultat ne permet pas de savoir si une approbation précédente a pris effet ni quel compte a été utilisé.",

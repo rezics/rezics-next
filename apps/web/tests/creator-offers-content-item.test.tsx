@@ -45,8 +45,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     id: '019a2100-0000-7000-8000-220000000099',
     title: 'Another captured offer',
   };
-  const historical = { ...delistedCreatorOfferFixture, title: first.title };
-  delete historical.moneyUnit;
+  const historical = { ...delistedCreatorOfferFixture, title: first.title, moneyUnit: null };
   const data: CreatorOffersPageData = {
     page: { kind: 'ready', offers: [first, second, historical], next: null },
     schema: configuredPriceExample,

@@ -74,11 +74,11 @@ async function fixture() {
 test('sparse Next, failed Previous and retry preserve the admitted page and exact cursor', async () => {
   const f = await fixture();
   try {
-    await f.controller.loadVersions();
+    await f.controller.navigateVersions('first');
     f.respond({ items: [], nextCursor: 'opaque:2?+/=' });
-    await f.controller.loadVersions(true);
+    await f.controller.navigateVersions('next');
     f.respond({ items: [], nextCursor: 'opaque:3?+/=' });
-    await f.controller.loadVersions(true);
+    await f.controller.navigateVersions('next');
     const admitted = f.controller.snapshot();
     expect(admitted.versionNavigation).toEqual({
       admitted: true,
@@ -103,7 +103,7 @@ test('sparse Next, failed Previous and retry preserve the admitted page and exac
     await f.controller.navigateVersions('retry');
     expect(f.controller.snapshot().versionNavigation.predecessors).toEqual([null]);
     // Empty pages do not prevent following their native continuation.
-    await f.controller.loadVersions(true);
+    await f.controller.navigateVersions('next');
     expect(f.port.versions).toHaveBeenLastCalledWith(
       { projectId: 'project', postId: 'post', cursor: 'opaque:2?+/=' },
       expect.any(AbortSignal),
@@ -117,10 +117,10 @@ test('sparse Next, failed Previous and retry preserve the admitted page and exac
 test('only eight predecessor cursors are retained; Previous rereads and explicit First restarts', async () => {
   const f = await fixture();
   try {
-    await f.controller.loadVersions();
+    await f.controller.navigateVersions('first');
     for (let index = 1; index <= 11; index++) {
       f.respond({ items: [], nextCursor: `page:${index + 1}` });
-      await f.controller.loadVersions(true);
+      await f.controller.navigateVersions('next');
     }
     expect(f.controller.snapshot().versionNavigation.predecessors).toHaveLength(8);
     for (let index = 0; index < 8; index++) await f.controller.navigateVersions('previous');
@@ -148,7 +148,7 @@ test('a failed first address remains retryable; document and visit replacement r
   const f = await fixture();
   try {
     f.fail(true);
-    await f.controller.loadVersions();
+    await f.controller.navigateVersions('first');
     expect(f.controller.snapshot().versionNavigation).toEqual({
       admitted: false,
       cursor: null,
@@ -157,13 +157,13 @@ test('a failed first address remains retryable; document and visit replacement r
     });
     f.fail(false);
     await f.controller.navigateVersions('retry');
-    await f.controller.loadVersions(true);
+    await f.controller.navigateVersions('next');
     await f.controller.inspectVersion(f.revision.exact);
     await f.controller.open('post');
     expect(f.controller.snapshot().historical).toBeNull();
     expect(f.controller.snapshot().versions).toBeNull();
     expect(f.controller.snapshot().versionNavigation.predecessors).toEqual([]);
-    await f.controller.loadVersions();
+    await f.controller.navigateVersions('first');
     f.retire();
     expect(await f.controller.navigateVersions('next')).toBe(false);
   } finally {

@@ -9,8 +9,8 @@ import { mediaParentSnapshot } from './media-parent.ts';
 import type { MediaDependencies } from './media.ts';
 import read from './media-presentation.sql';
 
-import type { DocumentImagePresentation } from './contract/document-media.ts';
-export type { DocumentImagePresentation } from './contract/document-media.ts';
+import type { DocumentImagePresentation } from './contract/index.ts';
+export type { DocumentImagePresentation } from './contract/index.ts';
 
 export type DocumentMediaPage = Readonly<{ images: readonly DocumentImagePresentation[] }>;
 

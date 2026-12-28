@@ -9,7 +9,7 @@ import {
   useHistoryCurrentOrigin,
   type HistoryOrigin,
 } from './activity/history-current-origin';
-import { readCurrentFollowState, readFollowState, setFollow } from './follow-actions';
+import { readCurrentFollowState, setFollow } from './follow-actions';
 import { FollowSignIn } from './follow-sign-in';
 import { FollowControl, type FollowControlProps } from './follow-control';
 import type { FollowState } from './follow-records';
@@ -25,37 +25,37 @@ type FollowLifetime = {
   epoch?: number | undefined;
 };
 
-/** The two-argument compatibility query remains a pure state read. Production supplies current admission. */
-export const followStateQuery = (subject: string | null, targetId: string, lifetime?: FollowLifetime) =>
+// This prefix groups the same edge across mounted views. Reads also require their specific lifetime.
+export const followStateKey = (subject: string | null, targetId: string) =>
+  ['follow-state', subject, targetId] as const;
+const followStateQuery = (subject: string | null, targetId: string, lifetime: FollowLifetime) =>
   queryOptions({
     ...personalRead,
-    queryKey: ['follow-state', subject, targetId, ...(lifetime ? [lifetime.key] : [])],
+    queryKey: [...followStateKey(subject, targetId), lifetime.key],
     queryFn: async ({ signal }): Promise<FollowState> => {
       signal.throwIfAborted();
-      if (lifetime) {
-        assertHistoryCurrent(() => !!subject && lifetime.isCurrent(), signal);
-        lifetime.accepted = false;
-        let page;
-        try {
-          page = await readCurrentFollowState({ data: { targetId } });
-          assertHistoryCurrent(lifetime.isCurrent, signal);
-        } catch (error) {
-          assertHistoryCurrent(lifetime.isCurrent, signal);
-          throw error;
-        }
-        lifetime.mismatch = page.subject !== subject || page.targetId !== targetId;
-        if (lifetime.mismatch)
-          return page.subject === null && page.edge.state !== 'ready' ? page.edge : { state: 'unavailable' };
-        lifetime.accepted = true;
-        lifetime.data = page.edge;
-        return page.edge;
+      assertHistoryCurrent(() => !!subject && lifetime.isCurrent(), signal);
+      lifetime.accepted = false;
+      let page;
+      try {
+        page = await readCurrentFollowState({ data: { targetId } });
+        assertHistoryCurrent(lifetime.isCurrent, signal);
+      } catch (error) {
+        assertHistoryCurrent(lifetime.isCurrent, signal);
+        throw error;
       }
-      const state = await readFollowState({ data: { targetId } });
-      signal.throwIfAborted();
-      return state;
+      lifetime.mismatch = page.subject !== subject || page.targetId !== targetId;
+      if (lifetime.mismatch)
+        return page.subject === null && page.edge.state !== 'ready' ? page.edge : { state: 'unavailable' };
+      lifetime.accepted = true;
+      lifetime.data = page.edge;
+      return page.edge;
     },
     // Admission checks compare the exact response object, including an unchanged edge on review.
-    ...(lifetime ? { gcTime: 0, staleTime: Infinity, structuralSharing: false, refetchOnMount: false as const } : {}),
+    gcTime: 0,
+    staleTime: Infinity,
+    structuralSharing: false,
+    refetchOnMount: false,
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -254,7 +254,7 @@ export function FollowTargetControl({
           // The command itself supplies the own-edge result when GET failed. A
           // replacement read or revoked read admission still cannot inherit it.
           const reconcile = following !== undefined || (readLifetime.isCurrent() && !readLifetime.mismatch);
-          if (readLifetime?.isCurrent()) {
+          if (readLifetime.isCurrent()) {
             void queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
             if (!isCurrent(input.following)) return false;
             const data = queryClient.setQueryData<FollowState>(options.queryKey, (): FollowState =>
@@ -269,10 +269,10 @@ export function FollowTargetControl({
           if (reconcile && isCurrent(input.following)) {
             // Each mounted reader keeps its own authority. Refresh the other placements for this same edge.
             void queryClient.invalidateQueries({
-              queryKey: followStateQuery(viewer, targetId).queryKey,
+              queryKey: followStateKey(viewer, targetId),
               predicate: (query) => query.queryKey.length === 4 && query.queryKey[3] !== readLifetime.key,
             });
-            queryClient.setQueryData<FollowState>(followStateQuery(viewer, targetId).queryKey, (): FollowState => ({
+            queryClient.setQueryData<FollowState>(followStateKey(viewer, targetId), (): FollowState => ({
               state: 'ready',
               following: next,
             }));

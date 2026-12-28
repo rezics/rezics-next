@@ -1,7 +1,7 @@
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { PROFILE_FORMAT, type CompositionDocument, type ZoneStarter } from '@rezics/composition';
+import { PROFILE_FORMAT, type CompositionDocument, type ZoneConfiguration } from '@rezics/composition';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import bookStarter from '../../../../packages/definitions/presentation/book/zone.json';
 import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
@@ -21,8 +21,11 @@ export const page = (text: string, appearance = {}): CompositionDocument => ({
   root: { props: { appearance } },
   content: [{ type: 'Text', props: { id: 'copy', text } }],
 });
-export const starter = (): ZoneStarter => structuredClone(bookStarter) as ZoneStarter;
-export const createBody = () => ({ configuration: starter(), mounts: [] as string[], visibility: 'private' });
+export const createBody = (): { configuration: ZoneConfiguration; mounts: string[]; visibility: string } => ({
+  configuration: { ...structuredClone(bookStarter), primaryLanguage: 'en' },
+  mounts: [],
+  visibility: 'private',
+});
 export const problem = ({ request_id: _request, ...body }: Record<string, any>) => body;
 
 /** Uses the shared migrated database and real Access. It never inserts Zone state or grants anonymous rights. */

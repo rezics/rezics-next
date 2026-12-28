@@ -53,7 +53,7 @@ import type {
   PublicFilterSourceFactory,
 } from './public-filter-source-contract.ts';
 import type { PublicFilterAccessBindingPort } from './source-binding-port.ts';
-import type { SubjectSnapshot } from '../search/source.ts';
+import type { SubjectSnapshot } from '../search/index.ts';
 import { readBookFilterTermsOnIdentitySnapshot } from './search-candidate-page.ts';
 import readIdentityFloors from './public-filter-identity-floors.sql';
 import readInstalledIdentityFloors from './public-filter-installed-identity-floors.sql';

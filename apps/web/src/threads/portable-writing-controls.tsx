@@ -4,8 +4,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
-import { PortableWriting, portableWritingLimits, type PortableErrorCode, type WritingSource } from './portable-writing';
-import { PortableWritingPreview, WritingRepairNotice, writingActionClass } from './portable-writing-preview';
+import { PortableWriting, portableWritingLimits, type WritingSource } from './portable-writing';
+import { PortableWritingPreview } from './portable-writing-preview';
+import { portableErrorText, WritingRepairNotice, writingActionClass } from './portable-writing-feedback';
 
 /** Bind to the existing composer visit, never another storage or editor snapshot owner. */
 export function usePortableWriting(source: WritingSource, admitted: boolean) {
@@ -44,37 +45,6 @@ export function usePortableWriting(source: WritingSource, admitted: boolean) {
     return () => local.retire();
   }, [source.signal, admitted]);
   return transfer;
-}
-
-export function portableErrorText(code: PortableErrorCode): string {
-  switch (code) {
-    case 'type':
-      return m.thread_portable_error_type();
-    case 'size':
-      return m.thread_portable_error_size({ bytes: portableWritingLimits.fileBytes });
-    case 'read':
-      return m.thread_portable_error_read();
-    case 'json':
-      return m.thread_portable_error_json();
-    case 'document':
-      return m.thread_portable_error_document();
-    case 'depth':
-      return m.thread_portable_error_depth({ depth: portableWritingLimits.depth });
-    case 'expanded':
-      return m.thread_portable_error_expanded({ bytes: portableWritingLimits.snapshotBytes });
-    case 'changed':
-      return m.thread_portable_error_changed();
-    case 'busy':
-      return m.thread_portable_error_busy();
-    case 'pending':
-      return m.thread_portable_error_pending();
-    case 'recovery':
-      return m.thread_portable_error_recovery();
-    case 'download':
-      return m.thread_portable_error_download();
-    case 'copy':
-      return m.thread_portable_error_copy();
-  }
 }
 
 /** Redact synchronously on account/route retirement, including before React can commit a replacement. */

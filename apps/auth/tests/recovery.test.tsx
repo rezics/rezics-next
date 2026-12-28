@@ -80,11 +80,7 @@ async function open(fragment = '', holdAdvice = false) {
     async advice(status = 200, limits = { minPasswordLength: 8, maxPasswordLength: 128 }) {
       const read = reads.at(-1)!;
       await flush(() =>
-        read.resolve(
-          status === 200
-            ? Response.json(recoveryPage(read.stage, limits))
-            : new Response('', { status }),
-        ),
+        read.resolve(status === 200 ? Response.json(recoveryPage(read.stage, limits)) : new Response('', { status })),
       );
     },
     async submit(value: string) {
@@ -101,7 +97,7 @@ async function open(fragment = '', holdAdvice = false) {
     },
     async respond(status = 200) {
       await flush(() =>
-        release(Response.json(status === 200 ? { success: true } : { code: 'invalid_recovery' }, { status })),
+        release(Response.json(status === 200 ? { success: true } : { error: 'authentication_denied' }, { status })),
       );
     },
     async close() {

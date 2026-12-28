@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { UI_LOCALES, type ZoneStarter } from '@rezics/composition';
+import { UI_LOCALES, type ZoneConfiguration } from '@rezics/composition';
 import { Compile } from 'typebox/compile';
 import { problemSchema } from '../../src/http/problem.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -69,7 +69,7 @@ async function resolved(id: string, who: Persona, request: ZonePageRequest, curs
   return complete(answer); // Readiness and missing routes never count as a successful journey.
 }
 
-async function configure(id: string, revision: string, configuration: ZoneStarter, mounts: string[]) {
+async function configure(id: string, revision: string, configuration: ZoneConfiguration, mounts: string[]) {
   const answer = await f.call(
     'owner',
     'PUT',
@@ -157,6 +157,7 @@ test('published routed Zone serves a common page and a currently eligible direct
     revision,
     visibility: 'public',
     labels: configured.labels,
+    primaryLanguage: configured.primaryLanguage,
     appearance: { density: 'compact' },
     navigation: configured.pages.map(({ route }) => ({ route })),
   });

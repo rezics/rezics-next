@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { HOSTED_DEPTH_LIMIT, type OrderedHostedPlacement } from '../../src/content/hosted-chapters-model.ts';
+import { HOSTED_DEPTH_LIMIT } from '../../src/content/contract/hosted-chapters-limits.ts';
+import { type OrderedHostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import { collectHostedPartPath } from '../../src/content/hosted-part-path.ts';
 
 function part(occurrenceId: string, parentId: string | null): OrderedHostedPlacement {

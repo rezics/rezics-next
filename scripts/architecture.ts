@@ -6,10 +6,13 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Node, Program } from 'oxc-parser';
 
-const oxcParser = createRequire(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'))(
-  'oxc-parser',
-) as typeof import('oxc-parser');
-const { parseSync, visitorKeys } = oxcParser;
+// Closeout reads imports with Bun. Only the full initializer audit needs the native parser.
+let parser: typeof import('oxc-parser') | undefined;
+function syntaxParser() {
+  return (parser ??= createRequire(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'))(
+    'oxc-parser',
+  ) as typeof import('oxc-parser'));
+}
 
 export type ModuleKind = 'contract' | 'core' | 'application' | 'adapter' | 'composition root' | 'UI/transport library';
 
@@ -148,7 +151,7 @@ const NODE_BUILTINS = new Set([
 const pathMappingsCache = new Map<string, { baseUrl: string; paths: Record<string, string[]> }>();
 const transpilerCache = new Map<string, Bun.Transpiler>();
 const jsonCache = new Map<string, Record<string, unknown> | undefined>();
-const fileOverrides = new Map<string, string | null>();
+let snapshotReader: ((absolute: string) => string | null) | undefined;
 
 function slash(path: string): string {
   return path.split(sep).join('/');
@@ -164,12 +167,24 @@ function canonical(value: unknown): string {
 
 function readText(path: string): string {
   const absolute = resolve(path);
-  if (fileOverrides.has(absolute)) {
-    const value = fileOverrides.get(absolute);
-    if (value === null) throw new Error(`File is absent from the captured architecture base: ${absolute}`);
-    return value!;
+  if (!snapshotReader) return readFileSync(absolute, 'utf8');
+  const value = snapshotReader(absolute);
+  if (value === null) throw new Error(`Missing architecture input in Git snapshot: ${absolute}`);
+  return value;
+}
+
+function withSnapshot<T>(reader: (absolute: string) => string | null, inspect: () => T): T {
+  const previous = snapshotReader;
+  snapshotReader = reader;
+  pathMappingsCache.clear();
+  jsonCache.clear();
+  try {
+    return inspect();
+  } finally {
+    snapshotReader = previous;
+    pathMappingsCache.clear();
+    jsonCache.clear();
   }
-  return readFileSync(absolute, 'utf8');
 }
 
 function workspaceForPath(path: string): string | undefined {
@@ -259,7 +274,9 @@ export function architectureTargets(manifest: ArchitectureManifest, files: strin
   return targets;
 }
 
-function resolveCandidate(root: string, candidate: string, knownFiles: Set<string>): string[] {
+type KnownFiles = Pick<ReadonlySet<string>, 'has'>;
+
+function resolveCandidate(root: string, candidate: string, knownFiles: KnownFiles): string[] {
   const normalized = slash(relative(root, resolve(root, candidate)));
   const candidates = [normalized];
   const emittedExtension = extname(normalized);
@@ -375,7 +392,7 @@ function readPathMappings(root: string, sourcePath: string): { baseUrl: string; 
   return result;
 }
 
-function aliasTargets(root: string, fromPath: string, specifier: string, knownFiles: Set<string>): string[] {
+function aliasTargets(root: string, fromPath: string, specifier: string, knownFiles: KnownFiles): string[] {
   const { baseUrl, paths } = readPathMappings(root, fromPath);
   const targets = new Set<string>();
   for (const [pattern, replacements] of Object.entries(paths)) {
@@ -404,7 +421,7 @@ function workspaceExportTargets(
   root: string,
   specifier: string,
   packages: Map<string, string>,
-  knownFiles: Set<string>,
+  knownFiles: KnownFiles,
   includePrivate = true,
 ): string[] {
   const name = packageName(specifier);
@@ -439,7 +456,7 @@ export function resolveSpecifier(
   fromPath: string,
   specifier: string,
   packages: Map<string, string>,
-  knownFiles: Set<string>,
+  knownFiles: KnownFiles,
 ): string[] {
   // Vite resource queries select a loader, not a different workspace export.
   // Preserve leading # package aliases and the original spelling in diagnostics.
@@ -632,13 +649,7 @@ function codeCharacterMap(source: string): Uint8Array {
 }
 
 function environmentHash(root: string, manifest: ArchitectureManifest): string {
-  const paths = new Set<string>(['tsconfig.base.json']);
-  for (const sourceRoot of manifest.sourceRoots) {
-    const workspace = workspaceForPath(sourceRoot.path);
-    if (!workspace) continue;
-    paths.add(`${workspace}/package.json`);
-    paths.add(`${workspace}/tsconfig.json`);
-  }
+  const paths = architectureEnvironmentPaths(manifest);
   const values = [...paths].sort().map((path) => {
     try {
       return [path, sha256(readText(join(root, path)))];
@@ -787,7 +798,7 @@ export interface LoadTimeRead {
 
 function syntaxChildren(node: Node): Node[] {
   const fields = node as unknown as Record<string, unknown>;
-  return (visitorKeys[node.type] ?? [])
+  return (syntaxParser().visitorKeys[node.type] ?? [])
     .filter((key) => !['typeAnnotation', 'typeArguments', 'typeParameters', 'returnType', 'implements'].includes(key))
     .flatMap((key) => {
       const value = fields[key];
@@ -889,7 +900,7 @@ export function findLoadTimeReads(
   for (const file of relevantFiles) {
     if (extname(file) === '.json') leaves.add(file);
     if (!CODE_EXTENSIONS.has(extname(file)) || file.endsWith('.d.ts')) continue;
-    const parsed = parseSync(file, readText(join(root, file)));
+    const parsed = syntaxParser().parseSync(file, readText(join(root, file)));
     if (parsed.errors.length) throw new Error(`${file}: ${parsed.errors[0]!.message}`);
     programs.set(file, parsed.program);
     if (literalLeaf(parsed.program)) leaves.add(file);
@@ -1304,6 +1315,36 @@ function isPublicTarget(
   return exports ? [...exports].some((entry) => matchesEntry(entry, targetModule.publicEntries)) : false;
 }
 
+function dependencyIssues(
+  source: ArchitectureModule,
+  destination: ArchitectureModule,
+  specifier: string,
+  target: string,
+  exports: Map<string, Set<string>>,
+): [string, string?][] {
+  if (source.id === destination.id) return [];
+  const issues: [string, string?][] = [];
+  if (
+    !isPublicTarget(specifier, target, destination, exports) &&
+    !(source.kind === 'composition root' && destination.compositionEntries?.includes(target))
+  ) {
+    issues.push(['rule 2']);
+  }
+  const allowed = source.allowedDependencies.includes(destination.id);
+  if (!allowed && !source.allowedDependencies.includes('*'))
+    issues.push(['rule 3', `${destination.id} is not an allowed dependency`]);
+  if (moduleRank(source.kind) < moduleRank(destination.kind))
+    issues.push(['rule 3', `${source.kind} cannot depend on ${destination.kind}`]);
+  if (
+    (source.kind === 'application' && ['adapter', 'composition root'].includes(destination.kind)) ||
+    (source.kind === 'adapter' && destination.kind === 'composition root')
+  )
+    issues.push(['rule 5', `${source.kind} cannot select or import ${destination.kind}`]);
+  if (source.kind === 'adapter' && destination.kind === 'adapter' && !allowed)
+    issues.push(['rule 5', `unrelated adapter ${destination.id}`]);
+  return issues;
+}
+
 function forbiddenRuntimeImport(specifier: string): boolean {
   const name = packageName(specifier);
   const normalized = (name ?? specifier).replace(/^node:/, '');
@@ -1513,54 +1554,18 @@ export function auditArchitecture(
         }
         if (!targetModule) continue;
         locatedEdges.push({ source, sourceModule, edge, target, targetModule });
-        if (sourceModule.id === targetModule.id) continue;
-        const publicTarget =
-          isPublicTarget(edge.specifier, target, targetModule, exportTargets) ||
-          (sourceModule.kind === 'composition root' && targetModule.compositionEntries?.includes(target));
-        if (!publicTarget)
-          add(sourceModule.id, 'rule 2', source, stableEdge(edge, target), `${sourceModule.id} -> ${targetModule.id}`);
-        if (!(
-          sourceModule.allowedDependencies.includes('*') || sourceModule.allowedDependencies.includes(targetModule.id)
+        for (const [rule, reason] of dependencyIssues(
+          sourceModule,
+          targetModule,
+          edge.specifier,
+          target,
+          exportTargets,
         )) {
           add(
             sourceModule.id,
-            'rule 3',
+            rule,
             source,
-            stableEdge(edge, `${target} (${targetModule.id} is not an allowed dependency)`),
-            `${sourceModule.id} -> ${targetModule.id}`,
-          );
-        }
-        if (moduleRank(sourceModule.kind) < moduleRank(targetModule.kind)) {
-          add(
-            sourceModule.id,
-            'rule 3',
-            source,
-            stableEdge(edge, `${target} (${sourceModule.kind} cannot depend on ${targetModule.kind})`),
-            `${sourceModule.id} -> ${targetModule.id}`,
-          );
-        }
-        if (
-          (sourceModule.kind === 'application' && ['adapter', 'composition root'].includes(targetModule.kind)) ||
-          (sourceModule.kind === 'adapter' && targetModule.kind === 'composition root')
-        ) {
-          add(
-            sourceModule.id,
-            'rule 5',
-            source,
-            stableEdge(edge, `${target} (${sourceModule.kind} cannot select or import ${targetModule.kind})`),
-            `${sourceModule.id} -> ${targetModule.id}`,
-          );
-        }
-        if (
-          sourceModule.kind === 'adapter' &&
-          targetModule.kind === 'adapter' &&
-          !sourceModule.allowedDependencies.includes(targetModule.id)
-        ) {
-          add(
-            sourceModule.id,
-            'rule 5',
-            source,
-            stableEdge(edge, `${target} (unrelated adapter ${targetModule.id})`),
+            stableEdge(edge, reason ? `${target} (${reason})` : target),
             `${sourceModule.id} -> ${targetModule.id}`,
           );
         }
@@ -1627,18 +1632,18 @@ function gitOutput(root: string, args: string[], allowMissing = false): string |
 
 function gitBaseFiles(root: string, base: string, manifest: ArchitectureManifest): string[] {
   const paths = gitOutput(root, ['ls-tree', '-r', '--name-only', '-z', base])!.split('\0').filter(Boolean);
-  return paths
-    .filter((path) => {
-      return manifest.sourceRoots.some((candidate) => {
-        if (!isIncludedByRoot(path, candidate)) return false;
-        const relativePath = path.slice(candidate.path.length);
-        return !relativePath
-          .split('/')
-          .slice(0, -1)
-          .some((part) => part.startsWith('.') || part === 'node_modules');
-      });
-    })
-    .sort();
+  return paths.filter((path) => isProductionPath(path, manifest)).sort();
+}
+
+function isProductionPath(path: string, manifest: ArchitectureManifest) {
+  return manifest.sourceRoots.some((candidate) => {
+    if (!isIncludedByRoot(path, candidate)) return false;
+    return !path
+      .slice(candidate.path.length)
+      .split('/')
+      .slice(0, -1)
+      .some((part) => part.startsWith('.') || part === 'node_modules');
+  });
 }
 
 function gitBaseText(root: string, base: string, path: string): string | undefined {
@@ -1655,6 +1660,119 @@ function architectureEnvironmentPaths(manifest: ArchitectureManifest): Set<strin
     }
   }
   return paths;
+}
+
+// Read both ends in one bounded Git request. Blob lengths are bytes, including for
+// source with non-ASCII text. A missing path is normal for an added file or optional config.
+function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[]) {
+  const result = spawnSync('git', ['--no-replace-objects', 'cat-file', '--batch', '-Z'], {
+    cwd: root,
+    env,
+    input: names.join('\0') + '\0',
+    maxBuffer: 8 * 1024 * 1024,
+    timeout: 2500,
+  });
+  if (result.error || result.status !== 0) throw new Error('Cannot read published architecture inputs.');
+  const blobs = new Map<string, string>();
+  const bytes = result.stdout;
+  let offset = 0;
+  for (const name of names) {
+    const end = bytes.indexOf(0, offset);
+    if (end < 0) throw new Error('Incomplete Git object header.');
+    const header = bytes.toString('utf8', offset, end);
+    offset = end + 1;
+    if (header === name + ' missing') continue;
+    const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1]);
+    if (!Number.isSafeInteger(size) || bytes[offset + size] !== 0) throw new Error('Incomplete Git object.');
+    blobs.set(name, bytes.toString('utf8', offset, offset + size));
+    offset += size + 1;
+  }
+  return blobs;
+}
+
+/** Local advice about newly written direct imports. No graph, checkout reads or baseline suppression. */
+export function publishedImportIssues(
+  root: string,
+  manifest: ArchitectureManifest,
+  paths: string[],
+  base: string,
+  tip: string,
+  env: NodeJS.ProcessEnv,
+  maxFiles = Infinity,
+): string[] {
+  const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
+  if (!files.length) return [];
+  if (files.length > maxFiles) throw new Error('Large publication.');
+  const additions = new Map<string, ImportEdge[]>();
+  // Bound the source bytes retained at once even for a multi-workspace publication.
+  const batchSize = 128;
+  for (let index = 0; index < files.length; index += batchSize) {
+    const batch = files.slice(index, index + batchSize);
+    const blobs = publicationBlobs(
+      root,
+      env,
+      batch.flatMap((path) => [tip + ':' + path, base + ':' + path]),
+    );
+    for (const file of batch) {
+      const source = blobs.get(tip + ':' + file);
+      if (source === undefined) throw new Error('Missing published source.');
+      const before = collectImports(blobs.get(base + ':' + file) ?? '', file);
+      const after = collectImports(source, file);
+      if (before.errors.length || after.errors.length) throw new Error('Incomplete import list.');
+      const existing = new Set(before.imports.map((edge) => stableEdge(edge, '')));
+      const added = after.imports.filter((edge) => !existing.has(stableEdge(edge, '')));
+      if (added.length) additions.set(file, added);
+    }
+  }
+  if (!additions.size) return [];
+  const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+    timeout: 2500,
+  });
+  if (tree.error || tree.status !== 0) throw new Error('Cannot list published source paths.');
+  // Resolve only the names the changed imports can reach. Do not classify the entire tree.
+  const tracked = new Set(tree.stdout.split('\0'));
+  const inputs = [...architectureEnvironmentPaths(manifest), 'tsconfig.json'];
+  const config = publicationBlobs(
+    root,
+    env,
+    inputs.map((path) => tip + ':' + path),
+  );
+  const generated = architectureTargets(manifest, []);
+  const targets = {
+    has(file: string) {
+      return generated.has(file) || (tracked.has(file) && isProductionPath(file, manifest));
+    },
+  };
+
+  return withSnapshot(
+    (file) => config.get(tip + ':' + slash(relative(root, file))) ?? null,
+    () => {
+      const packages = packageRoots(root, manifest);
+      const exports = packageExportTargetMap(root, manifest);
+      const issues: string[] = [];
+      for (const [file, added] of additions) {
+        const [source, second] = moduleForFile(file, manifest);
+        if (!source || second) continue;
+        for (const edge of added) {
+          for (const target of resolveSpecifier(root, file, edge.specifier, packages, targets)) {
+            const [destination, other] = moduleForFile(target, manifest);
+            if (!destination || other) continue;
+            const problems = dependencyIssues(source, destination, edge.specifier, target, exports);
+            if (!problems.length) continue;
+            const reasons = problems.map(([, reason]) => reason ?? 'private entry');
+            issues.push(
+              `${file}:${edge.line} — ${source.id} -> ${destination.id} via ${target} (${reasons.join(', ')})`,
+            );
+          }
+        }
+      }
+      return issues;
+    },
+  );
 }
 
 function auditArchitectureBase(
@@ -1704,42 +1822,38 @@ function auditArchitectureBase(
   // Both resolution and the public-entry audit must see the captured exports. An unchanged
   // caller can start importing a private file when only package.json changes.
   for (const path of environmentPaths) baseOverrides.set(resolve(root, path), gitBaseText(root, base, path) ?? null);
-  fileOverrides.clear();
-  for (const [path, value] of baseOverrides) fileOverrides.set(path, value);
-  pathMappingsCache.clear();
-  jsonCache.clear();
-  try {
-    const unchangedResolution =
-      canonical(currentManifest) === canonical(manifest) &&
-      currentGraph.environmentHash === environmentHash(root, manifest) &&
-      baseFiles.length === currentFiles.size &&
-      baseFiles.every((file) => currentFiles.has(file));
-    const packages = packageRoots(root, manifest);
-    const imports: Record<string, ImportEdge[]> = {};
-    for (const file of baseFiles) {
-      if (unchangedResolution && !changedSet.has(file)) {
-        imports[file] = currentGraph.imports[file] ?? [];
-      } else {
-        imports[file] = (baseImports.get(file) ?? []).map((edge) => ({
-          ...edge,
-          targets: resolveSpecifier(root, file, edge.specifier, packages, baseFileSet),
-        }));
+  // Unchanged sources are already represented in the candidate graph.
+  return withSnapshot(
+    (file) => (baseOverrides.has(file) ? baseOverrides.get(file)! : readFileSync(file, 'utf8')),
+    () => {
+      const unchangedResolution =
+        canonical(currentManifest) === canonical(manifest) &&
+        currentGraph.environmentHash === environmentHash(root, manifest) &&
+        baseFiles.length === currentFiles.size &&
+        baseFiles.every((file) => currentFiles.has(file));
+      const packages = packageRoots(root, manifest);
+      const imports: Record<string, ImportEdge[]> = {};
+      for (const file of baseFiles) {
+        if (unchangedResolution && !changedSet.has(file)) {
+          imports[file] = currentGraph.imports[file] ?? [];
+        } else {
+          imports[file] = (baseImports.get(file) ?? []).map((edge) => ({
+            ...edge,
+            targets: resolveSpecifier(root, file, edge.specifier, packages, baseFileSet),
+          }));
+        }
       }
-    }
-    const graph: ArchitectureGraph = {
-      version: 1,
-      manifestHash: sha256(canonical(manifest)),
-      environmentHash: environmentHash(root, manifest),
-      hashes: baseHashes,
-      imports,
-      parseErrors,
-    };
-    return { baseline, result: auditArchitecture(root, manifest, baseline, graph) };
-  } finally {
-    fileOverrides.clear();
-    pathMappingsCache.clear();
-    jsonCache.clear();
-  }
+      const graph: ArchitectureGraph = {
+        version: 1,
+        manifestHash: sha256(canonical(manifest)),
+        environmentHash: environmentHash(root, manifest),
+        hashes: baseHashes,
+        imports,
+        parseErrors,
+      };
+      return { baseline, result: auditArchitecture(root, manifest, baseline, graph) };
+    },
+  );
 }
 
 export function baselineRegressions(
@@ -1853,6 +1967,11 @@ function architectureDeltaErrors(
 
 export function parseArchitectureArguments(args: string[]) {
   const changed: string[] = [];
+  if (args[0] === '--imports') {
+    if (args.length !== 3 || !args.slice(1).every((ref) => /^[0-9a-f]{7,64}$/i.test(ref)))
+      throw new Error('--imports requires two Git commit IDs.');
+    return { changed, imports: [args[1]!, args[2]!] as const };
+  }
   if (args.length === 1 && args[0] === '--update-baseline') return { changed, updateBaseline: true };
   let changedBase: string | undefined;
   let map: string[] | undefined;
@@ -1877,6 +1996,30 @@ async function main(): Promise<void> {
   let args: ReturnType<typeof parseArchitectureArguments>;
   try {
     args = parseArchitectureArguments(Bun.argv.slice(2));
+    if (args.imports) {
+      const [base, tip] = args.imports.map((ref) =>
+        gitOutput(root, ['--no-replace-objects', 'rev-parse', '--verify', ref + '^{commit}'])!.trim(),
+      ) as [string, string];
+      const captured = JSON.parse(
+        gitOutput(root, ['--no-replace-objects', 'show', tip + ':' + MANIFEST_PATH])!,
+      ) as ArchitectureManifest;
+      const paths = gitOutput(root, [
+        '--no-replace-objects',
+        'diff',
+        '--no-renames',
+        '--name-only',
+        '-z',
+        '--diff-filter=AMT',
+        base,
+        tip,
+        '--',
+      ])!.split('\0');
+      const issues = publishedImportIssues(root, captured, paths, base, tip, process.env);
+      for (const issue of issues) console.error('Review ' + issue);
+      console.log(`${issues.length} new direct import issues between ${base} and ${tip}.`);
+      if (issues.length) process.exitCode = 1;
+      return;
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 2;

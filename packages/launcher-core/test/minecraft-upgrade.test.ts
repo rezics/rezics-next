@@ -1,3 +1,4 @@
+import { preparedFixture } from './fixtures/minecraft-installation.ts';
 import type { MinecraftPreparation, MinecraftSelection } from '@rezics/launcher-contract';
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { fixtureDirectories } from './fixtures/directories.ts';
@@ -22,8 +23,8 @@ afterEach(async () => {
 const original = { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.14' } as const;
 const upgrade = { version: '1.21.2', loader: 'vanilla' } as const;
 const downgrade = { version: '1.20.1', loader: 'vanilla' } as const;
-const oldInstallation = { versionId: 'old-playable', javaRuntime: 'fixture-runtime', javaMajor: 21 };
-const candidateInstallation = { versionId: 'verified-candidate', javaRuntime: 'fixture-runtime', javaMajor: 21 };
+const oldInstallation = preparedFixture('old-playable', 21, 'fixture-runtime');
+const candidateInstallation = preparedFixture('verified-candidate', 21, 'fixture-runtime');
 const settings = { java: { kind: 'managed' }, maxMemoryMiB: 4096 } as const;
 
 async function put(path: string, data: string) {
@@ -135,7 +136,7 @@ test('uses the selected Java for the destination and retains the original instan
   ).toBe(await readFile(world, 'utf8'));
 
   const destinationJava = { kind: 'custom', executable: join(game, 'jdk-21', 'bin', 'java') } as const;
-  prepare.mockResolvedValueOnce({ versionId: 'custom-candidate', javaMajor: 21 });
+  prepare.mockResolvedValueOnce(preparedFixture('custom-candidate'));
   await reopened.startMinecraftUpgrade(initial.id, upgrade, 'in-place', undefined, undefined, destinationJava);
   expect(await finished(reopened, initial.id)).toMatchObject({ state: 'ready', java: destinationJava });
   expect(prepare.mock.calls.at(-1)?.[0].settings).toEqual({ ...settings, java: destinationJava });
@@ -262,11 +263,7 @@ test('prepares a candidate and backs up the old worlds before atomically changin
     await readFile(join(home, 'snapshots', snapshots[0]!.id, 'worlds', 'Original World', 'level.dat'), 'utf8'),
   ).toBe('live world bytes');
 
-  await writeJson(join(home, 'instance.json'), {
-    ...(await instances.find(initial.id)),
-    lastPreparationId: undefined,
-    lastUpgradeId: attempt.id,
-  });
+  expect(await instances.find(initial.id)).toMatchObject({ lastPreparationId: attempt.id });
   await writeJson(join(home, 'minecraft-preparation.json'), { ...attempt, phase: 'verify', cancellable: false });
   expect(await restart().readMinecraftPreparation(initial.id)).toMatchObject({
     id: attempt.id,

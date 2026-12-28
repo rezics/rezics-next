@@ -1,11 +1,8 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { validateHostedTarget } from './hosted-target.ts';
-import {
-  HOSTED_PAGE_LIMIT,
-  InvalidHostedStructureError,
-  type OrderedHostedPlacement,
-} from './hosted-chapters-model.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
+import { InvalidHostedStructureError, type OrderedHostedPlacement } from './hosted-chapters-model.ts';
 
 export type HostedCatalogueRow = {
   route: number;

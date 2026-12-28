@@ -102,7 +102,8 @@ mock.module('../src/library/activity/progress/progress-server', () => ({
     return work.promise;
   },
 }));
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { progressIndexAdmission } = await import('../src/library/activity/progress/progress-index-origin');
 const buttons = await import('@rezics/ui/shadcn/button');
 const serverFunctions = await import('../src/library/activity/progress/progress-server');
@@ -188,7 +189,7 @@ async function mount(initial = envelope(), token: string | null = null) {
   let loader = initial;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(sessionQuery.queryKey, viewer('A', token));
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stop = lifetime.subscribe(() => {});
   const admit = (admitted = ['reading_progress']) => {
     const snapshot = lifetime.getSnapshot();
@@ -438,7 +439,8 @@ test('Definitive finish refusals require a current-row read and a separate new c
       try {
         const submit = await h.prepare(action);
         // Review replaces the button. Replay the original command after its DOM is gone.
-        const name = action === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon();
+        const name =
+          action === 'complete' ? m.library_progress_confirm_complete() : m.library_progress_confirm_abandon();
         const props = rendered.mock.calls.findLast(([button]) => button.children === name)?.[0];
         if (!props?.onClick) throw new Error('No pending finish confirmation');
         const stale = props.onClick as () => void;

@@ -98,7 +98,8 @@ async function mountForm() {
     history: createMemoryHistory({ initialEntries: [window.location.pathname] }),
   });
   await router.load();
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { sessionQuery } = await import('../src/session/query');
   const edits = await import('../src/library/collections/editor/collection-edit');
   const { CollectionAddMembers } = await import('../src/library/collections/editor/collection-add-members');
@@ -107,7 +108,7 @@ async function mountForm() {
   document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stopViewer = lifetime.subscribeCache(() => {});
   const setSession = (session: Viewer) => {
     const current = client.getQueryData<Viewer>(sessionQuery.queryKey);

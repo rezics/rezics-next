@@ -1,5 +1,4 @@
 import { ActionBar } from '@rezics/ui/toolbar';
-import type { OpeningClassification } from './opening-classification';
 import { realmAuthorHref } from '../search/realm-author';
 import { ResourceIdentifier } from '../resource-identifier';
 import { replyParentExcerpt } from './reply-parent-read';
@@ -60,7 +59,7 @@ import { replyQuoteBlocks, type ReplyQuoteReceiver } from './reply-quote-blocks'
 import { usePublishingChoice } from './publishing-choice';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
-import type { PublicationScope, SubjectPublicationScope } from './publication-scope';
+import type { OpeningClassification, PublicationScope, SubjectPublicationScope } from './publication-scope';
 import { ReviewSources } from './review-sources';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-departure';
 import { EditConflictRecovery } from './edit-conflict-recovery';

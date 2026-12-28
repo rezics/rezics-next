@@ -67,6 +67,7 @@ async function fixture() {
   // Members uses canonical ID order, not fixture creation or label order.
   books.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const configuration: ZoneConfiguration = {
+    primaryLanguage: 'en',
     labels: Object.fromEntries(UI_LOCALES.map((language) => [language, 'Zone return fixture'])),
     scope: [],
     pages: [

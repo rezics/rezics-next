@@ -59,7 +59,8 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider, useLocation } =
   await import('@tanstack/react-router');
 const { RealmDiscussionSubjects } = await import('../src/community/realm-community/discussion-subjects');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -67,7 +68,7 @@ async function mount(initial = selected) {
   failure = undefined;
   reads.length = 0;
   const client = new QueryClient();
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const stop = readers.subscribe(() => {});
   function admit(subject: string) {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject, csrfToken: null });

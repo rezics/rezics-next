@@ -19,7 +19,6 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/session/state', () => ({
-  readSessionState: () => sessionRead(),
   readSessionIdentity: () => sessionRead(),
 }));
 mock.module('../src/features/catalogue/subject-changes-actions', () => ({

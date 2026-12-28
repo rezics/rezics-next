@@ -343,6 +343,7 @@ const mountedCollection: RoutedZoneFixture = {
     zone,
     configuration: {
       labels: zone.labels,
+      primaryLanguage: zone.primaryLanguage,
       scope: [],
       pages: [{ id: crypto.randomUUID(), route: '', document: home.document }],
     },

@@ -3,7 +3,7 @@ import { readViewerActions } from './access-port.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Actor } from '../request/access.ts';
 import type { FeedItem, FeedReactionAdvice, FeedReactionTarget } from './feed-contract.ts';
-import { ENABLED_CONTENT_VOTES } from './contract/bounds.ts';
+import { ENABLED_CONTENT_VOTES } from './contract/index.ts';
 import { feedReactionTargetFor } from './feed-reactions.ts';
 import { readingPageOperationState, type ReadingPageViewerActionRuntime } from './reading-page.ts';
 import type { Pool } from 'pg';

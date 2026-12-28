@@ -13,7 +13,6 @@ import { ImportSession } from '../src/runtime/import-session.ts';
 import type { ImportProgressPhase } from '../src/api/import-contract.ts';
 import { createSelectedFamilySourceRegistration, createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
-import { insertSourceDestination } from '../src/runtime/source-destination.ts';
 import entity from '../../../specs/fixtures/imports/wikidata/entity.json';
 
 const account = '6b147e8d-1762-4717-9a65-aeb435cb843e';
@@ -157,8 +156,8 @@ test('absent, staging, busy, missing database and incompatible conversion never 
 
     const state = join(dir, 'state.sqlite');
     const session = new ImportSession(state);
-    const own = session.acquire('wikidata');
-    if (own === 'busy') throw 0;
+    const own = session.admit('wikidata', 'https://api.test');
+    if (own === 'busy' || 'kind' in own) throw 0;
     const begun = session.store.begin('wikidata');
     if (begun === 'busy') throw 0;
     const seed = row();
@@ -178,7 +177,6 @@ test('absent, staging, busy, missing database and incompatible conversion never 
       projection: { sourceKind: 'wikidata', normalizedRecord: conversion.normalized },
     });
     const lease = begun.lease;
-    insertSourceDestination(session.store.database, 'wikidata', 'https://api.test', 'first-use');
     session.release(own);
     session.close();
 
@@ -302,7 +300,8 @@ test('same-journal reopen delivers only unresolved proposals after a partial nat
       };
     },
   };
-  let importer = new Importer({ path, transport, recordConcurrency: 1 });
+  const origin = 'https://api.test';
+  let importer = new Importer({ path, transport, destination: { origin }, recordConcurrency: 1 });
   try {
     const first = await importer.runDump(selected, selectedBangumiDump());
     expect(first.status).toBe('bulk-failed');
@@ -313,11 +312,10 @@ test('same-journal reopen delivers only unresolved proposals after a partial nat
     expect(original.commands.length).toBeGreaterThan(1);
     expect(envelope.bytes).toBe(JSON.stringify(original));
     expect(f.receipts.has(original.commands[0]!.key)).toBe(true);
-    insertSourceDestination(importer.session.store.database, source, 'https://api.test', 'first-use');
     await importer.close();
 
     reopen = true;
-    importer = new Importer({ path, transport, recordConcurrency: 1 });
+    importer = new Importer({ path, transport, destination: { origin }, recordConcurrency: 1 });
     const resumed = await importer.resumeExisting(selected);
     expect(resumed.status).toBe('committed');
     expect(resumed.runId).toBe(sealed.id);
@@ -369,7 +367,7 @@ test('same-journal reopen skips a successful split page when the next page fails
     }) as typeof fetch,
   });
   const transport = { ...f.transport, batchWrite: native.batch };
-  let importer = new Importer({ path, transport, recordConcurrency: 1 });
+  let importer = new Importer({ path, transport, destination: { origin }, recordConcurrency: 1 });
   try {
     const first = await importer.runDump(registration, selectedBangumiDump());
     expect(first.status).toBe('bulk-failed');
@@ -382,11 +380,10 @@ test('same-journal reopen skips a successful split page when the next page fails
     expect(importer.session.store.unresolvedCommandKeys(sealed, '26', envelope.keys)).toEqual(
       new Set(original.commands.slice(3).map(({ key }) => key)),
     );
-    insertSourceDestination(importer.session.store.database, source, origin, 'first-use');
     await importer.close();
 
     reopen = true;
-    importer = new Importer({ path, transport, recordConcurrency: 1 });
+    importer = new Importer({ path, transport, destination: { origin }, recordConcurrency: 1 });
     const resumed = await importer.resumeExisting(registration);
     expect(resumed.status).toBe('committed');
     expect(resumed.runId).toBe(sealed.id);
@@ -418,7 +415,8 @@ test('resume finishes a sealed generation without dump input and retains identit
       return result;
     },
   };
-  let importer = new Importer({ path: state, transport });
+  const destination = { origin: 'https://api.test' };
+  let importer = new Importer({ path: state, transport, destination });
   try {
     const first = await importer.runRecords(registration, records(row()));
     expect(['interrupted', 'bulk-failed']).toContain(first.status);
@@ -430,11 +428,11 @@ test('resume finishes a sealed generation without dump input and retains identit
       id: importer.session.store.activeRun('wikidata')!.id,
     };
     const skipped = importer.session.store.skipped(importer.session.store.activeRun('wikidata')!);
-    insertSourceDestination(importer.session.store.database, 'wikidata', 'https://api.test', 'first-use');
     await importer.close();
     let cancelNext = true;
     importer = new Importer({
       path: state,
+      destination,
       transport: {
         ...f.transport,
         async batchWrite(request: BatchWriteRequest) {

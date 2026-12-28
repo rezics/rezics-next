@@ -50,6 +50,7 @@ use the unfiltered version.
   `?view=reports&sheet=1`. This address bypasses the directory read. Each row reuses the session-bound
   report read. [Sheet actions](sheet-actions.tsx) select the active pair by ID and copy requirements
   after a fresh read. [Local storage](decision-store.ts) keeps all pairs in one bounded write.
+  Save the active pair with an explicit `others` list, empty when there is only one sheet.
   The [sync adapter](decision-sync.ts) uses the lowercased ordered release UUIDs joined by
   an underscore. The signed-in editor owns sync and conflict controls. Report and release
   entry points register the same adapter so a save can sync before the editor opens.

@@ -8,7 +8,7 @@ import type { DocumentMentions } from '@rezics/editor/reader';
 import { problemCode } from '../kernel/problem-code';
 import { notFound } from '@tanstack/react-router';
 import { readWithin } from '../kernel/read-deadline';
-import type { VerificationConfig } from '../report/turnstile';
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';

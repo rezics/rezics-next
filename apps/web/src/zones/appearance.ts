@@ -21,7 +21,7 @@ export type ZonePublic = {
   id: string;
   revision: string;
   labels: ZoneConfiguration['labels'];
-  primaryLanguage?: ZoneLanguage | null;
+  primaryLanguage: ZoneLanguage | null;
   visibility: 'private' | 'unlisted' | 'public';
   appearance: ZoneAppearance;
   headerMode?: ZoneHeaderMode;

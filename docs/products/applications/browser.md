@@ -17,7 +17,7 @@ same account on the second browser and look up the note by text or site address.
 The saved name and full public address travel with the note. Browser notes stay separate
 from [Web Notes](../personal/knowledge.md).
 
-For older work, choose **This workspace → Copy to account** on one note. Review the text
+For a local note, choose **This workspace → Copy to account**. Review the text
 and select the public sources to include. The local original stays here. File imports,
 local references and saved answers from Ask REZICS start in this workspace.
 Use the [account menu](../../../browser/docs/notes.md#check-changes-on-another-device)

@@ -1297,7 +1297,9 @@ test.each([
   const owner = { subject: 'viewer-a', csrfToken: 'csrf-a' };
   const previousRequest = request;
   const previousGet = env.SESSIONS.get;
-  const sessionRead = Promise.withResolvers<false | (typeof owner & { signedIn: true })>();
+  const sessionRead = Promise.withResolvers<
+    { signedIn: false; csrfToken: null } | (typeof owner & { signedIn: true })
+  >();
   const frontier = { stream: 'following', cursor: 'older-visible-window' } satisfies FeedInput;
   const publicPage = homeFeedStoryPage('en', false, 'mixed');
   const followingPage = homeFeedStoryPage('en', true, 'following');
@@ -1386,7 +1388,9 @@ test.each([
       if (observation === 'unavailable session') sessionRead.reject(new Error('Session unavailable'));
       else {
         if (observation === 'replacement reader') active = { subject: 'viewer-b', csrfToken: 'csrf-b' };
-        sessionRead.resolve(observation === 'confirmed sign-out' ? false : { signedIn: true, ...active });
+        sessionRead.resolve(
+          observation === 'confirmed sign-out' ? { signedIn: false, csrfToken: null } : { signedIn: true, ...active },
+        );
       }
       await pending;
     });
@@ -1405,7 +1409,7 @@ test.each([
       expect(link()).toBeUndefined();
     }
   } finally {
-    sessionRead.resolve(false);
+    sessionRead.resolve({ signedIn: false, csrfToken: null });
     if (observation === 'storage denied') Reflect.deleteProperty(browser, 'sessionStorage');
     history.destroy();
     await fixture.close();

@@ -23,7 +23,8 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { ContinueSection, useContinueRefresh } = await import('../src/library/continue/continue');
 const { nativeContinueSource, presentContinuePage } = await import('../src/library/continue/continue-adapter');
 const { m } = await import('../src/paraglide/messages.js');
@@ -105,7 +106,7 @@ async function mount(props: Props) {
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'original-csrf' });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const stop = lifetime.subscribe(() => {});
   const admission = lifetime.getSnapshot();
   if (admission.state !== 'signed-in') throw new Error('Expected current prepared viewer');
@@ -172,7 +173,10 @@ test('Continue accepts independent measures and labels only the active primary u
     { unit: 'chapter', amount: '3', total: '8' },
   ];
   const receive = (values: unknown[]) =>
-    presentContinuePage({ subjects: [{ ...row, activeProgressSession: { ...session, measures: values } }], next: null });
+    presentContinuePage({
+      subjects: [{ ...row, activeProgressSession: { ...session, measures: values } }],
+      next: null,
+    });
   expect(receive(measures)).toMatchObject({
     state: 'loaded',
     entries: [{ progress: { sessionId: session.id, unitLabel: 'pages', amount: '42', total: '150' } }],

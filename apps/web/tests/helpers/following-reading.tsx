@@ -70,7 +70,8 @@ export async function mountFollowing(initial: MineFollowingPage, readRealm?: Fol
     await import('@tanstack/react-router');
   const { LibraryApplicationContext } = await import('../../src/library/application');
   const { libraryApplication } = await import('../../src/session/library-application');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../../src/reader/lifetime/index');
   const { MineFollowingPageView } = await import('../../src/library/mine-following-page');
   const { sessionQuery } = await import('../../src/session/query');
   const { getLocale, overwriteGetLocale } = await import('../../src/paraglide/runtime.js');
@@ -82,7 +83,7 @@ export async function mountFollowing(initial: MineFollowingPage, readRealm?: Fol
   setLocale('en');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'current-csrf' });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const releaseAdmission = lifetime.subscribe(() => {});
   const setAdmission = (admitted: string[]) => {
     const viewer = lifetime.getSnapshot();
