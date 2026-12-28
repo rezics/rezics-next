@@ -7,7 +7,16 @@ import { folderFingerprint, pageParent, withReceipts, type FolderRecord } from '
 import { noteTitle, type FolderSource } from './folder-source';
 
 type Finding = 'checked' | 'found' | 'unknown' | 'moved' | 'edited' | 'changed' | 'trashed' | 'absent';
+export class SharedFolder extends Error {}
+export type FolderOriginal = {
+  documentId: string;
+  revisionId: string;
+  text: string;
+  title: string;
+  notebookId: string;
+};
 export type FolderRecovery = {
+  original?: FolderOriginal | undefined;
   record: FolderRecord;
   destination: FolderDestination;
   findings: Map<string, Finding>;
@@ -22,11 +31,14 @@ export async function recoverFolder(
   expected: { viewer: string; csrfToken: string },
   current: () => boolean,
   progress: (count: number) => void,
+  inspect?: string,
 ): Promise<FolderRecovery> {
   const { notebookId } = record;
   const destination = await folderDestination(notebookId, expected);
   if (!destination || destination.subjectId !== record.subjectId || record.viewer !== expected.viewer)
     throw new Error();
+  if (!destination.unshared) throw new SharedFolder();
+  let original: FolderOriginal | undefined;
   const { structureRevisionId } = destination;
   const headers = { 'X-CSRF-Token': expected.csrfToken };
   const verified = new Map<string, KnowledgeDocumentReceipt>();
@@ -126,7 +138,32 @@ export async function recoverFolder(
         continue;
       }
       if (literal.text !== text) {
-        findings.set(path, 'changed');
+        // A missing reply can still recover identical text. For differing text we also
+        // need the recorded revision and the shape of a literal folder import.
+        if (
+          receipt &&
+          record.files.includes(path) &&
+          head.body.doc.content?.every(
+            (block) =>
+              block.type === 'extensionBlock' ||
+              (block.type === 'paragraph' &&
+                block.attrs?.conceal !== true &&
+                !block.marks?.length &&
+                !block.content?.some(
+                  (child) => child.type !== 'text' || child.attrs?.conceal === true || child.marks?.length,
+                )),
+          )
+        ) {
+          findings.set(path, 'changed');
+          if (inspect === path)
+            original = {
+              notebookId,
+              documentId: head.documentId,
+              revisionId: head.revisionId,
+              title: head.title,
+              text: literal.text,
+            };
+        }
         continue;
       }
       if (match || used.has(documentId)) throw new Error();
@@ -142,7 +179,7 @@ export async function recoverFolder(
       findings.set(path, receipt ? 'checked' : 'found');
     }
   }
-  return { destination, record: withReceipts(record, verified), verified, findings, references };
+  return { destination, record: withReceipts(record, verified), verified, findings, references, original };
 }
 
 // Editing a note need not advance the structure revision. Refresh the heads the batch
@@ -178,4 +215,27 @@ export async function currentFolderTargets(
       return false;
   }
   return current();
+}
+
+// Repeat only the path to the requested note. The untrusted index never supplies an editor link.
+export async function readFolderOriginal(
+  recovery: FolderRecovery,
+  source: FolderSource,
+  path: string,
+  expected: { viewer: string; csrfToken: string },
+  current: () => boolean,
+) {
+  if (!current() || recovery.findings.get(path) !== 'changed') throw new Error();
+  const paths = new Set<string>();
+  for (let part = path; part; part = pageParent(part)) paths.add(part);
+  const record = { ...recovery.record, pages: recovery.record.pages.filter((row) => paths.has(row.path)) };
+  const result = await recoverFolder(record, source, expected, current, () => {}, path);
+  if (
+    !current() ||
+    !result.original ||
+    result.destination.structureRevisionId !== recovery.destination.structureRevisionId ||
+    result.destination.title !== recovery.destination.title
+  )
+    throw new Error();
+  return result.original;
 }

@@ -28,7 +28,19 @@ type Saved = {
 type Fixture = {
   saved: Saved[];
   structureRevisionId: string;
-  scenario: 'lost' | 'shared' | 'normal' | 'changes' | 'export' | 'removed' | 'granted' | 'revised' | 'partial';
+  scenario:
+    | 'lost'
+    | 'shared'
+    | 'normal'
+    | 'changes'
+    | 'export'
+    | 'removed'
+    | 'granted'
+    | 'revised'
+    | 'partial'
+    | 'second-edit'
+    | 'shared-return';
+  reviewed?: Set<string>;
   exports: number;
   changed?: boolean;
 };
@@ -141,7 +153,10 @@ export const routes: FakeRoute[] = [
             subjectId,
             title,
             metadataRevisionId: folderNotebook,
-            unshared: active.scenario !== 'shared' && !(active.scenario === 'granted' && active.exports > 0),
+            unshared:
+              active.scenario !== 'shared' &&
+              !(active.scenario === 'shared-return' && active.reviewed?.size) &&
+              !(active.scenario === 'granted' && active.exports > 0),
           }
         : denied;
     },
@@ -253,6 +268,15 @@ export const routes: FakeRoute[] = [
       if (!allowed(request)) return denied;
       const row = active.saved.find((item) => item.receipt.documentId === match?.[1]);
       if (!row) return { status: 404, code: 'not_found' };
+      if (!match?.[2] && (active.scenario === 'second-edit' || active.scenario === 'shared-return')) {
+        active.reviewed ??= new Set();
+        if (active.scenario === 'second-edit' && active.reviewed.has(row.receipt.documentId) && row.title === 'Index') {
+          row.receipt = { ...row.receipt, revisionId: exampleId(2010 + active.saved.indexOf(row)) };
+          row.canonical = serializeDocument(fromPlainText('Another writer changed this page.', 'blocks'));
+          row.references = [];
+        }
+        active.reviewed.add(row.receipt.documentId);
+      }
       const { notebookId, documentId, revisionId, placementId } = row.receipt;
       const { structureRevisionId } = active;
       const trashed = active.changed && row === active.saved[3];
