@@ -23,6 +23,7 @@ export type Scenario =
   | 'codes'
   | 'folderCycle'
   | 'repeatedLabels'
+  | 'manyLabels'
   | 'repeatedItems'
   | 'largeLibrary'
   | 'codeConflict'
@@ -155,6 +156,12 @@ function studio(scenario: Scenario): View {
     revision(9, mailPassword, { ...password, secret: 'fictional-new-password' }, 3),
     { ...revision(10, old, retired, 5), deleted: true },
   ];
+  if (scenario === 'manyLabels') {
+    for (let i = 1; i <= 25; i++) {
+      edits.push(revision(27000 + i, id(28000 + i), { kind: 'note', title: 'Brief ' + String(i).padStart(2, '0') }));
+    }
+    edits.push(revision(27026, id(28008).replace('-15ce-', '-15cf-'), { kind: 'note', title: 'Brief 08' }));
+  }
   if (scenario === 'repeatedItems') {
     const login: Content = {
       kind: 'login',
@@ -751,9 +758,26 @@ function initial(scenario: Scenario): State {
     );
     return { ...initial('studio'), vaults: [library] };
   }
-  if (scenario === 'repeatedLabels') {
+  if (scenario === 'repeatedLabels' || scenario === 'manyLabels') {
     const state = initial('studio');
+    if (scenario === 'manyLabels') state.vaults = [studio(scenario)];
     const personal = state.vaults[0]!.personal!;
+    const projects = scenario === 'manyLabels' ? 25 : 0;
+    for (let i = 1; i <= projects; i++) {
+      const number = String(i).padStart(2, '0');
+      personal.push(
+        revision(23000 + i, id(24000 + i), {
+          kind: 'organization',
+          title: 'Project ' + number,
+          organization: { type: 'folder', vault },
+        }),
+        revision(25000 + i, id(26000 + i), {
+          kind: 'organization',
+          title: 'Proof ' + number,
+          organization: { type: 'tag', vault },
+        }),
+      );
+    }
     for (const [index, row] of personal.slice(0, 2).entries()) {
       personal.push(revision(22000 + index, row.item.replace('-15ce-', '-15cf-'), row.value));
     }

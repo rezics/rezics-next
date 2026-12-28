@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect } from 'react';
-import { within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { Workspace } from '../../../browser/src/workspace/Workspace';
 import { ReaderDrafts } from '../../../browser/src/workspace/ReaderDrafts';
 import { useLibrary } from '../../../browser/src/workspace/library';
@@ -10,8 +10,8 @@ import css from '../../../browser/src/workspace/style.css?inline';
 import { useRecord } from './record';
 import { changes, windowFixture } from './window-fixture';
 
-function simulatedHost(receipt: (message: string) => void, requests: boolean) {
-  const close = windowFixture(false, receipt, false);
+function simulatedHost(receipt: (message: string) => void, requests: boolean, busy: boolean) {
+  const close = windowFixture(false, receipt, false, undefined, false, { busy });
   const originalFetch = window.fetch;
   const onMessage = changes<{ method: string }>();
   const onAdded = changes<{ origins: string[] }>();
@@ -199,11 +199,11 @@ function simulatedHost(receipt: (message: string) => void, requests: boolean) {
 }
 
 let restore: (() => void) | undefined;
-function AgentWindow({ requests }: { requests: boolean }) {
+function AgentWindow({ requests, busy = false }: { requests: boolean; busy?: boolean }) {
   const receipt = useRecord();
   useEffect(() => {
     restore?.();
-    const close = simulatedHost(receipt, requests);
+    const close = simulatedHost(receipt, requests, busy);
     restore = close;
     return () =>
       queueMicrotask(() => {
@@ -211,7 +211,7 @@ function AgentWindow({ requests }: { requests: boolean }) {
         close();
         restore = undefined;
       });
-  }, [receipt, requests]);
+  }, [receipt, requests, busy]);
   const { library, error } = useLibrary();
   if (!library) return error;
   const space = library.spaces.find((space) => space.id === library.current)!;
@@ -229,7 +229,7 @@ const meta = {
   title: 'Workspace/Agents',
   component: AgentWindow,
   args: { requests: true },
-  argTypes: { requests: { control: false } },
+  argTypes: { requests: { control: false }, busy: { control: false } },
   parameters: {
     docs: {
       description: {
@@ -274,6 +274,21 @@ export const ReadingRoom: Story = {
   },
 };
 
+/** Select a late station, then find the same tab by address in a second source slot. */
+export const FieldStations: Story = {
+  args: { requests: false, busy: true },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Agents' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^Open page 1/ }));
+    await userEvent.type(await body.findByRole('searchbox', { name: 'Search open pages' }), 'Station 97');
+    await userEvent.click(body.getByRole('button', { name: /Station 97/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add page' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^Open page 2/ }));
+    await userEvent.type(await body.findByRole('searchbox', { name: 'Search open pages' }), '/stations/97');
+    await expect(body.getByRole('button', { name: /Station 97.*Selected as page 1/ })).toBeDisabled();
+  },
+};
 export const AnswerToNote: Story = {
   args: { requests: false },
   play: async (context) => {

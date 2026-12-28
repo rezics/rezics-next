@@ -1,13 +1,13 @@
 import { readConversations } from '@rezics/conversation-export';
 import { bundle } from '../../bundle';
 import type { ConversationServices } from '../../conversation-services';
-import { identify, newestFirst, type RecordItem } from '../../library-store';
+import { identify, matchesSaved, newestFirst, savedPage, type RecordItem } from '../../library-store';
 import { studioAccessDeclined } from '../../studio';
 import { fieldLog, notebook, sampleFiles, takeout } from './records';
 
 interface Options {
   records?: ReturnType<typeof notebook>;
-  device?: 'empty' | 'large';
+  device?: 'empty' | 'large' | 'survey';
   openTakeout?: boolean;
   denyStudioOnce?: boolean;
   googleDocs?: boolean;
@@ -26,17 +26,39 @@ export function createConversations(record: (message: string) => void, options: 
     if (options.openTakeout) requested = gemini.id;
     const entries = Object.values(options.records ?? notebook());
     if (options.device === 'large') entries.push(...fieldLog());
+    if (options.device === 'survey') {
+      for (const entry of fieldLog()) {
+        entry.conversation.title = 'Coast survey · ' + entry.conversation.title;
+        entries.push(entry);
+      }
+    }
     for (const row of await Promise.all(entries.map(identify))) saved.set(row.id, row);
     saved.set(gemini.id, gemini);
+    let time = Date.UTC(2026, 5, 22);
+    for (const row of saved.values()) row.savedAt = time--;
     return saved;
   }
   function device() {
     return (pending ??= seed());
   }
 
+  async function listSaved() {
+    return Array.from((await device()).values(), ({ item, ...summary }) => summary).sort(newestFirst);
+  }
+
   return {
-    async listSaved() {
-      return Array.from((await device()).values(), ({ item, ...summary }) => summary).sort(newestFirst);
+    listSaved,
+    async searchSaved(query, after, signal) {
+      const rows = await listSaved();
+      signal?.throwIfAborted();
+      const term = query.trim().toLowerCase();
+      return savedPage(
+        rows.filter(
+          (row) =>
+            (!after || row.savedAt! < after[0] || (row.savedAt === after[0] && row.id < after[1])) &&
+            matchesSaved(row, term),
+        ),
+      );
     },
     async loadSaved(id) {
       const row = (await device()).get(id);
@@ -48,7 +70,8 @@ export function createConversations(record: (message: string) => void, options: 
       for (const row of add) saved.set(row.id, structuredClone(row));
       for (const id of remove) saved.delete(id);
     },
-    takeSavedId() {
+    async takeSavedId() {
+      if (options.openTakeout) await device();
       const id = requested;
       requested = undefined;
       return id;

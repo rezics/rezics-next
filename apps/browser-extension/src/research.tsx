@@ -8,20 +8,11 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ArrowLeft, Copy, Download } from 'lucide-react';
-import { ChoiceField } from '@rezics/ui/choice-field';
+import { MessageChoice, speaker } from './message-choice';
 import { Check } from './controls';
 import { comparison } from './compare';
 import { useConversations } from './conversation-services';
 
-export function speaker(record: Conversation, message: ConversationMessage) {
-  return record.participants.find((p) => p.id === message.participantId)!.displayName;
-}
-function turnChoices(record: Conversation, sourceNumbers?: number[]) {
-  return record.messages.map((m, i) => ({
-    value: m.id,
-    label: '#' + (sourceNumbers?.[i] ?? i + 1) + ' · ' + speaker(record, m) + ' · ' + documentText(m.body).slice(0, 46),
-  }));
-}
 export function CopyText({ text, label }: { text: string; label: string }) {
   const { copy } = useConversations();
   const [status, say] = useState('');
@@ -101,11 +92,12 @@ export function Context({
   return (
     <NativeDisclosure label="Continue in another AI" open={open}>
       <div className="stack">
-        <ChoiceField
+        <MessageChoice
           label="Continue from"
           value={id}
           onValueChange={select}
-          items={turnChoices(record, sourceNumbers)}
+          record={record}
+          sourceNumbers={sourceNumbers}
         />
         <label className="field">
           Message text budget (1–64,000 characters)
@@ -160,7 +152,6 @@ export function Compare({
   const [notes, edit] = useState('');
   const [copy, showCopy] = useState<ConversationImport>();
   const [returning, setReturning] = useState(false);
-  const [turns] = useState(() => items.map(({ conversation }) => turnChoices(conversation, sourceNumbers)));
   if (copy)
     return review(copy, () => {
       setReturning(true);
@@ -205,8 +196,9 @@ export function Compare({
       <div className="pair">
         {blocks.map(({ m, p, title }, i) => (
           <div key={i} className="stack box">
-            <ChoiceField
-              items={turns[i]!}
+            <MessageChoice
+              record={items[i]!.conversation}
+              sourceNumbers={sourceNumbers}
               label={'Message ' + (i + 1)}
               value={ids[i]!}
               onValueChange={(id) => set(ids.map((v, n) => (i === n ? id : v)))}

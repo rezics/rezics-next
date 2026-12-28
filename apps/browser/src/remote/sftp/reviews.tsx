@@ -41,7 +41,8 @@ export type FileReviews = ReturnType<typeof useFileReviews>;
 
 function listed(directory: Directory, name: string) {
   if (directory.items.some((item) => item.name === name)) return 'Listed';
-  return directory.incomplete ? 'Listing incomplete' : 'Not listed';
+  // The final page alone cannot establish absence from preceding pages.
+  return directory.next || directory.page > 1 || directory.skipped ? 'Listing incomplete' : 'Not listed';
 }
 
 function source(directory: Directory, file: Download) {

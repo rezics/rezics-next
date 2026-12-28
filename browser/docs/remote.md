@@ -40,7 +40,24 @@ The server can confirm a change and then fail to return the updated folder. A **
 
 Reminders stay in the open tab for that SFTP address and username only. Switching accounts hides them. **Dismiss reminder** clears the notice without changing files. Reloading or closing the tab clears all reminders. Nothing reconnects, retries or deletes automatically.
 
-Create folders, rename entries or confirm permanent deletion of individual files and empty folders. Deletion never recurses. A listing shows up to 1,000 entries and flags incomplete results. Names must fit in 255 UTF-8 bytes without control characters or bidirectional overrides. Only regular files with a reported size can be downloaded.
+Create folders, rename entries or confirm permanent deletion of individual files and empty folders. Deletion never recurses. Names must fit in 255 UTF-8 bytes without control characters or bidirectional overrides. Only regular files with a reported size can be downloaded.
+
+### Browse a large folder
+
+Use **Next files** to continue past the first 1,000 entries. The server supplies the order between pages.
+Within each page, folders come first and names sort naturally. **Previous files** returns to the preceding
+page in memory. **First files** and **Refresh** start a new listing. Use Refresh after an interrupted read
+or if files on the server may have changed. A missing name on one page cannot establish absence.
+Unsupported names can leave a page empty while more entries remain.
+
+The [native listing](../crates/remote/src/sftp/listing.rs) examines up to 2,000 names and returns at most
+1,000 entries per request. It retains one directory handle and the unread tail of one server packet per tab.
+A full page ending on a packet boundary may read one more packet to check for the end. The next request
+uses the current tab's single-use cursor. Opening another folder, refreshing, reaching the end or losing
+the session retires the prior position. The [file browser](../../apps/browser/src/remote/sftp/Files.tsx)
+keeps the last two pages and renders one. Reopening a cached page issues no request. The
+[large folder example](../../apps/browser-extension/src/stories/remote.stories.tsx) exercises file 1,001
+without connecting to a server.
 
 ## Remote Desktop
 

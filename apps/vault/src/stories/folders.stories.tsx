@@ -33,6 +33,18 @@ export const RepeatedLabels: Story = {
   name: 'Same folder and tag names after offline edits',
   args: { page: 'all', scenario: 'repeatedLabels' },
 };
+export const ManyLabels: Story = {
+  name: 'Organize with many folders and tags',
+  args: { page: 'all', scenario: 'manyLabels' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Organize for me. Find Project 25 and choose tags on different pages. Review the selected tags, then search for Work and compare both references. Close the picker and cancel to discard the draft.',
+      },
+    },
+  },
+};
 export const SavedFilters: Story = {
   name: 'Work logins without visible passkeys',
   args: { page: 'filters', scenario: 'studio' },

@@ -16,7 +16,7 @@ export type ConnectProps = {
   clipLibrary?: boolean;
   section?: 'chats' | 'help' | 'clip';
   mark: string;
-  library?: ComponentProps<typeof Library>;
+  library?: Omit<ComponentProps<typeof Library>, 'active'>;
   capture?: Omit<ComponentProps<typeof Capture>, 'webOrigin'>;
   openWorkspace: () => void;
   subscribe?: (receive: (intent: Intent) => void) => () => void;
@@ -104,7 +104,7 @@ export function Connect({
               )}
             </nav>
             <main hidden={section !== 'chats'}>
-              <Library {...library} />
+              <Library {...library} active={section === 'chats'} />
             </main>
           </>
         )}
