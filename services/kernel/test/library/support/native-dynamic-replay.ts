@@ -1,6 +1,7 @@
 import { ERASURE_LOCATOR_EFFECTS } from '../../../src/access/erasure.ts';
 import { lookupEventType } from '../../../src/events/catalogue.ts';
-import { EFFECTS_QUEUE, effectWorkflowId } from '../../../src/events/effects.ts';
+import { EFFECTS_QUEUE } from '../../../src/events/effects.ts';
+import { effectWorkflowId } from '../../../src/events/effect-workflow-id.ts';
 import type { CloudEvent, Envelope } from '../../../src/events/log.ts';
 import { LOCATOR_EFFECTS_QUEUE } from '../../../src/work/queues.ts';
 import type { NativeConformanceWorld } from './native-conformance.ts';

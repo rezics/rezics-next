@@ -12,7 +12,7 @@ import {
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
-import { effectWorkflowId } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 

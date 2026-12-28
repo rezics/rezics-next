@@ -14,7 +14,8 @@ import {
   contentWorkWorkflowId,
 } from '../../src/content/work-contract.ts';
 import { createPool } from '../../src/database/pool.ts';
-import { effectWorkflowId, registerEffects, relayEffects, type Effect } from '../../src/events/effects.ts';
+import { registerEffects, relayEffects, type Effect } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { startWorker } from '../../src/worker.ts';

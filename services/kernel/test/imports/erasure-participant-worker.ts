@@ -1,5 +1,6 @@
 import { mock } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import * as effects from '../../src/events/effects.ts';
 import type { Envelope } from '../../src/events/log.ts';
 import { importsWorkModule } from '../../src/imports/erasure.ts';
@@ -47,7 +48,7 @@ process.on('message', async (message: unknown) => {
         event.type === 'com.rezics.access.account-tombstoned.v1' &&
         event.subject === process.env.IMPORTS_ERASURE_ACCOUNT,
     );
-    const workflowId = effects.effectWorkflowId(observed, eventSeq, 'imports_erasure');
+    const workflowId = effectWorkflowId(observed, eventSeq, 'imports_erasure');
     if (message === 'redeliver') await enqueue([observed]);
     const handle = DBOS.retrieveWorkflow(workflowId);
     await handle.getResult();

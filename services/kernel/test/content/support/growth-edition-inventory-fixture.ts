@@ -17,7 +17,8 @@ const registerContent = createContentWorkModule({
 });
 import type { CreatorEditionPage } from '../../../src/content/edition-index.ts';
 import type { ContentEditionView } from '../../../src/content/edition-model.ts';
-import { effectWorkflowId, type Effect } from '../../../src/events/effects.ts';
+import { type Effect } from '../../../src/events/effects.ts';
+import { effectWorkflowId } from '../../../src/events/effect-workflow-id.ts';
 import { readBatch, type Envelope } from '../../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import type { Access } from '../../../src/request/access.ts';

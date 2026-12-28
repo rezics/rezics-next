@@ -7,13 +7,8 @@ import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstr
 import { createGrantCommands, type GrantInput } from '../../src/access/grant-commands.ts';
 import { createDelegationCommands } from '../../src/access/delegation-commands.ts';
 import { runCommand } from '../../src/command/command.ts';
-import {
-  EFFECTS_CONSUMER,
-  EFFECTS_QUEUE,
-  effectWorkflowId,
-  registerEffects,
-  relayEffects,
-} from '../../src/events/effects.ts';
+import { EFFECTS_CONSUMER, EFFECTS_QUEUE, registerEffects, relayEffects } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { EVENT_TYPES, readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient, DBOS_SCHEMA, WORK_APPLICATION, type WorkClient } from '../../src/work/client.ts';

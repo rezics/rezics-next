@@ -10,7 +10,8 @@ const registerContent = createContentWorkModule({
   fetch: (request) => fetch(request),
   now: () => Date.now(),
 });
-import { effectWorkflowId, relayEffects } from '../../src/events/effects.ts';
+import { relayEffects } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import type { Envelope } from '../../src/events/log.ts';
 import { contentWorkWorkflowId } from '../../src/content/work-contract.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';

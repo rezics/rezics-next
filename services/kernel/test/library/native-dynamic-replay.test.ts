@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { effectWorkflowId } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import type { NativeConformanceWorld } from './support/native-conformance.ts';
 import { replayProjectionEvents, type NativeDynamicReplayWorld } from './support/native-dynamic-replay.ts';

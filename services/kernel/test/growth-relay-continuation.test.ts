@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { EFFECTS_CONSUMER, effectWorkflowId, effectsRelay, registerEffects } from '../src/events/effects.ts';
+import { EFFECTS_CONSUMER, effectsRelay, registerEffects } from '../src/events/effects.ts';
+import { effectWorkflowId } from '../src/events/effect-workflow-id.ts';
 import { readBatch, type Envelope } from '../src/events/log.ts';
 import { checkGrowth, type GrowthDatabase } from './support/growth.ts';
 

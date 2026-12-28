@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
-import { effectWorkflowId, launchWork, registerEffects, shutdownWork } from '../../src/events/effects.ts';
+import { launchWork, registerEffects, shutdownWork } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { BATCH_ENVELOPES, readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { replyNoticeFixture } from './support/reply-notice-fixture.ts';

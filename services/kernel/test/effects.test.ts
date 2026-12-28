@@ -8,12 +8,12 @@ import {
   DBOS_SCHEMA,
   EFFECTS_CONSUMER,
   EFFECTS_QUEUE,
-  effectWorkflowId,
   launchWork,
   registerEffects,
   relayEffects,
   shutdownWork,
 } from '../src/events/effects.ts';
+import { effectWorkflowId } from '../src/events/effect-workflow-id.ts';
 import { readBatch, type CloudEvent, type Envelope } from '../src/events/log.ts';
 
 const databaseUrl = process.env.DATABASE_URL;

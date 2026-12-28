@@ -9,7 +9,8 @@ const registerContent = createContentWorkModule({
   fetch: (request) => fetch(request),
   now: () => Date.now(),
 });
-import { effectWorkflowId, type Effect } from '../../../src/events/effects.ts';
+import { type Effect } from '../../../src/events/effects.ts';
+import { effectWorkflowId } from '../../../src/events/effect-workflow-id.ts';
 import { readBatch, type Envelope } from '../../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { composeWork } from '../../../src/composition/work.ts';

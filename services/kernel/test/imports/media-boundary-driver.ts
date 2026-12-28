@@ -30,7 +30,7 @@ import { composeWork } from '../../src/composition/work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { contentWorkWorkflowId } from '../../src/content/work-contract.ts';
 import { withConnection } from '../../src/database/pool.ts';
-import { effectWorkflowId } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import type { Envelope } from '../../src/events/log.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { workerTestEnv } from '../support/worker-env.ts';

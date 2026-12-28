@@ -8,7 +8,8 @@ import {
   type ReactionKind,
 } from '../../src/content/reaction-projection.ts';
 import { createPool, withConnection, withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
-import { effectWorkflowId, launchWork, registerEffects, relayEffects, shutdownWork } from '../../src/events/effects.ts';
+import { launchWork, registerEffects, relayEffects, shutdownWork } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';

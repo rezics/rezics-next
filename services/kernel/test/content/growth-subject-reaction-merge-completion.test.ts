@@ -10,7 +10,7 @@ import { setReaction } from '../../src/content/reactions.ts';
 import { GrantDeniedError } from '../../src/access/contract/index.ts';
 import { accessCommandAuthorization, type AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { effectWorkflowId } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import { readBatch, type Envelope } from '../../src/events/log.ts';
 import { SUBJECT_MERGED } from '../../src/semantic/events.ts';
 import { subjectReactionMergeWorkflowId } from '../../src/content/work-contract.ts';

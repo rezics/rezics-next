@@ -9,6 +9,7 @@ import { discardConnection, withConnection } from '../database/pool.ts';
 import type { Relay } from './relays.ts';
 import { lookupEventType } from './catalogue.ts';
 import { projectBatch, type CloudEvent, type Envelope, type ProjectionProgress } from './log.ts';
+import { effectWorkflowId } from './effect-workflow-id.ts';
 import scanIdentityAdmission from './scan-identity-admission.sql';
 import {
   associateIdentityFxOriginal,
@@ -87,10 +88,6 @@ type ReceiptPage = (pool: Pool, sources: ReadonlyMap<number, readonly Envelope[]
 const receiptPages = new WeakMap<RegisteredEffects, ReceiptPage>();
 
 type WorkOptions = { databaseUrl: string; executorId?: string; systemDatabasePool?: Pool };
-
-export function effectWorkflowId(envelope: Envelope, eventSeq: number, name: string): string {
-  return `fx:${envelope.epoch}:${envelope.partition}:${envelope.position}:${eventSeq}:${name}`;
-}
 
 type ConsumerReceipt = [partition: number, position: string, sequence: number, name: string, workflow: string];
 const maxReceiptBatch = 128;

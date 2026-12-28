@@ -9,7 +9,8 @@ import {
   resolveLocatorWork,
 } from '../../src/access/erasure.ts';
 import { authoritativeTimeValue, runCommand } from '../../src/command/command.ts';
-import { effectWorkflowId, relayEffects } from '../../src/events/effects.ts';
+import { relayEffects } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import type { Envelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';

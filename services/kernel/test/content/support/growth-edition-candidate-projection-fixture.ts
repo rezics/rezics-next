@@ -3,7 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
 import { partitionOf, routeOf } from '../../../src/route/route.ts';
 import { threadTarget } from '../../../src/content/commands.ts';
-import { effectWorkflowId } from '../../../src/events/effects.ts';
+import { effectWorkflowId } from '../../../src/events/effect-workflow-id.ts';
 import type { Envelope } from '../../../src/events/log.ts';
 import { testRouteKey } from '../../support/test-kernel.ts';
 import { installRealmMember } from './native-board-host.ts';

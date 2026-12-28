@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { effectWorkflowId } from '../../src/events/effects.ts';
+import { effectWorkflowId } from '../../src/events/effect-workflow-id.ts';
 import {
   CONTENT_WORKFLOWS,
   CONTENT_QUEUES,

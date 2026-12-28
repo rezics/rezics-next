@@ -2089,7 +2089,8 @@
         "services/kernel/src/http/admission-limits.ts",
         "services/kernel/src/http/job.ts",
         "services/kernel/src/http/public-representation.ts",
-        "services/kernel/src/request/post-history-phase.ts"
+        "services/kernel/src/request/post-history-phase.ts",
+        "services/kernel/src/events/effect-workflow-id.ts"
       ],
       "allowedDependencies": [
         "kernel-inference-provider",
