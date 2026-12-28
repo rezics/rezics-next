@@ -17,6 +17,7 @@ import dayCounts from './day-counts.sql';
 import searchPage from './search-page.sql';
 
 export type MemoSearch = KnowledgePageInput & {
+  topic?: { memoId: string; versionId: string; slot: number; proof: string };
   relations?: { memoId: string; direction: 'outgoing' | 'incoming' };
   tagLookup?: { prefix: string; after?: string };
   dayBounds?: string[];
@@ -135,9 +136,16 @@ function candidates(owner: string, filters: Filters, page: Window, budget: numbe
     FROM candidates c ORDER BY c.captured_at ${direction},c.memo_id ${direction}`.compile();
 }
 
-export async function searchMemoWindow(client: AccessClient, owner: string, filters: Filters, page: Window) {
+export async function searchMemoWindow(
+  client: AccessClient,
+  owner: string,
+  filters: Filters,
+  page: Window,
+  subject: string | null,
+) {
   const populations = [filters.tag, filters.tasks, filters.pinned].filter((value) => value !== null);
-  const budget = filters.term !== null || populations.length > 1 ? MEMO_SEARCH_WINDOW : page.size - 1;
+  const budget =
+    subject !== null || filters.term !== null || populations.length > 1 ? MEMO_SEARCH_WINDOW : page.size - 1;
   const query = candidates(owner, filters, page, budget);
   const keys = (await client.query<Candidate>(query.text, query.values)).rows;
   const ids: string[] = [];
@@ -156,6 +164,7 @@ export async function searchMemoWindow(client: AccessClient, owner: string, filt
             route: page.route,
             owner,
             ids,
+            subject,
             pin: filters.pinned,
             tasks: filters.tasks,
             term: filters.term,

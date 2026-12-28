@@ -91,7 +91,7 @@ export async function prepareMemoLinks(
         before.terminal === after.terminal &&
         allowed.has(id) &&
         allowed.has(after.terminal)
-        ? id
+        ? after
         : null;
     });
   };

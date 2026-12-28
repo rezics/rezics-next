@@ -70,8 +70,20 @@ const listQuery = t.Object(
   closed,
 );
 const instant = t.String({ format: 'date-time', minLength: 24, maxLength: 24 });
+const proof = t.String({ minLength: 1, maxLength: 512 });
 const searchQuery = t.Object(
   {
+    topic: t.Optional(
+      t.Object(
+        {
+          memoId: uuid,
+          versionId: uuid,
+          slot: t.Integer({ minimum: 0, maximum: MEMO_SUBJECT_LIMIT - 1 }),
+          proof,
+        },
+        closed,
+      ),
+    ),
     relations: t.Optional(
       t.Object(
         {
@@ -120,6 +132,9 @@ const detail = t.Object(
     savedAt: t.String(),
     body: snapshot,
     sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
+    subjectSearch: t.Optional(
+      t.Array(t.Union([t.Object({ terminalId: uuid, proof }, closed), t.Null()]), { maxItems: MEMO_SUBJECT_LIMIT }),
+    ),
     subjectIds: t.Array(t.Union([uuid, t.Null()]), { maxItems: MEMO_SUBJECT_LIMIT }),
   },
   closed,
