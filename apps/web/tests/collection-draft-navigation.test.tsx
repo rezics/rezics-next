@@ -255,10 +255,13 @@ test('curated draft departure preserves loaded edits and selection; revert, save
       (button) => button.getAttribute('aria-label')?.startsWith(m.rw_collections_move()),
     )!;
     await settle(() => positionTrigger.click());
-    const position = host.querySelector<HTMLInputElement>(`#position-${first}`)!;
+    const position = document.querySelector<HTMLInputElement>(`[role="dialog"] #position-${first}`)!;
     expect(document.activeElement).toBe(position);
     await settle(() => {
-      position.value = '2';
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(position, '2');
+      position.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await settle(() => {
       position.form!.requestSubmit();
     });
     expect(dialog()).toBeNull();

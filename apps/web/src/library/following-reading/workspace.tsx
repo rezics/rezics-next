@@ -170,16 +170,10 @@ export function FollowingWorkspace({
       </div>
 
       <div className="space-y-2 pb-3 text-sm empty:hidden">{windowStatus}</div>
-      <div className={inspection ? 'grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_21rem] xl:gap-8' : ''}>
-        {inspection ? (
-          <aside className="min-w-0 border-b py-4 xl:sticky xl:top-[calc(var(--shell-header-height,4rem)+1rem)] xl:col-start-2 xl:row-start-1 xl:border-b-0 xl:border-s xl:ps-6">
-            {inspection}
-          </aside>
-        ) : null}
-        <div className="min-w-0 space-y-4 xl:col-start-1 xl:row-start-1">
-          {directory}
-          {windowNavigation}
-        </div>
+      {inspection}
+      <div className="min-w-0 space-y-4">
+        {directory}
+        {windowNavigation}
       </div>
       {showLinks && showDirectory ? (
         <footer className="mt-6 border-t pt-2 text-muted-foreground empty:hidden">

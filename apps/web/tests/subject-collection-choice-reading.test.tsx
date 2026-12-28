@@ -58,7 +58,7 @@ async function inspect(index = 0) {
   return trigger;
 }
 function details() {
-  return host.querySelector<HTMLElement>('[data-collection-inspection]')!;
+  return window.document.querySelector<HTMLElement>('[role="dialog"][data-collection-inspection]')!;
 }
 // Keep the original React callback so retirement is tested even if an event was already queued.
 function callback(node: HTMLButtonElement): () => void {
@@ -126,7 +126,7 @@ test('received destination: exact supplied facts, missing projections and delibe
   await click(button(m.library_destination_close(), details()));
   expect(window.document.activeElement).toBe(first);
   await inspect(1);
-  expect(host.querySelectorAll('[data-collection-inspection]')).toHaveLength(1);
+  expect(window.document.querySelectorAll('[data-collection-inspection]')).toHaveLength(1);
   expect(details().textContent).toContain('Curator');
   expect(details().textContent).toContain('@curator');
   expect(details().textContent).toContain(m.library_destination_unlisted_meaning());

@@ -75,6 +75,7 @@ export function FollowingReadingRow({
               variant={selected ? 'secondary' : 'ghost'}
               disabled={disabled}
               aria-disabled={suspended || undefined}
+              aria-haspopup="dialog"
               aria-expanded={selected}
               aria-describedby={row.handle || row.reference ? undefined : kindId}
               aria-controls={selected ? 'following-inspection' : undefined}

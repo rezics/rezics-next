@@ -267,6 +267,7 @@ function ChooserVisit({
   }, [selected, addedId]);
   const [inspection, setInspection] = useState<InspectedDestination | null>(null);
   const inspectionRef = useRef(inspection);
+  const inspectionReturn = useRef<'trigger' | 'heading' | null>(null);
   const pageRef = useRef(page);
   pageRef.current = page;
   const busyRef = useRef(false);
@@ -308,7 +309,7 @@ function ChooserVisit({
           !!lastFocus.element &&
           !lastFocus.element.isConnected));
     focusIntent.current = null;
-    retireInspection();
+    retireInspection(focusWasInChoices ? 'heading' : null);
     setIssue(problem);
     setPage((previousPage) =>
       loaded ? replaceCollectionPage(previousPage, collections ?? [], next, previousPage.visit) : emptyCollectionPage(),
@@ -387,7 +388,8 @@ function ChooserVisit({
 
   const retained = (episode: number) => live.current && episode === version.current && callbacks.current.current();
 
-  function retireInspection() {
+  function retireInspection(target: 'trigger' | 'heading' | null = null) {
+    if (inspectionRef.current) inspectionReturn.current = target;
     inspectionRef.current = null;
     setInspection(null);
   }
@@ -438,17 +440,14 @@ function ChooserVisit({
   function inspect(row: ChooserCollectionRow, trigger: HTMLButtonElement) {
     if (!callbacks.current.hydrated || !rowCurrent(page, row, version.current)) return;
     const receivedRow = { row, page, episode: version.current, trigger };
+    inspectionReturn.current = null;
     inspectionRef.current = receivedRow;
     setInspection(receivedRow);
   }
 
   function closeInspection(receivedRow: InspectedDestination) {
     if (inspectionRef.current !== receivedRow) return;
-    const restoreTrigger =
-      rowCurrent(receivedRow.page, receivedRow.row, receivedRow.episode) && isVisibleAndExposed(receivedRow.trigger);
-    retireInspection();
-    if (restoreTrigger) receivedRow.trigger.focus();
-    else focusVisibleHeading();
+    retireInspection('trigger');
   }
 
   async function load(visit: SubjectCollectionVisit, control: HTMLElement, keyboard: boolean, title = prefix) {
@@ -460,7 +459,7 @@ function ChooserVisit({
     const intent = keyboard ? beginFocusIntent(episode, control) : null;
     if (!intent) focusIntent.current = null;
     busyRef.current = true;
-    retireInspection();
+    retireInspection(keyboard ? 'heading' : null);
     setBusy(true);
     setIssue(null);
     setPage((currentPage) => replaceCollectionPage(currentPage, [], null, visit));
@@ -783,7 +782,6 @@ function ChooserVisit({
                       disabled={!canChoose || !collection.visibility}
                       // Effect replay can advance the episode without replacing the received page.
                       onClick={(event) => {
-                        // A previous inspection can show a different destination and audience above this review.
                         if (inspectionRef.current) retireInspection();
                         selectionTrigger.current = event.currentTarget;
                         choose(collection, page, version.current);
@@ -841,7 +839,7 @@ function ChooserVisit({
                       aria-label={m.library_destination_inspect_named({
                         title: comparisons.get(collection.id)?.label ?? collection.title,
                       })}
-                      aria-expanded={inspected?.row === collection}
+                      aria-haspopup="dialog"
                       disabled={!hydrated}
                       onClick={(event) => inspect(collection, event.currentTarget)}
                     >
@@ -854,18 +852,20 @@ function ChooserVisit({
                       countStale={confirmed.has(collection.id)}
                       href={placementHref(inspected.row.id)}
                       canChoose={canChoose && !!inspected.row.visibility}
+                      finalFocus={() => {
+                        if (!live.current || !callbacks.current.current() || windowBlurred.current) return false;
+                        if (inspectionReturn.current === 'heading') return heading.current ?? false;
+                        return inspectionReturn.current === 'trigger' &&
+                          rowCurrent(inspected.page, inspected.row, inspected.episode)
+                          ? inspected.trigger
+                          : false;
+                      }}
                       onClose={() => closeInspection(inspected)}
                       onChoose={() => {
                         if (inspectionRef.current !== inspected) return;
-                        const keyboardChoice = activationDetail.current === 0;
                         selectionTrigger.current = inspected.trigger;
                         choose(inspected.row, inspected.page, inspected.episode);
-                        if (!keyboardChoice) {
-                          if (inspectionRef.current !== inspected) return;
-                          retireInspection();
-                          return;
-                        }
-                        closeInspection(inspected);
+                        if (inspectionRef.current === inspected) retireInspection();
                       }}
                     />
                   ) : null}

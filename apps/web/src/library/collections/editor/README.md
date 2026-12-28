@@ -100,7 +100,11 @@ Render that page as an ordered list with the shared reader. Keep viewer facts, p
 draft data out of that list. Exact member links and public export retain their independent Public checks.
 Leave owner commands mounted while hidden so a pending outcome survives the round trip.
 
-The editor offers Visibility and history alongside Collection details. Metadata can commit before an item
+Keep Preview in the editor header. Give Collection details and Visibility and history their own rows.
+Notes open beneath the item title in its metadata column. Position and Applied subjects open in dialogs
+for the selected occurrence.
+
+Metadata can commit before an item
 removal or note edit. When broadening access and editing members together, require the curator to save the
 member changes first with the existing audience. Allow a wider audience only in a separate save against
 the freshly read collection. A partial member save must never broaden access to an earlier note.

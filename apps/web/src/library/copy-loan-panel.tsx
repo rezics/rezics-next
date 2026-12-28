@@ -174,24 +174,29 @@ function CopyLoanVisit({
     <section
       data-loan-review={expanded ? 'open' : 'closed'}
       className="group/loan min-w-0 space-y-4 border-t border-border pt-4"
-      aria-labelledby={`${id}-title`}
+      aria-labelledby={expanded ? `${id}-title` : `${id}-link`}
     >
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h3
-          id={`${id}-title`}
-          aria-describedby={expanded ? editor?.scopeId : undefined}
-          ref={panelTitle}
-          tabIndex={-1}
-          className="font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+      {!standalone && (
+        <Link
+          id={`${id}-link`}
+          to="/library/loans"
+          className="ui-control-sm inline-flex items-center font-semibold underline underline-offset-4"
         >
-          {expanded ? (
-            m.library_loans_inspect()
-          ) : (
-            <Link to="/library/loans" className="underline underline-offset-4">
-              {m.library_loans_heading()}
-            </Link>
-          )}
-        </h3>
+          {m.library_loans_heading()}
+        </Link>
+      )}
+      <header className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
+        {expanded && (
+          <h3
+            id={`${id}-title`}
+            aria-describedby={editor?.scopeId}
+            ref={panelTitle}
+            tabIndex={-1}
+            className="font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {m.library_loans_inspect()}
+          </h3>
+        )}
         {expanded ? (
           <Button
             type="button"

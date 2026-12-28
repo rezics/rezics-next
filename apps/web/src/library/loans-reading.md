@@ -36,10 +36,10 @@ no open match can offer creation. Keep the selected cover, title, shelf and note
 form and matching receipt. Send only the exact copy ID and revision as copy operands. An admitted
 review takes precedence over shelf hints. No loan command changes a personal record or its progress.
 
-Review replaces the holding summary or editor with a compact view of the saved copy. Review focuses
-its heading and keeps the copy label download beside the loan controls. **Close** restores the
-standalone summary. In the editor, **Back to copy** restores the unsaved draft. Both return focus
-to Review and retain the mounted review. Explain before confirmation and at draft discard that loan
+Review opens in its own row and focuses the saved holding’s heading. The holding summary or
+unsaved copy draft stays visible. Keep the copy label download beside the loan controls.
+**Close** and **Back to copy** return focus to Review and retain the mounted review.
+Explain before confirmation and at draft discard that loan
 changes save separately. For example, recording a return uses the saved holding. **Cancel copy edit**
 can then discard a new shelf location while the recorded return stands.
 

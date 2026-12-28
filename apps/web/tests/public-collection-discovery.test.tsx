@@ -434,13 +434,14 @@ test('committing directory filters replaces the cursor and sends the complete se
       subject: '00000002-0000-7000-8000-000000000002',
       order: 'popular',
     });
-    const panel = view.host.querySelector<HTMLDetailsElement>(
-      '[data-slot="public-collection-discovery-refine-region"]',
+    const trigger = view.host.querySelector<HTMLButtonElement>(
+      '[data-slot="public-collection-discovery-refine-region"] button',
     )!;
-    expect(panel.open).toBe(false);
-    await act(async () => panel.querySelector('summary')!.click());
-    expect(panel.open).toBe(true);
-    const form = panel.querySelector<HTMLFormElement>('[data-slot="catalogue-filter-form"]')!;
+    await act(async () => {
+      trigger.click();
+      await settle();
+    });
+    const form = document.querySelector<HTMLFormElement>('[role="dialog"] [data-slot="catalogue-filter-form"]')!;
     expect(form.getAttribute('action')).toBe('/en/collections');
     const identities = form.querySelector<HTMLDetailsElement>(
       '[data-slot="public-collection-discovery-identity-filters"]',

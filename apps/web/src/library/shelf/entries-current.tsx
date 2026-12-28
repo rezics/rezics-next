@@ -1,5 +1,5 @@
 import { ViewMenu, shelfViewOptions, type ShelfView } from '@rezics/ui/view-menu';
-import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { DocumentMenu } from '../document-menu';
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { useHydrated, useNavigate } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -132,8 +132,7 @@ export function DisplayControls({
   };
   if (!hydrated) {
     return (
-      <details className="min-w-0 max-w-full">
-        <LibraryDisclosureSummary className="text-sm">{m.library_view()}</LibraryDisclosureSummary>
+      <DocumentMenu title={m.library_view()}>
         <nav aria-label={m.library_view()} className="min-w-0">
           {options.map((option) => (
             <a
@@ -151,7 +150,7 @@ export function DisplayControls({
             </a>
           )}
         </nav>
-      </details>
+      </DocumentMenu>
     );
   }
   return (
@@ -253,16 +252,17 @@ export function SortControls({
       </a>
     );
     return (
-      <details className="min-w-0 max-w-full" data-shelf-sort>
-        <LibraryDisclosureSummary className="text-sm">{m.library_sort_by()}</LibraryDisclosureSummary>
-        {!titleLookup && (
-          <nav aria-label={m.library_sort_by()}>{options.map(({ value, label }) => link(byField(value), label))}</nav>
-        )}
-        <nav aria-label={m.library_sort_direction()} className="border-t">
-          {link({ ...sort, direction: 'asc' }, labels.asc)}
-          {link({ ...sort, direction: 'desc' }, labels.desc)}
-        </nav>
-      </details>
+      <div className="min-w-0 max-w-full" data-shelf-sort>
+        <DocumentMenu title={m.library_sort_by()}>
+          {!titleLookup && (
+            <nav aria-label={m.library_sort_by()}>{options.map(({ value, label }) => link(byField(value), label))}</nav>
+          )}
+          <nav aria-label={m.library_sort_direction()} className="border-t">
+            {link({ ...sort, direction: 'asc' }, labels.asc)}
+            {link({ ...sort, direction: 'desc' }, labels.desc)}
+          </nav>
+        </DocumentMenu>
+      </div>
     );
   }
   return (

@@ -228,7 +228,7 @@ function ExactCopyDetails({
   }
   return (
     <>
-      <div hidden={canReview && review === 'open'}>
+      <div>
         {saved ? <p role="status">{m.library_copy_exact_saved()}</p> : null}
         <CopyRow
           as="div"
@@ -237,21 +237,6 @@ function ExactCopyDetails({
           showReadingContext={false}
           detailActions={
             <div className="flex flex-wrap gap-2 py-2">
-              {canReview ? (
-                <Button
-                  ref={loanControl}
-                  type="button"
-                  className="ui-control"
-                  aria-expanded={review === 'open'}
-                  aria-controls={panelId}
-                  onClick={() => {
-                    if (!guard.isCurrent('copy.list')) return;
-                    setReview('open');
-                  }}
-                >
-                  {m.library_loans_inspect()}
-                </Button>
-              ) : null}
               {guard.headers('copy.update') || guard.headers('copy.delete') ? (
                 <Button
                   ref={editControl}
@@ -272,6 +257,21 @@ function ExactCopyDetails({
           }
         />
       </div>
+      {canReview ? (
+        <Button
+          ref={loanControl}
+          type="button"
+          className="ui-control"
+          aria-expanded={review === 'open'}
+          aria-controls={panelId}
+          onClick={() => {
+            if (!guard.isCurrent('copy.list')) return;
+            setReview(review === 'open' ? 'closed' : 'open');
+          }}
+        >
+          {m.library_loans_inspect()}
+        </Button>
+      ) : null}
       <div id={panelId} hidden={review !== 'open'}>
         {reviewing ? (
           <CopyLoanPanel

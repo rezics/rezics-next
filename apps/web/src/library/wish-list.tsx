@@ -1,4 +1,5 @@
 import { ListTodo, ListCheck, ListPlus } from 'lucide-react';
+import { Menu } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { QueryClientContext, useQueryClient } from '@tanstack/react-query';
@@ -170,60 +171,58 @@ function useWishControl({
     size: 'sm',
     className: 'ui-control-sm max-w-full whitespace-normal wrap-anywhere',
   });
-  if (target)
-    return (
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-        {choice && !assignment && canAssign && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ui-control-sm"
-            disabled={choice.blocked}
-            onClick={() => {
-              if (isCurrent()) choice.add(target);
-            }}
-          >
-            <ListPlus aria-hidden="true" />
-            {m.library_wishlist_add()}
-          </Button>
-        )}
-        <a className={link} href={shelfHref(locale, { label: target.id })}>
-          {assignment ? <ListCheck aria-hidden="true" /> : <ListTodo aria-hidden="true" />}
-          {assignment ? m.library_wishlist_saved() : m.library_wishlist()}
-          {target.name !== m.library_wishlist() && <bdi> · {target.name}</bdi>}
-        </a>
-        {choice && assignment && canRemove && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="ui-control-sm"
-            disabled={choice.blocked}
-            onClick={(event) => {
-              if (isCurrent()) choice.remove(assignment, event.currentTarget);
-            }}
-          >
-            {m.library_wishlist_remove()}
-          </Button>
-        )}
-      </div>
-    );
-  if (!open)
-    return (
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="ui-control-sm"
-        title={m.library_wishlist()}
-        onClick={() => setOpen(true)}
-      >
-        <ListTodo aria-hidden="true" />
-        <span className={compact ? 'max-md:sr-only' : undefined}>{m.library_wishlist()}</span>
-      </Button>
-    );
-  return (
+  const resolved = target ? (
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
+      {choice && !assignment && canAssign && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ui-control-sm"
+          disabled={choice.blocked}
+          onClick={() => {
+            if (isCurrent()) choice.add(target);
+          }}
+        >
+          <ListPlus aria-hidden="true" />
+          {m.library_wishlist_add()}
+        </Button>
+      )}
+      <a className={link} href={shelfHref(locale, { label: target.id })}>
+        {assignment ? <ListCheck aria-hidden="true" /> : <ListTodo aria-hidden="true" />}
+        {assignment ? m.library_wishlist_saved() : m.library_wishlist()}
+        {target.name !== m.library_wishlist() && <bdi> · {target.name}</bdi>}
+      </a>
+      {choice && assignment && canRemove && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="ui-control-sm"
+          disabled={choice.blocked}
+          onClick={(event) => {
+            if (isCurrent()) choice.remove(assignment, event.currentTarget);
+          }}
+        >
+          {m.library_wishlist_remove()}
+        </Button>
+      )}
+    </div>
+  ) : null;
+  const opener = (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      className="ui-control-sm"
+      title={m.library_wishlist()}
+      onClick={host ? () => setOpen(true) : undefined}
+    >
+      <ListTodo aria-hidden="true" />
+      <span className={compact ? 'max-md:sr-only' : undefined}>{m.library_wishlist()}</span>
+    </Button>
+  );
+  const setup = (close?: () => void) => (
     <div data-slot="wishlist-setup" aria-busy={busy} className="min-w-0 max-w-full space-y-2 text-sm">
       {busy || !current ? (
         <span role="status">{m.library_labels_preparing()}</span>
@@ -259,7 +258,8 @@ function useWishControl({
                 size="sm"
                 onClick={() => {
                   focusHost.current = host ?? null;
-                  setOpen(false);
+                  if (close) close();
+                  else setOpen(false);
                   setCurrent(undefined);
                 }}
               >
@@ -279,5 +279,15 @@ function useWishControl({
         </>
       )}
     </div>
+  );
+  if (host !== undefined) return resolved ?? (open ? setup() : opener);
+  return (
+    <Menu
+      title={m.library_wishlist()}
+      trigger={opener}
+      content={(close) => resolved ?? setup(close)}
+      onOpenChange={setOpen}
+      closeOnNavigation
+    />
   );
 }

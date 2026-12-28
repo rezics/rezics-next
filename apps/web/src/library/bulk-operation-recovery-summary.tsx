@@ -55,30 +55,6 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
             {m.library_bulk_recovery_requested_status()} · <strong>{statusLabel ?? state}</strong>
           </span>
         ) : null}
-        <details className="min-w-0 text-muted-foreground">
-          <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
-          <p>
-            {m.bulk_operation_identity()}{' '}
-            <ResourceIdentifier value={operation.id} label={m.bulk_operation_identity()} full />
-          </p>
-          {action === 'set_status' && state && (
-            <p>
-              {m.library_filtered_status_state()} <code>{state}</code>
-            </p>
-          )}
-          {source && (
-            <p>
-              {m.library_filtered_add_source()}{' '}
-              <ResourceIdentifier value={source} label={m.library_filtered_add_source()} full />
-            </p>
-          )}
-          {action === 'add_to_collection' && collectionId && (
-            <p>
-              {m.bulk_operation_collection()}{' '}
-              <ResourceIdentifier value={collectionId} label={m.bulk_operation_collection()} full />
-            </p>
-          )}
-        </details>
         {canLeave && action === 'add_to_collection' && collectionId && (
           <a
             className="ui-control inline-flex items-center underline underline-offset-4"
@@ -88,6 +64,30 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
           </a>
         )}
       </div>
+      <details className="min-w-0 text-muted-foreground">
+        <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
+        <p>
+          {m.bulk_operation_identity()}{' '}
+          <ResourceIdentifier value={operation.id} label={m.bulk_operation_identity()} full />
+        </p>
+        {action === 'set_status' && state && (
+          <p>
+            {m.library_filtered_status_state()} <code>{state}</code>
+          </p>
+        )}
+        {source && (
+          <p>
+            {m.library_filtered_add_source()}{' '}
+            <ResourceIdentifier value={source} label={m.library_filtered_add_source()} full />
+          </p>
+        )}
+        {action === 'add_to_collection' && collectionId && (
+          <p>
+            {m.bulk_operation_collection()}{' '}
+            <ResourceIdentifier value={collectionId} label={m.bulk_operation_collection()} full />
+          </p>
+        )}
+      </details>
       {source && canLeave ? (
         <a
           className="ui-control inline-flex items-center underline underline-offset-4"

@@ -2864,7 +2864,11 @@ function SubjectLibrarySlotView({
       {wishControl}
       {quick && data.session === 'signed-in' && (!hydrated || (!grouped && labelAccess)) && (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
-          <details data-subject-label-disclosure open={!!data.labelResult || !!data.labelUndo}>
+          <details
+            data-subject-label-disclosure
+            className="min-w-0 basis-full"
+            open={!!data.labelResult || !!data.labelUndo}
+          >
             <summary className="ui-control flex cursor-pointer list-none items-center gap-2 text-sm">
               <LockKeyhole aria-hidden className="size-4" />
               {labelTitle}
@@ -3015,7 +3019,7 @@ function SubjectLibrarySlotView({
             </Button>
           </form>
         ) : null}
-        <div className="flex min-w-0 flex-wrap items-start gap-2">
+        <div className="min-w-0 space-y-2">
           {offerWish && <div ref={setWishHost} className="min-w-0 max-w-full empty:hidden" />}
           {(!hydrated || labelAssignAdmitted) && (
             <Exposure
@@ -3041,7 +3045,7 @@ function SubjectLibrarySlotView({
                     };
                   setLabelPickerOpen(open);
                 }}
-                className="min-w-0 max-w-md open:w-full"
+                className="min-w-0 max-w-md"
               >
                 <summary
                   ref={labelPickerTrigger}

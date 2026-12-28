@@ -130,8 +130,11 @@ export const InspectSubject: Story = {
     const inspect = row.getByRole('button', { name: m.following_reading_inspect_target({ title }) });
     const entry = row.getByRole('link', { name: title }).getAttribute('href');
     inspect.focus();
+    const before = inspect.getBoundingClientRect();
     await userEvent.keyboard('{Enter}');
     const dialog = await canvas.findByRole('dialog', { name: title });
+    await expect(inspect.getBoundingClientRect().x).toBe(before.x);
+    await expect(inspect.getBoundingClientRect().y).toBe(before.y);
     const links = within(await within(dialog).findByRole('navigation', { name: m.rwfollowdesk_links({ title }) }));
     await expect(links.getByRole('link', { name: m.changes_title() })).toHaveAttribute('href', `${entry}/changes`);
     await expect(links.getByRole('link', { name: m.subject_sources() })).toHaveAttribute('href', `${entry}/sources`);
