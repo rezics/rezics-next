@@ -217,6 +217,12 @@ Post uploads. An occurrence cannot recursively load a referenced Atlas as a draw
 [`@rezics/document/atlas`](src/atlas.ts) also exports the publication and private playthrough schemas
 for their respective servers and clients. [Ownership and limits](../../docs/atlas.md)
 
+[`@rezics/document/markdown-outline`](src/markdown-outline.ts) indexes Markdown without building a
+snapshot. `indexSections(source)` returns root-level chapter boundaries with parent headings,
+one-based lines and original string offsets. Nested heading levels remain inside their parents.
+`indexHeadings(source)` also tracks headings inside containers and their reader positions.
+Callers choose file size limits and whether to convert a selected passage.
+
 `fromMarkdown` imports CommonMark through `prosemirror-markdown`, with the
 existing Reddit-style `>!spoiler!<` spelling mapped to a `spoiler` mark and
 `[^label]` references paired with `[^label]:` definitions. Definitions are
