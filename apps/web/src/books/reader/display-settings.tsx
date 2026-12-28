@@ -1,68 +1,56 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, Minus, Plus, Type } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import './display-settings.css';
 
-export const bookDisplayStorageKey = 'rezics.book-reader.display.v1';
-export const bookTextSizes = [12, 14, 15, 16, 17, 18, 19, 20, 22, 24, 25, 26, 28, 30, 32] as const;
-export type BookDisplay = {
-  size: number;
-  width: 'narrow' | 'standard' | 'wide';
-  face: 'sans' | 'serif';
-  indent: boolean;
-  spacing: 'auto' | 'none';
-  lineSpacing: 'standard' | 'relaxed';
-  paragraphSpacing: 'standard' | 'relaxed';
-  punctuation: 'standard' | 'strict';
-};
-export const defaultBookDisplay: Readonly<BookDisplay> = {
-  size: 18,
-  width: 'standard',
-  face: 'serif',
-  indent: false,
-  spacing: 'auto',
-  lineSpacing: 'standard',
-  paragraphSpacing: 'standard',
-  punctuation: 'standard',
+import {
+  bookDisplayStorageKey,
+  bookTextSizes,
+  defaultBookDisplay,
+  parseBookDisplay,
+  type BookDisplay,
+} from './display-values';
+export {
+  bookDisplayStorageKey,
+  bookTextSizes,
+  defaultBookDisplay,
+  parseBookDisplay,
+  type BookDisplay,
+} from './display-values';
+
+export type DisplayLayout = {
+  display: BookDisplay;
+  change: (patch: Partial<BookDisplay>) => void;
+  storageAvailable: boolean;
 };
 
-/** Display choices only: no document, chapter coordinates, identity or private reading state. */
-export function parseBookDisplay(value: string | null): BookDisplay {
-  if (!value || value.length > 256) return { ...defaultBookDisplay };
-  try {
-    const data: unknown = JSON.parse(value);
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return { ...defaultBookDisplay };
-    const row = data as Record<string, unknown>;
-    if (row.version !== 1) return { ...defaultBookDisplay };
-    return {
-      size: bookTextSizes.some((size) => row.size === size) ? (row.size as number) : defaultBookDisplay.size,
-      width: row.width === 'narrow' || row.width === 'wide' ? row.width : 'standard',
-      face: row.face === 'sans' ? 'sans' : 'serif',
-      indent: row.indent === true,
-      spacing: row.spacing === 'none' ? 'none' : 'auto',
-      lineSpacing: row.lineSpacing === 'relaxed' ? 'relaxed' : 'standard',
-      paragraphSpacing: row.paragraphSpacing === 'relaxed' ? 'relaxed' : 'standard',
-      punctuation: row.punctuation === 'strict' ? 'strict' : 'standard',
-    };
-  } catch {
-    return { ...defaultBookDisplay };
-  }
-}
+// Only a live online chapter can provide an account layout. The offline reader keeps the same local controls.
+export const ReaderDisplayContext = createContext<{
+  layout: DisplayLayout | null;
+  controls: (device: DisplayLayout) => ReactNode;
+} | null>(null);
 
 export function useBookDisplay() {
   const [display, setDisplay] = useState<BookDisplay>(() => ({ ...defaultBookDisplay }));
   const [storageAvailable, setStorageAvailable] = useState(true);
   const current = useRef(display);
   useEffect(() => {
-    try {
-      const loaded = parseBookDisplay(window.localStorage.getItem(bookDisplayStorageKey));
-      current.current = loaded;
-      setDisplay(loaded);
-    } catch {
-      setStorageAvailable(false);
+    function load(event?: StorageEvent) {
+      if (event?.key && event.key !== bookDisplayStorageKey) return;
+      try {
+        const loaded = parseBookDisplay(window.localStorage.getItem(bookDisplayStorageKey));
+        current.current = loaded;
+        setDisplay(loaded);
+        setStorageAvailable(true);
+      } catch {
+        setStorageAvailable(false);
+      }
     }
+    load();
+    window.addEventListener('storage', load);
+    return () => window.removeEventListener('storage', load);
   }, []);
   const change = (patch: Partial<BookDisplay>) => {
     const next = { ...current.current, ...patch };
@@ -75,7 +63,13 @@ export function useBookDisplay() {
       setStorageAvailable(false);
     }
   };
-  return { display, change, storageAvailable };
+  const account = useContext(ReaderDisplayContext);
+  const device = { display, change, storageAvailable };
+  return {
+    ...(account?.layout ?? device),
+    shared: !!account?.layout,
+    sync: account?.controls(device),
+  };
 }
 
 export function bookDisplayAttributes(display: BookDisplay) {
@@ -95,7 +89,14 @@ type DisplayOwner = ReturnType<typeof useBookDisplay>;
 const control = 'ui-control-sm min-w-0 text-start';
 const sizeControl = 'ui-touch-target';
 
-export function BookDisplaySettings({ display, change, storageAvailable, locale }: DisplayOwner & { locale: string }) {
+export function BookDisplaySettings({
+  display,
+  change,
+  storageAvailable,
+  shared,
+  sync,
+  locale,
+}: DisplayOwner & { locale: string }) {
   const options = { locale: locale as never };
   const index = bookTextSizes.indexOf(display.size as (typeof bookTextSizes)[number]);
   const group = <Key extends 'width' | 'face' | 'spacing' | 'punctuation' | 'lineSpacing' | 'paragraphSpacing'>(
@@ -133,6 +134,7 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/appearance:rotate-180" />
       </NativeDisclosureSummary>
       <div className="grid min-w-0 gap-4 border-t px-2 pt-4 sm:grid-cols-2">
+        {sync}
         <fieldset className="min-w-0 space-y-2">
           <legend className="text-sm font-medium">{m.book_reader_display_size({}, options)}</legend>
           <div className="flex flex-wrap items-center gap-3">
@@ -210,11 +212,13 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
           >
             {m.book_reader_display_reset({}, options)}
           </Button>
-          <p role={storageAvailable ? undefined : 'status'} className="text-sm text-muted-foreground">
-            {storageAvailable
-              ? m.book_reader_display_local({}, options)
-              : m.book_reader_display_unavailable({}, options)}
-          </p>
+          {(!storageAvailable || !shared) && (
+            <p role={storageAvailable ? undefined : 'status'} className="text-sm text-muted-foreground">
+              {storageAvailable
+                ? m.book_reader_display_local({}, options)
+                : m.book_reader_display_unavailable({}, options)}
+            </p>
+          )}
         </div>
       </div>
     </details>
