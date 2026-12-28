@@ -27,25 +27,25 @@ change can reduce sharing even with fixed aggregate limits. Keep every refusal.
 
 ## When to reopen capacity work
 
-At `82722942ca81a` three 90-second offers of 1,010/s on shared A delivered 77.96–81.89
-timely creations/s with 5,475 refusals. Both read floors held twice. All 21,819 births
-reached both indexes within 5.027 s. Anonymous lookup still missed three of 20 acknowledged
-probes. Reserving two of twelve CPUs for publication lowered timely creation in every offer.
+On shared A at `c7841dff8bd6a`, four fresh deployments ran three 90 s offers of 1,010/s
+each. The only setting change was WAL compression (off, LZ4, LZ4, off).
+LZ4 reduced WAL per physical birth by 56.6% and 58.1% in opposite orders.
+Timely creations rose from 24,668 to 26,027 and from 25,639 to 26,318 per deployment.
+Two of six matched rounds lost throughput. None of twelve qualified. All 103,786 births
+reached both indexes within 15 s. All 128 acknowledged probes were found. Ten probe
+creates failed. Nine replays hit overload. Recovery remains untested.
 
-Reopen for a changed workload or a proposal that can meet both limits at fixed read load.
+Price proposals against both limits at fixed read load.
 
 1. **Writer time.** Six occupied slots at 100 timely creations/s allow 60 ms per success,
-   including failures, retries and time waiting to run. Saving worker CPU alone can leave a writer blocked.
-2. **CPU through delivery.** Divide all CPU seconds through drain by offered seconds (`C`).
-   At `x` timely creates/s, hold read-only cores `R` fixed and scale the rest linearly.
-   The target `t` needs `R + (C − R) × t / x` cores. At 100/s and the earlier read controls
-   (4.208 and 4.494 cores), staying within `C` requires saving 10.67–14.28 CPU ms per creation.
-   Remeasure reads on matching state before using this estimate.
+   including failures, retries and waits. Worker CPU savings can leave a writer blocked.
+2. **CPU through delivery.** Divide CPU seconds through drain by offered seconds (`C`).
+   At `x` timely creates/s, hold matched read-only cores `R` fixed. Scaling the rest
+   linearly to `t` creations/s projects `R + (C − R) × t / x` cores. Price both read flanks.
 
-For a PostgreSQL proposal, measure exclusive CPU across writers, readers and both receivers.
-Keep system time and unresolved samples in the denominator. If the entire targeted cost is
-below the gap, stop. Otherwise compare the same engine with one change in both orders.
-Keep durability, cold starts, disclosure and drain fixed. Measure runnable time separately.
+Measure exclusive CPU across readers, writers and both receivers. Keep system time
+and unknown samples. Stop if the whole target costs less than the gap. Otherwise
+compare both orders. Preserve durability, cold starts, disclosure and drain.
 
 ## Which Book visits count
 
@@ -122,8 +122,7 @@ the scheduler reservation. Record both. The
 1,050/s for 60 seconds and retains its own pass conditions.
 
 Use Python 3.10+ and private labels. For `--budget`, supply measured read cores, active
-writer slots and target creations/s. The example uses older controls. `pg_cut_min_pct`
-optimistically assigns all extra CPU to PostgreSQL.
+writer slots and target creations/s. The numbers below illustrate an older control.
 
 ```sh
 tools=docs/development/performance/models
@@ -141,8 +140,9 @@ Match finished arms to the plan by start time, counting from zero. `http_mix` co
 completions, `delivered_mix` requires physical confirmation and `complete_offer` adds probes,
 replay, errors and drain. Growing queues or missing intervals leave capacity open.
 
-Use `--pressure` for residency, reclaim and stalls. Keep signed offsets. Worker CPU belongs to
-application CPU. Charge drain to the offer duration.
+Use `--pressure` for stalls and reclaim. Include drain and worker CPU.
+For [WAL comparisons](../../../scripts/performance/book-capacity.md#native-book-capacity-run)
+use `--wal`. Keep gaps separate from the cost through drain.
 
 ## Measure the serving thread
 

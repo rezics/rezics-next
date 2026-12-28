@@ -7,6 +7,7 @@ not an estimate of marginal cost or a qualification result.
 
 --budget READ_CORES WRITER_SLOTS TARGET_CREATES prices a hypothetical mixed offer
 using the measured cost of the same reads alone and a fixed writer budget.
+--wal compares full-page images, other bytes and checkpoints through drain.
 --read-controls TARGET_CREATES derives both inputs from the same Book installation.
 Keep the assumptions, interrupted offers and cold starts in the comparison.
 """
@@ -76,6 +77,14 @@ def pressure(rows, start, end):
             row[unit + '_' + kind + '_mib'] = round(max(values(unit, kind)) / 2**20, 2)
         for event in ('pgscan', 'pgmajfault', 'workingset_refault_file'):
             row[unit + '_' + event] = delta(unit, event)
+    # Optional block charges for a single accounting row. Keep the entire
+    # group unknown on old captures, ambiguity, missing samples or reset.
+    io = ('rbytes', 'wbytes', 'rios', 'wios')
+    try:
+        charges = {k: delta('postgresIo', k) for k in io}
+    except ValueError:
+        charges = {}
+    row.update({'postgres_io_' + k: charges.get(k, '') for k in io})
     for kind in ('cpu', 'memory', 'io'):
         for level in ('some', 'full'):
             row[kind + '_' + level + '_pct'] = round(100 * delta('stallUs', kind, level) / elapsed, 4)
@@ -142,6 +151,90 @@ def difference(samples, counter):
     return values[-1] - values[0]
 
 
+WAL_WINDOW_COUNTERS = ('wal_bytes', 'image_bytes', 'insert_bytes', 'checkpoint_num_done')
+
+
+def wal_counters(samples):
+    """Count the cluster work between two clocks, checking all intervening observations."""
+    engine = [row['engine'] for row in samples]
+    wal = [e['cluster_wal'] for e in engine]
+    checkpoints = [e['cluster_checkpoints'] for e in engine]
+    for view in (wal, checkpoints):
+        reset = view[0].get('stats_reset')
+        if not isinstance(reset, str) or not reset or any(r.get('stats_reset') != reset for r in view):
+            raise ValueError('WAL or checkpoint statistics reset')
+    total = difference(wal, 'wal_bytes')
+    images = difference(wal, 'wal_fpi_bytes')
+    if images > total or total != difference(engine, 'cluster_wal_bytes'):
+        raise ValueError('Inconsistent WAL observations')
+    # Unpublished statistics can lag the insertion point. The latter also
+    # includes page headers. Neither counter identifies a table or transaction.
+    result = dict(wal_bytes=total, image_bytes=images, insert_bytes=difference(engine, 'wal_insert_bytes'),
+                  images=difference(wal, 'wal_fpi'), buffer_full=difference(wal, 'wal_buffers_full'))
+    for key in ('num_timed', 'num_requested', 'num_done', 'buffers_written'):
+        result['checkpoint_' + key] = difference(checkpoints, key)
+    return result
+
+
+def wal_service(settings, arm, samples, start, close):
+    """Price from the first pre-offer sample through drain, including probes."""
+    if (settings.get('wal_compression') not in ('off', 'lz4')
+            or settings.get('max_wal_size') not in ('256MB', '1GB')
+            or settings.get('shared_buffers') != '256MB'
+            or any(settings.get(k) != 'on' for k in ('fsync', 'full_page_writes', 'synchronous_commit'))):
+        raise ValueError('Expected a durable WAL comparison')
+    lo, hi, offsets = interval(samples, start, close)
+    if samples[0]['time'] > start or samples[-1]['time'] < close:
+        raise ValueError('Incomplete WAL window')
+    result = {key: settings[key] for key in ('wal_compression', 'max_wal_size', 'wal_level', 'wal_buffers',
+                                              'checkpoint_timeout', 'checkpoint_completion_target')}
+    result.update(start_offset_ms=samples[0]['time'] - start, end_offset_ms=samples[-1]['time'] - close,
+                  **wal_counters(samples))
+    result.update(open_offset_ms=offsets[0], close_offset_ms=offsets[1])
+    # Use the nearest samples. A missing observation after close does not prove a free drain.
+    nearest = wal_counters([samples[lo], samples[hi]])
+    drain = wal_counters([samples[hi], samples[-1]]) if hi < len(samples) - 1 else {}
+    for key in WAL_WINDOW_COUNTERS:
+        result['nearest_' + key] = nearest[key]
+        result['drain_' + key] = drain.get(key, '')
+    births = arm['births']
+    if samples[-1]['publication']['total'] != births:
+        raise ValueError('Births changed at the final sample')
+    total, images = result['wal_bytes'], result['image_bytes']
+    for key, count in (('wal', total), ('images', images), ('other', total - images), ('insert', result['insert_bytes'])):
+        result[key + '_kib_per_birth'] = (round(count / (1024 * births), 4)
+                                          if births and arm['drained'] and arm['stable'] else '')
+    return result
+
+
+def wal_series(name, paths):
+    """Reconcile consecutive arms of one deployment, counting the gaps separately."""
+    windows = []
+    settings = None
+    for path in paths:
+        current = read(path / 'proof.json')['settings']
+        if settings is not None and current != settings:
+            raise ValueError('WAL settings changed within ' + name)
+        settings = current
+        start, arm = score(name, path)
+        samples = read(path / 'samples.json')
+        cost = wal_service(current, arm, samples, start, start + 1000 * arm['seconds'])
+        windows.append((samples[0], samples[-1], {**arm_inputs(arm), **cost}))
+    previous = None
+    windows.sort(key=lambda window: window[0]['time'])
+    for first, last, cost in windows:
+        gap = {}
+        if previous:
+            if previous['time'] >= first['time']:
+                raise ValueError('Overlapping WAL observations in ' + name)
+            gap = wal_counters([previous, first])
+        cost['prior_gap_ms'] = first['time'] - previous['time'] if previous else ''
+        for key in WAL_WINDOW_COUNTERS:
+            cost['prior_gap_' + key] = gap.get(key, '')
+        previous = last
+    return [row for _, _, row in windows]
+
+
 def creation_budget(arm, cost, reads, slots, target):
     """What has to get cheaper if the host supplies the same CPU through drain?
 
@@ -181,6 +274,13 @@ def creation_budget(arm, cost, reads, slots, target):
     return row
 
 
+def arm_inputs(arm):
+    return {k: arm[k] for k in ('series', 'profile', 'listeners', 'sessions', 'pool_policy', 'worker_sessions',
+                                  'relation_sessions', 'writers', 'buffers', 'statements',
+                                  'rate', 'seconds', 'on_time', 'missed', 'failed', 'late',
+                                  'births', 'both_15', 'drained', 'stable')}
+
+
 def reduce_arm(name, path, resource_report=False, role_report=False, budget=None):
     start, arm = score(name, path)
     usage = read(path / 'samples.json')
@@ -194,10 +294,7 @@ def reduce_arm(name, path, resource_report=False, role_report=False, budget=None
     units = None
     if arm['drained'] and arm['stable'] and lane:
         units = arm['births'] if lane == 'create' else operations[lane]['successful']
-    row = {k: arm[k] for k in ('series', 'profile', 'listeners', 'sessions', 'pool_policy', 'worker_sessions',
-                                'relation_sessions', 'writers', 'buffers', 'statements',
-                                'rate', 'seconds', 'on_time', 'missed', 'failed', 'late',
-                                'births', 'both_15', 'drained', 'stable')}
+    row = arm_inputs(arm)
     row['units'] = units or ''
     for period, stop in (('offer', close), ('through', usage[-1]['time'])):
         errors, elapsed, delta = service(usage, start, stop)
@@ -343,15 +440,20 @@ def main(inputs):
         inputs = inputs[4:]
     resources = inputs[:1] == ['--pressure']
     placement = inputs[:1] == ['--placement']
-    if (budget or target is not None) and (resources or placement):
+    wal = inputs[:1] == ['--wal']
+    if (budget or target is not None) and (resources or placement or wal):
         raise ValueError('Choose one cost report')
-    for arg in inputs[int(resources or placement):]:
+    if wal and len(inputs) < 2:
+        raise ValueError('Expected --wal series=PATH')
+    for arg in inputs[int(resources or placement or wal):]:
         name, directory = arg.split('=', 1)
         paths = [p.parent for p in Path(directory).glob('book-*/proof.json')]
         if not paths:
             raise ValueError('No finished arms in ' + name)
         if target is not None:
             rows = controlled_budgets(name, paths, target)
+        elif wal:
+            rows = enumerate(wal_series(name, paths))
         else:
             arms = sorted(reduce_arm(name, path, resources, placement, budget) for path in paths)
             rows = ((number, costs) for number, (_, costs) in enumerate(arms))
