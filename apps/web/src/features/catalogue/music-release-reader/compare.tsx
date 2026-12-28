@@ -24,7 +24,10 @@ export type RecordingChoice = {
 type PressingProps = RecordingChoice & {
   title: string;
   label: string;
-  overview: Pick<NonNullable<ContextType<typeof OverviewContext>>, 'locale' | 'subject' | 'reader' | 'realm'>;
+  overview: Pick<
+    NonNullable<ContextType<typeof OverviewContext>>,
+    'locale' | 'subject' | 'reader' | 'realm' | 'cacheReader'
+  >;
   membership: string;
   address: MusicReleaseAddress;
   returnTo: string;
@@ -47,6 +50,7 @@ export function PressingTracks(props: PressingProps) {
       address.context,
       address.expectedRevision,
       address.expectedDigest,
+      overview.cacheReader,
       overview.reader.spoilerLevel,
       overview.locale,
       overview.realm,
