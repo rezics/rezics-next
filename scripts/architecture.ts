@@ -277,23 +277,13 @@ function resolveCandidate(root: string, candidate: string, knownFiles: Set<strin
   // Route parameters and server-only stems can contain dots, e.g. $id_.$slug
   // or session.server. A final dot component need not be a file extension.
   if (!emittedExtension || !candidates.some((path) => knownFiles.has(path))) {
-    for (const extension of [
-      '.ts',
-      '.tsx',
-      '.js',
-      '.jsx',
-      '.mts',
-      '.cts',
-      '.mjs',
-      '.cjs',
-      '.d.ts',
-      '.json',
-      '.sql',
-      '.css',
-      '.yaml',
-      '.yml',
-      '.svg',
-    ]) {
+    // A page's own stylesheet or SQL companion is not another implementation
+    // of the page. Keep explicit asset imports, including resource queries.
+    const sources = [...CODE_EXTENSIONS]
+      .map((extension) => normalized + extension)
+      .filter((path) => knownFiles.has(path));
+    if (sources.length && !knownFiles.has(normalized)) return sources;
+    for (const extension of ['.d.ts', '.json', '.sql', '.css', '.yaml', '.yml', '.svg']) {
       candidates.push(`${normalized}${extension}`);
     }
     for (const extension of ['.ts', '.tsx', '.js', '.jsx', '.json']) candidates.push(`${normalized}/index${extension}`);

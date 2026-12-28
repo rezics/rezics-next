@@ -202,7 +202,7 @@ describe('architecture boundaries', () => {
         capabilities: [],
       },
     ]);
-    current.sourceRoots[0]!.extensions.push('.tsx');
+    current.sourceRoots[0]!.extensions.push('.tsx', '.css');
     const generated = 'src/peer/generated/runtime.js';
     current.sourceRoots[0]!.extensions.push('.js');
     current.sourceRoots[0]!.exclude = ['src/peer/generated/**'];
@@ -212,13 +212,15 @@ describe('architecture boundaries', () => {
       'src/index.ts',
       'import "./peer/$id_.$slug"; import "./peer/session.server"; import "./peer/generated/runtime.js"; export type Row = import("./peer/model.ts").Row;',
     );
-    put(root, 'src/peer/$id_.$slug.tsx', 'export const route = true;');
+    put(root, 'src/peer/$id_.$slug.tsx', 'import "./$id_.$slug.css?inline"; export const route = true;');
+    put(root, 'src/peer/$id_.$slug.css', '.title { color: inherit }');
     put(root, 'src/peer/session.server.ts', 'export const server = true;');
     put(root, 'src/peer/model.d.ts', 'export interface Row { id: string }');
     const graph = buildGraph(root, current);
     const result = auditArchitecture(root, current, baseline(), graph);
     const privateImports = result.errors.filter((message) => message.startsWith('rule 2:'));
     expect(privateImports).toHaveLength(4);
+    expect(graph.imports['src/peer/$id_.$slug.tsx']?.[0]?.targets).toEqual(['src/peer/$id_.$slug.css']);
     expect(privateImports.join('\n')).toContain('=> ' + generated);
     put(root, generated, 'export const messages = true;');
     expect(buildGraph(root, current)).toEqual(graph);
