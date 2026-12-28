@@ -49616,6 +49616,32 @@
                       "maxItems": 16,
                       "type": "array"
                     },
+                    "subjectSearch": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "proof": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "terminalId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "terminalId",
+                          "proof"
+                        ],
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "maxItems": 16,
+                      "type": "array"
+                    },
                     "tags": {
                       "items": {
                         "maxLength": 48,
@@ -50492,6 +50518,36 @@
                       "any"
                     ],
                     "type": "string"
+                  },
+                  "topic": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "memoId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "proof": {
+                        "maxLength": 512,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "slot": {
+                        "maximum": 15,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "versionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "memoId",
+                      "versionId",
+                      "slot",
+                      "proof"
+                    ],
+                    "type": "object"
                   },
                   "until": {
                     "format": "date-time",
