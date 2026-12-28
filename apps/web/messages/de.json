@@ -11051,6 +11051,8 @@
   "library_pair_transfer_file": "Paardatei ansehen (JSON)",
   "library_pair_transfer_invalid": "Wähle eine gültige JSON-Datei für Lesepaare mit bis zu 1 MiB.",
   "library_pair_transfer_scope": "Nur ausgewählte Paare ändern sich in diesem Browser. Lesezeichen bleiben erhalten. Beim Öffnen eines Paares wird der Zugriff erneut geprüft.",
+  "library_pair_transfer_new": "Neue Paare auswählen",
+  "library_pair_transfer_all": "Alle Paare auswählen",
   "library_pair_transfer_add": "Dieses Paar hinzufügen",
   "library_pair_transfer_clear": "Lokale Notiz entfernen und beide Positionen behalten",
   "library_pair_transfer_download": "Paare herunterladen · {count}",

@@ -11051,6 +11051,8 @@
   "library_pair_transfer_file": "预览配对文件（JSON）",
   "library_pair_transfer_invalid": "请选择不超过 1 MiB 的完整阅读配对 JSON 文件。",
   "library_pair_transfer_scope": "仅更改此浏览器中选中的配对。书签位置保持不变。打开配对时会重新检查访问权限。",
+  "library_pair_transfer_new": "选择新配对",
+  "library_pair_transfer_all": "选择所有配对",
   "library_pair_transfer_add": "添加此配对",
   "library_pair_transfer_clear": "删除本地笔记并保留两个位置",
   "library_pair_transfer_download": "下载配对 · {count}",

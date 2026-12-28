@@ -11051,6 +11051,8 @@
   "library_pair_transfer_file": "ペアファイルをプレビュー（JSON）",
   "library_pair_transfer_invalid": "1 MiB 以下の有効な読書ペアの JSON ファイルを選択してください。",
   "library_pair_transfer_scope": "このブラウザーで選択したペアだけを変更します。ブックマークは移動しません。ペアを開くときにアクセス権を再確認します。",
+  "library_pair_transfer_new": "新しいペアを選択",
+  "library_pair_transfer_all": "すべてのペアを選択",
   "library_pair_transfer_add": "このペアを追加",
   "library_pair_transfer_clear": "ローカルのメモを削除して両方の位置を保持",
   "library_pair_transfer_download": "ペアをダウンロード · {count}",

@@ -11051,6 +11051,8 @@
   "library_pair_transfer_file": "Preview a pair file (JSON)",
   "library_pair_transfer_invalid": "Choose an intact reading pairs JSON file up to 1 MiB.",
   "library_pair_transfer_scope": "Only selected pairs change in this browser. Bookmarks stay in place. Access is checked again when you open a pair.",
+  "library_pair_transfer_new": "Select new pairs",
+  "library_pair_transfer_all": "Select all pairs",
   "library_pair_transfer_add": "Add this pair",
   "library_pair_transfer_clear": "Remove the local note and keep both positions",
   "library_pair_transfer_download": "Download pairs · {count}",

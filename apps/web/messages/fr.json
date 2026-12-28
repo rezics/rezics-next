@@ -11051,6 +11051,8 @@
   "library_pair_transfer_file": "Aperçu d’un fichier de paires (JSON)",
   "library_pair_transfer_invalid": "Choisissez un fichier JSON de paires de lecture valide de 1 Mio maximum.",
   "library_pair_transfer_scope": "Seules les paires sélectionnées changent dans ce navigateur. Les signets restent en place. L’accès est vérifié à chaque ouverture d’une paire.",
+  "library_pair_transfer_new": "Sélectionner les nouvelles paires",
+  "library_pair_transfer_all": "Sélectionner toutes les paires",
   "library_pair_transfer_add": "Ajouter cette paire",
   "library_pair_transfer_clear": "Supprimer la note locale et garder les deux positions",
   "library_pair_transfer_download": "Télécharger les paires · {count}",
