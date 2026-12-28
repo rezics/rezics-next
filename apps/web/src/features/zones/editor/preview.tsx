@@ -8,7 +8,7 @@ import { m } from '../../../paraglide/messages.js';
 import { isLocale } from '../../../paraglide/runtime.js';
 import { SiteAvatar } from '../manage/site-avatar';
 import { ZoneHeaderTitle } from '../../../shell/zone-header';
-import { zoneLabel } from '../../../zones/zone-title';
+import { zoneLabel, zonePageTitle } from '../../../zones/zone-title';
 import { isZoneProse, ZoneProse, isZoneLead, ZoneLead } from '../../../zones/zone-prose';
 import { bookEditorialNames } from '../../../zones/book-editorial-names';
 import { bookOrderLabels } from '../../pages/book-order-labels';
@@ -16,7 +16,7 @@ import { pageText } from '../../pages/shared';
 import { RoutePage, type RoutePageData } from '../../pages/route';
 import { subjectPageMessages } from '../../pages/route-support';
 import { receiveZonePage } from '../../../zones/receive';
-import { ZoneComposedPage, ZonePageSurface, zonePageTitle } from '../../../zones/zone-shell';
+import { ZoneComposedPage, ZonePageSurface } from '../../../zones/zone-shell';
 import type { ZonePageResponse } from './model';
 import { previewSources } from './preview-sources';
 

@@ -2679,7 +2679,8 @@
         "apps/web/src/library/record-visit.ts",
         "apps/web/src/library/save-destination-page.ts",
         "apps/web/src/library/subject-slot-contract.ts",
-        "apps/web/src/library/subject-slot-read.ts"
+        "apps/web/src/library/subject-slot-read.ts",
+        "apps/web/src/library/released-profile.ts"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
@@ -3942,7 +3943,9 @@
         "apps/web/src/features/contexts/navigation.ts",
         "apps/web/src/features/zones/manage/navigation.ts",
         "apps/web/src/features/catalogue/book-count-estimate.ts",
-        "apps/web/src/features/catalogue/type-frame.ts"
+        "apps/web/src/features/catalogue/type-frame.ts",
+        "apps/web/src/features/catalogue/character-work-visit/chapter-link.ts",
+        "apps/web/src/zones/page-choice.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -4004,11 +4007,13 @@
         "apps/web/src/features/zones/editor/route.tsx",
         "apps/web/src/features/zones/manage/actions.ts",
         "apps/web/src/features/zones/manage/create.tsx",
+        "apps/web/src/features/zones/manage/return-link.tsx",
         "apps/web/src/features/zones/manage/route-feedback.tsx",
         "apps/web/src/features/zones/manage/workspace.tsx",
         "apps/web/src/zones/directory/page.tsx",
         "apps/web/src/zones/directory/role.ts",
         "apps/web/src/zones/previews/sample-route.tsx",
+        "apps/web/src/zones/route-title.ts",
         "apps/web/src/zones/selection-recovery.tsx",
         "apps/web/src/zones/zone-subject-route-data.ts"
       ],
@@ -4503,7 +4508,8 @@
         "apps/web/src/shell/secondary-navigation.tsx",
         "apps/web/src/subject/book-count-properties.ts",
         "apps/web/src/subject/relation-summary.ts",
-        "apps/web/src/knowledge/subject-discovery.tsx"
+        "apps/web/src/knowledge/subject-discovery.tsx",
+        "apps/web/src/discovery/occupations.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -4518,6 +4524,7 @@
         "apps/web/src/conversations/published-visit.tsx",
         "apps/web/src/conversations/studio-visit.tsx",
         "apps/web/src/conversations/subject-visit.tsx",
+        "apps/web/src/discovery/browse.tsx",
         "apps/web/src/economy/address.ts",
         "apps/web/src/economy/current.tsx",
         "apps/web/src/favorites/page.tsx",
@@ -4547,6 +4554,8 @@
         "apps/web/src/messaging/page.tsx",
         "apps/web/src/messaging/port.ts",
         "apps/web/src/messaging/realtime-port.ts",
+        "apps/web/src/narrata/play-route.ts",
+        "apps/web/src/narrata/playback.tsx",
         "apps/web/src/open-source-market/project-release.tsx",
         "apps/web/src/platform/exposure/actions.ts",
         "apps/web/src/platform/exposure/page.tsx",

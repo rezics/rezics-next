@@ -1,5 +1,6 @@
 import type { Release } from '../subject/definitions';
-import { libraryProfile, libraryStateOptions } from '../library/profiles';
+import { libraryStateOptions } from '../library/profiles';
+import { libraryProfile } from '../library/released-profile';
 import type { DiscoveryPage, DiscoveryState } from './discovery';
 import type { DiscoveryEntryCapability } from './discovery-personal-actions';
 
