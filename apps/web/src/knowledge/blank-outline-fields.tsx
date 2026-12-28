@@ -1,5 +1,6 @@
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { useId } from 'react';
 import { Square } from 'lucide-react';
 import { choosePrompt, type Outline } from './blank-outline';
 import { outlineCopy } from './blank-outline-copy';
@@ -15,6 +16,7 @@ export function OutlineFields({
   disabled: boolean;
   change: (next: Outline) => void;
 }) {
+  const promptId = useId();
   const choosing = outline.step === 'choose';
   return (
     <div className="divide-y divide-border">
@@ -37,11 +39,14 @@ export function OutlineFields({
             className="flex min-h-11 items-center gap-3 py-2 has-disabled:text-muted-foreground"
           >
             <Checkbox
+              aria-labelledby={promptId + index}
               disabled={disabled || locked}
               checked={row.selected}
               onCheckedChange={(value) => change({ ...outline, rows: choosePrompt(outline.rows, index, !!value) })}
             />
-            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">{caption}</span>
+            <span id={promptId + index} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              {caption}
+            </span>
           </label>
         ) : (
           <label key={index} style={style} className="block space-y-1.5 py-2">
