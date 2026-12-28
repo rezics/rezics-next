@@ -44,3 +44,6 @@ The wide and phone-sized visits used a synthetic account in Chrome. Only
 a fresh admitted read can supply the preview. A second read protects the
 choice at insertion into the draft. The original can still change later.
 Saving the independent note checks notebook access separately.
+
+For [a second passage](assemble.md), choose **Add a memo passage** before
+saving. The return still belongs to the first memo that opened the visit.

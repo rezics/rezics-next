@@ -97,8 +97,8 @@ an acknowledged retry counts as saved. Never store selection, proposal
 or retry in the return coordinate. [Comparison and example](../../../../docs/research/product-visits/tagbatch.md)
 
 [Import and export](memo-portability.md) shares this workspace and reader
-lifetime. The blank notebook editor and file selection can request
-`resolveLinks: false` to skip Subject lookup. Those reads return one empty slot
+lifetime. The [new notebook note](writing.md#write-from-a-saved-memo) and file
+selection can request `resolveLinks: false` to skip Subject lookup. Those reads return one empty slot
 per omitted link. The notebook editor owns the reviewed insertion and destination.
 
 ## First-public mounted journey
