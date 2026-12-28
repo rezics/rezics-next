@@ -1,3 +1,4 @@
+import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChevronDown, ChevronLeft, ChevronUp, List, Search, Undo2 } from 'lucide-react';
@@ -11,6 +12,7 @@ import {
   readChapterFindText,
 } from './chapter-find-text';
 import { highlightChapterHit, rememberChapterLine, revealChapterHit } from './chapter-find-position';
+import { ChapterPassage } from './chapter-passage';
 import './chapter-find.css';
 
 const pageSize = 6;
@@ -19,10 +21,12 @@ type FindIndex = { body: HTMLElement; text: ReturnType<typeof readChapterFindTex
 type Selected = { ordinal: number; block: HTMLElement; start: number; node: Text };
 
 export function ChapterFind({
+  snapshot,
   article,
   current,
   locale,
 }: {
+  snapshot: DocumentSnapshot;
   article: RefObject<HTMLElement | null>;
   current: () => boolean;
   locale: string;
@@ -291,6 +295,15 @@ export function ChapterFind({
               );
             })}
           </div>
+          {!normalized && visible && (
+            <ChapterPassage
+              snapshot={snapshot}
+              article={article}
+              current={current}
+              locale={locale}
+              visited={() => setVisited(true)}
+            />
+          )}
           <span role="status" className="sr-only">
             {status}
           </span>

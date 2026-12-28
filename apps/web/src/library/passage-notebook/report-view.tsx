@@ -6,11 +6,14 @@ import {
   DownloadIcon,
   FilePlus2Icon,
   FileTextIcon,
+  NotebookPenIcon,
   XIcon,
 } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Input } from '@rezics/ui/shadcn/input';
+import { useReadingMemo } from '../../knowledge/report-memo';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -20,11 +23,22 @@ import { observationLimit } from '../continue/comparison-notes';
 import { ComparisonReference } from '../continue/comparison-reference';
 import type { Comparison } from '../continue/passage-directory-return';
 import { ReportRecovery } from './report-recovery';
-import { reportLimit, reviewReport, type Place, type ReportEntry, type ReportPreview, type ReportRead } from './report';
+import {
+  reportLimit,
+  reviewReport,
+  type Place,
+  type ReportEntry,
+  type ReportDraft,
+  type ReportPreview,
+  type ReportRead,
+} from './report';
 
 type Props = {
+  reader: string | null;
   locale: Locale;
-  resume: ReportEntry[] | undefined;
+  resume: ReportDraft | undefined;
+  back: boolean;
+  visitMemo: (draft: ReportDraft, open: () => Promise<void>) => void;
   disabled: boolean;
   revoked: boolean;
   request: ReportRead;
@@ -32,8 +46,19 @@ type Props = {
   change: (pair: Comparison) => void;
 };
 
-export function useReadingReport({ locale, resume, disabled, revoked, request, denied, change }: Props) {
-  const [rows, setRows] = useState<ReportEntry[]>(resume ?? []);
+export function useReadingReport({
+  reader,
+  back,
+  visitMemo,
+  locale,
+  resume,
+  disabled,
+  revoked,
+  request,
+  denied,
+  change,
+}: Props) {
+  const [rows, setRows] = useState<ReportEntry[]>(resume?.rows ?? []);
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<ReportPreview>();
   const [manual, setManual] = useState(false);
@@ -46,6 +71,19 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
   const body = useRef<HTMLDivElement>(null);
   const focus = useRef<string | undefined>(undefined);
   const title = m.library_report_title();
+  const [name, setName] = useState(resume?.name);
+  const suggested = preview?.firstTitle ? title + ' · ' + preview.firstTitle : title;
+  const memoTitle = name ?? (suggested.length <= 160 ? suggested : title);
+  const memo = useReadingMemo(reader, memoTitle, preview?.notes, resume?.saved);
+  const draft: ReportDraft = { rows, name, saved: memo?.acknowledged };
+  const returned = useRef(false);
+  useLayoutEffect(() => {
+    if (back && !returned.current && !revoked && rows.length) {
+      returned.current = true;
+      setOpen(true);
+    }
+  }, [back, revoked, rows.length]);
+  const linked = preview?.notes.every((section) => section.links.every((link) => link.href));
   const active = rows.filter((row) => !row.removed);
   const removed = rows.filter((row) => row.removed);
   const peers = rows.flatMap((row) => row.places.map(({ target }) => target));
@@ -106,6 +144,8 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
   function reset() {
     close();
     setRows([]);
+    setName(undefined);
+    memo?.clear();
   }
 
   function update(next: ReportEntry[]) {
@@ -131,7 +171,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
     update(next);
   }
 
-  async function review(action: 'preview' | 'download' | 'select') {
+  async function review(action: 'preview' | 'download' | 'select' | 'memo') {
     if (operation.current || !active.length) return;
     const controller = new AbortController();
     operation.current = controller;
@@ -153,6 +193,11 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
         return;
       }
       if (action === 'select') return setManual(true);
+      if (action === 'memo' && memo && linked) {
+        const message = await memo.save(controller.signal);
+        if (!controller.signal.aborted) setNotice(message);
+        return;
+      }
       if (action !== 'download') return;
       setNotice(downloadReviewedText(preview.text, 'rezics-reading-report.txt', locale, m.library_report_select()));
     } catch {
@@ -223,7 +268,7 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       description={manual ? m.library_report_manual() : preview ? m.library_report_intake() : m.library_report_scope()}
       closeLabel={m.library_destination_close()}
       finalFocus={() =>
-        opener.current && !opener.current.isConnected
+        !opener.current?.isConnected
           ? (document.querySelector<HTMLButtonElement>('#account-bookmarks h2 button') ?? false)
           : (opener.current ?? false)
       }
@@ -233,7 +278,54 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
         <div ref={body} tabIndex={-1} className="min-w-0 space-y-3 text-sm wrap-anywhere outline-none">
           {preview ? (
             <div className="space-y-2">
-              <p className="font-medium">{m.library_export_privacy()}</p>
+              {memo &&
+                !manual &&
+                (linked ? (
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="min-w-0 flex-1 basis-52 text-xs font-medium">
+                      {m.library_report_memo_title()}
+                      <span role="status" className="ms-2 text-muted-foreground">
+                        {memo.saved && m.knowledge_private_readback_confirmed()}
+                      </span>
+                      <Input
+                        className="mt-1"
+                        dir="auto"
+                        maxLength={160}
+                        value={memoTitle}
+                        autoComplete="off"
+                        disabled={busy || memo.retry}
+                        onChange={(event) => setName(event.target.value)}
+                      />
+                    </label>
+                    {memo.saved ? (
+                      memo.open && (
+                        <Button
+                          className="ui-control max-sm:w-full"
+                          disabled={busy}
+                          onClick={() => memo.open && visitMemo(draft, memo.open)}
+                        >
+                          <NotebookPenIcon aria-hidden />
+                          {m.library_report_memo_open()}
+                        </Button>
+                      )
+                    ) : (
+                      <Button
+                        className="ui-control max-sm:w-full"
+                        disabled={busy || !memoTitle.trim()}
+                        onClick={() => void review('memo')}
+                      >
+                        <NotebookPenIcon aria-hidden />
+                        {memo.retry
+                          ? m.knowledge_private_retry_save()
+                          : memo.another
+                            ? m.library_report_memo_copy()
+                            : m.library_report_memo_save()}
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">{m.library_report_memo_unavailable()}</p>
+                ))}
               {manual ? (
                 <Textarea
                   ref={output}
@@ -247,9 +339,22 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
                 />
               ) : (
                 <>
-                  <div dir="auto" className="rounded-lg bg-muted/50 p-3 leading-relaxed whitespace-pre-wrap">
-                    {preview.summary}
-                  </div>
+                  <ol className="divide-y rounded-lg bg-muted/50 px-3 leading-relaxed">
+                    {preview.notes.map(({ links, comment }, i) => (
+                      <li key={i} className="py-3">
+                        {links.map(({ label }, j) => (
+                          <p key={j} dir="auto" className="font-medium">
+                            {label}
+                          </p>
+                        ))}
+                        {comment && (
+                          <p dir="auto" className="mt-1.5 border-s-2 border-foreground/30 ps-3 whitespace-pre-wrap">
+                            {comment}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
                   <details>
                     <LibraryDisclosureSummary>
                       {m.sources_references()} · {active.reduce((sum, row) => sum + row.places.length, 0)}
@@ -380,9 +485,14 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
           )}
           <div className="sticky -bottom-4 space-y-2 border-t bg-popover pt-2 pb-4 sm:-bottom-6 sm:pb-6">
             <p role="status" className="empty:hidden">
-              {busy ? m.library_passage_loading() : suggestCopy ? notice.manual : notice}
+              {busy
+                ? m.library_passage_loading()
+                : suggestCopy
+                  ? notice.manual
+                  : notice || (memo?.retry && preview ? m.knowledge_private_uncertain() : '')}
             </p>
-            <div className="flex flex-wrap justify-between gap-2">
+            {preview && <p className="text-xs text-muted-foreground">{m.library_export_privacy()}</p>}
+            <div className="flex flex-wrap justify-between gap-1 max-sm:[&>button]:px-2 sm:gap-2">
               <Button
                 className="ui-control"
                 variant="outline"
@@ -409,12 +519,12 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
               <Button
                 className="ui-control"
                 disabled={busy || !active.length}
-                variant={suggestCopy ? 'outline' : 'default'}
+                variant={suggestCopy || (preview && memo && linked && !manual) ? 'outline' : 'default'}
                 onClick={() => void review(preview ? 'download' : 'preview')}
               >
                 {preview ? (
                   <>
-                    <DownloadIcon aria-hidden />
+                    <DownloadIcon aria-hidden className="max-sm:hidden" />
                     {m.library_report_download()}
                   </>
                 ) : (
@@ -427,5 +537,5 @@ export function useReadingReport({ locale, resume, disabled, revoked, request, d
       )}
     </ResponsiveDialog>
   );
-  return { rows, add, append, full, control, dialog };
+  return { draft, add, append, full, control, dialog };
 }

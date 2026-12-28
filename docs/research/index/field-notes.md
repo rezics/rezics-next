@@ -24,6 +24,9 @@ in the middle of a sentence.
 
 ## Find the right report
 
+Start in a book with two sources. [Bring both chapters and one comment into Notes](../product-visits/readingnote.md).
+Write a conclusion, then go back to recover the comment you left out.
+
 Open the extracted [flomo HTML](../product-visits/flomo.md) in Notes. Two sightings differ only in time.
 Save one, skip one and [resume](../product-visits/importrecord.md). Matching by wording could lose a sighting.
 Keep photos separately. Adding the clock to the text leaves the memo on the import day.

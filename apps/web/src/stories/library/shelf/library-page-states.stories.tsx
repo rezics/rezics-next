@@ -1,3 +1,6 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { knowledgeCreateAccount } from '../../../kernel/fake/knowledge-create-entry';
+import { prepareMemos } from '../../../kernel/fake/knowledge-memos';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-books';
 import { subjectHref } from '../../../subject/subject-href';
@@ -211,24 +214,51 @@ export const EmptyWithCollectionRetry: Story = {
   },
 };
 
-function bookmarks(path: string, prepare = preparePassageDirectory) {
+function bookmarks(path: string, prepare: () => () => void = preparePassageDirectory, reader = chapterReaderId) {
   setLibraryMemberStoryState('first-use');
   setContinueStorySize(0);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
   return (
-    <PageStory
-      visitor="Signed In"
-      accountId={chapterReaderId}
-      credentialMode="session"
-      path={path}
-      prepareFixture={prepare}
-    />
+    <PageStory visitor="Signed In" accountId={reader} credentialMode="session" path={path} prepareFixture={prepare} />
   );
 }
 
 export const AccountBookmarks: Story = { render: () => bookmarks('/library') };
 
 export const StudyCards: Story = { render: () => bookmarks('/library/continue?section=bookmarks') };
+
+export const ReadingMemo: Story = {
+  parameters: {
+    admitted: [
+      ...meta.parameters.admitted,
+      'knowledge_memo.create',
+      'knowledge_memo.list',
+      'knowledge_memo.read',
+      'knowledge_memo.revise',
+    ],
+    docs: {
+      description: {
+        story:
+          'Choose a bookmark and add a comment to a reading report. Preview, save a private memo and open it to keep writing in Notes.',
+      },
+    },
+  },
+  render: () =>
+    bookmarks(
+      '/library/continue?section=bookmarks',
+      () => {
+        const requests = prepareStoryServerRequests();
+        const directory = preparePassageDirectory(knowledgeCreateAccount);
+        const memos = prepareMemos('recent');
+        return () => {
+          memos();
+          directory();
+          requests();
+        };
+      },
+      knowledgeCreateAccount,
+    ),
+};
 
 export const NoAccountBookmarks: Story = {
   render: () =>

@@ -1,5 +1,7 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { bodySearch, hostedBookHref } from '../../books/reader/address';
 import { checkpointBody } from '../../books/reader/checkpoint-api';
+import type { ReadingSection, SavedReadingMemo } from '../../knowledge/report-memo';
 import { samePassageChapter, type PassageBookmarkAddress } from '../../books/reader/passage-bookmarks';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -17,10 +19,16 @@ export type ReportEntry = {
   include: boolean;
   removed?: boolean;
 };
+export type ReportDraft = { rows: ReportEntry[]; name: string | undefined; saved: SavedReadingMemo | undefined };
 export type ReportRead = (action: PassageRead['action'], signal: AbortSignal) => Promise<PassageResult | undefined>;
 
-type Checked = { place: Place; description: string; reference: string };
-export type ReportPreview = { summary: string; references: string; text: string };
+type Checked = { place: Place; description: string; reference: string; href?: string; title?: string };
+export type ReportPreview = {
+  references: string;
+  text: string;
+  notes: ReadingSection[];
+  firstTitle: string | undefined;
+};
 type Result = Checked | 'denied' | 'interrupted';
 
 // A public chapter locator never takes a bookmark, a private position or the return trail.
@@ -79,13 +87,21 @@ async function check(place: Place, locale: Locale, request: ReportRead, signal: 
   )
     return gap(place, m.library_report_changed());
   const description = [
+    position.book !== position.title && position.book,
     position.title,
     pin.bodyLanguage,
     m.library_pair_position() + ' ' + position.index + ' / ' + position.total,
   ]
     .filter(Boolean)
     .join(' · ');
-  return { place, description, reference: '§ ' + JSON.stringify(blockId) + '\n' + chapter(pin, locale) };
+  const href = chapter(pin, locale);
+  return {
+    place,
+    description,
+    href,
+    title: position.book ?? position.title,
+    reference: '§ ' + JSON.stringify(blockId) + '\n' + href,
+  };
 }
 
 /** Reuse a check only within one review. Equal places still get their own order and comment. */
@@ -97,44 +113,66 @@ export async function reviewReport(
 ): Promise<'denied' | 'interrupted' | { entries: ReportEntry[]; preview: ReportPreview }> {
   const checked = new Map<string, Checked>();
   const entries: ReportEntry[] = [];
-  const sections = [m.library_report_title()];
-  const sources: string[] = [];
-  let ordinal = 0;
+  const reviewed: { places: Checked[]; comment: string }[] = [];
   for (const row of rows) {
     // Keep recovery slots in the draft, outside both the reads and the approved text.
     if (row.removed) {
       entries.push(row);
       continue;
     }
-    ordinal++;
-    const places: Place[] = [];
-    const lines: string[] = [];
+    const places: Checked[] = [];
     for (const place of row.places) {
       if (signal.aborted) return 'interrupted';
       const key = JSON.stringify(place);
       const result = checked.get(key) ?? (await check(place, locale, request, signal));
       if (typeof result === 'string') return result;
       checked.set(key, result);
-      places.push(result.place);
-      const side = row.places.length > 1 ? (places.length === 1 ? 'A' : 'B') : '';
-      const label = String(ordinal) + side + '. ';
-      lines.push(label + result.description);
-      sources.push(label + result.reference);
+      places.push(result);
     }
-    if (row.include && row.comment.trim())
-      lines.push(
-        row.comment
-          .split('\n')
-          .map((line) => '  │ ' + line)
-          .join('\n'),
-      );
-    entries.push({ ...row, places });
-    sections.push(lines.join('\n'));
+    entries.push({ ...row, places: places.map((item) => item.place) });
+    reviewed.push({ places, comment: row.include && row.comment.trim() ? row.comment : '' });
   }
-  const summary = sections.join('\n\n');
+  const sources: string[] = [];
+  const peers = [...checked.values()];
+  const notes = reviewed.map(({ places, comment }, index) => ({
+    comment,
+    links: places.map((item, i) => {
+      const side = places.length === 1 ? '' : i === 0 ? 'A' : 'B';
+      const label = String(index + 1) + side + '. ';
+      sources.push(label + item.reference);
+      return { label: label + distinguish(item, peers), href: item.href };
+    }),
+  }));
+  const sections = notes.map(({ links, comment }) =>
+    [...links.map((link) => link.label), ...(comment ? comment.split('\n').map((line) => '  │ ' + line) : [])].join(
+      '\n',
+    ),
+  );
+  const summary = [m.library_report_title(), ...sections].join('\n\n');
+  const firstTitle = reviewed[0]?.places[0]?.title;
   const references = [m.library_report_access(), ...sources].join('\n\n');
   return {
     entries,
-    preview: { summary, references, text: [summary, m.sources_references(), references].join('\n\n') },
+    preview: { references, notes, firstTitle, text: [summary, m.sources_references(), references].join('\n\n') },
   };
+}
+
+// Do not use a private bookmark or block identifier to distinguish two editions.
+function distinguish(item: Checked, peers: Checked[]) {
+  const { description, href, place } = item;
+  const pin = place.address;
+  if (!pin || !href) return description;
+  const matches = peers.flatMap((peer) =>
+    peer.description === description && peer.href && peer.place.address ? [peer.place.address] : [],
+  );
+  const releases = matches.map((other) => other.publicationRevisionId);
+  const occurrences = matches
+    .filter((other) => other.publicationRevisionId === pin.publicationRevisionId)
+    .map((other) => other.occurrenceId);
+  const parts = [description];
+  if (new Set(releases).size > 1)
+    parts.push(m.library_passage_release({ ref: shortenIdentifier(pin.publicationRevisionId, releases) }));
+  if (new Set(occurrences).size > 1)
+    parts.push(m.studio_book_history_occurrence() + ' ' + shortenIdentifier(pin.occurrenceId, occurrences));
+  return parts.join(' · ');
 }

@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import type { AnyRouter } from '@tanstack/react-router';
 import { browserObservation } from '../reader/lifetime';
 import { startTrail, type PageTrail } from '../search/visited-pages';
 import type { MemoFilters, MemoState } from './memo';
@@ -26,10 +27,41 @@ export type MemoPlace = {
   trashed: MemoPosition;
   list: MemoState;
   memoId?: string;
+  openEntry?: string;
 };
 
 type Return = { owner: string; place: MemoPlace; clear: () => void; current: () => boolean; expires: number };
 const returns = new WeakMap<QueryClient, Return>();
+
+export function memoOwner(observation: number | undefined, locale: string, view?: string, entry?: string) {
+  return JSON.stringify([observation, locale, view, entry]);
+}
+
+/** Only the accepted navigation can select the new memo. No private address in history. */
+export async function openSavedMemo(
+  router: AnyRouter,
+  client: QueryClient,
+  locale: string,
+  owner: string,
+  current: () => boolean,
+  memoId: string,
+) {
+  if (!current()) return;
+  const href = '/' + locale + '/knowledge';
+  const stop = router.history.subscribe(({ action, location }) => {
+    stop();
+    const entry = location.state.__TSR_key;
+    if (action.type !== 'PUSH' || location.href !== href || !entry) return;
+    memoReturn(client, owner, current).remember({
+      active: firstMemos(),
+      trashed: firstMemos(),
+      list: 'active',
+      memoId,
+      openEntry: entry,
+    });
+  });
+  await router.navigate({ href }).finally(stop);
+}
 
 /** One short-lived coordinate per mounted reader. Neither browser history nor Query data holds a memo. */
 export function memoReturn(client: QueryClient, owner: string, current: () => boolean) {

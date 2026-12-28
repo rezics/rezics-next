@@ -182,7 +182,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
         target,
         source,
         ...(pair && { comparison: pair }),
-        ...(report.rows.length && { report: report.rows }),
+        ...(report.draft.rows.length && { report: report.draft }),
         // The source controls focus on return. A paused round survives any bookmark jump.
         ...(practice && { practice }),
       },
@@ -271,8 +271,29 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   });
   const editing = editingNote || editingCard;
   const report = useReadingReport({
+    reader: session.subject,
     locale,
     resume: visit?.origin.report,
+    back: !!page && visit?.origin.source === 'memo',
+    visitMemo(draft, openMemo) {
+      const target = draft.rows.find((row) => !row.removed)?.places[0]?.target;
+      if (!target || !session.subject || observer.read() !== session) return;
+      void openLibraryPassage(
+        router,
+        observer,
+        locale,
+        session.subject,
+        {
+          window: windowPage,
+          target,
+          source: 'memo',
+          report: draft,
+          ...(pair && { comparison: pair }),
+          ...(practice && { practice }),
+        },
+        { openMemo },
+      ).catch(() => false);
+    },
     disabled: opening || editing,
     request,
     denied,

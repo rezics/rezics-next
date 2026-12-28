@@ -148,6 +148,21 @@ copy intact too. You can add a different excerpt from the same note.
   bookmark identities stay outside the link. A missing bookmark, inaccessible
   chapter or mismatched position keeps its place without a link. An interrupted
   directory read leaves the draft available for another preview.
+- With permission to create a memo, edit **Memo title** and choose **Save as
+  private memo**. Each place must still have a link. The title becomes a heading,
+  each source becomes a chapter link with a passage number and each included
+  comment becomes editable text. Repeated visits keep their own numbers. A and B
+  share one comment. The memo omits bookmark identities and raw block identifiers.
+  **Retry this save** repeats the same request after an uncertain reply.
+- If you can read memos, choose **Open in Notes**. Continue writing there.
+  Changes to the memo leave the report alone. Go straight back to return to the
+  draft, including the comments you left out. Preview again to reopen the same
+  saved memo. Change the title, sources or included words to **Save a new copy**.
+  Navigating elsewhere or reloading ends this return.
+- To check a source in the memo, follow its chapter link. In
+  [**Find in chapter**](../../apps/web/src/books/reader/reading.md#find-in-chapter)
+  enter the visible passage number and choose **Go**. The passage number
+  stays in the note. The chapter address carries no private position.
 - Choose **Download .txt** and check your downloads before closing the preview.
   In [Notes](../../apps/web/src/knowledge/memo-import.md),
   use **Import & export → Import files** to review it as one private memo.
@@ -158,7 +173,7 @@ copy intact too. You can add a different excerpt from the same note.
   field and brings back your choices. Only your own copy command changes the
   clipboard. Review the memo before saving.
 
-Both actions check access again. Changed output requires a new decision.
+Saving, downloading and selecting check access again. Changed output requires a new decision.
 Keep the file and clipboard contents private. They can include exact positions,
 references to missing bookmarks and approved comments. Library adds neither
 source prose nor bookmark names. The report cannot restore bookmarks or confer
@@ -173,11 +188,13 @@ under the same session. No archive or full directory scan is needed for a fifth
 publication. Each preview or delivery checks the selected places sequentially.
 A place without a recorded address needs one bookmark read before its block check.
 Each block check resolves at most 32 bookmarks and verifies at most one 2 MiB
-chapter on the server. Only the chapter title, address and visible passage
-coordinates return on success. Equal inputs can share one check within this pass.
-The existing account-scoped Reader return keeps the draft in memory for the
-detour. Nothing is written to the browser database or account by the report.
+chapter on the server. Only the disclosed book and chapter titles, address and visible
+passage coordinates return on success. Equal inputs can share one check within this pass.
+The account-scoped return holds the draft in memory for a Reader or Notes visit.
+Only the explicit [memo save](../../apps/web/src/knowledge/report-memo.ts) writes
+to the account. It uses the existing Notes permissions and private creation command.
 
+[Keeping the chapter beside the comment](../research/product-visits/readingnote.md) ·
 [Choosing the second observation](../research/product-visits/reportexcerpt.md) ·
 [Recovering a removed comment](../research/product-visits/reportdraft.md) ·
 [Why the report keeps repeated positions](../research/product-visits/shelfnotes.md)

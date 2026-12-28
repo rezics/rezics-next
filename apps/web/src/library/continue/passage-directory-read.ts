@@ -66,7 +66,7 @@ export type PassageResult =
   | {
       state: 'open';
       address: PassageBookmarkAddress;
-      position?: { title: string; index: number; total: number; bookmark: string };
+      position?: { title: string; book?: string; index: number; total: number; bookmark: string };
     }
   | { state: 'denied' | 'stale' | 'missing' | 'withheld' | 'unavailable' };
 
@@ -141,7 +141,7 @@ export const readPassageDirectory = createServerFn({ method: 'POST' })
         const { index, total, bookmark } = preview.steps;
         return {
           state: 'open',
-          position: { title: row.title, index, total, bookmark },
+          position: { title: row.title, ...(source.book && { book: source.book }), index, total, bookmark },
           address: { ...address, documentPosition: { blockId, offset: 0 } },
         };
       }

@@ -126,9 +126,9 @@ type Scenario = {
   reads: number;
   bodies: string[];
 };
-let active: Scenario | undefined;
-export function preparePassageDirectory() {
-  const fixture: Scenario = { savedRelease: groups[5]!.entry.publicationRevisionId, reads: 0, bodies: [] };
+let active: (Scenario & { reader: string }) | undefined;
+export function preparePassageDirectory(reader = chapterReaderId) {
+  const fixture = { reader, savedRelease: groups[5]!.entry.publicationRevisionId, reads: 0, bodies: [] };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -141,7 +141,7 @@ export function passageScenario() {
 const admitted = (request: Request) =>
   !active?.denied &&
   request.headers.get('authorization') === 'Bearer recorded-story-token' &&
-  storyAccountId() === chapterReaderId;
+  storyAccountId() === active?.reader;
 
 function catalogue({ entry, book, resolve, occurrenceId, base }: (typeof groups)[number]): FakeRoute {
   const { catalogueId, publicationRevisionId } = entry;

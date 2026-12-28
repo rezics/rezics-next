@@ -68,6 +68,13 @@ bookmarks in the edition. Device bookmarks describe this book on this device.
 ### Find in chapter
 
 **Tools → Find in chapter** searches the active article in its current publication, occurrence and language.
+For a [reading report](../../../../../docs/library/passage-notebook.md#reading-report) or a memo, open its chapter link
+and leave the text search empty. If the report says **Visible passage 11 / 19**, check that
+the total is 19, enter **11** and choose **Go**. Count visible text blocks in document order,
+including headings. Reader and Library use [one numbering rule](visible-passages.ts).
+Concealed text and alternate story branches stay outside this count even after disclosure.
+**Back to reading** restores your earlier line. A jump changes no checkpoint.
+
 Type a literal phrase. Case, canonical Unicode composition and runs of whitespace can differ. Accents and
 punctuation matter. Matches are non-overlapping. Inline emphasis can divide a match and ruby readings are
 skipped. A concealed spoiler breaks a phrase. Revealing it updates the results. Controls, footnotes, hidden

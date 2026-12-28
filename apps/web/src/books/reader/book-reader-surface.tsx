@@ -1001,6 +1001,7 @@ function BookReaderView({
                   )}
                   {state.state === 'ready' ? (
                     <ChapterFind
+                      snapshot={page.body.document}
                       key={JSON.stringify(page.address)}
                       article={article}
                       current={isPageCurrent}

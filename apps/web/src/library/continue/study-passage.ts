@@ -1,4 +1,4 @@
-import { blockParagraphsWithoutSpoilers, type DocumentNode } from '@rezics/document';
+import { visiblePassages } from '../../books/reader/visible-passages';
 import { nativeBookSelection } from '../../books/reader/languages';
 import type { HostedCatalogueApi } from '../../books/reader/native-api';
 import { bookSelectionFromNative, decodeHostedBookDocument } from '../../books/reader/native-mapper';
@@ -6,20 +6,6 @@ import type { resolvePassage } from '../../books/reader/passage-resolution';
 import { answerLimit } from './study-window';
 
 type Admitted = Extract<Awaited<ReturnType<typeof resolvePassage>>, { state: 'ready' }>;
-
-// Do not turn a concealed ancestor, alternate story branch or media fallback into a study answer.
-function* visibleBlocks(node: DocumentNode, only?: string): Generator<{ id: string; text: string }> {
-  if (node.attrs?.conceal || node.marks?.some((mark) => mark.type === 'spoiler') || node.type === 'extensionBlock')
-    return;
-  if (['paragraph', 'heading', 'codeBlock'].includes(node.type)) {
-    const id = node.attrs?.id;
-    if (typeof id !== 'string' || !id || id.length > 128 || (only && id !== only)) return;
-    const text = blockParagraphsWithoutSpoilers(node).join('\n').trim();
-    if (text) yield { id, text };
-    return;
-  }
-  for (const child of node.content ?? []) yield* visibleBlocks(child, only);
-}
 
 function shorten(text: string) {
   if (text.length <= answerLimit) return text;
@@ -87,7 +73,7 @@ export async function studyPassage(
   let next: string | null = null;
   let index = 0;
   let total = 0;
-  for (const { id, text } of visibleBlocks(document.doc, comparison ? undefined : bookmark)) {
+  for (const { id, text } of visiblePassages(document.doc, comparison ? undefined : bookmark)) {
     total++;
     if (id === bookmark) foundBookmark = true;
     if (id === selected) {

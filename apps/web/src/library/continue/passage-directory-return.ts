@@ -7,7 +7,7 @@ import type { BookChapterPage } from '../../books/reader/source';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { PageTrail } from '../../search/visited-pages';
 import type { RecoveryObserver } from '../application';
-import type { ReportEntry } from '../passage-notebook/report';
+import type { ReportDraft } from '../passage-notebook/report';
 import type { PracticeReturn } from './study-practice';
 import type { ComparisonKey } from './comparison-key';
 import type { PassageKey } from './passage-directory-read';
@@ -17,10 +17,10 @@ export type Comparison = [ComparisonKey] | [ComparisonKey, ComparisonKey];
 export type PassageOrigin = {
   window: DirectoryWindow;
   target: PassageKey;
-  source: 'directory' | 'study' | 'comparison';
+  source: 'directory' | 'study' | 'comparison' | 'memo';
   comparison?: Comparison;
   practice?: PracticeReturn;
-  report?: ReportEntry[];
+  report?: ReportDraft;
 };
 export type PassageExit = {
   preview: 'passages';
@@ -39,14 +39,14 @@ type Journey = {
 };
 const visits = new WeakMap<AnyRouter, Journey>();
 
-/** This approach to the reader crosses a pathname change. Ordinary in-book focus retires at that boundary. */
+/** Preserve one directory visit across the exact push to Reader or to an acknowledged memo. */
 export async function openLibraryPassage(
   router: AnyRouter,
   observer: RecoveryObserver,
   locale: Locale,
   viewer: string,
   origin: PassageOrigin,
-  address: PassageBookmarkAddress,
+  destination: PassageBookmarkAddress | { openMemo: () => Promise<void> },
 ) {
   visits.get(router)?.retire();
   const history = router.history;
@@ -54,34 +54,38 @@ export async function openLibraryPassage(
   const originKey = start.state.__TSR_key;
   if (!originKey || observer.read().subject !== viewer) return false;
   const identity = observer.read().identity;
-  const href = hostedBookHref(address.catalogueId, locale, {
-    view: 'chapter',
-    release: address.publicationRevisionId,
-    occurrence: address.occurrenceId,
-    bodyLanguage: address.bodyLanguage,
-    ...bodySearch(checkpointBody(address)),
-  });
+  const address = 'openMemo' in destination ? undefined : destination;
+  const href = address
+    ? hostedBookHref(address.catalogueId, locale, {
+        view: 'chapter',
+        release: address.publicationRevisionId,
+        occurrence: address.occurrenceId,
+        bodyLanguage: address.bodyLanguage,
+        ...bodySearch(checkpointBody(address)),
+      })
+    : '/' + locale + '/knowledge';
   const passage = createPassageReopen();
   const focus = document.activeElement;
-  passage.stage(viewer, address, href, (cancel) => {
-    const moved = (event: FocusEvent) => {
-      if (
-        event.target === focus ||
-        (!focus?.isConnected &&
-          (event.target === document.body || event.target === document.getElementById('main-content')))
-      )
-        return;
-      cancel();
-    };
-    document.addEventListener('focusin', moved);
-    document.addEventListener('pointerdown', cancel, true);
-    window.addEventListener('blur', cancel);
-    return () => {
-      document.removeEventListener('focusin', moved);
-      document.removeEventListener('pointerdown', cancel, true);
-      window.removeEventListener('blur', cancel);
-    };
-  });
+  if (address)
+    passage.stage(viewer, address, href, (cancel) => {
+      const moved = (event: FocusEvent) => {
+        if (
+          event.target === focus ||
+          (!focus?.isConnected &&
+            (event.target === document.body || event.target === document.getElementById('main-content')))
+        )
+          return;
+        cancel();
+      };
+      document.addEventListener('focusin', moved);
+      document.addEventListener('pointerdown', cancel, true);
+      window.addEventListener('blur', cancel);
+      return () => {
+        document.removeEventListener('focusin', moved);
+        document.removeEventListener('pointerdown', cancel, true);
+        window.removeEventListener('blur', cancel);
+      };
+    });
   const active = (): boolean => visits.get(router) === visit && observer.read().identity === identity;
   const reader = (): boolean => active() && !!visit.readerKey && history.location.state.__TSR_key === visit.readerKey;
   const visit: Journey = {
@@ -127,7 +131,8 @@ export async function openLibraryPassage(
     if (visits.get(router) === visit) visits.delete(router);
   }
   try {
-    await router.navigate({ href });
+    if ('openMemo' in destination) await destination.openMemo();
+    else await router.navigate({ href });
     return reader();
   } catch (error) {
     retire();
@@ -145,7 +150,12 @@ export function cancelIncomingPassage(router: AnyRouter) {
 
 export function passageExit(router: AnyRouter, locale: Locale, viewer: string) {
   const visit = visits.get(router);
-  if (visit?.readerKey && visit.readerKey === router.history.location.state.__TSR_key && visit.current(locale, viewer))
+  if (
+    visit?.origin.source !== 'memo' &&
+    visit?.readerKey &&
+    visit.readerKey === router.history.location.state.__TSR_key &&
+    visit.current(locale, viewer)
+  )
     return visit.exit;
 }
 

@@ -1,6 +1,6 @@
 import { findSnapshotPassages, type EditorEditPosition, type EditorEditPositionRestorer } from '@rezics/editor';
 import type { MemoHit } from './memo-match';
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentChecklist, documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToolbarButton } from '@rezics/ui/toolbar';
@@ -196,6 +196,7 @@ function MemoTools({ children }: { children: ReactNode }) {
 export type MemoStart = 'journal' | 'templates' | 'tasks';
 
 export function MemoWorkspace({
+  entry,
   accountId,
   operations,
   locale,
@@ -209,6 +210,7 @@ export function MemoWorkspace({
   locale: string;
   returning: ReturnType<typeof memoReturn>;
   accountId: string;
+  entry?: string | undefined;
   capture: boolean;
   start: MemoStart | undefined;
   notebooks: ReactNode;
@@ -602,11 +604,28 @@ export function MemoWorkspace({
     setProgress({ state: review.receipt ? 'saved' : 'idle' });
   }
 
-  const writeInNotebook = useMemoWriting(locale, operations.current, (memoId) => {
+  function reopen(memoId: string) {
     if (!operations.can('read') || dirty || paused || pending.current || locked.current) return;
     setChoosing(false);
     void read({ memoId });
-  });
+  }
+
+  // Reopen the current saved version. A previous visit may already have revised the memo.
+  const onArrival = useEffectEvent(reopen);
+  useLayoutEffect(() => {
+    if (!place.openEntry) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const { openEntry, memoId } = place;
+      delete place.openEntry;
+      if (openEntry === entry && memoId) onArrival(memoId);
+    });
+    return () => {
+      active = false;
+    };
+  }, [entry, place]);
+  const writeInNotebook = useMemoWriting(locale, operations.current, reopen);
 
   async function submit(change: MemoChange, retry?: MemoIntent) {
     if (locked.current || !operations.current() || (!retry && blocked && change.kind !== 'restore')) return;
