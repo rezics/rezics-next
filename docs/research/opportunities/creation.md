@@ -104,7 +104,10 @@ A serial writer can [publish just the opening](../../products/creation/publishin
 and send its link while chapter one is private. Test two originals with the same name.
 Ask readers to return after the first chapter goes live. [Full title lookup](../../products/creation/publishing.md#help-readers-find-an-opening-by-title)
 is optional. Turning it off still leaves the public link readable.
-Do not use a public opening for a confidential review.
+For a confidential review, use [Chapter sample](../../../apps/web/src/studio/manuscript-contract.md#preview-a-chapter-sample)
+in **Export & print**. Check the revised first chapter in the preview.
+The plain text leaves out the separate opening and source notes. Review
+what the recipient will actually see before sending it yourself.
 
 ### Make a byline lead to the right reading order
 

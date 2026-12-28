@@ -365,9 +365,12 @@ after a delivery switches the two endings. Totals still agree.
 
 Restore the titles and reverse playback within one interview. Reordering
 the file alone shows four unchanged records. Record the actual positions
-to expose both changes. Listen again. Stop if the vendor's quality sheet
-is faster or if the pieces lack stable identifiers. Keep files and access
-decisions with the archive.
+to expose both changes. With identical lines in two saved transcripts,
+[review the cited passages](../../knowledge/research-table.md#review-sources-across-records)
+and their preceding text. If the headings changed places, choose the
+correct passage before updating. Listen again. Stop if the vendor's
+quality sheet is faster or if the pieces lack stable identifiers.
+Keep files and access decisions with the archive.
 
 ## Match a physical change to a list
 

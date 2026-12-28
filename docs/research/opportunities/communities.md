@@ -475,8 +475,10 @@ one known conversation. Enter the proposed time. In **From**, check the handle b
 selecting one of two speakers with the same name.
 
 At the next rehearsal, put the delivery time in one message and the speaker's confirmation
-farther back. **Load older messages** until the relevant exchange appears. Check its
-context. If the sender is ambiguous, use **Anyone** and verify directly. A later group
+farther back. **Load older messages** until the relevant exchange appears.
+If a later withdrawal leaves the loaded pages, follow the return hint
+before relying on an older acceptance. Check the latest reply. If the
+sender is ambiguous, use **Anyone** and verify directly. A later group
 invitation cannot recover an earlier membership period. This requires no new messages.
 
 ### Catch up on watched threads after a shift

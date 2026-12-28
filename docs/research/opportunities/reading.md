@@ -164,8 +164,10 @@ independent preparation. Check both dates again before handing them over.
 
 Have a manager set two [Realm meetings](../../products/community/realms.md#plan-a-reading-in-a-realm).
 Choose one edition per meeting. Fit both stops into **Reading assignment** within 300 characters.
-Move the second meeting. Count readers who find the right scene unaided. Stop if a prompt
-or public link exposes a private meeting.
+Move the second meeting. If the edition changes, review the retained
+assignment, guide, discussion and poll before saving. The schedule
+cannot decide which still apply. Count readers who find the right
+scene unaided. Stop if a prompt or public link exposes a private meeting.
 
 ### Prepare a question without sharing progress
 
