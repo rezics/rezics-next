@@ -23,9 +23,12 @@ export function BookNote({
   const index = Number(position);
   const source = checked.inline.markers[index]!.source;
   const [options, setOptions] = useState<NoteOptions>({});
+  // Keep a correction when the writer checks the other form of this exact passage.
+  const [otherForm, setOtherForm] = useState<NoteOptions>({});
   const [reviewed, setReviewed] = useState(() => new Map<string, EditionWording>());
   const note = chicagoNote(checked, index, options, reviewed);
   const error = useId();
+  const requirement = useId();
   const fields = useRef<HTMLDivElement>(null);
   const edition = reviewed.get(source.id);
   const form = 'short' in note && note.short ? 'short' : 'full';
@@ -37,17 +40,23 @@ export function BookNote({
     saved.title === note.title &&
     saved.shortAuthor === (note.needsShortAuthor ? note.who : undefined);
 
+  function switchForm() {
+    if (!('short' in note)) return;
+    setOtherForm(options);
+    setOptions({ ...otherForm, full: note.short, priorFullNote: !note.short && !note.repeated });
+  }
+
   function remember() {
     if (note.issue) return;
     const wording = { title: note.title, ...(note.needsShortAuthor && { shortAuthor: note.who }) };
     setReviewed(new Map(reviewed).set(source.id, { ...edition, [form]: wording }));
-    setOptions({ full: form === 'full' });
+    setOptions({ full: form === 'full', priorFullNote: options.priorFullNote === true });
   }
   function clear() {
     const next = { ...edition };
     delete next[form];
     setReviewed(new Map(reviewed).set(source.id, next));
-    setOptions({ full: form === 'full' });
+    setOptions({ full: form === 'full', priorFullNote: options.priorFullNote === true });
     fields.current?.querySelector<HTMLInputElement>('label input')?.focus();
   }
   const reuse = repeated && 'first' in note && (
@@ -85,6 +94,7 @@ export function BookNote({
         setPosition={(value) => {
           if (position !== value) {
             setOptions({});
+            setOtherForm({});
             setPosition(value);
           }
         }}
@@ -93,19 +103,29 @@ export function BookNote({
         <>
           <div className="flex flex-wrap items-center justify-between gap-x-2">
             <h2 className="font-semibold">
-              {note.short ? m.cite_note_short({ position: note.first }, o) : m.cite_note_full({}, o)}
+              {note.short
+                ? note.repeated
+                  ? m.cite_note_short({ position: note.first }, o)
+                  : m.cite_note_later({}, o)
+                : m.cite_note_full({}, o)}
             </h2>
-            {note.repeated && !note.ambiguous && (
+            {!note.ambiguous && (
               <Button
                 type="button"
                 variant="link"
                 className="ui-control-sm"
-                onClick={() => setOptions({ full: note.short })}
+                aria-describedby={note.repeated ? undefined : requirement}
+                onClick={switchForm}
               >
                 {note.short ? m.cite_note_use_full({}, o) : m.cite_note_use_short({}, o)}
               </Button>
             )}
           </div>
+          {!note.repeated && !note.ambiguous && (
+            <p id={requirement} className="text-muted-foreground">
+              {m.cite_note_prior({}, o)}
+            </p>
+          )}
           {note.ambiguous && <p role="status">{m.cite_note_ambiguous({}, o)}</p>}
           {note.needsShortAuthor && (
             <label className="grid gap-1 font-medium">
