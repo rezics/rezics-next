@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { capturePublicStampSql, type PublicStamp } from './book-presentation-inputs.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
@@ -42,7 +43,10 @@ type Row = Pick<Display, 'id' | 'labels' | 'type' | 'stamp'> & {
 // alone. Reopen the public state, home, image and representative selection
 // and Definitions pointer on this observation. A label set of any other size
 // requires the usual original-language and presentation machinery.
-const current = `WITH requests AS MATERIALIZED (
+function currentDisplaySql() {
+  return memoizedValue(
+    currentDisplaySql,
+    () => `WITH requests AS MATERIALIZED (
   SELECT * FROM jsonb_to_recordset($1::jsonb)
     AS r(ordinal integer, route integer, id uuid, image uuid, original uuid, deadline timestamptz)
 ), points AS MATERIALIZED (
@@ -74,7 +78,9 @@ SELECT request.ordinal,live.id::text AS id,live.type,live.labels,live.stamp,defi
   ${anonymousSubjectObservationSql('ARRAY[live.id::text]', 'request.deadline')} AS observation
 FROM requests request JOIN live ON live.id=request.id
 CROSS JOIN (${routeZeroReleasePointer().replace(/;\s*$/, '')}) definitions
-WHERE live.labels IS NOT NULL`;
+WHERE live.labels IS NOT NULL`,
+  );
+}
 
 const width = 4;
 const pending = {
@@ -127,7 +133,7 @@ async function observe(client: PoolClient, role: Role, points: readonly Point[])
   try {
     const result = await client.query<Row>({
       name: 'semantic_book_detail_display_points_v1',
-      text: current,
+      text: currentDisplaySql(),
       values: [JSON.stringify(inputs)],
     });
     rows.resolve(new Map(result.rows.map((row) => [row.ordinal, row])));

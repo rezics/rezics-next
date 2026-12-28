@@ -23,7 +23,7 @@ export function ExistingReviewNotice({
   return (
     <div className="flex min-w-0 items-center justify-between gap-2">
       <p className="flex min-w-0 flex-wrap items-center gap-x-3 [overflow-wrap:anywhere]">
-        {m.thread_review_duplicate()}{' '}
+        {onClose ? m.thread_review_conflict() : m.thread_review_duplicate()}{' '}
         <a
           href={threadLocation(
             locale,

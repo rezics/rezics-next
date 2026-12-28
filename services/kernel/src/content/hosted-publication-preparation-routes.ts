@@ -1,6 +1,6 @@
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
-import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
+import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { memoizedValue } from '../memoized.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
@@ -13,6 +13,7 @@ import { strictContentSchema } from './schema-validation.ts';
 import { HostedChapterTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
 import {
   authorDetail,
+  createHostedHeaders,
   writeDetail,
   failures as readFailures,
   gamebookFailure,
@@ -24,7 +25,7 @@ import {
   ContentNotFoundError as CommandNotFoundError,
   ContentForbiddenError,
   RevisionPreconditionError,
-} from './commands.ts';
+} from './command-errors.ts';
 import {
   HostedPublicationStagingConflictError,
   HostedPublicationStagingExpiredError,
@@ -63,8 +64,10 @@ import {
 } from './hosted-publication-preparation-schemas.ts';
 
 const closed = { additionalProperties: false } as const;
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
-const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
+
+function preparationHeaders() {
+  return memoizedValue(preparationHeaders, createHostedHeaders);
+}
 
 function params() {
   return memoizedValue(params, () => t.Object({ id: HostedIdSchema }, closed));
@@ -136,6 +139,7 @@ function record<T>(result: T, session: { record: (value: T) => void }) {
 }
 
 function activationResponse() {
+  const { responseHeaders } = preparationHeaders();
   return memoizedValue(activationResponse, () => ({
     200: withHeaders(strictContentSchema(HostedPublicationActivationProgressSchema()), responseHeaders),
     ...failures(),
@@ -151,6 +155,7 @@ export function hostedPublicationPreparationRoutes(
   app: ReturnType<typeof createApp>,
   deps: HostedPublicationPreparationDependencies,
 ) {
+  const { headers, responseHeaders } = preparationHeaders();
   const reviewBody = t.Union([
     t.Null(),
     t.Object({ title: t.String(), target: HostedChapterTargetSchema, isDefault: t.Boolean() }, closed),
@@ -406,6 +411,7 @@ export function hostedPublicationActivationRoutes(
   app: ReturnType<typeof hostedPublicationPreparationRoutes>,
   deps: HostedPublicationPreparationDependencies,
 ) {
+  const { headers } = preparationHeaders();
   return app
     .post(
       customMethod('/v1/hostedCatalogues/:id/publicationPreparations/:stageId', 'startActivation'),

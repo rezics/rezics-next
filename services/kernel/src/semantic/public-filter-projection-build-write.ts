@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import startBuild from './public-filter-projection-build-start.sql';
 
 // The candidate Records and their heads were read before Access and foreign-owner
@@ -112,7 +113,10 @@ export const advanceProjectionCleanupSql = `WITH ${lockedSourceBuild}, original 
 
 // A fresh build UUID has no prior head rows. RETURNING carries the actual
 // inserted or advanced generation, including when this replaces an older build.
-export const startProjectionWithHeadsSql = `WITH build AS (
+export function startProjectionWithHeadsSql() {
+  return memoizedValue(
+    startProjectionWithHeadsSql,
+    () => `WITH build AS (
  ${startBuild.sql.trim().replace(/;$/, '')}
  ), heads AS (
    INSERT INTO semantic.public_filter_projection_head (build_id,partition_no,owner_epoch,position)
@@ -120,7 +124,9 @@ export const startProjectionWithHeadsSql = `WITH build AS (
    CROSS JOIN jsonb_to_recordset($${startBuild.params.length + 1}::jsonb)
      AS h(partition_no integer,owner_epoch integer,position bigint)
  )
- SELECT build_id,generation,route FROM build`;
+ SELECT build_id,generation,route FROM build`,
+  );
+}
 
 export const retainCurrentProjectionHeadsSql = `WITH source AS MATERIALIZED (${currentSource}),
  build AS MATERIALIZED (

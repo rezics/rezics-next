@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { resolveBunCommand } from './gate.ts';
 import { repositoryBun, runScript } from './remote-check.ts';
@@ -15,9 +15,9 @@ mkdirSync(join(root, '.temp'), { recursive: true });
 const directory = mkdtempSync(join(root, '.temp/toolchain-'));
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
-function run(command: string[], stdin?: string) {
+function run(command: string[], stdin?: string, cwd = root) {
   const result = Bun.spawnSync(command, {
-    cwd: root,
+    cwd,
     stdin: stdin === undefined ? 'ignore' : new TextEncoder().encode(stdin),
     stdout: 'pipe',
     stderr: 'pipe',
@@ -96,14 +96,45 @@ for (const [extension, source] of [
   });
 }
 
-test('the active formatter preserves the leading equals sign before a Markdown code span', async () => {
+test('the active formatter preserves the leading equals sign before a Markdown code span', () => {
   const filename = 'docs/formatter-sample.md';
-  const manifest = await Bun.file(join(root, 'package.json')).json();
-  expect(manifest.scripts.format).toBe('oxfmt .');
   const input = 'The final age\n=`cutoff-createdAt`.\n';
-  const current = format(oxfmt, filename, input);
-  expect(current).toBe(input);
-  expect(format(bun, filename, current)).toBe('The final age\n\\=`cutoff-createdAt`.\n');
+  const current = run([bun, 'run', 'format', '--stdin-filepath', filename], input);
+  expect(current.code, current.error).toBe(0);
+  expect(current.output).toBe(input);
+  expect(format(bun, filename, current.output)).toBe('The final age\n\\=`cutoff-createdAt`.\n');
+});
+
+test('checking message order is read-only and a focused repair preserves other locales', () => {
+  const fixture = mkdtempSync(join(directory, 'messages-'));
+  mkdirSync(join(fixture, 'scripts'));
+  copyFileSync(join(root, 'package.json'), join(fixture, 'package.json'));
+  copyFileSync(join(root, 'scripts/format.ts'), join(fixture, 'scripts/format.ts'));
+  const source = JSON.stringify({ title_a: 'The label "title_a": {name}', titleZ: '「章」', $schema: 'schema' });
+  for (const app of ['web', 'auth']) {
+    const path = join(fixture, 'apps', app);
+    mkdirSync(join(path, 'messages'), { recursive: true });
+    mkdirSync(join(path, 'project.inlang'));
+    writeFileSync(join(path, 'project.inlang/settings.json'), '{"locales":["en"]}');
+    writeFileSync(join(path, 'messages/en.json'), source);
+  }
+  const web = join(fixture, 'apps/web/messages/en.json');
+  const auth = join(fixture, 'apps/auth/messages/en.json');
+  const command = (...args: string[]) => run([bun, 'run', ...args], undefined, fixture);
+  const check = command('format:check');
+  expect(check.code).toBe(1);
+  expect(check.error).toContain('format:messages');
+  expect(readFileSync(web, 'utf8')).toBe(source);
+
+  const duplicate = '{"title":"One","titl\\u0065":"Two"}';
+  writeFileSync(auth, duplicate);
+  expect(command('format').error).toContain('duplicate message key title');
+  expect(readFileSync(web, 'utf8')).toBe(source);
+  expect(command('format:messages', web).code).toBe(0);
+  const sorted = JSON.parse(readFileSync(web, 'utf8'));
+  expect(Object.keys(sorted)).toEqual(['$schema', 'titleZ', 'title_a']);
+  expect(sorted).toEqual(JSON.parse(source));
+  expect(readFileSync(auth, 'utf8')).toBe(duplicate);
 });
 
 type LintDiagnostic = {

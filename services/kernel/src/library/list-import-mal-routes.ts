@@ -14,8 +14,8 @@ import type { Access } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { createSessionCommands } from './sessions.ts';
 import { createMalImport, MAL_DATE_LIMITS } from './list-import-mal.ts';
-import { malPage, malApplication, malDateApplication } from './list-import-mal-http.ts';
-import { metadataView, metadataOutcome } from './list-import-metadata-http.ts';
+import { malImportSchemas } from './list-import-mal-http.ts';
+import { importMetadataSchemas } from './list-import-metadata-http.ts';
 import { MAL_LIMITS } from './list-import-mal-parser.ts';
 import { MAL_LABEL_LIMITS } from './list-import-mal-tags.ts';
 
@@ -116,6 +116,8 @@ export function malImportRoutes(
     clock?: KernelClock;
   },
 ) {
+  const { metadataView, metadataOutcome } = importMetadataSchemas();
+  const { malPage, malApplication, malDateApplication } = malImportSchemas();
   const service = () => {
     const access = deps.access();
     return createMalImport({

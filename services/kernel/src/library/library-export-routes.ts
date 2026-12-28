@@ -30,7 +30,9 @@ const state = t.Union([
   t.Literal('expired'),
   t.Literal('limit'),
 ]);
-const statusSchema = t.Object({ ...manifestFields, state, first: nullable }, closed);
+function statusSchema() {
+  return memoizedValue(statusSchema, () => t.Object({ ...manifestFields(), state, first: nullable }, closed));
+}
 const year = t.Integer({ minimum: 1, maximum: 9999 });
 const month = t.Integer({ minimum: 1, maximum: 12 });
 const day = t.Integer({ minimum: 1, maximum: 31 });
@@ -268,7 +270,7 @@ type ExportService = ReturnType<typeof createLibraryExport>;
 type StatusOutput = Awaited<ReturnType<ExportService['get']>>;
 type PageOutput = Awaited<ReturnType<ExportService['page']>>;
 
-function statusView(value: StatusOutput): Static<typeof statusSchema> {
+function statusView(value: StatusOutput): Static<ReturnType<typeof statusSchema>> {
   return { ...value, sections: [...value.sections], omissions: { ...value.omissions } };
 }
 function finalManifestView(value: NonNullable<PageOutput['manifest']>): Static<ReturnType<typeof finalManifest>> {
@@ -316,7 +318,7 @@ export function libraryExportRoutes(
       '/v1/libraryExports',
       {
         headers: t.Object({ [IDEMPOTENCY_HEADER]: text }),
-        response: { 200: statusSchema, ...failures() },
+        response: { 200: statusSchema(), ...failures() },
         detail: detail('library_export.create', true),
       },
       async ({ request, actor, headers, admission, job, set }) => {
@@ -336,7 +338,7 @@ export function libraryExportRoutes(
       '/v1/libraryExports/:id',
       {
         params,
-        response: { 200: statusSchema, ...failures() },
+        response: { 200: statusSchema(), ...failures() },
         detail: detail('library_export.get'),
       },
       async ({ request, actor, params, admission, job, set }) => {
@@ -365,7 +367,7 @@ export function libraryExportRoutes(
       '/v1/libraryExports/:id',
       {
         params,
-        response: { 200: statusSchema, ...failures() },
+        response: { 200: statusSchema(), ...failures() },
         detail: detail('library_export.cancel', true),
       },
       async ({ request, actor, params, admission, job, set }) => {

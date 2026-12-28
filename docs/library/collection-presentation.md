@@ -1,14 +1,14 @@
 # Collection presentation and editor
 
-This page owns the joint Collection presentation and editor contract. It selects additive fields and operations;
-it does **not** claim runtime, generated API or UI delivery. [Library and Collections](README.md),
-[Dynamic Collections](dynamic-collections.md), [Collection source](collection-source.md),
-[Filtered lists](../filtered-lists.md), [Scope](../scope.md) and [Deletion](../deletion.md) retain membership, admission,
-privacy, cost and lifecycle authority. Second-scope saved-query authoring is in Web's interface scope. Native
-execution, publication and generated API delivery remain Commerce obligations; this page does not claim they are
-present.
+A curator can choose a cover and a presentation Type while each member keeps its own
+identity and facts. For [editing](collection-editor.md), follow one change back to the
+[reader](#compact-collection-reading). Check the [source inventory](#current-source-inventory)
+for its entry points and the [Library brief](../areas/library.md#scope) for availability.
 
-See the [editor contract](collection-editor.md) for fields, draft review, covers and endpoints.
+[Library and Collections](README.md), [Dynamic Collections](dynamic-collections.md),
+[Collection source](collection-source.md), [Filtered lists](../filtered-lists.md),
+[Scope](../scope.md) and [Deletion](../deletion.md) retain membership, admission, privacy,
+cost and lifecycle authority. Saved-query authoring needs its own grant.
 
 ## Compact Collection reading
 
@@ -39,8 +39,9 @@ the existing single-occurrence return address. Sharing uses the canonical public
 The detail retains every supplied value for the selected four properties, up to three values each, together with
 full localized property labels and exact supplied item IDs. A brief summary never discards access to later values.
 Identical reference labels remain separate links and copy actions by their supplied IDs; a label without a target
-stays text. Copy uses the exact selected reference URL, including the admitted Collection return address and
-occurrence fragment. Clipboard denial or unavailability appears beside that copy control and permits retry.
+stays text. Following a reference carries the admitted return address and occurrence. **Copy reference link**
+copies just the localized target. **Copy collection link from this item** shares the public occurrence.
+Show clipboard failure beside the exact control and allow retry.
 
 Inspect names the exact occurrence and keeps focus on the opener beside its expanded detail. Escape on the
 opener collapses it. Close and Escape inside the detail return focus to that occurrence's opener. Native page/observation, address, viewer, locale, layout or row replacement
@@ -128,8 +129,9 @@ apply to that link and to returning from the workspace. Pending or uncertain com
 
 ### Browser verification plan
 
-The Web manager publishes one combined Storybook and runs `.temp/storybook-sections/verify.ts` for the following
-receiving pass. Source typing and illustrative fixtures are separate from native, visual and main acceptance.
+Use the [Collection stories](../../apps/web/.storybook/coverage/collections.md) for
+[interface review](../development/interface-review.md). A fixture can show the choice
+and its result. Check native membership and permissions independently.
 
 - At 390 and 1280 in light and dark themes, run `PageOrderAndReturn`, `ActualCombined` and `OwnerEdit`. Check
   the continuation address after sorting, a jump to the original number, filter removal with other criteria
@@ -140,7 +142,8 @@ receiving pass. Source typing and illustrative fixtures are separate from native
   the author from the second occurrence of the novel and return to the same entry. For fault injection open
   `pages-library-collection-comparison--same-cursor-recovery` directly. Recover the bounded page and switch
   layouts. Open each identical-title occurrence, read its full note and metadata, and open and copy both
-  same-label references. Check distinct IDs, exact destinations and return fragments.
+  same-label references. Check the distinct IDs and return fragments on navigation. Copied reference links
+  must omit the Collection, filters and return address.
 - In the existing `pages-library-collection--signed-in`, `--grid-layout` and `--long-notes-sparse-continuation`
   PageStory/provider compositions, retain filters, cursor and return URL while switching layout. Disable scripts
   and follow both layout links, checking that the same address operands survive. Return from a reference to the
@@ -148,33 +151,35 @@ receiving pass. Source typing and illustrative fixtures are separate from native
 - Use keyboard Inspect, Close and Escape in both layouts. Confirm only one detail opens, close returns to its own
   opener, all controls wrap and show focus, and long unbroken notes/references cause no horizontal overflow at 390.
   Check thumbnail proportions and the bounded row width at 1280, with permission/unavailable outcomes by actions.
-- Recheck the unchanged `pages-catalogue-book-and-book-series-work-editor--current-book` editor in its existing host. Preserve
-  original story IDs and PatternStory hosts. These steps remain browser work; authored plays are illustrative.
-
 ## Current source inventory
 
-- `services/kernel/src/library/collection-model.ts` has title, description, visibility, count and revision;
-  no presentation or cover fields. `collection-routes.ts` exposes metadata/member/reorder operations, not the
-  selected bulk transfer/removal or saved-rule editor. `collections.ts` owns native commands and the 5,000 cap;
-  `collection-reads.ts` projects current metadata/member reads without kind/cover enrichment.
-- `packages/definitions/src/index.ts` (`TypeDefinition`), `src/compile.ts` and `schema/release.json`
-  (the release schema) have no `listPresentation` today. The names above are selected contracts, not released types.
-- `services/kernel/src/semantic/summaries.ts` and `semantic/http/summaries.ts` define `SubjectSummary` with
-  id/type/types/label/creativeWork/cover, no facts. `services/kernel/src/search/hits.ts` has opt-in facts;
-  that existing Search capability is not a Collection FULL producer. The new helper is not implemented.
-- Content's imported-cover reference facts and download authorization exist; their combined Collection integration
-  does not. Unrelated stubs establish no saved dynamic editing, cross-Collection move, bulk remove or Collection
-  upload capability. New fields stay optional for Web until actual generated API handoff.
+- [Collection routes](../../services/kernel/src/library/collection-routes.ts) expose
+  `presentationKind`, cover source and admitted media, selected removal and transfer,
+  and saved-rule reads and updates. Follow [editor operations](collection-editor.md#editor-endpoints-and-delivery-inventory)
+  for their grants and limits, including the 5,000-member destination cap.
+- [Collection reads](../../services/kernel/src/library/collection-reads.ts) recheck the
+  parent after resolving a cover. Check a denied owner cover separately from a pending
+  fallback. [Content](collection-editor.md#existing-media-collection-cover-reference)
+  owns file access.
+- The released [Type presentation](../../packages/definitions/docs/presentation.md#type-list-presentation)
+  supplies the aspect and ordered properties. Trace a FULL member through the
+  [fact batch](../../services/kernel/src/library/collection-list-facts.ts). It receives
+  up to 100 raw members, including repeats, and rechecks membership after foreign reads.
+  A Subject summary alone cannot supply those facts.
+- The [Web reader](../../apps/web/src/library/collections/README.md#collection-occurrence-inspection)
+  opens one occurrence at a time. Use the [copy handler](../../apps/web/src/library/collections/reader/collection-member-details.tsx)
+  to distinguish the target address from the return to this list.
 
 ## Ownership and required proof
 
-Semantic owns whole definitions/compiler/schema/configuration/release delivery and native fact batch producers.
-Commerce owns whole kind/cover/FULL projection and editor mutation/rule slices. Content owns native image authority.
-Web owns one actual Collection browse/editor, the independent renderer, screenshots and visual review. No path-only
-serialization or duplicate writers replace those whole producers.
-Decision: routed Collection filter states enter `/collections/$id` through PageStory (`library-collection-filters.stories.tsx#ActualCombined`) with explicit `f.`/`l.`/`r.` search; long property labels stay a pattern overlay because the Collection reader takes property labels from the definitions release. CombinedFilters remains pattern coverage.
-Decision: the owner browse-route editor join is `collection-editor.stories.tsx#OwnerEdit` (PageStory in AppShell) so existing Pattern IDs stay; Details and Reordering remain pattern coverage. A source/type document or scoped test proves
-neither full native/API/UI delivery nor integrated root/main behavior.
+Semantic owns definitions, compilation, release and native facts. Commerce owns native
+Library projection, mutations, rules and generated API delivery. Content owns image
+authority. Web owns the reader, editor and interface review. Check the route-backed
+[filter](../../apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx)
+and [editor](../../apps/web/src/stories/library/collections/collection-editor.stories.tsx)
+examples with the actual page shell. `ActualCombined` supplies `f.`, `l.` and `r.` search
+parameters. `OwnerEdit` follows the curator from reading into editing. Long property
+labels, `CombinedFilters`, `Details` and `Reordering` remain isolated examples.
 
 Required outcomes include owner, other account, anonymous and suspended credentials; hidden original/member and
 terminal; mixed defaults across member Type changes; override/clear and retired Type fallback; denied cover and
@@ -182,8 +187,8 @@ current ordered fallback; CAS, receipt replay, batch rollback, destination cap a
 active/removal/Undo/public-source
 changes and terminal no-resurrection. Suspension uses actual invalidated bearer behavior under Library authority.
 Native growth evidence uses 1/8/64 homes, extending to 4,096 where the existing source/dependency contract requires,
-with unrelated population/history, duplicates and identity churn. These are future implementation acceptance
-obligations; this documentation acceptance proves publication of the joint contract only.
+with unrelated population/history, duplicates and identity churn. Check the observed result against
+[the relevant acceptance case](../areas/library.capabilities.md) before claiming delivery.
 
 ## Cost
 

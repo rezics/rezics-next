@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import { ProblemError } from '../http/problem-error.ts';
@@ -168,16 +169,20 @@ type Population = Readonly<{
   deadline: number;
 }>;
 
-const terminal = { name: 'semantic_terminal_population_v2', text: populationSql(false) };
-const suggestions = { name: 'semantic_terminal_suggestion_population_v2', text: terminal.text };
-const books = { name: 'semantic_terminal_book_population_v3', text: populationSql(true) };
-const intrinsicPopulation = {
-  name: 'semantic_terminal_intrinsic_population_v1',
-  text: populationSql(true, false, true),
-};
-// Same keyed copy proof as relevance, with no withdrawal exception for suggestions.
-const prefixPopulation = { name: 'semantic_terminal_prefix_population_v1', text: populationSql(false, false, true) };
-const keywordPopulation = { name: 'semantic_terminal_keyword_population_v3', text: populationSql(true, true) };
+function populationStatements() {
+  return memoizedValue(populationStatements, () => {
+    const terminal = { name: 'semantic_terminal_population_v2', text: populationSql(false) };
+    return {
+      terminal,
+      suggestions: { name: 'semantic_terminal_suggestion_population_v2', text: terminal.text },
+      books: { name: 'semantic_terminal_book_population_v3', text: populationSql(true) },
+      intrinsic: { name: 'semantic_terminal_intrinsic_population_v1', text: populationSql(true, false, true) },
+      // Same keyed copy proof as relevance, with no withdrawal exception for suggestions.
+      prefix: { name: 'semantic_terminal_prefix_population_v1', text: populationSql(false, false, true) },
+      keyword: { name: 'semantic_terminal_keyword_population_v3', text: populationSql(true, true) },
+    };
+  });
+}
 
 // No indexed tag can exclude a candidate. Recheck the target and all raw originals,
 // including rejected candidates. An imported assertion or extra dependency cannot qualify.
@@ -251,11 +256,12 @@ async function beginPopulation(
   ];
   const intrinsic = scope.intrinsicText && !scope.keyword && !originals && scope.purpose === 'search';
   const prefix = scope.freshPrefix && scope.purpose === 'suggest' && !allowBookWithdrawal && !originals;
-  let statement = terminal;
-  if (scope.keyword) statement = keywordPopulation;
-  else if (intrinsic) statement = intrinsicPopulation;
-  else if (allowBookWithdrawal) statement = books;
-  else if (scope.purpose === 'suggest') statement = prefix ? prefixPopulation : suggestions;
+  const statements = populationStatements();
+  let statement = statements.terminal;
+  if (scope.keyword) statement = statements.keyword;
+  else if (intrinsic) statement = statements.intrinsic;
+  else if (allowBookWithdrawal) statement = statements.books;
+  else if (scope.purpose === 'suggest') statement = prefix ? statements.prefix : statements.suggestions;
 
   async function read(
     ids: readonly string[],

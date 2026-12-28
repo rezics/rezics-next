@@ -5,6 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import {
+  BookRatingQuestions,
   bookRatingText,
   isStarRating,
   CoverRatingContext,
@@ -17,10 +18,11 @@ import type { SubjectPersonalLease } from './subject-personal-reader';
 import { OverviewContext } from './overview-context';
 import type { RatingControlState } from './rating-control';
 import { ReadingDomainContext } from './reading-overview';
-import { displayRating, validRatingUnits, type RatingQuestion } from './subject-ratings';
+import type { RatingQuestion } from './subject-ratings';
 
 /** Open the personal score without placing an editable draft in the public review list. */
 export function CoverRating({
+  score,
   saved,
   binding,
   inDialog,
@@ -34,6 +36,7 @@ export function CoverRating({
   children,
   fallback,
 }: {
+  score: number | undefined;
   saved: number;
   binding?: SubjectPersonalLease;
   inDialog: boolean;
@@ -54,7 +57,9 @@ export function CoverRating({
   const trigger = useRef<HTMLButtonElement>(null);
   const retry = useRef<PersonalRetry | null>(null);
   const cover = useContext(CoverRatingContext);
+  const questions = useContext(BookRatingQuestions);
   const page = useContext(OverviewContext);
+  const hasQuestions = !!(cover && questions?.first && questions.subjectId === page?.subject);
   const book = useContext(ReadingDomainContext) === 'book';
   // Series and volumes share the book layout. Only the bound Book owns this private editor.
   const personalBook =
@@ -77,13 +82,12 @@ export function CoverRating({
         {state.kind === 'unknown' && fallback}
       </>
     );
-  const units = state.kind === 'ready' ? state.units : null;
   const text = pending
     ? m.subject_rating_control_saving({}, options)
     : recovering
       ? m.subject_rating_control_label({}, options)
-      : units !== null && isStarRating(question) && validRatingUnits(units, question.scale)
-        ? bookRatingText(displayRating(units, question.scale), locale)
+      : score !== undefined
+        ? bookRatingText(score, locale, hasQuestions)
         : label;
   return (
     <div data-slot="rating-control-reserved" aria-busy={pending}>
@@ -112,7 +116,7 @@ export function CoverRating({
         onOpenChangeComplete={(next) => {
           if (!next && document.activeElement === document.body) trigger.current?.focus({ preventScroll: true });
         }}
-        title={m.subject_rating_control_label({}, options)}
+        title={hasQuestions ? m.review_rating_overall({}, options) : m.subject_rating_control_label({}, options)}
         description={page?.subjectLabel ?? question.label}
         closeLabel={m.library_entry_reading_close({}, options)}
         finalFocus={() => trigger.current ?? false}

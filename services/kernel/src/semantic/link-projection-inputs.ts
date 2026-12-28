@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Envelope } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import {
@@ -11,17 +12,17 @@ import {
 import type { RelationSourceEvent } from './relation-publication.ts';
 import { subjectBirthOriginal } from './subject-birth-original.ts';
 
-const linkProjectionInputs: ReadonlySet<string> = new Set([
-  LINKS_CHANGED,
-  LINK_KEYS_CHANGED,
-  LINKS_VISIBILITY_CHANGED,
-  SUBJECT_MERGED,
-  LINKS_MOVING,
-]);
+function linkProjectionInputs(): ReadonlySet<string> {
+  return memoizedValue(
+    linkProjectionInputs,
+    () => new Set([LINKS_CHANGED, LINK_KEYS_CHANGED, LINKS_VISIBILITY_CHANGED, SUBJECT_MERGED, LINKS_MOVING]),
+  );
+}
 
 /** Shared by the projection worker and its current local read witness. */
 export function linksUnaffected(envelopes: readonly Envelope[]): boolean {
-  return envelopes.every(({ events }) => events.every(({ type }) => !linkProjectionInputs.has(type)));
+  const inputs = linkProjectionInputs();
+  return envelopes.every(({ events }) => events.every(({ type }) => !inputs.has(type)));
 }
 
 /** A public Detail reads the holder's own outgoing edges. A different
@@ -49,12 +50,13 @@ export function mayHaveMinimizedRelationPublication(envelope: Envelope): boolean
 /** Only addressable relation deltas can participate in out-of-order dispatch. */
 export function relationRelayFootprint(envelope: Envelope) {
   if (mayHaveMinimizedRelationPublication(envelope)) return;
+  const inputs = linkProjectionInputs();
   const subjects = new Set<string>();
   let marked = false;
   let ordinary = false;
   let relation = true;
   for (const event of envelope.events) {
-    if (!linkProjectionInputs.has(event.type)) continue;
+    if (!inputs.has(event.type)) continue;
     if (event.type !== LINKS_CHANGED) return;
     const data = event.data as RelationSourceEvent;
     const route = routeOf(data.subject);

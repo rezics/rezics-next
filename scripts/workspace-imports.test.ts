@@ -38,7 +38,7 @@ function writeWorkspace(
   for (const [file, content] of Object.entries(files)) writeFile(root, `${directory}/${file}`, content);
 }
 
-test('a workspace that imports a package its package.json does not declare fails and the output names the workspace the file and the package', () => {
+test('report each undeclared package once per importing file and name its workspace', () => {
   const { root, remove } = fixture();
   try {
     writeWorkspace(
@@ -46,6 +46,11 @@ test('a workspace that imports a package its package.json does not declare fails
       'apps/web',
       { name: '@fixture/web' },
       {
+        'src/asset.mjs': [
+          "const font = import.meta.resolve('@fixture/missing/asset.woff2');",
+          "const license = import.meta.resolve('@fixture/missing/LICENSE');",
+        ].join('\n'),
+        'src/entry.js': "import '@fixture/missing/entry';\n",
         'src/static.ts': "import { value } from '@fixture/missing/static';\n",
         'src/type.ts': "import type { Value } from '@fixture/missing/type';\n",
         'src/reexport.ts': "export { value } from '@fixture/missing/reexport';\n",
@@ -60,7 +65,9 @@ test('a workspace that imports a package its package.json does not declare fails
 
     expect(checkWorkspaceImports(root)).toEqual(
       [
+        'asset.mjs',
         'dynamic.ts',
+        'entry.js',
         'export-all.ts',
         'import-equals.ts',
         'import-type.ts',
@@ -127,7 +134,7 @@ test("declared packages builtins relative paths tsconfig path aliases and the wo
       'packages/app',
       {
         name: '@fixture/app',
-        dependencies: { '@fixture/production': '1' },
+        dependencies: { '@fixture/production': '1', astro: '1' },
         devDependencies: { '@fixture/development': '1' },
         peerDependencies: { '@fixture/peer': '1' },
         optionalDependencies: { '@fixture/optional': '1' },
@@ -158,11 +165,14 @@ test("declared packages builtins relative paths tsconfig path aliases and the wo
           "import 'bun:test';",
           "import 'cloudflare:workers';",
           "import 'virtual:generated';",
+          "import 'astro:content';",
+          "catalogue.resolve('@fixture/ignored');",
           "const sourceExample = \"import '@fixture/ignored'\"; // require('@fixture/ignored-too')",
           "const templateExample = `import '@fixture/ignored-template'`;",
         ].join('\n'),
       },
     );
+    writeFile(root, 'packages/app/.temp/output.js', "import '@fixture/ignored-scratch';\n");
     writeFile(root, 'packages/app/dist/ignored.ts', "import '@fixture/ignored-dist';\n");
     writeFile(root, 'packages/app/build/ignored.ts', "import '@fixture/ignored-build';\n");
     writeFile(root, 'packages/app/node_modules/ignored/index.ts', "import '@fixture/ignored-node-modules';\n");
@@ -191,7 +201,7 @@ test('generated declaration files are checked like source', () => {
   }
 });
 
-test('root specs are checked against the root package.json', () => {
+test('root scripts, specs and tools share the root manifest while k6 supplies its own modules', () => {
   const { root, remove } = fixture();
   try {
     writeJson(root, 'package.json', {
@@ -204,8 +214,13 @@ test('root specs are checked against the root package.json', () => {
       "import '@fixture/root-declared';\nimport '@fixture/root-missing/subpath';\n",
     );
 
+    writeFile(root, 'scripts/performance/load.js', "import 'k6'; import 'k6/http'; import '@fixture/load';");
+    writeFile(root, 'tools/release/cli.ts', "import '@fixture/root-declared'; import 'k6';");
+
     expect(checkWorkspaceImports(root)).toEqual([
+      'error: fixture-root scripts/performance/load.js imports @fixture/load, which its package.json does not declare',
       'error: fixture-root specs/example.test.ts imports @fixture/root-missing, which its package.json does not declare',
+      'error: fixture-root tools/release/cli.ts imports k6, which its package.json does not declare',
     ]);
   } finally {
     remove();
@@ -213,7 +228,7 @@ test('root specs are checked against the root package.json', () => {
 });
 
 test(
-  'each workspace and the root specs declare their imported packages',
+  'each workspace and the root declare their imported packages',
   () => {
     expect(checkWorkspaceImports(repositoryRoot)).toEqual([]);
   },

@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
 const MIGRATION_HEADER_LIMIT_BYTES = 512;
@@ -68,13 +68,35 @@ export function validateMigrationVersions(migrationFiles: string[], now: Date, d
   }
 }
 
-/** Run the shared check against only the selected checkout's Kernel migration tree. */
+/** The Account and Platform jobs stage only these explicitly selected Kernel files. */
+export function platformSharedMigrations(root: string): string[] {
+  const shared = readFileSync(resolve(root, '../platform/db/shared.txt'), 'utf8').trim().split('\n');
+  const versions = new Set<string>();
+  for (const path of shared) {
+    const match = /^(?:(?:access|application_data)\/)?migrations\/(\d+)_[a-z0-9_]+\.sql$/.exec(path);
+    if (!match || versions.has(match[1]!)) throw new Error(`Invalid shared Platform migration entry: ${path}`);
+    versions.add(match[1]!);
+  }
+  return shared;
+}
+
+/** Count each file once. The compiler combines Main and Auth, and Platform reuses selected Main files. */
 export function validateKernelMigrationVersions(kernelDirectory: string, now: Date): void {
-  const migrationFiles = Array.from(new Bun.Glob('db/**/migrations/*.sql').scanSync({ cwd: kernelDirectory }));
-  validateMigrationVersions(migrationFiles, now, kernelDirectory);
+  const scan = (pattern: string) => new Bun.Glob(pattern).scanSync({ cwd: kernelDirectory });
+  const main = new Set(scan('db/**/migrations/*.sql'));
+  if (existsSync(resolve(kernelDirectory, '../platform/db'))) {
+    for (const path of platformSharedMigrations(kernelDirectory)) {
+      if (!main.has(`db/${path}`)) throw new Error(`Missing shared Platform migration: db/${path}`);
+    }
+  }
+  validateMigrationVersions(
+    [...main, ...scan('../auth/db/migrations/*.sql'), ...scan('../platform/db/migrations/*.sql')],
+    now,
+    kernelDirectory,
+  );
 }
 
 if (import.meta.main) {
   validateKernelMigrationVersions(kernelDirectory, new Date());
-  console.log('Kernel migration filenames and up markers passed');
+  console.log('Main, Platform and Auth migration versions and up markers passed');
 }

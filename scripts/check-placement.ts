@@ -330,6 +330,12 @@ function isPureWebTypecheck(directory: string, script: string, source: string | 
   );
 }
 
+const rootFormatScripts = new Map([
+  ['format', 'bun scripts/format.ts'],
+  ['format:check', 'bun scripts/format.ts --check'],
+  ['format:messages', 'bun scripts/format.ts --messages'],
+]);
+
 function isPureRootTypecheck(directory: string, script: string, source: string | undefined): boolean {
   const manifest = join(directory, 'package.json');
   return (
@@ -621,6 +627,13 @@ function classifyCommand(argv: readonly string[], cwd: string, root: string, dep
       const script = argv[scriptIndex];
       if (!script) return { placement: 'remote', reason: 'missing package script' };
       const source = packageScript(directory, script);
+      if (
+        directory === root &&
+        source &&
+        source.trim() === rootFormatScripts.get(script) &&
+        existsSync(join(root, 'package.json'))
+      )
+        return { placement: 'local', reason: 'root formatter' };
       if (isPureRootTypecheck(directory, script, source)) return { placement: 'local', reason: 'root typecheck' };
       if (isPureWebTypecheck(directory, script, source)) return { placement: 'local', reason: 'web typecheck' };
       const scriptPath = resolve(directory, script);
