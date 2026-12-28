@@ -11,7 +11,7 @@ A workspace shares the profile’s cookies and grants. Use a separate browser pr
 Choose **Sign in → Use REZICS account** in a regular window to bring [saved research notes](notes.md#use-your-notes-in-another-browser)
 and [site sets](layouts.md#keep-a-site-set-in-your-account) to another linked browser.
 Use the same button to check sync, pause or disconnect. Local workspaces stay separate.
-Choose **This workspace** in Notes for local writing, file imports and older notes.
+Choose **This workspace** in Notes for local writing, file imports and notes saved only here.
 
 ## Start a project
 

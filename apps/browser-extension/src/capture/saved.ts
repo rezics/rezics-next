@@ -18,7 +18,7 @@ export interface SavedClip extends Clipping {
   highlights?: Highlight[];
   reading?: ReadingPlace;
   highlightDraft?: Highlight;
-  originalTitle?: string;
+  originalTitle: string;
   note: string;
   tags: string;
   subjectId: string;
@@ -75,18 +75,14 @@ export function draft(value: Clipping): SavedClip {
 export function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('rezics-clips', 4);
-    request.onupgradeneeded = ({ oldVersion }) => {
+    request.onupgradeneeded = () => {
       const db = request.result;
-      const clips = db.objectStoreNames.contains('clips')
-        ? request.transaction!.objectStore('clips')
-        : db.createObjectStore('clips', { keyPath: 'id' });
-      if (oldVersion < 2) {
-        clips.createIndex('timeline', ['captured', 'id']);
-        clips.createIndex('content', ['url', 'mode', 'markdown']);
-        db.createObjectStore('sets', { keyPath: 'key' });
-      }
+      const clips = db.createObjectStore('clips', { keyPath: 'id' });
+      clips.createIndex('timeline', ['captured', 'id']);
+      clips.createIndex('content', ['url', 'mode', 'markdown']);
       // Only queued clips contribute keys. Advancing through a copy preserves its place in the list.
-      if (oldVersion < 3) clips.createIndex('later', ['reading.added', 'id']);
+      clips.createIndex('later', ['reading.added', 'id']);
+      db.createObjectStore('sets', { keyPath: 'key' });
       db.createObjectStore('selections', { keyPath: 'key' });
     };
     let blocked = false;
@@ -254,9 +250,7 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
     const text = savedText(item);
     const sourceMatch =
       !term ||
-      [title, originalTitle ?? '', site, item.author, item.url, tags].some((value) =>
-        value.toLowerCase().includes(term),
-      );
+      [title, originalTitle, site, item.author, item.url, tags].some((value) => value.toLowerCase().includes(term));
     const results: Entry[] = [];
     let parts: string[] | undefined;
     for (const mark of item.highlights) {
@@ -299,7 +293,7 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
     matchedNote ||
     [
       title,
-      originalTitle ?? '',
+      originalTitle,
       site,
       tags,
       item.url,
