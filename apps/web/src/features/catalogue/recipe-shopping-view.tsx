@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../../paraglide/messages.js';
@@ -14,6 +14,8 @@ import {
   type ShoppingLine,
   type Dish,
 } from './recipe-shopping';
+import type { ShoppingImport } from './recipe-shopping-import';
+import { ShoppingImportReview } from './recipe-shopping-import-review';
 import { includeOmitted, omittedIngredients } from './recipe-shopping-omissions';
 import { shoppingGroups, shoppingText, splitGroups } from './recipe-shopping-totals';
 import { CombineReview, DishName, LineInfo, ServingReview, ShoppingTotal } from './recipe-shopping-review';
@@ -91,6 +93,12 @@ export function RecipeShopping({
   const [remove, setRemove] = useState<string>();
   const [notice, setNotice] = useState('');
   const [opening, setOpening] = useState(false);
+  const [review, setReview] = useState<ShoppingImport>();
+  const opener = useRef<HTMLButtonElement>(null);
+  const latest = useRef(dishes);
+  useLayoutEffect(() => {
+    latest.current = dishes;
+  }, [dishes]);
   const filter = useRef<HTMLSpanElement>(null);
   const groups = shoppingGroups(dishes);
   const rest = dishes.flatMap((item) => item.lines.filter((row) => !row.group));
@@ -183,7 +191,15 @@ export function RecipeShopping({
   async function open(file: File) {
     setOpening(true);
     try {
-      accept(combineShopping(dishes, await openShopping(file)));
+      const incoming = await openShopping(file);
+      if (latest.current !== dishes) fail(m.recipe_import_stale({}, o));
+      else if (!dishes.length) accept(combineShopping([], incoming));
+      else {
+        setNotice('');
+        setRemove(undefined);
+        requestAnimationFrame(focusHeading);
+        setReview({ original: dishes, incoming });
+      }
     } catch {
       fail(m.recipe_shop_bad_file({}, o));
     } finally {
@@ -203,6 +219,29 @@ export function RecipeShopping({
       fail(m.recipe_adapt_download_error({}, o));
     }
   }
+
+  if (review)
+    return (
+      <div className="min-w-0 space-y-2">
+        <h3 ref={heading} tabIndex={-1} className="scroll-mt-20 font-semibold">
+          {m.recipe_import_title({}, o)}
+        </h3>
+        <ShoppingImportReview
+          review={review}
+          dishes={dishes}
+          locale={locale}
+          apply={(items) => {
+            setReview(undefined);
+            change(items);
+            requestAnimationFrame(focusHeading);
+          }}
+          cancel={() => {
+            setReview(undefined);
+            requestAnimationFrame(() => opener.current?.focus());
+          }}
+        />
+      </div>
+    );
 
   return (
     <div className="min-w-0 space-y-3">
@@ -251,6 +290,7 @@ export function RecipeShopping({
               className="ui-control"
               variant="outline"
               disabled={opening}
+              ref={opener}
               onClick={() => file.current?.click()}
             >
               {m.recipe_adapt_open({}, o)}
