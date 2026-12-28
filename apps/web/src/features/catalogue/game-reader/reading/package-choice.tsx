@@ -1,16 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { useId } from 'react';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { pickText } from '@rezics/composition';
 import { catalogueDestinationUrl } from '@rezics/definitions/contract';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { solvePackages } from '@rezics/distribution/solver';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../../paraglide/messages.js';
 import { languageName } from '../../../../subject/language';
 import { subjectHref } from '../../../../subject/subject-href';
 import { assetCodeLabel } from '../../asset-codes';
-import type { GameSlot } from '../../game-content-visit';
-import { gameTarget } from '../../game-profile';
+import type { GameSlot, PackageEvidence } from '../../game-content-visit';
+import { gameTarget, gameUuid } from '../../game-profile';
 import { loadPackageChoice } from '../actions';
 import { packageRequirement, type GameDefinitions } from '../contents';
 import type { PackageAddress } from '../package-choice';
@@ -38,75 +38,193 @@ export function Sources({ urls, locale, title }: { urls: string[]; locale: strin
   });
 }
 
-export function PackageChoice({
-  address,
+type Choice = NonNullable<Awaited<ReturnType<typeof loadPackageChoice>>>;
+type Fact = NonNullable<Choice['requirement']['fact']>;
+type Props = {
+  choices: GameSlot[];
+  base: Pick<PackageAddress, 'id' | 'context'>;
+  evidence: PackageEvidence | undefined;
+  inspect: (fact: PackageEvidence | undefined) => void;
+  version: string | undefined;
+  definitions: GameDefinitions;
+  digest: string;
+  locale: string;
+  origin: string;
+  realm?: string | undefined;
+  remove: (item: GameSlot) => void;
+  returning: string | undefined;
+  current: () => boolean;
+};
+
+type Row = { label: string; text: string; fact: Fact | null; language: string | undefined };
+
+function rowsFor(choice: Choice, definitions: GameDefinitions, locale: string) {
+  const o = { locale: locale as never };
+  const fields = choice.fields.flatMap<Row>(({ property, values }) => {
+    const field = definitions.properties[property];
+    if (field?.datatype !== 'string' || !definitions.types[choice.type]?.properties.includes(property)) return [];
+    const language = property === 'schema:inLanguage';
+    const label = language
+      ? m.game_reader_compare_language_label({}, o)
+      : property === 'rezics:versionLabel'
+        ? m.game_reader_package_version({}, o)
+        : pickText(field.labels, locale).text;
+    if (!values.length) return [{ label, text: m.asset_versions_missing({}, o), fact: null, language: undefined }];
+    return values.map((fact) => ({
+      label,
+      fact,
+      language: language ? fact.value : undefined,
+      text: language
+        ? (languageName(fact.value, locale) ?? fact.value)
+        : property === 'rezics:packageKind'
+          ? assetCodeLabel(fact.value, locale)
+          : fact.value,
+    }));
+  });
+  const others = choice.others.filter((item) => gameTarget(definitions, packageRequirement, item.type));
+  return [
+    {
+      label: m.game_reader_required_version({}, o),
+      text: choice.requirement.versions.join(' · ') || m.game_reader_version_unspecified({}, o),
+      fact: choice.requirement.fact,
+      language: undefined,
+    },
+    ...fields,
+    ...others.map((fact) => ({
+      label: m.game_reader_package_also({}, o),
+      text: fact.label.text + ' · ' + (fact.versions.join(' · ') || m.game_reader_version_unspecified({}, o)),
+      fact,
+      language: undefined,
+    })),
+  ];
+}
+
+function versionReading(choice: Choice, packageId: string, version: string | undefined, locale: string) {
+  const o = { locale: locale as never };
+  const { versions, fact } = choice.requirement;
+  if (choice.caughtUp && version && versions.length === 1 && fact?.sources.length) {
+    const result = solvePackages({
+      roots: [{ packageId, external: true, constraint: versions[0] }],
+      external: [{ packageId, version }],
+      candidates: [],
+    });
+    if (result.status === 'resolved') return m.game_reader_package_match({ version }, o);
+    if (result.issues[0]?.code === 'version') return m.game_reader_package_mismatch({ version }, o);
+  }
+  return m.game_reader_package_uncertain({}, o);
+}
+
+function cited(fact: Fact | null): fact is Fact {
+  return (
+    !!fact &&
+    !!fact.sources.length &&
+    gameUuid.test(fact.statement) &&
+    Number.isSafeInteger(fact.revision) &&
+    fact.revision > 0
+  );
+}
+
+export function PackageChoices(props: Props) {
+  const { choices, base, definitions, locale, digest, evidence } = props;
+  const instance = useId();
+  const queries = useQueries({
+    queries: choices.map(({ holder, statement, cursor }) => {
+      const address = { ...base, holder, statement, ...(cursor ? { cursor } : {}) };
+      return {
+        queryKey: ['game-package-choice', instance, address],
+        queryFn: ({ signal }: { signal: AbortSignal }) => loadPackageChoice({ data: address, signal }),
+        retry: false,
+        gcTime: 0,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+      };
+    }),
+  });
+  const columns = queries.map((query, index) => {
+    const data = query.isSuccess && !query.isFetching ? query.data : null;
+    const choice =
+      data &&
+      definitions.types[data.type]?.properties.includes(packageRequirement) &&
+      data.requirement.digest === digest
+        ? data
+        : null;
+    const item = choices[index]!;
+    const rows = choice ? rowsFor(choice, definitions, locale) : [];
+    const active =
+      item.holder === evidence?.holder
+        ? rows.find(
+            ({ fact }) => cited(fact) && fact.statement === evidence.statement && fact.revision === evidence.revision,
+          )
+        : undefined;
+    return { item, choice, rows, active, query };
+  });
+  const selected = columns.find(({ active }) => active);
+  return (
+    <div className="grid min-w-0 gap-x-6 divide-y divide-border border-t border-border @xl:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] @xl:divide-y-0">
+      {columns.map(({ item, choice, rows, active, query }) => {
+        const peer = columns.find((column) => column.item !== item);
+        const shared =
+          active?.language && choice?.caughtUp && peer?.choice?.caughtUp
+            ? peer.rows.find((row) => row.language === active.language && cited(row.fact))
+            : undefined;
+        return (
+          <PackageChoice
+            key={item.holder + item.statement}
+            {...props}
+            item={item}
+            choice={choice}
+            rows={rows}
+            active={active}
+            shared={shared?.fact && peer?.choice ? { fact: shared.fact, title: peer.choice.label.value } : undefined}
+            pending={query.isFetching}
+            retry={() => void query.refetch()}
+            confirmed={selected ? evidence : undefined}
+            compare={peer?.item}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function PackageChoice({
+  item,
+  choice,
+  rows,
+  active,
+  pending,
+  retry,
   compare,
-  definitions,
-  digest,
+  confirmed,
+  shared,
+  base,
+  version,
+  evidence,
+  inspect,
   locale,
   origin,
   realm,
   remove,
   returning,
   current,
-}: {
-  address: PackageAddress;
+}: Props & {
+  item: GameSlot;
+  choice: Choice | null;
+  rows: Row[];
+  active: Row | undefined;
+  shared: { fact: Fact; title: string } | undefined;
+  pending: boolean;
+  retry: () => void;
+  confirmed: PackageEvidence | undefined;
   compare: GameSlot | undefined;
-  definitions: GameDefinitions;
-  digest: string;
-  locale: string;
-  origin: string;
-  realm?: string | undefined;
-  remove: () => void;
-  returning: boolean;
-  current: () => boolean;
 }) {
   const o = { locale: locale as never };
-  const instance = useId();
-  const query = useQuery({
-    queryKey: ['game-package-choice', instance, address],
-    queryFn: ({ signal }) => loadPackageChoice({ data: address, signal }),
-    retry: false,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const data = query.isSuccess && !query.isFetching ? query.data : null;
-  const choice =
-    data && definitions.types[data.type]?.properties.includes(packageRequirement) && data.requirement.digest === digest
-      ? data
-      : null;
-  const ref = useGameReturnFocus(!!choice && returning);
+  const lost = evidence?.holder === item.holder && !active && !pending;
+  const ref = useGameReturnFocus(!!choice && returning === item.holder && !evidence);
+  const control = useGameReturnFocus<HTMLButtonElement>(!!active && !!returning);
+  const unavailable = useGameReturnFocus<HTMLParagraphElement>(!!returning && lost);
   const close = m.game_reader_package_remove({}, o);
   const heading = choice?.label.value;
-  const unknown = m.asset_versions_missing({}, o);
-  const required = m.game_reader_required_version({}, o);
-  const fields =
-    choice?.fields.flatMap(({ property, values }) => {
-      const field = definitions.properties[property];
-      if (field?.datatype !== 'string' || !definitions.types[choice.type]?.properties.includes(property)) return [];
-      const label =
-        property === 'schema:inLanguage'
-          ? m.game_reader_compare_language_label({}, o)
-          : property === 'rezics:versionLabel'
-            ? m.game_reader_package_version({}, o)
-            : pickText(field.labels, locale).text;
-      const text = values.map(({ value }) =>
-        property === 'schema:inLanguage'
-          ? (languageName(value, locale) ?? value)
-          : property === 'rezics:packageKind'
-            ? assetCodeLabel(value, locale)
-            : value,
-      );
-      const evidence = values.map(({ sources }, index) => ({ label: [label, text[index]].join(' · '), sources }));
-      return [{ label, text: text.join(' · ') || unknown, evidence }];
-    }) ?? [];
-  const others = choice?.others.filter((item) => gameTarget(definitions, packageRequirement, item.type)) ?? [];
-  const evidence = [
-    { label: required, sources: choice?.requirement.sources ?? [] },
-    ...fields.flatMap((field) => field.evidence),
-    ...others.map((item) => ({ label: item.label.text, sources: item.sources })),
-  ];
   return (
     <div className="min-w-0 py-2" data-slot="package-choice">
       <div className="flex items-start justify-between gap-2">
@@ -116,16 +234,23 @@ export function PackageChoice({
             className="ui-touch-target inline-flex min-h-10 items-center text-balance font-semibold text-destination underline underline-offset-4"
             lang={choice.label.language}
             href={gameVisit(
-              subjectHref({ id: address.holder, label: choice.label.value }, locale).href,
+              subjectHref({ id: item.holder, label: choice.label.value }, locale).href,
               origin,
               locale,
               realm,
-              { ...address, group: 'package', ...(compare ? { compare } : {}) },
+              {
+                group: 'package',
+                holder: item.holder,
+                statement: item.statement,
+                ...(item.cursor ? { cursor: item.cursor } : {}),
+                ...(compare ? { compare } : {}),
+                ...(confirmed ? { evidence: confirmed } : {}),
+              },
             )}
           >
             {heading}
           </a>
-        ) : query.isFetching ? (
+        ) : pending ? (
           <p role="status">{m.candidate_loading({}, o)}</p>
         ) : (
           <div role="alert" className="space-y-2">
@@ -133,7 +258,7 @@ export function PackageChoice({
             <Button
               variant="outline"
               onClick={() => {
-                if (current()) void query.refetch();
+                if (current()) retry();
               }}
             >
               {m.guide_retry({}, o)}
@@ -144,60 +269,77 @@ export function PackageChoice({
           variant="ghost"
           size="icon"
           className="min-w-11"
-          onClick={remove}
+          onClick={() => remove(item)}
           title={close}
           aria-label={[close, heading].filter(Boolean).join(' · ')}
         >
           <X aria-hidden />
         </Button>
       </div>
+      {lost && (
+        <p role="status" tabIndex={-1} ref={unavailable} className="py-2">
+          {m.game_reader_package_withdrawn({}, o)}
+        </p>
+      )}
       {choice && (
         <>
-          <dl className="mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-            <dt>{required}</dt>
-            <dd className="font-semibold">
-              <bdi>{choice.requirement.versions.join(' · ') || m.game_reader_version_unspecified({}, o)}</bdi>
-            </dd>
-            {fields.map(({ label, text }) => (
-              <div className="contents" key={label}>
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd>
-                  <bdi>{text}</bdi>
-                </dd>
-              </div>
-            ))}
-            {others.length > 0 && (
-              <>
-                <dt className="text-muted-foreground">{m.game_reader_package_also({}, o)}</dt>
-                <dd>
-                  {others.map(({ label, versions }, index) => (
-                    <p key={index}>
-                      <bdi lang={label.lang ?? undefined}>{label.text}</bdi> ·{' '}
-                      <bdi>{versions.join(' · ') || m.game_reader_version_unspecified({}, o)}</bdi>
-                    </p>
-                  ))}
-                </dd>
-              </>
-            )}
-          </dl>
-          {!choice.caughtUp && <p role="status">{m.game_reader_packages_partial({}, o)}</p>}
-          <details className="mt-1">
-            <NativeDisclosureSummary className="min-h-10">{m.release_fidelity_sources({}, o)}</NativeDisclosureSummary>
-            <dl className="space-y-2">
-              {evidence.map(({ label, sources }, index) => (
-                <div key={index}>
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="flex flex-wrap gap-x-2">
-                    {sources.length ? (
-                      <Sources urls={sources} title={choice.label.value + ' · ' + label} locale={locale} />
+          <p className="mt-1 font-medium">{versionReading(choice, base.id, version, locale)}</p>
+          <dl className="mt-2">
+            {rows.map((row, index) => {
+              const { label, text, fact } = row;
+              const expanded = row === active;
+              const title = [choice.label.value, label, text].join(' · ');
+              return (
+                <div
+                  key={fact?.statement ?? label}
+                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3"
+                >
+                  <dt className="py-1 text-muted-foreground">{label}</dt>
+                  <dd className={index === 0 ? 'font-semibold' : ''}>
+                    {cited(fact) ? (
+                      <Button
+                        ref={expanded ? control : undefined}
+                        variant="link"
+                        className="h-auto min-h-9 w-full justify-between px-0 text-start font-[inherit] whitespace-normal"
+                        aria-label={title + ' · ' + m.release_fidelity_sources({}, o)}
+                        aria-expanded={expanded}
+                        onClick={() =>
+                          inspect(
+                            expanded
+                              ? undefined
+                              : { holder: item.holder, statement: fact.statement, revision: fact.revision },
+                          )
+                        }
+                      >
+                        <bdi>{text}</bdi>
+                        <ChevronDown aria-hidden className={expanded ? 'rotate-180' : ''} />
+                      </Button>
                     ) : (
-                      unknown
+                      <bdi>{text}</bdi>
                     )}
                   </dd>
+                  {expanded && fact && (
+                    <dd className="col-span-2 mb-2 border-l-2 border-border ps-3">
+                      <Sources urls={fact.sources} title={title} locale={locale} />
+                      {shared && (
+                        <>
+                          <p>
+                            {m.game_reader_package_shared({}, o)} <bdi>{shared.title}</bdi>
+                          </p>
+                          <Sources
+                            urls={shared.fact.sources}
+                            title={[shared.title, label, text].join(' · ')}
+                            locale={locale}
+                          />
+                        </>
+                      )}
+                    </dd>
+                  )}
                 </div>
-              ))}
-            </dl>
-          </details>
+              );
+            })}
+          </dl>
+          {!choice.caughtUp && <p role="status">{m.game_reader_packages_partial({}, o)}</p>}
         </>
       )}
     </div>

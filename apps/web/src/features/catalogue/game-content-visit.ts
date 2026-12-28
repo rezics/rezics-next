@@ -1,27 +1,39 @@
 /** Public statement and target identity on one native page. */
 export type GameSlot = { holder: string; statement: string; cursor?: string };
+export type PackageEvidence = { holder: string; statement: string; revision: number };
 export type GameItemAddress = GameSlot & {
   group: 'edition' | 'bundle' | 'addon' | 'release' | 'arc' | 'package';
   included?: GameSlot;
   compare?: GameSlot;
+  evidence?: PackageEvidence;
 };
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
-const slot = '(' + uuid + ')-(' + uuid + ')(?:~([^?]+))?';
+const slot = '(' + uuid + ')-(' + uuid + ')(?:~([^?&]+))?';
 const item = new RegExp(
-  '^#game-item-(edition|bundle|addon|release|arc|package)-' + slot + '(?:[?](?:included|compare)=' + slot + ')?$',
+  '^#game-item-(edition|bundle|addon|release|arc|package)-' +
+    slot +
+    '(?:[?](?:included|compare)=' +
+    slot +
+    ')?(?:[?&]evidence=(' +
+    uuid +
+    ')-(' +
+    uuid +
+    ')-([1-9][0-9]{0,15}))?$',
 );
 
 function point({ holder, statement, cursor }: GameSlot) {
   return holder + '-' + statement + (cursor ? '~' + encodeURIComponent(cursor) : '');
 }
 export function gameItemFragment(address: GameItemAddress) {
+  const { evidence } = address;
   return (
     '#game-item-' +
     address.group +
     '-' +
     point(address) +
     (address.included ? '?included=' + point(address.included) : '') +
-    (address.compare ? '?compare=' + point(address.compare) : '')
+    (address.compare ? '?compare=' + point(address.compare) : '') +
+    (evidence ? (address.compare ? '&' : '?') + 'evidence=' + point(evidence) + '-' + evidence.revision : '')
   );
 }
 function parseSlot(match: RegExpExecArray, index: number): GameSlot | undefined {
@@ -44,7 +56,22 @@ export function gameItemReturn(fragment: string): GameItemAddress | undefined {
     const included = group === 'edition' || group === 'bundle' ? parseSlot(match, 5) : undefined;
     const compare = group === 'package' ? parseSlot(match, 5) : undefined;
     if (compare?.holder === base.holder) return;
-    const address = { group, ...base, ...(included ? { included } : {}), ...(compare ? { compare } : {}) };
+    const evidence =
+      match[8] && match[9] ? { holder: match[8], statement: match[9], revision: Number(match[10]) } : undefined;
+    if (
+      evidence &&
+      (group !== 'package' ||
+        !Number.isSafeInteger(evidence.revision) ||
+        (evidence.holder !== base.holder && evidence.holder !== compare?.holder))
+    )
+      return;
+    const address = {
+      group,
+      ...base,
+      ...(evidence ? { evidence } : {}),
+      ...(included ? { included } : {}),
+      ...(compare ? { compare } : {}),
+    };
     if (gameItemFragment(address) === fragment) return address;
   } catch {
     return;

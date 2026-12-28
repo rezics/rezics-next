@@ -38,8 +38,8 @@ export function gameReturnAt(href: string | undefined) {
 }
 
 /** Focus only the reread slot, after its disclosure and page are mounted. */
-export function useGameReturnFocus(returning: boolean) {
-  const ref = useRef<HTMLAnchorElement>(null);
+export function useGameReturnFocus<T extends HTMLElement = HTMLAnchorElement>(returning: boolean) {
+  const ref = useRef<T>(null);
   useEffect(() => {
     const anchor = ref.current;
     if (!returning || !anchor) return;
