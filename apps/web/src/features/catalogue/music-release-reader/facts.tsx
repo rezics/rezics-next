@@ -11,7 +11,7 @@ import { fieldLabel, type PageLink } from '../../pages/shared';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { EditionCopies } from './copies';
 import { EditionValue } from './edition-value';
-import { useWorkPublicationStatements } from '../../pages/work-publication';
+import { useWorkPublicationStatements } from '../../pages/overview-context';
 import { MusicFact, MusicQualifierLabel, MusicEvidenceValue } from '../music-overview';
 import { CandidateValue } from '../../pages/data';
 import { subjectHref } from '../../../subject/subject-href';

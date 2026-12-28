@@ -2,8 +2,7 @@ import { useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 
 import { useSubjectCommunityReading } from '../pages/subject-community-lifetime';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { OverviewSection } from '../pages/overview-section';
-import { OverviewContext } from '../pages/overview-context';
-import { useWorkPublicationStatements } from '../pages/work-publication';
+import { OverviewContext, useWorkPublicationStatements } from '../pages/overview-context';
 import { ReadingOverviewContext } from '../pages/reading-overview';
 import { FactRows, FactRow, FactValue } from '../pages/fact-rows';
 import { SubjectListPreview } from '../pages/subject-list-preview';

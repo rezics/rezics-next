@@ -69,7 +69,7 @@ import { CAST_PROPERTIES } from '../../subject/cast';
 import { relationPreviewCount } from '../pages/subject-relations-preview';
 import { defaultReader } from '../../subject/reader';
 import { workQuantity } from '../pages/work-quantity';
-import { useWorkPublicationStatements } from '../pages/work-publication';
+import { useWorkPublicationStatements } from '../pages/overview-context';
 import { ScreenFactRows } from './screen-overview-presentation';
 
 const castPreviewLimit = 6;
