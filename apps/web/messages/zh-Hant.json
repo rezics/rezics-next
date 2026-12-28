@@ -1871,6 +1871,8 @@
   "book_reader_offline_downloads": "已下載章節",
   "book_reader_offline_empty": "此裝置上沒有已下載的章節。",
   "book_reader_offline_list_failed": "無法載入已下載的章節。",
+  "book_reader_offline_reconnect": "請重新連上網路，再嘗試開啟本章。",
+  "book_reader_offline_retry_failed": "無法在線上重新開啟本章。請重試。",
   "book_reader_offline_missing": "此章節尚未下載到這部裝置。",
   "book_reader_offline_remove": "移除下載",
   "book_reader_offline_remove_android": "此裝置上使用此網站的所有讀者都將失去這一章，儲存在此副本中的所有閱讀位置也會被刪除。線上進度不受影響。",

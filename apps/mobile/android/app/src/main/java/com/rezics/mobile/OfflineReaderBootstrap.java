@@ -34,7 +34,7 @@ final class OfflineReaderBootstrap {
     private final String assetBaseUrl;
     private final Map<String, String> documentHeaders;
     private final Set<String> packagedAssets;
-    private boolean serving;
+    private String servingUrl;
     private boolean retired;
 
     private OfflineReaderBootstrap(Context context, String origin, Set<String> packagedAssets) {
@@ -71,13 +71,13 @@ final class OfflineReaderBootstrap {
         String url = request.getUrl().toString();
         boolean get = "GET".equals(request.getMethod());
         if (request.isForMainFrame()) {
-            serving = false;
+            servingUrl = null;
             if (!get || RezicsOfflineBookPlugin.isNetworkValidated(context) || !isRetainedReaderUrl(url)) return null;
             WebResourceResponse document = open(DOCUMENT, "text/html", "UTF-8", documentHeaders);
-            serving = document != null;
+            if (document != null) servingUrl = url;
             return document;
         }
-        if (!serving || !get || !url.startsWith(assetBaseUrl)) return null;
+        if (servingUrl == null || !get || !url.startsWith(assetBaseUrl)) return null;
         String asset = url.substring(assetBaseUrl.length());
         if (!packagedAssets.contains(asset)) return null;
         String extension = MimeTypeMap.getFileExtensionFromUrl(asset);
@@ -107,12 +107,12 @@ final class OfflineReaderBootstrap {
     }
 
     synchronized void retire() {
-        serving = false;
+        servingUrl = null;
         retired = true;
     }
 
-    synchronized boolean isServing() {
-        return serving;
+    synchronized boolean isServing(String document) {
+        return servingUrl != null && servingUrl.equals(document);
     }
 
     private static Map<String, String> assetHeaders() {

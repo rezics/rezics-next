@@ -1871,6 +1871,8 @@
   "book_reader_offline_downloads": "Heruntergeladene Kapitel",
   "book_reader_offline_empty": "Auf diesem Gerät sind keine Kapitel heruntergeladen.",
   "book_reader_offline_list_failed": "Heruntergeladene Kapitel konnten nicht geladen werden.",
+  "book_reader_offline_reconnect": "Stelle die Internetverbindung wieder her und öffne dieses Kapitel erneut.",
+  "book_reader_offline_retry_failed": "Dieses Kapitel konnte online nicht erneut geöffnet werden. Versuche es noch einmal.",
   "book_reader_offline_missing": "Dieses Kapitel wurde auf diesem Gerät nicht heruntergeladen.",
   "book_reader_offline_remove": "Download entfernen",
   "book_reader_offline_remove_android": "Dieses Kapitel wird für alle entfernt, die diese Website auf diesem Gerät nutzen. Alle in dieser Kopie gespeicherten Lesepositionen gehen verloren. Der Online-Fortschritt bleibt erhalten.",

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Download, DownloadCloud, Ellipsis, RefreshCw } from 'lucide-react';
@@ -221,12 +221,49 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
   );
 }
 
-function RetryReading({ locale, reload }: { locale: Locale; reload: () => void }) {
+type ReloadReading = () => void | Promise<'opening' | 'offline' | 'unavailable'>;
+
+function RetryReading({
+  locale,
+  reload,
+  control,
+}: {
+  locale: Locale;
+  reload: ReloadReading;
+  control?: Ref<HTMLButtonElement>;
+}) {
+  const [status, setStatus] = useState<'opening' | 'offline' | 'unavailable'>();
+  const options = { locale };
+  const opening = status === 'opening';
+  function retry() {
+    if (opening) return;
+    const request = reload();
+    if (!request) return;
+    setStatus('opening');
+    void request.then(setStatus, () => setStatus('unavailable'));
+  }
   return (
-    <Button variant="ghost" className="ui-control gap-2" onClick={reload}>
-      <RefreshCw aria-hidden="true" className="size-4 shrink-0" />
-      {m.book_reader_retry({}, { locale })}
-    </Button>
+    <>
+      <Button
+        ref={control}
+        variant={control ? 'outline' : 'ghost'}
+        className={control ? 'ui-control w-fit' : 'ui-control gap-2'}
+        aria-disabled={opening}
+        onClick={retry}
+      >
+        {!control && <RefreshCw aria-hidden="true" className="size-4 shrink-0" />}
+        {m.book_reader_retry({}, options)}
+      </Button>
+      {status && (
+        <p role="status" className="w-full text-sm text-muted-foreground">
+          {opening
+            ? m.book_reader_loading({}, options)
+            : status === 'offline'
+              ? m.book_reader_offline_reconnect({}, options)
+              : m.book_reader_offline_retry_failed({}, options)}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -237,7 +274,7 @@ export function OfflineBookVisitView({
 }: {
   visit: OfflineVisit;
   locale: Locale;
-  reload: () => void;
+  reload: ReloadReading;
 }) {
   const [menu, setMenu] = useState<OfflineVisit>();
   const actions = menu === visit;
@@ -276,9 +313,7 @@ export function OfflineBookVisitView({
       <section className="mx-auto grid max-w-3xl gap-4 py-8">
         <h1 className="font-work-title text-2xl font-semibold">{m.book_reader_title({}, options)}</h1>
         <p role="status">{m.book_reader_offline_missing({}, options)}</p>
-        <Button ref={retry} variant="outline" className="ui-control w-fit" onClick={reload}>
-          {m.book_reader_retry({}, options)}
-        </Button>
+        <RetryReading control={retry} locale={locale} reload={reload} />
       </section>
     );
   const { book, bridge } = visit;

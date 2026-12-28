@@ -1871,6 +1871,8 @@
   "book_reader_offline_downloads": "Chapitres téléchargés",
   "book_reader_offline_empty": "Aucun chapitre téléchargé sur cet appareil.",
   "book_reader_offline_list_failed": "Impossible de charger les chapitres téléchargés.",
+  "book_reader_offline_reconnect": "Reconnectez-vous à Internet, puis réessayez d’ouvrir ce chapitre.",
+  "book_reader_offline_retry_failed": "Impossible de rouvrir ce chapitre en ligne. Réessayez.",
   "book_reader_offline_missing": "Ce chapitre n’a pas été téléchargé sur cet appareil.",
   "book_reader_offline_remove": "Supprimer le téléchargement",
   "book_reader_offline_remove_android": "Ce chapitre sera supprimé pour tous les lecteurs de ce site sur cet appareil, ainsi que toutes les positions enregistrées dans cette copie. La progression en ligne sera conservée.",
