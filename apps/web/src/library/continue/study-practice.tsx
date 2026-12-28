@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { passageId, type StudyCard } from './study-deck';
 
 export type Practice = {
+  resumed?: boolean;
   remaining: string[];
   revisit: string[];
   total: number;
@@ -47,29 +49,33 @@ export function PracticeHeading({
   busy,
   move,
   choose,
-}: Controls & { practice: Practice; choose: () => void }) {
+  pause,
+}: Controls & { pause: ReactNode; practice: Practice; choose: () => void }) {
   const { total, remaining, revisit } = practice;
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center justify-between gap-x-2">
         <span role="status" className="font-semibold tabular-nums">
-          {practice.selection
+          {practice.selection || practice.resumed
             ? selectionProgress(practice)
             : remaining.length
               ? m.study_practice_position({ index: total - remaining.length + 1, total })
               : m.study_practice_end()}
         </span>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => move()}>
-          {m.study_practice_exit()}
-        </Button>
+        {!pause && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => move()}>
+            {m.study_practice_exit()}
+          </Button>
+        )}
       </div>
-      {practice.selection && !remaining.length && !revisit.length ? (
+      {pause}
+      {(practice.selection || practice.resumed) && !remaining.length && !revisit.length ? (
         <p className="font-medium">{m.study_practice_end()}</p>
       ) : (
         <p className="text-muted-foreground">
           {practice.selection?.kind === 'due'
             ? m.study_set_graded()
-            : practice.selection
+            : practice.selection || practice.resumed
               ? m.study_set_ungraded()
               : m.study_practice_scope()}
         </p>
@@ -83,7 +89,7 @@ export function PracticeHeading({
         <Button
           className="mt-2 h-auto min-h-9 max-w-full py-1 whitespace-normal"
           disabled={busy}
-          onClick={() => move(round(revisit, practice.selection))}
+          onClick={() => move({ ...round(revisit, practice.selection), ...(practice.resumed && { resumed: true }) })}
         >
           {m.study_practice_repeat({ count: revisit.length })}
         </Button>

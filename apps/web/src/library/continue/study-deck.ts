@@ -48,17 +48,40 @@ const decision = v.strictObject({
   grade: v.picklist(grades),
 });
 export type Decision = v.InferOutput<typeof decision>;
+export const pauseDays = 7;
+const pauseSize = v.pipe(count, v.maxValue(cardLimit));
+const queue = v.pipe(v.array(v.string()), v.maxLength(cardLimit));
+const paused = v.strictObject({
+  remaining: queue,
+  revisit: queue,
+  total: v.pipe(pauseSize, v.minValue(1)),
+  removed: pauseSize,
+  expires: v.pipe(count, v.maxValue(8_640_000_000_000_000)),
+});
+export type Paused = v.InferOutput<typeof paused>;
+
 const deck = v.pipe(
   v.strictObject({
     version: v.nullable(v.pipe(v.string(), v.uuid())),
     cards: studyCards,
+    paused: v.exactOptional(paused),
     sets: v.exactOptional(v.pipe(v.array(studySet), v.maxLength(setLimit))),
     // Absent until this reader opts in. An empty array means recording is on.
     log: v.exactOptional(v.pipe(v.array(decision), v.maxLength(logLimit))),
   }),
-  v.check(({ cards, log, sets = [] }) => {
+  v.check(({ cards, log, sets = [], paused }) => {
     if (new Set(sets.map((set) => setNameKey(set.name))).size !== sets.length) return false;
     const keys = new Set(cards.map(({ target }) => passageId(target)));
+    if (paused) {
+      const pending = [...paused.remaining, ...paused.revisit];
+      if (
+        pending.length + paused.removed > paused.total ||
+        (!pending.length && !paused.removed) ||
+        new Set(pending).size !== pending.length ||
+        !pending.every((key) => keys.has(key))
+      )
+        return false;
+    }
     return (
       (!log || log.every(({ key }) => keys.has(key))) &&
       sets.every(
@@ -72,6 +95,14 @@ const deck = v.pipe(
   }),
 );
 export type Deck = v.InferOutput<typeof deck>;
+
+export function withoutPause({ paused: _paused, ...deck }: Deck): Deck {
+  return deck;
+}
+
+function unexpired(deck: Deck) {
+  return deck.paused && deck.paused.expires <= Date.now() ? withoutPause(deck) : deck;
+}
 
 export function newCard(target: PassageKey, prompt: string): StudyCard {
   return { target, prompt, due: Date.now(), days: 0, reviews: 0, misses: 0 };
@@ -129,7 +160,7 @@ export async function studyDeck(reader: string, signal: AbortSignal, change?: De
     try {
       if (signal.aborted) return unavailable;
       return await new Promise<Result>((resolve) => {
-        const tx = database.transaction('decks', change ? 'readwrite' : 'readonly');
+        const tx = database.transaction('decks', 'readwrite');
         const store = tx.objectStore('decks');
         const request = store.get(reader);
         const abort = () => {
@@ -151,14 +182,17 @@ export async function studyDeck(reader: string, signal: AbortSignal, change?: De
           const saved = v.safeParse(deck, request.result === undefined ? { version: null, cards: [] } : request.result);
           if (!saved.success) return;
           if (!change) {
-            result = { state: 'ready', deck: saved.output };
+            // Expiry removes only the checkpoint. A later stale write cannot restore it.
+            const current = unexpired(saved.output);
+            if (current !== saved.output) store.put(current, reader);
+            result = { state: 'ready', deck: current };
             return;
           }
           if (change.version !== saved.output.version) {
             result = { state: 'conflict' };
             return;
           }
-          const next = v.safeParse(deck, { ...change, version: crypto.randomUUID() });
+          const next = v.safeParse(deck, { ...unexpired(change), version: crypto.randomUUID() });
           if (!next.success) return;
           store.put(next.output, reader);
           result = { state: 'ready', deck: next.output };
