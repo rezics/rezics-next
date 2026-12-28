@@ -30,10 +30,14 @@ const loadRename: AccountsCapability['loadRename'] = () => import('./accounts');
 export function NativeAccountsProvider({
   profileHref,
   PublishedProfile,
+  AccountStaffLinks,
+  PublishingSettings,
   children,
 }: {
   profileHref: AccountsCapability['profileHref'];
   PublishedProfile: NonNullable<AccountsCapability['PublishedProfile']>;
+  AccountStaffLinks: NonNullable<AccountsCapability['AccountStaffLinks']>;
+  PublishingSettings: NonNullable<AccountsCapability['PublishingSettings']>;
   children: ReactNode;
 }) {
   const client = useContext(QueryClientContext);
@@ -50,12 +54,14 @@ export function NativeAccountsProvider({
       sessionSource: accountSessionSource(client),
       profileHref,
       PublishedProfile,
+      AccountStaffLinks,
+      PublishingSettings,
       readActions,
       readDetail,
       loadRename,
       refreshSession,
     }),
-    [client, session, profileHref, PublishedProfile, refreshSession],
+    [client, session, profileHref, PublishedProfile, AccountStaffLinks, PublishingSettings, refreshSession],
   );
   return <AccountsProvider value={value}>{children}</AccountsProvider>;
 }

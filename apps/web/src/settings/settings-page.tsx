@@ -28,7 +28,7 @@ import {
 } from 'react';
 import { ArrowLeft, ChevronRightIcon, FileClock, Link2 } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { PublishingSettings } from './publishing';
+import { useAccounts } from './managed-account-capabilities';
 import { pairingPrefix } from '../accounts/publishing/pairing';
 import { SettingsViewer } from './settings-viewer';
 import { useSettingsAmbient } from './adapters/ambient-view';
@@ -411,6 +411,7 @@ function SettingsSections({
   PrivacySection?: typeof BoundCollectionPrivacySection;
 }) {
   const { PageHeading } = useSettingsShell();
+  const { PublishingSettings } = useAccounts();
   const drafts = useSettingsNavigationOwner();
   const hydrated = useSettingsHydrated();
   const collectionsAdmission = useSettingsOperationAdmission('account.collections');
@@ -695,7 +696,7 @@ function SettingsSections({
         <PrivacySection />
       </div>
     ),
-    publishing: <PublishingSettings owner={owner} fragment={hash} />,
+    publishing: PublishingSettings && <PublishingSettings owner={owner} fragment={hash} />,
     verification: (
       <section id="verification" aria-label={m.settings_verification_heading()} className="scroll-mt-20" tabIndex={-1}>
         <VerificationSection />

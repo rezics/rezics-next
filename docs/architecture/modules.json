@@ -2974,13 +2974,10 @@
         "apps/web/src/account-verification/deadline.ts",
         "apps/web/src/account-verification/links.ts",
         "apps/web/src/accounts/account-choice.ts",
-        "apps/web/src/accounts/intervention-identity.tsx",
         "apps/web/src/accounts/lifecycle-controls/status.ts",
         "apps/web/src/accounts/publishing/browser.ts",
-        "apps/web/src/accounts/publishing/summary.tsx",
         "apps/web/src/accounts/resource-access/permission-presentation.ts",
         "apps/web/src/accounts/resource-access/session-page.tsx",
-        "apps/web/src/accounts/staff-navigation/links.tsx",
         "apps/web/src/staff/accounts/page.tsx",
         "apps/web/src/accounts/preview/artwork.ts",
         "apps/web/src/accounts/preview/profile-card.tsx",
@@ -3003,7 +3000,8 @@
         "web-performance-verification-contract",
         "web-account-reads",
         "web-localization",
-        "web-search-presentation"
+        "web-search-presentation",
+        "web-settings-session"
       ],
       "capabilities": ["account-pages"],
       "excludes": [
@@ -3019,6 +3017,11 @@
         "apps/web/src/accounts/resource-access/read.ts",
         "apps/web/src/accounts/resource-access/response.ts",
         "apps/web/src/accounts/picker-contract.ts"
+      ],
+      "compositionEntries": [
+        "apps/web/src/accounts/public-profile/reader-presentation/published-profile.tsx",
+        "apps/web/src/accounts/publishing/settings.tsx",
+        "apps/web/src/accounts/staff-navigation/links.tsx"
       ]
     },
     {
@@ -3096,7 +3099,6 @@
         "apps/web/src/settings/ports/profile-editor-view.ts",
         "apps/web/src/settings/ports/ambient.ts",
         "apps/web/src/settings/ports/verification.ts",
-        "apps/web/src/settings/adapters/accounts-browser.tsx",
         "apps/web/src/settings/adapters/ambient.ts",
         "apps/web/src/settings/adapters/ambient-view.tsx",
         "apps/web/src/settings/adapters/verification.ts",
@@ -3121,9 +3123,14 @@
         "apps/web/src/settings/actions.ts",
         "apps/web/src/settings/reading-preferences.ts",
         "apps/web/src/settings/managed-read-deadline.ts",
-        "apps/web/src/settings/verification-evidence.tsx"
+        "apps/web/src/settings/verification-evidence.tsx",
+        "apps/web/src/settings/ports/navigation-draft.ts"
       ],
-      "compositionEntries": ["apps/web/src/inbox/inbox-notice-detail-page.tsx", "apps/web/src/inbox/inbox-page.tsx"],
+      "compositionEntries": [
+        "apps/web/src/inbox/inbox-notice-detail-page.tsx",
+        "apps/web/src/inbox/inbox-page.tsx",
+        "apps/web/src/settings/adapters/accounts-browser.tsx"
+      ],
       "allowedDependencies": [
         "auth-contract",
         "client",

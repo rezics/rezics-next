@@ -13,7 +13,6 @@ import {
   ContentSectionHeader,
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
-import { AccountStaffLinks } from '../accounts/staff-navigation/links';
 import { m } from '../paraglide/messages.js';
 import type { SettingsContentFailureReader } from './ports/content';
 import { useAccounts } from './managed-account-capabilities';
@@ -253,6 +252,7 @@ export function ManagedAccountDetailCard({
   initials,
   mediaFailure,
 }: DetailProps & { reader: ManagedAccountReader | null }) {
+  const { AccountStaffLinks } = useAccounts();
   const state = useSyncExternalStore(
     reader?.subscribe ?? noSubscribe,
     reader?.snapshot ?? unavailable,
@@ -346,7 +346,7 @@ export function ManagedAccountDetailCard({
                     })}
                   </a>
                 ) : null}
-                <AccountStaffLinks accountId={detail.account.id} />
+                {AccountStaffLinks && <AccountStaffLinks accountId={detail.account.id} />}
               </section>
               {detail.operator ? (
                 <section className="min-w-0 space-y-3" aria-label={m.managed_operator_title()}>

@@ -4,9 +4,9 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
-import { AccountReference, InterventionIdentity } from '../accounts/intervention-identity';
-import { requestPublishing } from '../accounts/publishing/browser';
+import { AccountConfirmationDialog } from '../confirmation-dialog';
+import { AccountReference, InterventionIdentity } from '../intervention-identity';
+import { requestPublishing } from './browser';
 import {
   parseReference,
   referenceText,
@@ -14,20 +14,15 @@ import {
   type Invitation,
   type Publisher,
   type Request,
-} from '../accounts/publishing/contract';
-import { pairingPrefix, takePairing } from '../accounts/publishing/pairing';
-import {
-  observeInvitations,
-  publisherName,
-  updateInvitations,
-  type SavedInvitation,
-} from '../accounts/publishing/saved';
-import { GrantScope, ShareInvitation, grantStatus } from '../accounts/publishing/summary';
-import { m } from '../paraglide/messages.js';
-import { useSettingsAmbient } from './adapters/ambient-view';
-import { PublishingEditor } from './publishing-editor';
-import { useSettingsNavigationDraft } from './reading-navigation';
-import { useSettingsLiveness, type SettingsSessionOwner } from './settings-session-owner';
+} from './contract';
+import { pairingPrefix, takePairing } from './pairing';
+import { observeInvitations, publisherName, updateInvitations, type SavedInvitation } from './saved';
+import { GrantScope, ShareInvitation, grantStatus } from './summary';
+import { m } from '../../paraglide/messages.js';
+import { useSettingsAmbient } from '../../settings/adapters/ambient-view';
+import { PublishingEditor } from './editor';
+import { useSettingsNavigationDraft } from '../../settings/ports/navigation-draft';
+import { useSettingsLiveness, type SettingsSessionOwner } from '../../settings/settings-session-owner';
 
 type Command = Extract<Request, { op: 'grant' | 'revoke' }>;
 

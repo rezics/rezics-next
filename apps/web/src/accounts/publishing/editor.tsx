@@ -1,4 +1,4 @@
-import { ResourceIdentifier } from '../resource-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import type { PublishingGrantInput } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -6,13 +6,13 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import type { Destination, GrantReview } from '../accounts/publishing/contract';
-import { destinationId, publishingRecipient, requestPublishing } from '../accounts/publishing/browser';
-import type { Pairing } from '../accounts/publishing/pairing';
-import { GrantScope, RecipientReview } from '../accounts/publishing/summary';
-import { m } from '../paraglide/messages.js';
-import { useSettingsAmbient } from './adapters/ambient-view';
-import { useSettingsLiveness, type SettingsSessionOwner } from './settings-session-owner';
+import type { Destination, GrantReview } from './contract';
+import { destinationId, publishingRecipient, requestPublishing } from './browser';
+import type { Pairing } from './pairing';
+import { GrantScope, RecipientReview } from './summary';
+import { m } from '../../paraglide/messages.js';
+import { useSettingsAmbient } from '../../settings/adapters/ambient-view';
+import { useSettingsLiveness, type SettingsSessionOwner } from '../../settings/settings-session-owner';
 
 const day = 86_400_000;
 function localTime(time: number) {
