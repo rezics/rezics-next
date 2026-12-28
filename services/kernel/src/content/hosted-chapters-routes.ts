@@ -84,10 +84,8 @@ import {
   HostedPartPathSchema,
   HostedCatalogueQuerySchema,
   HostedSelectionSchema,
-  HostedChildrenQuerySchema,
+  hostedPagingSchemas,
   HostedOutlinePageSchema,
-  HostedOutlineQuerySchema,
-  HostedNavigationQuerySchema,
   HostedOwnerInventoryQuerySchema,
   HostedOwnerInventorySchema,
   HostedOwnerInventoryReadSchema,
@@ -96,6 +94,7 @@ import {
 /** Mounted once by the ordinary Content HTTP composition; publication and client generation stay in their owners. */
 export function hostedChapterRoutes(app: ReturnType<typeof createApp>, deps: HostedCommandDependencies) {
   const { headers, responseHeaders } = hostedHeaders();
+  const { HostedOutlineQuerySchema, HostedChildrenQuerySchema, HostedNavigationQuerySchema } = hostedPagingSchemas();
   const { HostedLanguageOccurrenceQuerySchema } = hostedChapterLanguageSchemas();
   const moveDependencies = Object.assign(Object.create(deps) as HostedVersionDraftMoveCommandDependencies, {
     versionAdapter: createHostedVersionDraftMoveNativeAdapter(),

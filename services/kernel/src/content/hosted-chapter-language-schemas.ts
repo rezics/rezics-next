@@ -5,7 +5,7 @@ import {
   HostedChapterTargetSchema,
   HostedIdSchema,
   HostedLanguageKeySchema,
-  HostedLanguagePreferenceQueryFields,
+  hostedPagingSchemas,
   HostedResolutionSchema,
   HostedRevisionSchema,
   HostedSelectionFields,
@@ -19,6 +19,7 @@ export function hostedChapterLanguageSchemas() {
 }
 
 function buildHostedChapterLanguageSchemas() {
+  const { HostedLanguagePreferenceQueryFields } = hostedPagingSchemas();
   const choice = { ...HostedSelectionFields, ...HostedLanguagePreferenceQueryFields };
 
   /** A partial exact tuple cannot accidentally become a preference-based selection. */
