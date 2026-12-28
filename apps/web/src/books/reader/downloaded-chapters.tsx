@@ -12,6 +12,7 @@ import {
   bridgeForNativeHost,
   readDownloadedChapters,
   subscribeOfflineBookChanges,
+  watchDownloadScope,
 } from './download-host';
 import type { DownloadedChapter } from './download-selection';
 
@@ -53,7 +54,7 @@ export function DownloadedBookChapters({
     if (typeof current?.listExactChapters !== 'function') return;
     setBridge(current);
     const stop = subscribeOfflineBookChanges(refresh);
-    const stopScope = current.onScopeChanged?.(() => {
+    const stopScope = watchDownloadScope(current, () => {
       setRemoving(false);
       refresh();
     });

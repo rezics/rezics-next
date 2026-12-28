@@ -16,6 +16,7 @@ import {
   notifyOfflineBookChange,
   readDownloadedChapters,
   subscribeOfflineBookChanges,
+  watchDownloadScope,
   type NativeOfflineBookBridge,
 } from './download-host';
 import { BookReaderSurface } from './book-reader-surface';
@@ -130,7 +131,7 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
     if (!bridge?.downloadExactChapter && !bridge?.storeExactChapter) return;
     const controller = new AbortController();
     lifetime.current = controller.signal;
-    const stopScope = bridge.onScopeChanged?.(() => {
+    const stopScope = watchDownloadScope(bridge, () => {
       controller.abort();
       setSaved(undefined);
       setStatus(undefined);
@@ -238,7 +239,8 @@ export function OfflineBookVisitView({
   locale: Locale;
   reload: () => void;
 }) {
-  const [actions, setActions] = useState(false);
+  const [menu, setMenu] = useState<OfflineVisit>();
+  const actions = menu === visit;
   const session = readerSessionSource(useContext(QueryClientContext));
   const sessionRevision = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
   const observed = session.read();
@@ -263,7 +265,7 @@ export function OfflineBookVisitView({
     const stop = subscribeOfflineBookChanges((change) => {
       if (change.kind === 'removed' && change.href === href) retire();
     });
-    const stopScope = visit.bridge?.onScopeChanged?.(retire);
+    const stopScope = visit.bridge && watchDownloadScope(visit.bridge, retire);
     return () => {
       stop();
       stopScope?.();
@@ -296,7 +298,7 @@ export function OfflineBookVisitView({
             aria-label={m.library_copy_more_actions({}, options)}
             aria-expanded={actions}
             disabled={removing}
-            onClick={() => setActions(!actions)}
+            onClick={() => setMenu(actions ? undefined : visit)}
           >
             <Ellipsis aria-hidden="true" />
           </Button>
@@ -310,7 +312,9 @@ export function OfflineBookVisitView({
                 chapter={book.download}
                 locale={locale}
                 onBusy={setRemoving}
-                onFocusAfterRemoval={() => { focusRetry.current = true; }}
+                onFocusAfterRemoval={() => {
+                  focusRetry.current = true;
+                }}
               >
                 <RetryReading locale={locale} reload={reload} />
               </DownloadActions>
