@@ -13,7 +13,8 @@ with your own data. For the original forty decisions and their alternatives, use
 [Readers](#readers-and-clubs) · [Writers](#writers-and-editors) · [Publishing](#independent-publishing) ·
 [Study](#study-and-evidence) · [Operations](#organizations-and-integrations) ·
 [Communities](#communities-and-events) · [Media](#media-and-games) ·
-[Everyday use](#everyday-records) · [Access limits](#where-to-stop) · [Discovery](#discovery)
+[Everyday use](#everyday-records) · [Transfers](#transfer-and-recovery) ·
+[Access limits](#where-to-stop) · [Discovery](#discovery)
 
 ## How to read a case
 
@@ -40,11 +41,11 @@ proposed comparisons. No one has agreed to buy or run them.
 
 | First participant | Why they might return or pay | Smallest useful comparison |
 | --- | --- | --- |
-| Host of a multilingual reading club | The group keeps the agreed stops through edition and schedule changes. [Bookclubs](https://bookclubs.com/bookclubber) offers a group plan. | Use the [club sheet](../examples/opportunities/club.research-table.json) for a split chapter. Move the next meeting. Count who reaches the right scene without asking, compared with the current chat pin. |
-| Moderator of a fan reading circle | Friends remember who recommended a work and why. [Fandom Shelf](https://fandomshelf.com/about) already offers friends and clubs. A reader may value a private record even if the group stays in chat. | With consent, exchange one recommendation. Give the second round to a different host. Compare successful returns and unwanted exposure against the original chat. Stop on any disclosure. |
-| Author revising with early readers | Avoiding an edit against the wrong paragraph has value every round. [BetaBooks](https://betabooks.co/pricing) competes for the broader job. | Give two readers different versions. Move one passage and return a late suggestion. Check whether [beta notes](../examples/opportunities/beta-notes.research-table.json) catch it sooner than the author's sheet. |
-| Chair choosing conference talks | A committee pays in meeting time when averages conceal disagreements. [Sessionize](https://sessionize.com/pricing/) can be free for community events. | Use coded proposals in Rank. Compare time to find two known disagreements with the current review meeting. Look for a skipped vote. Keep official scoring and conflicts outside Rank. |
-| Writing centre helping students disclose AI use | A tutor needs to recover the exact answer a student used, often after the conversation branched. [McMaster](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook) offers a free log. | Try [AI use](../examples/opportunities/ai-use.research-table.json) across two assignments. Compare time and copied mistakes against that log. Stop if a sibling reply leaks or the course form already works. |
+| [Host of a multilingual reading club](research/opportunities/reading.md#host-a-bilingual-readalong) | The group keeps the agreed stops through edition and schedule changes. [Bookclubs](https://bookclubs.com/bookclubber) offers one upcoming meeting free and charges for a full calendar. | Use the [club sheet](../examples/opportunities/club.research-table.json) to cover a split chapter across two dates. Move the next meeting. Count who reaches the right scene without asking, compared with the current chat pin. |
+| [Moderator of a fan reading circle](research/opportunities/reading.md#pass-a-recommendation-around-a-small-circle) | Friends remember who recommended a work and why. [Fandom Shelf](https://fandomshelf.com/about) already offers friends and clubs. A reader may value a private record even if the group stays in chat. | With consent, exchange one recommendation. Give the second round to a different host. Compare successful returns and unwanted exposure against the original chat. Stop on any disclosure. |
+| [Author revising with early readers](research/opportunities/creation.md#reconcile-feedback-from-several-beta-readers) | Avoiding an edit against the wrong paragraph has value every round. [BetaBooks](https://betabooks.co/pricing) supports three readers on one book free. | Give two readers different versions. Move one passage and return a late suggestion. Check whether [beta notes](../examples/opportunities/beta-notes.research-table.json) catch it sooner than the free plan or the author's sheet. |
+| [Chair choosing conference talks](research/opportunities/communities.md#find-the-talks-that-split-a-panel) | A committee pays in meeting time when averages conceal disagreements. [Sessionize](https://sessionize.com/pricing/) can be free for community events. | Use coded proposals in Rank. Compare time to find two known disagreements against a median shortlist. Look for a skipped vote. Keep official scoring and conflicts outside Rank. |
+| [Writing centre helping students disclose AI use](research/opportunities/learning.md#document-ai-use-in-an-assignment) | A tutor needs to recover the exact answer a student used, often after the conversation branched. [McMaster](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook) offers a free log. | Try [AI use](../examples/opportunities/ai-use.research-table.json) across two assignments. Compare time and copied mistakes against that log. Stop if a sibling reply leaks or the course form already works. |
 
 A template or a summary alone is easy to reproduce with an assistant. Check whether the next
 person can recover the exact edition, occurrence, audience or earlier decision after a change.
@@ -59,11 +60,11 @@ actual payment is observed.
 | Fan reading circle | [Keep a private fic log](research/opportunities/reading.md#remember-the-fic-behind-an-old-recommendation), [pass one recommendation to the group](research/opportunities/reading.md#pass-a-recommendation-around-a-small-circle) and [return to the original author](research/opportunities/reading.md#return-thanks-to-the-author-after-a-discussion) with your own thanks. Keep personal scores out of the conversation. |
 | Organizer considering a cross-site service | Check [what happens when a writer objects](research/opportunities/reading.md#protect-a-writer-who-withdraws-from-recommendations) and [which readings a year can count](research/opportunities/reading.md#count-a-year-of-reading-across-sites). A link, a save and a finish mean different things. |
 | Bilingual club | [Match two editions](research/opportunities/reading.md#host-a-bilingual-readalong) before planning a Realm meeting. On a scheduled List, [save a private question](research/opportunities/reading.md#prepare-a-question-without-sharing-progress). In Loans, [recover the right copies before meeting](research/opportunities/reading.md#get-loan-copies-back-for-the-next-meeting). |
-| Reading guide editor | In Lists, [revisit one anthology twice](research/opportunities/reading.md#publish-an-order-that-revisits-the-same-book). With cited episode coverage, [continue an adaptation in the right novel](research/opportunities/reading.md#pick-up-a-novel-after-the-anime). |
+| Reading guide editor | In Lists, [revisit one anthology twice](research/opportunities/reading.md#publish-an-order-that-revisits-the-same-book). With cited episode coverage, [continue in the right manga volume](research/opportunities/reading.md#pick-up-a-manga-after-the-anime). |
 | Returning fiction reader | Set the last chapter for a [character refresher](research/opportunities/reading.md#recall-a-character-without-reading-ahead). Ask for a [romance verdict](research/opportunities/reading.md#choose-a-romance-without-opening-the-ending) only if even a yes or no is acceptable. |
 | Serial subscriber | [Catch up after a hiatus](research/opportunities/reading.md#follow-a-serial-through-a-hiatus) from the saved edition or [return to a writer's announcements](research/opportunities/reading.md#track-announcements-from-selected-writers) in Author updates. |
 | Collector or language tutor | [Check a second physical copy](research/opportunities/reading.md#distinguish-a-duplicate-from-a-second-copy) by identifier or [pair passages across translations](research/opportunities/reading.md#read-two-translations-in-parallel) when page numbers differ. |
-| Reviewer | In Library, [explain missing yearly totals](research/opportunities/reading.md#explain-missing-books-in-a-yearly-recap) and [review a rating's audience](research/opportunities/reading.md#keep-a-private-score-separate-from-a-review). For advance copies, [track deadlines from a permitted spreadsheet](research/opportunities/reading.md#track-advance-review-commitments). |
+| Reviewer | In Library, [explain missing yearly totals](research/opportunities/reading.md#explain-missing-books-in-a-yearly-recap) and [keep scores out of group averages](research/opportunities/reading.md#keep-a-private-score-separate-from-a-review). For advance copies, [track deadlines from a permitted spreadsheet](research/opportunities/reading.md#track-advance-review-commitments). |
 
 ## Writers and editors
 
@@ -84,7 +85,7 @@ actual payment is observed.
 | Picture researcher | [Keep free images distinct from unanswered quotes](research/opportunities/publishing.md#separate-a-free-picture-from-an-unanswered-quote). A zero counts. An unknown stays blank. |
 | Accessibility editor or novelist | [Reconcile corrected image descriptions](research/opportunities/publishing.md#deliver-corrected-image-descriptions-in-a-press-template) before preparing a Word file by hand. In Studio, [keep the intended reading with a Japanese name](research/opportunities/publishing.md#keep-a-japanese-name-and-its-intended-reading-together). |
 | Producer or designer | Use short local clips to [compare a narrator's retake](research/opportunities/publishing.md#check-a-narrators-retake-against-the-original-line) or a tiled preview to [spot the seam in patterned endpapers](research/opportunities/publishing.md#find-the-hairline-gap-in-patterned-endpapers). |
-| Print or digital production contractor | From a local inventory, [flag oversized stickers](research/opportunities/publishing.md#catch-oversized-stickers-before-handing-over-a-set) or [find the approved crop again](research/opportunities/publishing.md#recover-the-approved-crop-after-a-drive-move) after moving a project. |
+| Print or digital production contractor | From a local inventory, [flag oversized stickers](research/opportunities/publishing.md#catch-oversized-stickers-before-handing-over-a-set) or [find the approved TIFF again](research/opportunities/publishing.md#recover-the-approved-tiff-after-a-drive-move) after moving a project. |
 | Press coordinator | In Notes, [revisit promises of publication copies](research/opportunities/publishing.md#remember-which-museum-still-needs-a-publication-copy) as print and online editions appear. |
 
 ## Study and evidence
@@ -130,7 +131,7 @@ and [Overlay](products/applications/overlay.md) have separate device requirement
 | --- | --- |
 | Viewing club or localization editor | [Put a special between episodes](research/opportunities/media.md#put-the-special-between-two-episodes) in Lists. Use the catalogue to [trace a franchise across formats](research/opportunities/media.md#trace-a-franchise-across-formats) or [identify the right dub actor](research/opportunities/media.md#check-a-dub-credit). |
 | Listening club or teacher | [Share recording order without files](research/opportunities/media.md#share-a-playlist-without-audio) or [mark the same phrase in two performances](research/opportunities/media.md#teach-two-interpretations-of-a-passage). Listeners supply audio. |
-| Music collector or archivist | [Compare duplicate records](research/opportunities/media.md#decide-which-duplicate-record-to-keep) with notes while separate grades remain a gap. Check [one night's guest musician](research/opportunities/media.md#credit-a-guest-musician-for-one-night) on the actual event. |
+| Music collector or archivist | [Compare duplicate records](research/opportunities/media.md#decide-which-duplicate-record-to-keep) with a private sheet while native grades remain a gap. Check [one night's guest musician](research/opportunities/media.md#credit-a-guest-musician-for-one-night) on the actual event. |
 | Game support or walkthrough author | [Trace an add-on to the right edition](research/opportunities/media.md#check-what-the-deluxe-edition-includes). In Compare, [distinguish one matching ending from all endings](research/opportunities/media.md#check-one-ending-against-every-ending) and [reveal just the next choice](research/opportunities/media.md#show-only-the-next-choice). |
 | Translation tester or returning player | Use Launcher to [recognize a backup's original setup](research/opportunities/media.md#recover-the-save-from-a-translation-test) or [open the map pinned to this installation](research/opportunities/media.md#open-the-map-for-this-installation). |
 | Modded game host | [Compare two offline mod lists](research/opportunities/media.md#match-mod-files-before-game-night), [find a disabled Fabric requirement](research/opportunities/media.md#find-the-disabled-fabric-dependency), [switch profiles for another group](research/opportunities/media.md#switch-between-two-groups-of-players) or [copy a world to another computer](research/opportunities/media.md#move-one-minecraft-world-without-replacing-the-source). |
@@ -148,6 +149,15 @@ and [Overlay](products/applications/overlay.md) have separate device requirement
 | Reader or technical editor | In Scripts, [estimate the time for one article](research/opportunities/everyday.md#estimate-whether-an-article-fits-a-break). In Local Editor, [have an assistant revise a manuscript copy](research/opportunities/everyday.md#ask-an-assistant-to-revise-a-copy-of-one-manuscript) in a limited session. |
 | Cataloguer or bookseller | [Propose a correction for a printing](research/opportunities/everyday.md#correct-the-printing-behind-a-reading-list) or [let a visitor save the exact edition](research/opportunities/everyday.md#let-a-visitor-save-the-exact-edition-from-another-site) from another site. |
 | Model report editor | With access, [compare conditions behind two reports](research/opportunities/everyday.md#compare-two-model-reports-before-repeating-a-headline) and [review releases against several requirements](research/opportunities/everyday.md#shortlist-a-model-release-against-several-requirements). Public access is undecided. |
+
+## Transfer and recovery
+
+| Who comes back | Where to start and what survives |
+| --- | --- |
+| Moving reader or film club member | With eligible access, [check a Goodreads finish](research/opportunities/transfers.md#rescue-the-right-reading-date-from-a-goodreads-export) in Library or [preserve separate screenings](research/opportunities/transfers.md#preserve-two-screenings-of-the-same-film) from a Letterboxd diary. Keep the original for reviews. |
+| Anime fan or player | In episode progress, [pair an ambiguous Bangumi episode](research/opportunities/transfers.md#resume-a-season-when-two-episode-lists-disagree) by hand. In Footprints, [keep console hours separate from a platform total](research/opportunities/transfers.md#keep-console-hours-separate-from-a-platform-total). |
+| Traveller or writer | In Notes, [place a flomo note on the correct day](research/opportunities/transfers.md#bring-dated-flomo-entries-into-a-travel-diary) with a known offset or [preserve links in a Notion writing folder](research/opportunities/transfers.md#preserve-links-in-a-notion-writing-folder) by keeping the original paths. |
+| Returning learner | In Continue, [move a Study deck between browsers](research/opportunities/transfers.md#change-browsers-without-merging-two-study-histories) on the same account. Review changed schedules before replacing a card. |
 
 ## Where to stop
 
@@ -197,7 +207,8 @@ The same job on another site often adds evidence to the first case.
    In `docs/research/opportunities/` use one plain third-level heading per job. Begin its
    first paragraph with `**Direct.**`, `**Combine.**`, `**Gap.**` or `**Gated.**`.
    Include a dated public reference, owner link, return trial and counterexample.
-   Link it here. [Rebuild the local table](../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)
+   Link it here. Link a priority trial from the first column of [What to try first](#what-to-try-first).
+   [Rebuild the local table](../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)
    from the articles. Keep unpublished observations in a separate [trial record](../examples/opportunities/trial.research-table.json).
 
 **Next evidence worth seeking.** Can a second host run a bilingual session from the two

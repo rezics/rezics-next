@@ -122,10 +122,15 @@ and saved rules.
 
 Use a public guide for an order anyone can follow. For meetings in a particular
 group, use its [Realm schedule](../community/realms.md#plan-a-reading-in-a-realm).
-To match stops across printings first, try the [club table](../../../examples/opportunities/README.md#open-a-starter).
+If two editions agree on section names, use the name. If they split a chapter differently,
+[check the contents](../guides/books.md#compare-the-chapters-in-two-editions) and confirm
+the stopping point in both books. You can keep the two places in a private
+[club table](../../../examples/opportunities/README.md#open-a-starter).
 
 1. In **My lists**, start a private list. Add the same book once for each meeting. Put the entries
    in reading order, even if your group plans to revisit an earlier chapter.
+   For one meeting in two editions, use one entry and give both stops together,
+   for example “Blue edition through chapter 4 · Gold edition through chapter 6”.
 2. Choose **Edit** and then **Schedule** beside an entry. Enter a stopping point such as “Chapter 3”
    and a target date. An existing note becomes the optional discussion prompt. Everyone who can read
    the entry can reveal it. Paste a REZICS thread or post link to direct readers to that discussion.
@@ -140,7 +145,9 @@ To match stops across printings first, try the [club table](../../../examples/op
    **Download reading date** saves an all-day calendar copy with a link back to that chapter.
    Check the link for changes. The file does not update itself or confirm attendance.
 
-You can reuse the same guide by changing the dates. Existing links follow the updated entries.
+To move several dates, choose **Edit → Shift dates**. [Review the selected entries](../../library/collections.md#shift-several-deadlines)
+on this page and leave any earlier meeting in place. Apply to the draft, then save.
+Existing links follow the updated entries. Calendar downloads need replacing.
 To start an independent guide, copy selected public entries to a private list. The copy keeps the
 order and repeated books. You supply new dates and prompts. Following a guide leaves personal
 reading progress unchanged.

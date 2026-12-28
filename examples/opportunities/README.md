@@ -19,9 +19,11 @@ property for your own decision. The example files are in English in every locale
 | --- | --- | --- |
 | [Fic log](fic-log.research-table.json) | Give one reading of one version your own title. Use Source or page for a clean work link if appropriate. Note who recommended it in your own words. Set **Reading** and the last chapter you actually finished. | In **Waiting for updates**, move one reading from Caught up to Finished. Use Year only for a known finish. For a reread, add a new row. **Finishes by year** lists readings, including rereads. |
 | [Club](club.research-table.json) | Enter one meeting and edition. Put the neutral book title in Title, a locator in Source or page and your private question in Finding. Use `YYYY-MM-DD` for lexical day order. | Compare two rows for the same date. **Before sharing** finds a missing day, edition or stopping point. Put only the agreed details into a [schedule](../../docs/products/personal/collections.md#plan-a-reading-club). |
-| [AI use](ai-use.research-table.json) | Give one reviewed answer a task title. Identify a [local excerpt](../../docs/products/personal/conversations.md#take-a-text-excerpt) and turn number in Source or page. Record what changed and how you checked it in Finding. | **Review missing details** catches blank fields. **By use** separates considered and discarded answers from revisions. Follow the actual assignment rules. A log cannot prove authorship. |
+| [AI use](ai-use.research-table.json) | Give one reviewed answer a task title. Give the [local excerpt](../../docs/products/personal/conversations.md#take-a-text-excerpt) a unique filename. Record it with the answer number from that file in Source or page. Each excerpt starts at #1. Record what changed and how you checked it in Finding. | **Review missing details** catches blank fields. **By use** separates considered and discarded answers from revisions. Follow the actual assignment rules. A log cannot prove authorship. |
 | [Beta notes](beta-notes.research-table.json) | Use the scene as Title and one paragraph as locator. Record one response in Finding. Use reader codes, an exact version and a decision. | **Compare readers** groups repeated titles. **After editing** finds Recheck rows. Return to the draft before closing a concern. Keep feedback private. |
 | [Terms](terms.research-table.json) | Enter the original name in Title, its first occurrence in Source or page and the reason for the chosen translation in Finding. | Compare repeated names by language. **Before handoff** flags incomplete entries. Check **Exceptions** before replacing a name in another volume. |
+| [Pressings](pressings.research-table.json) | Give each copy of the same pressing the same Title. Identify the edition in Source or page. Enter a distinct copy code, your own disc and sleeve observations and a decision. | In **Side by side**, compare a scratched disc in a clean sleeve with the reverse. Check **Missing observations** before choosing. Recheck the codes on the records yourself. The sheet never edits your Library. |
+| [Illustrations](illustrations.research-table.json) | Use an image code in Title and a private quote reference in Source or page. Enter production and use fees on separate rows. Use one currency, one consistent code per supplier and a count of cents. | Put zero for a waived fee. Leave a pending amount empty. In **Awaiting a price**, follow up on blanks. In [Totals](../../docs/knowledge/research-table.md#reconcile-totals) on **All fees**, summarize cents by supplier. A price settles no rights. |
 | [Discovery trial](trial.research-table.json) | Name one recurring job. Record the public evidence in Source or page, then its date, the obstacle, the exact REZICS action and what would disprove the fit in Finding. | Use **Try existing** before adding a tool. In **Counterexamples**, look for users who chose the previous method on a second visit. Keep private research out of the public index. |
 
 **Before leaving**, save a file or choose a [storage location](../../docs/knowledge/research-table.md#keep-a-working-table).
@@ -59,9 +61,10 @@ bun examples/opportunities/catalogue.ts > .temp/opportunities.research-table.jso
 ```
 
 Open the file like a starter. Choose **By fit** to compare direct visits with handoffs.
-**Missing steps** isolates gaps. Search a finding or the domain of its first public reference.
-Use the source path to
-check the cited evidence and follow the actual product guide. The page number and row
+**First trials** follows the people linked under [What to try first](../../docs/opportunities.md#what-to-try-first).
+**Missing steps** isolates gaps. **Check access** finds the gated cases. Search a finding
+or the domain of its first public reference. Use the source path to check the cited evidence
+and follow the actual product guide. The page number and row
 numbers belong to this snapshot. To keep your own decisions, use a separate trial table.
 
 Each page holds up to 200 jobs in topic and article order. The command reports the total

@@ -76,7 +76,10 @@ if students could locate both without help? Drop it if they need synchronized au
 From a pressing open **Your copies of this edition**. Use a private note for the disc
 and sleeve, then [compare up to four copies](../../library/copies.md#open-and-compare-the-right-copies)
 on one page. Can the collector identify the part worth replacing before the next fair?
-[CLZ Music](https://clz.com/music) listed AUD 29.95 annually for mobile and AUD 59.95 for web.
+[Discogs](https://support.discogs.com/hc/en-us/articles/360014145653-How-To-Add-To-Your-Collection-On-iOS)
+already records the two conditions independently. For a local comparison, try
+[a private sheet](../../../examples/opportunities/pressings.research-table.json)
+with one row per copy. Carry any decision back by hand.
 
 [Separate grades](../../library/copies.md#physical-copy-condition) need explicit
 `physical-v1` admission. In the [bundled catalogue](../../../packages/definitions/release/rezics.json)

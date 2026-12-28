@@ -12,11 +12,12 @@ For recipes and other non-book records start with a known, readable entry.
 
 ### Compare two versions of a family recipe
 
-**Direct.** [Families compiling old recipes](https://www.reddit.com/r/oldrecipes/comments/1xys6m7/question_does_anyone_have_experience_creating_a/)
-may want a printed book eventually. First try a cook who needs to decide which
-version to repeat. In a Global Recipe choose [Cooking checklist → Compare versions](../../catalogue/recipes.md#compare-family-versions).
+**Direct.** [A Japanese cook records original and adapted quantities side by side](https://note.com/famous_hawk336/n/n9eae28dae321).
+To choose a version to repeat, open a Global Recipe and choose
+[Cooking checklist → Compare versions](../../catalogue/recipes.md#compare-family-versions).
 Name both versions, adjust a quantity in its original unit and scale both to the same
-servings. Keep family notes private. Try doubling one version after the first dinner.
+servings. Save JSON before leaving. Reopen it before the next dinner and double the
+serving count for both. Can another cook still explain the difference?
 If preserving handwriting or printing a keepsake matters most, a scan or layout tool
 serves that task better.
 
@@ -32,9 +33,13 @@ Eight dishes and manual file handoff set the limit.
 
 ### Reconcile shopping done by two people
 
-**Direct.** [Shoppers want groceries grouped without losing context](https://www.reddit.com/r/umamirecipes/comments/1isfite).
-Try [comparing shopping files](../../catalogue/recipes.md#compare-two-shopping-files)
-when one person bought an ingredient for two dishes. Review which checks to keep.
+**Direct.** [A couple share an Alexa list for two fixed shopping trips a week](https://hataraku-lens.m-g-n.me/2024/04/25/649/).
+Either can take the other person's turn.
+[AnyList](https://www.anylist.com/features) already offers shared lists.
+For a household with two offline copies, try [comparing shopping files](../../catalogue/recipes.md#compare-two-shopping-files)
+after one person buys an ingredient for two dishes. Start with matching uses in the
+same order. Split combined totals in each file first. Choose individual check changes
+and apply them before changing the ingredients.
 If the pantry item ran out, [add the missing ingredient](../../catalogue/recipes.md#add-omitted-ingredients)
 and save again. Have the second shopper name the dish behind every changed purchase.
 Stop if they need live updates at the store. A saved file cannot prevent concurrent purchases.
@@ -125,8 +130,8 @@ Do not infer support for borrowed ebooks or arbitrary files.
 
 ### Estimate whether an article fits a break
 
-**Direct.** [Greasy Fork](https://greasyfork.org/en) illustrates how readers choose
-small browser changes. In the Scripts extension, [review Reading time](../../products/applications/scripts.md#try-a-reading-time-estimate)
+**Direct.** A [MediaWiki exercise](https://www.mediawiki.org/wiki/ChickTech_High_School_Kickoff_2017/Tasks#Write_a_user_script_to_calculate_the_estimated_reading_time_of_an_article)
+builds a script for the estimate. In the Scripts extension, [review Reading time](../../products/applications/scripts.md#try-a-reading-time-estimate)
 and enable it on the offered Wikipedia host only if appropriate. Compare the estimate
 with a second article containing tables. If setup takes longer than the decision,
 leave this as an extension example. An estimate says nothing about comprehension.

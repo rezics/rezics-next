@@ -27,7 +27,10 @@ puts choices with the most disputed pairs first. The
 include ties against a preference. Check how many files rank both talks. A skipped
 comparison supplies no vote. Exchange up to 16 files manually.
 
-Time a chair finding two planted disagreements against an alphabetical list.
+The [same organizer](https://github.com/pretalx/pretalx/issues/2222#issuecomment-3631023836)
+says a median would have fixed the ranking. Two reviewers who score A and B as 3 and 2,
+then 1 and 0, agree on order. Rank will see no dispute between those talks.
+Time a chair finding two genuine reversals against the existing median shortlist.
 Reject this approach if the chair needs score variance or verified reviewers. [Sessionize](https://sessionize.com/playbook/evaluation-modes-explained)
 already offers comparative review. Its [event pricing](https://sessionize.com/pricing/)
 is free for qualifying free community events and US$499 plus tax per professional event.
@@ -172,8 +175,10 @@ An archive might fund recurring review only if one shared choice is insufficient
 
 ### Shortlist tips for the weekly roundup
 
-**Combine.** A [newsletter editor](https://meta.discourse.org/t/a-curated-weekly-newsletter-for-your-community/76668?tl=en)
-reported two hours for one issue including a separate tip.
+**Combine.** A [newsletter editor](https://meta.discourse.org/t/a-curated-weekly-newsletter-for-your-community/76668/9)
+reported two hours for one issue including a separate tip and
+[30 minutes on a later issue](https://meta.discourse.org/t/a-curated-weekly-newsletter-for-your-community/76668/16).
+Use the faster workflow as the comparison.
 [A LINUX DO reader](https://linux.do/t/topic/1517155) asked for standout replies as
 well as topics and worried that an old thread could resurface in a weekly ranking.
 Replies pointed to [a hand-compiled fourth issue](https://linux.do/t/topic/1514386).
@@ -186,7 +191,7 @@ by its reply, reveals private excerpts or claims complete coverage.
 
 ### Recheck revised release notes
 
-**Direct.** A [FreshRSS reader](https://github.com/FreshRSS/FreshRSS/issues/4552) saw hundreds of
+**Direct.** A [FreshRSS reader](https://github.com/FreshRSS/FreshRSS/issues/4552#issuecomment-1235657528) saw hundreds of
 read items return as unread. Subscribe to maintainers who post release notes directly
 in REZICS. Mark openings read, then revisit [Changed](../../feeds.md#reading-queue)
 before a support shift. Try one edit and one new post. A support lead can check them
@@ -195,7 +200,7 @@ previous text or a shared sign-off.
 
 ### Read specialists without following them
 
-**Direct.** A [Mastodon participant](https://github.com/mastodon/mastodon/issues/6982)
+**Direct.** A [Mastodon participant](https://github.com/mastodon/mastodon/issues/6982#issuecomment-413763324)
 wanted separate lists of science and music experts. In [Author updates](../../products/personal/feeds.md#read-author-updates),
 subscribe by handle, choose a subset and save a place per writer. This leaves follows
 alone. A volunteer editor can try both beats for a week. Count successful returns

@@ -34,7 +34,10 @@ A copied scene will not track subsequent edits.
 **Combine.** The [Chartered Institute of Editing and Proofreading](https://www.ciep.uk/resource/fiction-style-sheets.html)
 describes a fiction style sheet's use across a series.
 [Chinese writing software](https://apps.apple.com/cn/app/id1042545642) also offers planning and naming tools.
-A copy editor can [open the terms sheet](../../../examples/opportunities/terms.research-table.json)
+[German writers](https://community.papyrus.de/t/suchfunktion/10265) describe searching back
+through hundreds of pages. A simple rename can already work with whole-word replacement.
+A copy editor using the private development build of Local Editor can
+[open the terms sheet](../../../examples/opportunities/terms.research-table.json)
 and mark the character's old name in a flashback as an exception.
 [Review matches](../../products/applications/local-editor.md#replace-a-name-across-chapters)
 in each Markdown manuscript before applying changes. Save separately.
@@ -53,7 +56,7 @@ follows from two matching phrases.
 ### Rearrange a local manuscript without losing subscenes
 
 **Direct.** An [Obsidian user writes in separate scenes](https://www.reddit.com/r/ObsidianMD/comments/1sh59al).
-In [Local Editor](../../products/applications/local-editor.md#move-a-section), choose a scene by
+In the private development build of [Local Editor](../../products/applications/local-editor.md#move-a-section), choose a scene by
 heading and source line, then move it with its children within the same parent.
 Review a similarly named section, undo and save. Try a second rearrangement after an
 external edit. An author committed to one file per scene may prefer a folder outliner.
@@ -65,13 +68,16 @@ The command does not reorganize a directory.
 
 **Combine.** A [writer asks how to combine feedback](https://www.reddit.com/r/writing/comments/14ood0w)
 and [another revises between readers](https://www.reddit.com/r/selfpublish/comments/1i6g0na).
-[BetaBooks](https://betabooks.co/pricing) offers plans for managing readers.
+[BetaBooks](https://betabooks.co/pricing) already includes feedback triage and discussion
+for one book and up to three readers free.
 An indie author can send [individual review copies](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter)
 privately through an agreed channel. In the [feedback table](../../../examples/opportunities/beta-notes.research-table.json)
-keep separate rows per scene, version and reader code. Review each returned chapter
-against the saved version before editing. A file fingerprint cannot identify its reviewer.
+keep separate rows per scene, version and reader code. Compare both returns against the
+unchanged saved chapter before saving edits. A return for an older saved version is
+[rejected](../../../apps/web/src/studio/manuscript-review-file.ts). Carry suggestions forward
+manually after checking the new paragraph. A fingerprint cannot identify the reviewer.
 
-Try two readers, two versions and one paragraph that moved. Does the author discover the
+Compare with the free plan on two readers, two versions and one paragraph that moved. Does the author discover the
 old suggestion before applying it and reopen unresolved feedback for the next round?
 If recruiting readers or controlling distribution dominates, this is the wrong product.
 
@@ -88,7 +94,9 @@ typesetting, direct the author to a publishing tool.
 ### Offer a sample before listing a book
 
 **Direct.** [KDP's sample](https://kdp.amazon.com/en_US/help/topic/G200644250)
-illustrates previewing a listed work. A serial writer can [publish just the opening](../../products/creation/publishing.md#publish-the-first-chapters-or-replace-the-table-of-contents)
+illustrates previewing a listed work. On [Kakuyomu](https://kakuyomu.jp/help/entry/faq_works)
+an episode must be public before a reader can see the introduction.
+A serial writer can [publish just the opening](../../products/creation/publishing.md#publish-the-first-chapters-or-replace-the-table-of-contents)
 and send its link while chapter one is private. Test two originals with the same name.
 Ask readers to return after the first chapter goes live. [Full title lookup](../../products/creation/publishing.md#help-readers-find-an-opening-by-title)
 is optional. Turning it off still leaves the public link readable.
@@ -99,8 +107,10 @@ Do not use a public opening for a confidential review.
 **Combine.** [BookBub provides author profiles](https://support.bookbub.com/articles/how-do-i-claim-my-author-profile-/).
 An anthology contributor can follow [a book credit](../../../apps/web/src/accounts/public-profile/README.md#follow-a-book-credit-to-a-profile)
 and feature [a public notebook](../../../apps/web/src/settings/profile.md#recommend-a-public-notebook)
-on the appropriate profile. Ask a reader to distinguish two pen names and open the
-first story, then change the featured order for the next release. A public recommendation
+when the catalogue Person and account have a verified match. Arrange two to four
+published notes as a guide. Ask a reader to distinguish two pen names. Give them the
+latest link and a fixed order. Keep the same label on the replacement order. Does only
+the latest link change what it opens? A public recommendation
 can expose associations. Reject use across identities the author wants kept separate.
 Profile links alone cannot establish authorship or deliver email alerts.
 

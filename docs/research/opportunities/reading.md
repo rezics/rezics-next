@@ -34,8 +34,10 @@ A host can start a discussion in a [protected Realm](../../products/community/re
 Try one consenting writer's work. Use a neutral title, state the version and stopping point
 and give a recommendation in your own words. A member can [save the Post](../../products/personal/saved.md)
 and revisit that discussion. Keep ratings and the reading log out of it. Remove a participant
-in a rehearsal and retry the old link. Access to exported copies cannot be recalled.
-Membership and friendship have different audiences.
+whose only access is through membership and retry the old link. The member's
+[own note survives](../../products/personal/saved.md#find-a-saved-link-or-remove-a-shortcut).
+Leaving cannot recall a copy. Check the audience of the discussion separately from any
+meeting. Membership and friendship reach different people.
 
 Ask a second host to continue the next round without forwarding the first host's spreadsheet.
 [Fandom Shelf](https://fandomshelf.com/about) already advertises private libraries, recommendations
@@ -94,15 +96,22 @@ Unknown coverage makes any claim to have counted the whole year premature.
 ask how to read together. A [WaniKani organizer's guide](https://community.wanikani.com/t/tips-for-running-a-wanikani-book-club/54622)
 shows the work behind a weekly schedule. [Lectura y Conciencia](https://www.lecturayconciencia.com/preguntas-frecuentes/)
 directs readers with a different edition to chapters and sections. That cheap alternative
-may already suffice. A [Douban club](https://www.douban.com/group/topic/269099196/)
+may already suffice. [One club](https://community.wanikani.com/t/%E3%81%82%E3%81%9A%E3%81%BE%E3%82%93%E3%81%8C%E5%A4%A7%E7%8E%8B-book-club-home-thread-%E3%83%BB-ongoing/76854)
+compared three- and four-volume editions. Matching month headings could save them
+from maintaining four page lists. A [Douban club](https://www.douban.com/group/topic/269099196/)
 revises the participation format on its return. A club host is a plausible buyer.
-[Bookclubs](https://bookclubs.com/bookclubber) offers a club-wide plan starting at US$5 a month billed annually.
+[Bookclubs](https://bookclubs.com/bookclubber) lets free clubs schedule one upcoming meeting.
+Its Host plan offers multiple dates at US$60 a year. That price covers scheduling and
+other group features. Demand for edition matching remains open.
 
 [Compare contents](../../products/guides/books.md#compare-the-chapters-in-two-editions)
-and record matching stops in the [club table](../../../examples/opportunities/club.research-table.json).
-Give the meeting one neutral prompt. For a public assignment use a [scheduled list](../../products/personal/collections.md#plan-a-reading-club).
-For a group, use its own [Realm schedule](../../products/community/realms.md#plan-a-reading-in-a-realm).
-Two editions can use different numbers. Repeat with a split chapter and a moved date.
+and check the last scene in each copy. With indexed chapters,
+[keep both placements](../../products/personal/collections.md#add-chapters-from-compare-to-a-list-you-already-use)
+in a private list. If the break falls inside a chapter, record each stop in the
+[club table](../../../examples/opportunities/club.research-table.json).
+For a public assignment [schedule one entry](../../products/personal/collections.md#plan-a-reading-club)
+with both stopping points. For a group, use its own [Realm schedule](../../products/community/realms.md#plan-a-reading-in-a-realm).
+Set two upcoming dates. Try one split chapter and move the second meeting.
 Count readers who reach the same scene without asking which page. Fail if the prompt or
 a public link exposes a private meeting.
 
@@ -139,13 +148,16 @@ A reading order conveys no rights to the underlying book.
 
 ## Choose and resume a story
 
-### Pick up a novel after the anime
+### Pick up a manga after the anime
 
-**Combine.** A [community FAQ](https://www.reddit.com/r/SeireiGensouki/comments/18qjfgr)
+**Combine.** [Viewers asking where to resume a manga](https://www.reddit.com/r/Kaguya_sama/comments/zpzdjb)
+may want skipped chapters first. A [community FAQ](https://www.reddit.com/r/SeireiGensouki/comments/18qjfgr)
 names different continuation points for the novel and manga. [Another reader](https://www.reddit.com/r/mushokutensei/comments/106paoc)
 mistook a web novel for the light novel. Follow [After the anime](../../../apps/web/src/features/catalogue/manga-reader/README.md#after-the-anime)
-where episode coverage is cited, then check the edition and [save the chapter order](../../products/personal/collections.md#pick-up-a-story-in-your-edition).
-An adaptation link alone cannot identify the next paragraph. Trial with an omitted chapter
+on a supported manga series or volume with cited episode coverage. Check the edition,
+then [save the chapter order](../../products/personal/collections.md#pick-up-a-story-in-your-edition).
+A novel needs a separate manual chapter plan. An adaptation link alone cannot identify
+the next paragraph. Try an omitted chapter
 and a translated volume. Keep the guide only if a fan editor can explain the omission.
 
 ### Recall a character without reading ahead
@@ -181,7 +193,9 @@ need the source site or a manual log.
 
 **Direct.** A [reader keeps missing releases](https://www.reddit.com/r/fantasybooks/comments/1sbc7fz).
 Use [Author updates](../../products/personal/feeds.md#read-author-updates) for authors posting
-in REZICS. Revisit the first unmarked chapter or a starred letter instead of rereading the feed.
+in REZICS. Subscribe to up to 16 writers. Return to the first unread original Post.
+A saved place is separate from a read mark. For an actual chapter, check
+[Reading now or Updates](../../products/personal/progress.md#what-can-i-read-now).
 Compare with a newsletter during one publication cycle. No substitute for an external release
 watch if the authors never post here. There is no email delivery promise.
 
@@ -210,6 +224,8 @@ pairs and the reader still needs access to both texts.
 ### Explain missing books in a yearly recap
 
 **Direct.** A [reader wants to count rereads](https://www.reddit.com/r/TheStoryGraph/comments/1w7gu23).
+[Booklog](https://booklog.jp/hon/info/renew-dashboard-2026-07) already counts repeated
+readings in one month while listing the book once. Try that case with an undated finish.
 Open Reading Insights at `/library/insights`, choose the completion year and
 [review missing finish dates](../product-visits/missingfinish.md).
 A [year without a month](../../library/reading-insights.md#mounted-panel-contract)
@@ -221,12 +237,13 @@ The value is correcting the record during the year. A once-a-year image alone is
 ### Keep a private score separate from a review
 
 **Direct.** [Fandom readers explicitly want personal scores](https://www.reddit.com/r/AO3/comments/1sndair).
-For a catalogued edition, use [My ratings](../../products/community/reviews.md#change-a-saved-rating)
-and check the question, scale, Realm and audience. Compare your judgment of the translation
-with the book's overall score. Quoting a score in a review is a separate disclosure
-that later privacy changes cannot retract. Try correcting one answer and rereading the
-review before exporting anything. Do not infer a friends-only audience or create an
-unwanted public listing to obtain a rating control.
+For a catalogued book, use [My questions · Only you](../../products/community/reviews.md#compare-books-on-your-own-question)
+when offered. Rate the translation from 0 to 10 and try the same question on another book.
+These scores stay out of averages and review quotes.
+A **Private** answer to a shared question can still
+[count anonymously](../../products/community/reviews.md#whose-ratings-count) and **Show in review**
+can expose it. Recheck the question, Realm and review before changing an answer.
+Do not assume a friends-only audience or list an unwanted work to get a rating control.
 
 ### Track advance review commitments
 

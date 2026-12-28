@@ -23,7 +23,12 @@ asks for separate prompts, outputs and use in specified cases. [UTM](https://com
 also asks for dates and revisions. For an assignment allowing AI, [choose exchanges](../../products/personal/conversations.md#take-a-text-excerpt),
 inspect the TXT and [open a private table](../../knowledge/research-table.md#keep-a-working-table)
 with the [AI use example](../../../examples/opportunities/ai-use.research-table.json).
-Summarize each use by hand and keep a reference to the reviewed excerpt. Complete the actual course form.
+Give each downloaded `transcript.txt` a distinct local name. Record that name and
+the answer number **inside that file**. Each excerpt starts at #1. Enter the tool
+and date yourself. Use YYYY-MM-DD for date order. Explain the use and complete
+the course form.
+[LogAI](https://www.logai.com.au/pricing) already offers a limited free student plan
+with a declaration. Try this narrower option for work in existing local exports.
 
 Ask a writing centre to compare two submissions against [McMaster's Word or Excel log](https://libguides.mcmaster.ca/acknowledge-gen-ai/logbook).
 Time recovery of the correct prompt after a branch. If copying dominates, try a separate local appendix
@@ -93,6 +98,8 @@ for a handout. CSL-JSON carries sources alone.
 **Direct.** A [professor assigning a novel with unnumbered chapters](https://www.reddit.com/r/Professors/comments/1x0qw5z/assigning_a_novel_how_to_break_into_chunks/)
 couldn't require one edition. [Select three printings](../../products/knowledge/cite.md#cite-two-or-three-editions-together)
 and enter the narrator, last few words and checked page for four meetings.
+That fills the [12 passages](../../products/knowledge/cite.md#add-passages-from-another-project)
+in a list. [Scheduling](reading.md#host-a-bilingual-readalong) is a separate task.
 Ask three readers to find next week's stop. If the last words alone work for everyone,
 skip the extra preparation. A department has a stronger reason to reuse the list when translations differ.
 

@@ -35,9 +35,9 @@ Drop the pitch if conversion takes longer or a private note escapes.
 **Direct.** [A French picture researcher](https://www.malt.fr/profile/carolebealpagnol)
 lists €350 a day for work including sourcing and price negotiations.
 [The Hearst Museum](https://hearstmuseum.berkeley.edu/media-permissions/) distinguishes
-production and use fees. In a [device table](../../knowledge/research-table.md#keep-a-working-table)
-on a trusted browser, enter one row per image and fee type, with a choice for supplier
-and a count in cents. Use one currency. [Group by supplier](../../knowledge/research-table.md#reconcile-totals)
+production and use fees. Open [Illustrations](../../../examples/opportunities/illustrations.research-table.json)
+as a [device table](../../knowledge/research-table.md#keep-a-working-table) in a trusted browser.
+Enter one row per image and fee type, with a supplier code and a count in cents. Use one currency. [Group by supplier](../../knowledge/research-table.md#reconcile-totals)
 and open **Blank**. On the next estimate, change a blank to zero. A press might pay to
 avoid chasing the wrong supplier. Prefer its spreadsheet if it already distinguishes both
 or the job needs currency conversion. Check permission separately.
@@ -46,7 +46,7 @@ or the job needs currency conversion. Check permission separately.
 
 ### Deliver corrected image descriptions in a press template
 
-**Gap.** [UBC Press](https://www.ubcpress.ca/media/2026_UBC-Press-Manuscript-Submission-Guidelines_for-Qualtrics.pdf#page=3)
+**Combine.** [UBC Press](https://www.ubcpress.ca/media/2026_UBC-Press-Manuscript-Submission-Guidelines_for-Qualtrics.pdf#page=3)
 quotes $8–15 per image to write alt text. [University Press of Colorado](https://www.upcolorado.com/upc/manuscript-formatting-guidelines)
 asks for an image name, a tab and a short description per line in a separate Word file.
 [University of Minnesota Press](https://manifold.umn.edu/read/university-of-minnesota-press-manuscript-preparation-guide-and-production-overview/section/c4453704-b257-4d97-a5b7-85528e0c93d9)
@@ -56,12 +56,13 @@ by chapter and figure, keeping the full image name in Title and the description 
 Check the artwork again. Blank corrections retain old text.
 
 [Selected columns](../../knowledge/research-table.md#send-selected-columns) export as CSV.
-Try ten rows with two figures numbered 1 in different chapters. Import those two columns
-as text, copy the cells without headers, paste as plain text in Word and inspect each separator.
-A tabbed TXT export would still need conversion. Check for duplicate image labels, embedded tabs,
-line breaks and blanks before delivery. Keep the [file warnings](../../../apps/web/src/knowledge/table/csv-output.ts).
-Only revisit a direct export if a second handoff requires another conversion or repair.
-The author still judges the wording.
+Try ten rows with two figures numbered 1 in different chapters. Preserve the
+[file warnings](../../../apps/web/src/knowledge/table/csv-output.ts). Import both columns
+as text in a spreadsheet. Check the press's 150-character limit, blanks, tabs, line breaks
+and duplicate labels. Copy the cells without headers to a Word table and
+[convert the table to text with tabs](https://support.microsoft.com/en-us/word/convert-text-to-a-table-or-a-table-to-text).
+Review each paragraph. The author still judges the wording.
+Keep Word for delivery unless another book exposes a repeated conversion error.
 
 ### Keep a Japanese name and its intended reading together
 
@@ -106,15 +107,18 @@ another proof. Check staggered repeats and colour separately.
 own sizes. A studio with command-line help can [index](../../../packages/distribution/LOCAL.md#index-and-refresh)
 only the sticker PNGs and run [two searches](../../../packages/distribution/LOCAL.md#find-local-copies)
 with `--min-fact pixelWidth=371` and `--min-fact pixelHeight=321` separately.
-Try a second batch with one tall file and one wide file. Compare time with the export
-preset. Setup has to save the studio time on the next order. Missing measurements cannot
+Try a second batch with one tall file and one wide file. Compare time with the export preset and
+[ImageMagick identify](https://imagemagick.org/identify/). Setup has to save the studio time on the next order. Missing measurements cannot
 match. Check those files, count, transparency, even dimensions and byte size separately.
 
-### Recover the approved crop after a drive move
+### Recover the approved TIFF after a drive move
 
 **Direct.** [An InDesign user](https://community.adobe.com/questions-671/bulk-relinking-of-photos-897854)
-lost links to hundreds of photos. The Links panel can handle a simple move.
-Try a reprint with two identically named TIFFs in different folders and one altered crop.
+lost links to hundreds of photos. [Package](https://helpx.adobe.com/indesign/desktop/print/preflight/package-files-for-output.html)
+can already collect the document and linked art. Try a mixed restore with two identically
+named TIFFs in different folders, one cropped and saved in an external image editor.
+A [frame crop](https://helpx.adobe.com/indesign/desktop/add-graphics-and-media/manage-frames-and-objects/crop-objects.html)
+in a layout leaves the source file unchanged.
 Before archiving, have the production contractor [pin the approved files](../../../packages/distribution/LOCAL.md#track-project-usage)
 and capture a local project. Register the restored folder afresh, run `sync --full`
 and [find the saved SHA-256](../../../packages/distribution/LOCAL.md#find-local-copies).
