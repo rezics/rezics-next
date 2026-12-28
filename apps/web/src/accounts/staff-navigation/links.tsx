@@ -5,7 +5,7 @@ import { privateReaderFingerprint, samePrivateReader } from '../../moderation/pr
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import type { Selection } from '../erasure-progress/data';
-import { routedId } from '../resource-access/data';
+import { routedId } from '../reference';
 import type { AccountStaffRead } from './actions';
 
 type Read = (selection: Selection, signal: AbortSignal) => Promise<AccountStaffRead>;

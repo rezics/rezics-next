@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { applyRatingChanges, applyRatingSegmentPageEvent, readAggregate } from '../../src/rating/aggregate-effect.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork, type WorkModule } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
+import type { WorkModule } from '../../src/work/registry.ts';
 import {
   beginRatingPopulationJob,
   createRatingSegmentJobEffect,

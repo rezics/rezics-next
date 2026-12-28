@@ -18,7 +18,7 @@ import { withConnection } from '../../src/database/pool.ts';
 import { createContentOperationClient, createContentWork } from '../../src/content/work.ts';
 import { createContentWorkAccess } from '../../src/content/register.ts';
 import type { WorkModule } from '../../src/work/registry.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { CONTENT_WORKFLOWS, contentWorkWorkflowId, type ContentWorkSource } from '../../src/content/work-contract.ts';
 import type { CloudEvent } from '../../src/events/log.ts';

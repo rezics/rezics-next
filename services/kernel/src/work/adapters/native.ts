@@ -85,10 +85,8 @@ const RETAINED_TABLES = [
   ['streams', 'workflow_uuid'],
 ] as const;
 
-/** Native SDK, SQL, clock, authorization, receipt and selected-admission ports. */
-export function createNativeWorkPorts(
-  authorizationFactory?: typeof import('../authorization.ts').createWorkerAuthorization,
-): WorkApplicationPorts {
+/** Native SDK, SQL, clock, receipt and selected-admission ports. */
+export function createNativeWorkPorts(): WorkApplicationPorts {
   let history: HistoryAssociationPort | undefined;
   return {
     sdkEnqueue: {
@@ -284,20 +282,6 @@ export function createNativeWorkPorts(
       },
     },
     route: { routeOf, partitionOf },
-    authorization: {
-      create(deps) {
-        const createWorkerAuthorization =
-          authorizationFactory ??
-          load<typeof import('../authorization.ts')>('../authorization.ts').createWorkerAuthorization;
-        return createWorkerAuthorization({
-          pool: asPool(deps.pool),
-          client: deps.client as never,
-          env: deps.env,
-          clock: deps.clock,
-          ...(deps.receiptKeys === undefined ? {} : { receiptKeys: deps.receiptKeys as never }),
-        });
-      },
-    },
     effects: {
       get identityFxName() {
         return IDENTITY_FX_EFFECT;
@@ -320,7 +304,8 @@ export function createNativeWorkPorts(
     },
     kindConsent: {
       readConfig(env) {
-        const { readAuthConsentConfig } = load<typeof import('../authorization.ts')>('../authorization.ts');
+        const { readAuthConsentConfig } =
+          load<typeof import('../../access/auth-consent.ts')>('../../access/auth-consent.ts');
         return readAuthConsentConfig(env);
       },
       createParticipant(config, deadline) {

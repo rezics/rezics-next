@@ -6,12 +6,12 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type {
-  IdentityChange,
-  IdentityJobRef,
-  IdentityNativeReceipt,
+import {
+  identityEpochWake,
+  type IdentityChange,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
 } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { reconcileFollowCountSourceAt } from './adapters/follow-count-source.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
 import type { LiveLibrarySource } from './identity-epoch-participant.ts';
@@ -99,10 +99,6 @@ const sourceCopy: WorkDimensions = {
   nativePoints: 15,
   statements: 16,
 };
-const wake = (job: IdentityJobRef, partition: number) => ({
-  type: IDENTITY_EPOCH_ADMITTED,
-  data: { jobId: job.jobId, epoch: job.epoch.toString(), partition },
-});
 
 /** Establish the account's current replacement and destination locator before any NEW target write. */
 export async function retainForeignFollowNewAccount(
@@ -190,7 +186,7 @@ export async function retainForeignFollowNewAccount(
           );
           if (saved.rowCount !== 1) throw new Error('NEW follow replacement lost its native account owner');
           recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-          return { value: 'staged', events: [wake(job, accountHome)] };
+          return { value: 'staged', events: [identityEpochWake(job, accountHome)] };
         },
       ),
     (result) => (typeof result.value === 'object' ? accountRead : accountWork),
@@ -219,7 +215,7 @@ export async function retainForeignFollowNewAccount(
       ]);
       if (result.rowCount !== 1) return noEffect(false);
       recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
-      return { value: true, events: [wake(job, source.partition)] };
+      return { value: true, events: [identityEpochWake(job, source.partition)] };
     }),
   );
   return saved?.value ?? false;

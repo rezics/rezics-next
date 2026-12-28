@@ -32,8 +32,8 @@ import {
   animeCandidateSubject,
   animeCandidateZone,
   type AnimeCandidateSubject,
-} from '../../zones/candidates/anime';
-import { animeSeriesStatusLabels } from '../../zones/candidates/anime-discovery';
+} from './zone-candidates/anime';
+import { animeSeriesStatusLabels } from './zone-candidates/anime-discovery';
 import type { ZonePageRequest, ZonePageResponse } from '../../zones/appearance';
 
 const zoneIds = new Set<string>(Object.values(animeCandidateIds));

@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test';
 import { act } from 'react';
 import { ui } from './story-arc-reader-fixture.ts';
-import { arcAddress, arcExample, arcId, characterId } from '../src/features/catalogue/story-arc-reader/examples';
+import {
+  arcAddress,
+  arcExample,
+  arcId,
+  characterId,
+} from '../src/stories/subjects/story-arcs/story-arc-reader-examples';
 import type { ArcAddress, ArcRead, ArcTransport } from '../src/features/catalogue/story-arc-reader/model';
 import { m } from '../src/paraglide/messages.js';
 

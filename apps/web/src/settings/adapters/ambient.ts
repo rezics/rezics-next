@@ -2,7 +2,7 @@ import type { SettingsAmbient, SettingsTimer } from '../ports/ambient';
 
 const MAX_TIMER_DELAY = 2_147_483_647;
 
-function browserTimer(): SettingsTimer {
+export function nativeSettingsTimer(): SettingsTimer {
   return Object.freeze({
     schedule(callback: () => void, delayMs: number) {
       const id = setTimeout(callback, Math.min(Math.max(0, delayMs), MAX_TIMER_DELAY));
@@ -15,7 +15,7 @@ function nativeSettingsAmbient(): SettingsAmbient {
   return Object.freeze({
     now: () => Date.now(),
     id: () => crypto.randomUUID(),
-    timer: browserTimer(),
+    timer: nativeSettingsTimer(),
   });
 }
 

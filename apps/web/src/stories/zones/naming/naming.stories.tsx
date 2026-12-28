@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { staticZoneHomeFake, staticZoneGuideFake } from '../../../zones/static-fakes';
+import { staticZoneHomeFake, staticZoneGuideFake } from '../../../kernel/fixtures/static-zones';
 import { settingsStory } from '../settings/routed-settings';
 
 const meta = {

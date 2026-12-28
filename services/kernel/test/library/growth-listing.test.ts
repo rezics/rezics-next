@@ -5,7 +5,7 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import { libraryWorkModule } from '../../src/library/work-module.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import {
   checkGrowth,
   costOf,

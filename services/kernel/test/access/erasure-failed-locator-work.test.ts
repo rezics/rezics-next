@@ -13,7 +13,7 @@ import { effectWorkflowId, relayEffects } from '../../src/events/effects.ts';
 import type { Envelope } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { runWorkflowRetentionSweep } from '../../src/work/retention.ts';
 import { createWorkflowRetentionSelector } from '../../src/work/retention-selector.ts';
 import { openGrowthDatabase } from '../support/growth.ts';

@@ -237,7 +237,7 @@ test('delayed profile reads cannot cross a source, locale, authority or page lif
 
 test('authorized historical documents follow exact statement, identity, digest, language and current selected-document policy', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server');
-  const { personReaderExample } = await import('../src/features/catalogue/person-reader/examples');
+  const { personReaderExample } = await import('../src/stories/support/person-reader-examples');
   const { read } = fixture();
   const example = personReaderExample();
   const statement = example.read.subject.statements['schema:abstract']![0]!;

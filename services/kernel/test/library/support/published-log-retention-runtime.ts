@@ -1,5 +1,5 @@
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { libraryWorkModule } from '../../../src/library/work-module.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
 import { createProfileEntryFixture, type NativeProfileFixture } from './profile-entry-fixture.ts';

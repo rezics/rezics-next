@@ -31,7 +31,7 @@ import {
   readReceiptKeyRing,
 } from '../command/receipt-key.ts';
 import { randomBytes } from 'node:crypto';
-import { zoneViewerActionResource } from '../zones/viewer-actions.ts';
+import { zoneViewerActionResource } from '../zones/index.ts';
 import { ProblemError } from './problem.ts';
 import { accessActionCatalogue, assertInternalActionDeclarations, createAccess } from '../access/factory.ts';
 import { assertDeclaredResourceTypes } from '../access/resource-roles.ts';

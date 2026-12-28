@@ -7,7 +7,7 @@ test('work services start after launch and stop before shutdown, in reverse orde
     import { DBOS } from '@dbos-inc/dbos-sdk';
     import pg from 'pg';
     import { createWorkClient } from './src/work/client.ts';
-    import { composeWork } from './src/work/registry.ts';
+    import { composeWork } from './src/composition/work.ts';
 
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
     const client = await createWorkClient(process.env.DATABASE_URL, pool);

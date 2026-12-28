@@ -4,10 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { musicReleaseReturnHref } from '../../../features/catalogue/music-release-reader/navigation';
 import { MusicLocationReader } from '../../../features/catalogue/music-location-reader/view';
 import type { MusicLocationTransport } from '../../../features/catalogue/music-location-reader/model';
-import {
-  musicLocationExample,
-  type MusicLocationExample,
-} from '../../../features/catalogue/music-location-reader/examples';
+import { musicLocationExample, type MusicLocationExample } from './music-location-examples';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';

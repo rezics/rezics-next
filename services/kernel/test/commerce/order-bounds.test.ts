@@ -7,7 +7,7 @@ import { CheckoutMismatchError } from '../../src/commerce/settlement.ts';
 import { readOrder, readOrderTransactions } from '../../src/commerce/store.ts';
 import { createCommerceWork } from '../../src/commerce/work.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { workFixture } from './support/work-fixture.ts';
 
 let fixture: Awaited<ReturnType<typeof workFixture>>;

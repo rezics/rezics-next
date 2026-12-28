@@ -65,7 +65,7 @@ async function request(path: string, accountId: string, body: unknown, requestKe
 function workerScript(): string {
   const module = (path: string) => JSON.stringify(new URL(path, import.meta.url).href);
   return `
-    import { composeWork } from ${module('../../src/work/registry.ts')};
+    import { composeWork } from ${module('../../src/composition/work.ts')};
     import { createWorkClient } from ${module('../../src/work/client.ts')};
     import { createPool } from ${module('../../src/database/pool.ts')};
     import { createCommerceWork } from ${module('../../src/commerce/work.ts')};

@@ -105,7 +105,7 @@ export function fileRegistrations(manifest: ArchitectureManifest, files: readonl
   };
   for (const root of manifest.sourceRoots) record(root.path, 'sourceRoots');
   for (const module of manifest.modules) {
-    for (const field of ['paths', 'excludes', 'publicEntries', 'postgresPaths'] as const) {
+    for (const field of ['paths', 'excludes', 'publicEntries', 'compositionEntries', 'postgresPaths'] as const) {
       for (const entry of module[field] ?? []) record(entry, module.id + '.' + field);
     }
   }
@@ -152,7 +152,7 @@ function coveredByExclude(sourcePrefix: string, excludes: string[] | undefined):
 }
 
 function matchesPublicEntry(module: ArchitectureModule, path: string): boolean {
-  return module.publicEntries.some((entry) => {
+  return [...module.publicEntries, ...(module.compositionEntries ?? [])].some((entry) => {
     if (entry === path) return true;
     const compact = compactPublicEntry(entry);
     if (compact === path) return true;
@@ -230,7 +230,6 @@ function compactPathEntries(entries: readonly string[]): string[] {
 
 function moduleEntryLabel(module: ArchitectureModule, compactDirectories = false): string {
   const entries = module.publicEntries;
-  if (!entries.length) return '-';
   const byPackage = new Map<string, string[]>();
   const other: string[] = [];
   for (const original of entries) {
@@ -251,7 +250,11 @@ function moduleEntryLabel(module: ArchitectureModule, compactDirectories = false
     const sorted = values.sort();
     return sorted.length === 1 && sorted[0] === '.' ? prefix : `${prefix}:{${sorted.join(',')}}`;
   });
-  return [...compact, ...(compactDirectories ? compactPathEntries(other) : groupPathEntries(other))].join(',');
+  const group = compactDirectories ? compactPathEntries : groupPathEntries;
+  const labels = [...compact, ...group(other)];
+  if (module.compositionEntries?.length)
+    labels.push('root-only{' + group(module.compositionEntries.map(compactPublicEntry)).join(',') + '}');
+  return labels.join(',') || '-';
 }
 
 function moduleMapRow(module: ArchitectureModule, compactDirectories = false): string {

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool, PoolClient } from 'pg';
-import type { AssetShopPort } from '../commerce/asset-shop-contract.ts';
+import type { AssetLicenseReader } from '../commerce/asset-shop-contract.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import {
@@ -94,7 +94,7 @@ function organizationFields(data: { tags: string[]; projects: string[]; notes: s
   return { tags: data.tags, projects: data.projects, notes: data.notes };
 }
 
-export function createWorkspace(pool: Pool, node: string, shop?: AssetShopPort) {
+export function createWorkspace(pool: Pool, node: string, shop?: AssetLicenseReader<PoolClient>) {
   async function visit<T>(
     actor: WorkspaceActor,
     ownerId: string,

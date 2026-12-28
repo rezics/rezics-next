@@ -9,7 +9,7 @@ import {
 import { ENTRY_RETENTION_SCHEDULE } from '../../../src/library/entry-due-work.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { observeRetentionQueries } from '../entry-retention-worker-runtime.ts';
 
 /** The sole historical-storage mutation: remove only the guard from a genuine native-created fact. */

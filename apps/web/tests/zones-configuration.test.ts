@@ -6,7 +6,7 @@ import { toComposition } from '../src/features/pages/editor-config';
 import { zoneBlockData } from '../src/features/zones/editor/block-data';
 import { editPageText, isSimpleSite } from '../src/features/zones/editor/simple-page';
 import { copyStarter } from '../src/features/zones/manage/starters';
-import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
+import { zoneEditorFixture } from '../src/stories/zones/owner-workspace/zone-editor-fixture';
 import {
   configurationErrors,
   readerHref,

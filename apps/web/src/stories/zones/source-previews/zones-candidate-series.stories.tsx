@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PageStory } from '../../page';
-import { SERIES_CANDIDATE_IDS, SERIES_CANDIDATE_SUBJECTS } from '../../../zones/candidates/series';
+import { SERIES_CANDIDATE_IDS, SERIES_CANDIDATE_SUBJECTS } from '../../../kernel/fake/zone-candidates/series';
 
 const meta: Meta = {
   title: 'Zones/Source Previews/Series',

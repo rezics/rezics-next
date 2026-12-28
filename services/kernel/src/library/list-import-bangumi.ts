@@ -29,7 +29,7 @@ import { accessCheck } from '../request/access-check.ts';
 import type { Access, Actor, AccountActor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { newId, routeOf } from '../route/route.ts';
-import readClaim from '../semantic/bulk-read-claim.sql';
+import { readImportedSubjectClaim } from '../semantic/references.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
@@ -699,12 +699,12 @@ export function createBangumiImport(deps: Dependencies) {
           sourceChanged = true;
         }
         if (!sourceChanged && plan.target?.claim) {
-          const currentClaim = await readClaim.run(pool, {
+          const currentClaim = await readImportedSubjectClaim(pool, {
             route: plan.target.claim.route,
             source: 'bangumi',
-            external_id: plan.target.claim.externalId,
+            externalId: plan.target.claim.externalId,
           });
-          sourceChanged = (currentClaim?.subject_id ?? null) !== plan.target.claim.subjectId;
+          sourceChanged = (currentClaim?.subjectId ?? null) !== plan.target.claim.subjectId;
         }
         return async (tx) => {
           if (sourceChanged) throw new LibraryConflictError();
@@ -757,14 +757,14 @@ export function createBangumiImport(deps: Dependencies) {
       try {
         const externalId = String(e.source.subject_id),
           claimRoute = tupleRoute(deps.routeKey, 'bangumi', externalId);
-        const claim = await readClaim.run(pool, {
+        const claim = await readImportedSubjectClaim(pool, {
           route: claimRoute,
           source: 'bangumi',
-          external_id: externalId,
+          externalId,
         });
-        claimGuard = { route: claimRoute, externalId, subjectId: claim?.subject_id ?? null };
+        claimGuard = { route: claimRoute, externalId, subjectId: claim?.subjectId ?? null };
         if (claim) {
-          const observed = await observation(actor, claim.subject_id);
+          const observed = await observation(actor, claim.subjectId);
           if (observed) candidates.push(observed.source.subjectId);
           else unavailable = true;
         }

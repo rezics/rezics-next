@@ -14,7 +14,7 @@ import {
 import type { Collection, CollectionMember, CollectionVisibility } from '../../src/library/collection-model.ts';
 import { createCollectionCommands } from '../../src/library/collections.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { libraryWorkModule } from '../../src/library/work-module.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { syncSubjectListing } from '../../src/library/listing.ts';

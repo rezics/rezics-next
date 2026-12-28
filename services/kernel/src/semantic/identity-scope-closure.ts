@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import {
   readForeignLibraryDriverManifest,
   type ForeignLibraryDriverManifest,
@@ -11,6 +12,9 @@ import { serializeIdentityValue as json } from './identity-core/index.ts';
 import { digest, params, persistedSeal } from './identity-scope-address.ts';
 import type * as S from './identity-scope-types.ts';
 import { withReadTransaction } from './read.ts';
+import { IDENTITY_SCOPE_RETIREMENT } from './events.ts';
+import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
+import withdrawBeforeDispatch from './identity-scope-withdraw-before-dispatch.sql';
 import foreignRoleReceipt from './identity-scope-foreign-role-receipt.sql';
 
 export { identityScopeAddress, libraryScopeSourceKey } from './identity-scope-address.ts';
@@ -88,5 +92,67 @@ export async function readForeignLibraryRoleClosure(
       position: BigInt(row.position),
     },
     version: row.version,
+  };
+}
+
+export function foreignLibraryRoleClosureCost(sql: string): readonly [points: number, resultBytes: number] | undefined {
+  return sql === foreignRoleReceipt.sql ? [8, 7168] : undefined;
+}
+
+export function libraryScopeWithdrawalCost(sql: string): readonly [points: number, resultBytes: number] | undefined {
+  return sql === withdrawBeforeDispatch.sql ? [11, 128] : undefined;
+}
+
+export type LibraryScopeWithdrawalReceipt = readonly [
+  earlyTransactionId: string,
+  copyTransactionId: string,
+  proofDigest: string,
+];
+
+/** The caller holds the Source lock and has compared the tombstone with its saved
+ * proof. Keep cancellation, the withdrawal receipt and retirement in that command.
+ */
+export async function withdrawLibraryScopeBeforeDispatch(
+  tx: CommandTransaction,
+  ticket: LibraryScopeEffectsKey &
+    Readonly<{
+      registration: string;
+      captureId: string;
+      preparation: { native: IdentityNativeReceipt };
+      directoryDisposition: IdentityNativeReceipt;
+      generation: string;
+      sequence: string;
+    }>,
+  proof: Readonly<{
+    sourceKey: string;
+    planKey: string;
+    original: string;
+    receipt: LibraryScopeWithdrawalReceipt;
+  }>,
+) {
+  const { job, sourceIdentity, registration, captureId, scope } = ticket;
+  const { sourceKey, planKey, original, receipt } = proof;
+  const withdrawn = await tx.query(withdrawBeforeDispatch.sql, [
+    ticket.preparation.native.partition,
+    sourceKey,
+    registration,
+    captureId,
+    job.jobId,
+    job.epoch.toString(),
+    sourceIdentity.route,
+    sourceIdentity.collectionId,
+    planKey,
+    original,
+    ticket.directoryDisposition.partition,
+    ticket.generation,
+    currentCommand(tx).transactionId,
+    ticket.sequence,
+    ...receipt,
+  ]);
+  if (withdrawn.rowCount !== 1) return null;
+  recordIdentityEpochNativeCommit(tx, 'identity-scope-cancellation');
+  return {
+    type: IDENTITY_SCOPE_RETIREMENT,
+    data: { sourceKey, scope, registration, captureId, phase: 'retiring' },
   };
 }

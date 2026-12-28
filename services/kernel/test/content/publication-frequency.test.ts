@@ -24,7 +24,7 @@ import {
 } from '../../src/work/adapters/index.ts';
 import { createWorkApplication } from '../../src/work/application/index.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
@@ -139,9 +139,13 @@ test('measure the UTC boundary gap in native Board publication frequency review'
          VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
         [routeOf(realmId), realmId, base.other.accountId, crypto.randomUUID()],
       );
-      const list = await base.call('GET', `/v1/publication-places/${realmId}/moderation/publicationSignals?kind=discussion`, {
-        bearer: base.other.bearer,
-      });
+      const list = await base.call(
+        'GET',
+        `/v1/publication-places/${realmId}/moderation/publicationSignals?kind=discussion`,
+        {
+          bearer: base.other.bearer,
+        },
+      );
       expect(list.response.status).toBe(200);
       expect(list.value?.items.map((signal: { id: string }) => signal.id)).toEqual(
         cohort.name === 'aligned' ? [events.at(-1)!.id] : [],
@@ -864,9 +868,13 @@ test('the native worker returns public classification to the board moderator and
        VALUES ($1,$2,$3,'moderation:read_reports',tstzrange(NULL,NULL),$4)`,
       [routeOf(base.mainTarget.realmId), base.mainTarget.realmId, base.other.accountId, crypto.randomUUID()],
     );
-    const visible = await base.call('GET', `/v1/publication-places/${base.mainTarget.realmId}/moderation/publicationSignals?kind=discussion`, {
-      bearer: base.other.bearer,
-    });
+    const visible = await base.call(
+      'GET',
+      `/v1/publication-places/${base.mainTarget.realmId}/moderation/publicationSignals?kind=discussion`,
+      {
+        bearer: base.other.bearer,
+      },
+    );
     expect(visible.response.status).toBe(200);
     expect(visible.value?.items[0]?.assessment).toEqual({
       category: 'spam',

@@ -17,7 +17,7 @@ import {
   staticZoneGuideFake as staticGuide,
   staticZoneHomeFake as staticHome,
   staticZoneOwnerFake as staticOwnerHome,
-} from '../../zones/static-fakes';
+} from '../fixtures/static-zones';
 import recordedSubject from '../recorded/subject.json';
 import kokoroPage from '../recorded/zone-subject-page.json';
 import littlePrincePage from '../recorded/subject-page.json';

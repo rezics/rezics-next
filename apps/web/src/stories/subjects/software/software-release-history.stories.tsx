@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectViewHref } from '../../../subject/subject-href';
-import { softwareReleaseExample } from '../../../features/catalogue/software-releases/example';
+import { softwareReleaseExample } from './software-release-example';
 import {
   currentSoftwareRelease,
   projectSoftwareReleaseHistory,

@@ -1,6 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { VerificationReadError } from '../../settings/contract/verification';
-import { readVerification } from '../../account-verification/transport';
+import { readVerificationStatus } from '../../settings/adapters/verification';
 import { readErasureStatus } from '../../accounts/erasure-progress/data';
 import { loadLifecycle, type Page as LifecyclePage } from '../../accounts/lifecycle-controls/data';
 import { accountSelector, resolveAccount } from '../../accounts/identity-lookup';
@@ -40,7 +40,7 @@ export async function readAccountDetail(
   const [lifecycle, erasure, verification, profile] = await Promise.all([
     loadLifecycle(client, authorization, accountId, undefined, signal),
     readErasureStatus(kernelOrigin, authorization, { accountId, viewerId }, undefined, signal),
-    readVerification(client, accountId, authorization, signal).then(
+    readVerificationStatus(client, accountId, authorization, signal).then(
       () => 'ready' as const,
       (error: unknown) =>
         error instanceof VerificationReadError && [401, 403, 404].includes(error.failure.status)

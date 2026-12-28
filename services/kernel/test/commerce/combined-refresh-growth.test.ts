@@ -5,7 +5,7 @@ import { createCommerceWork } from '../../src/commerce/enqueue.ts';
 import { commerceWorkModule } from '../../src/commerce/work-module.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { checkGrowth } from '../support/growth.ts';
 import { nativeAnchorFixture } from './support/checkout-anchor.ts';
 

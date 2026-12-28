@@ -4,7 +4,8 @@ import pg from 'pg';
 import { readWorkerConfig, startWorker } from '../../../src/worker.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { WORK_QUEUES } from '../../../src/work/queues.ts';
-import { composeWork, type WorkContext, type WorkModule } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
+import type { WorkContext, WorkModule } from '../../../src/work/registry.ts';
 
 const databaseUrl = process.env.DATABASE_URL!;
 const mode = process.argv[2];

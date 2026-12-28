@@ -5,6 +5,8 @@ import type { FilterRelease } from '@rezics/filter';
 import { Pool } from 'pg';
 import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
 import { currentCommand, noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
+import { statementBytes } from '../database/statement-bytes.ts';
+import type { NativeCollectionWork } from '../library/collection-native-work.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { memoizedValue } from '../memoized.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -193,6 +195,40 @@ function cachedActiveReleaseFromHead(head: Awaited<ReturnType<typeof activeHead>
 
 async function cachedActiveRelease(db: Db, mode?: 'native') {
   return cachedActiveReleaseFromHead(await activeHead(db, mode));
+}
+
+/** Recheck only the active pointer or a retained Library pin. The caller already
+ * verified the body and owns the deadline, connection and choice of meaning.
+ */
+export async function readLibraryFilterReleaseDigest(
+  client: CommandTransaction,
+  work: Pick<NativeCollectionWork, 'reserve'>,
+  retainedDigest: string | null,
+) {
+  const query = retainedDigest === null ? releasePointer : releaseExists;
+  const input: Record<string, unknown> = retainedDigest === null ? { route: 0 } : { route: 0, digest: retainedDigest };
+  const reserved = work.reserve({
+    candidateKeys: 0,
+    nativeRows: 4,
+    identityMetadataRows: 0,
+    emptySeeks: 1,
+    nativePoints: 1,
+    witnessKeys: 0,
+    statements: 1,
+    bytes: statementBytes(query) + Buffer.byteLength(JSON.stringify(input)) + 256,
+  });
+  reserved.dispatch();
+  try {
+    const { rows } = await client.query<{ digest: string }>(
+      query.sql,
+      query.params.map((name) => input[name]),
+    );
+    reserved.settle({ candidateKeys: 0, witnessKeys: 0, emptySeeks: rows.length ? 0 : 1 });
+    return rows[0]?.digest;
+  } catch (error) {
+    reserved.settle();
+    throw error;
+  }
 }
 
 /** Composable pointer for a caller's current Global read snapshot. */

@@ -6,7 +6,7 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { semanticRetention } from '../../src/semantic/retention.ts';
 import { registerRecordRetentionWork } from '../../src/semantic/retention-work.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import {
   lockRecordPurgeAuthoritySource,
   type RecordPurgeAuthority,

@@ -9,7 +9,7 @@ import { AUTH_MAINTENANCE_SCHEDULE, AUTH_SYSTEM_SCHEMA, registerAuthMaintenance 
 import { AUTH_WORKFLOW_APPLICATION, WORKFLOW_RETENTION_SCHEDULE } from '../src/retention.ts';
 import { websiteMaintenanceModule, WEBSITE_MAINTENANCE_WORKFLOW } from '../src/website-maintenance.ts';
 import { pruneExpiredProtocolState } from '../src/protocol-maintenance.ts';
-import { composeWork } from '../../kernel/src/work/registry.ts';
+import { composeWork } from '../../kernel/src/composition/work.ts';
 import { createWorkClient } from '../../kernel/src/work/client.ts';
 import {
   checkGrowth,

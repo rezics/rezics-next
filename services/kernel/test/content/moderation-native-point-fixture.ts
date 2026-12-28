@@ -16,7 +16,7 @@ import { readBatch, type Envelope } from '../../src/events/log.ts';
 import { effectWorkflowId, type Effect } from '../../src/events/effects.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { accountDeletionRuntime } from '../support/account-deletion.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { createReactionRelayBase, type CallResult, type ReactionTarget } from './reaction-relay-convergence-fixture.ts';

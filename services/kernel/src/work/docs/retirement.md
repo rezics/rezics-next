@@ -100,7 +100,7 @@ SERIALIZABLE/REPEATABLE READ snapshot PostgreSQL refuses a changed locked tuple 
 Serialization/deadlock errors must roll back and retry the entire owning command under its existing policy.
 
 Physical placement is established by the existing worker composition: `worker.ts` passes its one configured pool
-both to `createWorkClient(databaseUrl, pool)` and Work registration; `registry.ts` passes that same pool to DBOS.
+both to `createWorkClient(databaseUrl, pool)` and Work registration; [Work composition](../../composition/work.ts) passes that same pool to DBOS.
 `runCommand` binds its query to its actual checked-out client and records that pool in its live resources. SDK tables
 are in `dbos` in this database; the receiving custody is partition zero in `core`, as established by
 `history-enqueue.ts`. A Source command can use this port only when its genuine current home is served by that same

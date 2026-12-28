@@ -20,6 +20,9 @@ to compare a new service boundary with the existing local operation.
    Route a new consumer through the defining public entry, including for type imports. If an
    implementation would have to import its caller, pass the required operation into the application
    and bind the implementation at composition.
+   Use `compositionEntries` for exact source paths that only a composition root should import,
+   such as a route registrar. The root still needs the dependency. Other callers use `publicEntries`.
+   Keep helpers, SQL and wildcard patterns out of the composition list.
 3. When moving an entry, update its importers, registration and path patterns in the same change.
    Keep SQL in the declaring adapter. Pure modules can accept a clock value or an ID as input.
    A consumer that only needs a contract should be able to load it without a database or network.

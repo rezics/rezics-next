@@ -4,14 +4,14 @@ import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
 import { anime, animeSpecial, animeSummary } from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
-import { animeCandidateIds, animeCandidateSubjectIds } from '../../../zones/candidates/anime';
+import { animeCandidateIds, animeCandidateSubjectIds } from '../../../kernel/fake/zone-candidates/anime';
 import {
   animeCurrentQuarter,
   animeDiscoveryWorks,
   animePairRoute,
   animeQuarterRoute,
   animeShortRoute,
-} from '../../../zones/candidates/anime-discovery';
+} from '../../../kernel/fake/zone-candidates/anime-discovery';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 

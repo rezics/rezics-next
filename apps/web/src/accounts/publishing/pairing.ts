@@ -1,4 +1,4 @@
-import { routedId } from '../identity-lookup';
+import { routedId } from '../reference';
 
 export const pairingStorageKey = 'rezics:publishing:pairing';
 export const pairingPrefix = 'publishing?';

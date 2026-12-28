@@ -60,14 +60,18 @@ export function developmentNativeSourceIdentity(root = repository): string {
     'package.json',
     'bun.lock',
     'tsconfig.base.json',
+    'scripts/typecheck.ts',
+    'scripts/compiler-database.ts',
     'apps/web/scripts/website-configuration.ts',
     'apps/web/src/session/website-scopes.ts',
-    ...new Bun.Glob('{services/{auth,kernel},packages/*}/{src,scripts}/**/*.{ts,tsx,js,json,sql}').scanSync({
-      cwd: root,
-    }),
-    ...new Bun.Glob('{services/{auth,kernel},packages/*}/{package.json,tsconfig.json}').scanSync({ cwd: root }),
     'node_modules/typescript/package.json',
   ]);
+  // Bun.Glob expands braces within a path segment. Alternatives spanning a slash match no files.
+  for (const workspace of ['services/{auth,kernel}', 'packages/*']) {
+    for (const pattern of ['{src,scripts}/**/*.{ts,tsx,js,json,sql}', '{package.json,tsconfig.json}']) {
+      for (const file of new Bun.Glob(`${workspace}/${pattern}`).scanSync({ cwd: root })) files.add(file);
+    }
+  }
   for (const file of [...files].sort())
     hash
       .update(file)
@@ -102,6 +106,32 @@ export type DevelopmentNativeDependencies = {
   directory?: string;
 };
 
+function nativeKey(url: string, pgOptions: string | undefined, schema: string, source: string): string {
+  return digest(JSON.stringify([url, pgOptions ?? '', schema, source]));
+}
+
+function preparedView(key: string, config: string) {
+  return { REYLO_CONFIG: config, [preparationKey]: digest(JSON.stringify([key, config])) };
+}
+
+/** The Kernel runner creates each test database from this exact checked template.
+ * The native consumer independently observes the clone's schema and sources before accepting the view. */
+export function developmentNativeClones(
+  analysis: ReyloAnalysisPreparation,
+  dumps: Record<string, string>,
+  sourceIdentity: () => string = developmentNativeSourceIdentity,
+) {
+  const { DATABASE_URL, PGOPTIONS, REYLO_CONFIG } = analysis.environment;
+  if (!analysis.available || !DATABASE_URL || !REYLO_CONFIG) return;
+  const schema = schemaDumpDigest(dumps);
+  const source = sourceIdentity();
+  return (database: string) => {
+    const clone = new URL(DATABASE_URL);
+    clone.pathname = `/${database}`;
+    return preparedView(nativeKey(clone.href, PGOPTIONS, schema, source), REYLO_CONFIG);
+  };
+}
+
 async function nativeInputs(
   environment: NodeJS.ProcessEnv,
   dependencies: DevelopmentNativeDependencies,
@@ -132,7 +162,7 @@ async function nativeInputs(
   return {
     environment: env,
     dumps,
-    key: digest(JSON.stringify([env.DATABASE_URL, env.PGOPTIONS ?? '', schemaDumpDigest(dumps), source])),
+    key: nativeKey(env.DATABASE_URL, env.PGOPTIONS, schemaDumpDigest(dumps), source),
   };
 }
 
@@ -212,7 +242,7 @@ async function prepareInputs(
   console.error(
     `stack: native-sql-work analyzedFiles=${analysis.analyzedFiles} reusedFiles=${analysis.totalFiles - analysis.analyzedFiles} totalFiles=${analysis.totalFiles} writtenEntries=${analysis.writtenEntries}`,
   );
-  return { ...analysis.environment, [preparationKey]: inputs.key };
+  return analysis.environment;
 }
 
 /** The parent shares its prepared view with Auth, Kernel, Worker and frontend binding callers. */
@@ -223,8 +253,13 @@ export async function prepareDevelopmentNative(
 ): Promise<NodeJS.ProcessEnv> {
   inputs ??= await nativeInputs(environment, dependencies);
   const inherited = { ...process.env, ...environment };
-  if (inherited[preparationKey] === inputs.key && inherited.REYLO_CONFIG)
-    return { ...inputs.environment, REYLO_CONFIG: inherited.REYLO_CONFIG, [preparationKey]: inputs.key };
+  if (inherited.REYLO_CONFIG && inherited[preparationKey]) {
+    const view = preparedView(inputs.key, inherited.REYLO_CONFIG);
+    if (inherited[preparationKey] === view[preparationKey]) {
+      console.error('stack: native-sql-work analyzedFiles=0 reused prepared view');
+      return { ...inputs.environment, ...view };
+    }
+  }
   let prepared = preparations.get(inputs.key);
   if (!prepared) {
     prepared = prepareInputs(inputs, dependencies);
@@ -234,8 +269,7 @@ export async function prepareDevelopmentNative(
   const analysisEnv = await prepared;
   return {
     ...inputs.environment,
-    ...(analysisEnv.REYLO_CONFIG ? { REYLO_CONFIG: analysisEnv.REYLO_CONFIG } : {}),
-    [preparationKey]: inputs.key,
+    ...(analysisEnv.REYLO_CONFIG ? preparedView(inputs.key, analysisEnv.REYLO_CONFIG) : {}),
   };
 }
 

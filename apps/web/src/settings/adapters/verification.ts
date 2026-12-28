@@ -2,7 +2,6 @@ import type { KernelClient } from '@rezics/client';
 import type { Release } from '../../subject/definitions';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../ports/vocabulary';
 import { m } from '../../paraglide/messages.js';
-import { settingsCommandKeyHeader } from '../command-headers';
 import { createServerSettingsAmbient, serverSettingsTimer } from './ambient';
 import { createVerificationApplication, withVerificationDeadline } from '../application/verification';
 import type { VerificationAmbient } from '../contract/verification';
@@ -10,114 +9,28 @@ import {
   VERIFICATION_SUGGESTION_LIMIT,
   VERIFICATION_PERSON_TYPE,
   VERIFICATION_ORGANIZATION_TYPE,
-  VerificationReadError,
-  type AgentVerificationRequest,
-  type AgentVerificationViewerAction,
   type VerificationCommandResult,
   type VerificationEligibleSearchCopy,
   type VerificationFailure,
   type VerificationInput,
   type VerificationOperations,
   type VerificationSearchFailure,
-  type VerificationStatus,
   type VerificationSuggestionHit,
 } from '../contract/verification';
+import { eligibleVerificationSubjects } from '../core/verification';
 import {
-  eligibleVerificationSubjects,
-  portableVerificationFailure,
-  validateVerificationDraft,
-} from '../core/verification';
+  nativeFailure,
+  readVerification as readVerificationStatus,
+  requestVerification as request,
+  verificationFailureFromException as classifyFailure,
+  withdrawVerification as withdraw,
+} from '../verification-core';
+
+// Exact account readers outside Settings have no Content fault binding.
+export { readVerificationStatus };
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function nullableString(value: unknown): boolean {
-  return value === null || typeof value === 'string';
-}
-
-function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
-  const actual = Object.keys(value);
-  return actual.length === keys.length && keys.every((key) => Object.hasOwn(value, key));
-}
-
-/** Native account response validation; an absent or malformed read is never a completed command. */
-function validRequest(value: unknown, accountId: string): value is AgentVerificationRequest {
-  if (!record(value)) return false;
-  return (
-    typeof value.id === 'string' &&
-    !!value.id &&
-    value.accountId === accountId &&
-    (value.accountKind === 'actor' || value.accountKind === 'organization') &&
-    (value.requestedBy === null || typeof value.requestedBy === 'string') &&
-    typeof value.catalogueSubjectId === 'string' &&
-    typeof value.statement === 'string' &&
-    Array.isArray(value.links) &&
-    value.links.length <= 5 &&
-    value.links.every(
-      (link: unknown) => record(link) && typeof link.label === 'string' && typeof link.url === 'string',
-    ) &&
-    typeof value.state === 'string' &&
-    ['pending', 'approving', 'approved', 'rejected', 'withdrawn', 'failed'].includes(value.state) &&
-    nullableString(value.reason) &&
-    nullableString(value.decisionReceiptId) &&
-    nullableString(value.decidedBy) &&
-    (value.problem === null ||
-      (record(value.problem) && typeof value.problem.type === 'string' && typeof value.problem.detail === 'string')) &&
-    typeof value.createdAt === 'string' &&
-    typeof value.updatedAt === 'string'
-  );
-}
-
-function validViewerAction(value: unknown): value is AgentVerificationViewerAction {
-  if (!record(value) || !exactKeys(value, ['action', 'operations'])) return false;
-  if (typeof value.action !== 'string' || !value.action) return false;
-  if (!Array.isArray(value.operations) || value.operations.length < 1) return false;
-  const operations = value.operations;
-  if (operations.some((operation) => typeof operation !== 'string' || !operation)) return false;
-  return new Set(operations).size === operations.length;
-}
-
-function validStatus(value: unknown, accountId: string): value is VerificationStatus {
-  if (!record(value) || !exactKeys(value, ['verificationRequest', 'viewerActions'])) return false;
-  if (value.verificationRequest !== null && !validRequest(value.verificationRequest, accountId)) return false;
-  return Array.isArray(value.viewerActions) && value.viewerActions.every(validViewerAction);
-}
-
-function apiMessage(error: unknown): string {
-  if (record(error) && record(error.value) && typeof error.value.detail === 'string') return error.value.detail;
-  return m.settings_verification_request_failed();
-}
-
-function retryAfterHeader(headers: HeadersInit | undefined): string | undefined {
-  if (headers === undefined) return undefined;
-  try {
-    const header = new Headers(headers).get('retry-after');
-    return header !== null && header.length <= 128 ? header : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function nativeFailure(result: {
-  status: number;
-  error?: unknown;
-  headers?: HeadersInit | undefined;
-}): VerificationFailure {
-  const problem = record(result.error) && record(result.error.value) ? result.error.value : undefined;
-  const retryAfter = retryAfterHeader(result.headers);
-  return {
-    status: result.status,
-    message: apiMessage(result.error),
-    ...(typeof problem?.code === 'string' ? { code: problem.code } : {}),
-    ...(typeof problem?.retryable === 'boolean' ? { retryable: problem.retryable } : {}),
-    ...(typeof problem?.request_id === 'string'
-      ? { requestId: problem.request_id }
-      : typeof problem?.requestId === 'string'
-        ? { requestId: problem.requestId }
-        : {}),
-    ...(retryAfter === undefined ? {} : { retryAfter }),
-  };
 }
 
 function mediaTransportFault(
@@ -138,21 +51,7 @@ export function verificationFailureFromException(
   error: unknown,
   fallbackMessage = m.settings_verification_request_failed(),
 ): VerificationFailure | undefined {
-  const portable = portableVerificationFailure(error, fallbackMessage);
-  if (portable) return portable;
-  const media = mediaTransportFault(error);
-  if (media)
-    return nativeFailure({
-      status: media.status,
-      error: { value: media.problem },
-      headers: media.headers,
-    });
-  if (isPlatformClosedError(error))
-    return nativeFailure({
-      status: error.status,
-      error: record(error.problem) ? { value: error.problem } : undefined,
-    });
-  return undefined;
+  return classifyFailure(error, fallbackMessage, mediaTransportFault);
 }
 
 /** Private current-read/command envelope used by the server functions; never leaks stacks or credentials. */
@@ -161,12 +60,6 @@ export function verificationSafeFailure(
   fallbackMessage = m.settings_verification_request_failed(),
 ): VerificationFailure {
   return verificationFailureFromException(error, fallbackMessage) ?? { status: 0, message: fallbackMessage };
-}
-
-function asReadError(error: unknown): VerificationReadError | undefined {
-  if (error instanceof VerificationReadError) return error;
-  const failure = verificationFailureFromException(error, m.settings_verification_load_failed());
-  return failure ? new VerificationReadError(failure) : undefined;
 }
 
 function safeSearchCode(value: unknown): string | undefined {
@@ -212,95 +105,28 @@ export function verificationSubjectSearchFailure(error: unknown): VerificationSe
   };
 }
 
-export async function readVerification(
-  client: KernelClient,
-  accountId: string,
-  authorization: string,
-  caller?: AbortSignal,
-) {
-  try {
-    const result = await withVerificationDeadline(
-      (signal) => client.accounts({ accountId }).verification.get({ headers: { authorization }, fetch: { signal } }),
-      caller,
-      serverSettingsTimer(),
-    );
-    if (result.error) throw new VerificationReadError(nativeFailure(result));
-    const data: unknown = result.data;
-    if (!validStatus(data, accountId))
-      throw new VerificationReadError({
-        status: result.status || 0,
-        message: data == null ? m.settings_verification_request_failed() : m.settings_verification_load_failed(),
-      });
-    return data;
-  } catch (error) {
-    throw asReadError(error) ?? error;
-  }
+export function readVerification(client: KernelClient, accountId: string, authorization: string, caller?: AbortSignal) {
+  return readVerificationStatus(client, accountId, authorization, caller, mediaTransportFault);
 }
 
-export async function requestVerification(
+export function requestVerification(
   client: KernelClient,
   accountId: string,
   authorization: string,
   input: VerificationInput,
   caller?: AbortSignal,
 ): Promise<VerificationCommandResult> {
-  if (validateVerificationDraft(input).length)
-    return { ok: false, status: 0, message: m.settings_verification_validation(), outcome: 'refused' };
-  try {
-    const result = await withVerificationDeadline(
-      (signal) =>
-        client.accounts({ accountId }).$requestVerification.post(
-          { subject: input.subject, statement: input.statement, links: input.links },
-          {
-            headers: { authorization, 'idempotency-key': settingsCommandKeyHeader(input.idempotencyKey) } as {
-              'idempotency-key': string;
-            },
-            fetch: { signal },
-          },
-        ),
-      caller,
-      serverSettingsTimer(),
-    );
-    if (result.status === 201 && validRequest(result.data?.verificationRequest, accountId))
-      return { ok: true, verificationRequest: result.data!.verificationRequest };
-    return { ok: false, ...nativeFailure(result) };
-  } catch (error) {
-    const failure = verificationFailureFromException(error);
-    if (failure) return { ok: false, ...failure };
-    throw error;
-  }
+  return request(client, accountId, authorization, input, caller, mediaTransportFault);
 }
 
-export async function withdrawVerification(
+export function withdrawVerification(
   client: KernelClient,
   accountId: string,
   authorization: string,
   idempotencyKey: string,
   caller?: AbortSignal,
 ): Promise<VerificationCommandResult> {
-  try {
-    const result = await withVerificationDeadline(
-      (signal) =>
-        client.accounts({ accountId }).$withdrawVerification.post(
-          {},
-          {
-            headers: { authorization, 'idempotency-key': settingsCommandKeyHeader(idempotencyKey) } as {
-              'idempotency-key': string;
-            },
-            fetch: { signal },
-          },
-        ),
-      caller,
-      serverSettingsTimer(),
-    );
-    if (result.status === 200 && validRequest(result.data?.verificationRequest, accountId))
-      return { ok: true, verificationRequest: result.data!.verificationRequest };
-    return { ok: false, ...nativeFailure(result) };
-  } catch (error) {
-    const failure = verificationFailureFromException(error);
-    if (failure) return { ok: false, ...failure };
-    throw error;
-  }
+  return withdraw(client, accountId, authorization, idempotencyKey, caller, mediaTransportFault);
 }
 
 /** Optional display data has its own request, never part of authoritative review/readback. */

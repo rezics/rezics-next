@@ -84,7 +84,7 @@ generation), never private facts or payloads. Only existing native queues are ac
 
 [Server composition](../../server.ts) creates both kernel pool and work client from the same `DATABASE_URL`.
 [Worker composition](../../worker.ts) also passes that kernel URL and pool to `createWorkClient` and
-[composeWork](../../work/registry.ts). DBOS uses schema `dbos` in this same kernel database; there is no separately
+[composeWork](../../composition/work.ts). DBOS uses schema `dbos` in this same kernel database; there is no separately
 configured system database. Enqueue acquires no second connection, adds no intent table, relay, scheduler or
 queue, and commits or rolls back with the consumer record.
 

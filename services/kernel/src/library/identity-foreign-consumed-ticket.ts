@@ -8,10 +8,11 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
-import { readForeignLibraryRoleClosure } from '../semantic/identity-scope-closure.ts';
-import roleReceipt from '../semantic/identity-scope-foreign-role-receipt.sql';
+import {
+  identityEpochWake,
+  type IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
+import { foreignLibraryRoleClosureCost, readForeignLibraryRoleClosure } from '../semantic/identity-scope-closure.ts';
 import {
   identitySourceConsumerLibraryWork,
   isPrepaidIdentitySourceConsumerMaintenance,
@@ -69,19 +70,20 @@ type StoredTicket = {
 };
 
 function ticketCosts() {
-  return memoizedValue(ticketCosts, () =>
-    new Map<string, readonly [number, number]>([
-      [lock, [1, 256]],
-      [copiedTicket.sql, [4, 256]],
-      [roleReceipt.sql, [8, 7168]],
-      [find.sql, [4, 1280]],
-      [prefix.sql, [3, 256]],
-      [insert.sql, [6, 256]],
-    ]),
+  return memoizedValue(
+    ticketCosts,
+    () =>
+      new Map<string, readonly [number, number]>([
+        [lock, [1, 256]],
+        [copiedTicket.sql, [4, 256]],
+        [find.sql, [4, 1280]],
+        [prefix.sql, [3, 256]],
+        [insert.sql, [6, 256]],
+      ]),
   );
 }
 function ticketFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const cost = ticketCosts().get(sql);
+  const cost = ticketCosts().get(sql) ?? foreignLibraryRoleClosureCost(sql);
   if (!cost) return undefined;
   const [points, resultBytes] = cost;
   return {
@@ -229,9 +231,7 @@ export async function consumeForeignLibraryAdmissionTicket(
       });
       return {
         value: { state: 'retained', copy },
-        events: [
-          { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
-        ],
+        events: [identityEpochWake(job, home)],
       };
     },
     ticketFootprint,

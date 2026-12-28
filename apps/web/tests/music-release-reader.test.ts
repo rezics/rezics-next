@@ -6,7 +6,7 @@ import {
   albumId,
   recordingId,
   releaseId,
-} from '../src/features/catalogue/music-release-reader/examples';
+} from '../src/stories/subjects/music/music-release-examples';
 import {
   acceptMusicReleaseAddress,
   musicReleaseFirstAddress,

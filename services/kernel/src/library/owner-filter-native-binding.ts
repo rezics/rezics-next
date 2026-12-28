@@ -27,7 +27,13 @@ import type { Access, AccessContext, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { zeroScopeWork } from '../search/contract/index.ts';
 import { createIdentityScopedObservations } from '../semantic/identity-scoped-observations.ts';
-import type { IdentityScopeLibraryIdentity, IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
+import type {
+  IdentityScopeLibraryIdentity,
+  IdentityScopeObservation,
+  PublicFilterSource,
+  PublicFilterCost,
+} from '../semantic/index.ts';
+import { readLibraryFilterReleaseDigest } from '../semantic/definition-release-read.ts';
 import { freeze } from '../semantic/definitions.ts';
 import { nativeSourceFence } from './native-source-fence.ts';
 import { type CanonicalAllowance, type CanonicalWork } from './canonical-source-store.ts';
@@ -44,13 +50,10 @@ import { readNativeCollectionMemberAdmission } from './owner-filter-admission.ts
 import type { OwnerFilterReadBinding } from './owner-filter-plan.ts';
 import { withAdmittedOwnerWorkingSource } from './owner-filter-working-source.ts';
 import scopeQuery from './owner-filter-native-binding-scope.sql';
-import activeQuery from '../semantic/definitions-active.sql';
-import releaseExists from '../semantic/definitions-exists.sql';
 import ownerFenceQuery from './owner-filter-native-binding-fence.sql';
 import { compileCurrentOwnerFilter, currentOwnerClauseKey } from '../search/current-filter-plan.ts';
 import type { PublicFilterQueriedObservation } from '../search/public-filter-consumer-contract.ts';
 import type { PublicFilterSourceBinding } from '../semantic/public-filter-source-binding.ts';
-import type { PublicFilterSource, PublicFilterCost } from '../semantic/public-filter-source-contract.ts';
 import type { FilterDocument } from '@rezics/filter';
 import { resolveSubject } from './subject-anchor.ts';
 import { ordinaryPageWorkDimensions, type OrdinaryCollectionPagePlan } from './ordinary-read-bounds.ts';
@@ -436,16 +439,10 @@ async function revalidateMeaning(
   if (retained && metadata.ruleReleaseDigest !== admission.releaseDigest) throw ownerFilterUnavailable();
   // Immutable bodies were checked during admission; an indexed existence point detects missing pins.
   // Caller-supplied queries and other Sources still bind the active release.
-  const [current] = await withConnection(dependencies.pool, (client) =>
-    ownerFilterQuery<{ digest: string }>(
-      deadlineClient(client, deadline),
-      work,
-      retained ? releaseExists : activeQuery,
-      retained ? { route: 0, digest: admission.releaseDigest } : { route: 0 },
-      { nativeRows: 4, bytes: 256 },
-    ),
+  const currentDigest = await withConnection(dependencies.pool, (client) =>
+    readLibraryFilterReleaseDigest(deadlineClient(client, deadline), work, retained ? admission.releaseDigest : null),
   );
-  if (current?.digest !== admission.releaseDigest) throw ownerFilterUnavailable();
+  if (currentDigest !== admission.releaseDigest) throw ownerFilterUnavailable();
 }
 
 export async function revalidateNativeOwnerFilter(

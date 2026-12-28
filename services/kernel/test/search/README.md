@@ -60,7 +60,7 @@ child, call `startWorker` and decorate that live list: `startWorker` invokes `cr
 ambient (clock, fetch, identity) and the same producer/Semantic composers the production worker uses. Decorate every
 default registration in place; preserve the full list, order and configuration; invoke each original `register`
 exactly once; do not filter, replace, or import a second pre-built module list. Observe service starters only when
-the real [`composeWork`](../../src/work/registry.ts) invokes them after SDK launch. Registration may create a starter
+the real [`composeWork`](../../src/composition/work.ts) invokes them after SDK launch. Registration may create a starter
 without running it; do not manually invoke dormant Semantic factories.
 
 Capture the real Search runner through its original starter in [search/work.ts](../../src/search/work.ts). Keep a

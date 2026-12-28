@@ -2,8 +2,8 @@ import { expect, mock, test } from 'bun:test';
 import { mountCatalogueReader } from './helpers/catalogue-reader';
 import { act, createElement } from 'react';
 import * as start from '../.storybook/react-start';
-import { gameExample, editionId } from '../src/features/catalogue/game-reader/examples';
-import { workReleaseComparisonExample } from '../src/features/catalogue/game-reader/comparison-example';
+import { gameExample, editionId } from '../src/kernel/fixtures/game-reader';
+import { workReleaseComparisonExample } from '../src/stories/subjects/games/work-release-comparison-example';
 import type {
   GameReaderAddress,
   GameReaderRead,

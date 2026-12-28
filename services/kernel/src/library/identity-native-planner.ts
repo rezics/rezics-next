@@ -24,6 +24,7 @@ import { recordIdentityEpochNativeCommit } from '../semantic/identity-adapters/n
 import { pageLibraryIdentityEpochChanges, readIdentityMapping } from '../semantic/identity-adapters/read.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import {
+  holdLocalPendingLibrarySource,
   recheckPendingLibrarySourceClaim,
   retainPendingLibrarySourceClaim,
 } from '../semantic/identity-pending-library-source.ts';
@@ -36,8 +37,8 @@ import {
   isPrepaidIdentitySourceConsumerMaintenance,
   withIdentitySourceNoEffectCommand,
 } from '../semantic/identity-source-consumer-maintenance.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import {
+  identityEpochAdmitted,
   identityJobPartition,
   serializeIdentityValue as json,
   type IdentityChange,
@@ -291,20 +292,14 @@ async function query<R extends QueryResultRow>(tx: CommandTransaction, sql: stri
 async function canAdvanceRegisteredSource(tx: CommandTransaction, input: LibraryIdentityPlanInput): Promise<boolean> {
   const registration = input.sourceRegistration;
   if (!registration) return true;
-  return (
-    (
-      await tx.query(libraryIdentitySQL.pendingSource, [
-        identityJobPartition(input.job),
-        registration.key,
-        input.scope,
-        registration.registration,
-        input.job.jobId,
-        input.job.epoch.toString(),
-        registration.captureId,
-        json({ kind: 'library', identity: input.sourceIdentity }),
-      ])
-    ).rowCount === 1
-  );
+  return holdLocalPendingLibrarySource(tx, {
+    job: input.job,
+    sourceIdentity: input.sourceIdentity,
+    scope: input.scope,
+    key: registration.key,
+    registration: registration.registration,
+    captureId: registration.captureId,
+  });
 }
 
 /** No foreign client survives into this function. Owner, capture and control all resolve on this native client. */
@@ -609,14 +604,11 @@ async function advanceForeignOwnerWinner(
 }
 
 function event(job: IdentityJobRef) {
-  return {
-    type: IDENTITY_EPOCH_ADMITTED,
-    data: {
-      partition: identityJobPartition(job),
-      jobId: job.jobId,
-      epoch: job.epoch.toString(),
-    },
-  };
+  return identityEpochAdmitted({
+    partition: identityJobPartition(job),
+    jobId: job.jobId,
+    epoch: job.epoch.toString(),
+  });
 }
 /** Framework statements, Source locks, callbacks, outbox and receipts consume the same reservation. */
 export async function libraryIdentityCommand<T>(

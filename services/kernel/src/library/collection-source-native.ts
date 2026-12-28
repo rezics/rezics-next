@@ -1,4 +1,4 @@
-import { bindSqlOperands, shiftSqlParameters } from '../database/pg-parameters.ts';
+import { shiftSqlParameters } from '../database/pg-parameters.ts';
 import { decideExposure } from '@rezics/access';
 import { memoizedValue } from '../memoized.ts';
 import { privateSubjectDisclosureFootprint } from '../semantic/private-subject-disclosure.ts';
@@ -6,7 +6,7 @@ import { statementBytes } from '../database/statement-bytes.ts';
 import readTime from '../command/time.sql';
 import { everythingWindowFootprint } from './logical-everything-window.ts';
 import entryWindow from './logical-everything-entries.sql';
-import releasePointer from '../semantic/definitions-active.sql';
+import { routeZeroReleasePointer } from '../semantic/definition-release-read.ts';
 import ordinalPage from './collection-source-native-ordinal.sql';
 import { types, type Pool, type PoolClient, type QueryResult, type QueryConfig } from 'pg';
 
@@ -198,9 +198,7 @@ function openEverythingBindingSQL() {
 /** Keep the original native release pointer and the owner population on the same statement snapshot. */
 export function everythingEntryWindowSQL() {
   return memoizedValue(everythingEntryWindowSQL, () => {
-    if (releasePointer.params.length !== 1 || releasePointer.params[0] !== 'route')
-      throw new TypeError('Unexpected native release pointer operands');
-    const meaning = bindSqlOperands(normal(releasePointer.sql), ['0']);
+    const meaning = normal(routeZeroReleasePointer());
     return `SELECT e.*, m.digest AS "releaseDigest", m.head AS "releaseHead"
       FROM (${normal(entryWindow.sql)}) e LEFT JOIN (${meaning}) m ON true ORDER BY e.id`;
   });

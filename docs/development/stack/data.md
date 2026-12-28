@@ -48,11 +48,10 @@ directory first, so the new database imports and binds fresh native identities.
 The separate local showcase client binds the Global discussion, authored edition and eligible offer to the exact
 selected VNDB `v2002` native Subject identity.
 
-Decision: local persona setup opens mounted anonymous GET exposure groups plus the explicit M1 `search` (path 9,
-mixed Search), `search_advanced` (path 10, filters and POST `/v1/subjects:facets`), and `personal_library` for the
-protected VN source-statistic writer (path 2) and personal Library (path 20), through ordinary platform
-commands; `seed:dev` composes that same setup. Future additions must name a concrete M1 path here and in the bounded
-list in `services/auth/scripts/dev-stack.ts`; anonymous POST routes are not scanned for openings.
+Default persona setup and `seed:dev` open mounted anonymous GET groups except those requiring explicit account grants.
+Ordinary platform commands also open `search` (M1 path 9, mixed Search), `search_advanced` (path 10, filters and POST
+`/v1/subjects:facets`) and `personal_library` (path 2, protected VN source-statistic writes, and path 20, personal Library).
+Name each new M1 path here and in the list in `services/auth/scripts/dev-stack.ts`. Setup never scans anonymous POSTs.
 Production configuration and unlisted private/write gates retain their defaults.
 A public exposure opening admits that group, while ordinary route and resource permissions still apply. Kernel and
 both app servers bind loopback. Do not expose this development database or host to a network.

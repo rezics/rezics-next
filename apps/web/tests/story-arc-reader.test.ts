@@ -6,7 +6,7 @@ import {
   workId,
   otherWorkId,
   characterId,
-} from '../src/features/catalogue/story-arc-reader/examples';
+} from '../src/stories/subjects/story-arcs/story-arc-reader-examples';
 import { arcOverviewMode, arcStreams } from '../src/features/catalogue/story-arc-reader/model';
 
 test('only an admitted work can discover arcs without a preview or public count', () => {

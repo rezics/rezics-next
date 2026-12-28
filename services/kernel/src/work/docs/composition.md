@@ -2,10 +2,10 @@
 
 [Kernel Work](../README.md)
 
-Start with [the worker host](../../worker.ts), [native authorization](../authorization.ts) and [registration](../registry.ts). Keep service dependencies alive during workflow drain.
+Start with [the worker host](../../worker.ts), [native authorization](../authorization.ts) and [registration](../../composition/work.ts). Keep service dependencies alive during workflow drain.
 
 Work’s contract, core and application layers load no downstream behavior. Native SDK, SQL, clock,
-authorization, receipt association and selected-admission adapters are bound by `createKernel`,
+receipt association and selected-admission adapters are bound by `createKernel`,
 `createKernelRuntimeDefaults`, server and worker composition. [Product assembly](../../composition/work-modules.ts)
 imports domain work modules through public entries, including `ratingNativeWorkModule`. Search registers
 both `search_account_erasure` and `search_erasure` tombstone effects.
@@ -17,7 +17,9 @@ retention through their native suites.
 
 ## Registration and shutdown
 
-Ordinary composition supplies the native worker authorization factory before registering product work.
+[Work registration](../../composition/work.ts) binds the authorization factory to the worker's own
+dependencies. SDK and queue adapters cannot choose an authority. The application creates it once,
+on the first request from a registered module. [Registration types](../registry.ts) import no runtime code.
 The first Accounts registration must not synchronously load the Kernel module graph from inside a lazy
 `getAuthorization()` call. The installed worker lifecycle and default discovery journeys cover that startup path;
 authorization still uses the worker's original pool, client, clock, environment and receipt keys.

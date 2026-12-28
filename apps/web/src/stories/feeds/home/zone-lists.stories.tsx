@@ -5,8 +5,8 @@ import { discussionReaderId } from '../../../kernel/fake/board-conversation';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { novelZoneId } from '../../../kernel/fixtures/zone-catalogue';
 import { defaultSidebar } from '../../../shell/sidebar-model';
-import { animeCandidateIds } from '../../../zones/candidates/anime';
-import { animeShortRoute } from '../../../zones/candidates/anime-discovery';
+import { animeCandidateIds } from '../../../kernel/fake/zone-candidates/anime';
+import { animeShortRoute } from '../../../kernel/fake/zone-candidates/anime-discovery';
 import { PageStory } from '../../page';
 import type { TopicZone } from '../../../feeds/topics';
 

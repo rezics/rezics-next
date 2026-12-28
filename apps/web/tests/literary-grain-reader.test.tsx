@@ -8,7 +8,7 @@ import {
   literaryGrainExample,
   literaryIds,
   literaryStatement,
-} from '../src/features/catalogue/literary-reader/examples';
+} from '../src/stories/support/literary-reader-examples';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 
 test('Contents and Editions retain only their own exact native page, order, returns and recovery', async () => {

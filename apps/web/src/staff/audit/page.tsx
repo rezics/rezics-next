@@ -6,7 +6,7 @@ import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { verificationPageTimeout, withVerificationDeadline } from '../../account-verification/deadline';
+import { reviewPageTimeout, withReviewDeadline } from '../../settings/managed-read-deadline';
 import { privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
 import { privateReaderFingerprint, samePrivateReader } from '../../moderation/private-reader-origin';
 import { validGroup } from '../../platform/exposure/data';
@@ -55,10 +55,10 @@ function AuditWindow({
       try {
         const csrfFingerprint = await privateReaderFingerprint(csrf);
         if (!current()) return;
-        const read = await withVerificationDeadline(
+        const read = await withReviewDeadline(
           (signal) => readStaffAudit({ data: { ...selection.filters, ...(cursor && { cursor }) }, signal }),
           controller.signal,
-          verificationPageTimeout,
+          reviewPageTimeout,
         );
         publish(
           read && samePrivateReader(read.origin, { subject, csrfFingerprint }) ? read.result : { state: 'unavailable' },

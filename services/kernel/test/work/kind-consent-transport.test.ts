@@ -146,7 +146,7 @@ test('default Work composition enrolls the original Kind consumer through privat
   const program = `
     import assert from 'node:assert/strict';
     import pg from 'pg';
-    import { composeWork } from './src/work/registry.ts';
+    import { composeWork } from './src/composition/work.ts';
 
     const originalFetch = globalThis.fetch.bind(globalThis);
     globalThis.fetch = async (input, init) => {
@@ -253,7 +253,7 @@ test('maximum stored scopes fit canonical private transport actual with one-use 
   const program = `
     import assert from 'node:assert/strict';
     import pg from 'pg';
-    import { composeWork } from './src/work/registry.ts';
+    import { composeWork } from './src/composition/work.ts';
 
     const originalFetch = globalThis.fetch.bind(globalThis);
     globalThis.fetch = async (input, init) => {

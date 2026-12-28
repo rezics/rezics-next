@@ -102,7 +102,7 @@ function retryAfterHeader(headers: HeadersInit | undefined): string | undefined 
   }
 }
 
-function nativeFailure(result: {
+export function nativeFailure(result: {
   status: number;
   error?: unknown;
   headers?: HeadersInit | undefined;
@@ -260,5 +260,4 @@ export async function withdrawVerification(
   }
 }
 
-export { readVerificationEligibility, readVerificationTitle } from './adapters/verification';
 export { validateVerificationDraft } from './core/verification';

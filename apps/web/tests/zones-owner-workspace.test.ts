@@ -4,7 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { UI_LOCALES } from '@rezics/composition';
 import { CreateZone } from '../src/features/zones/manage/create';
 import { ZonesOwnerWorkspace } from '../src/features/zones/manage/workspace';
-import { fixtureZone, fixtureZoneId, zonesFixture } from '../src/features/zones/manage/fixtures';
+import {
+  fixtureZone,
+  fixtureZoneId,
+  zonesFixture,
+} from '../src/stories/zones/owner-workspace/zone-management-fixtures';
 import { copyStarter, starterChoices } from '../src/features/zones/manage/starters';
 import {
   invalidLabels,

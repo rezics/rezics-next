@@ -17,7 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
-import { verificationPageTimeout, withVerificationDeadline } from '../../account-verification/deadline';
+import { reviewPageTimeout, withReviewDeadline } from '../../settings/managed-read-deadline';
 import { verificationHref } from '../../account-verification/links';
 import { accountStatus } from '../../accounts/lifecycle-controls/status';
 import { privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
@@ -162,10 +162,10 @@ function AccountSearch({
       try {
         const csrfFingerprint = await privateReaderFingerprint(csrf);
         if (!current()) return;
-        const read = await withVerificationDeadline(
+        const read = await withReviewDeadline(
           (signal) => readStaffAccount({ data: { query: initialQuery, viewerId }, signal }),
           controller.signal,
-          verificationPageTimeout,
+          reviewPageTimeout,
         );
         if (!current()) return;
         if (

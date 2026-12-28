@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrate, POSTGRES_IMAGE, schemaDumps } from './database.ts';
-import { validateKernelMigrationVersions } from './migration-versions.ts';
+import { migrationFingerprint, validateKernelMigrationVersions } from './migration-versions.ts';
 import { cleanup, cleanupStale, docker, run } from './check.ts';
 import { cgroupArgs } from './search.ts';
 import {
@@ -72,17 +72,6 @@ function digest(value: string | Uint8Array): string {
 
 function checkoutKey(root = repository): string {
   return digest(resolve(root)).slice(0, 20);
-}
-
-/** Migration order and contents both identify the database schema this cache contains. */
-export function migrationFingerprint(files: readonly string[], root = directory): string {
-  const hash = createHash('sha256');
-  hash.update(POSTGRES_IMAGE).update('\0');
-  for (const file of [...files].sort()) {
-    const path = resolve(root, file);
-    hash.update(relative(root, path).split(sep).join('/')).update('\0').update(readFileSync(path)).update('\0');
-  }
-  return hash.digest('hex');
 }
 
 export function reusableDerivedDatabase(
@@ -476,7 +465,7 @@ export async function withThrowawayDatabase<T>(
     let url = '';
     if (reuse) {
       const migrations = Array.from(new Bun.Glob('db/**/migrations/*.sql').scanSync({ cwd: directory }));
-      const prepared = reusableDatabaseUrl(migrationFingerprint(migrations));
+      const prepared = reusableDatabaseUrl(migrationFingerprint(migrations, directory, POSTGRES_IMAGE));
       container = prepared.container;
       url = prepared.url;
     } else {

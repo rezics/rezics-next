@@ -2,7 +2,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
-import { routedId } from '../../accounts/resource-access/data';
+import { routedId } from '../../accounts/reference';
 import { rolePresentation } from '../../accounts/resource-access/permission-presentation';
 import { exposureGroupName } from '../../platform/exposure/groups';
 import { StaffLink } from '../navigation';

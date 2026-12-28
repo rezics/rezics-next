@@ -2,7 +2,7 @@ import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules';
 import { readListSelection } from '../../zones/visit';
 import type { ZonePageTarget } from '../../zones/appearance';
-import { BOOK_CANDIDATE_ZONE_IDS, readBookCandidatePage, readBookCandidateSubject } from '../../zones/candidates/book';
+import { BOOK_CANDIDATE_ZONE_IDS, readBookCandidatePage, readBookCandidateSubject } from './zone-candidates/book';
 
 type CandidateRead = ReturnType<typeof readBookCandidatePage>;
 

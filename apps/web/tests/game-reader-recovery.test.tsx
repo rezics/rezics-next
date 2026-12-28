@@ -3,7 +3,7 @@ import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
-import { gameExample, editionId } from '../src/features/catalogue/game-reader/examples';
+import { gameExample, editionId } from '../src/kernel/fixtures/game-reader';
 import type {
   GameReaderAddress,
   GameReaderRead,

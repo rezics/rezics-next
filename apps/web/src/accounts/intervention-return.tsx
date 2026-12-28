@@ -4,7 +4,7 @@ import { localizeHref } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
 import { staffHref } from '../staff/address';
 import { useStaffDuty } from '../staff/workspace';
-import { routedId } from './resource-access/data';
+import { routedId } from './reference';
 
 export function InterventionReturn({ accountId }: { accountId: string }) {
   const staff = useStaffDuty('accounts') && routedId(accountId);

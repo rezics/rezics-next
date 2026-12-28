@@ -7,7 +7,8 @@ import { admittedAccess, authenticateAccount } from '../support/admitted-access.
 import { LIFECYCLE_ACTIONS, type LifecycleRequest } from '../../src/access/lifecycle.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork, type WorkModule } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
+import type { WorkModule } from '../../src/work/registry.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { Access } from '../../src/request/access.ts';
 

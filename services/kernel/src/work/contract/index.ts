@@ -86,7 +86,6 @@ export type { SdkMaintenanceDispatch, SdkRetirementDispatch } from './bounds.ts'
 export { WORK_COST_AXES } from './cost.ts';
 export type { WorkCost, WorkCostAxis } from './cost.ts';
 export type {
-  AuthorizationPort,
   CostPort,
   EffectsPort,
   HistoryAssociationPort,

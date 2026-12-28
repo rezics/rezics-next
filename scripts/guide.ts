@@ -102,14 +102,19 @@ function ownerContext(path: string, all: boolean) {
     manifest: MANIFEST_PATH,
     ownershipIssue: production?.issue,
     registrations: fileRegistrations(manifest, [file]).get(file),
-    modules: modules.map(({ id, owner: engineeringOwner, publicEntries, allowedDependencies }) => {
-      if (all || publicEntries.length <= 12) return { id, engineeringOwner, publicEntries, allowedDependencies };
+    modules: modules.map(({ id, owner: engineeringOwner, publicEntries, compositionEntries, allowedDependencies }) => {
+      if (all || publicEntries.length + (compositionEntries?.length ?? 0) <= 12)
+        return { id, engineeringOwner, publicEntries, compositionEntries, allowedDependencies };
       const nearby = publicEntries.filter((entry) => entry.startsWith(parent + '/'));
       return {
         id,
         engineeringOwner,
         nearbyEntries: nearby.slice(0, 12),
         totalEntries: publicEntries.length,
+        ...(compositionEntries?.length && {
+          nearbyCompositionEntries: compositionEntries.filter((entry) => entry.startsWith(parent + '/')).slice(0, 12),
+          totalCompositionEntries: compositionEntries.length,
+        }),
         more: 'Use --all to include every public entry and allowed dependency.',
       };
     }),

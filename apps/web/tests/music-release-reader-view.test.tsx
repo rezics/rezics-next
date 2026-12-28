@@ -9,7 +9,7 @@ import {
   releaseId,
   albumId,
   recordingId,
-} from '../src/features/catalogue/music-release-reader/examples';
+} from '../src/stories/subjects/music/music-release-examples';
 import type {
   MusicReleaseAddress,
   MusicReleaseRead,

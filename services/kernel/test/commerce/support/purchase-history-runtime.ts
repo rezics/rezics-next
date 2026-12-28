@@ -3,7 +3,7 @@ import { createPool } from '../../../src/database/pool.ts';
 import { createStripePort } from '../../../src/commerce/stripe.ts';
 import { createCommerceWork } from '../../../src/commerce/work.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 
 const databaseUrl = process.env.DATABASE_URL!;
 const pool = createPool(databaseUrl);

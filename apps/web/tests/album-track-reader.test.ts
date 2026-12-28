@@ -6,7 +6,7 @@ import {
   exampleAlbum,
   exampleRecording,
   exampleOtherRecording,
-} from '../src/features/catalogue/album-track-reader/examples';
+} from '../src/stories/subjects/music/album-track-examples';
 import { albumTrackStreams, readAlbumTracks } from '../src/features/catalogue/album-track-reader/model';
 
 test('one bounded native window preserves ordering, independent slots and exact recording identities without hydration', async () => {

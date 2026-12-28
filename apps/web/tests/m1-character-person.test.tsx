@@ -7,7 +7,7 @@ import { planReads, platformRegistry, type CompositionDocument } from '@rezics/c
 import type { SubjectRead } from '@rezics/client';
 import { characterRelationshipsFixture } from '../src/kernel/fake/character-relationships';
 import { qualifiedRelationsPage } from '../src/kernel/fake/qualified-relations';
-import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
+import { personReaderExample } from '../src/stories/support/person-reader-examples';
 import type { SubjectPageData } from '../src/features/pages/subject';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

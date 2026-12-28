@@ -4,12 +4,11 @@ import {
   readVerification,
   requestVerification,
   withdrawVerification,
-  readVerificationTitle,
-  readVerificationEligibility,
   VerificationReadError,
   type AgentVerificationRequest,
   type VerificationInput,
 } from '../../src/settings/verification-core';
+import { readVerificationEligibility, readVerificationTitle } from '../../src/settings/adapters/verification';
 import { VerificationRecovery } from '../../src/settings/verification-recovery';
 import { withVerificationDeadline } from '../../src/settings/verification-request-deadline';
 import { createBrowserSettingsAmbient } from '../../src/settings/adapters/ambient';

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { CreateZone } from '../../../features/zones/manage/create';
 import { createOwnedZone } from '../../../features/zones/manage/request';
-import { zoneEditorFixture } from '../../../features/zones/editor/fixture';
+import { zoneEditorFixture } from '../owner-workspace/zone-editor-fixture';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { pickText } from '@rezics/composition';

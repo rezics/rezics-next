@@ -13,7 +13,7 @@ import {
   composedZonePrivateMountFake,
   composedZoneSparseFake,
   composedZoneWithheldFake,
-} from '../src/zones/static-fakes';
+} from '../src/kernel/fixtures/static-zones';
 import { isolatePublicZonePage, receiveZonePage } from '../src/zones/receive';
 import { projectZoneSlots, zoneTypeListTarget } from '../src/zones/slots';
 
@@ -21,7 +21,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const { zoneTopicPage } = await import('../src/feeds/topic-read');
 const { readZonePage } = await import('../src/zones/zone-read');
-const { ZoneComposedPage } = await import('../src/zones/page');
+const { ZoneComposedPage } = await import('../src/zones/zone-shell');
 
 const zoneId = composedZoneMembersFake.zone.id;
 const privateId = composedZonePrivateMountFake.zone.id;

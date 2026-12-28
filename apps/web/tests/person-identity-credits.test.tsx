@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { relationActor, relationFixture, relationProperty } from '../src/kernel/fake/catalogue-relations';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
+import { personReaderExample } from '../src/stories/support/person-reader-examples';
 import { personCrossSourceIdentity, personGroups } from '../src/features/catalogue/person-reader/model';
 import { creditVisit } from '../src/features/catalogue/credit-inspection/model';
 import { creditReturn, creditWindowHref } from '../src/features/catalogue/credit-inspection/navigation';

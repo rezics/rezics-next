@@ -8,9 +8,7 @@ import { readReceiptKeyRing } from '../command/receipt-key.ts';
 import type { Access } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from './client.ts';
-
-export type WorkerAuthorization = Readonly<{ access: Access; readConsent: CurrentConsentReader }>;
-export { readAuthConsentConfig };
+import type { WorkerAuthorization } from './registry.ts';
 
 /** Trusted composition uses the complete mounted catalogue without compiling HTTP handlers. */
 export function createWorkerAuthorization(

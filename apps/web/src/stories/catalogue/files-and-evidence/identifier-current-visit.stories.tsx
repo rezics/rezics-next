@@ -8,7 +8,7 @@ import {
   identifierVisitExample,
   identifierExampleAddress,
   identifierExampleDuplicate,
-} from '../../../features/catalogue/identifier-current-visit-examples';
+} from './identifier-current-visit-examples';
 import { identifierRouteHref } from '../../../features/catalogue/identifier-current-visit';
 import type { IdentifierEvidenceRead } from '../../../features/catalogue/identifier-current-visit-evidence';
 import { IdentifiersProfile } from '../../../features/catalogue/identifiers-profile-view';

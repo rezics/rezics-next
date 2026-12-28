@@ -1,11 +1,11 @@
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { Scenario } from '../../../features/zones/manage/fixtures';
+import type { Scenario } from './zone-management-fixtures';
 import { starterChoices } from '../../../features/zones/manage/starters';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { configuredStaticZoneHomeFake } from '../../../zones/static-fakes';
+import { configuredStaticZoneHomeFake } from '../../../kernel/fixtures/static-zones';
 import { RoutedSettings } from '../settings/routed-settings';
 import { ZoneOwnerStory } from './owner-visit';
 

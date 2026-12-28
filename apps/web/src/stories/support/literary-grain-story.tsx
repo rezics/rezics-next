@@ -1,6 +1,6 @@
 import type { Decorator } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { literaryGrainExample } from '../../features/catalogue/literary-reader/examples';
+import { literaryGrainExample } from './literary-reader-examples';
 
 const client = new QueryClient();
 

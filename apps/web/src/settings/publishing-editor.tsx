@@ -6,13 +6,8 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import {
-  destinationId,
-  publishingRecipient,
-  type Destination,
-  type GrantReview,
-} from '../accounts/publishing/contract';
-import { requestPublishing } from '../accounts/publishing/browser';
+import type { Destination, GrantReview } from '../accounts/publishing/contract';
+import { destinationId, publishingRecipient, requestPublishing } from '../accounts/publishing/browser';
 import type { Pairing } from '../accounts/publishing/pairing';
 import { GrantScope, RecipientReview } from '../accounts/publishing/summary';
 import { m } from '../paraglide/messages.js';

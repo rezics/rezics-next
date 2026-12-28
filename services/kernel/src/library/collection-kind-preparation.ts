@@ -12,7 +12,7 @@ import {
 import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
+import type { IdentityScopeObservation } from '../semantic/identity-scope-closure.ts';
 import { nativeSourceFence } from './native-source-fence.ts';
 import {
   authorizeNativeCollectionMetadata,

@@ -9,7 +9,11 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
+import {
+  identityEpochWake,
+  type IdentityJobRef,
+  type IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   holdCommittedIdentityScopeReceipt,
   identityScopeCommittedReceiptFootprint,
@@ -22,7 +26,6 @@ import {
   withIdentitySourceConsumerMaintenance,
   type IdentitySourceConsumerMaintenanceContext,
 } from '../semantic/identity-source-consumer-maintenance.ts';
-import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import type { WorkContext } from '../work/registry.ts';
 import type { NativeCollectionWork } from './collection-source-work.ts';
 import {
@@ -259,9 +262,7 @@ async function advanceLibraryIdentityOwnerPublication(
       recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
       return {
         value: true,
-        events: [
-          { type: IDENTITY_EPOCH_ADMITTED, data: { jobId: job.jobId, epoch: job.epoch.toString(), partition: home } },
-        ],
+        events: [identityEpochWake(job, home)],
       };
     },
     identityScopeCommittedReceiptFootprint,

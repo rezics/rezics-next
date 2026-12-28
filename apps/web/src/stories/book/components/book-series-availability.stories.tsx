@@ -1,11 +1,7 @@
 import { getLocale } from '../../../paraglide/runtime';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { LiteraryReaderEntry } from '../../../features/catalogue/literary-reader/entry';
-import {
-  literaryGrainExample,
-  literaryIds,
-  literaryStatement,
-} from '../../../features/catalogue/literary-reader/examples';
+import { literaryGrainExample, literaryIds, literaryStatement } from '../../support/literary-reader-examples';
 import { grainExample, literaryReaderContext } from '../../support/literary-grain-story';
 
 const meta = {

@@ -7,7 +7,7 @@ import {
   arcId,
   workId,
   characterId,
-} from '../src/features/catalogue/story-arc-reader/examples';
+} from '../src/stories/subjects/story-arcs/story-arc-reader-examples';
 import type { ArcAddress, ArcRead, ArcTransport } from '../src/features/catalogue/story-arc-reader/model';
 import type { Reader } from '../src/subject/reader';
 const { m } = await import('../src/paraglide/messages.js');

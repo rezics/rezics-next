@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
-import { composedZoneMembersFake } from '../src/zones/static-fakes';
+import { composedZoneMembersFake } from '../src/kernel/fixtures/static-zones';
 import {
   parseZoneVisit,
   retainZoneCursor,

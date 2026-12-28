@@ -1,7 +1,7 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomUUID } from 'node:crypto';
 import type { CommunityDriver, CommunityGrowth, Fixture } from '../../../../../specs/community-driver.ts';
-import { composeWork } from '../../../src/work/registry.ts';
+import { composeWork } from '../../../src/composition/work.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import { createCommunityWorkModule } from '../../../src/community/work.ts';
 

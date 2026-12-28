@@ -13,7 +13,7 @@ const communityWorkModule = createCommunityWorkModule({ deadlineNow: () => Date.
 import { createKernel } from '../../src/http/kernel.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { productionActions } from '../support/production-actions.ts';
 import { checkGrowth, openGrowthDatabase, assertGrowthAccessPaths } from '../support/growth.ts';

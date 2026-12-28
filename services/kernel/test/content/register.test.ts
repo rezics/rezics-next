@@ -39,7 +39,7 @@ import {
 import { runCommand } from '../../src/command/command.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
-import { composeWork } from '../../src/work/registry.ts';
+import { composeWork } from '../../src/composition/work.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
