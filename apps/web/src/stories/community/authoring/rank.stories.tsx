@@ -140,6 +140,10 @@ async function openDraft(ctx: Play, retry = false) {
 
 const writer = { visitor: 'Signed In', credentialMode: 'session', prepareSessionOnEntry: true } as const;
 
+export const AccountBoards: Story = {
+  args: { ...writer, accountId: '00000000-0000-4000-8000-000000000042' },
+};
+
 export const DiscussionDraft: Story = {
   args: writer,
   tags: ['interaction'],

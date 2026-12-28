@@ -21,6 +21,24 @@ where anyone using the browser can open it. **Saved boards** lets you reopen or 
 You can update a saved board or save a separately named copy. Browser data can be cleared.
 None of these choices rates a Subject.
 
+### Keep a board with your account
+
+1. Sign in and open **Saved boards**. **My boards** belongs to your account. Select
+   **This browser** to see the boards anyone using this browser can open.
+2. Open one of your own browser boards. Check the labels, notes, Subject IDs and
+   placements. Choose **Save** → **Save to My boards**. The original stays in
+   this browser. Challenge passes and reasons stay out of the copy.
+3. For new boards use the same **Save to My boards** action. To sync, turn on
+   account sync in Rank on each device where it is available. Signing in or
+   enabling sync leaves the shared browser boards alone.
+4. Open **Saved boards** → **My boards** to continue. **Update saved board**
+   changes that copy. Removing it also removes it on devices that sync.
+
+Each list holds 16 boards. Saving works locally even when sync is off. If you
+are offline, check that sync finishes when you reconnect before clearing browser
+data. When a saved version changes while you edit, your work stays open. Use
+**Save a copy** to keep it before reopening the changed version.
+
 ### Choose entries from a Collection
 
 1. While signed in, choose **Find Subjects** → **Collection**. Paste a Collection link
@@ -76,12 +94,12 @@ Challenge files change the entry keys. Keep the editable copy for your own revis
 
 ### Revisit a ranking after reading more
 
-If you saved a copy in this browser, open **Saved boards** and choose **Compare**
+Open **Saved boards**, select the library with your copy and choose **Compare**
 beside its title. Selecting the title itself opens that board instead. Inside
 **Challenge**, use **Compare saved copy** to keep working on your current answer.
 
 Check the date, short reference and saved placements, then choose **Compare**.
-Your unsaved changes stay under **Yours**. If another tab changed the copy
+Your unsaved changes stay under **Yours**. If another tab or device changed the copy
 before you confirmed, choose it again and review the new version. Once the
 comparison opens, later saves leave it unchanged. Use **Choose another**
 to switch copies. To keep this month’s baseline, give your next version a new
@@ -148,6 +166,8 @@ if you want a separate copy. Review the board in the discussion editor, then cho
 to put it in the draft. If you need to sign in first, save the board or download the file.
 After signing in, choose **Saved boards** or **Open board file** in the picker. Those options
 are also available from **Rankings and grids** in an existing Blocks draft.
+The discussion picker shows browser boards. For **My boards**, open the board
+in Rank first and start the discussion from its review.
 
 On a separate Rank site, this new discussion opens on the same site so you can still use
 its saved boards. To work on another site, download an editable board and open the file there.
