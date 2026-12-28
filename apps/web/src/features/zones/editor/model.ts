@@ -14,6 +14,7 @@ import type {
   ZonePublishInput,
 } from '../../../zones/appearance';
 import { canCheckGuide, guidePaths, sameGuideHead } from './guide-links';
+import { reviewedDraft, type PageSource } from './guide-conflict';
 import { pageLinksForSave } from './page-paths';
 import { zoneRouteHref } from '../../../zones/destinations';
 import { hasValidOwnerCsrfToken, type OwnerReadObservation } from './owner-lifetime';
@@ -112,7 +113,7 @@ export type EditorState = {
       }
     | undefined;
   checkingGuide?: { path: string } | undefined;
-  notice?: 'saved' | 'published' | 'refreshed' | 'restored' | undefined;
+  notice?: 'saved' | 'published' | 'refreshed' | 'restored' | 'reviewed' | undefined;
   generation: number;
 };
 
@@ -276,7 +277,12 @@ export class ZoneEditorSession {
       } else this.accept(loaded);
     } catch {
       if (!this.current()) return;
-      this.update({ busy: false, failure: this.localFailure() });
+      const failure = this.localFailure();
+      this.update({
+        busy: false,
+        failure,
+        conflict: this.state.conflict && { ...this.state.conflict, resource: failure },
+      });
     }
   }
   private accept(loaded: Loaded, restored = false) {
@@ -298,13 +304,16 @@ export class ZoneEditorSession {
       generation: this.state.generation + 1,
     });
   }
-  resolve(choice: 'reload' | 'reapply') {
-    if (!this.current()) return;
+  resolve(choice: 'reload' | 'reapply' | { head: Loaded; choices: ReadonlyMap<string, PageSource> }) {
+    if (!this.current() || this.state.busy) return;
     const loaded = this.state.conflict;
     if (!loaded || loaded.resource.kind !== 'ready') return;
     if (choice === 'reload') this.accept(loaded);
     else {
-      if (loaded.resource.value.zone.deletedAt) return;
+      if (loaded.resource.value.zone.deletedAt || !loaded.permissions.configure) return;
+      if (choice !== 'reapply' && choice.head !== loaded) return;
+      const draft = choice === 'reapply' ? this.state.draft : reviewedDraft(this.state, choice.choices);
+      if (!draft) return;
       this.attempt = undefined;
       const current = loaded.resource.value.zone.visibility;
       // Keeping a draft across a concurrent change must not silently widen its audience.
@@ -314,6 +323,8 @@ export class ZoneEditorSession {
       this.update({
         loaded,
         saved: loaded.resource.value,
+        draft,
+        notice: choice === 'reapply' ? undefined : 'reviewed',
         guestChecks: new Map(),
         pendingVisibility: narrowsVisibility(current, intended) ? intended : undefined,
         conflict: undefined,
