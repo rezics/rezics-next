@@ -1,4 +1,5 @@
-import type { Access } from '../request/access.ts';
+import type { Access, Resource } from '../request/access.ts';
+import type { RealmHomeDiscussionDependencies, RealmHomeDiscussionReader } from '../content/realm-community.ts';
 import type { CommandTransaction } from '../command/command.ts';
 
 /** Community's cross-domain capabilities. Composition supplies the existing native values.
@@ -58,7 +59,7 @@ export type CommunityDomainPorts = Readonly<{
   grantGroupRole: typeof import('../access/resource-group-grant.ts').grantGroupRole;
   readViewerActions: typeof import('../access/viewer-actions.ts').readViewerActions;
   platformRootAnchor: typeof import('../commerce/catalogue.ts').platformRootAnchor;
-  createRealmPublicationPolicies: typeof import('../content/realm-discussion-destination.ts').createRealmPublicationPolicies;
+  createRealmPublicationPolicies: (tx: CommandTransaction, realm: Resource, title: string) => Promise<void>;
   prepareRealmRulesSelection: typeof import('../content/community-presentation-rules.ts').prepareRealmRulesSelection;
   rulesKey: typeof import('../content/community-presentation-rules.ts').rulesKey;
   readCommunityPresentations: typeof import('../content/community-presentation.ts').readCommunityPresentations;
@@ -72,7 +73,7 @@ export type CommunityDomainPorts = Readonly<{
   readExactPublishedRulesForAuthoring: typeof import('../content/reads.ts').readExactPublishedRulesForAuthoring;
   readBoardPageActionEvidence: typeof import('../content/reads.ts').readBoardPageActionEvidence;
   readExactPublishedRules: typeof import('../content/reads.ts').readExactPublishedRules;
-  createRealmHomeDiscussionObservationReader: typeof import('../content/realm-discussion-home.ts').createRealmHomeDiscussionObservationReader;
+  createRealmHomeDiscussionObservationReader: (deps: RealmHomeDiscussionDependencies) => RealmHomeDiscussionReader;
   exactRealmPresentationImage: typeof import('../content/realm-media.ts').exactRealmPresentationImage;
   readRealmPresentationImages: typeof import('../content/realm-media.ts').readRealmPresentationImages;
   claimRealmPresentationMedia: typeof import('../content/realm-media.ts').claimRealmPresentationMedia;
