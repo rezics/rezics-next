@@ -6,7 +6,8 @@ Find the person making the next decision. Each link opens the evidence, the step
 to try, the access required and a reason to stop. Check [release scope](../../scope.md)
 before inviting anyone. [Search by fit or reference](../../../examples/opportunities/README.md#bring-the-opportunity-list-into-rezics)
 for direct actions, manual handoffs, gaps and restricted systems. For a first trial,
-[start with a comparison](../../opportunities.md#what-to-try-first).
+[start with a comparison](../../opportunities.md#what-to-try-first). To see which jobs
+could serve one group, [compare reasons to switch](switching.md).
 
 [Readers](#readers-and-clubs) · [Writers](#writers-and-editors) · [Publishing](#independent-publishing) ·
 [Study](#study-and-evidence) · [Communities](#communities-and-events) ·
