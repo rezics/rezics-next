@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
-import { boundedReadWindow } from '../database/bounded-read-window.ts';
+import { boundedReadWindow } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import type { AccessClient } from '../request/access.ts';
 import type { CursorBinding } from '../tokens/cursor.ts';

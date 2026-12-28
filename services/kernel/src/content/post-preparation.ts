@@ -1,7 +1,6 @@
 import type { Pool } from 'pg';
 import { requireAccessDeadline } from '../access/unavailable.ts';
-import { boundedReadWindow } from '../database/bounded-read-window.ts';
-import { hasQueryAccounting } from '../database/pool.ts';
+import { boundedReadWindow, hasQueryAccounting } from '../database/pool.ts';
 
 // A gap between checkouts does not imply that the other pages have finished.
 // Once visits overlap, keep the pool on one worker per page until all have left.
