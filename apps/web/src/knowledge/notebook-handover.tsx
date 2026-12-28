@@ -4,8 +4,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { Copy, NotebookPen } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Copy, NotebookPen, Trash2 } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { privateDocumentHref, type KnowledgePrivateHead } from './private-knowledge';
@@ -23,6 +23,10 @@ export function withInstructions(body: DocumentSnapshot, text: string) {
 
 /** A co-editor can leave ordinary writing and send the private address to the owner. */
 export function NotebookHandover({
+  opener,
+  text,
+  setText,
+  discard,
   head,
   body,
   saved,
@@ -30,6 +34,10 @@ export function NotebookHandover({
   locale,
   insert,
 }: {
+  opener: RefObject<HTMLButtonElement | null>;
+  text: string;
+  setText: (text: string) => void;
+  discard: () => void;
   head: KnowledgePrivateHead;
   body: DocumentSnapshot;
   saved: boolean;
@@ -39,9 +47,9 @@ export function NotebookHandover({
 }) {
   const options = { locale: locale as never };
   const id = useId();
-  const opener = useRef<HTMLButtonElement>(null);
+  const instructions = useRef<HTMLTextAreaElement>(null);
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
+  const written = !!text.trim();
   const [error, setError] = useState(false);
   const [link, setLink] = useState<string | true | null>(null);
   const manualLink = useRef<HTMLInputElement>(null);
@@ -64,7 +72,6 @@ export function NotebookHandover({
       setError(true);
       return;
     }
-    setText('');
     setOpen(false);
   }
 
@@ -81,25 +88,44 @@ export function NotebookHandover({
 
   return (
     <>
-      <Button
-        type="button"
-        ref={opener}
-        disabled={disabled}
-        className={knowledgeControl}
-        variant="outline"
-        aria-haspopup="dialog"
-        onClick={() => {
-          setLink(null);
-          setError(false);
-          setOpen(true);
-        }}
-      >
-        <NotebookPen aria-hidden />
-        {title}
-      </Button>
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        <Button
+          type="button"
+          ref={opener}
+          disabled={disabled}
+          className={knowledgeControl}
+          variant="outline"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setLink(null);
+            setError(false);
+            setOpen(true);
+          }}
+        >
+          <NotebookPen aria-hidden />
+          {written ? m.knowledge_handover_resume({}, options) : title}
+        </Button>
+        {written && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="ui-touch-target"
+            size="icon"
+            aria-label={m.knowledge_handover_discard({}, options)}
+            title={m.knowledge_handover_discard({}, options)}
+            disabled={disabled}
+            onClick={() => discard()}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        )}
+      </div>
       <ResponsiveDialog
         open={open}
         onOpenChange={setOpen}
+        onOpenChangeComplete={(visible) => {
+          if (visible && written) instructions.current?.focus();
+        }}
         title={title}
         description={m.knowledge_handover_scope({}, options)}
         closeLabel={m.editor_workbench_close({}, options)}
@@ -139,6 +165,7 @@ export function NotebookHandover({
           <Field>
             <FieldLabel htmlFor={id}>{m.knowledge_handover_instructions({}, options)}</FieldLabel>
             <Textarea
+              ref={instructions}
               id={id}
               className="min-h-24"
               maxLength={4000}
@@ -153,32 +180,36 @@ export function NotebookHandover({
           <Button type="button" className={knowledgeControl} disabled={!text.trim() || disabled} onClick={append}>
             {m.knowledge_memo_insert_confirm({}, options)}
           </Button>
-          <div className="space-y-2 border-t border-border pt-3 text-sm">
-            <p>{m.knowledge_handover_link({}, options)}</p>
-            <Button
-              type="button"
-              className={knowledgeControl}
-              variant="outline"
-              disabled={!saved || disabled || !!text.trim()}
-              onClick={() => void copy()}
-            >
-              <Copy aria-hidden />
-              {m.book_share_copy({}, options)}
-            </Button>
-            {link === true && <p role="status">{m.realm_link_copied({}, options)}</p>}
-            {typeof link === 'string' && (
-              <Field>
-                <FieldLabel htmlFor={id + '-link'}>{m.link_copy_manual({}, options)}</FieldLabel>
-                <Input
-                  ref={manualLink}
-                  id={id + '-link'}
-                  readOnly
-                  value={link}
-                  onFocus={(event) => event.currentTarget.select()}
-                />
-              </Field>
-            )}
-          </div>
+          {written ? (
+            <p className="text-sm text-muted-foreground">{m.knowledge_handover_visit({}, options)}</p>
+          ) : (
+            <div className="space-y-2 border-t border-border pt-3 text-sm">
+              <p>{m.knowledge_handover_link({}, options)}</p>
+              <Button
+                type="button"
+                className={knowledgeControl}
+                variant="outline"
+                disabled={!saved || disabled || !!text.trim()}
+                onClick={() => void copy()}
+              >
+                <Copy aria-hidden />
+                {m.book_share_copy({}, options)}
+              </Button>
+              {link === true && <p role="status">{m.realm_link_copied({}, options)}</p>}
+              {typeof link === 'string' && (
+                <Field>
+                  <FieldLabel htmlFor={id + '-link'}>{m.link_copy_manual({}, options)}</FieldLabel>
+                  <Input
+                    ref={manualLink}
+                    id={id + '-link'}
+                    readOnly
+                    value={link}
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                </Field>
+              )}
+            </div>
+          )}
         </div>
       </ResponsiveDialog>
     </>

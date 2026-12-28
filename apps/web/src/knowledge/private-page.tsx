@@ -895,6 +895,9 @@ function PrivateKnowledgeEditor({
     backToDocument.current?.scrollIntoView({ block: 'start' });
   }, [jump]);
   const [head, setHead] = useState<KnowledgePrivateHead | null>(null);
+  // A handover belongs to this admitted visit, independently of ordinary revision saves.
+  const [handover, setHandover] = useState('');
+  const handoverOpener = useRef<HTMLButtonElement>(null);
   const [headLifecycleRevision, setHeadLifecycleRevision] = useState(0);
   const [editorPending, renderEditorPending] = useState(false);
   const editorPendingRef = useRef(false);
@@ -1221,6 +1224,7 @@ function PrivateKnowledgeEditor({
     readSequence.current += 1;
     setBinding(null);
     setHead(null);
+    setHandover('');
     setTransferSelection(null);
     setDraft(null);
     setEditorPending(false);
@@ -2150,26 +2154,32 @@ function PrivateKnowledgeEditor({
     (address.kind === 'resume' || !!createdAddress) &&
     !!head &&
     (!sameDraft(draft, acknowledgedDraft ?? copyDraft(head)) || editorPending);
-  const departureSignature = JSON.stringify([
-    access.owner,
-    notebookTitle,
-    documentDraft,
-    draft,
-    notebookReceipt,
-    documentReceipt,
-    revisionReceipt,
-    unresolved,
-    pending,
-    transferPending,
-  ]);
   const commandUnresolved = unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
   const memoPassage = useMemoPassage();
-  const { requestNavigation } = useAuthoringDeparture(
-    createDirty || resumeDirty || commandUnresolved,
+  const hasInstructions = !!handover.trim();
+  const isEditor = access.collaborationRole === 'editor';
+  // The editor is already keyed by visit identity. The guard only needs protection transitions.
+  const { requestNavigation, requestDiscard } = useAuthoringDeparture(
+    createDirty || resumeDirty || commandUnresolved || hasInstructions,
     commandUnresolved,
-    departureSignature,
-    discardDraft,
+    JSON.stringify([createDirty, resumeDirty, commandUnresolved, hasInstructions]),
+    isEditor ? () => {
+      // Only the handover control requests a local discard. Leave retires the whole visit.
+      setHandover('');
+      requestAnimationFrame(() => handoverOpener.current?.focus());
+    } : discardDraft,
     retire,
+    undefined,
+    isEditor ? {
+      title: m.knowledge_note_leave_title({}, options),
+      unsaved: hasInstructions ? m.knowledge_handover_leave({}, options) : m.knowledge_note_leave_unsaved({}, options),
+      pending: hasInstructions
+        ? m.knowledge_handover_leave_pending({}, options)
+        : m.knowledge_note_leave_pending({}, options),
+      discardTitle: m.knowledge_handover_discard_title({}, options),
+      discardUnsaved: m.knowledge_handover_discard_help({}, options),
+      discardAction: m.knowledge_handover_discard({}, options),
+    } : undefined,
   );
   const returnToMemo = memoPassage && (
     <Button type="button" variant="link" className={controlClass} onClick={() => requestNavigation(memoPassage.back)}>
@@ -3322,6 +3332,10 @@ function PrivateKnowledgeEditor({
           {sourceReturn}
           {access.collaborationRole === 'editor' && access.revise === 'available' && (
             <NotebookHandover
+              opener={handoverOpener}
+              text={handover}
+              setText={setHandover}
+              discard={requestDiscard}
               head={head}
               body={draft.body}
               locale={locale}
@@ -3344,6 +3358,7 @@ function PrivateKnowledgeEditor({
                 )
                   return false;
                 setDraft({ ...draft, body });
+                setHandover('');
                 setEditorGeneration((version) => version + 1);
                 setPreview(true);
                 return true;
@@ -4606,7 +4621,7 @@ export function KnowledgePrivateAccessEntry({
       </PrivatePageFrame>
     );
   return (
-    <KnowledgePrivateVisitBoundary>
+    <KnowledgePrivateVisitBoundary editor={access.collaborationRole === 'editor'}>
       <PrivateKnowledgeEditorOwner
         owner={JSON.stringify([access, locale, address, operationSourceId(operations)])}
         address={address}
@@ -4620,16 +4635,18 @@ export function KnowledgePrivateAccessEntry({
   );
 }
 
-function KnowledgePrivateVisitBoundary({ children }: { children: React.ReactNode }) {
+function KnowledgePrivateVisitBoundary({ children, editor }: { children: React.ReactNode; editor?: boolean }) {
   return (
     <AuthoringDepartureBoundary
       sessionBound
       navigationContext={knowledgeAuthoringNavigationContext}
-      navigationMessages={{
-        title: m.knowledge_note_leave_title(),
-        unsaved: m.knowledge_note_leave_unsaved(),
-        pending: m.knowledge_note_leave_pending(),
-      }}
+      {...(!editor && {
+        navigationMessages: {
+          title: m.knowledge_note_leave_title(),
+          unsaved: m.knowledge_note_leave_unsaved(),
+          pending: m.knowledge_note_leave_pending(),
+        },
+      })}
     >
       {children}
     </AuthoringDepartureBoundary>
