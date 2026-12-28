@@ -130,19 +130,28 @@ existing scopes.
 The notebook stays with its owner. The [manual handover study](../research/product-visits/handover.md)
 compares the pilot with Outline, Notion Wiki and Yuque.
 
-**Leave the work.** As a co-editor, open the right placement, read the working text and choose
-[Prepare handover](../../apps/web/src/knowledge/notebook-handover.tsx). Check the exact notebook
-and document. Enter the unfinished job in your own words. **Insert into draft** appends ordinary
-paragraphs to the current writing and opens the preview. Review the whole draft and save a
-revision. Everyone with notebook access can read it. A name in the text assigns no role and
-sends no message. Closing the dialog keeps the input only during this visit. After a successful
-readback, reopen the dialog to copy the private link for the owner. It opens the document's current
-draft. Only the notebook owner manages access.
+**Leave instructions.** As an admitted Editor, open the right placement and choose
+[Prepare handover](../../apps/web/src/knowledge/notebook-handover.tsx). Check the notebook and
+document before writing. Closing the panel keeps the instructions in this visit. Use
+**Resume handover** to continue. You can edit and save the note separately while the
+instructions wait. That save excludes them.
 
-The dialog accepts up to 4,000 characters. Insertion checks the combined document against the
-2 MiB limit and preserves existing block IDs, references and metadata. Only the ordinary
-[revision command](../../apps/web/src/knowledge/private-page.tsx) saves it. Until then, a
-preview remains local. The document link contains the notebook and document IDs only.
+* **Stay** cancels departure. **Leave** drops the uninserted instructions and unsaved
+  changes. If a save is unconfirmed, leaving also drops the retry option. A submitted
+  request may still finish.
+* **Discard handover** beside Resume asks for confirmation and clears just the instructions.
+  Use it when the next shift no longer needs them.
+* **Insert into draft** appends the instructions once to the current writing and opens Preview.
+  Check the full note and choose **Save revision**. Everyone with notebook access can read
+  the saved instructions. A name in the text assigns no role and sends no message.
+  After successful readback, reopen the panel to copy the private link for the owner.
+  It opens the document's current draft. Only the notebook owner manages access.
+
+The panel accepts up to 4,000 characters. Insertion checks the combined document against
+the 2 MiB limit and preserves existing block IDs, references and metadata. Only the ordinary
+[revision command](../../apps/web/src/knowledge/private-page.tsx) saves it. The link contains
+the notebook and document IDs only. Losing access, changing sessions or closing the browser
+can clear unfinished writing. See [pausing a handover](../research/product-visits/handoverstay.md).
 
 **Check the successor.** As owner, match the notebook ID in **Manage collaborators**.
 **Review editors** shows direct Editor roles and Editor grants for current Realm members.
