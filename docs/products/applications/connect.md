@@ -85,6 +85,28 @@ If a clip is missing, retry the read or remove that entry before exporting.
 Update the set to keep your change. If another window changed the set first,
 save your selection under a new name or reopen the latest set.
 
+## Read a set in order
+
+Open a saved set under **Sets** or **Research sets**. Save any changes to
+the order first. Choose **Read set** to start at the beginning or **Read
+from here** on a particular clip. Check the saved date if two clips have
+the same title and address.
+
+- **Next part** stays in the current copy. **Next clip** follows the set
+  order. **Previous clip** returns to the part you last visited in this
+  session. **Set** or Escape takes you back to the current row.
+- **Save place** keeps one clip and part for this set on this device.
+  Reopen the set and choose **Resume**. The place follows the clip if
+  you reorder it. Choose **Clear place** there to forget it. **Save as
+  new** starts a separate set without a place.
+- If a saved copy disappears, its number stays visible. Retry, choose
+  a neighboring clip or return to remove the entry and update the set.
+  If another window changed the set, reopen it from the list.
+
+Reading a set leaves **Read later** positions unchanged. For edits, use
+**Open clip** in the set. Choose **Markdown** separately to prepare an
+export. Check your export choices again after returning from the reader.
+
 ## Move saved clips
 
 Start in **Web clipper → Saved** and choose what to take.
@@ -102,8 +124,9 @@ private notes and choose **Download backup**.
 
 **Keep this file private.** Anyone with the JSON can read full addresses,
 surrounding words, saved text, annotations, highlights, tags and linked
-Subjects. A private backup includes exact reading places. Highlight drafts,
-conversations and site templates stay in the original profile.
+Subjects. A private backup includes exact **Read later** places. Set
+places, highlight drafts, conversations and site templates stay in the
+original profile.
 To pass along just a selection and its part number, use **Read on
 another device** in its reader instead. Open that file in **Read later**.
 

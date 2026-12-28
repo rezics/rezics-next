@@ -115,6 +115,28 @@ Review reads only those IDs in one transaction and keeps their order. Show missi
 positions until the reader resolves them. Reopening reads current copies and resets
 export choices.
 
+### Read a set in order
+
+Try [Read set](http://127.0.0.1:6011/?path=/story/connect-web-clipper--read-set).
+In **Research sets → Sound seminar**, start at clip 2 and save part 2.
+Compare the next capture, return with Escape and resume April. Spring
+seminar opens a missing member on resume. See the
+[reader guide](../../docs/products/applications/connect.md#read-a-set-in-order)
+and [comparison with Reader and epub.js](../../docs/research/product-visits/setreader.md).
+
+The [set reader](src/capture/set-reader.tsx) follows the saved order even
+when the Read later queue sorts the same copies differently. Each crossing
+checks the set revision and reads one member by ID in one transaction.
+Keep the last part per visited ID in memory until the reader leaves.
+Return focus to the current row after reloading review. A missing member
+keeps its slot. A changed set requires a fresh choice from the list.
+
+Only **Save place** records a member ID and zero-based part in the existing
+set record. Validate the part against that copy under the set write lock.
+Saving or clearing a place advances the set revision. Keep the place when
+reordering, drop it when removing that member and omit it from set and library
+backups. No set navigation writes a clip or its Read later state.
+
 ### Prepare a clip export
 
 A trusted host passes 1–32 distinct [captured clips](src/capture/saved.ts) in review order

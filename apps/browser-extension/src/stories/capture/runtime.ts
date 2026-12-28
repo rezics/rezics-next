@@ -4,6 +4,7 @@ import {
   matchingEntries,
   sameCapture,
   setConflict,
+  SetChanged,
   validSetPlace,
   setPageSize,
   type ResearchSet,
@@ -67,7 +68,7 @@ export function createCapture(record: (message: string) => void, options: Option
       const ids = Array.isArray(selection) ? selection : selection.ids;
       if (!Array.isArray(selection)) {
         const conflict = setConflict(selection, sets.get(selection.key));
-        if (conflict) throw Error('This set changed. Choose the set again to read its current copies.');
+        if (conflict) throw new SetChanged();
       }
       if (failRead) {
         failRead = false;
@@ -75,8 +76,9 @@ export function createCapture(record: (message: string) => void, options: Option
       }
       const selected = new Map<string, SavedClip>();
       for (const id of ids) {
+        if (member !== undefined && member !== id) continue;
         const clip = clips.get(id);
-        if (clip && (member === undefined || member === id)) selected.set(id, clip);
+        if (clip) selected.set(id, clip);
       }
       return selected;
     },

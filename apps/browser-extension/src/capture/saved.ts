@@ -94,15 +94,15 @@ export function database() {
 async function transaction<T>(
   name: 'clips' | 'sets' | ['clips', 'sets'],
   mode: IDBTransactionMode,
-  work: (store: IDBObjectStore, done: (value: T) => void, fail: (message: string) => void) => void,
+  work: (store: IDBObjectStore, done: (value: T) => void, fail: (message: string | Error) => void) => void,
 ) {
   const db = await database();
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(name, mode);
       let result: T;
-      let failure = 'Could not access clips. Check available storage and try again.';
-      tx.onabort = () => reject(Error(failure));
+      let failure = Error('Could not access clips. Check available storage and try again.');
+      tx.onabort = () => reject(failure);
       tx.oncomplete = () => resolve(result);
       work(
         tx.objectStore(typeof name === 'string' ? name : name[0]),
@@ -110,7 +110,7 @@ async function transaction<T>(
           result = value;
         },
         (message) => {
-          failure = message;
+          failure = typeof message === 'string' ? Error(message) : message;
           tx.abort();
         },
       );
@@ -130,6 +130,12 @@ export function getClip(id: string) {
   });
 }
 
+export class SetChanged extends Error {
+  constructor() {
+    super('This set changed. Choose it again in Research sets to read its current copies.');
+  }
+}
+
 // Read one consistent snapshot, including holes. Never substitute a different clip from the same source.
 export function readSelection(selection: string[] | ResearchSet, member?: string) {
   const ids = Array.isArray(selection) ? selection : selection.ids;
@@ -141,7 +147,7 @@ export function readSelection(selection: string[] | ResearchSet, member?: string
       const set = store.transaction.objectStore('sets').get(selection.key);
       set.onsuccess = () => {
         const conflict = setConflict(selection, set.result);
-        if (conflict) fail('This set changed. Choose the set again to read its current copies.');
+        if (conflict) fail(new SetChanged());
       };
     }
     const clips = new Map<string, SavedClip>();
