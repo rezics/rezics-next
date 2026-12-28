@@ -8,9 +8,9 @@ type Labels = Record<Finding | 'passage' | 'whole', string>;
 // Match a previously inserted section by its words and anchored citations. A title or
 // citation alone can legitimately occur in several sections. Generated IDs differ on retry.
 function alreadyPresent(head: KnowledgePrivateHead, section: ReferenceDraft) {
-  const old = head.body.doc.content!;
+  const old = normalizeDocument(head.body).doc.content!;
   const next = section.body.doc.content!;
-  const existing = new Map(head.references?.map((reference) => [reference.id, reference]));
+  const existing = new Map(head.references?.map((reference) => [reference.id, reference] as const));
   const starts = section.references.map((ref) => next.findIndex((block) => block.attrs?.id === ref.sourceBlockId));
   const words = next.slice(0, -starts.length);
   // Each possible end is a managed reference, bounded by the manifest limit.
@@ -39,14 +39,14 @@ function alreadyPresent(head: KnowledgePrivateHead, section: ReferenceDraft) {
 
 export function addResearchSection(head: KnowledgePrivateHead, selection: ResearchSelection, labels: Labels) {
   if (head.body.profile !== 'blocks') return 'profile' as const;
-  const review = researchDraft(selection, labels)?.draft;
-  if (!review) return 'invalid' as const;
-  const heading: DocumentNode = {
-    type: 'heading',
-    attrs: { id: crypto.randomUUID(), level: 2 },
-    content: [{ type: 'text', text: review.title }],
-  };
   try {
+    const review = researchDraft(selection, labels)?.draft;
+    if (!review) return 'invalid' as const;
+    const heading: DocumentNode = {
+      type: 'heading',
+      attrs: { id: crypto.randomUUID(), level: 2 },
+      content: [{ type: 'text', text: review.title }],
+    };
     const section = {
       body: normalizeDocument({
         ...review.body,
