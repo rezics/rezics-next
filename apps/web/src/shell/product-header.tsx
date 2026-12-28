@@ -13,7 +13,7 @@ import { productName, productPaths, productsPath, relatedProducts, type ProductI
 const ShortcutLinks = lazy(() => import('../products/shortcut-links'));
 
 function MenuDestinations({ product, locale }: { product: ProductId; locale: Locale }) {
-  const { selection, guest } = useProductShortcuts();
+  const { selection, guest, owner } = useProductShortcuts();
   const related = (pinned: string[]) =>
     relatedProducts[product]
       .filter((id) => !pinned.includes(productPaths[id]))
@@ -31,10 +31,10 @@ function MenuDestinations({ product, locale }: { product: ProductId; locale: Loc
           </ShellPathLink>
         );
       });
-  if (!selection.length) return related([]);
+  if (!selection.length && !owner) return related([]);
   return (
     <Suspense fallback={related([])}>
-      <ShortcutLinks selection={selection} guest={guest} locale={locale} related={related} />
+      <ShortcutLinks owner={owner} selection={selection} guest={guest} locale={locale} related={related} />
     </Suspense>
   );
 }
