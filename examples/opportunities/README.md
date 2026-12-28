@@ -106,6 +106,9 @@ numbers belong to this snapshot. To keep your own decisions, use a separate tria
 
 Each page holds up to 200 jobs in topic and article order. The command reports the total
 and the next page on standard error. Use `--page 2` with a fresh output name when needed.
+The saved views work on **one file**. To find every trial when a topic crosses a page
+boundary, use `--trials` before opening a file. The reader also checks for a job missing
+from the [directory](../../docs/research/index/opportunities.md) or an outdated case link there.
 Regenerate from the same revision for a repeatable order. Moving a row or editing a local
 copy never changes an assessment in the handbook.
 
@@ -116,12 +119,18 @@ file. The row numbers of a filtered list have no relationship to the original nu
 
 ```sh
 mkdir -p .temp
+bun examples/opportunities/catalogue.ts --trials > .temp/first.research-table.json
+bun examples/opportunities/catalogue.ts --topic reading --fit Gap > .temp/reader-gaps.research-table.json
 bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .temp/kitchen.research-table.json
 bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
 bun examples/opportunities/catalogue.ts --since HEAD~1 > .temp/revisit.research-table.json
 bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.json
 ```
 
+- **Plan a trial.** Use `--trials` to collect the [first comparisons](../../docs/opportunities.md#what-to-try-first)
+  in priority order. Choose `--fit` with Direct, Combine, Gap or Gated. Use `--topic`
+  with an [article name](../../docs/research/opportunities/reading.md) without the extension.
+  These three filters apply to jobs and run before paging. Keep them separate from `--visits`.
 - **A feature changes.** Use a repository path, optionally with a quoted `#section`.
   A file path matches any section in that file. Without `--visits`, only explicit
   links within a job count. A link to a guide cannot detect edits in the code it describes.

@@ -21,6 +21,9 @@ const { values } = parseArgs({
     since: { type: 'string' },
     domain: { type: 'string' },
     owner: { type: 'string' },
+    topic: { type: 'string' },
+    fit: { type: 'string' },
+    trials: { type: 'boolean' },
     visits: { type: 'boolean' },
   },
 });
@@ -29,6 +32,10 @@ if (!Number.isSafeInteger(page) || page < 1) throw new Error('Expected --page fo
 const domain = values.domain?.toLowerCase().replace(/^www\./, '');
 if (domain !== undefined && !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain))
   throw new Error('Use a public domain such as fandomshelf.com with --domain.');
+const jobFilter = values.fit !== undefined || values.topic !== undefined || values.trials;
+if (values.visits && jobFilter) throw new Error('Use --fit, --topic and --trials only for opportunities.');
+const selectedFit = fit.find((label) => label.toLowerCase() === values.fit?.toLowerCase());
+if (values.fit !== undefined && !selectedFit) throw new Error('Choose a fit from ' + fit.join(', '));
 
 function git(...args: string[]) {
   const result = Bun.spawnSync(['git', '--no-lazy-fetch', '--literal-pathspecs', ...args], {
@@ -69,6 +76,14 @@ function changedFiles(revision: string, paths: string[]) {
 }
 
 const topics = new URL('../../' + folder + '/', import.meta.url);
+const files = (await readdir(topics)).filter((name) => name.endsWith('.md')).sort();
+const names = files.map((name) => name.slice(0, -3));
+if (values.topic !== undefined && !names.includes(values.topic))
+  throw new Error('Choose a topic from ' + names.join(', '));
+const directory = await Bun.file(new URL('../index/opportunities.md', topics)).text();
+const listed = new Set(
+  Array.from(directory.matchAll(/\]\(\.\.\/opportunities\/([^)]+#[^)]+)\)/g), ([, link]) => folder + '/' + link),
+);
 const index = await Bun.file(new URL('../../opportunities.md', topics)).text();
 const shortlist = index.split(/^## What to try first\r?$/m)[1]?.split(/^## /m)[0] ?? '';
 const first = new Map<string, number>();
@@ -80,8 +95,7 @@ for (const [, path] of shortlist.matchAll(/^\| \[[^\]]+\]\((research\/opportunit
 if (!first.size) throw new Error('Link the first trials to their studies in docs/opportunities.md');
 // Each study uses one plain H3 per job. Keep the narrative with the decision owner.
 const cases: Candidate[] = [];
-for (const name of (await readdir(topics)).sort()) {
-  if (!name.endsWith('.md')) continue;
+for (const name of files) {
   const text = await Bun.file(new URL(name, topics)).text();
   const seen = new Set<string>();
   for (const section of text.split(/(?=^#{1,3} )/m)) {
@@ -102,6 +116,7 @@ for (const name of (await readdir(topics)).sort()) {
     }
     seen.add(slug);
     const path = `${folder}/${name}#${slug}`;
+    if (!listed.delete(path)) throw new Error('Add to docs/research/index/opportunities.md · ' + path);
     const priority = first.get(path);
     first.delete(path);
     const finding = body
@@ -129,17 +144,24 @@ for (const name of (await readdir(topics)).sort()) {
   if (!seen.size) throw new Error(`No opportunities in ${name}`);
 }
 if (first.size) throw new Error('Unknown trial in docs/opportunities.md · ' + [...first.keys()].join(', '));
+if (listed.size) throw new Error('Unknown opportunity in the directory · ' + [...listed].join(', '));
 const entries = values.visits ? await productVisits(cases) : cases;
+const selected = entries.filter(({ row }) => {
+  if (selectedFit && row.answers?.p1 !== selectedFit) return false;
+  if (values.topic && row.answers?.p2 !== values.topic) return false;
+  return !values.trials || !!row.answers?.p4;
+});
+if (values.trials) selected.sort((a, b) => Number(a.row.answers?.p4) - Number(b.row.answers?.p4));
 const owner = values.owner;
 if (owner !== undefined && !owner.trim()) throw new Error('Use a repository path with --owner.');
 const changed =
   values.since === undefined
     ? undefined
-    : changedFiles(values.since, [...new Set(entries.flatMap(({ links }) => links.map(fileOf)))]);
+    : changedFiles(values.since, [...new Set(selected.flatMap(({ links }) => links.map(fileOf)))]);
 const start = (page - 1) * capacity;
 let total = 0;
 const rows: Study[] = [];
-for (const { row, links, sources } of entries) {
+for (const { row, links, sources } of selected) {
   if (owner && !links.some((link) => link === owner || fileOf(link) === owner)) continue;
   const owners = changed && [...new Set(links.map(fileOf).filter((link) => changed.has(link)))];
   const matches = domain
@@ -150,7 +172,7 @@ for (const { row, links, sources } of entries) {
   if (owners || matches) console.error(row.source, ...(owners ?? []), ...(matches ?? []).map((url) => url.href));
   rows.push({ ...row, id: rows.length + 1, status: 'queue', year: null });
 }
-if (!rows.length && (page !== 1 || (!changed && !domain && !owner)))
+if (!rows.length && (page !== 1 || (!changed && !domain && !owner && !jobFilter)))
   throw new Error(`No page ${page} among ${total} entries`);
 const layout = {
   properties: [
