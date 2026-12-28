@@ -5,7 +5,6 @@ import * as nativeContentNotices from '../content/notices.ts';
 import * as nativeAccessAccountData from '../access/account-data.ts';
 import * as nativeAccessAccountAuthority from '../access/account-authority.ts';
 import * as nativeAccessAuthenticate from '../access/authenticate.ts';
-import { isDiscussionReadSnapshot } from '../access/discussion-read.ts';
 import * as nativeRequestAccess from '../request/access.ts';
 import * as nativeAccessResourceDenials from '../access/resource-denials.ts';
 import * as nativeAccessIndex from '../access/index.ts';
@@ -75,7 +74,7 @@ export function composeCommunityDomainPorts(): void {
     readAccount: nativeAccessAccountData.readAccount,
     readNativeAccountStates: nativeAccessAccountAuthority.readNativeAccountStates,
     deadlineClient: nativeAccessAuthenticate.deadlineClient,
-    isDiscussionReadSnapshot,
+    canShareDiscussionReadSnapshot: nativeAccessPermission.canShareDiscussionReadSnapshot,
     within: nativeAccessAuthenticate.within,
     accessCheck: nativeRequestAccess.accessCheck,
     accessCommandAuthorization: nativeRequestAccess.accessCommandAuthorization,
