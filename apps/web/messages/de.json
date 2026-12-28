@@ -14512,6 +14512,7 @@
   "rank_device_help": "Alle, die diesen Browser nutzen, können diese Boards öffnen. Sie bleiben auf diesem Gerät. Lade eine Datei als Sicherung herunter.",
   "rank_discuss_help": "Prüfe das Board in einer neuen Diskussion. Mit „Übernehmen“ fügst du es dem Entwurf hinzu. Erst beim Veröffentlichen wird es geteilt.",
   "rank_download": "Bearbeitbares Board herunterladen",
+  "rank_download_help": "Bewahre {file} privat auf. Die Datei enthält Titel, Notizen und Platzierungen. Bilder und Bearbeitungsverlauf fehlen. Weiter mit „{open}“.",
   "rank_empty": "Noch keine gespeicherten Boards. Speichere ein Board hier, um später weiterzumachen.",
   "rank_file_error": "Die Datei konnte nicht geöffnet werden. Wähle ein gültiges REZICS-Board oder eine Vorlage bis 1 MB.",
   "rank_find_action": "Platz finden",

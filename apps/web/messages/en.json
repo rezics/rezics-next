@@ -14512,6 +14512,7 @@
   "rank_device_help": "Anyone using this browser can open these boards. They stay on this device. Download a file for a backup.",
   "rank_discuss_help": "Review the board in a new discussion, then choose Apply to add it to the draft. Only publishing shares it.",
   "rank_download": "Download editable board",
+  "rank_download_help": "Keep {file} private. It includes the title, notes and placements. Images and undo history are excluded. Reopen with “{open}”.",
   "rank_empty": "No saved boards yet. Save a board here to come back to it.",
   "rank_file_error": "This file couldn’t be opened. Choose a valid REZICS board or template up to 1 MB.",
   "rank_find_action": "Find rank",

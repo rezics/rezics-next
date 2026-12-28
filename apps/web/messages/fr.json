@@ -14512,6 +14512,7 @@
   "rank_device_help": "Toute personne utilisant ce navigateur peut ouvrir ces tableaux. Ils restent sur cet appareil. Téléchargez un fichier de sauvegarde.",
   "rank_discuss_help": "Vérifiez le tableau dans une nouvelle discussion et choisissez Appliquer pour l’ajouter au brouillon. Seule la publication le rend visible aux autres.",
   "rank_download": "Télécharger le tableau modifiable",
+  "rank_download_help": "Gardez {file} privé. Ce fichier contient le titre, les notes et les positions. Les images et l’historique sont exclus. Reprenez avec « {open} ».",
   "rank_empty": "Aucun tableau enregistré. Enregistrez un tableau ici pour le retrouver plus tard.",
   "rank_file_error": "Impossible d’ouvrir le fichier. Choisissez un tableau ou un modèle REZICS valide de 1 Mo maximum.",
   "rank_find_action": "Trouver un rang",

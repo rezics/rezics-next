@@ -26,8 +26,8 @@ const jsonExports = new Set([
   'playtest.json',
   'unsent-writing.rezics.json',
   'unsent-writing.raw-recovery.json',
-  // Rank replaces the title with a fixed label for challenges and answers in each Web locale.
-  // Other board filenames can contain arbitrary titles.
+  // Rank uses fixed names for editable copies and templates, localized labels for challenges and answers.
+  'editable.rezics-board.json',
   'template.rezics-board.json',
   'Challenge.rezics-board.json',
   'Your answer.rezics-board.json',

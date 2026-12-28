@@ -358,7 +358,11 @@ function ChallengeVisit({
                   className="ui-control"
                   variant={creating ? 'default' : 'outline'}
                   disabled={duplicate}
-                  onClick={() => downloadBoardFile(creating ? current : challengeFile(draft, false))}
+                  onClick={() =>
+                    creating
+                      ? downloadBoardFile(current, 'challenge')
+                      : downloadBoardFile(challengeFile(draft, false), 'answer')
+                  }
                 >
                   <Download aria-hidden />
                   {creating ? m.rank_challenge_download() : m.rank_challenge_result()}

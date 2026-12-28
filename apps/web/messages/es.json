@@ -14512,6 +14512,7 @@
   "rank_device_help": "Quien use este navegador podrá abrir estos tableros. Solo se guardan en este dispositivo. Descarga un archivo como copia de seguridad.",
   "rank_discuss_help": "Revisa el tablero en un nuevo debate y elige Aplicar para añadirlo al borrador. Solo se comparte al publicar.",
   "rank_download": "Descargar tablero editable",
+  "rank_download_help": "Guarda {file} en privado. Incluye el título, las notas y las posiciones. Se excluyen las imágenes y el historial de cambios. Sigue con «{open}».",
   "rank_empty": "Todavía no hay tableros guardados. Guarda uno aquí para volver a él.",
   "rank_file_error": "No se pudo abrir el archivo. Elige un tablero o una plantilla de REZICS de hasta 1 MB.",
   "rank_find_action": "Buscar puesto",
