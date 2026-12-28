@@ -46,7 +46,6 @@ test('real bound media resolver rejects contradictory open evidence before prepa
     expect(intents).toHaveLength(1);
     const resolver = createMediaResolver({
       bindings,
-      sleep: async () => {},
       port: {
         async readFence() {
           return { fenced: false, securityRevision: 'contradiction' };

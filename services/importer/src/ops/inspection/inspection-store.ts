@@ -7,7 +7,7 @@ import {
   type StagingCheckpoint,
 } from '../../runtime/staging-checkpoint.ts';
 import { InspectionFailure, openReadonlySqlite } from './inspection-open.ts';
-import { inspectDestination, type SourceDestinationProvenance } from '../../runtime/source-destination.ts';
+import { inspectDestination } from '../../runtime/source-destination.ts';
 
 export { InspectionFailure } from './inspection-open.ts';
 
@@ -92,12 +92,7 @@ export type InspectionRecord = Readonly<{
   envelopes?: readonly InspectionEnvelope[];
 }>;
 
-export type InspectionDestination = Readonly<{
-  status: 'bound' | 'unbound' | 'unavailable';
-  origin: string | null;
-  provenance: SourceDestinationProvenance | null;
-  recorded: 'first-use' | 'operator-declared' | null;
-}>;
+export type InspectionDestination = ReturnType<typeof inspectDestination>;
 
 export type InspectionDocument = Readonly<{
   version: 1;

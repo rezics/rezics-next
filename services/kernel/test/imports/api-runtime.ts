@@ -755,10 +755,6 @@ export async function openApiRuntime(
           async resolve(input) {
             const resolver = createMediaResolver({
               bindings: next.session.bindings,
-              sleep: async (ms) => {
-                current?.result.waits.push({ startedAtMs: Date.now(), durationMs: ms });
-                await Bun.sleep(ms);
-              },
               port: {
                 readFence: (tuple, signal) => transport.fence(tuple, signal),
                 importFromUrl: (bytes, key, signal) => transport.requestMedia(bytes, key, signal),

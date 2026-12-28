@@ -1,4 +1,4 @@
-import type { MediaImportRequest } from '@rezics/definitions/media-import';
+import type { MediaImportRequest, MediaImportStatus } from '@rezics/definitions/media-import';
 import type { Owner, RecordBindings } from '../services/importer/src/runtime/record-bindings.ts';
 
 export const INVALID_MEDIA_RESOLVER_DRIVER =
@@ -19,13 +19,19 @@ export interface ResolveMediaInput {
   containerId: string;
   mediaImportIntents: readonly MediaImportRequest[];
   signal: AbortSignal;
+  deferPending?: boolean;
 }
 export type MediaResolution =
   | { outcome: 'fenced'; securityRevision: string; mediaIds: Record<string, never> }
   | {
       outcome: 'resolved';
       mediaIds: Record<string, string>;
-      assets: { sourceUrl: string; key: string; outcome: 'available' | 'pending' | 'rejected' }[];
+      assets: {
+        sourceUrl: string;
+        key: string;
+        outcome: 'available' | 'pending' | 'rejected';
+        mediaState: MediaImportStatus['media']['state'];
+      }[];
     };
 export interface MediaResolver {
   resolve(input: ResolveMediaInput): Promise<MediaResolution>;
@@ -33,19 +39,12 @@ export interface MediaResolver {
 export interface MediaResolverOptions {
   bindings: RecordBindings;
   port: MediaFencePort;
-  sleep(ms: number, signal: AbortSignal): Promise<void>;
-  /** Lower only: defaults 5 reads, 1000ms delay; <=4000ms scheduled waits per asset. */
-  pollAttempts?: number;
-  pollDelayMs?: number;
 }
 export type CreateMediaResolver = (options: MediaResolverOptions) => MediaResolver;
 
 /**
- * TEST ONLY. Exact future services/importer/src/runtime/media-resolver.ts adapter:
- * export function createMediaResolver(options: MediaResolverOptions): MediaResolver.
- * IMPORT_MEDIA_RESOLVER_DRIVER exports that production function directly. This
- * loader only forwards supplied dependencies. No lifecycle, journal, key/UUID
- * generation, validation, network client or successful result synthesis here.
+ * Test driver for services/importer/src/runtime/media-resolver.ts. The loader forwards
+ * the supplied dependencies. The production resolver owns the journal and results.
  *
  * Compose the caller's actual RecordBindings and ordinary public raw port. The
  * combined transport.media() API cannot implement the durable acceptance boundary.
@@ -61,11 +60,11 @@ export type CreateMediaResolver = (options: MediaResolverOptions) => MediaResolv
  * Caller remains responsible for final disclosure protection and source baseline.
  * Rejection is explicit, never an instruction to complete the source baseline.
  *
- * <=64 assets, <=64KiB each portable request/status. At most four in-flight calls:
- * <=64*(1 POST + 5 GET) logical media calls plus one fence per invocation. Accepted
- * resumes do not POST. No unbounded loop or extra resolver retries; production
- * createImportFetch owns the separate bounded HTTP retry budget. Config can only
- * lower polling limits. Exact keyed operations O(log N), bounded bytes per asset;
+ * At most 64 assets, each request or status at most 64 KiB. The resolver checks
+ * one fence per invocation and processes assets sequentially. Each asset gets at
+ * most one POST and one GET. Deferred submissions skip the first GET. An accepted
+ * job resumes without a new POST. The coordinator schedules later reads.
+ * createImportFetch owns HTTP retries. Exact keyed operations O(log N), bounded bytes per asset,
  * no page/history enumeration or duplicate durable mapping authority.
  *
  * Production request/status bodies use @rezics/definitions/media-import ONLY.

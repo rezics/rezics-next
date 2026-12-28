@@ -22,7 +22,6 @@ import {
   type MediaFencePort,
   type MediaResolution,
   type MediaResolver,
-  type MediaResolverOptions,
 } from './imports-media-resolver-driver.ts';
 
 const { Errors } = createRequire(import.meta.resolve('@rezics/definitions/media-import'))('typebox/schema') as {
@@ -92,7 +91,6 @@ class Harness {
   posts: Job[] = [];
   reads: string[] = [];
   fences: Parameters<MediaFencePort['fence']>[0][] = [];
-  waits: number[] = [];
   events: string[] = [];
   measurements: Measurement[] = [];
   activeNetwork = 0;
@@ -113,7 +111,7 @@ class Harness {
   ) {
     this.reopen();
   }
-  reopen(options: Partial<Pick<MediaResolverOptions, 'pollAttempts' | 'pollDelayMs'>> = {}, fresh = false) {
+  reopen(fresh = false) {
     if (this.db) {
       this.store.close();
       this.db.close();
@@ -185,17 +183,7 @@ class Harness {
       request: (...args) => this.network(() => remote.request(...args)),
       status: (...args) => this.network(() => remote.status(...args)),
     };
-    this.resolver = this.factory({
-      bindings,
-      port,
-      sleep: async (ms, signal) => {
-        expect(signal).toBe(this.signal);
-        expect(ms).toBeGreaterThanOrEqual(0);
-        expect(ms).toBeLessThanOrEqual(1000);
-        this.waits.push(ms);
-      },
-      ...options,
-    });
+    this.resolver = this.factory({ bindings, port });
   }
   bind(o = this.owner) {
     const output = convertBangumi(
@@ -240,7 +228,6 @@ class Harness {
     this.posts = [];
     this.reads = [];
     this.fences = [];
-    this.waits = [];
     this.events = [];
     this.measurements = [];
     this.peakNetwork = 0;
@@ -288,7 +275,7 @@ async function failure(h: Harness) {
   const before = { posts: h.posts.length, reads: h.reads.length, fences: h.fences.length };
   await expect(h.run()).rejects.toBeDefined();
   expect(h.posts.length - before.posts).toBeLessThanOrEqual(Math.min(h.assets.length, 64));
-  expect(h.reads.length - before.reads).toBeLessThanOrEqual(Math.min(h.assets.length, 64) * 5);
+  expect(h.reads.length - before.reads).toBeLessThanOrEqual(Math.min(h.assets.length, 64));
   expect(h.fences.length - before.fences).toBeLessThanOrEqual(1);
 }
 function seed(h: Harness, count: number) {
@@ -403,7 +390,6 @@ test('reserved and uploaded never produce converter image UUID and pending resum
       expect(result.assets[0]?.outcome).toBe('pending');
       expect(result.assets[0]?.mediaState).toBe(state);
       expect(h.reads).toHaveLength(1);
-      expect(h.waits).toEqual([]);
       expect(h.store.mediaPending(h.owner, result.assets[0]!.key)?.status?.media.state).toBe(state);
       expect(
         conversion().proposals.filter((p) => p.op === 'propose' && p.statement.property.id === 'schema:image'),
@@ -675,7 +661,7 @@ test('denied missing malformed wrong identity credit and provenance statuses fai
       const reads = h.reads.length;
       h.statusReply = async (job) => reply(job);
       await failure(h);
-      expect(h.reads.length - reads).toBeLessThanOrEqual(5);
+      expect(h.reads.length - reads).toBeLessThanOrEqual(1);
       const job = [...h.jobs.values()][0]!;
       expect(h.store.mediaPending(h.owner, job.key)).toMatchObject({ accepted: job.accepted, status: null });
       h.reopen();
@@ -710,42 +696,6 @@ test('cancellation and polling error preserve acceptance and next invocation pol
     await failure(h);
     expect(h.posts).toEqual([]);
     expect(h.reads).toEqual([]);
-  }));
-
-test('poll configuration cannot raise one read or introduce an inline wait', () =>
-  harness(async (h) => {
-    h.state = 'reserved';
-    h.reopen({ pollAttempts: 2, pollDelayMs: 25 });
-    empty(await h.run());
-    expect(h.reads).toHaveLength(1);
-    expect(h.waits).toEqual([]);
-    for (const options of [
-      { pollAttempts: 6 },
-      { pollDelayMs: 1001 },
-      { pollAttempts: Infinity },
-      { pollAttempts: -1 },
-      { pollAttempts: 1.5 },
-    ]) {
-      h.resetCalls();
-      // Rejecting invalid configuration or clamping to the hard maxima are both safe.
-      let configured = false;
-      try {
-        h.reopen(options);
-        configured = true;
-      } catch {}
-      if (configured) {
-        try {
-          await h.run();
-        } catch {
-          // Validation at invocation time must precede all media calls.
-          expect(h.posts).toEqual([]);
-          expect(h.reads).toEqual([]);
-          expect(h.waits).toEqual([]);
-        }
-      }
-      expect(h.reads.length).toBeLessThanOrEqual(1);
-      expect(h.waits).toEqual([]);
-    }
   }));
 
 test('hostile oversized cross owner and wrong placement inputs fail closed before any media network', () =>
@@ -810,7 +760,7 @@ test(
       const samples = new Map<string, GrowthSample[]>();
       for (const scale of [32, 128, 512]) {
         // Same seed at every scale: unrelated same-source records, current AND retired journals.
-        h.reopen({}, true);
+        h.reopen(true);
         h.bind();
         seed(h, scale);
         h.assets = intents();
@@ -867,7 +817,7 @@ test(
       const samples: GrowthSample[] = [];
       const calls: GrowthSample[] = [];
       for (const scale of [1, 8, 64]) {
-        h.reopen({}, true);
+        h.reopen(true);
         h.bind();
         seed(h, 32);
         h.assets = intents(scale);
@@ -884,7 +834,6 @@ test(
         expect(new Set(h.posts.map((p) => p.key)).size).toBe(scale);
         expect(h.peakNetwork).toBeLessThanOrEqual(4);
         expect(h.activeNetwork).toBe(0);
-        expect(h.waits).toEqual([]);
         expect(h.posts.length + h.reads.length + h.fences.length).toBeLessThanOrEqual(scale * 2 + 1);
         for (const job of h.jobs.values())
           expect(h.reads.filter((id) => id === job.accepted.media.id).length).toBeLessThanOrEqual(1);

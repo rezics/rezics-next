@@ -65,7 +65,11 @@ function command(r: Staged): Extract<BatchCommand, { op: 'propose' }> {
   };
 }
 const ack = (keys: string[]): BatchWriteResult => ({
-  results: keys.map((key) => ({ key, status: 200, value: { revision: 1 } })),
+  results: keys.map((key) => ({
+    key,
+    status: 200,
+    value: { candidate: '00000000-0000-4000-8000-000000000002', revision: 1 },
+  })),
 });
 
 test('fixed run-state operations stay indexed at three scales', async () => {
@@ -87,7 +91,7 @@ test('fixed run-state operations stay indexed at three scales', async () => {
         for (;;) {
           const pending = await d.pagePending(run, { limit: 8 });
           if (!pending.length) break;
-          for (const p of pending) await d.acknowledge(run, ack(p.keys));
+          for (const p of pending) await d.acknowledge(run, ack(p.keys), { recordKey: p.recordKey });
         }
         while ((await d.finalize(run, 8)) === 'more') {
           /* bounded durable pages */
@@ -121,25 +125,31 @@ test('fixed run-state operations stay indexed at three scales', async () => {
       expect(pending).toHaveLength(1);
       const bytes = pending[0]!.bytes;
       await expect(
-        d.acknowledge(run, { results: [{ key: command(r).key, status: 200, value: {} }] } as never),
+        d.acknowledge(run, { results: [{ key: command(r).key, status: 200, value: {} }] } as never, {
+          recordKey: r.row.recordKey,
+        }),
       ).rejects.toThrow();
-      await d.acknowledge(run, {
-        results: [
-          {
-            key: command(r).key,
-            status: 409,
-            problem: { type: 'conflict', title: 'Conflict', status: 409, retryable: false },
-          },
-        ],
-      });
+      await d.acknowledge(
+        run,
+        {
+          results: [
+            {
+              key: command(r).key,
+              status: 409,
+              problem: { type: 'conflict', title: 'Conflict', status: 409, retryable: false },
+            },
+          ],
+        },
+        { recordKey: r.row.recordKey },
+      );
       const resumed = await d.reopen(run);
       await expect(
         d.classify(resumed, 'K0000', { commands: [{ ...command(r), statement: record('K0000', 9).projection[0]! }] }),
       ).rejects.toThrow();
       expect((await d.pagePending(resumed, { limit: 8 }))[0]!.bytes).toBe(bytes);
       await d.analyze();
-      await measure('ack', () => d.acknowledge(resumed, ack(pending[0]!.keys)));
-      await d.acknowledge(resumed, ack(pending[0]!.keys));
+      await measure('ack', () => d.acknowledge(resumed, ack(pending[0]!.keys), { recordKey: pending[0]!.recordKey }));
+      await d.acknowledge(resumed, ack(pending[0]!.keys), { recordKey: pending[0]!.recordKey });
       expect(await d.finalize(resumed, 8)).toBe('incomplete');
       for (let i = 1; i < scale; i++) await d.classify(resumed, `K${String(i).padStart(4, '0')}`, { commands: [] });
       while ((await d.finalize(resumed, 8)) === 'more') {

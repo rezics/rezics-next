@@ -11,7 +11,7 @@ import {
 } from '../src/ops/backup/state-backup.ts';
 import { StateBackupFailure } from '../src/ops/backup/state-backup-errors.ts';
 import { SNAPSHOT_DATABASE_NAME, SNAPSHOT_MANIFEST_NAME } from '../src/ops/backup/state-backup-files.ts';
-import { insertSourceDestination, readSourceDestination } from '../src/runtime/source-destination.ts';
+import { readSourceDestination } from '../src/runtime/source-destination.ts';
 import { command, staged } from './support/run-captures.ts';
 
 function directory() {
@@ -21,6 +21,8 @@ function directory() {
 function stoppedState(dir: string) {
   const path = join(dir, 'state.sqlite');
   const session = new ImportSession(path);
+  const own = session.admit('wikidata', 'https://api.a.example');
+  if (own === 'busy' || 'kind' in own) throw new Error('Expected a fresh source binding');
   const baseline = session.store.begin('wikidata');
   if (baseline === 'busy') throw new Error('baseline');
   session.store.stage(baseline, staged('wikidata', 'QBASE'));
@@ -38,6 +40,7 @@ function stoppedState(dir: string) {
   const acknowledged = session.store.database
     .query('SELECT record_key FROM run_acknowledged WHERE source=?')
     .all('wikidata');
+  session.release(own);
   session.close();
   return { path, pending, acknowledged, runId: run.id, baselineId: baseline.id };
 }
@@ -98,6 +101,11 @@ test('VACUUM INTO backup keeps committed WAL, baseline acknowledgements and exac
     expect(installed.resume).toContain(restored);
     expect(installed.resume).toContain('cannot undo native writes');
     const reopened = new ImportSession(restored);
+    expect(readSourceDestination(reopened.store.database, 'wikidata')).toEqual({
+      origin: 'https://api.a.example',
+      provenance: 'first-use',
+      schemaVersion: 1,
+    });
     const active = reopened.store.activeRun('wikidata');
     expect(active?.id).toBe(fixture.runId);
     expect(reopened.store.pagePending(active!, { limit: 10 }).map((row) => row.bytes)).toEqual([
@@ -143,7 +151,7 @@ test('live and unverifiable owners are busy; a dead owner row remains recoverabl
   }
 });
 
-test('older and foreign databases are incompatible without RunStore migration', async () => {
+test('backup rejects incomplete and foreign databases without changing them', async () => {
   const dir = directory();
   try {
     const empty = join(dir, 'empty.sqlite');
@@ -227,41 +235,17 @@ test('corrupt and mismatched snapshots are refused without rewriting them', asyn
   }
 });
 
-test('backup preserves destination provenance; restored legacy snapshots stay unbound', async () => {
+test('missing destination metadata blocks backup and writable reopen', async () => {
   const dir = directory();
   try {
-    const bound = stoppedState(dir);
-    const session = new ImportSession(bound.path);
-    insertSourceDestination(session.store.database, 'wikidata', 'https://api.a.example', 'first-use');
-    session.close();
-    const boundSnapshot = join(dir, 'bound-snapshot');
-    await backupStoppedState({ state: bound.path, output: boundSnapshot });
-    const boundRestored = join(dir, 'bound-restored.sqlite');
-    await restoreStoppedStateSnapshot({ snapshot: boundSnapshot, state: boundRestored });
-    const boundDb = new Database(boundRestored, { readonly: true, create: false });
-    expect(readSourceDestination(boundDb, 'wikidata')).toEqual({
-      origin: 'https://api.a.example',
-      provenance: 'first-use',
-      schemaVersion: 1,
-    });
-    boundDb.close();
-
-    const legacyDir = directory();
-    try {
-      const legacy = stoppedState(legacyDir);
-      const drop = new Database(legacy.path);
-      drop.exec('DROP TABLE IF EXISTS source_destinations');
-      drop.close();
-      const legacySnapshot = join(legacyDir, 'legacy-snapshot');
-      await backupStoppedState({ state: legacy.path, output: legacySnapshot });
-      const legacyRestored = join(legacyDir, 'legacy-restored.sqlite');
-      await restoreStoppedStateSnapshot({ snapshot: legacySnapshot, state: legacyRestored });
-      const restored = new Database(legacyRestored, { readonly: true, create: false });
-      expect(readSourceDestination(restored, 'wikidata')).toBeNull();
-      restored.close();
-    } finally {
-      rmSync(legacyDir, { recursive: true, force: true });
-    }
+    const { path } = stoppedState(dir);
+    const damaged = new Database(path);
+    damaged.exec('DROP TABLE source_destinations');
+    damaged.close();
+    const output = join(dir, 'snapshot');
+    await expect(backupStoppedState({ state: path, output })).rejects.toMatchObject({ status: 'incompatible' });
+    expect(existsSync(output)).toBe(false);
+    expect(() => new ImportSession(path)).toThrow('missing table source_destinations');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

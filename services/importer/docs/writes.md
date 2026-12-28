@@ -21,7 +21,10 @@ interruption. Use [publication](publication.md) to verify an adopted result.
    dependency pages. Await each identity create in its own request before sending the next page.
    Native identity creation has one contention attempt. Independent native partitions can contend
    even when the page fits.
-4. Classify and retain validated acknowledgements by exact keys. HTTP 200 can contain failed commands.
+4. Continue pending work with the last envelope's opaque cursor, even for single-envelope records.
+   Each cursor belongs to one source and generation. Acknowledge one record at a time by exact key.
+   A receipt for another record or the wrong command operation invalidates the whole result.
+   HTTP 200 can contain failed commands.
    A refusal consumes no acknowledgement. Preserve earlier successes when a later request fails.
    Advance the baseline only after pending effects and finalization finish.
 
@@ -76,7 +79,9 @@ Caller allocations and repeated invocations remain separate costs.
 
 Recover by exact owner and media keys with the sealed descriptor, request and response. Prepare
 uses up to four point statements. Accept and observe use up to three each, plus transaction controls.
-Never send a new reservation for an acknowledged request. A final journal requires no media call.
+Never send a new reservation for an acknowledged request. Each invocation reads status at most
+once per asset. A deferred submission leaves that read to the coordinator's next pass. The
+coordinator schedules later reads within its deadline. A final journal requires no media call.
 For current cover evidence, see [Bangumi media](bangumi.md#cover-acquisition-and-media).
 [Resolver outcomes](../tests/media-resolver-outcomes.test.ts) and [binding growth](../tests/bindings-growth.test.ts)
 cover local recovery.

@@ -172,9 +172,8 @@ export type RunOptions = Readonly<{
   disappearanceThreshold?: number;
 }>;
 
-export type SourceDestinationProvenance = 'first-use' | 'operator-declared';
 export type ImportDestination = Readonly<{ origin: string }>;
-export type { SourceDestinationBinding } from '../runtime/source-destination.ts';
+export type { SourceDestinationBinding, SourceDestinationProvenance } from '../runtime/source-destination.ts';
 
 export type { ConversionDiagnosticPhase, SanitizedConversionDiagnostic } from '../runtime/conversion-diagnostics.ts';
 export type {

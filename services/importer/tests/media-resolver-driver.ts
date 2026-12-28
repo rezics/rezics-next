@@ -2,9 +2,9 @@ import type { CreateMediaResolver } from '../../../specs/imports-media-resolver-
 import { createMediaResolver as createProductionResolver } from '../src/runtime/media-resolver.ts';
 
 /** Mechanical raw-port naming adapter; all resolver behavior lives in production. */
-export const createMediaResolver: CreateMediaResolver = ({ port, ...options }) =>
+export const createMediaResolver: CreateMediaResolver = ({ port, bindings }) =>
   createProductionResolver({
-    ...options,
+    bindings,
     port: {
       readFence: (...args) => port.fence(...args),
       importFromUrl: (...args) => port.request(...args),
