@@ -157,7 +157,11 @@ export function BookNote({
       )}
       {saved && (
         <p role="status" className="text-muted-foreground">
-          {applied ? m.cite_note_applied({}, o) : m.cite_note_draft({}, o)}
+          {applied
+            ? form === 'short'
+              ? m.cite_note_applied_short({}, o)
+              : m.cite_note_applied_full({}, o)
+            : m.cite_note_draft({}, o)}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-3">

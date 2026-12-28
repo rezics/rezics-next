@@ -57,7 +57,12 @@ function matchesByline(value: string, authors: Author[]) {
     if (!part || !/[\p{L}\p{N}]/u.test(part)) return false;
     if ('family' in author) return part === normalize(author.family);
     const name = normalize(author.literal);
-    return (' ' + name + ' ').includes(' ' + part + ' ');
+    if (part === name || (' ' + name.replace(/[,，、]/gu, ' ') + ' ').includes(' ' + part + ' ')) return true;
+    // Unspaced CJK bylines may put the family name on either side.
+    return (
+      /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+$/u.test(name) &&
+      (name.startsWith(part) || name.endsWith(part))
+    );
   }
   const text = normalize(value);
   if (!authors[1]) return matches(text, authors[0]!);
