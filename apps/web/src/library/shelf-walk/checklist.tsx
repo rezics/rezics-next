@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { CheckIcon } from 'lucide-react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -7,11 +8,13 @@ import { ResourceIdentifier } from '../../resource-identifier';
 import { readCopyDetailCurrent } from '../copies-actions';
 import { copiesAddress, sameCopiesAddress } from '../copies-query';
 import type { CopiesOrigin } from '../copies-page';
+import type { CopyLoanSummary } from '../loans-actions';
+import type { CopyItem } from '../copies-read';
 import { InventoryLoan, useInventoryLoans } from '../copy-inventory-loans';
 import { LibraryTitle } from '../title';
 
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
-import { outcome, WALK_PAGES, withEntries, type Mark, type Position, type Sheet } from './walk';
+import { outcome, WALK_PAGES, withEntries, type Mark, type Outcome, type Position, type Sheet } from './walk';
 
 function Changed({ origin, id, peers }: { origin: CopiesOrigin; id: string; peers: string[] }) {
   const [location, setLocation] = useState<string>();
@@ -103,8 +106,7 @@ type Props = {
 export function Checklist({ origin, sheet, review, toggle, move, reset }: Props) {
   const { copies, next, changed, restarted, pages, index, cursor } = sheet;
   const loans = useInventoryLoans(origin, copies);
-  const labels = outcomeLabels();
-  const ids = copies.map((copy) => copy.id);
+  const ids = useMemo(() => copies.map((copy) => copy.id), [copies]);
   const entries = new Map(pages[index]!.entries);
   const rows = copies.map((copy) => {
     const entry = entries.get(copy.id)!;
@@ -117,7 +119,14 @@ export function Checklist({ origin, sheet, review, toggle, move, reset }: Props)
   const canMove = review || !copies.length;
   const limit = index + 1 === WALK_PAGES;
   const repeated = !!next && pages.slice(0, index + 1).some((page) => page.cursor === next);
-  const controls = (
+  const changes = (
+    <ul>
+      {changed.map((id) => (
+        <Changed key={id} origin={origin} id={id} peers={changed} />
+      ))}
+    </ul>
+  );
+  const controls = (footer = false) => (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       {!!copies.length && (
         <Button className="ui-control" onClick={() => move(current, { index, cursor }, !review)}>
@@ -127,6 +136,7 @@ export function Checklist({ origin, sheet, review, toggle, move, reset }: Props)
       {canMove && (
         <>
           <VisitedPageNavigation
+            footer={footer}
             section={m.library_walk_check()}
             current={index === 0 ? undefined : cursor}
             trail={{
@@ -169,11 +179,11 @@ export function Checklist({ origin, sheet, review, toggle, move, reset }: Props)
           <p className="text-sm" role="status">
             {m.library_walk_changed()}
           </p>
-          <ul>
-            {changed.map((id) => (
-              <Changed key={id} origin={origin} id={id} peers={changed} />
-            ))}
-          </ul>
+          {changed.length > 3 ? (
+            <NativeDisclosure label={m.library_loans_copy_id() + ' · ' + changed.length}>{changes}</NativeDisclosure>
+          ) : (
+            changes
+          )}
         </div>
       )}
       <div className="space-y-2">
@@ -181,9 +191,14 @@ export function Checklist({ origin, sheet, review, toggle, move, reset }: Props)
         <p className="text-sm text-muted-foreground">
           {m.library_window_number({ page: index + 1 })} ·{' '}
           {copies.length ? m.library_walk_page() + ' ' + copies.length : m.library_copy_page_empty()}{' '}
-          {next && m.library_walk_more()}
+          {next && (
+            <>
+              {copies.length > 0 && '· '}
+              {m.library_walk_more()}
+            </>
+          )}
         </p>
-        {sheet.through < pages.length - 1 && (
+        {next && sheet.through < pages.length - 1 && (
           <p role="status" className="text-sm">
             {m.library_walk_recheck()}
           </p>
@@ -192,58 +207,82 @@ export function Checklist({ origin, sheet, review, toggle, move, reset }: Props)
         {limit && next && !repeated && <p className="text-sm">{m.library_walk_limit({ pages: WALK_PAGES })}</p>}
         {review && <p className="text-sm">{m.library_walk_discard()}</p>}
         {loans.notice}
-        {controls}
+        {controls()}
       </div>
       <ul className="divide-y border-y">
-        {rows.map(({ copy, mark, loan, state }) => (
-          <li key={copy.id} className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center sm:gap-5">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-x-3">
-                <h3 className="font-semibold">
-                  {copy.subject?.label ? (
-                    <LibraryTitle label={copy.subject.label} locale={getLocale()} />
-                  ) : (
-                    m.library_subject_unavailable()
-                  )}
-                </h3>
-                <ResourceIdentifier value={copy.id} peers={ids} label={m.library_loans_copy_id()} />
-              </div>
-              {copy.note && <p className="whitespace-pre-wrap text-sm">{copy.note}</p>}
-              <InventoryLoan loan={loan} />
-            </div>
-            <div className="space-y-1 text-sm sm:text-end">
-              {review && state === 'loan' && mark && <p className="font-medium">{labels[mark]}</p>}
-              {((review && state !== 'loan') || state === 'unknown' || state === 'conflict') && (
-                <p className="font-medium">
-                  {labels[state]}
-                  {review && mark && mark !== state && <> · {labels[mark]}</>}
-                </p>
-              )}
-              {!review && (
-                <div
-                  role="group"
-                  aria-label={m.library_loans_copy_id() + ' ' + copy.id}
-                  className="flex flex-wrap gap-2 sm:justify-end"
-                >
-                  {(['here', 'away', 'skip'] as const).map((action) => (
-                    <Button
-                      key={action}
-                      className="ui-control"
-                      variant={action === mark ? 'default' : 'outline'}
-                      aria-pressed={action === mark}
-                      onClick={() => toggle(copy.id, action)}
-                    >
-                      {action === mark && <CheckIcon aria-hidden="true" />}
-                      {labels[action]}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </li>
+        {rows.map((row) => (
+          <ChecklistRow key={row.copy.id} {...row} ids={ids} toggle={toggle} review={review} />
         ))}
       </ul>
-      {copies.length > 3 && controls}
+      {copies.length > 3 && controls(true)}
     </>
   );
 }
+
+// Marking one copy in a full window need not render the other 99 sets of controls.
+const ChecklistRow = memo(function ChecklistRow({
+  copy,
+  mark,
+  loan,
+  state,
+  ids,
+  review,
+  toggle,
+}: {
+  copy: CopyItem;
+  mark: Mark | undefined;
+  loan: CopyLoanSummary | null | undefined;
+  state: Outcome;
+  ids: string[];
+  review: boolean;
+  toggle: Props['toggle'];
+}) {
+  const labels = outcomeLabels();
+  return (
+    <li className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center sm:gap-5">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-x-3">
+          <h3 className="font-semibold">
+            {copy.subject?.label ? (
+              <LibraryTitle label={copy.subject.label} locale={getLocale()} />
+            ) : (
+              m.library_subject_unavailable()
+            )}
+          </h3>
+          <ResourceIdentifier value={copy.id} peers={ids} label={m.library_loans_copy_id()} />
+        </div>
+        {copy.note && <p className="whitespace-pre-wrap text-sm">{copy.note}</p>}
+        <InventoryLoan loan={loan} />
+      </div>
+      <div className="space-y-1 text-sm sm:text-end">
+        {review && state === 'loan' && mark && <p className="font-medium">{labels[mark]}</p>}
+        {((review && state !== 'loan') || state === 'unknown' || state === 'conflict') && (
+          <p className="font-medium">
+            {labels[state]}
+            {review && mark && mark !== state && <> · {labels[mark]}</>}
+          </p>
+        )}
+        {!review && (
+          <div
+            role="group"
+            aria-label={m.library_loans_copy_id() + ' ' + copy.id}
+            className="flex flex-wrap gap-2 sm:justify-end"
+          >
+            {(['here', 'away', 'skip'] as const).map((action) => (
+              <Button
+                key={action}
+                className="ui-control"
+                variant={action === mark ? 'default' : 'outline'}
+                aria-pressed={action === mark}
+                onClick={() => toggle(copy.id, action)}
+              >
+                {action === mark && <CheckIcon aria-hidden="true" />}
+                {labels[action]}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    </li>
+  );
+});

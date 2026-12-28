@@ -11739,7 +11739,7 @@
   "library_walk_page": "本页副本",
   "library_walk_paused": "已暂停",
   "library_walk_pending": "未核对",
-  "library_walk_recheck": "页面顺序有变。请重新查看后续页面以纳入统计。",
+  "library_walk_recheck": "请重新查看后续页面以纳入统计。",
   "library_walk_resume": "继续盘点",
   "library_walk_review": "查看并暂停",
   "library_walk_scope": "按准确位置盘点自己拥有的实体副本。离开后标记会清除，副本和借阅记录不会更改。",

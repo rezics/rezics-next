@@ -11739,7 +11739,7 @@
   "library_walk_page": "Exemplaires affichés",
   "library_walk_paused": "En pause",
   "library_walk_pending": "À vérifier",
-  "library_walk_recheck": "L’ordre a changé. Consultez à nouveau les pages suivantes pour les inclure.",
+  "library_walk_recheck": "Consultez à nouveau les pages suivantes pour les inclure.",
   "library_walk_resume": "Reprendre",
   "library_walk_review": "Revoir et suspendre",
   "library_walk_scope": "Vérifiez vos exemplaires physiques à un emplacement précis. Les marques disparaissent en quittant cette vue. Les exemplaires et prêts restent inchangés.",

@@ -11739,7 +11739,7 @@
   "library_walk_page": "Copies shown",
   "library_walk_paused": "Paused",
   "library_walk_pending": "Unchecked",
-  "library_walk_recheck": "The page order changed. Revisit later pages to include them again.",
+  "library_walk_recheck": "Revisit later pages to include them again.",
   "library_walk_resume": "Resume check",
   "library_walk_review": "Review and pause",
   "library_walk_scope": "Check owned physical copies at one exact location. Marks last only while you stay here. Copies and loans stay unchanged.",

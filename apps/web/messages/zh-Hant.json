@@ -11739,7 +11739,7 @@
   "library_walk_page": "本頁副本",
   "library_walk_paused": "已暫停",
   "library_walk_pending": "未核對",
-  "library_walk_recheck": "頁面順序有變。請重新查看後續頁面以納入統計。",
+  "library_walk_recheck": "請重新查看後續頁面以納入統計。",
   "library_walk_resume": "繼續盤點",
   "library_walk_review": "檢視並暫停",
   "library_walk_scope": "依確切位置盤點自己擁有的實體副本。離開後會清除標記，副本和借閱紀錄不會變更。",

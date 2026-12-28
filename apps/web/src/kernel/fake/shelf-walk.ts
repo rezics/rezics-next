@@ -25,6 +25,32 @@ export function shelfWalkFixture(mode: WalkMode) {
     note: 'Pencil sketch inside the back cover.',
   };
   const extra = { ...guide, id: id(9103), location: south, note: 'Green dust jacket.' };
+  const rows = [original, blue, guide, extra];
+  if (mode === 'walk-large' || mode === 'walk-restart') {
+    // 100 physical, 100 digital, then three more physical copies at the same location.
+    rows.push(
+      ...Array.from({ length: 97 }, (_, i) => ({ ...guide, id: id(9400 + i), note: 'Field notebook ' + (i + 1) })),
+      ...Array.from({ length: 100 }, (_, i) => ({ ...guide, id: id(9500 + i), kind: 'digital' })),
+      ...['Red spine.', 'Loose map.', 'Large print.'].map((note, i) => ({ ...original, id: id(9600 + i), note })),
+    );
+  }
+  if (mode === 'walk-pages') {
+    rows.push(...Array.from({ length: 197 }, (_, i) => ({ ...guide, id: id(9300 + i), kind: 'digital' })), {
+      ...guide,
+      id: id(9600),
+      note: 'First printing.',
+    });
+    // A separate exact shelf exercises the count boundary across sparse windows.
+    rows.push(
+      ...Array.from({ length: 2001 }, (_, i) => ({
+        ...guide,
+        id: id(10000 + i),
+        location: 'Archive',
+        kind: i % 2000 === 0 ? 'physical' : 'digital',
+        note: i === 0 ? 'Archive opening.' : 'Archive closing.',
+      })),
+    );
+  }
   let interrupted = false;
   let reads = 0;
   let failLoans = false;
@@ -37,16 +63,9 @@ export function shelfWalkFixture(mode: WalkMode) {
       failLoans = false;
       return failure;
     }
-    const rows = [original, blue, guide, extra];
     const location = query.get('location');
     const offset = Number(query.get('cursor') ?? 0);
     if (mode === 'walk-large' || mode === 'walk-restart') {
-      // 100 physical, 100 digital, then three more physical copies at the same location.
-      rows.push(
-        ...Array.from({ length: 97 }, (_, i) => ({ ...guide, id: id(9400 + i), note: 'Field notebook ' + (i + 1) })),
-        ...Array.from({ length: 100 }, (_, i) => ({ ...guide, id: id(9500 + i), kind: 'digital' })),
-        ...['Red spine.', 'Loose map.', 'Large print.'].map((note, i) => ({ ...original, id: id(9600 + i), note })),
-      );
       if (location === north && offset === 200 && !interrupted) {
         interrupted = true;
         if (mode === 'walk-restart')
@@ -71,13 +90,9 @@ export function shelfWalkFixture(mode: WalkMode) {
         guide.revision++;
       }
     }
-    if (mode === 'walk-pages') {
-      // Two full location windows before the last physical copy. The middle one has no matches.
-      rows.push(...Array.from({ length: 197 }, (_, i) => ({ ...guide, id: id(9300 + i), kind: 'digital' })), {
-        ...guide,
-        id: id(9600),
-        note: 'First printing.',
-      });
+    if (mode === 'walk-pages' && location === 'Archive' && offset === 2000 && !interrupted) {
+      interrupted = true;
+      return failure;
     }
     const window = rows.filter((row) => !location || row.location === location);
     return {
