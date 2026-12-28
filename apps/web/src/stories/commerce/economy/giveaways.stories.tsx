@@ -18,8 +18,10 @@ const api = '/v1/bookGiveaways';
 const next = 'ad'.repeat(32);
 const viewerActions = [
   { action: 'book_giveaway:read', operations: ['book_giveaways.browse'] },
-  { action: 'book_giveaway:enter', operations: ['book_giveaways.enter', 'book_giveaways.withdraw'] },
-  { action: 'book_giveaway:claim', operations: ['book_giveaways.claim'] },
+  {
+    action: 'book_giveaway:participate',
+    operations: ['book_giveaways.enter', 'book_giveaways.withdraw', 'book_giveaways.claim'],
+  },
   { action: 'book_giveaway:download', operations: ['book_giveaways.download'] },
   {
     action: 'book_giveaway:host',

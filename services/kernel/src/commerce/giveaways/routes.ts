@@ -28,9 +28,9 @@ const scopes = {
   stock: 'host',
   publish: 'host',
   draw: 'host',
-  enter: 'enter',
-  withdraw: 'enter',
-  claim: 'claim',
+  enter: 'participate',
+  withdraw: 'participate',
+  claim: 'participate',
   download: 'download',
 } as const;
 type Operation = keyof typeof scopes;

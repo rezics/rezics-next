@@ -85,10 +85,13 @@ The [typed commands](../../../../../packages/client/src/book-giveaways.ts) and W
 | GET `/stock` | host | Optional `after` |
 | POST `/publish` | host | `startsAt`, `endsAt` as UTC ISO strings with milliseconds, `copies`, exact `terms` |
 | POST `/draw` | host | None |
-| POST `/enter` | enter | None |
-| POST `/withdraw` | enter | Current `ticket` |
-| POST `/claim` | claim | Selected `ticket` |
+| POST `/enter` | participate | None |
+| POST `/withdraw` | participate | Current `ticket` |
+| POST `/claim` | participate | Selected `ticket` |
 | POST `/download` | download | `id`, `review`, aligned byte `offset` only |
+
+`book_giveaway:participate` covers the reader’s ticket from entry through withdrawal or claim.
+Check each operation independently. Participation alone cannot download a file or run a giveaway.
 
 For a change, obtain explicit approval for the displayed record and action. Retain the full command,
 including `id`, `review`, `confirm: true` and a fresh `key`, before sending. The SDK encodes the
