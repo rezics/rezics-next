@@ -11029,7 +11029,7 @@
   "study_choose": "Elige otro marcador y pulsa Usar este pasaje.",
   "study_confirm": "¿Quitar esta tarjeta y su historial de repaso? Se conservará el marcador.",
   "study_conflict": "Las tarjetas cambiaron en otra pestaña. Copia tus cambios antes de actualizar.",
-  "study_round_changed": "Las tarjetas cambiaron en otra pestaña. La ronda terminó. Vuelve a cargar las tarjetas para ver el plan actualizado.",
+  "study_round_changed": "Las tarjetas cambiaron en otra pestaña. La sesión de estudio terminó. Vuelve a cargar las tarjetas para ver el plan actualizado.",
   "study_count": "{due} pendientes · {total} en total",
   "study_due": "Pendiente",
   "study_easy": "Fácil",

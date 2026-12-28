@@ -11029,7 +11029,7 @@
   "study_choose": "Wähle unten ein anderes Lesezeichen und dann „Diese Stelle verwenden“.",
   "study_confirm": "Karte und Lernverlauf entfernen? Das Lesezeichen bleibt erhalten.",
   "study_conflict": "Karten wurden in einem anderen Tab geändert. Kopiere deine Änderungen vor dem Aktualisieren.",
-  "study_round_changed": "Die Karten wurden in einem anderen Tab geändert. Die Runde ist beendet. Lade die Karten neu, um den aktuellen Lernplan zu sehen.",
+  "study_round_changed": "Die Karten wurden in einem anderen Tab geändert. Diese Lerneinheit ist beendet. Lade die Karten neu, um den aktuellen Lernplan zu sehen.",
   "study_count": "{due} fällig · {total} insgesamt",
   "study_due": "Jetzt fällig",
   "study_easy": "Einfach",
