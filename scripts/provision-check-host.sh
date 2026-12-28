@@ -252,15 +252,58 @@ WALK_STACK
 echo "provision: walk stack directory mode $(stat -c '%a' "$walk_stack_directory"), tickets mode $(stat -c '%a' "$walk_stack_tickets"), shared records mode 666"
 
 browsers=/srv/rezics-check/browsers
-if [ ! -e "$browsers/.chromium-$playwright_version" ]; then
+browser_marker="$browsers/.chromium-$playwright_version"
+playwright() {
+  PATH=/usr/local/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=$browsers bun x "playwright@$playwright_version" "$@"
+}
+
+# The pinned CLI selects the revision directories. Its Linux payload names differ by architecture.
+case "$(uname -m)" in
+  x86_64) browser_platform=linux64 ;;
+  aarch64) browser_platform=linux-arm64 ;;
+  *) echo "provision: unsupported Chromium architecture $(uname -m)" >&2; exit 1 ;;
+esac
+browser_plan=$(playwright install --dry-run chromium)
+browser_executable() {
+  local prefix="$browsers/$1-" program=$2 first second directory match=
+  while read -r first second directory; do
+    [[ "$first $second" == "Install location:" && $directory == "$prefix"* ]] || continue
+    [[ -z $match && ${directory#"$prefix"} =~ ^[0-9]+$ ]] || return 1
+    match=$directory
+  done <<< "$browser_plan"
+  [[ -n $match ]] || return 1
+  printf '%s/%s-%s/%s\n' "$match" "$program" "$browser_platform" "$program"
+}
+if ! chromium=$(browser_executable chromium chrome) ||
+   ! headless=$(browser_executable chromium_headless_shell chrome-headless-shell); then
+  echo "provision: cannot identify both Chromium locations from Playwright $playwright_version" >&2
+  exit 1
+fi
+
+chromium_ready() {
+  local executable status=0
+  for executable in "$chromium" "$headless"; do
+    if [[ ! -f $executable || ! -x $executable || -L $executable ]]; then
+      echo "provision: missing or invalid Playwright executable: $executable" >&2
+      echo "provision: affected revision directory: ${executable%/*/*}" >&2
+      status=1
+    fi
+  done
+  return "$status"
+}
+
+if [[ ! -f $browser_marker || -L $browser_marker ]] || ! chromium_ready 2>/dev/null; then
+  rm -f -- "$browser_marker"
   if [ "$package_manager" = fedora ]; then
-    PATH=/usr/local/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=$browsers \
-      bun x "playwright@$playwright_version" install chromium
+    playwright install --no-remove chromium
   else
-    PATH=/usr/local/bin:$PATH PLAYWRIGHT_BROWSERS_PATH=$browsers \
-      bun x "playwright@$playwright_version" install --with-deps chromium
+    playwright install --with-deps --no-remove chromium
   fi
-  touch "$browsers/.chromium-$playwright_version"
+  if ! chromium_ready; then
+    echo "provision: drain browser checks, move affected revision directories aside if present and provision again" >&2
+    exit 1
+  fi
+  touch "$browser_marker"
 fi
 
 slice=/etc/systemd/system/rezics-check.slice
