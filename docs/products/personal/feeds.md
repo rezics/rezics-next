@@ -42,6 +42,12 @@ choose **Search**. The queue checks titles and visible text in your subscribed
 authors’ original posts. Try a short phrase with the same punctuation. You can
 change filters without typing it again.
 
+The highlighted words occur together in the post. A spoiler, paragraph break
+or embedded item interrupts a phrase. Choose **Read more context** when offered
+to see more of the same passage in the queue. An ellipsis marks omitted text.
+The title opens the original discussion. Back checks the post again, so a
+passage that the writer has removed can disappear from your results.
+
 If you remember a few title words, type them in the search box. Choose
 the writer’s handle in **Search options** and check **Title words in any order**.
 For example, `garden keeper` finds *The keeper’s garden*. Choose **Search**, then
