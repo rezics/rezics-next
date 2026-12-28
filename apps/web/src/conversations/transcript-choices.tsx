@@ -18,10 +18,10 @@ type Exchange = { answer: Turn; prompt?: Turn; missing?: boolean };
 function exchanges(conversation: Conversation, { text, turns }: TranscriptFile) {
   const roles = new Map(conversation.participants.map(({ id, kind }) => [id, kind]));
   const included = new Map<string, Turn>();
-  for (const [i, { source, start }] of turns.entries()) {
+  for (const { source, bodyStart, bodyEnd } of turns) {
     const { id } = conversation.messages[source - 1]!;
     // Skip just the generated heading. Lines that look like headings in the body are ordinary text.
-    const body = text.slice(text.indexOf('\n', start) + 1, turns[i + 1]?.start).trim();
+    const body = text.slice(bodyStart, bodyEnd).trim();
     included.set(id, { source, id, body });
   }
   const nearest = new Map<string, string | undefined>();

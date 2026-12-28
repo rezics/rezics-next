@@ -3,7 +3,10 @@ import { projectConversation, type Conversation, type ConversationSelection } fr
 
 // Offsets refer to the final string, including its generated headings. A pasted
 // heading in a message must never be interpreted as the start of another turn.
-export type TranscriptFile = { text: string; turns: { start: number; source: number }[] };
+export type TranscriptFile = {
+  text: string;
+  turns: { start: number; source: number; speaker: string; bodyStart: number; bodyEnd: number }[];
+};
 
 export type TranscriptLabels = {
   parent: string;
@@ -86,13 +89,18 @@ export function transcriptFile(
   let text = info.length ? info.join(' · ') + '\n\n' : '';
   for (const [index, message] of copy.messages.entries()) {
     const original = source.messages[positions[index]!]!;
-    const heading = ['#' + (index + 1), speakers.get(message.participantId)];
+    const speaker = speakers.get(message.participantId)!;
+    const heading = ['#' + (index + 1), speaker];
     if (original.parentId) heading.push(labels.parent + ' ' + edge(message.parentId));
     if (original.replyTo) heading.push(labels.reply + ' ' + edge(message.replyTo));
     const body = visibleText(message.body.doc, '[' + labels.spoiler + ' · ' + labels.omitted + ']');
     if (index) text += '\n';
-    turns.push({ start: text.length, source: positions[index]! + 1 });
-    text += heading.join(' · ') + '\n' + (body.trim() ? body : omitted) + '\n';
+    const start = text.length;
+    text += heading.join(' · ') + '\n';
+    const bodyStart = text.length;
+    text += body.trim() ? body : omitted;
+    turns.push({ speaker, start, source: positions[index]! + 1, bodyStart, bodyEnd: text.length });
+    text += '\n';
   }
   return { text, turns };
 }

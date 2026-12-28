@@ -306,6 +306,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
         </FormSection>
       ) : (
         <SelectionForm
+          visitor={visitor}
           conversation={conversation}
           selection={selection}
           update={(next) => {

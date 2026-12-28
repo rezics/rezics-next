@@ -8,6 +8,9 @@ import {
 } from '@rezics/document/conversation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../.storybook/react-start';
+import { knowledgeCreateAccount } from '../../kernel/fake/knowledge-create-entry';
+import { prepareMemos } from '../../kernel/fake/knowledge-memos';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { forkHref, readingHref, studioHref } from '../../conversations/addresses';
 import { m } from '../../paraglide/messages.js';
@@ -334,6 +337,29 @@ function visit(path: (locale: string) => string, scenario: Scenario = 'ordinary'
 const saved = (locale: string) => studioHref(locale, id(0));
 export const Visitor: Story = {
   render: () => <PageStory path={studioHref(getLocale())} visitor="Signed Out" />,
+};
+function prepareWriting() {
+  const requests = prepareStoryServerRequests();
+  const memos = prepareMemos('recent');
+  return () => {
+    memos();
+    requests();
+  };
+}
+
+export const WriteFromImport: Story = {
+  parameters: {
+    admitted: ['knowledge_memo.create', 'knowledge_memo.read', 'knowledge_memo.list', 'knowledge_memo.revise'],
+  },
+  render: () => (
+    <PageStory
+      path={studioHref(getLocale()) + '?create=1'}
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      prepareFixture={prepareWriting}
+    />
+  ),
 };
 export const ReopenImport = visit((locale) => studioHref(locale) + '?create=1');
 export const InterruptedImport = visit((locale) => studioHref(locale) + '?create=1', 'lost-create');

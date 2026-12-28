@@ -148,6 +148,23 @@ Check the [saved file](../applications/desktop.md#save-a-text-file) before shari
 Use the reviewed JSON to reopen an editable copy. JSON can include concealed text and
 identifying details. Check that copy separately.
 
+## Write from selected messages
+
+While signed in, choose **Review memo** after selecting messages during import
+or in **Review selection**. For a shorter set, choose exchanges in **Review TXT**
+and use **Review memo** on the shorter preview.
+
+Give the memo a title and add your own opening thought. Uncheck any message
+you want to leave out, including a question whose answers you want to keep.
+Original numbers and speaker aliases help you follow the branches. Check the
+remaining words for private names and URLs. **Back** leaves the memo review
+without saving its edits.
+
+Choose **Save as private memo**. If confirmation is missing, use **Retry same save**
+here. **Open in Notes** opens the saved copy for editing. Leaving Dialogue can
+discard local work. Stay and keep a file first if you still need it. You can
+also find the saved memo in Notes later. Changes there leave the conversation alone.
+
 ## Cite and share
 
 Reference the exact turn in a [Knowledge document](knowledge.md). Before publishing, inspect

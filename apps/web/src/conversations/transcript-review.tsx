@@ -1,11 +1,13 @@
 import type { Conversation, ConversationSelection } from '@rezics/document/conversation';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Download, FileText } from 'lucide-react';
+import { Download, FileText, NotebookPen } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { help, row } from './common';
+import { useDialogueMemo, type DialogueMemo } from './dialogue-memo';
+import { MemoReview } from './memo-review';
 import { downloadFile } from './download';
 import { archiveReader } from './import-read';
 import type { TranscriptFile } from './transcript-file';
@@ -64,7 +66,9 @@ function FileReview({
   preview,
   back,
   choose,
+  write,
 }: {
+  write: Writing | undefined;
   preview: Preview;
   back: () => void;
   choose?: ((source: number) => void) | undefined;
@@ -99,6 +103,12 @@ function FileReview({
         <Button type="button" className="ui-control shrink" variant="outline" onClick={back}>
           {m.contribute_back()}
         </Button>
+        {write && (
+          <Button type="button" variant="outline" className="ui-control shrink" onClick={write.start}>
+            <NotebookPen aria-hidden />
+            {write.memo.saved ? m.knowledge_memo_new() : write.memo.copy.review}
+          </Button>
+        )}
         <Button type="button" className="ui-control" onClick={download}>
           <Download aria-hidden />
           {m.conversation_download()} TXT
@@ -108,7 +118,15 @@ function FileReview({
   );
 }
 
-function Prepared({ conversation, selection, back, subset }: Input & { back: () => void; subset?: string[] }) {
+type Writing = { memo: DialogueMemo; active: boolean; start: () => void; back: () => void };
+
+function Prepared({
+  conversation,
+  selection,
+  back,
+  subset,
+  write,
+}: Input & { back: () => void; subset?: string[]; write: Writing | undefined }) {
   const current = useMemo(() => (subset ? { ...selection, messageIds: subset } : selection), [selection, subset]);
   const preview = useTranscript({ conversation, selection: current });
   const [picker, pick] = useState<{ file: Preview; source: number }>();
@@ -129,11 +147,16 @@ function Prepared({ conversation, selection, back, subset }: Input & { back: () 
         file={preview}
         source={picker.source}
         back={() => pick(undefined)}
-        review={(ids, edit) => <Prepared conversation={conversation} selection={selection} subset={ids} back={edit} />}
+        review={(ids, edit) => (
+          <Prepared conversation={conversation} selection={selection} subset={ids} back={edit} write={write} />
+        )}
       />
     );
+  if (write?.active)
+    return <MemoReview conversation={conversation} file={preview} memo={write.memo} back={write.back} />;
   return (
     <FileReview
+      write={write}
       preview={preview}
       back={back}
       choose={subset || preview.turns.length < 2 ? undefined : (source) => pick({ file: preview, source })}
@@ -141,32 +164,111 @@ function Prepared({ conversation, selection, back, subset }: Input & { back: () 
   );
 }
 
-export function TranscriptReview({ conversation, selection, disabled }: Input & { disabled: boolean }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, show] = useState(false);
+type ReviewProps = Input & { disabled: boolean };
+
+export function TranscriptReview({ visitor, ...props }: ReviewProps & { visitor: boolean }) {
+  // A guest file stays local even if a different tab signs in during review.
+  return visitor ? <Actions {...props} /> : <MemberReview {...props} />;
+}
+
+function MemberReview(props: ReviewProps) {
+  const memo = useDialogueMemo();
+  return <Actions {...props} memo={memo} />;
+}
+
+function Actions({ conversation, selection, disabled, memo }: ReviewProps & { memo?: DialogueMemo | undefined }) {
+  const trigger = useRef<HTMLElement>(null);
+  const result = useRef<HTMLButtonElement>(null);
+  const [mode, show] = useState<'txt' | 'memo' | 'from-txt'>();
+  const writing = mode === 'memo' || mode === 'from-txt';
+  const close = () => show(undefined);
+  const write =
+    memo && !memo.retry
+      ? {
+          memo,
+          active: writing,
+          start: () => {
+            memo.reset();
+            show('from-txt');
+          },
+          back: () => show(mode === 'from-txt' ? 'txt' : undefined),
+        }
+      : undefined;
+  const completed = writing && (!memo || !!memo.retry || !!memo.saved);
+  useLayoutEffect(() => {
+    if (completed) {
+      if (result.current) trigger.current = result.current;
+      show(undefined);
+    }
+  }, [completed]);
   return (
     <>
       <Button
-        ref={trigger}
         type="button"
         variant="outline"
         className="ui-control shrink"
-        disabled={disabled}
-        onClick={() => show(true)}
+        disabled={disabled || memo?.busy}
+        onClick={(event) => {
+          trigger.current = event.currentTarget;
+          show('txt');
+        }}
       >
         <FileText aria-hidden />
         {m.conversation_txt_review()}
       </Button>
+      {memo?.retry ? (
+        <>
+          <span role="alert" className={help}>
+            {m.knowledge_private_uncertain()} <bdi>{memo.retry.title}</bdi>
+          </span>
+          <Button type="button" ref={result} disabled={memo.busy} onClick={() => void memo.send()}>
+            {memo.copy.retry}
+          </Button>
+        </>
+      ) : (
+        memo && (
+          <>
+            {memo.saved && (
+              <>
+                <span role="status" className={help}>
+                  {memo.copy.saved} · <bdi>{memo.saved.title}</bdi>
+                </span>
+                <Button type="button" className="ui-control shrink" ref={result} onClick={memo.open}>
+                  {m.library_report_memo_open()}
+                </Button>
+              </>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control shrink"
+              disabled={disabled || memo.busy}
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                memo.reset();
+                show('memo');
+              }}
+            >
+              <NotebookPen aria-hidden />
+              {memo.saved ? m.knowledge_memo_new() : memo.copy.review}
+            </Button>
+          </>
+        )
+      )}
       <ResponsiveDialog
-        open={open}
-        onOpenChange={show}
+        open={!!mode}
+        onOpenChange={(open) => {
+          if (!open && !memo?.busy) close();
+        }}
         finalFocus={() => trigger.current ?? false}
-        title="transcript.txt"
+        title={writing && memo ? memo.copy.review : 'transcript.txt'}
         className="sm:max-w-2xl"
         description={null}
         closeLabel={m.conversation_close()}
       >
-        {open && !disabled && <Prepared conversation={conversation} selection={selection} back={() => show(false)} />}
+        {mode && !completed && !disabled && (
+          <Prepared conversation={conversation} selection={selection} back={close} write={write} />
+        )}
       </ResponsiveDialog>
     </>
   );
