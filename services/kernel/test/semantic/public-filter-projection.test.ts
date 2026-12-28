@@ -23,7 +23,7 @@ import {
 } from '../../src/semantic/events.ts';
 import identityMappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
 import identityMappingSources from '../../src/semantic/identity-epoch-read-sources.sql';
-import { readIdentitySubjectScope } from '../../src/semantic/identity-subject-scope.ts';
+import { readIdentitySubjectScope } from '../../src/semantic/identity-subject-directory.ts';
 import identityPoints from '../../src/semantic/public-filter-identity-points.sql';
 import identityFloors from '../../src/semantic/public-filter-identity-floors.sql';
 import candidateAnchors from '../../src/semantic/search-candidate-anchors.sql';

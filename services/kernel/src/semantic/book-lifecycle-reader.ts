@@ -15,7 +15,7 @@ import {
   readIdentitySubjectScope,
   readIdentitySubjectScopePage,
   type IdentitySubjectScopeFrontier,
-} from './identity-subject-scope.ts';
+} from './identity-subject-directory.ts';
 import { withReadTransaction } from './read.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readSubject } from './subject.ts';

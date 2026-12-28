@@ -10,7 +10,7 @@ import {
   readIdentitySubjectScopePage,
   type IdentitySubjectScope,
   type IdentitySubjectScopeFrontier,
-} from '../semantic/identity-subject-scope.ts';
+} from '../semantic/identity-subject-directory.ts';
 import { decodeCursor, encodeCursor, type CursorBinding, type CursorKey } from '../tokens/cursor.ts';
 import { accessCheck } from './access-port.ts';
 import {

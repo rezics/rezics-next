@@ -5,7 +5,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { positionedOriginalCopy } from './public-filter-original-copy.ts';
 import { publicStoreLineageSql } from './book-detail-proof.ts';
 import { routeOf } from '../route/route.ts';
-import { readIdentitySubjectScope } from './identity-subject-scope.ts';
+import { readIdentitySubjectScope } from './identity-subject-directory.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import { hasOnlyDirectKeywordDependency } from './public-filter-projection.ts';
 import { identityStructuralHistorySql } from './identity-adapters/search-basis-sql.ts';
