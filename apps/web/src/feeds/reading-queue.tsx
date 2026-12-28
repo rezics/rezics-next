@@ -64,7 +64,12 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         if (!available.has(accountId)) return null;
         const result = await loadAuthorUpdates({
           ...options,
-          data: { ...options.data, accountId, selection, ...(applied && !title && { phrase: applied.phrase }) },
+          data: {
+            ...options.data,
+            accountId,
+            selection,
+            ...(applied && { search: title ? { titleOnly: true as const } : { phrase: applied.phrase } }),
+          },
         });
         if (!title || !result || result === 'expired') return result;
         return { ...result, items: result.items.map((item) => ({ ...item, matches: title(item.title) })) };

@@ -5813,6 +5813,7 @@
   "feeds_issuefind_scope": "« {phrase} » de {author}",
   "feeds_issuefind_offline": "Reconnectez-vous pour consulter ces publications.",
   "feeds_queue_find": "Titre ou texte du billet",
+  "feeds_queue_context": "Lire le passage en contexte",
   "feeds_queue_return": "Retour à la file",
   "feeds_queue_scope": "« {phrase} » dans vos abonnements",
   "feeds_queue_no_match": "Aucun résultat parmi les billets disponibles sur cette page.",
