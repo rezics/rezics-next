@@ -1148,7 +1148,10 @@
         "services/kernel/src/rating/collection-changes.ts",
         "services/kernel/src/rating/realm-rank.ts",
         "services/kernel/src/rating/realm-rank-standard-question.sql",
-        "services/kernel/src/rating/standard-question.ts"
+        "services/kernel/src/rating/standard-question.ts",
+        "services/kernel/src/rating/public-figure-schema.ts",
+        "services/kernel/src/rating/public-figure-views.ts",
+        "services/kernel/src/rating/search-rating-reads.ts"
       ],
       "allowedDependencies": [
         "definitions",
