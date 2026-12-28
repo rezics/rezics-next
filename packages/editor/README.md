@@ -56,6 +56,22 @@ Verify the document identity and saved version before passing a passage to the m
 [Studio’s chapter search](../../apps/web/src/studio/manuscript-contract.md#find-a-passage-in-saved-chapters)
 keeps passages in the author’s current visit.
 
+## Recheck glossary entries in Notes
+
+In an editable, saved Blocks note, choose **Import glossary** and **Rows with entry IDs**.
+Paste tab-separated ID, original and translation columns. An optional reading goes before the
+translation. Reuse the same IDs on the next pass, even if two originals are identical.
+Preview accepts up to 100 entries and 32 KiB at a time.
+
+**Matches draft** compares the exact original, reading, translation and both language tags
+in the open draft. **Differs from draft** shows both versions. **Compare manually in draft**
+shows only the pasted term when the ID is ambiguous or its block has other formatting or
+structure. Review changes in the editor and preview again after any edit. Only new IDs can be
+selected. One undo removes the batch. Saving follows the note’s usual settings.
+
+[Preview and append](src/components/editor-glossary-paste.ts) ·
+[Notes labels](../../apps/web/src/knowledge/glossary-copy.ts)
+
 ## Inline spoilers
 
 Open [Inline Spoiler in Rich Text Editor](https://storybook.rezics.com/ui/?path=/story/editor-writing-rich-text-editor--inline-spoiler)

@@ -12,6 +12,7 @@ import {
   maxGlossaryLocaleLength,
   previewGlossaryPaste,
   type GlossaryPasteFormat,
+  type GlossaryTerm,
 } from './editor-glossary-paste.ts';
 
 type PreviewResult = ReturnType<typeof previewGlossaryPaste>;
@@ -29,7 +30,11 @@ export interface GlossaryPasteLabels {
   selectAll: string;
   add: string;
   cancel: string;
-  exists: string;
+  same: string;
+  different: string;
+  draft: string;
+  pasted: string;
+  inspect: string;
   added: string;
   stale: string;
   invalid: string;
@@ -44,6 +49,45 @@ export interface GlossaryPasteLabels {
 }
 
 const buttonClass = 'h-auto min-h-11 max-w-full whitespace-normal text-start';
+
+function Term({ term, compare }: { term: GlossaryTerm; compare?: GlossaryTerm }) {
+  const { source, reading, translation, sourceLocale, translationLocale } = term;
+  const changed = (field: keyof GlossaryTerm) => compare && term[field] !== compare[field];
+  return (
+    <>
+      {changed('sourceLocale') && (
+        <bdi dir="ltr" className="font-semibold">
+          [{sourceLocale}]{' '}
+        </bdi>
+      )}
+      <bdi lang={sourceLocale} className={changed('source') ? 'font-semibold' : undefined}>
+        {!compare && reading ? (
+          <ruby>
+            {source}
+            <rt>{reading}</rt>
+          </ruby>
+        ) : (
+          source
+        )}
+      </bdi>
+      {compare && reading && (
+        <bdi lang={sourceLocale} className={changed('reading') ? 'font-semibold' : undefined}>
+          {' '}
+          ({reading})
+        </bdi>
+      )}
+      {' → '}
+      {changed('translationLocale') && (
+        <bdi dir="ltr" className="font-semibold">
+          [{translationLocale}]{' '}
+        </bdi>
+      )}
+      <bdi lang={translationLocale} className={changed('translation') ? 'font-semibold' : undefined}>
+        {translation}
+      </bdi>
+    </>
+  );
+}
 
 export function EditorGlossaryPasteControl({
   editor,
@@ -254,44 +298,58 @@ export function EditorGlossaryPasteControl({
                 type="button"
                 variant="outline"
                 className={buttonClass}
-                disabled={!preview.entries.some((entry) => !entry.exists)}
+                disabled={!preview.entries.some((entry) => entry.match === null)}
                 onClick={() =>
-                  setSelected(new Set(preview.entries.filter((entry) => !entry.exists).map((entry) => entry.line)))
+                  setSelected(
+                    new Set(preview.entries.filter((entry) => entry.match === null).map((entry) => entry.line)),
+                  )
                 }
               >
                 {labels.selectAll}
               </Button>
-              <ul className="max-h-80 divide-y divide-border overflow-auto">
+              <ul aria-label={labels.preview} tabIndex={0} className="max-h-80 divide-y divide-border overflow-auto">
                 {preview.entries.map((entry) => (
                   <li key={entry.line}>
                     <label className="flex min-h-11 min-w-0 items-start gap-2 p-1 text-sm">
                       <input
                         type="checkbox"
                         className="mt-1 shrink-0"
-                        disabled={entry.exists}
+                        disabled={entry.match !== null}
                         checked={selected.has(entry.line)}
                         onChange={(event) => toggle(entry.line, event.currentTarget.checked)}
                       />
                       <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                        <bdi lang={preview.sourceLocale}>
-                          {entry.reading ? (
-                            <ruby>
-                              {entry.source}
-                              <rt>{entry.reading}</rt>
-                            </ruby>
-                          ) : (
-                            entry.source
-                          )}
-                        </bdi>
-                        {' → '}
-                        <bdi lang={preview.translationLocale}>{entry.translation}</bdi>
-                        {entry.exists ? <> · {labels.exists}</> : null}
                         {entry.id !== null && (
                           <>
-                            {' '}
                             <bdi dir="ltr" title={entry.id} className="font-mono text-xs text-muted-foreground">
                               {shortenIdentifier(entry.id, identifiers)}
                             </bdi>
+                            {' · '}
+                          </>
+                        )}
+                        {entry.match && typeof entry.match === 'object' ? (
+                          <>
+                            <strong>{labels.different}</strong>
+                            <span className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+                              <span className="text-muted-foreground">{labels.draft}</span>
+                              <span>
+                                <Term term={entry.match} compare={entry} />
+                              </span>
+                              <span className="text-muted-foreground">{labels.pasted}</span>
+                              <span>
+                                <Term term={entry} compare={entry.match} />
+                              </span>
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            {entry.match === 'same' && <>{labels.same} · </>}
+                            {entry.match === 'inspect' && (
+                              <>
+                                <strong>{labels.inspect}</strong> ·{' '}
+                              </>
+                            )}
+                            <Term term={entry} />
                           </>
                         )}
                       </span>
