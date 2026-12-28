@@ -103,7 +103,7 @@ function MemoRowTags({
   const toggle = expanded ? m.notes_filter_less() : m.notes_filter_all({ count: tags.length });
   return (
     <div className="flex flex-wrap items-center gap-x-1 px-2 pb-1 text-xs text-muted-foreground tabular-nums">
-      {stamp}
+      <span aria-hidden="true">{stamp}</span>
       {(expanded ? tags : tags.slice(0, 2)).map((label) => {
         const pressed = label.toLowerCase() === active?.toLowerCase();
         return (

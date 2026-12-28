@@ -13318,7 +13318,7 @@
   "notes_import_record_pending": "上次儲存結果未知。請先比較，再決定是否另存副本。",
   "notes_import_record_private": "請妥善保管。檔案含識別碼和處理決定，不含內文或重試資訊。先開啟原始檔案，再載入最新進度。",
   "notes_import_record_requested": "已要求下載。離開前請檢查檔案。",
-  "notes_import_record_review": "儲存前請核對已記錄的副本，與現有備忘錄比較，並重新檢查匯入選項。",
+  "notes_import_record_review": "儲存前請核對已記錄的副本，與現有隨記比較，並重新檢查匯入選項。",
   "notes_import_record_save": "儲存進度檔案",
   "notes_import_record_summary": "記錄的副本 {copies} · 略過 {skips} · 儲存結果未知 {pending}。不會傳送任何內容。",
   "notes_import_recorded": "已記錄 ({count})",
