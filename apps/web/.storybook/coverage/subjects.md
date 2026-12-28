@@ -30,10 +30,8 @@ A pattern demonstrates only its own controls.
 
 ## Subject Sources visit
 
-The Upstream updates region on the Global Subject Sources route is covered by the illustrative
-`apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx` exports `RecentReports`, `ContributorFormOpen`
-and `UnavailableRead`. The stories use the same disclosure, contributor form and retry controls at desktop and
-phone widths. The [Imports acceptance inventory](../../../../docs/areas/imports.capabilities.md#on-demand-contribution-acceptance)
+The Upstream updates patterns supply illustrative reports and commands to the Global Subject Sources region.
+The [Imports acceptance inventory](../../../../docs/areas/imports.capabilities.md#on-demand-contribution-acceptance)
 links the installed Web and native checks.
 
 See [Realm readings](#realm-readings) for the starting choices.
@@ -44,6 +42,10 @@ See [Realm readings](#realm-readings) for the starting choices.
 | apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Follow the book’s synopsis to its reference and inspect the way back. | anonymous | apps/web/src/stories/subjects/sources/catalogue-sources.stories.tsx#ReadSynopsis |
 | apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Distinguish two works by author, check the selected citation and return to the same Works row. | member | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#KeyboardReturnInteraction |
 | apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Follow Sources from the selected novel and recover from an interrupted read. | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#SourcesInterrupted |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Review recent upstream reports. | reader, pattern | apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx#RecentReports |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Open the report form. | contributor, pattern | apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx#ContributorFormOpen |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Find retry when the reports cannot be read. | reader, pattern | apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx#UnavailableRead |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Retry the read, correct the URL and date, then recover an uncertain submission. | contributor, pattern | apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx#RecoverSubmission |
 
 ## One paperback link after a merge
 

@@ -66,13 +66,13 @@ test('the coverage map links live routes and real CSF exports or records a gap',
     .sort()
     .map((file) => readFileSync(resolve(directory, file), 'utf8'))
     .join('\n');
-  const references = [
-    ...ledger.matchAll(
-      /(apps\/(?:web|auth|launcher|vault|browser-extension|browser-scripts)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g,
-    ),
-  ];
+  const references = [...ledger.matchAll(/((?:apps|packages)\/[\w-]+\/src\/[\w/.-]+\.stories\.tsx)(?:#(\w+))?/g)];
   expect(references.length).toBeGreaterThan(0);
-  for (const [reference, file, name] of references) expect(stories.get(file!)?.[name!], reference).toBeDefined();
+  expect(ledger).not.toMatch(/`#[A-Z]\w*`/);
+  for (const [reference, file, name] of references) {
+    expect(name, reference).toBeDefined();
+    expect(stories.get(file!)?.[name!], reference).toBeDefined();
+  }
   const routes = new Set<string>();
   for (const row of ledger.split('\n')) {
     if (!row.startsWith('| apps/web/src/routes/')) continue;

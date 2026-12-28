@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
+import pageData from '../../../scripts/page-data-sections.json';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { searchFacetStoryPaths } from '../src/kernel/fake/search-facets';
 import { requestLanguages } from '../src/kernel/languages';
@@ -15,6 +16,8 @@ import definitions from '../src/kernel/recorded/definitions-release.json';
 import { parseDiscoveryPage, parseCatalogueSearchPage } from '../src/search/discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { discoveryRequest, realmSearchRequest } from '../src/search/search-request';
+import { publicCollectionDiscoveryRequest } from '../src/search/public-collection-directory/request';
+import { searchRequiresCurrentReader } from '../src/search/scoped-search-lifetime';
 import { readSearchOutcome } from '../src/search/search-recovery';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { refinementHref, refinementProperties } from '../src/search/refinement/model';
@@ -44,6 +47,28 @@ function storyClient() {
   });
   return { client, calls };
 }
+
+test('page probes use the public Search and Collection directory readers’ request bodies', () => {
+  const search = pageData.pages.find((page) => page.id === 'search')!;
+  const state = stateFor(search.path);
+  const body = discoveryRequest(state, requestLanguages('en'));
+  for (const section of search.sections) {
+    expect(section.native).toMatchObject({
+      method: 'POST',
+      path: '/v1/subjects:search',
+      publicRead: !searchRequiresCurrentReader(state),
+    });
+    expect('body' in section.native && section.native.body).toEqual(body);
+  }
+  const directory = pageData.pages.find((page) => page.id === 'collections')!;
+  expect(directory.sections[0]?.native).toEqual({
+    method: 'POST',
+    path: '/v1/subjects:search',
+    publicRead: true,
+    body: publicCollectionDiscoveryRequest('en'),
+    items: '/hits',
+  });
+});
 
 test('the public header query admits both recorded titles in native order across locale fallbacks', async () => {
   for (const locale of ['en', 'zh-Hans', 'zh-Hant', 'ja', 'de', 'es', 'fr', 'ko'] as const) {

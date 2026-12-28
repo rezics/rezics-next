@@ -9,7 +9,7 @@ and live delivery have separate evidence.
 ## Content routes
 
 - `/favorites` uses the shared Favorites list in `apps/web/src/stories/community/favorites/private-favorites.stories.tsx#PrivateList`
-  and `#Empty`. The populated region covers private notes, manual order, date sort, removal, exact post links
+  and `apps/web/src/stories/community/favorites/private-favorites.stories.tsx#Empty`. The populated region covers private notes, manual order, date sort, removal, exact post links
   and withheld sources at `interfaces-community-favorites--private-list`.
 
 - `/studio` mounts the actual signed-in entry with a constructed inventory response in `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Empty`, `apps/web/src/stories/content/studio/studio-entry.stories.tsx#NewDraft` and `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Unavailable`.
@@ -19,7 +19,7 @@ and live delivery have separate evidence.
 - The installed public `/knowledge/documents/$id` route opens a synthetic live publication in
   `apps/web/src/stories/content/knowledge/knowledge-public-document-route.stories.tsx#SignInToExactPublication`
   (`pages-knowledge-public-document-route--sign-in-to-exact-publication`). The click observes the Website sign-in
-  address with the exact revision, source digest and publication ID. `#WithdrawnPublication`
+  address with the exact revision, source digest and publication ID. `apps/web/src/stories/content/knowledge/knowledge-public-document-route.stories.tsx#WithdrawnPublication`
   (`pages-knowledge-public-document-route--withdrawn-publication`) reads the withdrawn exact publication with
   synthetic copy grants and checks that the source and its copy controls are withheld.
 
@@ -44,8 +44,8 @@ Only that reply disappears. The discussion title receives focus. Return to the n
 **Read from the beginning** to focus the opening post. Returning through the missing notice restores the
 filtered page at its heading. Neither visit marks a notice as read.
 
-Compare the same **Letters from B-612** link in `#DiscussionLost`, `#InterruptedReply` and
-`#ExpiredReplyPosition`. When the discussion is unavailable, **Back to inbox** explains the missing
+Compare the same **Letters from B-612** link in `DiscussionLost`, `InterruptedReply` and
+`ExpiredReplyPosition`. When the discussion is unavailable, **Back to inbox** explains the missing
 notice. For a temporary failure or an expired reply position, **Try again** focuses the exact reply
 with the spoiler still closed. **Back to inbox** then returns to that unread notice.
 
@@ -61,29 +61,28 @@ with the spoiler still closed. **Back to inbox** then returns to that unread not
 
 ## Messages
 
-`apps/web/src/stories/account/messaging/messaging.stories.tsx#Inbox` renders a granted account's
-conversation list with incoming and outgoing requests on desktop and phone. `#Empty`, `#RecoverInbox` and `#Closed`
-show an empty inbox, recovery after a failed read and denial on a deep link. `#AcceptRequest` opens a request and
-switches to the active conversation after acceptance. `#ExistingDirectFromProfile` opens an existing request from
-the public profile's message address.
+The stories mount the routed workspace with illustrative Messaging responses at both widths.
+Native SDK verification runs separately. The conversation reader gives the same answer for 403 and 404.
+A direct lookup by account can separately report that there is no existing conversation.
 
-`#SameNameContacts` distinguishes read-only and writable conversations by handle, returns to the filtered
-row and resumes the right draft from New message. `#UnconfirmedRequest` stops after the response to a
-first message is lost. `#RetryFirstRequest` reuses the captured attempt, opens the sent request and returns
-focus to its row without quoting private text. `#ExistingDirectDuringSend` preserves the unsent message if
-a conversation appears during submission.
-
-`#GroupConversation` shows group history and management at both widths.
-`#RetrySend` checks replay of a failed send through the same command ID. `#LeaveGroup` withdraws an invitation
-and checks that departure removes the conversation and its history from view. The stories mount the routed workspace
-with illustrative Messaging port responses. Native SDK verification runs separately.
-
-Use apps/web/src/stories/account/messaging/messaging.stories.tsx#RequestReturn to return to Muna's filtered
-request, then accept it and return to the filter after the row leaves. In
-apps/web/src/stories/account/messaging/messaging.stories.tsx#DraftReturn reopen the same group and recover the draft.
-`#Closed` denies the workspace. `#NoMembership` withholds one conversation and its history.
-The conversation reader gives the same answer for 403 and 404. A direct lookup by account can separately
-report that there is no existing conversation.
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/messages.tsx | distinguish incoming and outgoing requests without revealing private messages | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#Inbox |
+| apps/web/src/routes/messages.tsx | start a new message from an empty inbox | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#Empty |
+| apps/web/src/routes/messages.tsx | retry a failed inbox read | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#RecoverInbox |
+| apps/web/src/routes/messages.tsx | distinguish two handles, return to the filtered row and resume the writable draft | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#SameNameContacts |
+| apps/web/src/routes/messages.tsx | open an incoming request and reply after acceptance | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#AcceptRequest |
+| apps/web/src/routes/messages.tsx | return to Muna's filtered request and focus the filter when acceptance removes the row | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#RequestReturn |
+| apps/web/src/routes/messages.tsx | open an existing request from a public profile | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#ExistingDirectFromProfile |
+| apps/web/src/routes/messages.tsx | stop when the response to a first message is lost | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#UnconfirmedRequest |
+| apps/web/src/routes/messages.tsx | reuse the attempt, open the sent request and return to its row without quoting private text | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#RetryFirstRequest |
+| apps/web/src/routes/messages.tsx | preserve the draft when a conversation appears during submission | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#ExistingDirectDuringSend |
+| apps/web/src/routes/messages.tsx | reopen the same group and recover the draft | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#DraftReturn |
+| apps/web/src/routes/messages.$conversationId.tsx | read group history and manage the group | group owner | apps/web/src/stories/account/messaging/messaging.stories.tsx#GroupConversation |
+| apps/web/src/routes/messages.$conversationId.tsx | retry a failed send with the same command ID | member | apps/web/src/stories/account/messaging/messaging.stories.tsx#RetrySend |
+| apps/web/src/routes/messages.$conversationId.tsx | withdraw an invitation and leave without retaining history | group owner | apps/web/src/stories/account/messaging/messaging.stories.tsx#LeaveGroup |
+| apps/web/src/routes/messages.$conversationId.tsx | deny the workspace on a deep link | account without access | apps/web/src/stories/account/messaging/messaging.stories.tsx#Closed |
+| apps/web/src/routes/messages.$conversationId.tsx | withhold one conversation and its history | nonparticipant | apps/web/src/stories/account/messaging/messaging.stories.tsx#NoMembership |
 
 ## Thread by ID
 
@@ -141,7 +140,8 @@ with a synthetic mention ID. Its thread and posts fixtures lack a matching readi
 | apps/web/src/routes/threads/$id_.$slug.tsx | find Try again when the linked page is unavailable outside Inbox | member | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#MemberInterruptedPage |
 | apps/web/src/routes/threads/$id_.$slug.tsx | retire personal content after a credential challenge while resuming a saved post | member with a challenged credential (including suspension) | apps/web/src/stories/community/threads/thread-addresses.stories.tsx#ChallengedReader |
 
-The thread reading preview's `#Unavailable` and `#CurrentDenial` display prepared error and missing-page components.
+The previews in `apps/web/src/stories/community/threads/thread-reading.stories.tsx#Unavailable`
+and `apps/web/src/stories/community/threads/thread-reading.stories.tsx#CurrentDenial` display prepared error and missing-page components.
 The routed examples instead fail a title read, a post location or the reading page itself.
 Without a target, an expired page restarts in the same order. With a target, a temporary failure retries
 the selected post without requiring a notification.
