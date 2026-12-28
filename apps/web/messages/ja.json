@@ -538,6 +538,7 @@
   "asset_media_stereo": "ステレオ",
   "asset_media_tile_help": "四隅の交点を等倍で確認できます。矢印キーで境界を越えられます。RGBA はデコードした画素の値です。",
   "asset_media_tiles": "3 × 3 タイル",
+  "asset_media_time_range": "0～{seconds} 秒の範囲で、終了を開始より 1 ミリ秒以上後にしてください。",
   "asset_media_uneven": "マスの大きさが均一になりません。",
   "asset_media_view": "表示",
   "asset_media_volume": "音量",

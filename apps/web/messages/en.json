@@ -538,6 +538,7 @@
   "asset_media_stereo": "Stereo",
   "asset_media_tile_help": "Check all four corners at 1:1. Arrow keys cross tile edges. RGBA shows the decoded pixel.",
   "asset_media_tiles": "3 × 3 tiles",
+  "asset_media_time_range": "Use 0–{seconds} s. End must be at least 1 ms after Start.",
   "asset_media_uneven": "The grid cuts cells of different sizes.",
   "asset_media_view": "View",
   "asset_media_volume": "Volume",

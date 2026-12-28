@@ -538,6 +538,7 @@
   "asset_media_stereo": "立體聲",
   "asset_media_tile_help": "以 1:1 檢視四角交點。用方向鍵跨越接縫，RGBA 顯示原圖解碼後的像素值。",
   "asset_media_tiles": "3 × 3 平鋪",
+  "asset_media_time_range": "請在 0 到 {seconds} 秒內選取片段，終點須比起點晚至少 1 毫秒。",
   "asset_media_uneven": "格線無法均分像素，格子大小不一。",
   "asset_media_view": "檢視方式",
   "asset_media_volume": "音量",

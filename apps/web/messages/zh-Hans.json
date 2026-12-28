@@ -538,6 +538,7 @@
   "asset_media_stereo": "立体声",
   "asset_media_tile_help": "以 1:1 查看四角交点。用方向键越过接缝，RGBA 显示原图解码后的像素值。",
   "asset_media_tiles": "3 × 3 平铺",
+  "asset_media_time_range": "请在 0 到 {seconds} 秒内选择片段，结束时间须比开始时间晚至少 1 毫秒。",
   "asset_media_uneven": "当前网格无法均分像素，格子大小不一。",
   "asset_media_view": "查看方式",
   "asset_media_volume": "音量",
