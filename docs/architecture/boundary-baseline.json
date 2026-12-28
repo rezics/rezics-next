@@ -735,11 +735,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/search/default-discovery.ts",
-          "edge": "value import \"../library/follow-discovery.ts\" #1 => services/kernel/src/library/follow-discovery.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/search/discovery-service.ts",
           "edge": "type import \"../content/feed-subject-scope.ts\" #1 => services/kernel/src/content/feed-subject-scope.ts"
         },

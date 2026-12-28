@@ -1291,6 +1291,7 @@
       ],
       "publicEntries": [
         "services/kernel/src/library/follows.ts",
+        "services/kernel/src/library/follow-discovery.ts",
         "services/kernel/src/library/index.ts",
         "services/kernel/src/library/viewer-personal-actions-schema.ts",
         "services/kernel/src/library/builtin-runtime.ts",
