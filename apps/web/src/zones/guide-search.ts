@@ -1,3 +1,4 @@
+import { graphemes, graphemePrefix, readingBoundary } from '../threads/prose-prefix';
 import { pageText } from '../features/pages/shared';
 import type { ZonePublic } from './appearance';
 import type { ReceivedZonePage } from './receive';
@@ -10,6 +11,7 @@ export type Passage = {
   route: string;
   href: string;
   page: Text;
+  inferredTitle: boolean;
   heading?: Text;
   paragraphs: Text[];
 };
@@ -29,7 +31,7 @@ export function guidePage(page: ReceivedZonePage) {
 // Keep only the displayed translation. Only nodes in the reader's section index can start a deep link.
 function passages(page: ReceivedZonePage, locale: string, route: string) {
   const title = zoneHeadline(page.document, locale);
-  const common = { route, page: title ?? { text: zonePathLabel(route, locale) } };
+  const common = { route, inferredTitle: !title, page: title ?? { text: zonePathLabel(route, locale) } };
   let current: Passage = { ...common, href: zoneRouteHref(locale, page.zone.id, route), paragraphs: [] };
   const entries = [current];
   for (const [index, { type, props }] of page.document.content.entries()) {
@@ -98,27 +100,97 @@ export async function readGuide(
   publish({ state: 'done', checked, skipped, entries });
 }
 
+type Location = 'path' | 'page' | 'heading' | number;
+type Block = Text & { location: Location; folded: string; first: number };
+export type GuideMatch = { entry: Passage; blocks: Block[]; count: number; needle: string };
+
+function compact(text: string) {
+  return text.normalize().replace(/\s+/gu, ' ').trim();
+}
+
+// Keep one seek point per matching block, even for a one-letter query in a dense paragraph.
 export function guideMatches(entries: Passage[], query: string, locale: string) {
-  const normalize = (value: string) => value.normalize().toLocaleLowerCase(locale).replace(/\s+/g, ' ').trim();
-  const needle = normalize(query);
-  return entries.flatMap((entry) => {
-    const { route, page, heading, paragraphs } = entry;
-    const label = heading?.text ?? page.text;
-    const position = (part: Text) => normalize(part.text).indexOf(needle);
-    const match = needle && paragraphs.find((part) => position(part) >= 0);
-    if (!match && !normalize(label).includes(needle) && (heading || !('/' + route).includes(needle))) return [];
-    const sample = match || paragraphs[0];
-    const text = sample?.text.normalize().replace(/\s+/g, ' ').trim() ?? '';
-    const start = match ? Math.max(0, position(match) - 42) : 0;
-    const end = start + 172;
-    return [
-      {
-        entry,
-        excerpt: {
-          lang: sample?.lang,
-          text: (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : ''),
-        },
-      },
-    ];
-  });
+  const needle = compact(query).toLocaleLowerCase(locale);
+  const matches: GuideMatch[] = [];
+  for (const entry of entries) {
+    const result: GuideMatch = { entry, needle, count: 0, blocks: [] };
+    if (needle) {
+      function include(part: Text, location: Location) {
+        const text = compact(part.text);
+        const folded = text.toLocaleLowerCase(locale);
+        let offset = folded.indexOf(needle);
+        if (offset < 0) return;
+        result.blocks.push({ text, lang: part.lang, folded, location, first: result.count });
+        while (offset >= 0) {
+          result.count++;
+          offset = folded.indexOf(needle, offset + needle.length);
+        }
+      }
+      if (entry.heading) include(entry.heading, 'heading');
+      else {
+        include({ text: '/' + entry.route }, 'path');
+        // A generated page label can be a second rendering of the same path.
+        if (!entry.inferredTitle || !result.count) include(entry.page, 'page');
+      }
+      entry.paragraphs.forEach((part, i) => include(part, i + 1));
+      if (!result.count) continue;
+    }
+    matches.push(result);
+  }
+  return matches;
+}
+
+function range(block: Block, needle: string, position: number, locale: string) {
+  const { text, folded, first } = block;
+  let start = folded.indexOf(needle);
+  for (let n = first; n < position; n++) start = folded.indexOf(needle, start + needle.length);
+  const end = start + needle.length;
+  const segments = graphemes.segment(text);
+  if (text.length === folded.length) {
+    const last = segments.containing(end - 1)!;
+    return [segments.containing(start)!.index, last.index + last.segment.length] as const;
+  }
+  // Lowercasing can expand a character (İ). Recover both edges in displayed graphemes.
+  let offset = 0;
+  let left = 0;
+  for (const { index, segment } of segments) {
+    if (offset <= start) left = index;
+    offset += segment.toLocaleLowerCase(locale).length;
+    if (offset >= end) return [left, index + segment.length] as const;
+  }
+  return [left, text.length] as const;
+}
+
+export function guideExcerpt(result: GuideMatch, position: number, locale: string) {
+  const block = result.blocks.findLast((item) => item.first <= position);
+  if (!block) {
+    const sample = result.entry.paragraphs[0];
+    const text = compact(sample?.text ?? '');
+    const preview = graphemePrefix(text, readingBoundary(text, 172));
+    return {
+      block,
+      lang: sample?.lang,
+      before: preview + (text.length > preview.length ? '…' : ''),
+      hit: '',
+      after: '',
+    };
+  }
+  const { text, lang } = block;
+  const [start, end] = range(block, result.needle, position, locale);
+  let left = Math.max(0, start - 62);
+  if (left) {
+    const space = text.slice(left, Math.min(left + 12, start)).indexOf(' ');
+    if (space >= 0) left += space + 1;
+    const cluster = graphemes.segment(text).containing(left)!;
+    if (cluster.index < left) left = cluster.index + cluster.segment.length;
+  }
+  const tail = text.slice(end);
+  const right = graphemePrefix(tail, readingBoundary(tail, 98));
+  return {
+    block,
+    lang,
+    before: (left ? '…' : '') + text.slice(left, start),
+    hit: text.slice(start, end),
+    after: right + (right.length < tail.length ? '…' : ''),
+  };
 }
