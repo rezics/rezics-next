@@ -19,6 +19,7 @@ import { replacementLabels } from './replacement-labels';
 import { workingLabels } from './working-labels';
 
 type Props = WorkingComparison & {
+  saving: boolean;
   undoable: boolean;
   replace: (comparison: WorkingComparison) => void;
   add: (result: Addition) => void;
@@ -33,6 +34,7 @@ export function WorkingCopy(props: Props) {
     <>
       <Button
         ref={trigger}
+        disabled={props.saving}
         variant="outline"
         className={knowledgeControl}
         aria-haspopup="dialog"

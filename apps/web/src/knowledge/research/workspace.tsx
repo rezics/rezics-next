@@ -43,6 +43,9 @@ import { useSectionAccess, type ReviewedSection, type SectionArrival } from './s
 import { sectionLabels } from './section-labels';
 import { additionLabels } from './addition-labels';
 import type { Addition } from './working-addition';
+import { ProjectShelf, ProjectStatus } from './project-shelf';
+import { useResearchProject } from './project-save';
+import { projectLabels } from './project-labels';
 import { WorkingCopy } from './working-copy';
 import { workingLabels } from './working-labels';
 import type { WorkingComparison } from './working-file';
@@ -159,7 +162,6 @@ function Workbench({
     session.state === 'signed-in' && !!session.subject && !!session.csrfToken && (admitted || !!sectionAccess);
   const initial = useMemo(() => sharedSources(evidence, locale), [evidence, locale]);
   const [sources, setSources] = useState<Source[]>(initial ?? []);
-  const keepSources = usePublicSelectionDeparture(sources, initial);
   const [addedCount, setAddedCount] = useState(0);
   const [removed, setRemoved] = useState<{ source: Source; index: number } | null>(null);
   const [busy, setBusy] = useState(!!initial?.length);
@@ -173,11 +175,17 @@ function Workbench({
   const [opening, setOpening] = useState(0);
   const [tracing, setTracing] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
+  const comparisonData = { claim, conclusion, sources };
+  const project = useResearchProject(session, comparisonData, busy);
+  const canAnnotate = writable || !!project.active;
+  const keepSources = usePublicSelectionDeparture(sources, project.saved ? sources : initial);
   const visit = useRef(0);
   const panel = useRef<HTMLElement>(null);
   const target = useRef<string | null>(null);
   function focus(selector: string) {
-    const node = panel.current?.querySelector<HTMLElement>(selector);
+    const node =
+      panel.current?.querySelector<HTMLElement>(selector) ??
+      (selector === '[data-claim]' ? panel.current?.querySelector<HTMLElement>('[data-projects]') : null);
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: 'center' });
   }
@@ -210,7 +218,12 @@ function Workbench({
     removed?.source.prior?.comment,
     removed?.source.prior?.previousFinding,
   ];
-  useAuthoringDeparture(writing.some(Boolean), false, JSON.stringify(writing));
+  const history = !!removed || sources.some((row) => !!row.prior);
+  useAuthoringDeparture(
+    project.active ? !project.saved || history : writing.some(Boolean),
+    project.saving,
+    JSON.stringify([project.active?.head.version, writing]),
+  );
   const full = sources.length >= sharedSourceLimit;
   const partial = sources.some((row) => !!row.failure);
   const checked = !busy && !!sources.length && sources.every((row) => !!row.document);
@@ -223,7 +236,12 @@ function Workbench({
   const citations = review ? reviewedCitations(sources) : [];
   const selected = citations.filter((row) => selection === null || selection.includes(row.path));
   const canContinue =
-    checked && writable && !!claim.trim() && !!conclusion.trim() && sources.every((row) => row.finding);
+    checked &&
+    writable &&
+    (!project.active || project.saved) &&
+    !!claim.trim() &&
+    !!conclusion.trim() &&
+    sources.every((row) => row.finding);
   const revisionPeers = sources.flatMap((s) => (s.document ? [s.document.revisionId] : []));
   for (const version of review?.versions ?? [])
     if (version.state === 'different') revisionPeers.push(version.request.revisionId!);
@@ -252,7 +270,6 @@ function Workbench({
   }
 
   function resume(comparison: WorkingComparison) {
-    if (busy || !writable) return;
     change(comparison.sources);
     setClaim(comparison.claim);
     setConclusion(comparison.conclusion);
@@ -526,13 +543,30 @@ function Workbench({
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="research" />
+          {!busy && (
+            <ProjectShelf
+              save={project}
+              comparison={comparisonData}
+              undoable={history}
+              enter={(active, comparison) => {
+                project.enter(active);
+                if (comparison) resume(comparison);
+                else if (project.active?.head.id !== active?.head.id) setSelection([]);
+              }}
+            />
+          )}
           {writable && !busy && (
             <WorkingCopy
+              saving={project.saving}
               claim={claim}
               conclusion={conclusion}
               sources={sources}
               undoable={!!removed}
-              replace={resume}
+              replace={(comparison) => {
+                // Replacing from a file starts a separate visit. Never overwrite the named project.
+                project.enter();
+                resume(comparison);
+              }}
               add={addFromFile}
             />
           )}
@@ -542,16 +576,17 @@ function Workbench({
             </a>
           )}
         </div>
+        {!busy && <ProjectStatus save={project} />}
         {!review && !sources.length && (
           <p className="max-w-2xl leading-relaxed text-muted-foreground">{m.research_intro()}</p>
         )}
       </header>
-      {!review && writable && (
+      {!review && canAnnotate && (
         <label className="grid gap-1.5 font-medium">
           <span className="flex flex-wrap items-baseline justify-between gap-1">
             {m.research_claim()}
             <span id="research-private" aria-hidden="true" className="text-sm font-normal text-muted-foreground">
-              {m.research_private()}
+              {project.active ? projectLabels[locale].device : m.research_private()}
             </span>
           </span>
           <Input
@@ -593,7 +628,7 @@ function Workbench({
               </Button>
             </div>
           </div>
-          {writable && claim && (
+          {canAnnotate && claim && (
             <p dir="auto" className="text-lg font-medium">
               {claim}
             </p>
@@ -657,7 +692,7 @@ function Workbench({
                 sources={sources}
                 onJump={(number) => focus('[data-source="' + number + '"]')}
                 version={review?.versions[i]}
-                writable={writable}
+                writable={canAnnotate}
                 onRemove={() => remove(i)}
                 onRetry={() => void check(sources, i)}
                 onAdd={!full ? add : undefined}
@@ -707,9 +742,11 @@ function Workbench({
           conclusion={writable && selected.length === sources.length ? conclusion.trim() : ''}
         />
       )}
-      {writable && (!!sources.length || !!conclusion) && (
+      {canAnnotate && (!!sources.length || !!conclusion) && (
         <section className="space-y-2 border-t border-border pt-5">
-          {review && <h2 className="font-semibold">{m.research_private()}</h2>}
+          {review && (
+            <h2 className="font-semibold">{project.active ? projectLabels[locale].device : m.research_private()}</h2>
+          )}
           {review ? (
             <p dir="auto" className="whitespace-pre-wrap">
               {conclusion}
@@ -726,7 +763,7 @@ function Workbench({
               />
             </label>
           )}
-          {(!review || (!canContinue && !partial)) && (
+          {writable && (!review || (!canContinue && !partial)) && (
             <p className="text-sm text-muted-foreground">{m.research_explain()}</p>
           )}
           {canContinue && review && (
@@ -756,6 +793,9 @@ function Workbench({
           {m.research_review()}
         </Button>
       )}
+      {!writable && !project.active && project.store && (
+        <p className="text-sm text-muted-foreground">{projectLabels[locale].hint}</p>
+      )}
       {!writable && session.state !== 'unknown' && (
         <p className="text-sm text-muted-foreground">{workingLabels[locale].access}</p>
       )}
@@ -780,7 +820,7 @@ function Workbench({
       <ReplacementReview
         choice={replacement}
         sources={sources}
-        writable={writable}
+        writable={canAnnotate}
         close={(result) => void finishReplacement(result)}
       />
       {tracing && (
