@@ -1,7 +1,7 @@
 import { documentChecklist, documentText, fromPlainText, serializeDocument } from '@rezics/document';
 import { day, midnight, shiftDay } from './memo-days';
 import { memoCapturedAt, type MemoSummary } from './memo';
-import { weekPassage, type WeekTaskLabels } from './memo-week-text';
+import { weekPassage, type WeekTask, type WeekTaskLabels } from './memo-week-text';
 import type { MemoOperations } from './memo-workspace';
 
 export const weekLimit = 10;
@@ -19,6 +19,7 @@ export function periodLabel(range: ReturnType<typeof weekThrough>, locale: strin
 export type WeekSource = {
   id: string;
   date: string;
+  open: WeekTask[];
   parts: NonNullable<ReturnType<typeof weekPassage>>;
 };
 export type WeekPicks = Map<string, Set<number>>;
@@ -32,6 +33,7 @@ export async function prepareWeek(
   operations: WeekRead,
   progress: (index: number) => void,
   labels?: WeekTaskLabels,
+  planning = false,
 ) {
   if (!rows.length || rows.length > weekLimit) return { state: 'limit' } as const;
   const times = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -46,7 +48,8 @@ export async function prepareWeek(
     const { detail } = read;
     if (row.memoId !== detail.memoId || memoCapturedAt(detail) !== memoCapturedAt(row))
       return { state: 'missing', index } as const;
-    const source = weekPassage(detail, labels);
+    const open: WeekTask[] = [];
+    const source = weekPassage(detail, labels, planning ? open : undefined);
     if (!source) return { state: 'unsupported', index } as const;
     if (row.versionId !== detail.versionId || row.revisionId !== detail.revisionId) {
       // Offer the new head separately. A second review reads every choice again before preview.
@@ -62,7 +65,7 @@ export async function prepareWeek(
         .join('');
       return { state: 'stale', index, latest: { ...row, versionId, revisionId, savedAt, excerpt, checklist } } as const;
     }
-    sources.push({ id: row.memoId, date: times.format(new Date(memoCapturedAt(detail))), parts: source });
+    sources.push({ id: row.memoId, date: times.format(new Date(memoCapturedAt(detail))), parts: source, open });
   }
   return { state: 'ready', sources, title } as const;
 }

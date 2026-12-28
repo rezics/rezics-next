@@ -212,6 +212,25 @@ brackets remain prose. Hidden or unsupported material blocks the whole
 source, including previews of changed versions. Keep checklist conversion
 local to this [weekly account](../../../../docs/research/product-visits/weekchecks.md).
 
+**Plan next week** appears when a chosen memo has open tasks. The
+[planner](memo-week-planner.tsx) shows twelve at a time. Use the source
+date, first line, task number and parent to distinguish repeated wording.
+Select each task yourself, including open children of completed parents.
+Add your own focus for the next seven dates after the reviewed week.
+**Preview draft** shows exactly which tasks will become independent
+checkboxes. **Edit selection** keeps your writing. **Back to memos**
+lets you change sources. Discarding the plan clears these choices.
+
+[Composition](memo-week-plan.ts) groups the full text of each selected
+task and its own continuation lines by original capture time. It gives
+each a fresh unchecked box. Parent and child tasks are separate choices.
+Surrounding notes stay in the source. The same visibility, size and
+version checks apply. If a source changes, review its latest version.
+Choices from that source clear while the others and your focus remain.
+**Open in editor** lets you edit, check and save a new private memo today.
+The date range in the title schedules nothing. Completing a copy leaves
+the original untouched. See [the planning decision](../../../../docs/research/product-visits/weekplan.md).
+
 The writer can review while a draft is open. Only a clean, available editor
 can take the copy. Transfer creates no save, tag, pin, import date or link.
 See the [seven-day comparison](../../../../docs/research/product-visits/journal.md)
