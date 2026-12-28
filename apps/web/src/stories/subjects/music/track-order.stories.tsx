@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { folio, prepareTrackOrder } from '../../../kernel/fake/track-order';
+import { folio, prepareShortWindows, prepareTrackOrder } from '../../../kernel/fake/track-order';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
@@ -19,7 +19,6 @@ const meta = {
   title: 'Subjects/Music/Track order',
   id: 'pages-subjects-track-order',
   component: Album,
-  beforeEach: prepareTrackOrder,
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -31,4 +30,15 @@ const meta = {
   },
 } satisfies Meta<typeof Album>;
 export default meta;
-export const Reissue: StoryObj<typeof meta> = {};
+export const Reissue: StoryObj<typeof meta> = { beforeEach: prepareTrackOrder };
+export const Unnumbered: StoryObj<typeof meta> = {
+  beforeEach: prepareShortWindows,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Check RI-07 and RI-07-D. Find Behind the fold across five short windows on the reissue. Its position, duration and source are unknown. Compare both appearances of The glass kiln with a sleeve timing near 4 min 40 sec.',
+      },
+    },
+  },
+};
