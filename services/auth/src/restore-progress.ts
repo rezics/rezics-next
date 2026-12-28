@@ -567,9 +567,9 @@ export function restoreDatabaseWithin(database: Pool, deadline: number): Pool {
     const wait = Number(remaining());
     let timer: ReturnType<typeof setTimeout> | undefined;
     let expired = false;
-    const acquiring = database.connect().then((client) => {
+    const acquiring = database.connect().then(async (client) => {
       if (expired) {
-        client.release();
+        await client.release();
         fail('native-replay-pending');
       }
       return client;
@@ -633,7 +633,8 @@ export function restoreDatabaseWithin(database: Pool, deadline: number): Pool {
             await client.query('ROLLBACK');
             throw error;
           } finally {
-            client.release();
+            // A producer lease resets its markers asynchronously before the owner can verify its pool.
+            await client.release();
           }
         };
       const value = Reflect.get(target, property);
