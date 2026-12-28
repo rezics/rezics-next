@@ -962,14 +962,18 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     deadlineNow: communityAmbient.deadlineNow,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
-  const zones = zoneRoutes(app, {
-    pool: dependencies.pool,
-    routeKey: dependencies.routeKey,
-    ...(dependencies.search ? { search: dependencies.search } : {}),
-    tokens,
-    clock,
-    access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
-  });
+  const zones = zoneRoutes(
+    app,
+    {
+      pool: dependencies.pool,
+      routeKey: dependencies.routeKey,
+      ...(dependencies.search ? { search: dependencies.search } : {}),
+      tokens,
+      clock,
+      access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
+    },
+    host.zoneContent,
+  );
   const mountedViewerResources = host.viewerResources(declared.permissions);
   viewerResources = mountedViewerResources;
   launcherDistributionRoutes(app, {

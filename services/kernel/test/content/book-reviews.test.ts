@@ -2,7 +2,11 @@ import { afterAll, expect, test } from 'bun:test';
 import { fromMarkdown, fromPlainText } from '@rezics/document';
 import { createThread, revisePost } from '../../src/content/commands.ts';
 import { softDeletePost } from '../../src/content/erase-post.ts';
-import { createReviewDiscoverySource, type RecentReviewSource } from '../../src/content/review-discovery.ts';
+import {
+  createReviewDiscoverySource,
+  REVIEW_DISCOVERY_BOUNDS,
+  type RecentReviewSource,
+} from '../../src/content/review-discovery.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { readBookReviews } from '../../src/zones/book-reviews.ts';
 import { observeSql } from './support/sql-observer.ts';
@@ -123,6 +127,7 @@ async function verifySparseSeek(source: RecentReviewSource, threadId: string, wo
     const first = await source.recentCandidates(null, 3);
     expect(first.map((row) => row.threadId)).toEqual(keys.slice(0, 3));
     const read = {
+      bounds: REVIEW_DISCOVERY_BOUNDS,
       source,
       works: async (ids: readonly string[]) => new Map(ids.filter((id) => id === workId).map((id) => [id, 'Book'])),
       authors: async (ids: readonly string[]) => new Map(ids.map((id) => [id, 'Author'])),

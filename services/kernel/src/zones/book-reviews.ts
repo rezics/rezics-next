@@ -1,18 +1,15 @@
 import type { FilterDocument } from '@rezics/filter';
 import { readAccountDiscoverySummaries } from '../access/account-discovery-source.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
-import {
-  createReviewDiscoverySource,
-  REVIEW_DISCOVERY_CANDIDATE_FACTOR,
-  REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES,
-  ReviewDiscoverySourceError,
-  type RecentReviewCandidate,
-  type RecentReviewKey,
-  type RecentReviewSource,
-} from '../content/review-discovery.ts';
 import { readSubjectSummaryObservation } from '../semantic/summaries.ts';
 import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
+import type {
+  RecentReviewCandidate,
+  RecentReviewKey,
+  RecentReviewSource,
+  ZoneBookContentPort,
+} from './book-content-port.ts';
 import {
   createZoneMembership,
   zoneCursorFailure,
@@ -31,6 +28,7 @@ export type BookReviewRow = RecentReviewKey & {
 type Labels = (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 type BookReviewRead = {
   source: RecentReviewSource;
+  bounds: ZoneBookContentPort['reviewBounds'];
   work?: Pick<ZoneWork, 'allowance' | 'bounded'>;
   works: Labels;
   authors: Labels;
@@ -49,8 +47,13 @@ function precedes(left: RecentReviewKey, right: RecentReviewKey) {
 
 const CANDIDATE_BYTES = 160;
 
-async function seekReviews(source: RecentReviewSource, key: RecentReviewKey | null, work: BookReviewRead['work']) {
-  const maximum = REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES + 1;
+async function seekReviews(
+  source: RecentReviewSource,
+  key: RecentReviewKey | null,
+  work: BookReviewRead['work'],
+  maxPageCandidates: number,
+) {
+  const maximum = maxPageCandidates + 1;
   if (!work) return { candidates: await source.recentCandidates(key, maximum), bound: maximum - 1 };
   const { remaining } = work.allowance();
   const statements = key ? 2 : 1;
@@ -73,7 +76,8 @@ async function seekReviews(source: RecentReviewSource, key: RecentReviewKey | nu
 
 /** A seek limit bounds work only. Rejected candidates never occupy a display slot.
  * The private frontier is the last examined key, even if its thread later disappears. */
-export async function readBookReviews({ source, work, works, authors, limit, after, retained = [] }: BookReviewRead) {
+export async function readBookReviews(input: BookReviewRead) {
+  const { source, bounds, work, works, authors, limit, after, retained = [] } = input;
   if (!Number.isInteger(limit) || limit < 1 || limit > 12) throw new RangeError('Expected one to twelve book reviews');
   if (
     retained.length > limit ||
@@ -113,11 +117,11 @@ export async function readBookReviews({ source, work, works, authors, limit, aft
   const { candidates, bound: capacity } =
     selected.length === limit
       ? { candidates: [], bound: 0 }
-      : await seekReviews(source, after ?? prior.at(-1) ?? null, work);
+      : await seekReviews(source, after ?? prior.at(-1) ?? null, work, bounds.maxPageCandidates);
   const bound = Math.min(candidates.length, capacity);
   let examined = 0;
   while (examined < bound && selected.length < limit) {
-    const size = Math.min(bound - examined, (limit - selected.length) * REVIEW_DISCOVERY_CANDIDATE_FACTOR);
+    const size = Math.min(bound - examined, (limit - selected.length) * bounds.candidatesPerResult);
     const batch = candidates.slice(examined, examined + size);
     const current = await disclose(batch);
     for (const candidate of batch) {
@@ -150,6 +154,7 @@ export type ZoneBookReviewsInput = Pick<
 export async function readZoneBookReviews(
   dependencies: ZoneSourceDependencies & { tokens: KeyRing },
   input: ZoneBookReviewsInput,
+  content: ZoneBookContentPort,
 ): Promise<{ rows: BookReviewRow[]; next: string | null }> {
   const { actor, at, deadline, sources, work, filter, limit, position, languages } = input;
   requireAccessDeadline(deadline);
@@ -175,12 +180,13 @@ export async function readZoneBookReviews(
   }
   if (!membership.streams.length) return { rows: [], next: null };
   const anonymous = { actor: { kind: 'anonymous' as const }, deadline };
-  const source = createReviewDiscoverySource(dependencies, () => anonymous);
+  const source = content.reviews(dependencies, () => anonymous);
   const options = languages ? { languages } : {};
   let titlesCurrent: () => Promise<boolean> = async () => false;
   try {
     const page = await readBookReviews({
       source,
+      bounds: content.reviewBounds,
       work,
       limit,
       after,
@@ -230,7 +236,7 @@ export async function readZoneBookReviews(
     requireAccessDeadline(deadline);
     return { rows: page.rows, next };
   } catch (error) {
-    if (error instanceof ReviewDiscoverySourceError) return zoneUnavailable();
+    if (content.isReviewSourceError(error)) return zoneUnavailable();
     throw error;
   }
 }

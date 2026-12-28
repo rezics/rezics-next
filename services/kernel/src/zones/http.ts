@@ -41,6 +41,8 @@ import {
   ZoneSubjectListProgressSchema,
 } from './page-continuation.ts';
 import { readStaticZonePage, readZoneSubjects } from './page-runtime.ts';
+import type { ZoneBookContentPort } from './book-content-port.ts';
+import { bindZonePresentationMedia, type ZonePresentationMediaPort } from './adapters/presentation-media.ts';
 import { createZoneResourceAccess } from './adapters/index.ts';
 import {
   bindZoneResourceAccess,
@@ -119,9 +121,10 @@ function ensureZoneCollectionPort() {
   if (!peekZoneCollectionPort()) bindZoneCollectionPort(createZoneCollectionAdapter());
 }
 
-function ensureZoneResourceApplication(): ZoneResourceApplication {
+function ensureZoneResourceApplication(media: ZonePresentationMediaPort): ZoneResourceApplication {
   const existing = tryZoneResourceApplication();
   if (existing) return existing;
+  bindZonePresentationMedia(media);
   const access = tryZoneResourceAccess() ?? bindZoneResourceAccess(createZoneResourceAccess());
   return bindZoneResourceApplication(createZoneResourceApplication(access));
 }
@@ -137,9 +140,10 @@ export function zoneRoutes(
     routeKey: Uint8Array;
     search?: SearchService;
   },
+  content: { media: ZonePresentationMediaPort; books: ZoneBookContentPort },
 ) {
   ensureZoneCollectionPort();
-  const resources: ZoneResourceApplication = ensureZoneResourceApplication();
+  const resources: ZoneResourceApplication = ensureZoneResourceApplication(content.media);
   const runtime = () => resources.runtime({ ...dependencies, access: dependencies.access() });
   const reads = () => runtime().reads;
   const commands = () => runtime().commands;
@@ -387,6 +391,7 @@ export function zoneRoutes(
               dispatch: (request) => Promise.resolve(app.handle(bindKernelDispatch(request))),
               deadline: job.deadline,
             },
+            content.books,
           ),
         );
         session.record(result.component);

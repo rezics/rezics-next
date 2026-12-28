@@ -32,7 +32,7 @@ import type {
 import { duplicateLayout } from './duplicate-layout.ts';
 import { zoneReadable } from './resource-projection.ts';
 import { requireZoneAccount, zoneIdentity, zoneOwned } from './resource-reads.ts';
-import { claimZonePresentationMedia, zoneImages } from './adapters/presentation-media.ts';
+import { zoneImages, zonePresentationMedia } from './adapters/presentation-media.ts';
 import {
   compareAndSetZone,
   hasZoneOwnerRole,
@@ -493,6 +493,7 @@ export function createZoneCommands(dependencies: ZoneCommandDependencies) {
           const updated = await compareAndSetZone(tx, row, next, { at, transactionId: command.transactionId });
           if (!updated) throw new ProblemError('precondition_failed');
           if (operation === 'configure') {
+            const { claimZonePresentationMedia } = zonePresentationMedia();
             await claimZonePresentationMedia(tx, resource, row.configuration, updated.configuration!);
           }
           const event = {
