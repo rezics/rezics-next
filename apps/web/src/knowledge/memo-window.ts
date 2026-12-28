@@ -21,6 +21,7 @@ export function useMemoWindow(
   historyId: string | undefined,
   scan: boolean,
   topic?: MemoTopic,
+  unavailable?: () => void,
 ) {
   const [loaded, setLoaded] = useState<Window>();
   const last = useRef<Window | undefined>(undefined);
@@ -57,6 +58,7 @@ export function useMemoWindow(
             }))
           : await operations.read(query);
         if (!current()) return;
+        if (topic && result.state === 'missing') unavailable?.();
         if (result.state !== 'page')
           return show(result.state === 'stale' || result.state === 'missing' ? 'stale' : 'retry');
         const page = result.page;
@@ -76,7 +78,7 @@ export function useMemoWindow(
     }
     void read();
     return () => visit.abort();
-  }, [request, revision, operations, kind, historyId, scan, topic]);
+  }, [request, revision, operations, kind, historyId, scan, topic, unavailable]);
 
   const active = loaded?.request === request && loaded.revision === revision ? loaded : undefined;
   function pause() {

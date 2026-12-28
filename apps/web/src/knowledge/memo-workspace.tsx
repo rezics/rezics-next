@@ -225,7 +225,7 @@ export function MemoWorkspace({
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
   const [head, setHead] = useState<MemoDetail>();
-  const [topic, setTopic] = useState<MemoTopicVisit>();
+  const [topic, setTopic] = useState<MemoTopicVisit & { unavailable: () => void }>();
   const [linked, setLinked] = useState<LinkVisit>();
   const [hit, setHit] = useState<MemoHit>();
   const [draft, setDraft] = useState(() => fromPlainText(''));
@@ -361,7 +361,16 @@ export function MemoWorkspace({
   // A Subject search borrows the timeline without replacing its return coordinate or the editor.
   function findTopic(next?: MemoTopicVisit) {
     if (!operations.current()) return;
-    setTopic(next);
+    function unavailable() {
+      if (!next) return;
+      const { memoId, versionId, slot, proof } = next.query;
+      setHead((saved) => {
+        if (saved?.memoId !== memoId || saved.versionId !== versionId || saved.links[slot]?.search?.proof !== proof)
+          return saved;
+        return { ...saved, links: saved.links.map((link, index) => (index === slot ? null : link)) };
+      });
+    }
+    setTopic(next && { ...next, unavailable });
     setTimeline((n) => n + 1);
     requestAnimationFrame(() => {
       const heading = timelineRef.current?.querySelector('h2');
@@ -485,6 +494,14 @@ export function MemoWorkspace({
       return;
     }
     const fresh = result.detail;
+    // Follow a corrected display title only for the same original and destination.
+    setTopic((current) => {
+      if (!current) return current;
+      const link = fresh.links.find(
+        (entry) => entry?.search?.original === current.original && entry.id === current.terminal,
+      );
+      return link && link.title !== current.title ? { ...current, title: link.title } : current;
+    });
     if (review.continuing) {
       const { versionId, revisionId } = review.continuing;
       if (fresh.versionId !== versionId || fresh.revisionId !== revisionId) {
