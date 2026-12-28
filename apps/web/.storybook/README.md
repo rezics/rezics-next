@@ -123,6 +123,13 @@ Overview pairs each starting point with a task you can try. **Filter examples** 
 guide’s group and link labels, including component names and their uses. Press Tab to reach the first match, then Enter to open it. Use
 **Find components** in the sidebar to search the full catalogue. The link carries
 the current toolbar choices into the composed story. Back returns through the visit to Overview.
+
+[Journeys](https://storybook.rezics.com/?path=/docs/journeys--docs) groups a few decisions across folders.
+Keep the starting page, editable form and result together. Link to visible stories, with the relevant
+choice ready to try. Each link starts an independent visit. The filter keeps every step of a matching
+journey. Edit the [shared list](../../../scripts/storybook/journeys.ts) for the guide and the
+[repository command](../../../docs/development/storybook/preview.md#agent-access).
+
 Child guides link to standalone examples in a new tab. The shared
 [catalogue links](../../../scripts/storybook/overview-links.ts) handler forwards the current toolbar
 choices from docs and from story directories marked with `data-catalogue-links`. Product links and
@@ -380,8 +387,9 @@ beside the renderer or plugin that owns the view and shares temporary desktop re
 `apps/launcher/src/renderer/stories/`. Shared package workflows live in the owning package under
 `src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../docs/storybook.md#fixture-and-recording-workflow).
 
-Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename. For example,
-`browse-zones.stories.tsx` and `zone-directory.stories.tsx` exercise different entry routes in the same folder. Keep ordinary states
+Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename.
+[Books](../src/stories/zones/discovery/books.stories.tsx) shows the reader’s Zone.
+[Book editorial](../src/stories/zones/discovery/book-editorial.stories.tsx) shows how to select its featured works. Keep ordinary states
 as named exports in the same file. See the [sidebar organization](#sidebar-organization) for display titles.
 
 | Subject           | Target source path                                                       |
@@ -391,7 +399,7 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Personal shelf | `apps/web/src/stories/library/shelf/library-entries.stories.tsx` |
 | Studio home and My books | `apps/web/src/stories/content/studio/studio-entry.stories.tsx` |
 | Write chapters | `apps/web/src/stories/content/studio/studio-manuscript.stories.tsx` |
-| Installed games | `apps/launcher/src/renderer/installed-games.stories.tsx` |
+| Installed games | `apps/launcher/src/renderer/library/shelf/installed-games.stories.tsx` |
 | Vault device sync | `apps/vault/src/stories/sync.stories.tsx` |
 | Browser new tab | `apps/browser-extension/src/stories/workspace.stories.tsx` |
 | Connect side panel | `apps/browser-extension/src/stories/side-panel.stories.tsx` |
@@ -401,7 +409,7 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Sign-up return    | `apps/auth/src/stories/account/sign-up/sign-up-return.stories.tsx`       |
 | Page heading      | `apps/web/src/shell/page-heading.stories.tsx`                            |
 | Cover             | `packages/ui/src/components/cover.stories.tsx`                           |
-| Button            | `packages/ui/src/shadcn/button.stories.tsx`                              |
+| Button            | `packages/ui/src/components/shadcn-button.stories.tsx`                   |
 | Rich-text editor  | `packages/editor/src/components/rich-text-editor.stories.tsx`            |
 
 Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/launcher/index.json`, `/vault/index.json`, `/account/index.json` or `/browser/index.json`. For a new or relocated file, check its `stories` glob in the

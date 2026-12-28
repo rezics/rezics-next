@@ -85,38 +85,22 @@ Archived raw identifiers remain evidence, alternatives are new choices, and `ful
 
 ## FULL member key fact values
 
-Existing Semantic `SubjectSummary` has no facts. The selected common FULL member response may add optional
-`facts: Record<PropertyId, Fact[]>` **beside** `subject`, using the member's own Type's effective `keyFacts`.
-Reuse the actual `Fact` union in `services/kernel/src/search/hits.ts`:
+A FULL member can carry `facts` beside `subject`. The [released Type](../../packages/definitions/docs/presentation.md#type-list-presentation)
+selects up to four properties with up to three values each. Keep the [native Fact](../../services/kernel/src/search/hits.ts)
+shape. An item retains its ID and labels. A time keeps [calendar precision](../../packages/filter/src/calendar-date.ts).
+A quantity carries an amount string and its unit. A code preserves its supplied value.
 
-```ts
-type Fact =
-  | { kind: 'item'; id: string; labels: Record<string, string> }
-  | { kind: 'time'; year: number }
-  | { kind: 'quantity'; amount: number; unit: string }
-  | { kind: 'code'; value: string };
-```
+An omitted field supplies no evidence. An empty map means no visible facts. A concealed or denied Subject
+has no sibling facts. If requested facts cannot be verified, report unavailable (503). Never fill gaps
+with browser requests for individual rows.
 
-At most four configured properties and three actual values per property are returned. Hints are not data.
-Absent `facts` means capability not delivered or not requested; `{}` means a complete visible no-facts outcome.
-A null subject or denied entry stays concealed, without sibling facts leaking its contents. Unproved requested
-fact readiness returns standard 503, never a false empty map. No browser per-row subject-detail requests.
-
-The selected **new, not callable yet** Semantic helper in `semantic/list-presentation.ts` is:
-
-```ts
-readListPresentationFacts(
-  deps: { pool: Pool; access: Access; actor: Actor; routeKey: Uint8Array; deadline: number },
-  originals: readonly string[],
-  options?: { languages?: readonly string[] },
-): Promise<Map<string, { id: string; facts: Record<string, Fact[]> } | null>>
-```
-
-One bounded server batch accepts at most 100 ORIGINAL IDs. The map is keyed by original; returned `id` is the
-actual terminal. Commerce verifies equality with the member's current terminal identity before projection.
-Semantic owns the native producer and current original/terminal/source/related-item authorization and field/tuple
-fences. Neither index nor fact cache supplies authority. Commerce owns FULL integration and final currentness.
-Existing raw-key/source budgets remain intact; enrichment is explicitly charged, never free hydration.
+[Library](../../services/kernel/src/library/collection-list-facts.ts) sends at most 100 original IDs
+to [Semantic](../../services/kernel/src/semantic/list-presentation.ts) through
+[`readListPresentationFacts`](../../services/kernel/src/semantic/copy-work-application.ts).
+The result is keyed by original. Compare the returned terminal ID with the current member before
+projection. Semantic checks original, terminal, source and related-item access and field and tuple
+fences. Library rechecks membership after foreign reads. Charge all enrichment against the existing
+raw key and source budgets.
 
 ## Presentation draft review
 
@@ -156,26 +140,28 @@ selection scan or upload/claim API.
 
 ## Editor endpoints and delivery inventory
 
-The table separates current dev operations from selected missing runtime. Existing write idempotency, native
-current grants and response envelopes remain; selected additions do not make the current closed schemas accept them.
+Follow the [Collection routes](../../services/kernel/src/library/collection-routes.ts) for closed
+request schemas and the [generated client](../../packages/client/src/kernel/http/kernel.d.ts) for
+response types. The table uses paths relative to `/v1/collections`, with `{id}` for the parent
+and `{member}` for one occurrence. Recheck current grants on every write, including idempotent replay.
 
-| Endpoint and body                                                                                                                   | Existing dev                                  | Missing runtime / selected result                                                        |
-| ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `POST /v1/collections {title,description?,visibility}`                                                                              | Metadata create, `201 {collection}`           | Optional `presentationKind`, `coverMediaId`; dynamic create below                        |
-| `GET /v1/collections?curatorAccountId=...` and `GET /v1/collections/{collectionId}`                                                 | Paged list and detail                         | Kind/cover projections above                                                             |
-| `PATCH /v1/collections/{collectionId} {revision,title?,description?,visibility?}`                                                   | `200 {collection}`, required numeric revision | Optional `presentationKind`, `coverMediaId`, same current authorization/CAS              |
-| `POST /v1/collections/{collectionId}/members {subjectId,note?,after?}`                                                              | `201 {member}`                                | Current parent revision/lifecycle integration                                            |
-| `PATCH /v1/collections/{collectionId}/members/{memberId} {note}`                                                                    | `200 {member}`                                | Current parent revision/lifecycle integration                                            |
-| `DELETE /v1/collections/{collectionId}/members/{memberId}`                                                                          | `204`                                         | Current parent revision/deletion headers and exact Undo are in-flight, not delivered     |
-| `POST /v1/collections/{collectionId}/members/{memberId}:move {after}`                                                               | `200 {member}`; intra-Collection reorder      | Not cross-Collection transfer; current parent CAS/lifecycle integration remains required |
-| `POST /v1/collections/{collectionId}/members:batchRemove {revision,memberIds}`                                                      | Absent                                        | `200 {collection,removed:[{memberId,deletionId,revision}]}`                              |
-| `POST /v1/collections/{collectionId}/members:move {revision,memberIds,destinationCollectionId,destinationRevision,after}`           | Absent                                        | `200 {source,destination,members}`                                                       |
-| `POST /v1/collections {membershipKind:'dynamic',title,description?,visibility,rule:{filter,sort?},presentationKind?,coverMediaId?}` | Web private create caller; native may `503`   | Saved-dynamic create, `201 {collection}`                                                 |
-| `PUT /v1/collections/{collectionId}/rule {revision,filter,sort?}`                                                                   | Web CAS caller; native may `503`/`409`        | `200 {collection}`                                                                       |
+| Action | Method and path | What to retain |
+| --- | --- | --- |
+| Create | `POST` on the directory | Supply title, visibility and optional description, presentation Type and cover. For a saved query include `membershipKind: 'dynamic'` and its rule. Read the created Collection from the 201 response. |
+| Read metadata | `GET ?curatorAccountId=…` or `GET /{id}` | Compare the supplied kind and cover source in the directory or detail. |
+| Edit metadata | `PATCH /{id}` | Supply the current numeric revision and changed fields. Omitted fields keep their values. |
+| Add an occurrence | `POST /{id}/members` | Supply the typed `target`. Optional fields are `expectedVisibility`, `destination`, `note` and `after`. Send a reviewed private revision as a quoted `If-Match` value. Keep the member returned with 201. |
+| Edit a note or reorder | `PATCH /{id}/members/{member}` or `POST /{id}/members/{member}:move` | Send the note or `after` with the reviewed parent revision in `If-Match`. Keep the member and any returned `Library-Collection-Revision`. |
+| Remove | `DELETE /{id}/members/{member}?revision=…` | The 204 response carries `Library-Collection-Member-Deletion-Id` and `Library-Collection-Member-Deletion-Revision`. |
+| Undo removal | `POST /{id}/members/{member}:restore` | Send the same occurrence’s deletion headers as `deletionId` and numeric `revision`. |
+| [Remove or transfer several](#batch-removal-and-cross-collection-move) | `POST /{id}/members:batchRemove` or `POST /{id}/members:move` | Send `revision` and `memberIds`. Keep each deletion receipt for removal. For transfer include `destinationCollectionId`, `destinationRevision` and `after`. Read both parents and the moved members. |
+| [Edit a saved query](#dynamic-editor-boundary) | `GET /{id}/rule` and `PUT /{id}/rule` | Read privately. Submit the reviewed revision and rule fields. Check the returned Collection before opening its members. |
 
-All curated editing preserves occurrence IDs, notes, added times and duplicates, existing ordinal bounds,
-parent CAS, replay and current grants. Consume the sole actual member lifecycle implementation once it lands;
-its selected parent revision/deletion headers and exact Undo are not evidence of current delivery.
+Compare the [native revision rules](../../services/kernel/src/library/collection-mutation.md#native-collection-mutations)
+with the [presentation](../../services/kernel/test/library/collection-presentation-http.test.ts),
+[transfer](../../services/kernel/test/library/collection-batch-http.test.ts) and
+[saved-rule cases](../../services/kernel/test/library/collection-rules-http.test.ts).
+A route alone cannot establish deployment, eligibility or complete public membership.
 
 Decision: Collection title/description/occurrence-note inputs explain native limits of 200/2,000/1,000 Unicode scalar values, preserve whitespace and optional empty/null meaning, and show field corrections for overflow or NUL before capturing a new command; a new multi-step Save validates all staged text before any write, while uncertain commands replay their original capture. Controls allow correction without UTF-16 truncation.
 
@@ -212,10 +198,9 @@ retains at most 100 selected summaries from one loaded page, independently of ac
 
 ### Batch removal and cross-Collection move
 
-`memberIds` is a distinct array of 1–100 occurrence IDs for both new batch commands. Batch remove uses current
+`memberIds` contains 1–100 distinct occurrence IDs for either batch command. Batch remove uses current
 native parent CAS in one atomic owning-partition command. A foreign or missing member returns 404 with no effects;
-stale revision returns 409. Preserve exact 720-hour retained deletion, Undo and source-count semantics. No hard-delete
-substitute or swallowed failure. Reuse the same actual lifecycle producer after it lands.
+stale revision returns 409. Preserve exact 720-hour retained deletion, Undo and source-count semantics. Keep the deletion receipt for each removed occurrence and surface failures.
 
 Batch move requires two distinct live curated Collections of the **same curator**, hence the same owning route.
 Authorize both current updates and compare both revisions. Preserve member IDs, notes, `addedAt` and selected source
@@ -239,9 +224,9 @@ Rule create/update require native current family scopes/gates, admitted indexed 
 bounded retained preparation and current disclosure. Public membership requires explicit complete Publication and
 current subject disclosure; never evaluate curator-private facts for public readers. Pending/unbuilt dynamic
 sources cannot report exact counts as zero. Existing dynamic DTO count omissions remain in force.
-Second-scope authoring is admitted. Native saved-source execution, complete publication and member pages remain
-Commerce; Web shows unavailable at that boundary and never invents a successful native response, occurrence IDs
-or count/time fields. A Library state ID without profile and state set stays unsaved with correction.
+Use the [native source and publication contract](../../services/kernel/src/library/collections.md#publication-and-member-reads)
+for execution and member pages. Web reports unavailable when a required provider is absent.
+Never invent success, occurrence IDs, counts or times. A Library state ID without profile and state set stays unsaved with correction.
 Decision: Save query transfers an admitted filter and displayed type through a one-use browser-memory handoff bound
 to the initiating viewer, with `id` order; private predicates never enter the destination URL, browser storage or
 shared hydration. Text, resource and non-`id` sort selections stay on the source with an explanation; reload discards

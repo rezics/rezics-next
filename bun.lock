@@ -7,11 +7,9 @@
       "devDependencies": {
         "@go-task/cli": "3.55.0",
         "@rezics/auth": "workspace:*",
-        "@rezics/bounds": "workspace:*",
         "@rezics/client": "workspace:*",
         "@rezics/definitions": "workspace:*",
         "@rezics/document": "workspace:*",
-        "@rezics/operations": "workspace:*",
         "@types/bun": "1.5.0",
         "bun": "1.5.0",
         "cf": "1.4.0",
@@ -236,7 +234,6 @@
         "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
         "tailwindcss": "4.3.5",
-        "typescript": "7.1.2",
         "vite": "8.4.6",
       },
     },
@@ -266,7 +263,6 @@
         "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
         "tailwindcss": "4.3.5",
-        "typescript": "7.1.2",
         "vite": "8.4.6",
       },
     },
@@ -316,7 +312,6 @@
     "apps/web": {
       "name": "@rezics/web",
       "dependencies": {
-        "@axe-core/playwright": "4.14.1",
         "@base-ui/react": "1.10.0",
         "@cloudflare/vite-plugin": "2.2.3",
         "@cloudflare/workers-types": "5.20261223.1",
@@ -374,6 +369,7 @@
         "valibot": "1.6.0",
       },
       "devDependencies": {
+        "@axe-core/playwright": "4.14.1",
         "@rezics/brand-tools": "workspace:*",
         "@storybook/addon-a11y": "11.1.0",
         "@storybook/addon-docs": "11.1.0",
@@ -583,7 +579,6 @@
         "@storybook/addon-mcp": "11.1.0",
         "@storybook/addon-vitest": "11.1.0",
         "@storybook/react-vite": "11.1.0",
-        "@tailwindcss/vite": "4.3.5",
         "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
         "@vitest/browser-playwright": "5.1.2",
@@ -592,7 +587,6 @@
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "storybook": "11.1.0",
-        "tailwindcss": "4.3.5",
         "vite": "8.4.6",
         "vitest": "5.1.2",
       },
@@ -653,7 +647,6 @@
       "version": "0.1.0",
       "devDependencies": {
         "@types/bun": "1.5.0",
-        "@types/node": "26.6.12",
       },
     },
     "packages/narrata": {

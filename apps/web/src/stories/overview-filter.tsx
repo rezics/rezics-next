@@ -1,3 +1,4 @@
+import { findJourneys } from '../../../../scripts/storybook/journeys';
 import { restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { decisions, findDecisions, matches } from '../../../../scripts/storybook/component-choices';
@@ -26,7 +27,7 @@ export function ComponentChoices() {
 
 // Use the guide's own wording and anchors so filtering keeps each destination,
 // return focus and the manager's current toolbar settings.
-export function OverviewFilter({ children }: { children: ReactNode }) {
+export function OverviewFilter({ children, journeys = false }: { children: ReactNode; journeys?: boolean }) {
   const [status, setStatus] = useState('');
   const guideRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -41,12 +42,19 @@ export function OverviewFilter({ children }: { children: ReactNode }) {
   function filter(input: HTMLInputElement) {
     const terms = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const guide = input.closest('section')!;
-    const tasks = new Set(findDecisions(terms).map(({ task }) => task));
+    const tasks = new Set(
+      journeys ? findJourneys(terms).map(({ title }) => title) : findDecisions(terms).map(({ task }) => task),
+    );
     let count = 0;
     for (const nav of guide.querySelectorAll<HTMLElement>('nav[data-catalogue-links]')) {
       const before = count;
-      for (const row of nav.querySelectorAll<HTMLElement>(':scope > div:has(h3)')) {
-        const group = row.querySelector('h3')!.textContent;
+      for (const row of nav.querySelectorAll<HTMLElement>(':scope > div:has(h2, h3)')) {
+        if (row.dataset.journey) {
+          row.hidden = !tasks.has(row.dataset.journey);
+          if (!row.hidden) count++;
+          continue;
+        }
+        const group = row.querySelector('h2, h3')!.textContent;
         const start = count;
         for (const link of row.querySelectorAll('a')) {
           const label = `${group} ${link.getAttribute('aria-label') || link.textContent} ${link.title}`.toLowerCase();
@@ -69,8 +77,8 @@ export function OverviewFilter({ children }: { children: ReactNode }) {
           type="search"
           data-catalogue-filter=""
           autoComplete="off"
-          aria-label="Filter examples"
-          placeholder="Filter examples by task or topic"
+          aria-label={journeys ? 'Filter journeys' : 'Filter examples'}
+          placeholder={journeys ? 'Filter by task, topic or story ID' : 'Filter examples by task or topic'}
           onInput={(event) => filter(event.currentTarget)}
         />
         <output>{status}</output>

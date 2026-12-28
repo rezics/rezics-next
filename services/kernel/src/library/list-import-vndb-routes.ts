@@ -13,8 +13,8 @@ import { createVndbImport } from './list-import-vndb.ts';
 import { vndbLabelAdoptionRoutes } from './list-import-vndb-label-routes.ts';
 import { VNDB_LIMITS, VndbInvalid } from './list-import-vndb-parser.ts';
 import { ENTRY_IMPORT_METADATA_LIMITS } from './list-import-entry-metadata.ts';
-import { consumptionDateReview } from './list-import-dates-http.ts';
-import { metadataReview, metadataView, metadataOutcome } from './list-import-metadata-http.ts';
+import { importDateSchemas } from './list-import-dates-http.ts';
+import { importMetadataSchemas } from './list-import-metadata-http.ts';
 import { IMPORT_CONSUMPTION_LIMITS } from './import-consumption.ts';
 import {
   vndbApplySchema,
@@ -171,6 +171,8 @@ export function vndbImportRoutes(
   app: ReturnType<typeof createApp>,
   dependencies: Omit<Parameters<typeof createVndbImport>[0], 'access'> & { access: () => Access },
 ) {
+  const { consumptionDateReview } = importDateSchemas();
+  const { metadataReview, metadataView, metadataOutcome } = importMetadataSchemas();
   const service = () => createVndbImport({ ...dependencies, access: dependencies.access() });
   return vndbLabelAdoptionRoutes(app, dependencies)
     .post(
@@ -216,7 +218,7 @@ export function vndbImportRoutes(
         params,
         headers: headers(),
         body: reviewChoice(),
-        response: { 200: t.Unsafe<Output<'review'>['value']>(vndbReviewSchema), ...failures() },
+        response: { 200: t.Unsafe<Output<'review'>['value']>(vndbReviewSchema()), ...failures() },
         detail: detail('review'),
       },
       ({ actor, params, body, headers, admission, job, session, set }) =>
@@ -288,7 +290,7 @@ export function vndbImportRoutes(
           },
           closed,
         ),
-        response: { 200: t.Unsafe<Output<'applyConsumptionDates'>>(vndbDateApplication), ...failures() },
+        response: { 200: t.Unsafe<Output<'applyConsumptionDates'>>(vndbDateApplication()), ...failures() },
         detail: { ...detail('dates_apply'), 'x-body-limit': IMPORT_CONSUMPTION_LIMITS.requestBytes },
       },
       ({ actor, params, body, request, admission, job, session, set }) =>
@@ -408,7 +410,7 @@ export function vndbImportRoutes(
       {
         params,
         headers: headers(),
-        response: { 200: t.Unsafe<Output<'remove'>['value']>(vndbRemovalSchema), ...failures() },
+        response: { 200: t.Unsafe<Output<'remove'>['value']>(vndbRemovalSchema()), ...failures() },
         detail: detail('cancel'),
       },
       ({ actor, params, headers, admission, job, session, set }) =>
@@ -425,7 +427,7 @@ export function vndbImportRoutes(
       {
         params,
         headers: headers(),
-        response: { 200: t.Unsafe<Output<'remove'>['value']>(vndbRemovalSchema), ...failures() },
+        response: { 200: t.Unsafe<Output<'remove'>['value']>(vndbRemovalSchema()), ...failures() },
         detail: detail('delete'),
       },
       ({ actor, params, headers, admission, job, session, set }) =>

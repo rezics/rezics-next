@@ -3,7 +3,7 @@ import { candidateContext } from '../../../features/catalogue/candidate-context'
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, type ComponentProps } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   CharacterClassification,
   CharacterClassifications,
@@ -227,8 +227,7 @@ async function edit(canvasElement: HTMLElement) {
   await expect(canvas.getByText(m.facts_private())).toBeVisible();
   return canvas;
 }
-async function change(canvasElement: HTMLElement) {
-  const canvas = await edit(canvasElement);
+async function chooseCartographer(canvasElement: HTMLElement) {
   const input = picker(canvasElement);
   await userEvent.clear(input);
   await userEvent.type(input, 'Carto');
@@ -236,6 +235,10 @@ async function change(canvasElement: HTMLElement) {
     name: /Cartographer/,
   });
   await userEvent.click(option);
+}
+async function change(canvasElement: HTMLElement) {
+  const canvas = await edit(canvasElement);
+  await chooseCartographer(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: m.correction_submit() }));
   return canvas;
 }
@@ -285,6 +288,42 @@ async function readable(canvasElement: HTMLElement) {
 }
 
 export const TheTraveler: Story = { args: { parent: true, count: 2 } };
+
+async function editNavigator(canvasElement: HTMLElement) {
+  const field = await waitFor(() => {
+    const section = canvasElement.querySelector<HTMLElement>('[data-classification-property="schema:keywords"]');
+    if (!section) throw new Error('Waiting for the traveler’s keywords');
+    return section;
+  });
+  const controls = within(field);
+  const select = controls.getByRole('combobox', { name: m.facts_choose_value() });
+  await chooseSelectValue(select, '00000000-0000-4000-8000-000000000800');
+  await userEvent.click(controls.getByRole('button', { name: m.facts_edit_field() }));
+  await controls.findByDisplayValue(guide);
+  field.scrollIntoView({ block: 'start', behavior: 'instant' });
+  return controls;
+}
+
+export const NavigatorDraft: Story = {
+  ...TheTraveler,
+  name: 'Edit Navigator with its citation',
+  play: async ({ canvasElement }) => {
+    await editNavigator(canvasElement);
+  },
+};
+
+export const CompareKeywords: Story = {
+  ...TheTraveler,
+  name: 'Compare Navigator and Cartographer before proposing',
+  play: async ({ canvasElement }) => {
+    const field = await editNavigator(canvasElement);
+    await chooseCartographer(canvasElement);
+    await userEvent.click(field.getByRole('button', { name: m.facts_review_title() }));
+    const review = await within(canvasElement).findByRole('region', { name: m.facts_review_title() });
+    await expect(review).toHaveFocus();
+  },
+};
+
 export const ChangedSelection: Story = {
   tags: ['!dev'],
   args: { compare: true },
@@ -344,15 +383,24 @@ export const OneSelectedValue: Story = {
 };
 export const MultipleSelectedValues: Story = {
   args: { count: 2 },
+};
+export const ChooseCorrection: Story = {
+  ...MultipleSelectedValues,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const select = canvas.getByRole('combobox', { name: m.facts_choose_value() });
     await expect(canvas.getByRole('button', { name: m.facts_edit_field() })).toBeDisabled();
     await userEvent.click(canvas.getByText(m.facts_choose_value(), { selector: 'label' }));
-    await expect(select).toHaveFocus();
-    await chooseSelectValue(select, '00000000-0000-4000-8000-000000000800');
+    const choices = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(choices.getByRole('option', { selected: true })).toHaveFocus());
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(select).toHaveFocus());
+    await expectSelectValue(select, '00000000-0000-4000-8000-000000000800');
     await userEvent.tab();
     await expect(canvas.getByRole('button', { name: m.facts_edit_field() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(picker(canvasElement)).toHaveFocus());
   },
 };
 export const AddValue: Story = {
@@ -361,6 +409,7 @@ export const AddValue: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.facts_add_value() }));
     await expect(picker(canvasElement)).toHaveValue('');
+    await expect(canvas.getByRole('button', { name: m.correction_submit() })).toBeDisabled();
   },
 };
 export const ExactReview: Story = {

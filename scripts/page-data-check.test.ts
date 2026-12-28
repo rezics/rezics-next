@@ -181,36 +181,44 @@ test('native request errors are API and explicit readiness is UNAVAILABLE', () =
   expect(classifySection(native(503, { code: 'index_not_ready' }), page({ text: 'Unavailable' }), '/hits', null)).toBe(
     'UNAVAILABLE',
   );
-  expect(nativeKind(native(200, { admitted: ['collection.list'] }), '/admitted', 'library_entry.list')).toBe(
+  expect(nativeKind(native(200, { admitted: ['collections'] }), '/admitted', 'personal_library')).toBe(
     'unavailable',
   );
-  expect(nativeKind(native(200, { admitted: ['library_entry.list'] }), '/admitted', 'library_entry.list')).toBe('data');
+  expect(nativeKind(native(200, { admitted: ['personal_library'] }), '/admitted', 'personal_library')).toBe('data');
   expect(classifySection(native(401, { code: 'expired' }, true), page({ text: 'Sign in' }), '/feedItems', null)).toBe(
     'API',
   );
 });
 
-test('public Collection discovery matches the installed directory request', () => {
+test('Search projects results and shortcuts from one public response per browser visit', async () => {
   const manifest = parseManifest(
     JSON.parse(readFileSync(new URL('./page-data-sections.json', import.meta.url), 'utf8')),
   );
-  const discovery = manifest.pages
-    .find(({ id }) => id === 'collections')
-    ?.sections.find(({ id }) => id === 'discovery');
-  expect(discovery?.native).toEqual({
-    method: 'POST',
-    path: '/v1/subjects:search',
-    body: {
-      representation: 'discovery-v1',
-      limit: 24,
-      descriptions: true,
-      languages: ['en'],
-      filter: { and: [{ kind: { in: ['collection'] } }] },
-      emptyRecoveryActions: [{ kind: 'remove-kind', value: 'collection' }],
-      collectionDirectory: { order: 'recent' },
-    },
-    items: '/hits',
+  const search = manifest.pages.find(({ id }) => id === 'search')!;
+  const requests: Request[] = [];
+  const run = await runPageDataCheck({
+    baseUrl: 'http://web.test',
+    kernel: 'http://kernel.test',
+    manifest: { ...manifest, pages: [search] },
+    memberToken: 'independent-token',
+    memberStorageState: 'fixture-state',
+    browser: {
+      newContext: async () => ({ newPage: async () => browserPage({}), close: async () => {} }),
+    } as unknown as Browser,
+    fetch: (async (request: Request) => {
+      requests.push(request);
+      return Response.json({ hits: [{}, {}], kinds: { values: [{}] } });
+    }) as typeof fetch,
+    stdout: { write() {} },
+    stderr: { write() {} },
   });
+  expect(requests.map((request) => request.headers.get('authorization'))).toEqual([null, null]);
+  expect(run.results.map((row) => [row.persona, row.section, row.evidence.nativeItems, row.class])).toEqual([
+    ['anonymous', 'results', 2, 'DATA'],
+    ['anonymous', 'kinds', 1, 'DATA'],
+    ['member', 'results', 2, 'DATA'],
+    ['member', 'kinds', 1, 'DATA'],
+  ]);
 });
 
 test('non-success output retains only bounded problem codes and validation pointers', () => {
@@ -325,6 +333,10 @@ test('pointer, items, origin and redaction validate only outside input', () => {
   expect(hasItems({ labels: { en: 'VN' } })).toBe(true);
   expect(hasItems({ statements: { 'schema:abstract': [] } })).toBe(false);
   expect(nativeKind(native(200, { relations: [] }), '/relations')).toBe('empty');
+  const discovery = native(200, { kinds: { values: [] } });
+  expect(nativeKind(discovery, '/kinds/values')).toBe('empty');
+  expect(classifySection(discovery, page({}), '/kindPage/values', 0)).toBe('API');
+  expect(nativeKind(native(200, { subject: {} }), '/subject/statements/schema:abstract')).toBe('error');
   expect(() => publicOrigin('not-a-url', 'base URL')).toThrow('absolute URL');
   expect(() => publicOrigin('http://user:secret@127.0.0.1:3000', 'base URL')).toThrow('credentials');
   expect(redact('Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.aaaa.bbbb password=hunter2')).not.toMatch(
@@ -410,7 +422,7 @@ test('seeded pages bind exact source identities for Web, native and SQL, and lea
     pages: [
       {
         id: 'book',
-        path: '/en/subjects/{subject}',
+        path: '/en/subjects/{subject}#connections',
         personas: ['anonymous'],
         seedIdentity: reference,
         sections: [
@@ -430,6 +442,15 @@ test('seeded pages bind exact source identities for Web, native and SQL, and lea
       },
     ],
   };
+  const book = manifest.pages[0]!;
+  const reader = book.sections[0]!;
+  const credits = {
+    id: 'author',
+    name: 'Book author',
+    subjectView: 'credits?node=credit-schema-author',
+    selector: '[data-node="credit-schema-author"]',
+    native: reader.native,
+  };
   const visits: string[] = [];
   const nativeRequests: { path: string; subject: string }[] = [];
   const sqlValues: string[][] = [];
@@ -439,7 +460,7 @@ test('seeded pages bind exact source identities for Web, native and SQL, and lea
       newPage: async () =>
         browserPage({
           navigate: async (url) => {
-            visits.push(new URL(url).pathname);
+            visits.push(url.slice(new URL(url).origin.length));
           },
         }),
       close: async () => {},
@@ -448,7 +469,7 @@ test('seeded pages bind exact source identities for Web, native and SQL, and lea
   const options = {
     baseUrl: 'http://web.test',
     kernel: 'http://kernel.test',
-    manifest,
+    manifest: { ...manifest, pages: [{ ...book, sections: [reader, credits] }] },
     seedArtifact: artifact,
     browser,
     fetch: (async (request: Request) => {
@@ -464,8 +485,11 @@ test('seeded pages bind exact source identities for Web, native and SQL, and lea
     stderr: { write() {} },
   };
   const checked = await runPageDataCheck(options);
-  expect(visits).toEqual([`/en/subjects/${subjectId}`]);
-  expect(nativeRequests).toEqual([{ path: `/v1/subjects/${subjectId}/read`, subject: subjectId }]);
+  expect(visits).toEqual([
+    `/en/subjects/${subjectId}#connections`,
+    `/en/subjects/${subjectId}/credits?node=credit-schema-author`,
+  ]);
+  expect(nativeRequests).toEqual(visits.map(() => ({ path: `/v1/subjects/${subjectId}/read`, subject: subjectId })));
   expect(sqlValues).toEqual([[subjectId]]);
   expect(checked.results[0]?.evidence).toMatchObject({
     nativeProbe: 'run',
@@ -1407,10 +1431,13 @@ test('the tracked M1 manifest names the starting pages and seed counts', () => {
     'search',
     'collections',
     'library',
+    'following',
   ]);
   expect(manifest.pages.find((page) => page.id === 'library')?.personas).toEqual(['member']);
   expect(
-    manifest.pages.filter((page) => page.seedIdentity).map(({ id, path, seedIdentity }) => [id, path, seedIdentity]),
+    manifest.pages
+      .filter((page) => page.seedIdentity)
+      .map(({ id, path, seedIdentity }) => [id, path.split('#', 1)[0], seedIdentity]),
   ).toEqual([
     ['vn', '/en/subjects/{subject}', { provider: 'vndb', sourceKey: 'v2002', nativeType: 'wd:Q689445' }],
     ['anime', '/en/subjects/{subject}', { provider: 'bangumi', sourceKey: '10380', nativeType: 'schema:TVSeries' }],
@@ -1435,14 +1462,21 @@ test('the tracked M1 manifest names the starting pages and seed counts', () => {
       pages: [{ id: 'stale', path: '/', subject: 'static-id', sections: [] }],
     }),
   ).toThrow('must resolve its seeded identity');
-  expect(manifest.pages.some((page) => page.sections.some((section) => section.sql))).toBe(true);
+  const following = manifest.pages.find((page) => page.id === 'following')!;
+  const follow = following.sections[0]!;
+  expect(() => parseManifest({ ...manifest, pages: [] })).toThrow('no pages');
+  expect(() => parseManifest({ ...manifest, pages: [following, following] })).toThrow('Duplicate manifest page');
+  expect(() => parseManifest({ ...manifest, pages: [{ ...following, sections: [follow, follow] }] })).toThrow(
+    'Duplicate manifest section',
+  );
+  expect(() =>
+    parseManifest({ ...manifest, pages: [{ ...following, sections: [{ ...follow, personas: ['anonymous'] }] }] }),
+  ).toThrow('No matching persona');
   const sections = Object.fromEntries(
     manifest.pages.flatMap((page) => page.sections.map((section) => [`${page.id}.${section.id}`, section])),
   );
   expect(sections['vn.tags']?.native.items).toBe('/subject/statements/schema:genre');
   expect(sections['anime.tags']?.native.items).toBe('/subject/statements/schema:genre');
-  expect(sections['home.library-nav']?.native.admission).toBe('library_entry.list');
-  expect(sections['home.collections-nav']?.native.admission).toBe('collection.list');
   const inverse = sections['tag.works']?.sql;
   expect(inverse?.text).toContain('semantic.inbound_link_count');
   expect(inverse?.text).toContain('subject_id = $1::uuid');
@@ -1478,7 +1512,8 @@ test.each([
   const reads = [
     ...manifest.pages
       .find((entry) => entry.id === 'home')!
-      .sections.filter((entry) => ['home-feed', 'following-feed', 'follows'].includes(entry.id)),
+      .sections.filter((entry) => ['home-feed', 'following-feed'].includes(entry.id)),
+    manifest.pages.find((entry) => entry.id === 'following')!.sections[0]!,
     manifest.pages.find((entry) => entry.id === 'library')!.sections[0]!,
   ];
   expect(reads.map((entry) => memberReadScopes(entry.native))).toEqual([

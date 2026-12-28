@@ -5,7 +5,7 @@
  * credentials.
  *
  * Decision: use the routed default for native/page/seed judgments; pair every page section
- * with that persona's native response, and classify SEED only for a declared expected SQL
+ * with the reader's native request, and classify SEED only for a declared expected SQL
  * relation whose count is zero after the reader settles.
  */
 import { readFileSync, existsSync, lstatSync } from 'node:fs';
@@ -58,11 +58,13 @@ type QueryPool = {
 export type NativeCall = {
   method: 'GET' | 'POST';
   path: string;
+  /** The reader makes a public request even in a signed-in browser. */
+  publicRead?: boolean;
   query?: Record<string, string>;
   body?: unknown;
   items: string;
   admission?: string;
-  action?: { role: 'button'; name: string };
+  action?: { role: 'button'; name: string } | { disclosure: string };
 };
 
 export type SeedSql = {
@@ -74,6 +76,8 @@ export type ManifestSection = {
   id: string;
   name: string;
   personas?: readonly Persona[];
+  /** A view such as credits?node=credit-schema-author, relative to this seeded Subject. */
+  subjectView?: string;
   selector: string;
   heading?: string;
   itemSelector?: string;
@@ -352,7 +356,7 @@ function countItems(value: unknown): number {
   if (isRecord(value)) {
     const entries = Object.values(value);
     const nestedItems = entries.reduce<number>((total, entry) => total + (Array.isArray(entry) ? entry.length : 0), 0);
-    return nestedItems || (entries.length > 0 ? 1 : 0);
+    return nestedItems || Number(hasItems(value));
   }
   return 0;
 }
@@ -404,13 +408,6 @@ function nativeStatesUnavailable(body: unknown): boolean {
       if (value === 'preparing' || value === 'unavailable') return true;
     }
   }
-  const catalogue = body.catalogue;
-  const directions = isRecord(catalogue) ? catalogue.directions : undefined;
-  if (Array.isArray(directions)) {
-    for (const direction of directions) {
-      if (isRecord(direction) && direction.state === 'unavailable') return true;
-    }
-  }
   return false;
 }
 
@@ -426,8 +423,15 @@ export function nativeKind(observation: NativeObservation, items: string, admiss
     if (!Array.isArray(selected)) return 'error';
     return selected.includes(admission) ? 'data' : 'unavailable';
   }
-  const hasData = hasItems(selected);
-  return hasData ? 'data' : 'empty';
+  // Properties with no statements can be absent from a valid Subject map.
+  if (
+    selected === undefined &&
+    /^\/subject\/statements\/[^/]+$/.test(items) &&
+    isRecord(pointer(body, '/subject/statements'))
+  )
+    return 'empty';
+  if (selected === undefined || selected === null) return 'error';
+  return hasItems(selected) ? 'data' : 'empty';
 }
 
 const UNAUTHORIZED_TEXT = /\b(unauthorized|forbidden|sign in|not allowed)\b/i;
@@ -562,17 +566,24 @@ function loadSeedArtifact(path: string): {
   }
 }
 
-function personasOf(value: { personas?: readonly Persona[] } | undefined): readonly Persona[] {
-  return value?.personas && value.personas.length > 0 ? value.personas : PERSONAS;
+function personasOf({ personas }: { personas?: unknown }): readonly Persona[] {
+  if (personas === undefined) return PERSONAS;
+  if (!Array.isArray(personas) || !personas.length || !personas.every((persona) => PERSONAS.includes(persona)))
+    throw new Error('Manifest personas must include only anonymous or member');
+  return personas;
 }
 
 export function parseManifest(value: unknown): Manifest {
   if (!isRecord(value) || value.version !== 1) throw new Error('Manifest version must be 1');
   if (typeof value.context !== 'string' || typeof value.question !== 'string' || !Array.isArray(value.pages))
     throw new Error('Manifest is missing context, question or pages');
+  if (!value.pages.length) throw new Error('Manifest has no pages');
+  const pages = new Set<string>();
   for (const page of value.pages) {
-    if (!isRecord(page) || typeof page.id !== 'string' || typeof page.path !== 'string')
+    if (!isRecord(page) || typeof page.id !== 'string' || !page.id.trim() || typeof page.path !== 'string')
       throw new Error('Manifest contains an invalid page');
+    if (pages.has(page.id)) throw new Error(`Duplicate manifest page ${page.id}`);
+    pages.add(page.id);
     if ('subject' in page) throw new Error(`Manifest page ${page.id} must resolve its seeded identity`);
     const identity = page.seedIdentity;
     if (page.path.includes('{subject}') && !isRecord(identity))
@@ -589,6 +600,30 @@ export function parseManifest(value: unknown): Manifest {
         !page.path.includes('{subject}')
       )
         throw new Error(`Manifest page ${page.id} has an invalid seed identity`);
+    }
+    if (!Array.isArray(page.sections) || !page.sections.length)
+      throw new Error(`Manifest page ${page.id} has no sections`);
+    const readers = personasOf(page);
+    const sections = new Set<string>();
+    for (const section of page.sections) {
+      if (!isRecord(section) || typeof section.id !== 'string' || !section.id.trim())
+        throw new Error(`Manifest page ${page.id} has an invalid section`);
+      if (sections.has(section.id)) throw new Error(`Duplicate manifest section ${page.id}.${section.id}`);
+      sections.add(section.id);
+      if (
+        section.subjectView !== undefined &&
+        (!identity ||
+          typeof section.subjectView !== 'string' ||
+          !/^[a-z-]+(?:\?node=[\w-]+)?$/.test(section.subjectView))
+      )
+        throw new Error(`Invalid Subject view for ${page.id}.${section.id}`);
+      if (
+        !isRecord(section.native) ||
+        (section.native.publicRead !== undefined && typeof section.native.publicRead !== 'boolean')
+      )
+        throw new Error(`Invalid native read for ${page.id}.${section.id}`);
+      if (!personasOf(section).some((persona) => readers.includes(persona)))
+        throw new Error(`No matching persona for ${page.id}.${section.id}`);
     }
   }
   return value as Manifest;
@@ -717,6 +752,13 @@ async function nativeCall(
         };
       }
     }
+    // The rating picker only offers Realm comparisons. Kernel also returns the global baseline.
+    if (
+      call.path === '/v1/subjects/{subject}/ratings/populations' &&
+      isRecord(body) &&
+      Array.isArray(body.populations)
+    )
+      body.populations = body.populations.filter((row) => !isRecord(row) || row.population !== vars.GLOBAL);
     return { status: response.status, body, authorized: Boolean(token) };
   } catch (error) {
     return {
@@ -1305,6 +1347,10 @@ async function clickSectionAction(
   action: NonNullable<NativeCall['action']>,
   timeoutMs: number,
 ): Promise<void> {
+  if ('disclosure' in action) {
+    await page.locator(`details[data-slot="${action.disclosure}"] > summary`).click({ timeout: timeoutMs });
+    return;
+  }
   await page.getByRole(action.role, { name: action.name, exact: true }).click({ timeout: timeoutMs });
 }
 
@@ -1674,14 +1720,21 @@ export async function runPageDataCheck(options: RunOptions): Promise<{
     ),
   );
   const pagesFor = (persona: Persona) =>
-    options.manifest.pages.filter(
-      (entry) =>
-        personasOf(entry).includes(persona) && entry.sections.some((section) => personasOf(section).includes(persona)),
-    );
+    options.manifest.pages.flatMap((page) => {
+      if (!personasOf(page).includes(persona)) return [];
+      const visits = new Map<string, ManifestSection[]>();
+      for (const section of page.sections) {
+        if (!personasOf(section).includes(persona)) continue;
+        const path = section.subjectView ? `${page.path.split('#', 1)[0]}/${section.subjectView}` : page.path;
+        if (!visits.has(path)) visits.set(path, []);
+        visits.get(path)!.push(section);
+      }
+      return Array.from(visits, ([path, sections]) => ({ ...page, path, sections }));
+    });
   let token = options.memberToken;
   const signIn = options.signIn;
   const memberCalls = pagesFor('member').flatMap((page) =>
-    page.sections.filter((section) => personasOf(section).includes('member')).map((section) => section.native),
+    page.sections.map((section) => section.native).filter((call) => !call.publicRead),
   );
   const readScopes = [...new Set(memberCalls.flatMap(memberReadScopes))].sort();
   let readToken = options.memberToken;
@@ -1803,8 +1856,7 @@ export async function runPageDataCheck(options: RunOptions): Promise<{
           report('Member native probes unrun: no member token');
         }
         for (const manifestPage of pages) {
-          const sections = manifestPage.sections.filter((section) => personasOf(section).includes(persona));
-          if (sections.length === 0) continue;
+          const { sections } = manifestPage;
           serverFunctionTracker?.reset();
           const identity = seedIdentities.get(manifestPage.id);
           if (identity?.status === 'unrun') {
@@ -1897,6 +1949,7 @@ export async function runPageDataCheck(options: RunOptions): Promise<{
             }
           }
 
+          const reads = new Map<string, Promise<NativeObservation>>();
           const evaluateSection = async (section: ManifestSection): Promise<SectionResult> => {
             const vars: Record<string, string> = {
               subject,
@@ -1936,11 +1989,12 @@ export async function runPageDataCheck(options: RunOptions): Promise<{
                 return { observation: unread(), timedOut: false };
               }
             };
-            const requiredScopes = persona === 'member' ? memberReadScopes(section.native) : [];
+            const memberRead = persona === 'member' && !section.native.publicRead;
+            const requiredScopes = memberRead ? memberReadScopes(section.native) : [];
             const scopedRead = requiredScopes.length > 0;
-            const nativeToken = scopedRead ? readToken : token;
+            const nativeToken = memberRead ? (scopedRead ? readToken : token) : undefined;
             const authorityMissing =
-              persona === 'member' && (scopedRead ? !coversMemberRead(nativeToken, requiredScopes) : !nativeToken);
+              memberRead && (scopedRead ? !coversMemberRead(nativeToken, requiredScopes) : !nativeToken);
             if (authorityMissing) {
               incomplete = true;
               if (scopedRead)
@@ -1948,19 +2002,17 @@ export async function runPageDataCheck(options: RunOptions): Promise<{
                   `Member native read unrun ${manifestPage.id} ${section.id}: member-authority-unavailable; required scopes=${requiredScopes.join(',')}`,
                 );
             }
-            const [native, read] = await Promise.all([
-              authorityMissing
-                ? Promise.resolve(undefined)
-                : nativeCall(
-                    kernel,
-                    section.native,
-                    vars,
-                    persona === 'member' ? nativeToken : undefined,
-                    send,
-                    requestTimeout,
-                  ),
-              readSection(),
-            ]);
+            const readNative = () => {
+              if (authorityMissing) return;
+              const request = () => nativeCall(kernel, section.native, vars, nativeToken, send, requestTimeout);
+              // Parallel projections, such as hits and kinds, must observe the same response for this visit.
+              const { method, path, body, query, action } = section.native;
+              if (action) return request();
+              const key = JSON.stringify([method, expandValue([path, body, query], vars), memberRead, scopedRead]);
+              if (!reads.has(key)) reads.set(key, request());
+              return reads.get(key);
+            };
+            const [native, read] = await Promise.all([readNative(), readSection()]);
             const browserServerFunctions = serverFunctionTracker?.snapshot() ?? {
               started: 0,
               responses: 0,

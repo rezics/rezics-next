@@ -50,9 +50,15 @@ The CLI never upgrades a neighbor. Missing capabilities must be deployed by thei
 Staging uses its own domain, Worker names, storage, database, Docker network and host ports increased by
 10000. Each Docker component has its own Compose project. Use the [catalogue](catalogue.ts) to declare
 new targets and their wire capabilities, add a matching workflow choice and supply their build and runtime.
-Native builds prepare the offline SQL project with `bun tools/release/prepare-sql.ts` against a temporary
-PostgreSQL container before building the image. The CLI handles hosted services. Installed apps, extensions and store signing keep their own distribution
+The CLI handles hosted services. Installed apps, extensions and store signing keep their own distribution
 procedures. Retain their supported protocols until old clients have a safe upgrade path.
+
+Native builds run [`bun tools/release/prepare-sql.ts`](prepare-sql.ts) against a temporary PostgreSQL
+container. The [image](Dockerfile) loads the offline project and query entries from `tools/release/analysis`.
+Keep the [build context](Dockerfile.dockerignore) aligned with the native imports, data files,
+migrations and operator commands. The frozen install needs every workspace manifest and the
+development dependencies for Reylo and dbmate. Account reads `contracts/actions.json` directly.
+Main generates its OpenAPI response from mounted routes.
 
 ## Production operator
 

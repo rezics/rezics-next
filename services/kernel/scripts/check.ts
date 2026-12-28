@@ -17,7 +17,8 @@ import {
 } from 'node:fs';
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { migrate, moduleExtensionFiles, POSTGRES_IMAGE, schemaDumps, validateMigrationVersions } from './database.ts';
+import { migrate, moduleExtensionFiles, POSTGRES_IMAGE, schemaDumps } from './database.ts';
+import { validateKernelMigrationVersions } from './migration-versions.ts';
 import {
   capture as captureIn,
   rerunGrowthFailures,
@@ -1323,8 +1324,7 @@ async function main(): Promise<void> {
   const { plan, announcement } = planCheck(process.argv.slice(2), directory);
   if (announcement) console.log(announcement);
   if (announcement?.startsWith('Affected mode: unverified,')) return;
-  const migrationFiles = Array.from(new Bun.Glob('db/**/migrations/*.sql').scanSync({ cwd: directory }));
-  validateMigrationVersions(migrationFiles, new Date());
+  validateKernelMigrationVersions(directory, new Date());
 
   placing = true;
   let placed: number | null;

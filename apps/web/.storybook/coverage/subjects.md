@@ -24,16 +24,20 @@ A pattern demonstrates only its own controls.
 
 | Decision | Viewer | Story |
 | --- | --- | --- |
-| Rate how distinct the two narrators sound on a 0–4 scale alongside the overall book rating. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#NarrationRating |
-| Find the cited writing style score on a five-point scale when the overall question has the same label. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#CitedWritingStyle |
+| Find a reading group’s question beside the personal rating on the cover. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#NarrationRating |
+| Rate how distinct the narrators sound on a 0–4 scale. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#AnswerNarration |
+| Compare the saved 3/4 with the unchanged overall 8.5/10. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#SavedNarration |
+| Choose the writing style question when the overall question has the same label. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#ReviewQuestions |
+| Distinguish the current question’s scale from a cited value whose original scale is unknown. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#CitedWritingStyle |
 | Check what “Time loop” means without leaving a tag assessment in progress. | signed in | apps/web/src/stories/subjects/work-profiles/work-tag-reading.stories.tsx#AssessTags |
+| Reconsider an earlier vote and its independent flag for a particular meaning of “Time loop”. | signed in | apps/web/src/stories/subjects/work-profiles/work-tag-reading.stories.tsx#TimeLoopVote |
+| Use the source attached to Navigator when drafting a new keyword. | member | apps/web/src/stories/catalogue/characters/character-classification-family.stories.tsx#NavigatorDraft |
+| Check which public keywords remain after proposing Cartographer. | member | apps/web/src/stories/catalogue/characters/character-classification-family.stories.tsx#CompareKeywords |
 
 ## Subject Sources visit
 
-The Upstream updates region on the Global Subject Sources route is covered by the illustrative
-`apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx` exports `RecentReports`, `ContributorFormOpen`
-and `UnavailableRead`. The stories use the same disclosure, contributor form and retry controls at desktop and
-phone widths. The [Imports acceptance inventory](../../../../docs/areas/imports.capabilities.md#on-demand-contribution-acceptance)
+The Upstream updates patterns supply illustrative reports and commands to the Global Subject Sources region.
+The [Imports acceptance inventory](../../../../docs/areas/imports.capabilities.md#on-demand-contribution-acceptance)
 links the installed Web and native checks.
 
 See [Realm readings](#realm-readings) for the starting choices.
@@ -44,6 +48,10 @@ See [Realm readings](#realm-readings) for the starting choices.
 | apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Follow the book’s synopsis to its reference and inspect the way back. | anonymous | apps/web/src/stories/subjects/sources/catalogue-sources.stories.tsx#ReadSynopsis |
 | apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Distinguish two works by author, check the selected citation and return to the same Works row. | member | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#KeyboardReturnInteraction |
 | apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Follow Sources from the selected novel and recover from an interrupted read. | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#SourcesInterrupted |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Review recent upstream reports. | reader, pattern | apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx#RecentReports |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Open the report form. | contributor, pattern | apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx#ContributorFormOpen |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Find retry when the reports cannot be read. | reader, pattern | apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx#UnavailableRead |
+| apps/web/src/routes/subjects/$id_.$slug_.sources.tsx | Retry the read, correct the URL and date, then recover an uncertain submission. | contributor, pattern | apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx#RecoverSubmission |
 
 ## One paperback link after a merge
 

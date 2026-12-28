@@ -1,5 +1,6 @@
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
+import { memoizedValue } from '../memoized.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import { ApprovalIdentityDeniedError } from '../access/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -9,15 +10,7 @@ import type { AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { verifiedBearerExpiry } from './access-port.ts';
 import { DocumentTooLargeError, InvalidDocumentError, MAX_DOCUMENT_BYTES } from './document.ts';
-import {
-  commandContext,
-  failures,
-  headers,
-  operation,
-  params,
-  readDetail,
-  responseHeaders,
-} from './hosted-chapter-http.ts';
+import { commandContext, failures, hostedHeaders, operation, params, readDetail } from './hosted-chapter-http.ts';
 import type { hostedChapterLanguageRoutes } from './hosted-chapter-language-routes.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import { HostedDocumentTargetSchema } from './hosted-chapters-schemas.ts';
@@ -30,31 +23,7 @@ import {
 import { findOpenings, readDiscovery, setDiscovery } from './manuscript-discovery.ts';
 import { readPublicManuscriptOpening } from './manuscript-disclosure.ts';
 import { listManuscriptPage, readManuscriptDocument } from './manuscript-reads.ts';
-import {
-  ManuscriptCatalogueParams,
-  ManuscriptDiscoveryChoiceSchema,
-  ManuscriptDiscoverySchema,
-  OpeningLookupQuerySchema,
-  OpeningLookupPageSchema,
-  ManuscriptDocumentParams,
-  ManuscriptInputSchema,
-  ManuscriptPageQuerySchema,
-  ManuscriptPageSchema,
-  ManuscriptSelectionSchema,
-  ManuscriptViewSchema,
-  ManuscriptVisibilitySchema,
-  ManuscriptRevisionSchema,
-  ManuscriptTitleSchema,
-  ManuscriptTitleViewSchema,
-  ManuscriptEditorSchema,
-  ManuscriptOrderQuerySchema,
-  ManuscriptOrderSchema,
-  ManuscriptOrderViewSchema,
-  ManuscriptOrderEditorViewSchema,
-  ManuscriptTitleEditorViewSchema,
-  ManuscriptEditReceiptSchema,
-  PublicManuscriptOpeningSchema,
-} from './manuscript-schemas.ts';
+import { manuscriptSchemas } from './manuscript-schemas.ts';
 import { readManuscriptOrder, readManuscriptTitle, writeManuscriptEdit } from './manuscript-editor.ts';
 import { InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import type { AnchoredPosition } from './model.ts';
@@ -67,9 +36,19 @@ const privateDetail = {
   'x-private-response': true,
   security: [{ bearerAuth: [] }],
 };
-const writeDetail = { ...privateDetail, 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) };
-const documentWrite = { ...writeDetail, 'x-body-limit': MAX_DOCUMENT_BYTES + 65_536 };
-const conditionalHeaders = t.Object({ ...headers.properties, 'if-match': t.String() }, { additionalProperties: true });
+
+function manuscriptWriteOptions() {
+  return memoizedValue(manuscriptWriteOptions, () => {
+    const { headers } = hostedHeaders();
+    const writeDetail = { ...privateDetail, 'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }) };
+    const documentWrite = { ...writeDetail, 'x-body-limit': MAX_DOCUMENT_BYTES + 65_536 };
+    const conditionalHeaders = t.Object(
+      { ...headers.properties, 'if-match': t.String() },
+      { additionalProperties: true },
+    );
+    return { writeDetail, documentWrite, conditionalHeaders };
+  });
+}
 
 function expectedRevision(request: Request) {
   const value = request.headers.get('if-match');
@@ -120,6 +99,33 @@ async function write<T>(run: () => Promise<T>): Promise<T> {
 }
 
 export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRoutes>, deps: HostedCommandDependencies) {
+  const { headers, responseHeaders } = hostedHeaders();
+  const {
+    ManuscriptCatalogueParams,
+    ManuscriptDiscoveryChoiceSchema,
+    ManuscriptDiscoverySchema,
+    OpeningLookupQuerySchema,
+    OpeningLookupPageSchema,
+    ManuscriptDocumentParams,
+    ManuscriptInputSchema,
+    ManuscriptPageQuerySchema,
+    ManuscriptPageSchema,
+    ManuscriptSelectionSchema,
+    ManuscriptViewSchema,
+    ManuscriptVisibilitySchema,
+    ManuscriptRevisionSchema,
+    ManuscriptTitleSchema,
+    ManuscriptTitleViewSchema,
+    ManuscriptEditorSchema,
+    ManuscriptOrderQuerySchema,
+    ManuscriptOrderSchema,
+    ManuscriptOrderViewSchema,
+    ManuscriptOrderEditorViewSchema,
+    ManuscriptTitleEditorViewSchema,
+    ManuscriptEditReceiptSchema,
+    PublicManuscriptOpeningSchema,
+  } = manuscriptSchemas();
+  const { writeDetail, documentWrite, conditionalHeaders } = manuscriptWriteOptions();
   const noQuery = strictContentSchema(t.Object({}, { additionalProperties: false }));
   const orderQuery = strictContentSchema(ManuscriptOrderQuerySchema);
   const document = strictContentSchema(ManuscriptInputSchema);

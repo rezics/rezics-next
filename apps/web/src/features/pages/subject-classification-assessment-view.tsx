@@ -10,13 +10,14 @@ import { AssociationDetails } from '../../ratings/association-details';
 import { OwnVotesDeparture, type OwnVotesDepartureRef } from '../../ratings/own-votes/departure';
 import { classificationSearch, OWN_CLASSIFICATIONS_PATH } from '../../ratings/own-classifications/inventory';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { typeExtends } from '@rezics/definitions/contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { ConceptMeaningDialog } from '../catalogue/source-concept-explorer/meaning';
+import { ClassificationMeaning, type MeaningRead } from './subject-classification-meaning';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { valueExplanationHref } from '../catalogue/value-explanation';
 import { bestRank, fieldLabel, pageText, type Stmt } from './shared';
@@ -142,7 +143,6 @@ function conceptMeaning(
   target: { targetId: string; targetLabel: string },
   locale: string,
   spoilerThreshold: number,
-  contextual = false,
 ) {
   if (reader.session !== 'signed-out' && (reader.session !== 'signed-in' || !reader.reader)) return;
   return (
@@ -151,13 +151,13 @@ function conceptMeaning(
       label={target.targetLabel}
       request={{ id: target.targetId, locale, expectedReader: reader.reader, spoilerThreshold }}
       read={reader.meaning}
-      contextual={contextual}
     />
   );
 }
 
 type DetailProps = {
   association: DisclosedClassificationAssociation;
+  workTag?: { name: string; meaning: ReactNode; opener: HTMLButtonElement } | undefined;
   spoilerThreshold?: number;
   locale: string;
   returnTo: string;
@@ -176,12 +176,13 @@ type Result = {
 function Ballot({
   snapshot,
   busy,
+  withdrawn,
   reader,
   locale,
   movement,
   onCommand,
   onRetry,
-}: Result & Pick<DetailProps, 'reader' | 'locale' | 'movement'>) {
+}: Result & Pick<DetailProps, 'reader' | 'locale' | 'movement'> & { withdrawn: boolean }) {
   const o = localeOptions(locale);
   const own = snapshot.own;
   const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
@@ -209,7 +210,9 @@ function Ballot({
         <ClassificationAnswer kind={previous ? 'loaded' : 'saved'} value={current} locale={o.locale} />
       )}
       {(own.kind === 'pending' || (!current.hasBallot && !dirty && !previous)) && (
-        <p className="text-muted-foreground">{ownStatusText(own, locale, previous)}</p>
+        <p role="status" className="text-muted-foreground">
+          {withdrawn ? m.subject_classification_assessment_withdrawn({}, o) : ownStatusText(own, locale, previous)}
+        </p>
       )}
     </>
   );
@@ -318,8 +321,25 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
   const o = localeOptions(locale);
   const own = snapshot.own;
   const concealed = own.kind === 'concealed' || snapshot.aggregate.kind === 'concealed';
+  const panel = useRef<HTMLElement>(null);
+  const opened = useRef(false);
   const closeButton = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
+  const [requestedWithdrawal, setRequestedWithdrawal] = useState(false);
+  // Only orient an explicitly opened ballot once. Leave reading, subsequent edits and keyboard focus alone.
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (opened.current || !props.workTag || !element || own.kind === 'preparing') return;
+    opened.current = true;
+    const { activeElement, body, defaultView } = element.ownerDocument;
+    if (!defaultView || (activeElement !== props.workTag.opener && activeElement !== body)) return;
+    const opener = props.workTag.opener.getBoundingClientRect();
+    if (opener.bottom < 0 || opener.top > defaultView.innerHeight) return;
+    const bounds = element.getBoundingClientRect();
+    if (bounds.top > defaultView.innerHeight / 3 && bounds.bottom > defaultView.innerHeight) {
+      element.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    }
+  }, [own.kind, props.workTag]);
   // The submitted form is replaced by read-back. Keep keyboard focus in this row unless the reader moved it.
   useLayoutEffect(() => {
     if (!returning.current || props.busy) return;
@@ -327,6 +347,8 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
     if (document.activeElement === document.body) closeButton.current?.focus({ preventScroll: true });
   }, [props.busy, snapshot]);
   const current = own.kind === 'acknowledged' || own.kind === 'pending' || own.kind === 'absent' ? own.value : null;
+  const withdrawn = requestedWithdrawal && own.kind === 'absent';
+  const inventory = `/${locale}${OWN_CLASSIFICATIONS_PATH}`;
   if (
     !sameClassificationAssociation(snapshot.identity, association) ||
     reader.reader !== snapshot.reader ||
@@ -336,9 +358,10 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
     return null;
   return (
     <section
+      ref={panel}
       data-slot="classification-assessment"
       aria-label={association.targetLabel}
-      className="my-2 min-w-0 space-y-3 border-s-2 border-primary ps-4 text-sm wrap-anywhere sm:ps-5"
+      className="my-2 min-w-0 scroll-mt-36 space-y-3 border-s-2 border-primary ps-4 text-sm wrap-anywhere sm:ps-5"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
           event.stopPropagation();
@@ -348,7 +371,18 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h3 className="font-semibold">{m.subject_classification_assessment_select({}, o)}</h3>
+        <h3 className="min-w-0 flex-1 font-semibold">
+          {props.workTag && !concealed ? (
+            <>
+              <span className="block text-sm font-normal text-muted-foreground">
+                {m.subject_classification_assessment_select({}, o)}
+              </span>
+              <bdi className="line-clamp-2 text-base">{props.workTag.name}</bdi>
+            </>
+          ) : (
+            m.subject_classification_assessment_select({}, o)
+          )}
+        </h3>
         <Button ref={closeButton} type="button" className={actionClass} variant="ghost" onClick={close}>
           {m.own_classifications_close({}, o)}
         </Button>
@@ -357,7 +391,9 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
         <p role="status">{m.subject_classification_assessment_denied({}, o)}</p>
       ) : (
         <>
-          {conceptMeaning(reader, association, locale, props.spoilerThreshold ?? 0)}
+          {props.workTag
+            ? props.workTag.meaning
+            : conceptMeaning(reader, association, locale, props.spoilerThreshold ?? 0)}
           {reader.session === 'signed-out' ? (
             <a
               className={`inline-flex items-center text-primary underline ${actionClass}`}
@@ -369,8 +405,10 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
             <Ballot
               key={current.revision}
               {...props}
+              withdrawn={withdrawn}
               onCommand={(command) => {
                 returning.current = true;
+                setRequestedWithdrawal(command.operands.kind === 'withdraw');
                 props.onCommand(command);
               }}
               onRetry={() => {
@@ -389,10 +427,14 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
             </div>
           )}
           <AggregateResult aggregate={snapshot.aggregate} locale={locale} />
-          {reader.inventory && current?.hasBallot && (
+          {reader.inventory && current && (current.hasBallot || requestedWithdrawal) && (
             <a
               className={`inline-flex items-center text-primary underline ${actionClass}`}
-              href={`/${locale}${OWN_CLASSIFICATIONS_PATH}?${new URLSearchParams(classificationSearch({ cursor: null, selected: association }))}`}
+              href={
+                current.hasBallot
+                  ? `${inventory}?${new URLSearchParams(classificationSearch({ cursor: null, selected: association }))}`
+                  : inventory
+              }
             >
               {m.own_classifications_title({}, o)}
             </a>
@@ -430,8 +472,14 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
   );
 }
 
-function SelectedAssessment(props: DetailProps & { identity: ClassificationAssociationIdentity }) {
+function SelectedAssessment(
+  props: DetailProps & { identity: ClassificationAssociationIdentity; forgetMeaning: () => void },
+) {
   const visit = useClassificationAssessmentVisit(props.identity, props.locale, props.reader);
+  const concealed = visit.snapshot.own.kind === 'concealed' || visit.snapshot.aggregate.kind === 'concealed';
+  useLayoutEffect(() => {
+    if (concealed) props.forgetMeaning();
+  }, [concealed]);
   return <ClassificationAssessmentView {...props} {...visit} />;
 }
 
@@ -463,6 +511,9 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
     identity: ClassificationAssociationIdentity;
     opener: HTMLButtonElement;
   }>();
+  // Keep a bounded window of explicit reads across the transition from a row to its ballot.
+  const [inspected, setInspected] = useState(() => ({ scope, rows: new Map<string, MeaningRead>() }));
+  if (inspected.scope !== scope) setInspected({ scope, rows: new Map() });
   if (selection && selection.scope !== scope) select(undefined);
   if (
     !props ||
@@ -510,21 +561,37 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
       const expanded = sameClassificationAssociation(active?.identity, bound);
       const name = m.subject_classification_assessment_action({}, options);
       const inspectHref = classificationInspectHref(bound, title, locale);
+      const key = classificationAssociationKey(bound);
+      const remember = (value: MeaningRead | undefined, expected?: MeaningRead) => {
+        setInspected((previous) => {
+          const current = previous.rows.get(key);
+          if (previous.scope !== scope || current === value || (expected && current !== expected)) return previous;
+          const rows = new Map(previous.rows);
+          if (value) rows.set(key, value);
+          else rows.delete(key);
+          if (rows.size > 12) rows.delete(rows.keys().next().value!);
+          return { scope, rows };
+        });
+      };
+      const meaning = (reader.session === 'signed-out' || (reader.session === 'signed-in' && reader.reader)) && (
+        <ClassificationMeaning
+          key={key}
+          request={{ id: bound.targetId, locale, expectedReader: reader.reader, spoilerThreshold }}
+          label={label}
+          read={reader.meaning}
+          result={inspected.rows.get(key)}
+          onChange={remember}
+        />
+      );
       return {
-        meaning: conceptMeaning(
-          reader,
-          { targetId: bound.targetId, targetLabel: label },
-          locale,
-          spoilerThreshold,
-          true,
-        ),
+        meaning,
         inspectHref,
         trigger: (
           <Button
             type="button"
             size="sm"
             variant={expanded ? 'secondary' : 'ghost'}
-            className="ui-control-sm shrink-0 text-sm"
+            className="ui-control-sm max-w-[45%] shrink-0 text-sm whitespace-normal wrap-anywhere"
             aria-expanded={expanded}
             aria-controls={expanded ? id : undefined}
             aria-label={`${name} · ${label}`}
@@ -547,8 +614,18 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
         detail: expanded && (
           <div id={id} className="w-full min-w-0">
             <SelectedAssessment
-              key={classificationAssociationKey(bound)}
+              key={key}
               identity={bound}
+              workTag={
+                active && typeExtends(definitions, subject.type, 'schema:CreativeWork')
+                  ? {
+                      name: pageText(related[bound.targetId]?.labels, locale).text,
+                      meaning,
+                      opener: active.opener,
+                    }
+                  : undefined
+              }
+              forgetMeaning={() => remember(undefined)}
               spoilerThreshold={spoilerThreshold}
               reader={reader}
               locale={locale}

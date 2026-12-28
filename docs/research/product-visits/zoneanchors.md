@@ -56,6 +56,6 @@ reference look usable. Require the same source occurrence too. Keep an
 unrecognized query unconfirmed and leave the author in control of each repair.
 
 The [earlier draft review](guideimpact.md) remains useful before saving. The
-[guest pass](../../apps/web/src/features/zones/editor/model.ts) adds evidence
+[guest pass](../../../apps/web/src/features/zones/editor/model.ts) adds evidence
 about destinations in one locale and revision. It cannot prove a reader saw the
 link, that the advice is still correct, or that access will hold tomorrow.

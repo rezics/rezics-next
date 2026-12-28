@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { isDeepStrictEqual } from 'node:util';
 import {
   ANONYMOUS_SUBJECT_OBSERVATION_LIMIT,
@@ -102,12 +103,17 @@ const bookMembershipSql = `SELECT s.subject_id::text AS id
             AND type='schema:Book' AND visibility='visible' LIMIT 1) s ON true
         JOIN core.partition p ON p.partition_no=requested.route/16 AND p.write_state='active'`;
 
-const bookMembershipWithAccessSql = `WITH membership AS MATERIALIZED (${bookMembershipSql})
+function bookMembershipWithAccessSql() {
+  return memoizedValue(
+    bookMembershipWithAccessSql,
+    () => `WITH membership AS MATERIALIZED (${bookMembershipSql})
   SELECT count(*)::integer AS count,
     CASE WHEN count(*)=cardinality($2::uuid[]) THEN
       ${anonymousSubjectObservationSql('$2::uuid[]::text[]', '$3')}
     END AS "accessObservation"
-  FROM membership`;
+  FROM membership`,
+  );
+}
 
 /** Check ordered Book membership without hydrating its display or related facts. */
 export async function prepareBookCardMembership(
@@ -137,7 +143,7 @@ export async function prepareBookCardMembership(
             rows: [row],
           } = await bounded.query<{ count: number; accessObservation?: AnonymousSubjectReadObservation | null }>({
             name: 'semantic_book_card_membership_with_access_v1',
-            text: bookMembershipWithAccessSql,
+            text: bookMembershipWithAccessSql(),
             values: [...values, databaseDeadline],
           });
           return { row: row?.count ?? 0, ...(row?.accessObservation && { observation: row.accessObservation }) };

@@ -6,13 +6,20 @@ import { communityRegionAnchor, subjectPublicationHref } from '../../../features
 import { reviewMembership } from '../../support/review-membership';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import memberships from '../../../kernel/recorded/my-realms.json';
-import { chamberRealm, prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
+import {
+  chamberRealm,
+  chamberReviewId,
+  prepareChamberReview,
+  prepareClassicBookFixture,
+  publishEarlierChamberReview,
+} from '../../../kernel/fake/classic-books';
 import { classicBook, classicSummary } from '../../../kernel/fixtures/classic-books';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { NewThreadComposition } from '../../../threads/new-thread-composition';
+import { threadLocation } from '../../../threads/thread-href';
 import { PageStory } from '../../page';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 
@@ -25,7 +32,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Write for the work selected in ReviewSection. The publication route checks the destination and mounts NewThreadComposition. Rate the book, then decide whether the saved score belongs in the review.',
+          'Write a Review starts with a private 9.5/10 for Dream of the Red Chamber. Choose Illustrations under Review themes. Decide whether the review should show your score. Publish to Global, edit the opening and return to Reviews through the book link. Changes last for this visit.',
       },
     },
   },
@@ -65,6 +72,25 @@ async function composerReady({ canvasElement }: { canvasElement: HTMLElement }) 
   return back;
 }
 
+function BookReview({ unrated = false }: { unrated?: boolean }) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={accounts.accounts[0]!.id}
+      credentialMode="session"
+      prepareFixture={unrated ? prepareClassicBookFixture : prepareChamberReview}
+      ratingsFixture="subject-ratings-global"
+      path={reviewVisit().path}
+    />
+  );
+}
+
+async function expectPrivateScoreExcluded(canvas: HTMLElement, score: number) {
+  const actions = canvas.querySelector('[data-slot="publication-actions"]');
+  await expect(actions).toHaveTextContent(m.review_rating_excluded());
+  await expect(actions).not.toHaveTextContent(new Intl.NumberFormat(getLocale()).format(score));
+}
+
 export const WriteAReview: Story = {
   name: 'Write a Review',
   beforeEach: () => {
@@ -77,46 +103,18 @@ export const WriteAReview: Story = {
           next: null,
         });
       }
-      if (
-        url.pathname !== '/api/search/suggestions' ||
-        url.searchParams.get('filter') !== JSON.stringify({ type: { in: ['skos:Concept'] } })
-      )
-        return original(input, init);
-      const query = url.searchParams.get('q')?.trim().toLowerCase() ?? '';
-      const labels = { en: 'Illustrations', 'zh-Hant': '插圖', 'zh-Hans': '插图', ja: '挿絵' };
-      return Response.json({
-        types: { 'skos:Concept': { en: 'Concept', 'zh-Hant': '概念' } },
-        subjects: Object.values(labels).some((label) => label.toLowerCase().includes(query))
-          ? [
-              {
-                id: '0193b000-0000-7000-8000-000000080002',
-                type: 'skos:Concept',
-                labels,
-                aliases: {},
-                descriptions: {},
-                summary: null,
-                facts: {},
-              },
-            ]
-          : [],
-      });
+      return original(input, init);
     }) as typeof fetch;
     return () => {
       globalThis.fetch = original;
     };
   },
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={accounts.accounts[0]!.id}
-      credentialMode="session"
-      prepareFixture={prepareClassicBookFixture}
-      ratingsFixture="subject-ratings-global"
-      path={reviewVisit().path}
-    />
-  ),
+  render: () => <BookReview />,
   play: async (context) => {
     await composerReady(context);
+    const writer = within(context.canvasElement);
+    await expect(await writer.findByRole('checkbox', { name: m.review_rating_include() })).not.toBeChecked();
+    await expectPrivateScoreExcluded(context.canvasElement, 9.5);
   },
 };
 
@@ -148,6 +146,86 @@ function prepareDestinationPages(empty: boolean) {
   };
 }
 
+function existingReviewPath() {
+  return threadLocation(
+    getLocale(),
+    { id: chamberReviewId },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    reviewVisit().returnTo,
+  );
+}
+
+function existingReviewTab(url: URL) {
+  if (url.pathname + url.search !== existingReviewPath()) return;
+  const tab = new URL('iframe.html', window.location.href);
+  tab.searchParams.set('viewMode', 'story');
+  tab.searchParams.set('id', 'book-works-review-composer--published-review');
+  tab.searchParams.set('globals', 'locale:' + getLocale());
+  return tab;
+}
+
+function prepareExistingReview() {
+  const release = prepareClassicBookFixture();
+  publishEarlierChamberReview();
+  return release;
+}
+
+export const PublishedReview: Story = {
+  name: 'Published review',
+  play: async ({ canvas }) => {
+    await canvas.findByText('The garden feels different after the first snowfall.', {}, { timeout: 10_000 });
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={accounts.accounts[0]!.id}
+      credentialMode="session"
+      prepareFixture={prepareExistingReview}
+      ratingsFixture="subject-ratings-global"
+      path={existingReviewPath()}
+    />
+  ),
+};
+
+export const ExistingReviewConflict: Story = {
+  name: 'Another tab published first',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'This draft was refused because another tab published a review first. Open that review in a new tab or dismiss the notice and keep writing.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={accounts.accounts[0]!.id}
+      credentialMode="session"
+      prepareFixture={prepareClassicBookFixture}
+      ratingsFixture="subject-ratings-global"
+      previewNewTabs={existingReviewTab}
+      path={reviewVisit().path}
+    />
+  ),
+  play: async (context) => {
+    const { writer, title, body } = await ratedDraft(context);
+    publishEarlierChamberReview();
+    const publish = writer.getByRole('button', { name: m.thread_review_publish() });
+    await waitFor(() => expect(publish).toBeEnabled());
+    await userEvent.click(publish);
+    const existing = await writer.findByRole('link', { name: m.thread_review_existing() });
+    await expect(existing).toHaveAttribute('href', existingReviewPath());
+    await expect(existing).toHaveAttribute('target', '_blank');
+    await expect(title).toHaveValue('The last chapter');
+    await expect(body).toHaveTextContent('A quiet ending.');
+  },
+};
+
 export const NoMemberships: Story = {
   ...WriteAReview,
   beforeEach: () => prepareDestinationPages(true),
@@ -175,14 +253,17 @@ async function ratedDraft(context: { canvasElement: HTMLElement }) {
   await waitFor(() => expect(body).toHaveTextContent('A quiet ending.'));
   const trigger = await writer.findByRole('button', { name: m.work_rating_rate() });
   const page = within(context.canvasElement.ownerDocument.body);
-  const save = async (score: number) => {
+  const save = async (score: 8.5 | 0) => {
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const dialog = within(await page.findByRole('dialog', { name: m.subject_rating_control_label() }));
     await expect(dialog.getByRole('combobox', { name: m.rating_visibility() })).toHaveTextContent(
       m.library_visibility_private(),
     );
-    await userEvent.click(dialog.getByRole('button', { name: new Intl.NumberFormat(getLocale()).format(score) }));
+    const slider = dialog.getByRole('slider');
+    slider.focus();
+    await userEvent.keyboard(score === 0 ? '{Home}' : '{End}{ArrowLeft>3/}');
+    await expect(slider).toHaveAttribute('aria-valuenow', String(score * 2));
     await userEvent.click(dialog.getByRole('button', { name: m.subject_rating_control_save() }));
     await waitFor(() => expect(trigger).toHaveFocus());
     await expect(trigger).toHaveTextContent(bookRatingText(score, getLocale()));
@@ -190,6 +271,7 @@ async function ratedDraft(context: { canvasElement: HTMLElement }) {
       name: m.review_rating_include(),
     });
     await expect(cite).not.toBeChecked();
+    await expectPrivateScoreExcluded(context.canvasElement, score);
     await expect(cite).toHaveAccessibleDescription(
       `${bookRatingText(score, getLocale())} ${m.thread_review_details_citation_help()}`,
     );
@@ -202,6 +284,9 @@ async function ratedDraft(context: { canvasElement: HTMLElement }) {
   await expect(first).toHaveFocus();
   await userEvent.keyboard(' ');
   await expect(first).toBeChecked();
+  const actions = context.canvasElement.querySelector('[data-slot="publication-actions"]');
+  await expect(actions).toHaveTextContent(m.review_rating_shown());
+  await expect(actions).toHaveTextContent(new Intl.NumberFormat(getLocale()).format(8.5));
   return { save, writer, title, body };
 }
 
@@ -232,12 +317,14 @@ export const ChangeDestination: Story = {
 
 export const RateWhileWriting: Story = {
   ...WriteAReview,
+  render: () => <BookReview unrated />,
   name: 'Interaction · change a private rating without disclosing it or losing the review',
   tags: ['!dev', 'interaction'],
   play: async (context) => {
     const { save, writer, title, body } = await ratedDraft(context);
     await save(0);
     await expect(await writer.findByText(m.review_rating_changed())).toBeVisible();
+    await expectPrivateScoreExcluded(context.canvasElement, 8.5);
     await expect(title).toHaveValue('The last chapter');
     await expect(body).toHaveTextContent('A quiet ending.');
     await expect(writer.getByRole('button', { name: m.thread_review_publish() })).toBeEnabled();

@@ -179,9 +179,10 @@ Use Global for a publication place. Reserve the all-readers label for a rating p
 [Compare destinations](../../../../docs/research/product-visits/realmdestination.md) by disclosed name
 and distinguish matching names on the same page with their Realm references. An empty page with a
 continuation leaves other memberships possible. Check visibility on the selected place, never by
-looking up each membership. Keep the current place, its known visibility and any selected ratings
-beside Publish while the heading is out of view.
-Leave private answers out of that reminder until explicitly selected.
+looking up each membership. Keep the current place and its known visibility beside **Publish review**
+even when the heading is visible. The reminder links back to the destination. Show the selected
+ten-point score and count any other citations. Say when the review includes no rating. Read this
+selection from the command being submitted, including a locked retry. Never echo unselected answers.
 Disable publication while choosing. Check the selected place before leaving and let
 the writer retry or stay with their writing on refusal.
 
@@ -202,6 +203,11 @@ The rating dialog uses the standard work question, reader lease, audience prefer
 Only **Show in review** includes the confirmed answer and its revision. Before selection, a screen reader
 can announce the score and explain that the review will show it even if the rating is private.
 A changed rating needs fresh consent.
+
+[Review themes](./review-theme-picker.tsx) opens above the title next to **Other ratings**. Keep the
+results in the writing flow so the publication bar leaves the choices accessible. A closed picker
+shows the chosen names. Authors can inspect and change their choices in **Edit** after publication.
+The work's list shows [theme counts](../../../../docs/catalogue/community.md#review-themes).
 
 **Other ratings** offers saved answers from Global or a joined Realm. Choosing a source keeps the
 publication destination unchanged. Open the source picker immediately after its trigger so the next Tab
@@ -228,7 +234,10 @@ place without opening a second publisher. Only the publication command can settl
 An existing review conflict with an admitted ID replaces the publication buttons with the link to the
 existing review. Open it in another tab with the validated return address so the draft remains available.
 Closing the notice resumes writing. A successful publication opens its Thread with the original reading
-return address.
+return address. The [book examples](../stories/book/works/review-composer.stories.tsx) separate these
+paths. **Write a Review** keeps the submitted opening and subsequent edits for one preview visit.
+**Another tab published first** keeps the unsent draft alongside a link to **Published review**.
+Open the latter directly to edit the saved opening or return to the book.
 
 ## Maintaining an editorial review summary
 

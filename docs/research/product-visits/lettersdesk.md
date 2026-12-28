@@ -1,6 +1,8 @@
 # A short reading list inside a long author queue
 
-[Current contract](../../feeds.md#reading-queue) · [Reader instructions](../../products/personal/feeds.md#read-author-updates)
+[Current contract](../../feeds.md#reading-queue)
+
+[Reader instructions](../../products/personal/feeds.md#read-author-updates)
 
 I follow several writers. Tonight I want the ferry report, then the earlier island
 letter, and time to check a correction. I need the unread list again when I finish.

@@ -28,7 +28,8 @@ No arbitrary callbacks, caller booleans, request-selected participant or default
 
 ## Native STORE and effect boundary
 
-Required `semantic/identity-epoch-store.ts` export `identityEpochStore: IdentityEpochStore` owns:
+The [native adapter](../identity-adapters/index.ts) exposes `identityEpochStore()`.
+Follow the [store contract](../identity-adapters/identity-epoch-contract.ts) through these operations.
 
 1. Ordered native control resources and a first-resource job home; a durable routed job ID, native bigint target
    epoch, immutable intent and existing receipt reference; partition-local published basis and reservations; exact group cardinality and affected-original index.

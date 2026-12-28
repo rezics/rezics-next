@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import type { Release } from '@rezics/definitions';
 import {
@@ -8,7 +9,7 @@ import {
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { chooseLabel } from './language.ts';
 import { withBookDetailObservation } from './read.ts';
-import { slotId } from './slots.ts';
+import { statementSlotId } from './item.ts';
 import { summaryLanguageProofKeys } from './summary-language-proof.ts';
 import type { SubjectSummary } from './subject-reading-application.ts';
 
@@ -35,10 +36,17 @@ export function bookDetailLabelSql(route: string, subject: string, image: string
 }
 
 export function bookDetailLabelKeys(id: string, languages: readonly string[]) {
-  return [slotId(id, 'schema:image'), slotId(id, 'schema:inLanguage'), summaryLanguageProofKeys(languages)];
+  return [
+    statementSlotId(id, 'schema:image'),
+    statementSlotId(id, 'schema:inLanguage'),
+    summaryLanguageProofKeys(languages),
+  ];
 }
 
-const current = `WITH selected AS MATERIALIZED (
+function currentLabelSql() {
+  return memoizedValue(
+    currentLabelSql,
+    () => `WITH selected AS MATERIALIZED (
   SELECT subject.subject_id::text AS id,subject.type,(
     ${bookDetailLabelSql('$1::integer', '$2::uuid', '$3::uuid', '$4::uuid', '$5')}
   ) AS labels
@@ -47,7 +55,9 @@ const current = `WITH selected AS MATERIALIZED (
     AND subject.visibility='visible' AND subject.type='schema:Book' AND p.write_state='active'
 )
 SELECT selected.*, ${anonymousSubjectObservationSql('ARRAY[selected.id]', '$6')} AS "accessObservation"
-FROM selected WHERE labels IS NOT NULL`;
+FROM selected WHERE labels IS NOT NULL`,
+  );
+}
 
 type Label = {
   id: string;
@@ -76,7 +86,7 @@ export function readBookDetailLabel(
             rows: [row],
           } = await bounded.query<Label>({
             name: 'semantic_book_detail_live_label_v1',
-            text: current,
+            text: currentLabelSql(),
             values: [route, id, ...bookDetailLabelKeys(id, languages), databaseDeadline],
           });
           return { row, ...(row && { observation: row.accessObservation }) };

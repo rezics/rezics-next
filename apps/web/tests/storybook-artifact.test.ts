@@ -56,7 +56,7 @@ async function writeSite(site: string, mode: StorybookBuildMode = 'screenshot-te
 test.each([
   'scripts/paraglide-filesystem.ts',
   'fixtures/literature/classics.json',
-  'apps/launcher/src/renderer/installed-games.stories.tsx',
+  'apps/launcher/src/renderer/library/shelf/installed-games.stories.tsx',
   'apps/vault/src/stories/sync.stories.tsx',
   'apps/vault/.storybook/main.ts',
   'apps/auth/.storybook/main.ts',
