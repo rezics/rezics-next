@@ -116,8 +116,8 @@ button, a line wrap in one translation or a full row created only on opening doe
   disappear or take the trigger's place as it opens. On dismissal restore focus to the trigger.
   Applying a filter can change the results and their summary.
 
-Place **More** after the last visible item in a short list. Expand in place and keep **Less** after the final
-item. Omit the control when the list fits. When the section has its own destination, link its heading
+For a short list that owns its row, place **More** after the last visible item and **Less** after the final
+item when expanded. Omit the control when the list fits. When the section has its own destination, link its heading
 directly, with a visible directional cue and its count when useful. Avoid repeating the destination in a
 second “View all” link. Keep independent actions like writing a review separate. If a long preview would
 push the rest of the page away, let readers scroll inside the preview, reach every item by keyboard or
