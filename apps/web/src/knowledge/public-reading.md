@@ -209,13 +209,14 @@ recomputes these connections from its admitted readings.
 
 **Check versions and review** checks the current public selection for each admitted document.
 A matching document, revision, publication, source digest and optional block verify the pin.
-For a different version, Research checks the original exact address separately. It offers the
-current version alongside the original, even if an editor has gone back to an earlier publication.
+For a different version, Research checks the original exact address separately. It shows the
+current version beside the original, even if an editor returned to an earlier publication.
 A matching visible block ID opens the corresponding passage in the other revision. Text can change
 at the same ID. Without a match the only offer is the whole version. Choose a passage there explicitly.
-Adding either option checks its exact address again and starts a separate assessment. The original
-selection and reasoning stay in place. Use the numbered links to move between versions of the same
-document. Neither matching titles nor similar text establish that relationship.
+With room, add either option for a separate assessment after another exact check.
+You can [replace the selected version](#replace-a-revised-source) even with four sources.
+Use the numbered links to move between versions of the same document. Matching titles or
+similar text cannot establish that relationship.
 
 A failed current lookup leaves version status unknown. A successful exact read still allows comparison
 and sharing. **Review again** repeats the checks for the full comparison without editing it.
@@ -315,6 +316,28 @@ the next list. Each step or return to a paper costs one exact read. Four steps k
 and list positions including the local filter. At the limit continue in the exact reader.
 Returning to the combined list or comparison costs up to four exact checks. An explicit addition
 also pays the normal add cost. No target prefetch or reverse lookup.
+
+### Replace a revised source
+
+After **Check versions and review**, choose **Review replacement** beside a changed reading.
+Compare dates, passages and exact addresses. **Cancel** keeps the review. **Use this version**
+keeps the position, claim, conclusion and other assessments. If the block is gone, **Use whole
+version** requires a separate passage choice to cite a specific result. Reconsider the conclusion,
+assess the replacement and review again. Select its new citation explicitly for public output.
+
+Each position keeps one previous address and its writing until you leave. Choose **Review
+previous version** to check that address again. Restoring it brings back your reasoning and
+labels the old assessment as previous. Choose a fresh assessment. Only active sources enter
+copies, notes and reports. Save a [working file](#resume-an-unfinished-comparison) before
+switching to keep the original comparison. To cite
+[both estimates](../../../../docs/research/product-visits/newfinding.md), add the other version
+separately with a free position.
+
+[Preview](research/replacement.tsx) costs one exact read. Confirmation repeats it and checks
+the current selection for a new version. Restoring a previous choice needs only its exact read.
+If the target has changed or access fails, the source stays in place with a warning. An
+unavailable previous version retains its address and private writing without an excerpt or
+restore action. A failed check refreshes up to four active readings and clears public selection.
 
 ### Resume an unfinished comparison
 
