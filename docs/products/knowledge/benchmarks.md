@@ -77,8 +77,20 @@ up to five requirements. A missing score leaves the question open.
 Return through **Reports → Decision sheet** in the same browser and account, or as a guest
 if you started signed out. Open a score to check its source. If the evidence changes,
 review the new results before setting another target. Use **Refresh** to recheck availability.
-Saved notes are local to this browser and may be visible to others using it. **Clear sheet**
-removes the local notes and choices so you can start with different releases.
+Saved names and notes are local to this browser and may be visible to others using it.
+
+### Try another candidate
+
+Use **Rename** to label the first sheet. Save or cancel edits, then choose **Try another B**.
+Pick a release from the reports on this sheet. Check the IDs if two names match.
+Give the new sheet a name and choose **Start decision sheet**. You keep A, the requirements
+and the targets that still apply. The new note starts empty. Check for missing scores before
+deciding. If a report has changed or cannot be read, review it or retry before copying.
+
+To change both releases or use different reports, start from another public comparison.
+Use **Saved sheets** to switch back. You can keep four sheets, one per ordered pair.
+**Clear sheet** asks you to confirm which sheet to remove. The other sheets stay in this
+browser. Clearing browser storage removes them all.
 
 ### Explain the choice to a colleague
 
