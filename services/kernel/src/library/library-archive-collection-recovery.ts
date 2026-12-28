@@ -29,7 +29,7 @@ import {
 import type { LibraryArchiveManifest } from './library-export-format.ts';
 import { createPins } from './pins.ts';
 import { resolveSubject } from './subject-anchor.ts';
-import { SubjectIdentityUnavailableError } from './contract/index.ts';
+import { SubjectIdentityUnavailableError } from './contract/presentation.ts';
 import { isOrdinalKey } from './ordinal.ts';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

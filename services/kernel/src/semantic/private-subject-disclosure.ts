@@ -8,7 +8,7 @@ import { authoritativeTimeValue, type AuthoritativeTime } from '../command/comma
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { instrumentNativeCollectionWork, type NativeCollectionWork } from '../library/collection-native-work.ts';
-import { LIBRARY_SUBJECT_PAGE_LIMIT } from '../library/contract/index.ts';
+import { LIBRARY_SUBJECT_PAGE_LIMIT } from '../library/contract/presentation.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import disclosure, { orderedMemberQuery } from './private-subject-query.ts';

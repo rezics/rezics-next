@@ -14,7 +14,7 @@ import {
   canonicalSourceWorkDimensions,
   type CanonicalSourceStatement,
 } from './canonical-source-bounds.ts';
-import { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './canonical-source-limits.ts';
+import { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './contract/collection-page-limits.ts';
 import {
   librarySemanticObservations,
   semanticObservationBound,
@@ -26,7 +26,7 @@ import type {
   LibrarySemanticScopeObservation,
 } from './contract/semantic-observation.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
-export { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './canonical-source-limits.ts';
+export { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './contract/collection-page-limits.ts';
 
 /**
  * Reserved by the caller BEFORE dispatch; raw keys hard <=CANONICAL_SOURCE_RAW_KEY_LIMIT, shared Zone aggregate <=256 including final use.

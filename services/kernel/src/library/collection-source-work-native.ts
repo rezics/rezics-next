@@ -21,7 +21,7 @@ import {
   type CanonicalSourceStatement,
 } from './canonical-source-bounds.ts';
 
-export { COLLECTION_SOURCE_WORK_GROUP_LIMIT } from './canonical-source-limits.ts';
+export { COLLECTION_SOURCE_WORK_GROUP_LIMIT } from './contract/collection-page-limits.ts';
 import { nativeSourceFence } from './native-source-fence.ts';
 import { type CanonicalBasis, type CanonicalRawKey } from './canonical-source-store.ts';
 import { readNativeCollectionMetadataForWork, type NativeCollectionMetadata } from './collection-source-native.ts';

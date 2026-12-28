@@ -5,7 +5,7 @@ import type { Access, AccessContext, Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import { requireLibraryPresentation } from './domain-binding.ts';
-export { SubjectIdentityUnavailableError, type ResolvedSubject } from './contract/index.ts';
+export { SubjectIdentityUnavailableError, type ResolvedSubject } from './contract/presentation.ts';
 
 export type SubjectAnchorDependencies = { pool: Pool; access: Access; clock?: KernelClock };
 

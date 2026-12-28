@@ -1,7 +1,6 @@
 import { t } from 'elysia';
 import { memoizedValue } from '../memoized.ts';
-import { sessionSchema } from './contract/continue-schema.ts';
-import { COPY_PURCHASE_ANSWERS } from './contract/index.ts';
+import { COPY_PURCHASE_ANSWERS, sessionSchema } from './contract/index.ts';
 import { COPY_ARCHIVE_LIMITS } from './copy-archive-format.ts';
 import { profilePinSchema } from './entry-personal-schema.ts';
 import { episodeProgressSchema } from './episode-progress-schema.ts';

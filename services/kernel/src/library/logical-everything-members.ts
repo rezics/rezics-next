@@ -9,14 +9,13 @@ import {
   withCompiledCommandControls,
   type AuthoritativeTime,
 } from '../command/command.ts';
-import type { ReadMemberViewerFacts } from './contract/builtin-presentation.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccountActor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decideExposure } from '@rezics/access';
 import { observePreparedScalarRange } from '../semantic/private-catalogue-range.ts';
 import { libraryScopeSourceKey } from '../semantic/identity-scoped-observations.ts';
-import { LIBRARY_SUBJECT_PAGE_LIMIT } from './contract/presentation.ts';
+import { LIBRARY_SUBJECT_PAGE_LIMIT, type ReadMemberViewerFacts } from './contract/presentation.ts';
 import type { ownerQueryWork } from './builtin-runtime-query.ts';
 import { decodeListCursor } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';

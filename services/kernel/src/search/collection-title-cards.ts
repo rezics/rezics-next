@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { ORDINARY_COLLECTION_PAGE_LIMIT } from '../library/contract/index.ts';
+import { ORDINARY_COLLECTION_PAGE_LIMIT } from '../library/contract/collection-page-limits.ts';
 import type { CurrentRelationRelease } from './current-filter-plan.ts';
 import { SearchOperationError } from './operation-outcomes.ts';
 import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';

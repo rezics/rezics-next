@@ -16,13 +16,13 @@ import { unbuiltCollectionSource } from './canonical-source-wake.ts';
 import { type CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { authorizeNativeCollectionMetadata, type NativeCollectionMetadata } from './collection-source-native.ts';
-import {
-  ORDINARY_COLLECTION_PAGE_LIMIT,
-  type CollectionWitness,
-  type LibraryAccountActor,
-  type OrderedCollectionReader,
-  type OrderedCollectionSource,
-  type WorkAllowance,
+import { ORDINARY_COLLECTION_PAGE_LIMIT } from './contract/collection-page-limits.ts';
+import type {
+  CollectionWitness,
+  LibraryAccountActor,
+  OrderedCollectionReader,
+  OrderedCollectionSource,
+  WorkAllowance,
 } from './contract/index.ts';
 import { cutCost, readCuratedHead } from './direct-collection-head.ts';
 import affected from './direct-collection-affected.sql';

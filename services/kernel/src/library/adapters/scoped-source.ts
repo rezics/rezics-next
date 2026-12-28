@@ -15,7 +15,7 @@ import { readCollectionSourceWorkGroup, readCollectionSourceWorkState } from '..
 import { requireLibraryMembersPreparation } from '../domain-binding.ts';
 import type { MembersPreparationWorkDefinition } from '../members-preparation.ts';
 import { CANONICAL_SOURCE_RECEIVING_COST } from '../canonical-source-bounds.ts';
-import { COLLECTION_SOURCE_WORK_GROUP_LIMIT } from '../contract/index.ts';
+import { COLLECTION_SOURCE_WORK_GROUP_LIMIT } from '../contract/collection-page-limits.ts';
 import type {
   CanonicalSourceReceivingCost,
   CollectionSource,

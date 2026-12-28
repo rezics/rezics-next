@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { ProblemError } from '../http/problem-error.ts';
-import {
-  ORDINARY_COLLECTION_PAGE_LIMIT,
-  type CollectionTitleIndex,
-  type CollectionTitleKey,
-  type CollectionTitleRow,
-  type VisitorCollectionSource,
+import { ORDINARY_COLLECTION_PAGE_LIMIT } from '../library/contract/collection-page-limits.ts';
+import type {
+  CollectionTitleIndex,
+  CollectionTitleKey,
+  CollectionTitleRow,
+  VisitorCollectionSource,
 } from '../library/contract/index.ts';
 import { routeOf } from '../route/contract.ts';
 import { CollectionCoverageProgress, openCollectionCoverage } from './collection-coverage.ts';

@@ -5,6 +5,11 @@ import type { GrantedAccount, LibraryActor, LibraryAccountActor } from './actors
 export const LIBRARY_SUBJECT_PAGE_LIMIT = 100;
 export const LIBRARY_PRESENTATION_CONCURRENCY = 4;
 
+/** Request-local FULL presentation. The native reader still owns the final Source and disclosure checks. */
+export type ReadMemberViewerFacts = (
+  members: readonly { subjectId: string }[],
+) => Promise<(() => Promise<void>) | undefined>;
+
 export type ResolvedSubject = { subjectId: string; requestedSubjectId: string | null };
 export type SubjectIdentityObservation =
   | Readonly<{ state: 'mapped'; terminal: string; epoch: bigint }>

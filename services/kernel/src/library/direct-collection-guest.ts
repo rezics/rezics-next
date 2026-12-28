@@ -10,7 +10,8 @@ import { accessRoot } from './access-port.ts';
 import { NativeCollectionWork, type CollectionSourceLedger } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import type { NativeCollectionMetadata } from './collection-source-native.ts';
-import { ORDINARY_COLLECTION_PAGE_LIMIT, type WorkDimensions } from './contract/index.ts';
+import { ORDINARY_COLLECTION_PAGE_LIMIT } from './contract/collection-page-limits.ts';
+import type { WorkDimensions } from './contract/work-dimensions.ts';
 import key from './direct-collection-guest-key.sql';
 import decision from './direct-collection-guest.sql';
 import {

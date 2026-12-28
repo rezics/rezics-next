@@ -11,7 +11,7 @@ import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import { routeOf } from '../route/route.ts';
 import { readCanonicalSourceGroup, readCanonicalSourceState, type CanonicalWork } from './canonical-source-store.ts';
 import { CANONICAL_SOURCE_COMPLETED_READBACK, canonicalSourceGroupStatement } from './canonical-source-bounds.ts';
-import { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './canonical-source-limits.ts';
+import { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './contract/collection-page-limits.ts';
 import { collectionAuthorizationPreparationWork } from './access-port.ts';
 import { createCollectionSource, createOrdinaryCollectionPageSource } from './collection-source.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
