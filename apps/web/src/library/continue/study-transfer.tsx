@@ -8,10 +8,14 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { downloadLocalBlob } from '../../shell/local-download';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
-import { cardLimit, retryMinutes, studyDeck, type Deck, type StudyCard } from './study-deck';
+import { cardLimit, retryMinutes, studyDeck, type Deck, type StudyCard, type StudySet } from './study-deck';
 import { compareCards, mergeCards, readStudyFile, studyFile, type Difference } from './study-file';
 
+import { compareSet, readSet, studySetFile } from './study-set-file';
+import { StudySetTransfer } from './study-set-transfer';
+
 type Props = {
+  create: (set: StudySet) => Promise<void>;
   deck: Deck;
   reader: string;
   locale: Locale;
@@ -26,7 +30,9 @@ type Props = {
 const control = 'h-auto min-h-10 max-w-full py-1 whitespace-normal';
 type Preview = ReturnType<typeof compareCards> & { name: string; entries: ReturnType<typeof comparisonEntries> };
 
-export function StudyTransfer({ deck, reader, locale, busy, cancel, request, denied, conflict, apply }: Props) {
+export function StudyTransfer({ deck, reader, locale, busy, cancel, request, denied, conflict, apply, create }: Props) {
+  const [copy, setCopy] = useState(false);
+  const [incomingSet, setIncomingSet] = useState<ReturnType<typeof compareSet>>();
   const [preview, setPreview] = useState<Preview>();
   const [selected, setSelected] = useState(new Set<string>());
   const [notice, setNotice] = useState('');
@@ -41,12 +47,12 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
   const { cards } = deck;
 
   useLayoutEffect(() => {
-    if (preview) {
+    if (preview || copy || pending.current) {
       heading.current?.focus({ preventScroll: true });
       heading.current?.scrollIntoView({ block: 'start' });
     }
     return () => pending.current?.abort();
-  }, [preview]);
+  }, [preview, copy, incomingSet]);
 
   function begin() {
     pending.current?.abort();
@@ -66,6 +72,36 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
     return false;
   }
 
+  async function currentDeck(signal: AbortSignal) {
+    if (!(await admitted(signal))) return false;
+    const current = await studyDeck(reader, signal);
+    if (signal.aborted) return false;
+    if (current.state !== 'ready') setNotice(m.study_storage());
+    else if (current.deck.version !== deck.version) conflict();
+    else return true;
+    return false;
+  }
+
+  async function prepareSet(source: StudySet | File) {
+    const signal = begin();
+    setWorking(true);
+    try {
+      if (source instanceof File) {
+        const file = await readSet(source, reader);
+        if (signal.aborted) return;
+        if (!file) return setNotice(m.study_transfer_account());
+        if (await currentDeck(signal)) setIncomingSet(compareSet(file, deck));
+      } else if (await currentDeck(signal)) {
+        downloadLocalBlob(studySetFile(reader, source, cards), 'rezics-study-set.json');
+        setNotice(m.library_export_check_downloads());
+      }
+    } catch {
+      if (!signal.aborted) setNotice(source instanceof File ? m.study_copy_invalid() : m.library_export_save_failed());
+    } finally {
+      if (!signal.aborted) setWorking(false);
+    }
+  }
+
   async function prepare(file?: File) {
     const signal = begin();
     setWorking(true);
@@ -73,11 +109,7 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
       const incoming = file && (await readStudyFile(file, reader));
       if (signal.aborted) return;
       if (file && !incoming) return setNotice(m.study_transfer_account());
-      if (!(await admitted(signal))) return;
-      const current = await studyDeck(reader, signal);
-      if (signal.aborted) return;
-      if (current.state !== 'ready') return setNotice(m.study_storage());
-      if (current.deck.version !== deck.version) return conflict();
+      if (!(await currentDeck(signal))) return;
       if (file && incoming) {
         const comparison = compareCards(cards, incoming);
         setSelected(new Set(comparison.additions));
@@ -111,17 +143,17 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
     setSources((previous) => new Map(previous).set(key, status));
   }
 
-  async function save(next: StudyCard[], target: PassageKey) {
+  async function save(commit: () => void | Promise<void>) {
     const signal = begin();
     setWorking(true);
-    if (await admitted(signal)) apply(next, target, selected);
+    if (await admitted(signal)) await commit();
     if (!signal.aborted) setWorking(false);
   }
 
   const title = (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
-        {m.study_transfer_title()}
+        {copy ? m.study_copy_title() : m.study_transfer_title()}
       </h3>
       <Button variant="ghost" disabled={busy} onClick={cancel}>
         {m.action_cancel()}
@@ -129,6 +161,30 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
     </div>
   );
   const status = <p role="status">{working ? m.library_passage_loading() : notice}</p>;
+  if (copy)
+    return (
+      <>
+        {title}
+        <StudySetTransfer
+          key={incomingSet ? 'preview' : 'choose'}
+          sets={deck.sets ?? []}
+          preview={incomingSet}
+          busy={disabled}
+          status={status}
+          prepare={prepareSet}
+          create={(set) => void save(() => create(set))}
+          another={() => {
+            setIncomingSet(undefined);
+            setNotice('');
+          }}
+          back={() => {
+            setCopy(false);
+            setIncomingSet(undefined);
+            setNotice('');
+          }}
+        />
+      </>
+    );
   if (!preview)
     return (
       <>
@@ -155,6 +211,17 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
           }}
         />
         {status}
+        <Button
+          className={control}
+          variant="outline"
+          disabled={disabled}
+          onClick={() => {
+            setNotice('');
+            setCopy(true);
+          }}
+        >
+          {m.study_copy_title()}
+        </Button>
       </>
     );
 
@@ -243,7 +310,11 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
             <Button
               className={control}
               disabled={disabled || !plan.first || plan.excess > 0}
-              onClick={() => plan.first && void save(plan.next, plan.first)}
+              onClick={() =>
+                void save(() => {
+                  if (plan.first) apply(plan.next, plan.first, selected);
+                })
+              }
             >
               {m.study_transfer_apply({ count: selected.size })}
             </Button>

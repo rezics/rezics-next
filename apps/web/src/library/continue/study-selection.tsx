@@ -17,6 +17,7 @@ type Props = {
   held: ReadonlySet<string>;
   sets: StudySet[];
   save: SetWriter;
+  copied: boolean;
   initial?: Practice['selection'];
   now: number;
   locale: Locale;
@@ -127,6 +128,7 @@ export function StudySelection({
   held,
   sets,
   save,
+  copied,
   initial,
   now,
   locale,
@@ -137,16 +139,17 @@ export function StudySelection({
   start,
 }: Props) {
   const rows = useMemo(() => choices(cards), [cards]);
-  const [selected, updateSelection] = useState(() => new Set(initial?.keys));
+  const created = copied ? sets.at(-1) : undefined;
+  const [selected, updateSelection] = useState(() => new Set(created?.keys ?? initial?.keys));
   const [view, setView] = useState<SetView>();
-  const [name, setName] = useState(initial?.setName);
-  const [notice, setNotice] = useState('');
+  const [name, setName] = useState(created?.name ?? initial?.setName);
+  const [notice, setNotice] = useState(created ? m.study_group_saved() : '');
   const heading = useRef<HTMLHeadingElement>(null);
   const returning = useRef(false);
   const active = sets.find((set) => set.name === name);
   const dirty = active && (active.keys.length !== selected.size || active.keys.some((key) => !selected.has(key)));
   const [search, setSearch] = useState('');
-  const [only, setOnly] = useState(false);
+  const [only, setOnly] = useState(!!created);
   const [page, setPage] = useState(1);
   const { check, status } = useStudyChecks({ locale, request, denied });
   const query = normalize(search.trim());
