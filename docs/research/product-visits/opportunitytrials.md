@@ -150,7 +150,8 @@ Keep recruitment outside this comparison.
 2. B returns first with the same change in paragraphs 2 and 5. Leave 2 unchecked.
    On the second page check the context, choose **Use this paragraph** on 5,
    **Apply to draft** and save. Rename A's return to suggest it is current.
-   It must fail the version check. Read A's original file alongside the
+   Its first line must fail the comparison. Match A's copy to the retained
+   download before interpreting the warning. Read the original alongside the
    [earlier draft](../../products/creation/studio.md#return-to-a-chapter) and
    decide whether the concern still applies. Recreate any relevant change by hand.
 3. In [Beta notes](../../../examples/opportunities/beta-notes.research-table.json) keep each
@@ -158,6 +159,10 @@ Keep recruitment outside this comparison.
    Leave A at **Recheck**. Tomorrow reopen **After editing** and find the unresolved concern.
    B reached the scene before the last edit. A read only version one.
    Ask who has seen the new wording. Neither return settles that question.
+
+Repeat with a new review of the **current** chapter and append a space
+to its first line. Can the editor distinguish a changed header from an older
+draft? Verify the handout and reader separately. Stop on false attribution.
 
 Test the strongest alternative the author can use. For [a frozen Scribiary version](https://support.scribiary.com/hc/user-guide/articles/beta-reading-for-authors),
 change paragraph 5 in the live draft while keeping the original sentence at 2.

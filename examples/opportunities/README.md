@@ -238,13 +238,21 @@ Keep each line as one plain paragraph.
    “Two lamps still lit the west gate.” Keep all headers, numbers and line breaks.
 3. Compare B's return first. Check **Context in the original review copy**. Leave
    [2] alone. Choose [5], apply and check that the east gate still has the original
-   sentence. Save once. Compare A's return. Expect a different chapter or version warning.
+   sentence. Save once. Compare A's return. Studio reports a first-line mismatch.
 4. Check the first save in **Version history**. The passage preceded the lock there.
    In your own table put the exact revision from each download screen in **Manuscript
-   version** instead of the sample labels Copy 1 and Copy 2. Select the short revision
-   to copy its full ID. Keep that record private. The visible title and time can match.
+   version** instead of the sample labels Copy 1 and Copy 2. At handoff, choose
+   **Current saved draft** to copy the full ID. This identifies the open revision.
+   It cannot identify a returned file. Keep the record private.
 5. Keep the deck question open for [the author's next visit](../../docs/research/product-visits/opportunitytrials.md#check-a-late-correction).
    If you have no evidence for the location, ask the author. The table cannot decide it.
+
+When several files come back, give each reader a code. In **Source or page**
+keep the first line of the **outgoing** TXT beside the paragraph number.
+Search the table for that line when a renamed copy arrives. Confirm each
+candidate with the retained original and the reader's message. Two readers
+can have identical headers. A trailing space can also prevent comparison.
+Check any selected image descriptions. Never change a header to force a match.
 
 ## Recover two answers to the same prompt
 
