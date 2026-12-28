@@ -57,9 +57,45 @@ Expand the multi-date view to see which other nights the remaining people could 
 The proposal uses availability before final confirmation. Each party funds at most one
 shift. Check the list of closed dates to distinguish overlaps from insufficient demand.
 
-A scenario uses invented groups. Its file contains the scenario you enter. Keep personal
-details out of it. Sending the supply to the editor creates a draft without simulated
-participants. Review permissions, resources, availability and prices before publishing.
+A scenario uses invented groups. Keep personal details out of it. Sending the supply to
+the editor creates a draft without simulated participants. Review permissions, resources,
+availability and prices before publishing.
+
+## Continue a scenario on another device
+
+Open the scenario title menu and choose **Save in this browser**. This account has one
+saved scenario in this browser profile. **Apply** updates the calculation on screen.
+Saving replaces the previous snapshot after confirmation.
+
+1. Under **Opening scenarios**, choose **Sync with account** and review what travels
+   before selecting **Enable sync**. The saved copy includes the venue, dates, costs,
+   activities and anonymous groups. Sync sends no listing, request or booking.
+2. Edit Group 1 in *Midnight cinema*. Set the exact bid per person to 126, apply and
+   choose **Save scenario**. If offline, return online and wait for **Synced**.
+3. In the other browser, sign in to the same account and enable sync for Opening
+   scenarios. Choose **Open saved scenario**. An incoming update leaves the open
+   calculation and unfinished form intact. Choose **Stay** to keep working here.
+4. If both devices saved changes, open **Review changes**. For example, compare
+   128 and 132 for Group 1. Each choice keeps a whole scenario. Export the open
+   version first if you need to keep both. Reopen the saved scenario to use it.
+
+**Delete saved copy** removes the snapshot on synced devices. An open copy stays
+on screen. **Stop on this device** leaves both the account and browser copies in
+place. To remove just the account copy, choose **Clear account copy** and confirm
+**Clear and stop**. Clearing browser data removes local copies and the sync preference.
+
+For several alternatives use **Export scenario** and give each private file a distinct
+name. **Import scenario** accepts a scenario JSON file up to 8 MiB. Importing alone
+leaves the saved copy intact. Sync accepts up to 1 MiB. If a save exceeds that limit,
+the earlier account version stays in place. Export before closing if the browser
+cannot store the file.
+
+If you use [Excel Scenario Manager](https://support.microsoft.com/en-us/excel/switch-between-various-sets-of-values-by-using-scenarios)
+or [LibreOffice Calc scenarios](https://help.libreoffice.org/latest/en-US/text/scalc/guide/scenario.html),
+you may keep several named sets of inputs in a sheet. In Planning studio, use files
+for those alternatives and keep the saved slot for the plan you want to resume.
+
+## Start a real listing
 
 For a real listing you can start without dates. Add candidate times when the venue can
 offer them. Choose whether to list it or share its link with other admitted accounts.
