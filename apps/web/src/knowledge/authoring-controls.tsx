@@ -134,7 +134,9 @@ export function KnowledgeDestinationReview({
   subjectIds,
   showSubject = false,
   sourceRevisionId,
+  documentId,
 }: {
+  documentId?: string;
   sourceRevisionId?: string;
   showSubject?: boolean;
   locale: string;
@@ -163,7 +165,7 @@ export function KnowledgeDestinationReview({
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="sr-only">{m.knowledge_private_destination_parent({}, options)}</dt>
+          <dt className="sr-only">{(documentId ? m.knowledge_workspace_saved_title : m.knowledge_private_destination_parent)({}, options)}</dt>
           <dd>
             <span aria-hidden className="me-2 text-muted-foreground">
               /
@@ -189,6 +191,9 @@ export function KnowledgeDestinationReview({
             value={destination.structureRevisionId}
             locale={locale}
           />
+          {documentId && (
+            <KnowledgeIdentity label={m.knowledge_private_document_id({}, options)} value={documentId} locale={locale} />
+          )}
           {sourceRevisionId && (
             <KnowledgeIdentity
               label={m.knowledge_backlinks_source_revision({}, options)}

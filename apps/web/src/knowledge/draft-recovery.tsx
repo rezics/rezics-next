@@ -18,8 +18,9 @@ type Props = {
   draft: Parameters<typeof captureWriting>[1];
   locale: string;
   clean: boolean;
+  requireUnshared: boolean;
   check: (file: WritingFile, current: () => boolean) => Promise<Writing | 'invalid' | 'changed' | 'unavailable'>;
-  apply: (writing: Writing, first: string | undefined) => boolean;
+  apply: (writing: Writing, first: string | undefined, guarded: boolean) => boolean;
 };
 type Review = { file: WritingFile; rows: ReturnType<typeof reviewWriting> };
 
@@ -68,9 +69,9 @@ export function DraftRecovery(props: Props) {
   );
 }
 
-function WritingReview({ head, draft, clean, locale, check, apply, finish }: Props & { finish: () => void }) {
+function WritingReview({ head, draft, clean, requireUnshared, locale, check, apply, finish }: Props & { finish: () => void }) {
   const options = { locale: locale as never };
-  const capture = useMemo(() => (clean ? null : captureWriting(head, draft)), [clean, head, draft]);
+  const capture = useMemo(() => (clean ? null : captureWriting(head, draft, requireUnshared)), [clean, head, draft, requireUnshared]);
   const [review, setReview] = useState<Review>();
   const [selected, setSelected] = useState(new Set<string>());
   const [offset, setOffset] = useState(0);
@@ -134,7 +135,7 @@ function WritingReview({ head, draft, clean, locale, check, apply, finish }: Pro
         return;
       }
       const writing = applyWriting(file, head, selected);
-      if (writing && apply(writing, file.edits.find(([key]) => key && selected.has(key))?.[0])) finish();
+      if (writing && apply(writing, file.edits.find(([key]) => key && selected.has(key))?.[0], !!file.requireUnshared)) finish();
       else setMessage(m.noterescue_failed({}, options));
     } catch {
       if (current()) setMessage(applying ? m.noterescue_failed({}, options) : m.noterescue_invalid({}, options));
@@ -162,6 +163,7 @@ function WritingReview({ head, draft, clean, locale, check, apply, finish }: Pro
           )}
         </p>
       </div>
+      {(requireUnshared || file?.requireUnshared) && <p>{m.knowledge_memo_insert_access({}, options)}</p>}
       {capture && (
         <>
           <p>{m.noterescue_scope({}, options)}</p>
