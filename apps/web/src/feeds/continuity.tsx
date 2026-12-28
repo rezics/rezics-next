@@ -2,11 +2,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowUp, RefreshCw, Undo2, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
-import { firstPosition, type Position } from './reading';
+import { firstPosition, type Position } from './feed-trail';
 import { positionKey } from './position-key';
 import { priorPlaces, readFeedVisit, readingEntry, writeFeedVisit, type FeedPlace } from './reading-place';
-
-export { savedFeedPosition } from './reading-place';
 
 type Group = { position: FeedPlace; ids: readonly string[] };
 type Options = {

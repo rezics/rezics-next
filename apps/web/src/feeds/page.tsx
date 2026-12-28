@@ -66,11 +66,11 @@ import {
   type PinnableFeed,
   type FeedSource,
 } from './model';
-import { activityGroups, offered, targetPosition, windowSize, type ActivityOrder, type Movement } from './reading';
+import { activityGroups, offered, windowSize, type ActivityOrder, type Movement } from './reading';
 import { useFeedTuning } from './use-tuning';
 import { useFeed, type ReadingOrigin } from './use-feed';
 import { useFeedContinuity } from './continuity';
-import { previousPosition } from './feed-trail';
+import { previousPosition, targetPosition } from './feed-trail';
 
 const icons = {
   channels: Radio,

@@ -1,6 +1,6 @@
-import { feedTrailLimit } from './feed-trail';
+import { feedTrailLimit, type Position } from './feed-trail';
 import { positionKey } from './position-key';
-import type { ActivityOrder, Position } from './reading';
+import type { ActivityOrder } from './reading';
 
 export type FeedPlace = Position & {
   order?: ActivityOrder | 'default';

@@ -1,10 +1,8 @@
-import { advanceFeedTrail, type Position } from './feed-trail';
+import type { Position } from './feed-trail';
 import { compareDates } from '../features/feed/page-sort';
-import { startTrail, type PageMove } from '../search/visited-pages';
 import { mergePages, type FeedPage, type Frontier } from './model';
 
 export type ActivityOrder = 'new' | 'oldest' | 'title';
-export type { Position } from './feed-trail';
 export type Batch = FeedPage & { position: Position; stalled?: boolean };
 export type Movement = { target: Position; append: boolean; prepend?: boolean };
 export type Reading = {
@@ -16,19 +14,11 @@ export type Reading = {
 };
 export const windowSize = 4;
 
-export function firstPosition(): Position {
-  return { cursor: undefined, trail: startTrail(undefined) };
-}
-
 // These keys never enter URLs or history. A null population must stay exhausted on a revisit.
 export function address(frontier: Frontier | null) {
   if (!frontier || !Object.values(frontier).some(Boolean)) return;
   const { follows, organizations, members, books } = frontier;
   return JSON.stringify({ follows, organizations, members, books });
-}
-
-export function targetPosition(from: Position, cursor: string | undefined, move: PageMove): Position {
-  return { cursor, trail: advanceFeedTrail(from.trail, from.cursor, cursor, move) };
 }
 
 export function offered(batch: Batch) {

@@ -2,7 +2,8 @@ import { test, expect } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { mergePages, preset, type FeedDefinition, type FeedSource } from './model';
 import { FeedAccessChanged, readFeedPage } from './read';
-import { activityGroups, appendActivity, firstPosition, prependActivity, windowSize, type Reading } from './reading';
+import { firstPosition } from './feed-trail';
+import { activityGroups, appendActivity, prependActivity, windowSize, type Reading } from './reading';
 
 const id = (n: number) => '019344aa-bbbb-7ccc-8ddd-' + String(n).padStart(12, '0');
 
