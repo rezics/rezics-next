@@ -158,7 +158,7 @@ import {
   READING_PAGE_REQUEST_BYTES,
 } from './reading-page.ts';
 import { readContentHistoryPage } from './history-page-context.ts';
-import { measurePostHistoryPhase } from '../request/post-history-timing.ts';
+import { measurePostHistoryPhase } from '../request/post-history-phase.ts';
 import { listPostRevisionHeaders } from './post-history-metadata.ts';
 import type { ReadingPageViewerActionRuntime } from './reading-page.ts';
 import { sourceFenceGovernanceRoutes } from './source-fence-governance-routes.ts';

@@ -3,7 +3,7 @@ import { memoizedValue } from '../memoized.ts';
 import { Elysia, t, ValidationError } from 'elysia';
 import { classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
-import { withPublicBodyObservation } from './public-representation.ts';
+import { withPublicBodyObservation } from './public-body-observation.ts';
 import { randomBytes } from 'node:crypto';
 import { channel } from 'node:diagnostics_channel';
 import type { Pool } from 'pg';
@@ -46,7 +46,8 @@ import { createWriteRateLimiter, type WriteRateLimiter } from '../access/write-r
 import { createWriteRateStage, type WriteRateStageOptions } from '../access/write-rate-stage.ts';
 import { withCommandTiming } from '../command/timing.ts';
 import { deadlineFor, httpRequestDeadline, withRequestDeadline } from '../request/deadline.ts';
-import { measurePostHistoryPhase, withPostHistoryTiming } from '../request/post-history-timing.ts';
+import { measurePostHistoryPhase } from '../request/post-history-phase.ts';
+import { withPostHistoryTiming } from '../request/post-history-timing.ts';
 import {
   bindIngressBodyBudget,
   bodyLimitOf,

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { observePublicBody, withPublicBodyObservation } from '../../src/http/public-representation.ts';
+import { observePublicBody } from '../../src/http/public-representation.ts';
+import { withPublicBodyObservation } from '../../src/http/public-body-observation.ts';
 
 function body(text: string, headers: Record<string, string> = {}, status = 200) {
   return new Response(text, {

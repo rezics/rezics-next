@@ -1,11 +1,10 @@
 import { t } from 'elysia';
 import type { OperationCatalogue } from '@rezics/operations';
-import type { createApp } from '../http/route-metadata.ts';
 import type { Access } from '../request/access.ts';
 import { languageRanges } from '../semantic/language.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { bindOperation } from '../http/operation-adapter.ts';
+import { bindOperation, type createApp } from '../http/route-metadata.ts';
 import { FeedKindSchema, FeedPageSchema, FeedSelectionIdSchema } from './feed-contract.ts';
 import { FEED_CURSOR_BYTES } from './contract/index.ts';
 import { createFeedReads, type FeedDependencies } from './feed.ts';
