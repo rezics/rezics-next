@@ -156,7 +156,7 @@ labels. Changing tags or pins leaves the text history and capture time intact.
 - When two openings look alike, choose **Show match** on each result. Choose
   the highlighted passage to open the memo. Notes selects the words for editing
   when they still match within a paragraph. A phrase spanning paragraphs
-  can be previewed together even when it opens without a selection.
+  has a preview only. Open the memo from its row to read the whole passage.
 - Choose a memo by its opening words and local capture time. On a phone use
   **Back to list** to return to your place. After a short visit to a notebook
   in this tab, **Reopen last memo** reads the current saved version. A reload
@@ -191,6 +191,18 @@ On a new line type `/task` and choose **Checklist**. Write the first item
 and press Enter for the next. Save the memo. A plain example of Markdown
 such as `- [ ] send a count` can also appear in your writing without
 becoming a checkbox.
+
+**Tasks** → **With unfinished tasks** finds memos with at least one open
+item. The words you search for can appear anywhere in the memo. For example,
+[“call Robin” may already be checked](../../research/product-visits/taskmatch.md)
+while “wash boots” is still open.
+
+Choose **Show match** to see whether the words are in a completed task, an
+unfinished task or the surrounding text. Use the arrows or jump to the
+unfinished match by number. A **+** after the count means more matches
+remain. **Check next matches for unfinished tasks** looks through up to
+twelve more at a time. Choose the highlighted words to select them in the
+editor.
 
 Open the memo, check an item and **Save**. On a phone choose **Back to list**.
 After the last check, look in **Tasks** → **All tasks done**. If the
