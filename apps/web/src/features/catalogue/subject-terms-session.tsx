@@ -10,7 +10,9 @@ import { loadCatalogueTerms, readCatalogueTermsAuthority, saveCatalogueTerms } f
 import { readCreateDefinitions } from './create-subject-actions';
 import { editorRequest } from './editor-request';
 import { NamesTermsReturn } from './work-names/navigation';
-import type { FileDescriptionEntry } from './subject-terms-link';
+import { fileDescriptionEntry, termsLanguageFromHash, type FileDescriptionEntry } from './subject-terms-link';
+import { SubjectTermsPublicVisitNotice } from './subject-terms-entry';
+import { parseTermsPublicVisit, termsPublicVisitUnsupported } from './terms-public-visit';
 import { m } from '../../paraglide/messages.js';
 
 export const SubjectTermsSession = candidateSession(function SubjectTermsSession({
@@ -87,3 +89,74 @@ export const SubjectTermsSession = candidateSession(function SubjectTermsSession
     </>
   );
 });
+
+export function SubjectTermsVisit({
+  id,
+  slug,
+  locale,
+  location,
+  returnToChanges,
+  via,
+}: {
+  id: string;
+  slug: string;
+  locale: string;
+  location: { searchStr: string; hash: string };
+  returnToChanges: boolean | undefined;
+  via: string | undefined;
+}) {
+  const visit = parseTermsPublicVisit(location.searchStr, id, locale);
+  if (visit.kind === 'invalid' || (visit.kind === 'origin' && termsPublicVisitUnsupported(visit))) {
+    return (
+      <>
+        {via ? <NamesTermsReturn id={id} locale={locale} via={via} /> : null}
+        <SubjectTermsPublicVisitNotice
+          visit={visit}
+          id={id}
+          slug={slug}
+          locale={locale}
+          showGeneralReturn={visit.kind !== 'origin' || !visit.via}
+        />
+      </>
+    );
+  }
+  const returnHref =
+    visit.kind === 'origin' ? visit.origin.returnHref : visit.kind === 'fresh' ? visit.returnHref : undefined;
+  const showGeneralReturn = returnHref !== undefined && !(visit.kind !== 'legacy' && visit.via);
+  const legacySearch = new URLSearchParams();
+  const fileDescription = fileDescriptionEntry(location.searchStr);
+  if (fileDescription) legacySearch.set('fileDescription', fileDescription);
+  if (via) legacySearch.set('via', via);
+  if (returnToChanges) legacySearch.set('returnTo', 'changes');
+  const signInSearch = visit.kind === 'legacy' ? legacySearch.toString() : location.searchStr.slice(1);
+  const freshSessionKey =
+    visit.kind === 'origin'
+      ? JSON.stringify(['origin', visit.origin])
+      : visit.kind === 'fresh'
+        ? JSON.stringify(visit)
+        : 'legacy';
+  return (
+    <>
+      {showGeneralReturn && (
+        <div className="mx-auto w-full max-w-4xl px-6 pt-4">
+          <a
+            className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            href={returnHref}
+          >
+            {m.subject_terms_public_return({}, { locale: locale as never })}
+          </a>
+        </div>
+      )}
+      <SubjectTermsSession
+        key={JSON.stringify([id, locale, freshSessionKey, returnToChanges, via, fileDescription])}
+        fileDescription={fileDescription}
+        id={id}
+        locale={locale}
+        signInSearch={signInSearch}
+        returnLanguage={termsLanguageFromHash(location.hash)}
+        returnToChanges={returnToChanges === true}
+        via={via}
+      />
+    </>
+  );
+}

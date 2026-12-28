@@ -1,22 +1,23 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { partAction } from '../../features/catalogue/catalogue-part-editor';
-import { RelationSubject } from '../../features/catalogue/relation-visit';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { loadSubjectPage } from '../../features/pages/subject-page-load';
 import { validatePageRealm } from '../../features/pages/view-cursor';
-import { RelationEditorSession } from '../../features/catalogue/relation-editor-session';
+import {
+  RelationEditorHeader,
+  RelationEditorSession,
+  relationPartTarget,
+} from '../../features/catalogue/relation-editor-session';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from '../../subject/candidates';
 import { validRelationSlot, type RelationSlot } from '../../subject/relation-candidates';
-import { canonicalRedirect, subjectUrlForView, subjectViewHref } from '../../subject/subject-href';
+import { canonicalRedirect, subjectUrlForView } from '../../subject/subject-href';
 import { subjectVisitReturn, subjectRouteSearchLimit } from '../../features/pages/subject-visit-navigation';
 import {
   parseRelationPublicVisit,
   relationPublicFreshHref,
   relationPublicVisitUnsupported,
-  type RelationPublicVisit,
 } from '../../features/catalogue/relation-public-visit';
 
 const publicSearchLimit = 32_768;
@@ -186,22 +187,9 @@ function RelationEditRoute() {
   const newRelation =
     visit.kind === 'legacy' && !search.target && !search.key && !search.sameAs && !creditHandoff && !relatedWorkHandoff;
   const addArtist = newRelation && search.property === 'schema:contributor';
-  const part = search.property;
-  const addPart =
-    newRelation &&
-    part &&
-    (partAction(part, getLocale()) ||
-      (frame.type === 'schema:Chapter' && (part === 'schema:keywords' || part === 'schema:character'))) &&
-    page.catalogue?.state === 'released' &&
-    page.catalogue.definitions?.types[frame.type]?.properties.includes(part)
-      ? part
-      : undefined;
+  const addPart = newRelation ? relationPartTarget(frame.type, page.catalogue, search.property, getLocale()) : undefined;
   const chapters = addPart === 'rezics:chapter' && search.chapters === 'edit';
   const observedUnsupported = visit.kind === 'origin' && !supported;
-  const freshReturn =
-    visit.kind === 'fresh' ? visit.returnHref : visit.kind === 'origin' ? visit.origin.returnHref : undefined;
-  const generalPublicReturn =
-    publicReturn && !new URL(publicReturn, 'https://rezics.invalid').searchParams.has('realm');
   const editorKey = [
     getLocale(),
     frame.id,
@@ -221,35 +209,15 @@ function RelationEditRoute() {
   ].join(':');
   return (
     <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 border-b py-1">
-        {publicReturn ? (
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <a
-              className="ui-control inline-flex items-center text-primary underline underline-offset-4"
-              href={publicReturn}
-            >
-              {generalPublicReturn ? m.relation_public_general_return() : m.relation_public_return()}
-            </a>
-            {visit.kind === 'fresh' ? <p>{m.relation_public_fresh_notice()}</p> : null}
-          </div>
-        ) : via ? (
-          <p>
-            <a className="ui-control inline-flex items-center text-primary underline underline-offset-4" href={via}>
-              {m.recording_reader_return()}
-            </a>
-          </p>
-        ) : null}
-        <RelationSubject
-          title={frame.title.text}
-          lang={frame.title.lang}
-          href={subjectViewHref(
-            { id: frame.id, label: frame.title.text },
-            getLocale(),
-            chapters ? 'contents' : 'overview',
-            data.realm ? new URLSearchParams({ realm: data.realm }).toString() : '',
-          )}
-        />
-      </div>
+      <RelationEditorHeader
+        frame={frame}
+        locale={getLocale()}
+        chapters={chapters}
+        realm={data.realm}
+        publicReturn={publicReturn}
+        fresh={visit.kind === 'fresh'}
+        via={via}
+      />
       {supported ? (
         <RelationEditorSession
           key={editorKey}
@@ -267,12 +235,12 @@ function RelationEditRoute() {
           {...(creditHandoff ? { creditHandoffToken: creditHandoff } : {})}
           {...(relatedWorkHandoff ? { relatedWorkHandoffToken: relatedWorkHandoff } : {})}
         />
-      ) : observedUnsupported && freshReturn ? (
+      ) : observedUnsupported && publicReturn ? (
         <div className="space-y-3">
           <p role="alert">{m.relation_public_unsupported()}</p>
           <a
             className="ui-control inline-flex items-center text-primary underline underline-offset-4"
-            href={relationPublicFreshHref(routePath, freshReturn)}
+            href={relationPublicFreshHref(routePath, publicReturn)}
           >
             {m.relation_public_fresh_global()}
           </a>

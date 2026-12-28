@@ -1,6 +1,9 @@
 import { ChapterAnnotations } from './chapter-annotations';
 import { partAction } from './catalogue-part-editor';
-import { RelationSignIn } from './relation-visit';
+import { RelationSignIn, RelationSubject } from './relation-visit';
+import { subjectViewHref } from '../../subject/subject-href';
+import type { SubjectFrameData } from '../pages/subject-frame-model';
+import type { SubjectPageData } from '../pages/page-model';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import type { RelationSlot, RelationTransport } from '../../subject/relation-candidates';
 import { editorRequest } from './editor-request';
@@ -156,5 +159,73 @@ function RelationEditorSessionLive({
       onSelected={() => router.invalidate()}
       transport={transport(id)}
     />
+  );
+}
+
+/** A proposed part must have an editor and a property on the holder's current release. */
+export function relationPartTarget(
+  type: string,
+  catalogue: SubjectPageData['catalogue'],
+  property: string | undefined,
+  locale: string,
+) {
+  return property &&
+    (partAction(property, locale) ||
+      (type === 'schema:Chapter' && (property === 'schema:keywords' || property === 'schema:character'))) &&
+    catalogue?.state === 'released' &&
+    catalogue.definitions?.types[type]?.properties.includes(property)
+    ? property
+    : undefined;
+}
+
+export function RelationEditorHeader({
+  frame,
+  locale,
+  chapters,
+  realm,
+  publicReturn,
+  fresh,
+  via,
+}: {
+  frame: Pick<SubjectFrameData, 'id' | 'title'>;
+  locale: string;
+  chapters: boolean;
+  realm: string | undefined;
+  publicReturn: string | undefined;
+  fresh: boolean;
+  via: string | undefined;
+}) {
+  const generalPublicReturn =
+    publicReturn && !new URL(publicReturn, 'https://rezics.invalid').searchParams.has('realm');
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 border-b py-1">
+      {publicReturn ? (
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <a
+            className="ui-control inline-flex items-center text-primary underline underline-offset-4"
+            href={publicReturn}
+          >
+            {generalPublicReturn ? m.relation_public_general_return() : m.relation_public_return()}
+          </a>
+          {fresh ? <p>{m.relation_public_fresh_notice()}</p> : null}
+        </div>
+      ) : via ? (
+        <p>
+          <a className="ui-control inline-flex items-center text-primary underline underline-offset-4" href={via}>
+            {m.recording_reader_return()}
+          </a>
+        </p>
+      ) : null}
+      <RelationSubject
+        title={frame.title.text}
+        lang={frame.title.lang}
+        href={subjectViewHref(
+          { id: frame.id, label: frame.title.text },
+          locale,
+          chapters ? 'contents' : 'overview',
+          realm ? new URLSearchParams({ realm }).toString() : '',
+        )}
+      />
+    </div>
   );
 }

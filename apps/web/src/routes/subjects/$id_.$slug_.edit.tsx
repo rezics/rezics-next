@@ -1,9 +1,12 @@
 import { replyReference, replySelector } from '../../threads/exact-revision-href';
 import { loadSourceUpdates } from '../../features/catalogue/source-updates-actions';
-import { galleryItemHref } from '../../features/catalogue/subject-gallery/return';
-import { CorrectionEntry } from '../../features/catalogue/correction-entry';
-import { CandidateReviewEntry } from '../../subject/candidate-review';
-import { SubjectEditHeading } from '../../features/catalogue/subject-edit-layout';
+import {
+  correctionGalleryReturn,
+  correctionHistoryHref,
+  CorrectionReadFailure,
+  CorrectionSignIn,
+  InvalidCorrection,
+} from '../../features/catalogue/correction-visit';
 import { editorRequest } from '../../features/catalogue/editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession, useCandidateWork } from '../../subject/candidate-lifetime';
@@ -13,7 +16,7 @@ import { useMemo, useSyncExternalStore, type ReactElement } from 'react';
 import { createFileRoute, Link, notFound, redirect, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
-import { StatementEditor, EditorFailure } from '../../features/catalogue/statement-editor-view';
+import { StatementEditor } from '../../features/catalogue/statement-editor-view';
 import {
   readCorrection,
   readPublicCorrection,
@@ -34,10 +37,6 @@ import { readSubjectContext, confirmSubjectContext } from '../../features/catalo
 import { candidateContext } from '../../subject/candidates';
 import { providerQueueReturnForReview } from '../../features/import-review/provider-queue';
 import { providerSessionSource } from '../../features/import-review/provider-visit';
-import {
-  subjectChangesReturnForCorrection,
-  subjectChangesReturnForReview,
-} from '../../features/catalogue/subject-changes-navigation';
 import { captureCandidateSession } from '../../subject/candidate-lifetime';
 import {
   factsGlobalVisitHref,
@@ -46,7 +45,6 @@ import {
   parseFactsPublicVisit,
 } from '../../features/catalogue/facts-public-visit';
 import { FactsPublicReturnLink, FactsPublicVisitNotice } from '../../features/catalogue/subject-facts-entry';
-import { Button } from '@rezics/ui/shadcn/button';
 import { subjectGraphVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { subjectHref } from '../../subject/subject-href';
 
@@ -203,8 +201,9 @@ function CorrectionRoute(): ReactElement {
   const { id, label, typeId, summary, visit } = Route.useLoaderData();
   const searchStr = useLocation({ select: (location) => location.searchStr });
   const { slug } = Route.useParams();
+  const search = Route.useSearch();
   const { reply, openingEstimate, property, statement, reviewProperty, candidate, context, returnTo, reviewInvalid } =
-    Route.useSearch();
+    search;
   const locale = getLocale();
   const visitIdentity =
     visit.kind === 'origin'
@@ -213,11 +212,10 @@ function CorrectionRoute(): ReactElement {
         ? JSON.stringify([visit.kind, visit.returnHref])
         : visit.kind;
   const unsupportedVisit = factsPublicVisitUnsupported(visit);
-  const generalSubjectHref = `${subjectHref({ id, label }, locale).href}#connections`;
+  const href = subjectHref({ id, label }, locale).href;
+  const generalSubjectHref = `${href}#connections`;
   const freshGlobalHref =
-    visit.kind === 'origin'
-      ? factsGlobalVisitHref(`${subjectHref({ id, label }, locale).href}/edit`, id, locale, visit.origin.returnHref)
-      : undefined;
+    visit.kind === 'origin' ? factsGlobalVisitHref(`${href}/edit`, id, locale, visit.origin.returnHref) : undefined;
   const visitKey = JSON.stringify([
     id,
     locale,
@@ -251,26 +249,11 @@ function CorrectionRoute(): ReactElement {
         })
       : undefined;
   const changesReturn =
-    returnTo === 'changes' && candidateLease && reviewProperty && candidate && context
-      ? subjectChangesReturnForReview(
-          { subject: id, property: reviewProperty, candidate, context },
-          candidateLease.reader,
-          locale,
-        )
+    returnTo === 'changes' && candidateLease
+      ? correctionHistoryHref(id, search, candidateLease.reader, locale)
       : undefined;
-  const correctionReturn =
-    returnTo === 'changes' && !reviewProperty && !statement && candidateLease
-      ? subjectChangesReturnForCorrection(
-          property
-            ? { kind: 'property', subject: id, property, context: candidateContext }
-            : { kind: 'subject', subject: id },
-          candidateLease.reader,
-          locale,
-        )
-      : undefined;
-  const returnHref = providerReturn ? '/imports/review' : (changesReturn?.href ?? correctionReturn?.href);
-  const returnUnavailable =
-    (returnTo === 'queue' && !providerReturn) || (returnTo === 'changes' && !changesReturn && !correctionReturn);
+  const returnHref = providerReturn ? '/imports/review' : changesReturn;
+  const returnUnavailable = (returnTo === 'queue' && !providerReturn) || (returnTo === 'changes' && !changesReturn);
   const publicVisitReturn =
     visit.kind === 'origin' || visit.kind === 'graph' ? (
       <p className="px-6 pt-4">
@@ -372,20 +355,9 @@ function CorrectionRoute(): ReactElement {
         <FactsPublicVisitNotice state="invalid" returnHref={generalSubjectHref} locale={locale} />
       </div>
     );
-  if (reviewInvalid)
-    return (
-      <article className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
-        <SubjectEditHeading
-          title={m.facts_title()}
-          identity={{ id, typeId, summary, href: subjectHref({ id, label }, locale).href, label }}
-        />
-        <p role="alert">{m.facts_public_invalid()}</p>
-      </article>
-    );
-  const galleryReturn =
-    statement && property === 'rezics:galleryImage'
-      ? galleryItemHref(`${subjectHref({ id, label }, locale).href}/gallery`, statement)
-      : undefined;
+  const identity = { id, typeId, summary, href, label };
+  if (reviewInvalid) return <InvalidCorrection identity={identity} />;
+  const galleryReturn = correctionGalleryReturn(identity, property, statement);
   const sourceReturn =
     statement && returnTo === 'sources' ? (
       <a
@@ -398,7 +370,6 @@ function CorrectionRoute(): ReactElement {
   const title = reviewProperty ? m.candidate_review() : statement ? m.correction_title() : m.facts_title();
   let guestReturnTo: string | undefined;
   if (guest || state === 'unavailable') {
-    const href = subjectHref({ id, label }, locale).href;
     // Keep only admitted operands on the sign-in round trip.
     const resumeQuery = new URLSearchParams();
     if (reply) resumeQuery.set('reply', replySelector(reply));
@@ -417,14 +388,14 @@ function CorrectionRoute(): ReactElement {
         <article className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
           {publicVisitReturn}
           {sourceReturn}
-          <SubjectEditHeading title={title} identity={{ id, typeId, summary, href: galleryReturn ?? href, label }}>
-            {state === 'unavailable' && <p role="alert">{m.correction_unavailable()}</p>}
-          </SubjectEditHeading>
-          {reviewProperty ? (
-            <CandidateReviewEntry locale={locale} signInTo={guestReturnTo} />
-          ) : (
-            <CorrectionEntry returnTo={guestReturnTo} label={title} />
-          )}
+          <CorrectionSignIn
+            title={title}
+            identity={galleryReturn ?? identity}
+            locale={locale}
+            unavailable={state === 'unavailable'}
+            review={!!reviewProperty}
+            signInTo={guestReturnTo}
+          />
         </article>
       );
     }
@@ -434,7 +405,7 @@ function CorrectionRoute(): ReactElement {
     if (visit.kind !== 'legacy' || returnTo || reply) return guestReturnTo!;
     const fields = new URLSearchParams({ property: field });
     if (source) fields.set('statement', source);
-    return `${subjectHref({ id, label }, locale).href}/edit?${fields}`;
+    return `${href}/edit?${fields}`;
   }
   if (query.isError)
     return (
@@ -442,24 +413,14 @@ function CorrectionRoute(): ReactElement {
         {publicVisitReturn}
         {sourceReturn}
         {correctionReturnLink}
-        <SubjectEditHeading
+        <CorrectionReadFailure
           title={title}
-          identity={{ id, typeId, summary, href: galleryReturn ?? subjectHref({ id, label }, locale).href, label }}
+          identity={galleryReturn ?? identity}
+          locale={locale}
+          reviewHref={reviewProperty ? returnHref : undefined}
+          queue={returnTo === 'queue'}
+          onRetry={() => (guest || candidateWork.live()) && void query.refetch()}
         />
-        {reviewProperty && returnHref && (
-          <Link className="inline-flex ui-control items-center underline" to={returnHref as never}>
-            {returnTo === 'queue' ? m.prq_return_to_queue() : m.changes_return_to_changes()}
-          </Link>
-        )}
-        <EditorFailure reason="unavailable" locale={locale} />
-        <Button
-          className="ui-control"
-          type="button"
-          variant="outline"
-          onClick={() => (guest || candidateWork.live()) && void query.refetch()}
-        >
-          {m.subject_view_retry()}
-        </Button>
       </div>
     );
   if (!query.data)
@@ -550,7 +511,7 @@ function CorrectionRoute(): ReactElement {
       <OpeningCountReview
         key={visitKey}
         selection={openingEstimate}
-        subjectUrl={subjectHref({ id, label }, locale).href}
+        subjectUrl={href}
         id={id}
         type={typeId}
         property={property}
@@ -568,7 +529,7 @@ function CorrectionRoute(): ReactElement {
       {correctionReturnLink}
       {sourceReturn}
       <StatementEditor
-        galleryReturn={galleryReturn ? { id, typeId, summary, href: galleryReturn, label } : undefined}
+        galleryReturn={galleryReturn}
         sourceReturn={
           sourceReturn && (
             <Link

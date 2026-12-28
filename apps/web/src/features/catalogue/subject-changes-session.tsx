@@ -12,7 +12,9 @@ import { normalizeSessionObservation } from '../../session/browser-state';
 import { loadSubjectChange, loadSubjectChanges } from './subject-changes-actions';
 import { SubjectChanges, SubjectChangesPage } from './subject-changes-page';
 import type { RelationHistorySelection } from '../pages/subject-history';
-import { takeSubjectChangesReturn, type SubjectChangesReturn } from './subject-changes-navigation';
+import { subjectRevisionNumber, takeSubjectChangesReturn, type SubjectChangesReturn } from './subject-changes-navigation';
+import { Link } from '@tanstack/react-router';
+import { m } from '../../paraglide/messages.js';
 
 // useSession deliberately reports unknown for query errors. History also observes the
 // installed query's transport state so those errors offer the same explicit recovery.
@@ -135,3 +137,50 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
     />
   );
 });
+
+export function SubjectChangesVisit({
+  id,
+  locale,
+  via,
+  revision: requested,
+}: {
+  id: string;
+  locale: string;
+  via: string | undefined;
+  revision: string | undefined;
+}) {
+  const revision = subjectRevisionNumber(requested);
+  const currentHref = `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(id)}`;
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-3">
+      {via && (
+        <Link
+          className="inline-flex ui-control items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          to={via as never}
+          state={(previous) => ({ ...previous, historyOrigin: id })}
+        >
+          {m.relation_public_return()}
+        </Link>
+      )}
+      {requested !== undefined && revision === undefined ? (
+        <>
+          <SubjectChangesPage state={{ failure: { kind: 'invalid' } }} locale={locale} currentHref={currentHref} />
+          <a
+            className="inline-flex ui-control items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            href="./changes"
+          >
+            {m.changes_return_to_changes()}
+          </a>
+        </>
+      ) : (
+        <SubjectChangesSession
+          key={JSON.stringify([id, locale, via, revision])}
+          id={id}
+          locale={locale}
+          currentHref={currentHref}
+          {...(revision !== undefined ? { revision } : {})}
+        />
+      )}
+    </div>
+  );
+}
