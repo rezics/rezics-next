@@ -80,3 +80,40 @@ Each page holds up to 200 jobs in topic and article order. The command reports t
 and the next page on standard error. Use `--page 2` with a fresh output name when needed.
 Regenerate from the same revision for a repeatable order. Moving a row or editing a local
 copy never changes an assessment in the handbook.
+
+## Find cases worth revisiting
+
+Use one of these filters from the repository root. Redirect the result to a **new**
+file. The row numbers of a filtered list have no relationship to the original numbers.
+
+```sh
+mkdir -p .temp
+bun examples/opportunities/catalogue.ts --owner docs/catalogue/recipes.md > .temp/kitchen.research-table.json
+bun examples/opportunities/catalogue.ts --domain fandomshelf.com > .temp/alternatives.research-table.json
+bun examples/opportunities/catalogue.ts --since HEAD~1 > .temp/revisit.research-table.json
+bun examples/opportunities/catalogue.ts --visits > .temp/visits.research-table.json
+```
+
+- **A feature changes.** Use a repository path, optionally with a quoted `#section`.
+  A file path matches any section in that file. Without `--visits`, only explicit
+  links within a job count. A link to a guide cannot detect edits in the code it describes.
+- **A public offer changes.** A domain matches any inline web citation, including
+  subdomains and later citations. The table still identifies the first source.
+  Check the linked pages yourself. The command makes no web requests.
+- **A new revision arrives.** Replace `HEAD~1` with the local commit you last reviewed.
+  The command compares the linked files against your working tree, including tracked
+  changes. Stage new files before using their changes as a signal.
+  Standard error lists the changed paths or matching URLs on the selected page.
+- **Explore outside this list.** Use `--visits` for the [product studies](../../docs/research/README.md).
+  Each row links a question to its current contract. Here `--since` and `--owner` look at
+  the study file and that contract. Domain searches cover the study's own citations.
+  Try **No shared path** first, then **File only**. A case citing the study directly
+  takes precedence over a shared contract section, then a shared file. Only the closest
+  matches count. Open the finding for the paths. **Check evidence** finds studies with
+  no inline web citation.
+
+Filters combine. Use the same options with `--page 2` when prompted. An empty first
+page means no matches. A shared file is a review lead. A study can cover a single
+control, repeat a job in another client or describe a proposal. Check the current
+owner and [look for independent evidence](../../docs/opportunities.md#discovery)
+before adding a job. Keep unsupported requests and release limits visible.

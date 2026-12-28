@@ -218,6 +218,11 @@ Revisit this catalogue when an owner changes an entry, a workaround recurs, a co
 changes an offer or someone returns with a failed attempt. Keep one case for one decision.
 The same job on another site often adds evidence to the first case.
 
+[Find cases worth revisiting](../examples/opportunities/README.md#find-cases-worth-revisiting)
+by changed file, cited domain or owner. Open the separate **product visits** table to see
+which existing studies share a section, a file or no link with these cases. A missing link
+is a reason to investigate. Count a distinct job only when the person's decision differs.
+
 1. **Search for the work.** Pick a person, an object and the mistake on the second visit.
    Look for a real spreadsheet, a step in an organizer's guide, an unresolved issue, a
    paid service and a free alternative. Vary the language and community. For reading clubs

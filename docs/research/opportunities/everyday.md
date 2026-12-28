@@ -15,6 +15,8 @@ For recipes and other non-book records start with a known, readable entry.
 **Direct.** [A Japanese cook records original and adapted quantities side by side](https://note.com/famous_hawk336/n/n9eae28dae321).
 To choose a version to repeat, open a Global Recipe and choose
 [Cooking checklist → Compare versions](../../catalogue/recipes.md#compare-family-versions).
+If the preview is partial, [check the ingredient list](../../catalogue/recipes.md#check-for-more-ingredients)
+before editing. Applying more ingredients clears family edits and cooking checks.
 Name both versions, adjust a quantity in its original unit and scale both to the same
 servings. Save JSON before leaving. Reopen it before the next dinner and double the
 serving count for both. Can another cook still explain the difference?
@@ -25,6 +27,10 @@ serves that task better.
 
 **Direct.** A [meal planner asks for a combined list](https://www.reddit.com/r/MealPlanYourMacros/comments/1pxj68y/apps_that_build_a_grocery_list_automatically_from/).
 [Paprika](https://www.paprikaapp.com/help/v3/windows/) combines meal tools and ingredient scaling.
+Try a sauce listed after the first twelve ingredients. Use
+[Check ingredient list](../../catalogue/recipes.md#check-for-more-ingredients)
+and keep reading past an empty page if offered. Apply the intended ingredients.
+If a partial warning remains, check the original before going to the store.
 Choose servings, [add selected ingredients](../../catalogue/recipes.md#shop-for-several-dishes),
 save JSON and reopen it at the next recipe. [Check the total](../../catalogue/recipes.md#review-a-shopping-total)
 against each use. Try two amounts in grams and one in cups for the same ingredient.
@@ -42,13 +48,18 @@ same order. Split combined totals in each file first. Choose individual check ch
 and apply them before changing the ingredients.
 If the pantry item ran out, [add the missing ingredient](../../catalogue/recipes.md#add-omitted-ingredients)
 and save again. Have the second shopper name the dish behind every changed purchase.
+Compare files only at matching levels of completeness. Test [a last-minute omission](../product-visits/addomitted.md)
+without losing the items already bought.
 Stop if they need live updates at the store. A saved file cannot prevent concurrent purchases.
 
 ### Continue a method after an interruption
 
 **Direct.** [Paprika's mobile guide](https://www.paprikaapp.com/help/v3/ios/) is a useful
 comparison for following a recipe in the kitchen. In [Follow the method](../../catalogue/recipes.md#follow-the-method)
-save the step, ingredients used and servings. Reopen the same dish. Change a quantity and
+save the step, ingredients used and servings. Reopen the same dish with the same
+ingredient selection. [A cook asks for quantities inside steps](https://www.reddit.com/r/Cooking/comments/bw3v1c).
+The guide keeps amounts for the whole dish. If two steps use half each, follow the
+author's instructions. Change a quantity and
 inspect which checks survive. Test an edited source before the next attempt.
 A saved position cannot establish what happened in the kitchen. A cook who needs only
 a timer has little reason to switch.

@@ -110,8 +110,9 @@ changes and skip the shared review if everyone installs independently.
 **Combine.** [MusicBrainz editors](https://community.metabrainz.org/t/heres-a-list-of-bands-in-wikidata-that-are-missing-musicbrainz-links/386797)
 split up a list of bands lacking identifiers. A local music archive might fund
 review of ambiguous matches. Give the agent known, readable Subject IDs and
-[inspect their relationships](../../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#resolve-a-name).
-Page through statements at one revision. Restart if it changes.
+[inspect their relationships](../../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#check-all-credits-or-another-relationship).
+Start the relationship at the beginning even after reading the preview. Continue past
+empty pages. Recheck a delayed index and restart if the revision changes.
 Compare with the external list by hand. With permission,
 [propose a supported identifier](../../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#propose-a-cited-fact)
 and cite its source.

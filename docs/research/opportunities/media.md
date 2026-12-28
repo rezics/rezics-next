@@ -43,7 +43,9 @@ Stop if either edge is missing. A partial graph cannot establish the whole franc
 dub edits and multiple regional casts. [A Japanese recasting announcement](https://www.animatetimes.com/news/details.php?id=1630911536)
 even singles out the outgoing actor’s last episode. In [cast by character](../../catalogue/credits.md#work-cast-comparison),
 inspect the exact performance, then [check the actor’s credit](../../catalogue/credits.md#person-cast-credits)
-for language and part. A localization editor might pay for checks each episode.
+for language and part. Use the [Credits directory](../../catalogue/credits.md#credits-directory)
+to check another role when a preview omits a performer.
+A localization editor might pay for checks each episode.
 Give them two actors and one unlabeled performance. Reject a result that infers
 the dub from the work language or treats the current page as the whole cast.
 

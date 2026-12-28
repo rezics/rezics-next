@@ -263,8 +263,9 @@ match the copy identifier. Can a collector move the paperback without moving the
 translations of the same passage. A tutor can [pair passages](../../../apps/web/src/library/continue/parallel-reading.md#keep-an-observation)
 and prepare a [reading report](../../library/passage-notebook.md#reading-report) for private review.
 Try a translator who compresses two paragraphs into one. Reopen both comparisons
-before the next lesson. A shared page number is insufficient. The browser holds the
-pairs and the reader still needs access to both texts.
+before the next lesson. A shared page number is insufficient. Account pairs
+[sync by default](../product-visits/syncstudy.md). Wait for **Synced** before switching
+devices. The saved references still require access to both texts.
 
 ### Explain missing books in a yearly recap
 
