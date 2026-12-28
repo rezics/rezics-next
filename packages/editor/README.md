@@ -83,6 +83,42 @@ document or editing visit changed. It keeps untouched node views editable. A roo
 also call `duplicate(payload, fallback)` with fresh domain identities to insert a copy directly below
 the original and recover its new block ID. Each successful change is one ordinary undo step.
 
+## Insert several Markdown blocks
+
+In a Writing or Knowledge editor with the Blocks profile, place the caret in an empty paragraph at
+the top level. Choose **More tools → Insert Markdown**, or open **Commands** with Ctrl/Cmd+Shift+K
+and search for Markdown. Paste the source and choose **Preview blocks**. **Edit source** returns to the
+same text. **Insert Markdown** places the reviewed blocks immediately before the empty paragraph and
+returns the caret there. One Undo removes the insertion. Escape cancels without changing the draft.
+
+Try **Insert Markdown into a report** in `Editor/Writing/Block Markdown`. Use the blank line between
+the survey notes and tomorrow's plan. Check both task states and the code in the preview.
+
+````md
+## Return crossing
+
+- [x] Record the tide
+- [ ] Check the **western** buoy
+
+```js
+const route = 'west';
+```
+````
+
+Use one line per paragraph or item, with blank lines between paragraphs. The supported forms include
+hash headings, plain paragraphs, flat bullet lists and checklists, and complete code fences. Text can
+include bold, italic and inline code. The existing [task parser](../document/README.md)
+decides which bullet markers become editable checkboxes. Literal notation must survive conversion.
+Links, images, nested lists, partial fences and source that loses a line are refused. For a
+literal example, put the source inside a complete code fence. Ordinary paste keeps its existing behavior.
+
+Review accepts up to 256 lines and 16,384 Unicode code points at a time. The whole result still has
+to fit the host's document limits. The [insertion command](src/components/editor-markdown-insertion.ts)
+uses the exact snapshot shown in the preview, with fresh block IDs. It rechecks the live document and
+selection before dispatch. A changed destination or a refused insertion leaves the source selected to
+copy while the dialog remains mounted. Closing or leaving the editor discards the source. Saving and
+publishing remain with the host. [Why a separate review step](../../docs/research/product-visits/pasteblocks.md)
+
 ## Edit one block as Markdown
 
 Writing and Knowledge expose **More tools** → **Edit block Markdown** for a single selected top-level paragraph,
