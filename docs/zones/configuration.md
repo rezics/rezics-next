@@ -269,16 +269,26 @@ If edits need a smaller audience, ask a publisher to change it first and refresh
 Unsaved edits disable saved preview and widening visibility. Save for the current audience
 before explicitly widening it. Preserve local edits on failure and read the current head
 before retry. If a visibility change cannot be confirmed, wait for a successful read before
-offering writes. A changed head or 412 requires an explicit choice
-between reloading and reapplying. Reapply keeps the draft against the new revision and
-retains the narrower audience if the new version is more widely visible. Saving requires
-a separate action with a fresh key. Ask before discarding changes on departure.
-Closing or reloading uses the browser's unsaved-changes prompt.
+offering writes. Keep independent local changes on a same-revision refresh. A changed head
+or 412 requires an explicit decision. Ask before discarding changes on departure and preserve
+focus on cancellation. Closing or reloading uses the browser's unsaved-changes prompt.
+A changed reader or session must start a fresh authorized visit.
 
-Keep independent local changes on a same-revision refresh. Reapplying the whole document
-against a newer head can remove pages created elsewhere. Show that difference before the
-owner chooses. Preserve focus on cancelled departures. A changed reader or session must start
-a fresh authorized visit.
+For text edits to an existing simple guide, [review changed pages](../research/product-visits/guideconflict.md)
+against the revision this draft started from. Compare that original with the working copy and
+the newer authorized read. Identify each page by stable ID. Keep each independent change once.
+If two edits match, use the saved result. If they differ on the same page, inspect both and
+choose a whole page including all translations. Copy wanted text from the other version first.
+**Use reviewed pages** prepares a draft against the displayed revision. It clears preview and
+guest checks. Check the result in the editor before saving. A further concurrent save requires
+another decision against the new base.
+
+The [planner](../../apps/web/src/features/zones/editor/guide-conflict.ts) requires unchanged
+ordered IDs, paths, aliases, navigation, block structure, continuations and shared settings.
+For a structural change, copy needed text, reload and edit the current guide. Reload discards
+the draft. Reapplying the whole draft can remove pages created elsewhere. Show that difference
+before the owner chooses. Both draft recovery paths retain a narrower audience when the new
+version is more widely visible. Save separately with a fresh key.
 
 ### Preview what a reader sees
 
