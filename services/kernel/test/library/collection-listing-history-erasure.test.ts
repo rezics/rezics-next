@@ -45,7 +45,8 @@ test('scrubs only exact curator links from parentless listing history and replay
   };
 
   try {
-    expect(OWNED_PHASES.at(-1)).toBe('collection_listing_history');
+    const phase = OWNED_PHASES.indexOf('collection_listing_history');
+    expect(phase).toBe(54); // Stored numeric checkpoints survive later appended phases.
     await client.query('BEGIN');
     await deletePublicCollection(prior, owner);
     await deletePublicCollection(later, owner);
@@ -106,7 +107,7 @@ test('scrubs only exact curator links from parentless listing history and replay
         parent: null,
         after: null,
         ordinal: 0,
-        segment: OWNED_PHASES.length - 1,
+        segment: phase,
       }),
     ).rejects.toThrow();
   } finally {
