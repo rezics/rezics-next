@@ -35,7 +35,12 @@ type Context = { canvasElement: HTMLElement };
 
 export function prepareBookVisit(state: BookScenario, member: boolean) {
   const release = prepareBookShowcase(state);
-  if (state === 'edition-find' || state === 'edition-reading' || state === 'edition-coverage') {
+  if (
+    state === 'edition-isbn' ||
+    state === 'edition-find' ||
+    state === 'edition-reading' ||
+    state === 'edition-coverage'
+  ) {
     const closeEditions = prepareAtlasEditions(state === 'edition-coverage');
     const dispose = prepareFirstChapterSave(...atlasEditions.map(({ id }) => id));
     return () => {
