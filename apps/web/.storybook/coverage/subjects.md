@@ -24,9 +24,15 @@ A pattern demonstrates only its own controls.
 
 | Decision | Viewer | Story |
 | --- | --- | --- |
-| Rate how distinct the two narrators sound on a 0–4 scale alongside the overall book rating. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#NarrationRating |
-| Find the cited writing style score on a five-point scale when the overall question has the same label. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#CitedWritingStyle |
+| Find a reading group’s question beside the personal rating on the cover. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#NarrationRating |
+| Rate how distinct the narrators sound on a 0–4 scale. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#AnswerNarration |
+| Compare the saved 3/4 with the unchanged overall 8.5/10. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#SavedNarration |
+| Choose the writing style question when the overall question has the same label. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#ReviewQuestions |
+| Distinguish the current question’s scale from a cited value whose original scale is unknown. | member | apps/web/src/stories/book/works/ratings-and-reviews.stories.tsx#CitedWritingStyle |
 | Check what “Time loop” means without leaving a tag assessment in progress. | signed in | apps/web/src/stories/subjects/work-profiles/work-tag-reading.stories.tsx#AssessTags |
+| Reconsider an earlier vote and its independent flag for a particular meaning of “Time loop”. | signed in | apps/web/src/stories/subjects/work-profiles/work-tag-reading.stories.tsx#TimeLoopVote |
+| Use the source attached to Navigator when drafting a new keyword. | member | apps/web/src/stories/catalogue/characters/character-classification-family.stories.tsx#NavigatorDraft |
+| Check which public keywords remain after proposing Cartographer. | member | apps/web/src/stories/catalogue/characters/character-classification-family.stories.tsx#CompareKeywords |
 
 ## Subject Sources visit
 

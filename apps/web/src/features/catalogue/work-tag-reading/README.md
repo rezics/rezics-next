@@ -14,9 +14,9 @@ In full classification, plain tags can share a line. A collision, spoiler marker
 keeps the tag and its evidence in a separate row. The browse link describes that row's warning and
 weight. Citations and inspection links name the same tag and any distinguishing reference.
 Where the Subject slot can bind the disclosed association, a reader can inspect a repeated statement by
-its reference or open a namesake's definition and schemes before browsing. The latter uses the
-[Concept reader](../source-concept-explorer/meaning.tsx) on demand and returns focus to that tag.
-The overview stays compact and the selected ballot retains its own inspection controls.
+its reference or compare namesakes with **Show meaning**. Keep both definitions visible while switching
+between reading and voting. The [Concept reader](../source-concept-explorer/index.ts) supplies each
+definition and its disclosed schemes on request. The overview stays compact.
 
 - Touches: released work facet statements and their supplied related Concepts;
   reading the list requires no extra requests. Assessment reads start on explicit selection.
@@ -43,7 +43,7 @@ classification associations and their validated source evidence.
 
 ## Realm labels on Books
 
-On a Book, open **Categories** and choose **Realm labels**. The separate **Assess tags**
+On a Book, open **Categories** and choose **Realm labels**. The separate **Vote on tags**
 action records a reader’s view of an existing statement. Realm labels use the club’s
 [own decision](../../../../../../services/kernel/src/community/docs/book-labels.md), even with no
 catalogue tags or ballots. The control requires a signed-in session with the `realm.book_labels`

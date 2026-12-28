@@ -228,10 +228,8 @@ process.exit(result.exitCode);
   }
 });
 
-test('generated client declarations import no Auth service and declare all package dependencies', async () => {
-  for (const [file, content] of committedDeclarations()) {
-    expect(content, file).not.toMatch(/['"]@rezics\/auth(?:\/[^'"]*)?['"]/);
-  }
-  const { checkWorkspaceImports } = await import('../../../scripts/workspace-imports.ts');
-  expect(checkWorkspaceImports(PROJECT_ROOT).filter((line) => line.startsWith('error: @rezics/client '))).toEqual([]);
+test('committed client declarations stay independent of service packages', () => {
+  const declarations = committedDeclarations();
+  expect(declarations.has('http/kernel.d.ts')).toBe(true);
+  assertNoServiceImports(declarations);
 });

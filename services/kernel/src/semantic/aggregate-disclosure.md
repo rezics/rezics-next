@@ -30,16 +30,15 @@ traffic, timing or every boolean continuation is independent of hidden data. In 
 
 ## Current surfaces and additive schema changes
 
-Use the current names. In `http/subjects.ts` change the code-first declarations, then regenerate OpenAPI and Eden.
-Do not hand-edit generated declarations or silently rename `relationCounts` to another field.
+[Subject routes](http/subjects.ts) own the HTTP declarations. Use their field names in the
+generated client and consumers. Preserve existing cursor, rank and disclosure semantics.
 
-| Surface                                                    | Current public declaration / producer                                                                                                                 | Required representation                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/subjects/:id/links?property=…`                    | Optional `count:{value,exact}` derived from a complete disclosed page | Keep optional `count`; omit absent complete current proof, including typed samples. Cross-property pages already omit it.                                                                                                                                                                                                                                     |
-| `GET /v1/subjects/:id/relations?property=…`                | Optional `count:{value,exact}` derived from a complete disclosed page                              | Make `count?:{value:number;exact:boolean}` and `t.Optional(t.Object({value:t.Integer({minimum:0}),exact:t.Boolean()}))`. Existing proved values keep their shape.                                                                                                                                                                                             |
-| Subject read/create/edit response `subject.relationCounts` | Required `Record<string,number>` in `Item`, `resolveItem`, `SubjectSchema`; read previews use 13 candidates and emit 12                               | Keep required map with individual property keys optional: omit unproved keys, retain proved integer entries. Keep the sparse `Record<string,number>` and `t.Record(t.String(),t.Integer({minimum:0}))`; `noUncheckedIndexedAccess` already makes indexed lookups optional. Never serialize undefined values. Command replies need the same disclosure policy. |
-| `GET /v1/subjects/:id/graph`                               | `SubjectGraph.truncated[]` requires numeric `count`; `read-graph-expansions.sql` reads internal inbound/outbound counters before traversal            | Make each `count?:number`, `t.Optional(t.Integer({minimum:0}))`; keep node/property/direction/cursor and existing traversal limits. Derive continuations from bounded candidate progress; do not require a public total to issue a cursor.                                                                                                                    |
-| Subject summaries and related items                        | `SubjectSummary` contains ID/type/types/label/creativeWork/cover, no count                                                                            | No new aggregate field. Current summary authorization still applies; its success alone does not prove an entire relation set.                                                                                                                                                                                                                                 |
+| Surface | Count contract |
+| --- | --- |
+| `GET /v1/subjects/:id/links?property=…` and `GET /v1/subjects/:id/relations?property=…` | Optional `count: {value, exact}`. Omit it without complete current proof, including for typed samples. Cross-property pages omit it. |
+| Subject read, create or edit | Keep `subject.relationCounts` as a required sparse map of property IDs to nonnegative integers. Omit unproved keys. Never serialize undefined values. |
+| `GET /v1/subjects/:id/graph` | Each `truncated` entry keeps its node, property, direction and cursor. Its nonnegative integer `count` is optional. Continue from candidate progress. |
+| Subject summaries and related items | Leave totals out. Summary authorization cannot prove the entire relation set. |
 
 Global storage uses `inbound_link_count` and `outbound_link_count`, indexed by route, subject, property
 and filter. A community page derives its count from bounded current disclosure. Search source partition
@@ -48,18 +47,16 @@ carry no aggregate disclosure proof.
 
 ## Native counterexample
 
-The existing deletion audit creates a visible Person target and a foreign Book with `schema:author` pointing to
-it, drains the link projection, and receives exact 1. It then executes the real subject takedown command and
-runs no projection/relay. The source summary disappears and the next successful inverse response contains
-`links:[]`, `count:{value:1,exact:true}`, `freshness:{consistency:"eventual",target_seconds:10,caught_up:true}`,
-`next:null`. This defect exists without any individual DELETE route.
+The original audit used a visible Person and a foreign Book whose `schema:author` pointed
+to that Person. After projection the inverse count was one. Taking down the Book without
+advancing the relay removed its summary and link, yet the stored Global counter plus
+Context delta still returned one. Even `caught_up:true` and `next:null` failed to expose
+the mismatch.
 
-The former counter read used only the target's stored Global counter plus Context delta; it has no source
-visibility, Access, retraction or fence proof. Keeping that stored 1 is correct skeleton retention; publishing it
-as the viewer's live exact total is not. The old audit assertion that demands `{value:0,exact:true}` after this
-revocation needs later authorized reconciliation to absence of `count`. Its initial exact-1 assertion can remain
-only when bounded current complete-set proof is supplied. The audit contract, README and two audit test files
-are being reconciled separately and are not edited here.
+The [native cases](../../test/semantic/aggregate-disclosure.test.ts) separate the two observations.
+A paused consumer can leave the internal counter at one. The public response must omit the
+unproved total, even when it returns no links. A small exhausted set can still supply its
+exact count when all current checks succeed.
 
 ## Budget and evidence
 
@@ -103,43 +100,27 @@ aggregate growth bounds against a large fixed authorization baseline does not es
    truncation, preserving continuations independently. This depends on step 1; schema optionality alone is not
    implementation. Remove type count sampling from the public proof path unless its entire work fits the same
    page budget. Internal counters and projection semantics stay intact.
-3. Coordinate `http/subjects.ts`, `item.ts`, `links.ts`, `graph.ts`, callers and generated contracts; regenerate
-   with `bun run --cwd services/kernel derived`, using `scripts/openapi.ts` and `scripts/client.ts`. This depends
-   on the final optional fields in step 2. The generated tree `packages/client/src/kernel/**/*.d.ts` includes
-   imported route declarations transitively, not just `semantic/http/subjects.d.ts`; OpenAPI lives in
-   `contracts/openapi.json`. Never rename schema fields without the typed client and consuming pages.
-4. Run native acceptance and existing caller tests, root typecheck (`bun scripts/typecheck.ts`) and generated
-   drift checks. The tests delivered here are intentionally red on current production behavior.
+3. Coordinate [Subject routes](http/subjects.ts), `item.ts`, `links.ts`, `graph.ts` and consumers.
+   Once the optional fields in step 2 agree, follow [client generation](../../docs/client.md#generate-from-the-repository-root).
+   Update the [mounted operations](../../../../packages/client/src/kernel/http/kernel.d.ts), supporting
+   declarations and [OpenAPI](../../../../contracts/openapi.json) together.
+4. [Choose verification](../../../../docs/development/verification.md#check-selection-and-failures)
+   for the affected native read, generated declarations and consuming page.
 
 ## Coordinated caller and test inventory
 
-Direct production declarations/callers: `semantic/item.ts` (`Item`, `resolveItem`), `subject.ts` (`createSubject`,
-`readSubject`), `links.ts` (`SubjectLinksPage`, `SubjectRelationsPage`, `listSubjectLinks`, `listSubjectRelations`),
-`graph.ts` (`SubjectGraph`, `listSubjectGraph`), `http/subjects.ts` (`SubjectSchema`, graph and list responses),
-`http/definitions.ts` and `http/contexts.ts` (transitively typed route chains), `http/summaries.ts` and
-`summaries.ts` (preserve the count-free shared projection). There are no other direct calls to the three list functions on this base. Recipe/composition consumers of HTTP
-list responses must propagate missing totals rather than synthesize zero.
+Follow [links and relations](links.ts), [graph traversal](graph.ts) and
+[Subject responses](http/subjects.ts) through the [generated client](../../../../packages/client/src/kernel/http/kernel.d.ts).
+Check [summary consumers](summaries.ts) independently. A missing total says nothing about
+whether a disclosed row can open.
 
-Web consumers needing coordinated review are `apps/web/src/features/pages/views.ts`, `overview.tsx`,
-`relations-view.tsx`, `subject-frame.tsx` and `data.tsx`; `countText`, tab counts and list recipes must handle
-absence without synthesizing a total from the returned rows. `holderItems` currently turns absent `count` into
-an exact page length, and `previewCount` does the same for tabs; both fallbacks must change. Review the generic
-page read descriptors in `packages/composition/src/registry.ts` and their execution through the web client.
-`apps/web/src/kernel/fake.ts` and its `fixtures.json` plus `recorded/subject-links.json`, `subject.json`,
-`subject-uncovered.json`, `subject-page.json`, `realm-subjects.json`, `agent-page.json` and
-`agent-page-reader.json` need matching optional-field fixtures; production acceptance must stay native. Client fixture coverage includes `packages/client/tests/client.test.ts`.
-Web acceptance includes `apps/web/tests/view-tabs-fit.test.ts` and page/list fixtures in
-`apps/web/tests/home-page.test.ts` and `apps/web/tests/search-results.test.ts`. Generated OpenAPI and all Eden declaration outputs must be regenerated together.
+In Web, [holder rows](../../../../apps/web/src/features/pages/overview-holder-items.ts) and
+[tab previews](../../../../apps/web/src/features/pages/views.ts) use
+[`countFromLinks`](../../../../apps/web/src/features/count.ts). Keep page length and continuation
+separate from a supplied total. [Count cases](../../../../apps/web/tests/count-native-value.test.ts)
+distinguish missing values from a supplied zero even when the same number of rows is visible.
 
-Existing native tests that assert list counts, relation maps, graph totals or their derived responses:
-`links.test.ts`, `inverse-pages.test.ts`, `relations-uncapped.test.ts`, `relation-page-summaries.test.ts`,
-`links-projection.test.ts`, `graph-read.test.ts`, `graph-context.test.ts`,
-`graph-summaries.test.ts`, `subject.test.ts`, `subjects-http.test.ts`, `subjects.test.ts`, `item.test.ts`,
-`subject-summaries.test.ts`, `context-relations.test.ts`, `custom-relation-types.test.ts`, `pen-names.test.ts`,
-`pen-name-editing.test.ts`, `recipe-structure.test.ts`, `growth-relations.test.ts`, `growth-inverse-pages.test.ts`,
-`growth-private-statements.test.ts`, `growth-key-reemit.test.ts`, `statement-visibility.test.ts`,
-`visibility.test.ts`, `merge-projection.test.ts`, `merges.test.ts`, `expansion.test.ts`,
-`agent-verification-reversal.test.ts`, `account-agent-erasure.test.ts`, `authored-documents.test.ts`,
-`bulk.test.ts`, `subject-pages.test.ts`, plus `specs/semantic-outcomes.test.ts` and its shared driver. Existing tests
-remain unchanged in this specification task; production work must reconcile only explicitly authorized
-expectations. The separate deletion-audit exact-zero assertion is the one known obsolete requirement.
+Use the [native disclosure cases](../../test/semantic/aggregate-disclosure.test.ts) for revocation,
+imported tuples, moderation, withheld targets and graph truncation. The
+[growth cases](../../test/semantic/growth-aggregate-disclosure.test.ts) exercise first and deep
+foreign-source pages. The fixtures alone establish no execution result.

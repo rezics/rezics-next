@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ContextType } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ContextType } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -44,7 +44,7 @@ export function WorkQuestionAnswer({
     !activeRealmQuestion(question, id, props.release ? 'release' : 'work')
   )
     return null;
-  const label = m.work_rating_answer({}, { locale: locale as never });
+  const label = (props.release ? m.work_rating_answer : m.work_rating_open)({}, { locale: locale as never });
   if (session.state === 'signed-out' && control.session === 'signed-out')
     return (
       <a
@@ -99,6 +99,7 @@ function AnswerDialog({
   const options = { locale: locale as never };
   const display = voteDisplayNumber(locale, question);
   const client = useQueryClient();
+  const savedId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const cancelClear = useRef<HTMLButtonElement>(null);
   const active = useRef<AbortController | null>(null);
@@ -248,8 +249,22 @@ function AnswerDialog({
         audienceLabel(answer.audience, options)
       : null;
   const attempted = original?.change;
+  const showSaved = !release && !!saved && !original && !conflict && operation !== 'write';
+  function actionLabel() {
+    if (operation === 'write') return m.subject_rating_control_saving({}, options);
+    if (original) return m.subject_rating_control_uncertain({}, options);
+    if (conflict) return m.rating_conflict_review({}, options);
+    if (showSaved) return m.work_rating_edit({}, options);
+    if (!release && !answer) return m.work_rating_open({}, options);
+    return saved ?? m.work_rating_answer({}, options);
+  }
   return (
-    <div className="min-w-0 space-y-2 pt-2" data-slot="work-question-answer">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 pt-2" data-slot="work-question-answer">
+      {showSaved && (
+        <p id={savedId} className="text-sm font-medium tabular-nums" role="status">
+          {saved}
+        </p>
+      )}
       <Button
         ref={trigger}
         type="button"
@@ -257,23 +272,20 @@ function AnswerDialog({
         className={triggerStyle}
         aria-expanded={open}
         aria-haspopup="dialog"
+        aria-describedby={showSaved ? savedId : undefined}
         onClick={() => {
           setOpen(true);
           if (!original && !pending && !conflict) void send(address);
         }}
       >
-        {operation === 'write'
-          ? m.subject_rating_control_saving({}, options)
-          : original
-            ? m.subject_rating_control_uncertain({}, options)
-            : (saved ?? m.work_rating_answer({}, options))}
+        {actionLabel()}
         <span className="sr-only">
           {' '}
           · {question.label} · {population}
         </span>
       </Button>
       {!open && notice && (
-        <p role="status" className="text-sm">
+        <p role="status" className="w-full text-sm">
           {notice}
         </p>
       )}
@@ -296,6 +308,9 @@ function AnswerDialog({
             )}
             {!conflict && question.meaning && question.meaning !== question.label && (
               <p className="text-sm text-muted-foreground">{question.meaning}</p>
+            )}
+            {!release && !attempted && !conflict && !confirm && (
+              <p className="text-sm">{m.work_rating_separate({}, options)}</p>
             )}
             {attempted && original ? (
               <RatingRecoveryView

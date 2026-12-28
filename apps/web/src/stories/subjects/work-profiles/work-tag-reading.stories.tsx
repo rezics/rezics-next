@@ -295,7 +295,8 @@ function AssessmentReading({
   const [transport] = useState(() => exampleTransport(pendingChange));
   return (
     <PatternStory visitor="Signed In">
-      <main className="mx-auto max-w-3xl p-4">
+      <main className="mx-auto max-w-3xl space-y-4 p-4">
+        <h1 className="text-2xl font-semibold">{args.subject.labels.en}</h1>
         <ClassificationReaderContext.Provider
           value={{
             session: 'signed-in',
@@ -366,18 +367,45 @@ export const InspectNamesake: Story = {
       name: (name) => name.startsWith(m.subject_classification_statement()) && name.endsWith('000206'),
     });
     await expect(inspect).toHaveAttribute('href', expect.stringContaining('statement=' + statement(6).id));
-    const opener = canvas.getByRole('button', { name: /Time loop.*000101$/ });
+    const meaningsForTags = canvas.getAllByRole('button', { name: m.subject_classification_meaning_show() });
+    await expect(meaningsForTags).toHaveLength(2);
+    const opener = meaningsForTags[1]!;
+    await expect(opener).toHaveAccessibleDescription(/Time loop.*000101$/);
+    await userEvent.click(meaningsForTags[0]!);
     await userEvent.click(opener);
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
-    await expect(await dialog.findByText(meanings[1][1], {}, { timeout: 4000 })).toBeVisible();
-    await expect(dialog.queryByText('Hidden endings')).toBeNull();
+    await expect(await canvas.findByText(meanings[1][1], {}, { timeout: 4000 })).toBeVisible();
+    await expect(canvas.getByText(meanings[0][0])).toBeVisible();
+    await expect(canvas.queryByText('Hidden endings')).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(opener).toHaveFocus());
+    await expect(opener).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByText(meanings[0][0])).toBeVisible();
   },
 };
 
 export const AssessTags: Story = {
   render: (args) => <AssessmentReading args={args} />,
+};
+
+export const TimeLoopVote: Story = {
+  ...AssessTags,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const show = await canvas.findByRole('button', {
+      name: m.subject_classification_meaning_show(),
+      description: /Time loop.*000101$/,
+    });
+    await userEvent.click(show);
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment() }));
+    await userEvent.click(canvas.getByRole('button', { name: /Time loop.*000101$/ }));
+    const ballot = within(await canvas.findByRole('region', { name: /Time loop.*000101$/ }));
+    await expect(await ballot.findByText(meanings[1][1], {}, { timeout: 4000 })).toBeVisible();
+    await expect(
+      await ballot.findByRole('radio', { name: m.subject_classification_assessment_oppose() }),
+    ).toBeChecked();
+    await expect(ballot.getByRole('checkbox')).toBeChecked();
+    await expect(canvasElement.querySelector('[data-assessment="draft"]')).toBeNull();
+  },
 };
 
 export const InterruptedPendingChange: Story = {
@@ -408,7 +436,13 @@ export const ChangeFlaggedVote: Story = {
     await expect(saved).toHaveTextContent(m.subject_classification_assessment_oppose());
     await expect(draft).toHaveTextContent(m.subject_classification_assessment_support());
     await expect(draft).toHaveTextContent(m.subject_classification_assessment_own_lie());
+    await expect(canvas.getByRole('checkbox')).toHaveAccessibleDescription(
+      m.subject_classification_assessment_flag_kept(),
+    );
     await userEvent.click(canvas.getByRole('checkbox'));
+    await expect(canvas.getByRole('checkbox')).toHaveAccessibleDescription(
+      m.subject_classification_assessment_flag_help(),
+    );
     await expect(draft).toHaveTextContent(m.subject_classification_assessment_no_flag());
     await expect(saved).toHaveTextContent(m.subject_classification_assessment_own_lie());
   },
@@ -418,27 +452,56 @@ export const CheckMeaningWhileEditing: Story = {
   ...AssessTags,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const page = within(canvasElement.ownerDocument.body);
+    const show = m.subject_classification_meaning_show();
+    await userEvent.click((await canvas.findAllByRole('button', { name: show }))[0]!);
+    await expect(await canvas.findByText(meanings[0][0])).toBeVisible();
     await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
     const choices = canvas.getAllByRole('button', { name: /Time loop/ });
     await userEvent.click(choices[0]!);
     const oppose = await canvas.findByRole('radio', { name: m.subject_classification_assessment_oppose() });
     await userEvent.click(oppose);
-    const opener = canvas.getByRole('button', { name: m.subject_classification_meaning() });
-    await userEvent.click(opener);
-    const dialog = within(await page.findByRole('dialog'));
-    await expect(await dialog.findByText(meanings[0][0])).toBeVisible();
-    await expect(dialog.getByText(meanings[0][1])).toBeVisible();
-    await expect(dialog.queryByText('Hidden endings')).toBeNull();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(opener).toHaveFocus());
+    const ballot = within(canvas.getByRole('region', { name: /Time loop.*000100$/ }));
+    await expect(ballot.getByText(meanings[0][0])).toBeVisible();
+    await expect(ballot.getByText(meanings[0][1])).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: show }));
+    await expect(await canvas.findByText(meanings[1][1], {}, { timeout: 4000 })).toBeVisible();
+    await expect(canvas.queryByText('Hidden endings')).toBeNull();
     await expect(oppose).toBeChecked();
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_discard() }));
     await userEvent.click(choices[1]!);
-    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_meaning() }));
-    const second = within(await page.findByRole('dialog'));
-    await expect(await second.findByText(meanings[1][1], {}, { timeout: 4000 })).toBeVisible();
+    const second = within(await canvas.findByRole('region', { name: /Time loop.*000101$/ }));
+    await expect(second.getByText(meanings[1][1])).toBeVisible();
     await expect(second.queryByText(meanings[0][0])).toBeNull();
+    await expect(canvas.getByText(meanings[0][0])).toBeVisible();
+  },
+};
+
+export const ReturnAfterWithdrawal: Story = {
+  ...AssessTags,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    const second = canvas.getByRole('button', { name: /Time loop.*000101$/ });
+    await userEvent.click(second);
+    const inventory = { name: m.own_classifications_title() };
+    const target = await canvas.findByRole('link', inventory);
+    await expect(target).toHaveAttribute('href', expect.stringContaining('selectedAssociationId=' + statement(1).id));
+    const withdraw = { name: m.subject_classification_assessment_withdraw() };
+    await userEvent.click(canvas.getByRole('button', withdraw));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(canvas.getByRole('button', withdraw)).toHaveFocus());
+    await expect(canvas.getByRole('checkbox')).toBeChecked();
+    await userEvent.click(canvas.getByRole('button', withdraw));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_confirm() }));
+    await expect(await canvas.findByText(m.subject_classification_assessment_withdrawn())).toBeVisible();
+    await expect(canvas.getByRole('link', inventory)).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/classification-assessments`,
+    );
+    await expect(canvas.queryByRole('radio', { checked: true })).toBeNull();
+    await expect(canvas.getByRole('checkbox')).not.toBeChecked();
+    await expect(second).toHaveAttribute('aria-expanded', 'true');
   },
 };
 

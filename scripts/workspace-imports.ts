@@ -22,10 +22,15 @@ type Tsconfig = {
   };
 };
 
-const sourceExtensions = new Set(['.ts', '.tsx', '.mts', '.cts']);
+const sourceExtensions = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']);
 const ignoredDirectories = new Set([
   'node_modules',
+  '.temp',
+  '.secrets',
   'dist',
+  'dist-extension',
+  'dist-provider',
+  'target',
   'build',
   'out',
   '.next',
@@ -43,10 +48,10 @@ const nodeBuiltins = new Set(
   builtinModules.flatMap((name) => [name, name.startsWith('node:') ? name.slice('node:'.length) : `node:${name}`]),
 );
 
-/** Return sorted dependency errors for every source file in each package workspace and root specs/. */
+/** Report undeclared imports against the manifest that owns each source tree. */
 export function checkWorkspaceImports(rootDirectory: string): string[] {
   const root = resolve(rootDirectory);
-  const errors: string[] = [];
+  const errors = new Set<string>();
   const rootManifest = readManifest(join(root, 'package.json'));
 
   for (const group of ['apps', 'services', 'packages']) {
@@ -62,13 +67,20 @@ export function checkWorkspaceImports(rootDirectory: string): string[] {
     }
   }
 
-  const specsDirectory = join(root, 'specs');
-  if (isDirectory(specsDirectory)) checkDirectory(root, specsDirectory, rootManifest, errors);
+  for (const directory of ['scripts', 'specs', 'tools']) {
+    const sourceDirectory = join(root, directory);
+    if (isDirectory(sourceDirectory)) checkDirectory(root, sourceDirectory, rootManifest, errors);
+  }
 
-  return errors.sort();
+  return [...errors].sort();
 }
 
-function checkDirectory(root: string, workspaceDirectory: string, manifest: PackageManifest, errors: string[]): void {
+function checkDirectory(
+  root: string,
+  workspaceDirectory: string,
+  manifest: PackageManifest,
+  errors: Set<string>,
+): void {
   const workspaceName = manifest.name ?? relative(root, workspaceDirectory).split(sep).join('/');
   const declared = new Set([
     ...Object.keys(manifest.dependencies ?? {}),
@@ -76,7 +88,7 @@ function checkDirectory(root: string, workspaceDirectory: string, manifest: Pack
     ...Object.keys(manifest.peerDependencies ?? {}),
     ...Object.keys(manifest.optionalDependencies ?? {}),
   ]);
-  const aliases = readPathAliases(root, workspaceDirectory);
+  const aliases = resolveTsconfig(root, join(workspaceDirectory, 'tsconfig.json')).paths;
 
   for (const file of sourceFiles(workspaceDirectory)) {
     const source = readFileSync(file, 'utf8');
@@ -87,7 +99,9 @@ function checkDirectory(root: string, workspaceDirectory: string, manifest: Pack
       if (!packageName || packageName === manifest.name || declared.has(packageName)) continue;
 
       const relativeFile = relative(root, file).split(sep).join('/');
-      errors.push(
+      // The load generator supplies k6 and its submodules to these scripts.
+      if (packageName === 'k6' && relativeFile.startsWith('scripts/performance/') && file.endsWith('.js')) continue;
+      errors.add(
         `error: ${workspaceName} ${relativeFile} imports ${packageName}, which its package.json does not declare`,
       );
     }
@@ -101,17 +115,13 @@ function sourceFiles(directory: string): string[] {
       const path = join(current, entry.name);
       if (entry.isDirectory()) {
         if (!ignoredDirectories.has(entry.name)) visit(path);
-      } else if (entry.isFile() && isSourceFile(entry.name)) {
+      } else if (entry.isFile() && sourceExtensions.has(extname(entry.name))) {
         files.push(path);
       }
     }
   };
   visit(directory);
   return files;
-}
-
-function isSourceFile(filename: string): boolean {
-  return filename.endsWith('.d.ts') || sourceExtensions.has(extname(filename));
 }
 
 export function collectModuleSpecifiers(file: string, source: string): string[] {
@@ -143,7 +153,18 @@ export function collectModuleSpecifiers(file: string, source: string): string[] 
       collect(node.expression);
     },
     CallExpression(node) {
-      if (node.callee.type === 'Identifier' && node.callee.name === 'require') collect(node.arguments[0]);
+      const { callee } = node;
+      if (callee.type === 'Identifier' && callee.name === 'require') collect(node.arguments[0]);
+      if (
+        callee.type === 'MemberExpression' &&
+        callee.object.type === 'MetaProperty' &&
+        callee.object.meta.name === 'import' &&
+        !callee.computed &&
+        callee.property.name === 'resolve' &&
+        node.arguments.length === 1
+      ) {
+        collect(node.arguments[0]);
+      }
     },
   }).visit(parsed.program);
   return specifiers;
@@ -172,6 +193,7 @@ function isExemptSpecifier(specifier: string, aliases: string[]): boolean {
 
 function packageNameOf(specifier: string): string | undefined {
   if (!specifier || specifier.startsWith('#')) return undefined;
+  if (specifier.startsWith('astro:')) return 'astro';
   const packageSpecifier = specifier.split(/[?#]/, 1)[0]!;
   const segments = packageSpecifier.split('/');
   if (packageSpecifier.startsWith('@')) return segments.length >= 2 ? `${segments[0]}/${segments[1]}` : segments[0];
@@ -189,24 +211,12 @@ function matchesPathAlias(pattern: string, specifier: string): boolean {
   );
 }
 
-function readPathAliases(root: string, workspaceDirectory: string): string[] {
-  const workspaceTsconfig = join(workspaceDirectory, 'tsconfig.json');
-  const rootTsconfig = join(root, 'tsconfig.json');
-  const tsconfigPath = isFile(workspaceTsconfig)
-    ? workspaceTsconfig
-    : workspaceTsconfig === rootTsconfig
-      ? rootTsconfig
-      : undefined;
-  if (!tsconfigPath) return [];
-  return resolveTsconfig(root, tsconfigPath).paths;
-}
-
 function resolveTsconfig(root: string, configPath: string, visited = new Set<string>()): { paths: string[] } {
   const resolved = resolve(configPath);
   if (!isWithin(root, resolved) || visited.has(resolved) || !isFile(resolved)) return { paths: [] };
   visited.add(resolved);
 
-  const config = readTsconfig(resolved);
+  const config = Bun.JSONC.parse(readFileSync(resolved, 'utf8')) as Tsconfig;
   let paths: string[] = [];
   const parents = Array.isArray(config.extends) ? config.extends : config.extends ? [config.extends] : [];
   for (const parent of parents) {
@@ -231,51 +241,6 @@ function resolveExtends(configDirectory: string, reference: string): string {
 
 function readManifest(path: string): PackageManifest {
   return JSON.parse(readFileSync(path, 'utf8')) as PackageManifest;
-}
-
-function readTsconfig(path: string): Tsconfig {
-  return JSON.parse(parseJsonc(readFileSync(path, 'utf8'))) as Tsconfig;
-}
-
-function parseJsonc(source: string): string {
-  let output = '';
-  let quote: '"' | "'" | undefined;
-  let escaped = false;
-
-  for (let index = 0; index < source.length; index += 1) {
-    const character = source[index];
-    const next = source[index + 1];
-    if (quote) {
-      output += character;
-      if (escaped) escaped = false;
-      else if (character === '\\') escaped = true;
-      else if (character === quote) quote = undefined;
-    } else if (character === '"') {
-      quote = '"';
-      output += character;
-    } else if (character === '/' && next === '/') {
-      while (index < source.length && source[index] !== '\n') {
-        output += ' ';
-        index += 1;
-      }
-      if (index < source.length) output += '\n';
-    } else if (character === '/' && next === '*') {
-      output += '  ';
-      index += 2;
-      while (index < source.length && !(source[index] === '*' && source[index + 1] === '/')) {
-        output += source[index] === '\n' ? '\n' : ' ';
-        index += 1;
-      }
-      if (index < source.length) {
-        output += '  ';
-        index += 1;
-      }
-    } else {
-      output += character;
-    }
-  }
-
-  return output.replace(/,\s*([}\]])/g, '$1');
 }
 
 function isWithin(root: string, path: string): boolean {

@@ -69,8 +69,11 @@ pair until the page changes, so reopening an old snapshot still requires a fresh
 Decision: inspection and its one existing editor follow the exact supplied occurrence in normal list flow; opening
 keeps focus and viewport on the same button, which changes from Review assessment to Close assessment.
 The row heading pairs supplied Subject and Concept names with their
-neutral-slug links. For matching disclosed names, a short copyable association reference distinguishes
-the ballots. Own assessment and inspection controls stay with that pair. Assessment references opens the original
+neutral-slug links. The editor links to the Concept reader only when the disclosed Concept still
+matches the original target. For matching disclosed names, show the
+original Concept reference when the Concepts differ and an association reference for repeated assertions
+of one Concept. A jump to a selected answer further down the page keeps native order. Own assessment
+and inspection controls stay with that pair. Assessment references opens the original
 Subject and Concept, the exact association and individually labelled evidence. Each reference copies its full
 value, even after a summary has moved. Opening the disclosure keeps the editor mounted. Keep pending and unknown
 counting status in the row. Describe a previous assessment and its counting status in the past tense.

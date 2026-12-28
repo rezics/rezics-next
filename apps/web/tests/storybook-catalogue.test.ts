@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { loadCsf } from 'storybook/internal/csf-tools';
+import { journeys } from '../../../scripts/storybook/journeys.ts';
 import { catalogueSources } from '../.storybook/catalogues.ts';
 import en from '../messages/en.json';
 import { observeStorybook, settle } from '../scripts/screenshots.ts';
@@ -132,6 +133,7 @@ describe('Storybook catalogue', () => {
 
   test('resolves review shortcuts, including direct links to hidden outcomes', () => {
     for (const id of [
+      ...journeys.flatMap(({ steps }) => steps.map(({ story }) => story)),
       'pages-discovery-home--signed-in',
       'patterns-search-work-context--homonyms',
       'pages-library-reading-insights--five-panels',
@@ -321,6 +323,7 @@ describe('Storybook catalogue', () => {
       }
       const paths = links.map(({ path }) => path);
       for (const path of [
+        '/docs/journeys--docs',
         '/story/zones-books--index',
         '/story/book-works-dream-of-the-red-chamber--signed-out',
         '/story/book-works-dream-of-the-red-chamber--home',

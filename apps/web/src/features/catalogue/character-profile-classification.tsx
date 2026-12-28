@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -108,7 +109,7 @@ export type CharacterClassificationProps = {
   draft?: FactDraft | undefined;
   onDraft?: (draft: FactDraft | undefined) => void;
   parentBusy?: boolean;
-  reviewChangedSet?: boolean;
+  reviewChangedSet?: () => void;
   distinguishProperty?: boolean;
   requireProfileAdvice?: boolean;
   onReuse?: (index: number) => void;
@@ -341,6 +342,11 @@ function CharacterClassificationSetLive({
     setChangedReview(advanceChangedSetReview(changedReview, fingerprint, true));
     if (focusable) openHolder(focusable);
   }
+  function openReview() {
+    if (!lifetime.active() || !changes.length || running.current) return;
+    pendingFocus.current = 'review';
+    setChangedReview({ status: 'current', fingerprint });
+  }
   async function confirm() {
     if (!lifetime.active() || running.current || blocked) return;
     if (
@@ -512,7 +518,7 @@ function CharacterClassificationSetLive({
               }))
             }
             parentBusy={busy}
-            reviewChangedSet
+            reviewChangedSet={openReview}
             distinguishProperty={labels.has(property)}
             onReuse={(index) => {
               if (!lifetime.active() || !draft) return;
@@ -590,11 +596,7 @@ function CharacterClassificationSetLive({
         readFailed={readFailed}
         reuse={reuse}
         orphans={orphans}
-        onReview={() => {
-          if (!lifetime.active()) return;
-          pendingFocus.current = 'review';
-          setChangedReview({ status: 'current', fingerprint });
-        }}
+        onReview={openReview}
         onConfirm={() => void confirm()}
         onJump={jumpTo}
         onReadCurrent={() => void readCurrent()}
@@ -652,7 +654,7 @@ function CharacterClassificationLive({
   draft: controlledDraft,
   onDraft,
   parentBusy = false,
-  reviewChangedSet = false,
+  reviewChangedSet,
   distinguishProperty = false,
   onReuse,
   focusReference,
@@ -950,7 +952,7 @@ function CharacterClassificationLive({
     if (!usable()) return;
     if (!draft || running.current || (!admitted && !draft.command)) return;
     if (!sameHolder(currentDraft.current, draft)) return;
-    if (reviewChangedSet && !draft.command) return;
+    if (!draft.command && (reviewChangedSet || classificationTargetUnchosen(draft.statement))) return;
     const sealed = draft.command ? draft : sealFacts(read.public.subject.id, read.release, [draft])[0];
     if (!sealed) return;
     setDraft(sealed);
@@ -997,7 +999,7 @@ function CharacterClassificationLive({
       </>
     );
   }
-  const fieldSubmit = !reviewChangedSet || !!draft?.command;
+  const needsTarget = !!draft && !draft.command && classificationTargetUnchosen(draft.statement);
   return (
     <section
       className="min-w-0 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -1100,6 +1102,14 @@ function CharacterClassificationLive({
             )}
             {admitted && !result?.ok && (
               <fieldset ref={editor} disabled={busy || factLocked(draft)} className="min-w-0 space-y-4">
+                {!!selected.length && !identity && (
+                  <NativeDisclosure
+                    className="text-sm"
+                    label={current ? sourceLabel(selected.indexOf(current)) : m.facts_review_current({}, o)}
+                  >
+                    <ClassificationSelectedValues property={property} read={read} locale={locale} />
+                  </NativeDisclosure>
+                )}
                 <div
                   id={`${feedbackId}-fields`}
                   role="group"
@@ -1337,10 +1347,27 @@ function CharacterClassificationLive({
               </>
             ) : (
               <div hidden={!!missingCreate?.onChoose && !confirming} className="flex flex-wrap gap-3">
-                {fieldSubmit && (
+                {needsTarget && admitted && !confirming && (
+                  <p className="basis-full text-sm text-muted-foreground">{m.classification_missing_value({}, o)}</p>
+                )}
+                {reviewChangedSet && !draft.command ? (
+                  !confirming &&
+                  !needsTarget &&
+                  classificationChanges([draft]).length > 0 && (
+                    <Button
+                      type="button"
+                      className={actionClassName}
+                      disabled={busy}
+                      aria-describedby={`${feedbackId}-property`}
+                      onClick={reviewChangedSet}
+                    >
+                      {m.facts_review_title({}, o)}
+                    </Button>
+                  )
+                ) : (
                   <Button
                     className={actionClassName}
-                    disabled={busy || !factChanged(draft) || (!admitted && !draft.command)}
+                    disabled={busy || needsTarget || !factChanged(draft) || (!admitted && !draft.command)}
                     onClick={() => void submit()}
                   >
                     {draft.command ? m.correction_retry({}, o) : m.correction_submit({}, o)}

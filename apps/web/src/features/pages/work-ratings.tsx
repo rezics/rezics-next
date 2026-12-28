@@ -14,7 +14,7 @@ import { ratingCounts } from './rating-counts';
 import { WorkRatingSummary } from './work-rating-summary';
 import { WorkQuestionAnswer } from './work-question-answer';
 import { workQuestionTarget } from './work-question-vote';
-import { formatBookRating } from './book-rating-stars';
+import { BookRatingQuestions, bookRatingText, formatBookRating } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
 import {
@@ -96,6 +96,7 @@ export function WorkRatings({
   const native = useContext(RatingsContext);
   const preview = useContext(RatingsPreviewContext);
   const control = useContext(RatingControlContext);
+  const book = useContext(BookRatingQuestions);
   const recover = useContext(RatingsRecoveryContext);
   const page = useContext(OverviewContext);
   const realmPage = page?.context?.population.kind === 'realm';
@@ -121,6 +122,14 @@ export function WorkRatings({
   const press = owned?.press;
   const members = [...(owned?.realms ?? []), ...(press ? [press] : [])];
   const questions = owned?.questions ?? [];
+  const bookQuestions =
+    domain === 'book' &&
+    overallOnCover &&
+    questions.length > 0 &&
+    book?.subjectId === subjectId &&
+    book.locale === locale
+      ? book
+      : null;
   const places = owned?.places?.filter((place) => place.id !== linkedReviewPlace) ?? [];
   const globalLabel = m.prq_global({}, options);
   const realmPeers = identityPeers(
@@ -220,6 +229,7 @@ export function WorkRatings({
   if (!comparison && data === undefined) return null;
   const chosen = active.data;
   const activeQuestion = chosen?.question ?? question;
+  const comparing = !!bookQuestions && sourcesShown.length > 1;
   const figure = chosen?.figure ?? publicAggregate;
   const count = active.count;
   const mean = active.mean;
@@ -254,13 +264,21 @@ export function WorkRatings({
       )}
       href={underReviewHeading || comparison || contextual || linkedReviewPlace === GLOBAL ? undefined : reviewsHref}
     >
+      {bookQuestions && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h3 className="font-semibold">{m.review_rating_overall({}, options)}</h3>
+          {bookQuestions.overall !== undefined && (
+            <span className="text-sm font-medium tabular-nums">{bookRatingText(bookQuestions.overall, locale)}</span>
+          )}
+        </div>
+      )}
       <Tabs
         value={active.key}
         onValueChange={(key) => {
           if (key !== 'audience' && personalDetails.current) personalDetails.current.open = false;
           select(String(key));
         }}
-        className="gap-5"
+        className={comparing ? 'gap-2' : 'gap-5'}
       >
         {sourcesShown.length > 1 && (
           <TabsList
@@ -277,7 +295,12 @@ export function WorkRatings({
                 <span className="text-xl font-semibold tabular-nums">
                   {choiceMean === undefined ? '—' : formatBookRating(choiceMean, locale) + '/10'}
                 </span>
-                {votes !== undefined && <span className="text-xs font-normal tabular-nums">{counts.total(votes)}</span>}
+                {votes !== undefined && (
+                  <span className="max-w-full text-xs font-normal tabular-nums wrap-anywhere">
+                    {counts.total(votes)}
+                    {comparing && key === 'audience' && reviewCount && <> · {reviewCount}</>}
+                  </span>
+                )}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -304,7 +327,14 @@ export function WorkRatings({
             >
               {caption}
             </h3>
-            <WorkRatingSummary mean={mean} count={count} locale={locale} source={!!chosen} reviewCount={reviewCount}>
+            {/* When both figures are already in the selector, only the selected distribution changes. */}
+            <WorkRatingSummary
+              mean={comparing ? undefined : mean}
+              count={comparing ? undefined : count}
+              locale={locale}
+              source={!!chosen}
+              reviewCount={reviewCount}
+            >
               {activeQuestion && figure && (
                 <WorkRatingDistribution
                   onOverview
@@ -381,27 +411,36 @@ export function WorkRatings({
             )}
         </TabsContent>
       </Tabs>
-      {questions.map((source) => {
+      {questions.map((source, index) => {
         return (
           <div
             key={source.question.id}
             data-slot="work-rating-question"
             className="space-y-1 border-t pt-3 wrap-anywhere"
           >
-            <h3 className="font-semibold">
-              {source.question.label}
-              {questionPeers.has(source.question.id) && (
-                <>
-                  {' '}
-                  <ResourceIdentifier
-                    label={m.rating_population_source_question({}, options)}
-                    value={source.question.id}
-                    peers={questionPeers.get(source.question.id)}
-                    locale={locale}
-                  />
-                </>
-              )}
-            </h3>
+            <div className="flex min-w-0 items-baseline gap-3">
+              <h3
+                ref={index === 0 ? bookQuestions?.register : null}
+                tabIndex={index === 0 && bookQuestions ? -1 : undefined}
+                className="min-w-0 scroll-mt-32 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {source.question.label}
+                {questionPeers.has(source.question.id) && (
+                  <>
+                    {' '}
+                    <ResourceIdentifier
+                      label={m.rating_population_source_question({}, options)}
+                      value={source.question.id}
+                      peers={questionPeers.get(source.question.id)}
+                      locale={locale}
+                    />
+                  </>
+                )}
+              </h3>
+              <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                {rangeLabel(source.question, locale)}
+              </span>
+            </div>
             {source.question.meaning && source.question.meaning !== source.question.label && (
               <p className="text-sm text-muted-foreground">{source.question.meaning}</p>
             )}
@@ -476,6 +515,11 @@ export function WorkRatings({
   );
 }
 
+function rangeLabel(question: RatingQuestion, locale: string) {
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  return number.format(question.scale.min) + '–' + number.format(question.scale.max);
+}
+
 export function RealmQuestionFigure({
   source,
   population,
@@ -488,22 +532,23 @@ export function RealmQuestionFigure({
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const options = { locale: locale as never };
   const value = aggregateMean(source.question, source.figure);
-  const { min, max } = source.question.scale;
   const empty = source.figure.count === 0 && !source.figure.freshness?.updating;
   const counts = ratingCounts(locale, number);
   const count = counts.total(source.figure.count);
   return (
     <>
-      <p className="text-sm text-muted-foreground">
-        {source.question.grain === 'work' && m.home_question_work({}, options) + ' · '}
-        {m.work_rating_members({ name: population }, options)}
-        {empty && ' · ' + count} · {number.format(min)}–{number.format(max)}
+      <p className="text-sm text-pretty text-muted-foreground">
+        {source.question.grain === 'work'
+          ? m.work_rating_member_tally({ name: population }, options)
+          : m.work_rating_members({ name: population }, options)}
+        {empty && <span className="inline-block">&nbsp;·&nbsp;{count}</span>}
+        {source.question.grain !== 'work' && ' · ' + rangeLabel(source.question, locale)}
       </p>
       {empty ? null : value !== undefined && workRatingBands(source.question, source.figure, source.id) ? (
         <details>
           <DisclosureSummary className="w-fit cursor-pointer py-1 text-sm tabular-nums">
             <strong className="text-xl">
-              {number.format(value)} / {number.format(max)}
+              {number.format(value)} / {number.format(source.question.scale.max)}
             </strong>
             {' · '}
             {count}

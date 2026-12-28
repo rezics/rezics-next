@@ -30,8 +30,13 @@ and live delivery have separate evidence.
 | apps/web/src/routes/discussions_.new.$placeId.tsx | empty composer | member | apps/web/src/stories/community/posts/post-editor.stories.tsx#NewThreadEmpty |
 | apps/web/src/routes/discussions_.new.$placeId.tsx | confirm the Realm before writing | member | apps/web/src/stories/community/authoring/composition-destination.stories.tsx#Discussion |
 | apps/web/src/routes/subjects/$id_.publish.$placeId.$kind.tsx | open a Subject review | member | apps/web/src/stories/community/authoring/composition-destination.stories.tsx#Review |
+| apps/web/src/routes/subjects/$id_.publish.$placeId.$kind.tsx | choose a theme and whether to show a private rating when publishing a book review | member | apps/web/src/stories/book/works/review-composer.stories.tsx#WriteAReview |
+| apps/web/src/routes/subjects/$id_.publish.$placeId.$kind.tsx | keep the draft when another tab published first | member | apps/web/src/stories/book/works/review-composer.stories.tsx#ExistingReviewConflict |
 | apps/web/src/routes/discussions_.new.$placeId.tsx | publish in fox-west, read the opening and return to Recent | member | apps/web/src/stories/realms/readers-across-languages/reading-groups.stories.tsx#FirstThread |
 | apps/web/src/routes/threads/$id_.$slug.tsx | remove one rating citation and save the review with its text intact | author | apps/web/src/stories/community/reviews/rating-citations.stories.tsx#Edit |
+| apps/web/src/routes/threads/$id_.$slug.tsx | decide whether to keep a published 7/10 or cite the later 8.5/10 | author | apps/web/src/stories/community/reviews/rating-citations.stories.tsx#CompareSavedAnswer |
+| apps/web/src/routes/threads/$id_.$slug.tsx | cite another question from a paged list of rating sources | author | apps/web/src/stories/community/reviews/rating-citations.stories.tsx#LargeRatingDirectories |
+| apps/web/src/routes/threads/$id_.$slug.tsx | read, revise or reply to a book review and return to the book | author | apps/web/src/stories/book/works/review-composer.stories.tsx#PublishedReview |
 
 The authoring examples and the Inbox use separate publications. They cover different steps of the journey.
 
