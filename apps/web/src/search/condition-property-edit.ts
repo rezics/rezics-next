@@ -1,6 +1,6 @@
 import { validateFilter, type ConceptSelection, type FilterDocument, type FilterRange } from '@rezics/filter';
 import type { ConditionMetadata } from './condition-editor-model';
-import { conditionConceptProperty } from './condition-concept-model';
+import { conditionConceptProperty } from './condition-targets';
 
 type Properties = ConditionMetadata['properties'];
 type PropertyDefinition = Properties[string] | undefined;

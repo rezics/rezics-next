@@ -8,7 +8,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { Labels } from '../../subject/public-labels';
 import { bookConditions, bookCriteriaType, isBookCount, isBookCountRange } from '../book-criteria-model';
 import { countRangeLabel, tagLabels, useBookTagLabels } from '../book-criteria';
-import { conditionConceptSuggestionFilter } from '../condition-concept-model';
+import { conditionConceptSuggestionFilter } from '../condition-targets';
 import { searchRequiresCurrentReader } from '../scoped-search-lifetime';
 import { conditionPresetCatalogue } from '../condition-preset-model';
 import { ConditionPresetName, ConditionPresetInspection } from '../condition-preset';
