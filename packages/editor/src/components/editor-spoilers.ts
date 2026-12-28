@@ -1,6 +1,7 @@
 import { Extension } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
+import { ReplaceStep } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
 const masks = new PluginKey<DecorationSet>('editorSpoilers');
@@ -16,8 +17,8 @@ function mask(from: number, to: number, label: string, readOnly = false) {
   });
 }
 
-/** Seed only from the supplied document. Formatting can split a single spoiler across text nodes. */
-function suppliedMasks(doc: Node, label: string) {
+/** Formatting can split a single spoiler across text nodes. */
+function spoilerRanges(doc: Node) {
   const ranges: { from: number; to: number }[] = [];
   doc.descendants((node, from) => {
     if (!node.isInline || !node.marks.some((mark) => mark.type.name === 'spoiler')) return;
@@ -26,10 +27,75 @@ function suppliedMasks(doc: Node, label: string) {
     else ranges.push({ from, to: from + node.nodeSize });
     return false;
   });
+  return ranges;
+}
+
+function suppliedMasks(doc: Node, label: string) {
   return DecorationSet.create(
     doc,
-    ranges.map(({ from, to }) => mask(from, to, label)),
+    spoilerRanges(doc).map(({ from, to }) => mask(from, to, label)),
   );
+}
+
+/** Moving a block deletes its inline decorations before inserting the block again.
+ * Native history replays the same replacements, without command-specific metadata. */
+function restoreBlocks(tr: Transaction, previous: DecorationSet, mapped: DecorationSet, label: string) {
+  // A complete nonempty text block needs at least two boundaries and one inline unit.
+  if (
+    !tr.steps.some(
+      (step) => step instanceof ReplaceStep && step.slice.content.firstChild?.isBlock && step.slice.size >= 3,
+    )
+  )
+    return mapped;
+  const span = tr.changedRange();
+  if (!span) return mapped;
+  const { from, to } = span;
+  const inverse = tr.mapping.invert();
+  const inserted: { node: Node; at: number }[] = [];
+  const ids = new Set<string>();
+  const ambiguous = new Set<string>();
+  tr.doc.nodesBetween(from, to, (node, at) => {
+    if (!node.isTextblock) return;
+    // Blocks between the source and destination still map normally.
+    if (at >= from && at + node.nodeSize <= to && inverse.mapResult(at + 1).deletedAcross) {
+      inserted.push({ node, at });
+      const id = node.attrs.id;
+      if (id && !ids.has(id)) ids.add(id);
+      else ambiguous.add(id);
+    }
+    return false;
+  });
+  if (!inserted.length) return mapped;
+
+  // The unchanged suffix has the same length on both sides. Collect its preceding masks
+  // once, rather than searching the decoration tree separately for each paragraph.
+  const oldEnd = to + tr.before.content.size - tr.doc.content.size;
+  const hidden = previous.find(from, oldEnd).sort((a, b) => a.from - b.from);
+  let index = 0;
+  const removed = new Map<string, { node: Node; at: number; masks: Decoration[] }>();
+  tr.before.nodesBetween(from, oldEnd, (node, at) => {
+    if (!node.isTextblock) return;
+    const id = node.attrs.id;
+    if (!ids.has(id) || at < from || at + node.nodeSize > oldEnd) return false;
+    if (removed.has(id) || !tr.mapping.mapResult(at + 1).deletedAcross) ambiguous.add(id);
+    while (index < hidden.length && hidden[index]!.from < at) index++;
+    const start = index;
+    while (index < hidden.length && hidden[index]!.from < at + node.nodeSize) index++;
+    removed.set(id, { node, at, masks: hidden.slice(start, index) });
+    return false;
+  });
+
+  const additions: Decoration[] = [];
+  for (const { node, at } of inserted) {
+    const original = removed.get(node.attrs.id);
+    if (original?.node.eq(node) && !ambiguous.has(node.attrs.id)) {
+      const delta = at - original.at;
+      for (const range of original.masks) additions.push(mask(range.from + delta, range.to + delta, label));
+    } else {
+      for (const range of spoilerRanges(node)) additions.push(mask(at + 1 + range.from, at + 1 + range.to, label));
+    }
+  }
+  return mapped.add(tr.doc, additions);
 }
 
 function targetMask(event: Event) {
@@ -56,18 +122,19 @@ export function editorSpoilers(reset: PluginKey, presentation: () => { label: st
             apply(transaction, previous) {
               if (transaction.getMeta(reset)) return suppliedMasks(transaction.doc, presentation().label);
               const current = previous.map(transaction.mapping, transaction.doc);
-              if (current === DecorationSet.empty) return current;
               const position = transaction.getMeta(masks);
               if (typeof position === 'number') return current.remove(current.find(position, position));
               if (!transaction.selectionSet && !transaction.docChanged) return current;
+              if (current === DecorationSet.empty && !transaction.docChanged) return current;
               const { from, to, empty } = transaction.selection;
-              return current.remove(
+              const visible = current.remove(
                 current
                   .find(from, to)
                   .filter((range) =>
                     empty ? from > range.from && from <= range.to : from < range.to && to > range.from,
                   ),
               );
+              return restoreBlocks(transaction, previous, visible, presentation().label);
             },
           },
           props: {
