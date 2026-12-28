@@ -1,3 +1,4 @@
+import type { DocumentNode } from '@rezics/document';
 import { revisionAudience } from './revision-audience';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -24,6 +25,25 @@ type Props = {
   apply: (writing: Writing, first: string | undefined, guarded: boolean) => boolean;
 };
 type Review = { file: WritingFile; rows: ReturnType<typeof reviewWriting> };
+
+// Only admitted text is shown. No document components, links or resource lookups in file review.
+function Passage({ parts, run }: { parts: DocumentNode[]; run: number }) {
+  return parts.map((part, index) => {
+    const has = (type: string) => part.marks?.some((mark) => mark.type === type);
+    let words: React.ReactNode = part.text;
+    if (has('bold')) words = <strong>{words}</strong>;
+    if (has('italic')) words = <em>{words}</em>;
+    if (has('code')) words = <code>{words}</code>;
+    return (
+      <span
+        key={index}
+        className={index === run ? 'bg-muted underline decoration-dotted underline-offset-4' : undefined}
+      >
+        {words}
+      </span>
+    );
+  });
+}
 
 export function DraftRecovery(props: Props) {
   const options = { locale: props.locale as never };
@@ -82,9 +102,13 @@ function WritingReview({
 }: Props & { finish: () => void }) {
   const options = { locale: locale as never };
   const capture = useMemo(
-    () => (clean ? null : captureWriting(head, draft, requireUnshared)),
+    () => (clean ? null : captureWriting(head, draft, requireUnshared, 'recovery')),
     [clean, head, draft, requireUnshared],
   );
+  const contexts = useMemo(() => {
+    if (!capture?.file) return;
+    return new Map(draft.body.doc.content!.map((block) => [block.attrs?.id, block.content]));
+  }, [capture, draft]);
   const [review, setReview] = useState<Review>();
   const [selected, setSelected] = useState(new Set<string>());
   const [offset, setOffset] = useState(0);
@@ -147,7 +171,7 @@ function WritingReview({
         setReview({ file, rows });
         return;
       }
-      const writing = applyWriting(file, head, selected);
+      const writing = applyWriting(file, head, selected, base);
       if (writing && apply(writing, file.edits.find(([key]) => key && selected.has(key))?.[0], !!file.requireUnshared))
         finish();
       else setMessage(m.noterescue_failed({}, options));
@@ -193,6 +217,8 @@ function WritingReview({
         <div className="divide-y border-y">
           {edits.slice(offset, offset + page).map(([id, text], i) => {
             const row = review?.rows[offset + i];
+            const marked = row?.marked;
+            const proposed = marked?.proposed ?? contexts?.get(id);
             const label = !id
               ? m.knowledge_private_document_title({}, options)
               : row?.position === undefined
@@ -227,19 +253,36 @@ function WritingReview({
                     {row && <> · {row.same ? m.noterescue_same({}, options) : m.noterescue_missing({}, options)}</>}
                   </p>
                 )}
+                {Array.isArray(text) && (
+                  <p className="text-sm text-muted-foreground">
+                    {row && !marked
+                      ? m.markedrecovery_missing({}, options)
+                      : row?.conflict
+                        ? m.markedrecovery_conflict({}, options)
+                        : m.markedrecovery_context({}, options)}
+                  </p>
+                )}
                 <div className="grid min-w-0 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
-                  {row && !row.same && row.saved !== undefined && (
+                  {row && !row.same && (row.saved !== undefined || marked) && (
                     <div className="min-w-0">
                       <p className="text-muted-foreground">{m.revisiondesk_current({}, options)}</p>
                       <p dir="auto" className="whitespace-pre-wrap text-base">
-                        {row.saved || '—'}
+                        {marked ? <Passage parts={marked.current} run={marked.run} /> : row.saved || '—'}
                       </p>
                     </div>
                   )}
                   <div className="min-w-0">
                     {row && <p className="text-muted-foreground">{m.noterescue_file({}, options)}</p>}
                     <p dir="auto" className="whitespace-pre-wrap text-base">
-                      {text || '—'}
+                      {Array.isArray(text) ? (
+                        proposed ? (
+                          <Passage parts={proposed} run={text[0]} />
+                        ) : (
+                          text[3] || '—'
+                        )
+                      ) : (
+                        text || '—'
+                      )}
                     </p>
                   </div>
                 </div>

@@ -12,7 +12,11 @@ export type RecoveryScenario =
   | 'InterruptedRecovery'
   | 'DraftFile'
   | 'LaterDraft'
-  | 'DraftRace';
+  | 'DraftRace'
+  | 'MarkedWriting'
+  | 'MarkedLater'
+  | 'MarkedDrift'
+  | 'MarkedRace';
 
 export function paragraphFixture(
   fixture: KnowledgePrivateOperations,
@@ -41,7 +45,46 @@ export function paragraphFixture(
   blocks[3]!.content = [{ type: 'text', text: 'Wait for the first bell.' }];
   blocks.splice(2, 0, fromPlainText('Use the new ramp at high tide.').doc.content![0]!);
   const rescue = scenario === 'DraftFile' || scenario === 'LaterDraft' || scenario === 'DraftRace';
-  if (rescue) {
+  const marked = scenario.startsWith('Marked');
+  if (marked) {
+    blocks[0] = {
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [
+        { type: 'text', text: 'North pier · ' },
+        { type: 'text', text: 'Gate 4', marks: [{ type: 'code' }] },
+      ],
+    };
+    blocks[5]!.content = [
+      { type: 'text', text: 'Signal watch.', marks: [{ type: 'bold' }] },
+      { type: 'text', text: ' Check the ' },
+      { type: 'text', text: 'signal', marks: [{ type: 'italic' }] },
+      { type: 'text', text: ' twice. Wait for the signal. Wait for the signal.' },
+    ];
+    blocks.push(
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Route map', marks: [{ type: 'link', attrs: { href: 'https://example.org/route' } }] },
+          { type: 'text', text: ' at the kiosk.' },
+        ],
+      },
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Key in drawer.', marks: [{ type: 'spoiler' }] },
+          { type: 'text', text: ' Ask the keeper.' },
+        ],
+      },
+      {
+        type: 'blockquote',
+        content: [
+          { type: 'paragraph', attrs: { id: 'nested' }, content: [{ type: 'text', text: 'Past sailing times.' }] },
+        ],
+      },
+    );
+  }
+  if (rescue || marked) {
     for (const [i, block] of blocks.entries()) blocks[i] = { ...block, attrs: { ...block.attrs, id: 'ferry-' + i } };
   }
   const second = { ...first, revisionId: knowledgeOtherRevisionId, body: parseDocument(revised) };
@@ -49,8 +92,12 @@ export function paragraphFixture(
   const later = structuredClone(second);
   later.revisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000321';
   later.body.doc.content![1]!.content = [{ type: 'text', text: 'Wait for the blue flag.' }];
-  later.body.doc.content![5]!.content = [{ type: 'text', text: 'Read the updated tide table.' }];
-  if (scenario === 'LaterDraft') saves.unshift(later);
+  if (marked) {
+    const runs = later.body.doc.content![5]!.content!;
+    if (scenario === 'MarkedDrift') runs[2]!.marks = [{ type: 'bold' }];
+    else runs[3]!.text = ' twice. Wait for the signal. Wait for the horn.';
+  } else later.body.doc.content![5]!.content = [{ type: 'text', text: 'Read the updated tide table.' }];
+  if (scenario === 'LaterDraft' || scenario === 'MarkedLater' || scenario === 'MarkedDrift') saves.unshift(later);
   const older = 'previous page';
   let reads = 0;
   async function exact(head: KnowledgePrivateHead): Promise<KnowledgeHistoryRevision> {
@@ -73,7 +120,7 @@ export function paragraphFixture(
         if (scenario === 'ChangedHead')
           saves.unshift({ ...second, revisionId: crypto.randomUUID(), title: 'Ferry instructions after the storm' });
       }
-      if (scenario === 'DraftRace' && reads === 3) saves.unshift(later);
+      if ((scenario === 'DraftRace' || scenario === 'MarkedRace') && reads === 3) saves.unshift(later);
       const session = await fixture.read(address, expected);
       const head = saves[0]!;
       const { body, sha256 } = await exact(head);
