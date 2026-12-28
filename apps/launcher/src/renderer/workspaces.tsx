@@ -141,13 +141,14 @@ export function useWorkspaces(onSwitch: (nextId: string) => void, protect: (leav
     }));
   }
 
-  function change(patch: Partial<WorkspaceProfile>) {
+  function change(patch: Partial<WorkspaceProfile>, applied?: () => void) {
     function apply() {
       const next = save((current) => ({ ...current, ...patch }));
       if (next.current !== active.id) {
         opener.current = null;
         onSwitch(next.current);
       }
+      applied?.();
     }
     if (visibleProfile({ ...profile, ...patch }).current !== active.id) protect(apply);
     else apply();
@@ -434,8 +435,7 @@ function WorkspaceEditor({ state, editing }: { state: WorkspaceState; editing: W
       state.change({ all: state.all.map((space) => (space.id === editing.id ? next : space)) });
       state.manage();
     } else {
-      state.change({ all: [...state.all, next], current: next.id });
-      state.setDialog(undefined);
+      state.change({ all: [...state.all, next], current: next.id }, () => state.setDialog(undefined));
     }
   }
 
@@ -460,8 +460,7 @@ function WorkspaceEditor({ state, editing }: { state: WorkspaceState; editing: W
           <Button
             variant="destructive"
             onClick={() => {
-              state.change({ all: state.all.filter((space) => space.id !== editing.id) });
-              state.manage();
+              state.change({ all: state.all.filter((space) => space.id !== editing.id) }, state.manage);
             }}
           >
             Delete workspace

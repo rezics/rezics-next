@@ -23,6 +23,7 @@ type Manage = (provider?: string) => void;
 type GameHost = WidgetHost & {
   manageSurface?: ((provider: string | undefined, panel: string, label: string) => void) | undefined;
   focusId?: string | undefined;
+  focusRequest?: object | undefined;
 };
 type SurfaceProps = {
   manage?: Manage | undefined;
@@ -176,9 +177,11 @@ function Surface(host: SurfaceProps) {
   const [temporary, setTemporary] = useState(false);
   // A host recovery link needs the original focus target, even when a provider replaced the whole panel.
   const focus = game?.focusId;
-  const [override, setOverride] = useState<string>();
-  if (override && override !== focus) setOverride(undefined);
-  const recovering = !!focus && focus !== override && !focus.startsWith('game-panel-');
+  // A second request for the same heading must reopen the default view after an explicit override.
+  const request = game?.focusRequest ?? focus;
+  const [override, setOverride] = useState<typeof request>();
+  if (override && override !== request) setOverride(undefined);
+  const recovering = !!focus && request !== override && !focus.startsWith('game-panel-');
   const offers = (context?.surfaces ?? []).filter((item) => !item.builtin && item.slot === slot);
   const replacements = offers.filter((item) => item.mode === 'replace');
   const preferred = replacements.find((item) => item.id === choice);
@@ -219,7 +222,7 @@ function Surface(host: SurfaceProps) {
   function choose(next: string | null) {
     if (!next) return;
     setChoice(next);
-    setOverride(focus);
+    setOverride(request);
     try {
       if (next === standard) window.localStorage.removeItem(key);
       else window.localStorage.setItem(key, next);
