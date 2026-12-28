@@ -33,8 +33,13 @@ import {
   type CheckpointLifetime,
   type CheckpointTransport,
 } from './checkpoint-intent';
+import { canMarkChapter, verifyChapterMark } from './checkpoint-mark';
 import type { BookPage } from './source';
 import { matchesResolvedCheckpoint, type CheckpointPosition, type ReaderPassagePosition } from './checkpoint-position';
+
+const ChapterReadMark = lazy(async () => ({
+  default: (await import('../../library/continue/hosted-checkpoint-books')).ChapterReadMark,
+}));
 
 const SavedChapterEnding = lazy(async () => ({
   default: (await import('../../library/continue/hosted-checkpoint-books')).SavedChapterEnding,
@@ -623,33 +628,45 @@ export function HostedBookCheckpoint({
   const replacement = reading.replacement?.command;
   // Share the live observation with the chapter ending. Never start a second checkpoint owner.
   const updates =
-    ending &&
-    page.kind === 'chapter' &&
-    page.next.state === 'end' &&
-    value &&
-    !comparison &&
-    !needsRecovery &&
-    !owner.intent &&
-    !replacement
+    ending && page.kind === 'chapter' && value && !comparison && !needsRecovery && !owner.intent && !replacement
       ? createPortal(
-          sameChapter && value.state === 'saved' ? (
-            <Suspense fallback={null}>
-              <SavedChapterEnding
-                key={value.revision}
-                subjectId={subjectId}
-                viewer={viewer}
-                locale={locale}
-                language={page.address.selection.bodyLanguage}
-                revision={value.revision}
-                isCurrent={owner.current}
-                refresh={reload}
-                returnToList={returnToList}
-                navigate={navigate}
-              />
-            </Suspense>
-          ) : !blocked ? (
-            <p className="text-sm text-muted-foreground">{m.library_serial_save({}, options)}</p>
-          ) : null,
+          <>
+            {value.state === 'saved' && !busy && canMarkChapter(value, subjectId, page) && (
+              <Suspense fallback={null}>
+                <ChapterReadMark
+                  key={value.revision}
+                  subjectId={subjectId}
+                  viewer={viewer}
+                  locale={locale}
+                  address={page.address}
+                  isCurrent={owner.current}
+                  refresh={reload}
+                  verify={(signal) =>
+                    verifyChapterMark(transport.read, { viewer, subjectId, locale }, value.revision, page, signal)
+                  }
+                />
+              </Suspense>
+            )}
+            {page.next.state === 'end' &&
+              (sameChapter && value.state === 'saved' ? (
+                <Suspense fallback={null}>
+                  <SavedChapterEnding
+                    key={value.revision}
+                    subjectId={subjectId}
+                    viewer={viewer}
+                    locale={locale}
+                    language={page.address.selection.bodyLanguage}
+                    revision={value.revision}
+                    isCurrent={owner.current}
+                    refresh={reload}
+                    returnToList={returnToList}
+                    navigate={navigate}
+                  />
+                </Suspense>
+              ) : !blocked ? (
+                <p className="text-sm text-muted-foreground">{m.library_serial_save({}, options)}</p>
+              ) : null)}
+          </>,
           ending,
         )
       : null;
