@@ -2137,7 +2137,7 @@
   "books_discovery_reset": "重置输入和所有预览",
   "books_discovery_reset_pins": "各书架回到开头，保留置顶。",
   "books_discovery_reset_previews": "重置所有预览",
-  "books_discovery_return": "返回图书",
+  "books_discovery_return": "返回书库",
   "books_discovery_results": "根据你的图书搜索",
   "books_discovery_revert": "改回「{phrases}」",
   "books_discovery_sample": "从目录中选取，查看全部时按书名排序。",

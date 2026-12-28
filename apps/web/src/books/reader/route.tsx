@@ -752,7 +752,7 @@ export function HostedBookVisitView({
   const renderRecovery = (retrySelection: boolean) => {
     const books = savedReturnLink ? null : (
       <a className={linkClass} href={localizeHref('/books', { locale })}>
-        {m.books_catalogue_title({}, options)}
+        {m.rw_home_books({}, options)}
       </a>
     );
     if (!catalogueId || !search) return books;
@@ -990,7 +990,7 @@ export function HostedBookVisitView({
           ) : visit.address.kind === 'chapter' ? (
             <a className={linkClass} href={localizeHref('/books', { locale })}>
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-              <span className={exitLabel}>{m.books_catalogue_title({}, options)}</span>
+              <span className={exitLabel}>{m.rw_home_books({}, options)}</span>
             </a>
           ) : null)
         }

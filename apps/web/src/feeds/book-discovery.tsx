@@ -474,6 +474,23 @@ function Discovery({
     const frame = requestAnimationFrame(restore);
     return () => cancelAnimationFrame(frame);
   }, [busy, leading, router, owner, resume]);
+  // Continue sits outside the shelves and owns its own focus return. Keep only
+  // this Discover entry's applied choices while its saved chapter is open.
+  useLayoutEffect(() => {
+    if (host || !personal) return;
+    const { pathname, state } = router.history.location;
+    const key = state.__TSR_key;
+    if (!key || pathname !== `/${locale}/books`) return;
+    return router.history.subscribe(({ action, location }) => {
+      if (
+        action.type === 'PUSH' &&
+        location.state.__TSR_index === state.__TSR_index + 1 &&
+        location.pathname.startsWith(pathname + '/') &&
+        location.pathname.endsWith('/read')
+      )
+        returns.set(router, { key, owner, day, view, opening });
+    });
+  }, [host, personal, router, locale, owner, day, view, opening]);
   function capture(target: MouseEvent<HTMLAnchorElement> | string) {
     const key = router.history.location.state.__TSR_key;
     const href = typeof target === 'string' ? target : target.currentTarget.getAttribute('href');
