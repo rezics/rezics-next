@@ -33,7 +33,7 @@ import {
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { readLiveCopyLineage } from '../../src/access/live-copy-lineage.ts';
 import { newId } from '../../src/route/route.ts';
-import { NativeCollectionWork } from '../../src/library/collection-source-work.ts';
+import { NativeCollectionWork } from '../../src/library/collection-native-work.ts';
 import { declareCommandRecordSources } from '../../src/history/adapters/record-source.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { observeSql, type SqlObserver } from '../content/support/sql-observer.ts';

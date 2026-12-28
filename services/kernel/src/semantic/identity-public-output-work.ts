@@ -1,6 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
-import type { NativeCollectionWork } from '../library/collection-source-work.ts';
+import type { NativeCollectionWork } from '../library/collection-native-work.ts';
 import {
   NATIVE_PUBLIC_OUTPUT_JOURNEYS,
   nativePublicOutputFootprint,

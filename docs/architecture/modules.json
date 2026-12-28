@@ -16,7 +16,7 @@
     },
     {
       "path": "services/kernel/db",
-      "extensions": [".sql"],
+      "extensions": [".sql", ".json"],
       "exclude": ["**/test/**", "**/tests/**", "**/fixtures/**"]
     },
     {
@@ -247,6 +247,11 @@
       ]
     },
     {
+      "path": "examples/launcher/extensions",
+      "extensions": [".json"],
+      "exclude": ["**/fixture.json", "**/fixtures/**", "**/test/**", "**/tests/**"]
+    },
+    {
       "path": "apps/launcher/scripts/rezics-device-authorization.ts",
       "extensions": [".ts"]
     },
@@ -448,6 +453,10 @@
     {
       "path": "packages/definitions/presentation",
       "extensions": [".json", ".yaml", ".yml"]
+    },
+    {
+      "path": "packages/definitions/release",
+      "extensions": [".json"]
     },
     {
       "path": "packages/definitions/schema",
@@ -652,7 +661,9 @@
         "services/kernel/src/access/content-benefit.ts",
         "services/kernel/src/access/post-listing-plan.ts",
         "services/kernel/src/access/gates/achievement-admission.ts",
-        "services/kernel/src/access/gates/contribution-admission.ts"
+        "services/kernel/src/access/gates/contribution-admission.ts",
+        "services/kernel/src/access/adapters/pin-statement-work.ts",
+        "services/kernel/src/access/gates/open-groups-bounds.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -966,7 +977,8 @@
         "services/kernel/src/content/hosted-chapter-purchase-evidence.ts",
         "services/kernel/src/content/protected-work-reading.ts",
         "services/kernel/src/content/public-opening-publication.ts",
-        "services/kernel/src/content/review-discovery-events.ts"
+        "services/kernel/src/content/review-discovery-events.ts",
+        "services/kernel/src/content/identity-source-fence-work.ts"
       ],
       "allowedDependencies": [
         "benchmark-reports",
@@ -1296,7 +1308,6 @@
         "services/kernel/src/library/domain-binding.ts",
         "services/kernel/src/library/identity-original-work.ts",
         "services/kernel/src/library/identity-scope-effects.ts",
-        "services/kernel/src/library/collection-source-work.ts",
         "services/kernel/src/library/collection-title-index.ts",
         "services/kernel/src/library/collection-native-work.ts",
         "services/kernel/src/library/collection-kind-input.ts",
@@ -1624,7 +1635,8 @@
         "services/kernel/src/semantic/identity-search-projection-build.ts",
         "services/kernel/src/semantic/identity-search-term-reader.ts",
         "services/kernel/src/semantic/public-filter-terminal-population.ts",
-        "services/kernel/src/semantic/account-erasure-source-contract.ts"
+        "services/kernel/src/semantic/account-erasure-source-contract.ts",
+        "services/kernel/src/semantic/identity-pending-library-work.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -2227,7 +2239,8 @@
         "services/kernel/src/private-files/routes.ts",
         "services/kernel/src/resource/content-access.ts",
         "services/kernel/src/http/listeners.ts",
-        "services/kernel/src/database/http-startup.ts"
+        "services/kernel/src/database/http-startup.ts",
+        "services/kernel/src/launcher/published-release.ts"
       ]
     },
     {
@@ -4634,7 +4647,11 @@
       "id": "launcher",
       "kind": "adapter",
       "owner": "launcher",
-      "paths": ["apps/launcher/scripts/rezics-device-authorization.ts", "apps/launcher/src/**"],
+      "paths": [
+        "apps/launcher/scripts/rezics-device-authorization.ts",
+        "apps/launcher/src/**",
+        "examples/launcher/extensions/*/manifest.json"
+      ],
       "publicEntries": ["@rezics/launcher/host"],
       "allowedDependencies": [
         "auth-contract",
@@ -5102,7 +5119,8 @@
         "packages/definitions/filters/**",
         "packages/definitions/presentation/**",
         "packages/definitions/schema/**",
-        "packages/definitions/sources/**"
+        "packages/definitions/sources/**",
+        "packages/definitions/release/**"
       ],
       "excludes": [
         "packages/definitions/src/index.ts",

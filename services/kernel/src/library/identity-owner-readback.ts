@@ -4,7 +4,7 @@ import { identityJobPartition } from '../semantic/identity-adapters/index.ts';
 import { identityEpochWake, type IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { isPrepaidIdentitySourceConsumerMaintenance } from '../semantic/identity-source-consumer-maintenance.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { NativeCollectionWork } from './collection-source-work.ts';
+import type { NativeCollectionWork } from './collection-native-work.ts';
 import {
   currentLibraryIdentityPlan,
   libraryIdentityCommand,

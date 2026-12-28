@@ -5,14 +5,12 @@ import {
   type AccessWorkSink,
 } from '../access/work.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
-import { NativeCollectionWork } from '../library/collection-source-work.ts';
+import { NativeCollectionWork } from '../library/collection-native-work.ts';
 import {
   currentCommandWorkAssociation,
   registerCommandWorkAssociation,
   type CommandWorkAssociation,
 } from './work-context.ts';
-export { currentCommandWorkAssociation, withCommandWorkAssociation } from './work-context.ts';
-export type { CommandWorkAssociation, CommandWorkReservation } from './work-context.ts';
 
 const sourceAxes = [
   'candidateKeys',

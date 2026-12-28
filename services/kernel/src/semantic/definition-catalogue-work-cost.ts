@@ -36,7 +36,7 @@ import ledgerOriginalAdmit from './definition-catalogue-original-admit.sql';
 import { CATALOGUE_MECHANICAL_REPRESENTATION } from './definition-catalogue-mechanical.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import type { NativeCollectionWork } from '../library/collection-source-work.ts';
+import type { NativeCollectionWork } from '../library/collection-native-work.ts';
 
 /** Static catalogue operation bounds. Ordinary Core execution owns Access, receipts and transaction controls. */
 /** Native SQL components. Every operation has a closed SQL identity below.

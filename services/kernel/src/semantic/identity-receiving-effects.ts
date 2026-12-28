@@ -25,7 +25,7 @@ import {
 import type { ForeignLibraryReceivingSource } from '../library/identity-receiving-plan.ts';
 import { deadlineOf, remainingLibraryWork } from '../library/identity-receiving-work.ts';
 import type { LibraryScopeEffectSeal } from '../library/identity-scope-effects.ts';
-import type { NativeCollectionWork } from '../library/collection-source-work.ts';
+import type { NativeCollectionWork } from '../library/collection-native-work.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from './read.ts';

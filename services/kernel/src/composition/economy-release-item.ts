@@ -1,7 +1,9 @@
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { ReleaseItemAuthority } from '../economy/storage/release-item-eligibility.ts';
-import { readLauncherRelease } from '../launcher/catalogue.ts';
+import type { ItemCustodyAuthority } from '../economy/storage/item-custody.ts';
+import { readLauncherRelease } from '../launcher/published-release.ts';
+
+type ReleaseItemAuthority = NonNullable<ItemCustodyAuthority['releaseItems']>;
 
 const releaseReadBudgetMs = 2000;
 

@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { declareBound, repeatBound, sumBounds, type Bound } from '@rezics/bounds';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
-import type { NativeCollectionWork } from './collection-source-work.ts';
+import type { NativeCollectionWork } from './collection-native-work.ts';
 import { libraryIdentityFootprint } from './identity-native-planner-work.ts';
 import { nativeCollectionFootprint } from './collection-source-native.ts';
 import {
