@@ -257,11 +257,28 @@ color. Rankings count placed items in order. Matrices combine row and column lab
 question. Default grids and matrices are three by three. Editing a label keeps placements. Moving a row or column
 moves its entries, and deleting one returns its contents to the pool. Unplaced candidates remain visible to readers.
 
-Add directly to a cell, search for several Subjects, paste a group of links, select a work to preview disclosed
-characters or paste a Collection URL to review its disclosed members. Imports take up to ten pages, stop at the
-remaining board capacity and flag partial results. Only the selected identities cross into the Post. Curator notes,
-ratings and private progress stay out. A text entry or uploaded image can stand on its own. Duplicating an entry
-creates another independently editable occurrence, including a second form of the same character.
+### Choosing entries for a board
+
+Add directly to a cell, search for several Subjects, paste links, choose a work to list
+characters or preview a Collection as a signed-in reader. A text entry or uploaded image
+can stand alone. Duplicating an entry creates an independently editable occurrence.
+
+Keep [ordinary search](picker.tsx) keyed by Subject. In the [import review](picker-review.tsx),
+use the source page and position for each appearance. Offer the whole selection initially only
+when one complete page fits. A board with 198 items can still choose two late entries.
+Keep selections in source order across the [visited pages](../../search/visited-pages.ts).
+Selecting a second copy gives it another board key. Only the selected Subject IDs cross
+into the [workshop](workshop.tsx) as one undoable edit. Leave notes, ratings, progress and
+source membership keys behind.
+
+The [source reader](picker-source.ts) requests one Collection or character page per move.
+Split the bounded link input into preview windows. Retain the current page, up to eight prior
+cursor addresses and the choices with their page evidence, capped by the 200-item board.
+Before adding, read each selected remote page once in sequence and compare the disclosed
+member order and the revision when supplied. A dynamic row need not have a membership ID.
+Reject a restarted cursor, wrong reader, changed entry or unavailable source. Resolve selected
+previews again in batches of 32 with at most two concurrent requests. Closing cancels pending
+work. Changing readers clears the picker. See [the repeated entry example](../../../../../docs/research/product-visits/boardselect.md).
 
 Drag onto an item or a cell. On touch or keyboard, select entries and choose a destination or step the selection
 earlier or later. The workshop keeps a bounded undo history. Apply commits one editor operation. Exiting a modified
@@ -327,6 +344,12 @@ On a phone, tap a candidate, move it earlier and undo. In the comparison, filter
 changes and adopt one trial. Download the result, explicitly save a local copy and open it again.
 Check the sign-in return offers a picker. With a signed-in handoff, inspect the board before Apply
 and confirm that insertion keeps the discussion unpublished.
+
+With 198 entries, preview a signed-in Collection with two pages. Choose a repeated
+Subject from the later page, then an earlier entry. Confirm **Review** shows both
+page numbers in source order. Add once and undo once. Change a membership
+before confirming another selection and check the unchanged board. Try three
+pasted links A, B, A with room for all three and uncheck only the last A.
 
 Start as a guest on the second of two same-titled boards in a later reply. Cancel sign-in, return signed in,
 compare before writing, then add to an existing reply aimed at another Post. Check focus and the exact source

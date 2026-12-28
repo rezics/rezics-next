@@ -21,6 +21,19 @@ where anyone using the browser can open it. **Saved boards** lets you reopen or 
 You can update a saved board or save a separately named copy. Browser data can be cleared.
 None of these choices rates a Subject.
 
+### Choose entries from a Collection
+
+1. While signed in, choose **Find Subjects** → **Collection**. Paste a Collection link
+   or ID and choose **Preview**. You can also paste Subject links or pick a work’s characters.
+2. Use the page controls to find entries, even if only one place is left on your board.
+   Check each appearance you want. When a complete list fits on one page and on your board,
+   it starts selected. Uncheck a repeat to leave the other copies alone.
+3. Choose **Review** to check each entry’s page and position. They keep the
+   source order, even if you picked the last one first. **Add** brings in the Subjects
+   together. The Collection stays unchanged. Its notes and your reading progress stay out.
+4. **Undo** removes the whole addition. If the source changed or became unavailable,
+   nothing is added. Choose **Source**, preview it again and check your choices.
+
 ### Keep an editable copy
 
 1. In Web or [Desktop](../applications/desktop.md#save-a-project-or-resume-an-import),
