@@ -118,6 +118,14 @@ original Work return address. Neither the shared link nor a saved shelf contains
 Opening the picker rechecks choices outside the displayed list against their own Edition pages.
 Remove one or clear the selection even when a lookup fails or the current filter matches nothing.
 
+With space for a choice in the Global picker, enter an ISBN-10 or ISBN-13 and choose **Check ISBN**.
+[Check the printing](edition-isbn.tsx) before choosing **Keep for comparison**. Several editions can share
+the number. Only complete public ISBN results qualify for inspection, up to eight IDs. Every choice needs
+a fresh Edition overview with the matching ISBN and one disclosed, single-valued link to this Work.
+Check the same facts again on confirmation. A partial lookup, another Work or a missing link leaves the
+selection alone. The ISBN never selects an edition by itself. Try [adding a third printing](../../../stories/book/works/edition-isbn.stories.tsx)
+or see the [ISBN lookup study](../../../../../../docs/research/product-visits/pickisbn.md).
+
 Compare two or three choices in selection order. Scroll across columns on narrow screens.
 **Change editions** reopens the picker with those choices intact. Compare requests the selected editions’
 ordinary pages together. The comparison reconfirms the exact inverse membership and uses each current Edition's own
@@ -125,7 +133,8 @@ language, format, publisher, publication date, page count, ISBN and translation 
 opened book label the holder's own [recorded length](../../pages/recorded-book-length.tsx) as a catalogue
 fact. It can differ from the chapter entries shown or the text published here. If an edition no longer
 matches the work, its column withholds the facts and offers an independent retry. Returning to the work keeps
-the original node, cursor and assertion focus.
+the original node and cursor. Restore assertion focus only for an actual row. A choice found by ISBN
+outside the visible rows returns to the Work window where it was chosen.
 
 In Details, open **Reading options** on one confirmed column to check that edition’s publication.
 A different column replaces the check. Opening the text uses that choice's original Work page,
