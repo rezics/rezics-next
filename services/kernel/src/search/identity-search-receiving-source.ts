@@ -1,8 +1,8 @@
 import type { Pool } from 'pg';
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
 import type { IdentityChange, IdentityJobRef } from '../semantic/identity-adapters/index.ts';
-import type { SearchIdentityReceivingSelection } from '../semantic/identity-receiving-effects.ts';
 import { withReadTransaction } from '../semantic/read.ts';
+import type { SearchIdentityReceivingSelection } from './identity-receiving-native-contract.ts';
 import type { SearchNativeReceivingPreparation } from './identity-receiving-native-internal.ts';
 import type { SearchReceivingConfiguration } from './identity-receiving-native.ts';
 import { subjectPartition } from './source.ts';

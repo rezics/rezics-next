@@ -1,9 +1,14 @@
+import type { Pool } from 'pg';
 import { identitySearchSourcePageCosts } from './identity-search-source-page-work.ts';
 import { identityErasureRolePairSql, identityErasureRolesSql } from './erasure-producer.ts';
 import { readCreatorTermBudgetSql } from './credit-search-creators.ts';
 import structuralHomeGate from './identity-epoch-store-select-home-gate.sql';
 import { memoizedValue } from '../memoized.ts';
-import { receivingSqlKey } from './identity-search-receiving-work.ts';
+import {
+  receivingSqlKey,
+  retainOriginalSearchResponse,
+  withOriginalSearchResponseCapacity,
+} from './identity-search-receiving-work.ts';
 import receivingJob from './identity-epoch-store-receiving-job.sql';
 import receivingPlan from './identity-epoch-store-receiving-plan.sql';
 import receivingLookup from './identity-epoch-store-receiving-lookup.sql';
@@ -93,8 +98,8 @@ function commandStatementCosts(): readonly (readonly [string, Cost])[] {
 /** A receipt updates only Search writer custody, the native commit and the event fence.
  * None enqueues a receiving capture, so the required pre-COMMIT scan is one empty seek.
  */
-export function searchOriginalResponseReceiptStatements(receipt: string): readonly string[] {
-  return [
+export function originalSearchResponseWork(pool: Pool, partition: number, receipt: string) {
+  const statements = [
     'BEGIN ISOLATION LEVEL SERIALIZABLE',
     searchReceivingCaptureStatements.enable,
     "SET LOCAL lock_timeout = '200ms'",
@@ -108,6 +113,14 @@ export function searchOriginalResponseReceiptStatements(receipt: string): readon
     'COMMIT',
     'ROLLBACK',
   ];
+  return {
+    dispatch<T>(send: () => Promise<T>) {
+      return withOriginalSearchResponseCapacity(pool, statements, send);
+    },
+    retain<T>(write: () => Promise<T>) {
+      return retainOriginalSearchResponse(pool, partition, write);
+    },
+  };
 }
 
 /** Exact Semantic Source SQL reached while a fixed Search participant proves original custody. */
