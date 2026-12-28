@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useNavigate } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, GitBranch, GitCompare, Search } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, GitBranch, GitCompare, Search } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
@@ -151,6 +151,8 @@ export function DraftFinder({
   );
 }
 
+type Cursor = { hit: number; occurrence: number };
+
 function DraftResults({
   owner,
   accountId,
@@ -170,7 +172,10 @@ function DraftResults({
 }) {
   const [picks, setPicks] = useState<DraftPick[]>([]);
   const [failed, setFailed] = useState(new Map<string, Failure>());
-  const [restored, restore] = useState(new Map<string, { pick: DraftPick; key: number }>());
+  const [positions, setPositions] = useState(new Map<string, Cursor>());
+  function move(id: string, position: Cursor) {
+    setPositions((current) => new Map(current).set(id, position));
+  }
   const area = useRef<HTMLDivElement>(null);
   function focus(id: string) {
     const heading = area.current?.querySelector<HTMLElement>('[data-result="' + id + '"] h4');
@@ -193,15 +198,22 @@ function DraftResults({
         accountId={accountId}
         phrase={lookup.phrase}
         picks={picks}
-        remove={remove}
+        remove={(pick) => {
+          remove(pick);
+          focus(pick.draftId);
+        }}
         invalidate={({ pick, reason }) => {
           remove(pick);
+          setPositions((current) => {
+            const next = new Map(current);
+            next.delete(pick.draftId);
+            return next;
+          });
           setFailed((current) => new Map(current).set(pick.draftId, reason));
         }}
         returnTo={(pick) => {
           const id = pick.draftId;
-          if (!failed.has(id))
-            restore((current) => new Map(current).set(id, { pick, key: (current.get(id)?.key ?? 0) + 1 }));
+          if (!failed.has(id)) move(id, { hit: pick.hit, occurrence: pick.occurrence });
           focus(id);
         }}
       />
@@ -237,8 +249,9 @@ function DraftResults({
                   summary={item}
                   draft={draft}
                   phrase={lookup.phrase}
-                  key={restored.get(item.id)?.key}
-                  previous={restored.get(item.id)?.pick ?? lookup.destination}
+                  position={positions.get(item.id)}
+                  move={(position) => move(item.id, position)}
+                  previous={lookup.destination}
                   number={items.indexOf(item)}
                   choose={selected.length > 1 ? choose : undefined}
                   picks={picks}
@@ -254,6 +267,8 @@ function DraftResults({
 }
 
 function DraftMatches({
+  position,
+  move,
   number,
   picks,
   choose,
@@ -263,6 +278,8 @@ function DraftMatches({
   previous,
   open,
 }: {
+  position: Cursor | undefined;
+  move: (position: Cursor) => void;
   number: number;
   picks: DraftPick[];
   choose: ((pick: DraftPick) => void) | undefined;
@@ -277,20 +294,22 @@ function DraftMatches({
   const hits = useMemo(() => findArchiveTurns([draft], { phrase, query: '', day: '' }), [draft, phrase]);
   const returning = previous?.draftId === id ? previous : undefined;
   const prior = returning?.revisionId === revisionId ? returning.focus : undefined;
-  const [index, move] = useState(() =>
-    prior
+  const index =
+    position?.hit ??
+    (prior
       ? Math.max(
           0,
           hits.findIndex((hit) => messages[hit.turn!]!.id === prior.id),
         )
-      : 0,
-  );
+      : 0);
   const turn = hits[index]?.turn;
   const message = turn === undefined ? undefined : messages[turn];
   const matches = useMemo(() => message && archiveOccurrences(message, phrase), [message, phrase]);
-  const [occurrence, step] = useState(() =>
-    prior?.passage && matches ? Math.max(0, matches.offsets.indexOf(prior.passage.start)) : 0,
-  );
+  const occurrence =
+    position?.occurrence ?? (prior?.passage && matches ? Math.max(0, matches.offsets.indexOf(prior.passage.start)) : 0);
+  function step(occurrence: number) {
+    move({ hit: index, occurrence });
+  }
   const changed = (summary.revisionId !== revisionId || (returning && !prior)) && (
     <p role="status" className={help}>
       {m.conversation_lookup_updated()}{' '}
@@ -308,13 +327,17 @@ function DraftMatches({
   const passage = { start: offsets[occurrence]!, length };
   const excerpt = archiveExcerpt(text, passage.start, length);
   const destination = { draftId: id, revisionId, focus: { id: message.id, passage } };
-  const pick = { ...destination, index: number, turn, occurrence, total: offsets.length };
+  const pick = { ...destination, index: number, hit: index, turn, occurrence, total: offsets.length };
   const previousPick = picks.find((item) => item.draftId === id);
   const selected =
     previousPick?.revisionId === revisionId &&
     previousPick.focus.id === message.id &&
     previousPick.focus.passage.start === passage.start;
-  const label = selected ? m.condition_remove() : previousPick ? m.catalogue_terms_replace() : m.board_compare_action();
+  const label = selected
+    ? m.facts_result_selected()
+    : previousPick
+      ? m.conversation_lookup_replace()
+      : m.board_compare_action();
   const speaker = participants.find((person) => person.id === message.participantId)!;
   const parent = message.parentId && messages.findIndex((item) => item.id === message.parentId);
   return (
@@ -362,10 +385,11 @@ function DraftMatches({
             type="button"
             className="ui-control shrink"
             variant={selected ? 'secondary' : 'outline'}
+            aria-pressed={selected}
             aria-label={label + ' · ' + choiceLabel(pick)}
             onClick={() => choose(selected ? previousPick : pick)}
           >
-            <GitCompare aria-hidden />
+            {selected ? <Check aria-hidden /> : <GitCompare aria-hidden />}
             {label}
           </Button>
         )}
@@ -404,10 +428,7 @@ function DraftMatches({
             className={hits.length === 2 ? 'min-w-36 flex-1 justify-start' : 'justify-start'}
             page={index + 1}
             pages={hits.length}
-            onPageChange={(n) => {
-              move(n - 1);
-              step(0);
-            }}
+            onPageChange={(n) => move({ hit: n - 1, occurrence: 0 })}
             labels={{
               navigation: m.conversation_archive_hits(),
               previous: m.conversation_previous(),

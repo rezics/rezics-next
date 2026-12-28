@@ -153,15 +153,15 @@ export function ArchiveComparison({ answers, picks, warnings, disabled, back, re
   );
 }
 
-export function ComparisonReadings<T extends PickedTurn>({
+export function ComparisonReadings<T extends PickedTurn, A extends ArchiveAnswer>({
   answers,
   picks,
   details,
   actions,
 }: {
-  answers: Props['answers'];
+  answers: [A, A];
   picks: T[];
-  details?: (pick: T) => ReactNode;
+  details?: (pick: T, answer: A) => ReactNode;
   actions: (pick: T, answer: ArchiveAnswer) => ReactNode;
 }) {
   const { same, runs, changes } = useMemo(() => differences(answers), [answers]);
@@ -237,7 +237,7 @@ export function ComparisonReadings<T extends PickedTurn>({
                 <h3 className="font-semibold">
                   #{pick.index + 1} · <bdi>{answer.title}</bdi>
                 </h3>
-                {details?.(pick)}
+                {details?.(pick, answer)}
                 <p className={help}>
                   {answer.source && (
                     <>

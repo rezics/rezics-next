@@ -3760,6 +3760,7 @@
   "conversation_lookup_choose": "从另一份草稿中选择一个片段。",
   "conversation_lookup_compare": "比较片段",
   "conversation_lookup_empty": "这份草稿中没有匹配的可见消息。",
+  "conversation_lookup_replace": "更换选择",
   "conversation_lookup_scope": "在本页选择最多三份草稿。搜索时只加载所选草稿，查找所有分支中的可见正文。",
   "conversation_lookup_title": "查找消息",
   "conversation_lookup_updated": "草稿已更改。本次搜索使用了更新后的版本。",

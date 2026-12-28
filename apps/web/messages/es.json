@@ -3760,6 +3760,7 @@
   "conversation_lookup_choose": "Elige un pasaje de otro borrador.",
   "conversation_lookup_compare": "Comparar pasajes",
   "conversation_lookup_empty": "Ningún mensaje visible de este borrador coincide.",
+  "conversation_lookup_replace": "Cambiar selección",
   "conversation_lookup_scope": "Elige hasta tres borradores de esta página. La búsqueda carga solo esos borradores y revisa el texto visible de todas sus ramas.",
   "conversation_lookup_title": "Buscar en los mensajes",
   "conversation_lookup_updated": "Este borrador ha cambiado. Se ha buscado en la versión actualizada.",
